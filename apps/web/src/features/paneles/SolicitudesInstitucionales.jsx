@@ -24,11 +24,11 @@ function fecha(valor) {
   }).format(momento);
 }
 
-function textoAviso(estado, detalle) {
-  if (estado === "enviada") return "La decisión quedó guardada y el aviso fue entregado.";
+function textoAviso(estado) {
+  if (estado === "enviada") return "La decisión quedó guardada y el servicio de correo aceptó el aviso.";
   if (estado === "enviando") return "La decisión quedó guardada. El aviso está en curso.";
-  if (estado === "fallida") return `La decisión quedó guardada. El aviso no se entregó${detalle ? `: ${detalle}` : "."}`;
-  if (estado === "pendiente") return "La decisión quedó guardada. El aviso quedó en cola.";
+  if (estado === "fallida") return "La decisión quedó guardada. El envío del aviso sigue sin confirmación.";
+  if (estado === "pendiente") return "La decisión quedó guardada. El envío del aviso está pendiente.";
   return "La decisión quedó guardada.";
 }
 
@@ -65,9 +65,10 @@ export default function SolicitudesInstitucionales() {
     retry: false,
   });
   const decision = useMutation({
+    networkMode: "always",
     mutationFn: accion => decidirSolicitudInstitucional(accion.id, accion.tipo, accion.motivo),
     onSuccess: async resultado => {
-      establecerAviso(textoAviso(resultado.data.notificacion?.estado, resultado.data.notificacion?.detalle));
+      establecerAviso(textoAviso(resultado.data.notificacion?.estado));
       establecerConfirmar(false);
       establecerRechazo(false);
       establecerMotivo("");
@@ -76,6 +77,7 @@ export default function SolicitudesInstitucionales() {
     },
   });
   const reintento = useMutation({
+    networkMode: "always",
     mutationFn: id => reintentarAvisoInstitucional(id),
     onSuccess: async () => {
       establecerAviso("Se solicitó de nuevo el aviso, sin repetir la decisión.");
@@ -90,7 +92,7 @@ export default function SolicitudesInstitucionales() {
   ].some(campo => campo.toLocaleLowerCase("es-CO").includes(texto)));
   const ficha = detalle.data?.data;
   const avisoVisible = ficha?.notificacion
-    ? textoAviso(ficha.notificacion.estado, ficha.notificacion.detalle)
+    ? textoAviso(ficha.notificacion.estado)
     : aviso;
 
   const rechazar = () => {
@@ -121,16 +123,14 @@ export default function SolicitudesInstitucionales() {
           placeholder="Institución, NIT, representante o correo"
           className="h-11 rounded-md border bg-background px-3 text-base" />
       </label>
-      {(lista.isError || decision.isError || reintento.isError || detalle.isError) && (
-        <p role="alert">{mensajeError(lista.error || decision.error || reintento.error || detalle.error)}</p>
-      )}
+      {lista.isError && <p role="alert">{mensajeError(lista.error)}</p>}
       <p role="status">{ocupado ? "Guardando la decisión…" : avisoVisible || (lista.isPending ? "Cargando solicitudes…" : "")}</p>
       {lista.data && visibles.length === 0 && <p>No hay solicitudes para este filtro.</p>}
       <ul className="space-y-3">
         {visibles.map(solicitud => (
           <li key={solicitud.id}>
             <button type="button" className="w-full rounded-lg border bg-card p-4 text-left"
-              onClick={() => { establecerSeleccion(solicitud.id); establecerAviso(""); }}>
+              onClick={() => { reintento.reset(); establecerSeleccion(solicitud.id); establecerAviso(""); }}>
               <span className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold [overflow-wrap:anywhere]">{solicitud.razon_social}</span>
                 <span className="rounded-md border px-2 py-0.5 text-xs font-semibold">{tipos[solicitud.tipo]}</span>
@@ -159,12 +159,14 @@ export default function SolicitudesInstitucionales() {
             <DialogDescription>La decisión la confirma el servidor. Esta pantalla no asigna permisos.</DialogDescription>
           </DialogHeader>
           {ficha && <Ficha detalle={ficha} />}
+          {(detalle.isError || reintento.isError) && <p role="alert">{mensajeError(detalle.error || reintento.error)}</p>}
           <DialogFooter className="flex-wrap gap-2">
             {ficha?.estado === "pendiente" && (
               <>
-                <button type="button" className={buttonVariants()} disabled={ocupado} onClick={() => establecerConfirmar(true)}>Aprobar</button>
+                <button type="button" className={buttonVariants()} disabled={ocupado}
+                  onClick={() => { decision.reset(); establecerConfirmar(true); }}>Aprobar</button>
                 <button type="button" className={buttonVariants({ variant: "destructive" })} disabled={ocupado}
-                  onClick={() => { establecerRechazo(true); establecerErrorMotivo(""); }}>Rechazar</button>
+                  onClick={() => { decision.reset(); establecerRechazo(true); establecerErrorMotivo(""); }}>Rechazar</button>
               </>
             )}
             {ficha && ["pendiente", "fallida"].includes(ficha.notificacion?.estado) && (
@@ -179,8 +181,9 @@ export default function SolicitudesInstitucionales() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Aprobar solicitud</DialogTitle>
-            <DialogDescription>Se creará el vínculo autorizado y se encolará el aviso. Esta acción no se puede repetir.</DialogDescription>
+            <DialogDescription>Se creará el vínculo autorizado y se solicitará el envío del aviso. Esta acción no se puede repetir.</DialogDescription>
           </DialogHeader>
+          {decision.isError && <p role="alert">{mensajeError(decision.error)}</p>}
           <DialogFooter className="gap-2">
             <button type="button" className={buttonVariants({ variant: "outline" })} disabled={ocupado}
               onClick={() => establecerConfirmar(false)}>Cancelar</button>
@@ -202,6 +205,7 @@ export default function SolicitudesInstitucionales() {
               onChange={evento => establecerMotivo(evento.target.value)} />
           </label>
           {errorMotivo && <p role="alert" className="text-sm text-destructive">{errorMotivo}</p>}
+          {decision.isError && <p role="alert">{mensajeError(decision.error)}</p>}
           <DialogFooter className="gap-2">
             <button type="button" className={buttonVariants({ variant: "outline" })} disabled={ocupado}
               onClick={() => establecerRechazo(false)}>Cancelar</button>

@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Actions\Autenticacion\DesafioDeCorreo;
+use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -12,11 +13,15 @@ class RegistrarSolicitudInstitucional
 {
     public const string CUENTA_EXISTENTE = 'Esta dirección ya tiene una cuenta. Inicia sesión para solicitar la representación.';
 
-    public function __construct(private readonly DesafioDeCorreo $desafios) {}
+    public function __construct(
+        private readonly DesafioDeCorreo $desafios,
+        private readonly TransporteDeCorreoSeguro $transporte,
+    ) {}
 
     public function solicitarCodigo(string $correo, #[\SensitiveParameter] string $sesion): void
     {
         $this->rechazarCuentaExistente($correo);
+        abort_unless($this->transporte->habilitar($correo), 503);
         $this->desafios->solicitar(DesafioDeCorreo::INSTITUCION, $correo, $sesion, 'registro-institucion');
     }
 

@@ -176,7 +176,9 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
           ? 'Revisa el correo. Si ya tienes una cuenta, inicia sesión para solicitar la representación.'
           : erroresDeAlta.correo });
       } else {
-        establecerAviso(avisoDeRegistro(resultado));
+        establecerAviso(institucional && resultado.estado === 503
+          ? 'El envío de códigos no está disponible en este momento. Inténtalo más tarde.'
+          : avisoDeRegistro(resultado));
       }
     }
   }
@@ -438,7 +440,9 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
           <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">Destino: <strong>{enmascararCorreo(correo)}</strong></p>
           {enviandoCodigo && <p className="text-sm" role="status">Enviando código…</p>}
           {!enviandoCodigo && registro.solicitado === correo && (
-            <AvisoAcceso tono="informacion">Si corresponde, recibirás un código de seis dígitos. Revisa también el correo no deseado.</AvisoAcceso>
+            <AvisoAcceso tono="informacion">{institucional
+              ? 'La solicitud del código quedó registrada. Revisa tu correo, incluida la carpeta de correo no deseado.'
+              : 'Si corresponde, recibirás un código de seis dígitos. Revisa también el correo no deseado.'}</AvisoAcceso>
           )}
           {aviso && <AvisoAcceso>{aviso}</AvisoAcceso>}
           {!enviandoCodigo && (

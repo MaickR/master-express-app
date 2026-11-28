@@ -112,7 +112,7 @@ class DecidirSolicitudInstitucional
                 409,
                 'La solicitud todavía no tiene una decisión.',
             );
-            abort_if($solicitud->notificacion_estado === SolicitudInstitucional::AVISO_ENVIADA, 409, 'La notificación ya fue entregada.');
+            abort_if($solicitud->notificacion_estado === SolicitudInstitucional::AVISO_ENVIADA, 409, 'El servicio de correo ya aceptó la notificación.');
             abort_if($solicitud->notificacion_estado === SolicitudInstitucional::AVISO_ENVIANDO, 409, 'La notificación está en curso.');
             abort_unless(
                 in_array($solicitud->notificacion_estado, [SolicitudInstitucional::AVISO_PENDIENTE, SolicitudInstitucional::AVISO_FALLIDA], true),
