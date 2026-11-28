@@ -65,7 +65,9 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $esRecuperacion($request) && ! $esRegistroGraduando($request) && ! $esRegistroInstitucion($request) && ! $esIdentidad($request)) {
                 return $respuesta;
             }
-            if ($respuesta->getStatusCode() >= 500) {
+            if ($request->routeIs('registro-institucion.solicitar') && $respuesta->getStatusCode() === 503) {
+                $respuesta = response()->json(['message' => 'El envío de códigos no está disponible en este momento.'], 503);
+            } elseif ($respuesta->getStatusCode() >= 500) {
                 $respuesta = response()->json(['message' => 'El servicio no pudo completar la solicitud.'], 500);
             }
 

@@ -66,6 +66,7 @@ La base actual usa React/JSX, Vite y Base44. React con TypeScript estricto y Lar
 - Ejecute de forma autónoma las comprobaciones autorizadas. Reserve la intervención del titular para credenciales privadas y decisiones de aceptación.
 - Aísle las pruebas automatizadas del almacenamiento persistente de aceptación y use datos ficticios. No modifique datos reales durante QA ni altere pruebas para ocultar fallos. Genere artefactos de compilación o prueba solo en rutas autorizadas.
 - Registre comando, alcance, resultado y limitaciones. Use **PASS** para una comprobación satisfactoria, **FAIL** ante un resultado incorrecto, **BLOCKED** cuando una condición impide comprobar y **NOT TESTED** cuando la comprobación no se ejecutó. Declare verificadas únicamente las funciones probadas.
+- Cierre cada fase con exactamente dos secciones principales. En **Para el usuario**, use hasta tres párrafos breves para explicar el trabajo, lo comprobado, lo pendiente y el siguiente paso. En **Para ChatGPT**, incluya el informe técnico en la respuesta y marque **N/A** cuando un apartado no aplique. El informe debe cubrir implementación, estado inicial y causa, solución, archivos, contratos API, entidades y migraciones, validaciones y permisos, configuración sin secretos, PHPUnit y aserciones, Chrome, responsive y accesibilidad, PWA y conectividad, fallos, regresiones, aceptación, limitaciones, Git y worktrees, commit y publicación, evidencia y documentación, y dictamen con próxima acción.
 
 ## Git y agentes
 

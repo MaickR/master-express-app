@@ -96,7 +96,9 @@ class RegistroGraduandoTest extends CasoMySql
         $this->enviar('login', ['email' => self::CORREO, 'password' => $this->datos()['password']], $sesion)
             ->assertNoContent();
         $this->actingAs($usuario);
-        foreach (['/api/registros', '/api/registros/1', '/api/instituciones', '/api/eventos', '/api/eventos/1/ceremonias', '/api/administracion/cuentas'] as $ruta) {
+        $this->getJson('/api/registros')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/registros/1')->assertNotFound();
+        foreach (['/api/instituciones', '/api/eventos', '/api/eventos/1/ceremonias', '/api/administracion/cuentas'] as $ruta) {
             $this->getJson($ruta)->assertForbidden();
         }
     }

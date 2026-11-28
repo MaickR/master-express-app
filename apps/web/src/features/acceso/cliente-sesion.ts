@@ -52,6 +52,9 @@ const camposSesion = ['email', 'password', 'password_confirmation', 'token'];
 export async function solicitar(
   ruta: string, signal: AbortSignal, cuerpo?: object, camposValidacion: readonly string[] = camposSesion,
 ): Promise<Response> {
+  if (cuerpo && !navigator.onLine && (ruta.startsWith('/api/registro-institucion/') || ruta.startsWith(`${rutaSolicitudes}/`))) {
+    throw new ErrorSesion(0);
+  }
   const local = import.meta.env.DEV;
   if (local && window.location.hostname !== '127.0.0.1') throw new ErrorSesion(0);
 

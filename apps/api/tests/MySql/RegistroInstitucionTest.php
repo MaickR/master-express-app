@@ -2,6 +2,7 @@
 
 namespace Tests\MySql;
 
+use App\Actions\Autenticacion\DesafioDeCorreo;
 use App\Models\Institucion;
 use App\Models\Rol;
 use App\Models\SolicitudInstitucional;
@@ -59,6 +60,38 @@ class RegistroInstitucionTest extends CasoMySql
                 return false;
             }
         });
+    }
+
+    public function test_correo_institucional_sin_transporte_habilitado_no_crea_desafio_ni_trabajo(): void
+    {
+        $sesion = $this->get('/sanctum/csrf-cookie')->assertNoContent();
+        $this->enviar('codigo', ['email' => 'institucion@example.org'], $sesion)->assertServiceUnavailable();
+
+        config(['mail.default' => 'log']);
+        $this->enviar('codigo', ['email' => self::CORREO], $sesion)->assertServiceUnavailable();
+        $this->assertDatabaseCount('desafios_de_registro', 0);
+        $this->assertDatabaseCount('jobs', 0);
+    }
+
+    public function test_codigo_institucional_vence_y_limita_solicitudes_por_correo(): void
+    {
+        $sesion = $this->get('/sanctum/csrf-cookie')->assertNoContent();
+        $entrada = ['email' => self::CORREO];
+        $this->freezeSecond();
+
+        for ($emision = 0; $emision < 3; $emision++) {
+            $this->enviar('codigo', $entrada, $sesion)->assertNoContent(202);
+            $codigo = $this->procesarCodigo();
+            if ($emision < 2) {
+                $this->travel(60)->seconds();
+            }
+        }
+
+        $this->travel(DesafioDeCorreo::VIGENCIA_MINUTOS)->minutes();
+        $this->enviar('confirmacion', $entrada + ['codigo' => $codigo], $sesion)->assertUnprocessable();
+        $this->enviar('codigo', $entrada, $sesion)->assertTooManyRequests();
+        $this->assertDatabaseCount('desafios_de_registro', 1);
+        $this->assertDatabaseCount('jobs', 0);
     }
 
     public function test_solicitud_nueva_queda_pendiente_hasta_aprobar_y_activar(): void
@@ -123,7 +156,8 @@ class RegistroInstitucionTest extends CasoMySql
         $this->assertNotNull($usuario->email_verified_at);
         $ingreso = $this->enviar('login', ['email' => self::CORREO, 'password' => self::CLAVE], $this->sesionNueva())->assertNoContent();
         $this->llamar('GET', '/api/mi-sesion', [], $ingreso)->assertOk()->assertJsonPath('data.roles', ['institucion']);
-        foreach (['/api/registros', '/api/instituciones', '/api/eventos', '/api/eventos/1/ceremonias', '/api/administracion/cuentas', self::ADMIN] as $ruta) {
+        $this->llamar('GET', '/api/registros', [], $ingreso)->assertOk()->assertJsonCount(0, 'data');
+        foreach (['/api/instituciones', '/api/eventos', '/api/eventos/1/ceremonias', '/api/administracion/cuentas', self::ADMIN] as $ruta) {
             $this->llamar('GET', $ruta, [], $ingreso)->assertForbidden();
         }
         $this->llamar('POST', '/api/eventos', ['institucion_id' => $institucionId], $ingreso)->assertForbidden();
