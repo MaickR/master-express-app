@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CuentasInternasController;
 use App\Http\Controllers\EventosController;
+use App\Http\Controllers\GastosController;
 use App\Http\Controllers\GraduandosController;
 use App\Http\Controllers\InstitucionesController;
 use App\Http\Controllers\MiInstitucionController;
@@ -53,6 +54,17 @@ Route::middleware(['auth:web', 'throttle:vinculacion-graduandos'])
     });
 
 Route::get('/instituciones', [InstitucionesController::class, 'index'])->middleware('auth:web')->name('instituciones.index');
+
+Route::middleware(['auth:web', 'throttle:120,1'])->prefix('administracion/gastos')
+    ->name('gastos.')->controller(GastosController::class)->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::get('/total', 'total')->name('total');
+        Route::get('/opciones', 'opciones')->name('opciones');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{gasto}', 'show')->whereUuid('gasto')->name('show');
+        Route::post('/{gasto}', 'update')->whereUuid('gasto')->name('update');
+        Route::post('/{gasto}/anulacion', 'anular')->whereUuid('gasto')->name('anular');
+    });
 
 Route::middleware('auth:web')->group(function (): void {
     Route::get('/registros', [RegistrosController::class, 'index'])->name('registros.index');

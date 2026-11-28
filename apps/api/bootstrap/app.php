@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Log;
 $esRecuperacion = fn (Request $request): bool => $request->is('forgot-password', 'reset-password');
 $esIdentidad = fn (Request $request): bool => $request->is('api/graduandos', 'api/graduandos/*', 'api/ceremonias/*/registros', 'api/registros', 'api/registros/*', 'api/mi-perfil', 'api/mi-perfil/*', 'api/administracion/cuentas', 'api/administracion/cuentas/*');
 $esRegistroGraduando = fn (Request $request): bool => $request->is('api/registro-graduando/*');
+$esGasto = fn (Request $request): bool => $request->is('api/administracion/gastos', 'api/administracion/gastos/*');
 $esRegistroInstitucion = fn (Request $request): bool => $request->is(
     'api/registro-institucion/*',
     'api/administracion/solicitudes-institucionales',
@@ -28,7 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
         $middleware->api(append: [ExigirCambioInicial::class]);
-        $middleware->trimStrings(except: ['codigo', 'numero_documento']);
+        $middleware->trimStrings(except: ['codigo', 'numero_documento', 'importe_cop']);
         $middleware->web(append: [VigenciaSesionRecordada::class, ExigirCambioInicial::class]);
         $middleware->prependToPriorityList(AuthenticatesRequests::class, VigenciaSesionRecordada::class);
     })
@@ -36,13 +37,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $agenda->call(fn () => DB::table('desafios_de_registro')->where('vence_en', '<=', now()->timestamp)->delete())
             ->name('depurar-desafios-de-registro')->hourly();
     })
-    ->withExceptions(function (Exceptions $exceptions) use ($esRecuperacion, $esRegistroGraduando, $esRegistroInstitucion, $esIdentidad): void {
+    ->withExceptions(function (Exceptions $exceptions) use ($esRecuperacion, $esRegistroGraduando, $esRegistroInstitucion, $esIdentidad, $esGasto): void {
         $exceptions->dontFlash(['clave', 'current_password', 'token', 'codigo', 'numero_documento', 'motivo']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request): bool => $request->is('api', 'api/*', 'login', 'logout', 'sanctum/csrf-cookie')
                 || $esRecuperacion($request) || $request->expectsJson(),
         );
-        $exceptions->report(function (Throwable $error) use ($esRecuperacion, $esRegistroGraduando, $esRegistroInstitucion, $esIdentidad): ?bool {
+        $exceptions->report(function (Throwable $error) use ($esRecuperacion, $esRegistroGraduando, $esRegistroInstitucion, $esIdentidad, $esGasto): ?bool {
             if (! app()->bound('request')) {
                 return null;
             }
@@ -55,18 +56,22 @@ return Application::configure(basePath: dirname(__DIR__))
                 Log::error('Falló una operación de registro institucional.', ['tipo' => $error::class]);
             } elseif ($esRecuperacion(request())) {
                 Log::error('Falló una operación de recuperación.', ['tipo' => $error::class]);
+            } elseif ($esGasto(request())) {
+                Log::error('Falló una operación de gastos.', ['tipo' => $error::class]);
             } else {
                 return null;
             }
 
             return false;
         });
-        $exceptions->respond(function ($respuesta, $error, Request $request) use ($esRecuperacion, $esRegistroGraduando, $esRegistroInstitucion, $esIdentidad) {
-            if (! $esRecuperacion($request) && ! $esRegistroGraduando($request) && ! $esRegistroInstitucion($request) && ! $esIdentidad($request)) {
+        $exceptions->respond(function ($respuesta, $error, Request $request) use ($esRecuperacion, $esRegistroGraduando, $esRegistroInstitucion, $esIdentidad, $esGasto) {
+            if (! $esRecuperacion($request) && ! $esRegistroGraduando($request) && ! $esRegistroInstitucion($request) && ! $esIdentidad($request) && ! $esGasto($request)) {
                 return $respuesta;
             }
             if ($request->routeIs('registro-institucion.solicitar') && $respuesta->getStatusCode() === 503) {
                 $respuesta = response()->json(['message' => 'El envío de códigos no está disponible en este momento.'], 503);
+            } elseif ($esGasto($request) && $respuesta->getStatusCode() === 503) {
+                $respuesta = response()->json(['message' => 'Los gastos todavía no están disponibles.'], 503);
             } elseif ($respuesta->getStatusCode() >= 500) {
                 $respuesta = response()->json(['message' => 'El servicio no pudo completar la solicitud.'], 500);
             }
