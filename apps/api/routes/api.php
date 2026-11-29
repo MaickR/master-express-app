@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:web', 'throttle:100,1'])->prefix('comercial')->controller(ComercialController::class)->group(function (): void {
     Route::get('/resumen', 'resumen');
+    Route::get('/inscripciones', 'inscripciones');
     Route::get('/ventas', 'index');
     Route::get('/ventas/informe', 'informe');
     Route::post('/ventas', 'operar');

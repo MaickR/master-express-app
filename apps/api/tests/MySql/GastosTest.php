@@ -82,6 +82,18 @@ class GastosTest extends CasoMySql
         DB::table('gastos')->update(['importe_cop' => 0]);
     }
 
+    public function test_los_totales_y_la_exportacion_suman_los_importes_en_cadenas(): void
+    {
+        $this->autenticar();
+        foreach (['5641', '654', '165'] as $importe) {
+            $this->postJson(self::RUTA, $this->entrada(['importe_cop' => $importe]))->assertCreated();
+        }
+
+        $this->getJson(self::RUTA.'/total')->assertOk()->assertJsonPath('data.registrados_cop', '6460');
+        $this->getJson(self::RUTA.'/informe')->assertOk()
+            ->assertJsonPath('totales.registrados_cop', '6460')->assertJsonCount(3, 'filas');
+    }
+
     public function test_aplica_permisos_y_cierre_de_transicion(): void
     {
         $this->getJson(self::RUTA.'/total')->assertUnauthorized()->assertHeader('Cache-Control', 'no-store, private');

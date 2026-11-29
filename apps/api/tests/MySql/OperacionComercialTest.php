@@ -33,7 +33,10 @@ class OperacionComercialTest extends CasoMySql
         $alta = ['operation_id' => (string) Str::uuid(), 'registro_id' => $registro->id, 'paquete_id' => $paquete, 'revision_paquete' => 1];
         $this->actingAs($admin)->postJson($ruta, $alta)->assertForbidden();
         $this->actingAs($vendedor)->postJson($ruta, $alta)->assertNotFound();
+        $this->getJson('/api/comercial/inscripciones')->assertOk()->assertJsonPath('total', 0);
         DB::table('asignaciones_comerciales')->insert(['registro_id' => $registro->id, 'vendedor_id' => $vendedor->id]);
+        $this->getJson('/api/comercial/inscripciones')->assertOk()->assertJsonPath('data.0.id', $registro->id);
+        $this->getJson('/api/administracion/paquetes')->assertOk()->assertJsonPath('meta.total', 1);
         $venta = $this->postJson($ruta, $alta)->assertCreated()->json('venta_id');
         DB::table('paquetes')->where('id', $paquete)->update(['precio' => 180000, 'revision' => 2]);
         $this->postJson($ruta, $alta)->assertCreated()->assertJsonPath('venta_id', $venta);
@@ -67,7 +70,14 @@ class OperacionComercialTest extends CasoMySql
             ->assertJsonPath('abonado_cop', '250000')->assertJsonPath('saldo_cop', '100000');
         $this->getJson('/api/comercial/ventas/informe')->assertOk()->assertJsonPath('totales.vendido_cop', '350000')
             ->assertJsonCount(2, 'filas');
+        $this->getJson('/api/comercial/ventas/informe?hasta=2000-01-01')->assertOk()->assertJsonPath('totales.vendido_cop', '0')
+            ->assertJsonCount(0, 'filas');
+        $this->actingAs($finanzas)->getJson('/api/comercial/ventas/informe')->assertOk();
+        $this->actingAs($vendedor)->getJson('/api/comercial/ventas/informe')->assertForbidden();
         $this->actingAs($vendedor)->postJson($ruta.'/'.$venta.'/abonos', ['operation_id' => (string) Str::uuid(), 'importe_cop' => '4294967296', 'referencia_fisica' => '00003', 'serie' => 'QA', 'medio' => 'Efectivo'])->assertUnprocessable();
+        DB::table('asignaciones_comerciales')->where('vendedor_id', $vendedor->id)->delete();
+        $this->getJson($ruta.'/'.$venta)->assertNotFound();
+        $this->postJson($abonos, $recibo)->assertNotFound();
         $this->actingAs($this->actor('colaborador'))->getJson('/api/comercial/resumen')->assertForbidden();
         $this->actingAs($this->actor('vendedor'))->getJson($ruta.'/'.$venta)->assertNotFound();
         $this->getJson('/api/administracion/resumen')->assertForbidden();
@@ -84,16 +94,21 @@ class OperacionComercialTest extends CasoMySql
         $this->getJson('/api/administracion/gastos/total')->assertOk()->assertJsonPath('data.registrados_cop', '60000');
     }
 
-    public function test_el_nucleo_comercial_no_abre_sesion_ni_responde_apagado(): void
+    public function test_el_indicador_comercial_controla_el_acceso_de_ambos_roles(): void
     {
         $admin = $this->actor('administrador');
         $this->actingAs($admin)->getJson('/api/comercial/resumen')->assertStatus(503);
-        config(['comercial.habilitado' => true, 'app.key' => 'base64:'.base64_encode(random_bytes(32))]);
+        config(['comercial.habilitado' => false, 'app.key' => 'base64:'.base64_encode(random_bytes(32))]);
         auth()->logout();
         $this->flushSession();
         $vendedor = $this->actor('vendedor');
         $vendedor->forceFill(['password' => Hash::make('Clave-sintetica-qa-1')])->save();
-        $this->postJson('/login', ['email' => $vendedor->email, 'password' => 'Clave-sintetica-qa-1'])->assertUnprocessable();
+        $credenciales = ['email' => $vendedor->email, 'password' => 'Clave-sintetica-qa-1'];
+        $this->postJson('/login', $credenciales)->assertUnprocessable();
+        config(['comercial.habilitado' => true]);
+        $this->postJson('/login', $credenciales)->assertNoContent();
+        $this->getJson('/api/mi-sesion')->assertOk()->assertJsonPath('data.roles', ['vendedor']);
+        $this->getJson('/api/administracion/resumen')->assertForbidden();
     }
 
     private function actor(string $rol): User

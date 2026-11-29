@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { Button } from '@/shared/ui/button';
+import { Input } from '@/shared/ui/input';
 import { usarResumen } from '@/features/paneles/cliente-resumen';
 import { usarFinanzas } from '@/features/ventas/cliente-comercial';
 import { Ventas } from '@/features/ventas/consulta-comercial';
@@ -5,9 +8,10 @@ import IndicadorDetallado from '@/shared/components/indicador-detallado';
 import { estadoTotalGastos, formatoCOP, usarTotalGastos } from './cliente-gastos';
 
 export default function ResumenFinanciero({ actorId, navegar }) {
-  const gastos = usarTotalGastos(actorId);
+  const [periodo, filtrar] = useState({});
+  const gastos = usarTotalGastos(actorId, true, periodo);
   const resumen = usarResumen(actorId);
-  const comercial = usarFinanzas(actorId);
+  const comercial = usarFinanzas(actorId, periodo);
   const c = comercial.isSuccess ? comercial.data : null;
   const pesos = n => n == null ? 'Sin información disponible' : formatoCOP(n);
   const g = gastos.isSuccess ? gastos.data : null;
@@ -25,13 +29,24 @@ export default function ResumenFinanciero({ actorId, navegar }) {
     ['Resultado de caja', 'Sin información disponible', 'Faltan egresos efectivamente pagados para calcular el resultado de caja.'],
   ];
   return <div className="space-y-5"><h2 className="font-heading text-2xl font-bold">Resumen financiero</h2>
-    <p>Acumulado de toda la operación · COP</p>
+    <form className="flex flex-wrap items-end gap-3" onSubmit={evento => {
+      evento.preventDefault();
+      filtrar(Object.fromEntries([...new FormData(evento.currentTarget)].filter(([, valor]) => valor)));
+    }}>
+      <label>Desde<Input name="desde" type="date" className="min-h-11" /></label>
+      <label>Hasta<Input name="hasta" type="date" className="min-h-11" /></label>
+      <Button type="submit">Aplicar período</Button>
+      <Button type="reset" variant="outline" onClick={() => filtrar({})}>Ver acumulado</Button>
+    </form>
+    <p>{Object.keys(periodo).length
+      ? 'Gastos por fecha del gasto. Los abonos corresponden a las ventas registradas en el período. El total de graduandos es general.'
+      : 'Acumulado de toda la operación · COP'}</p>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tarjetas.map(([titulo, valor, descripcion, destino]) =>
       <IndicadorDetallado key={titulo} titulo={titulo} valor={valor ?? 'Sin información disponible'} descripcion={descripcion}
         filas={valor == null ? [] : [[titulo, valor]]} accion={destino === 'registros' ? 'Consultar graduandos' : 'Consultar gastos'}
         alAbrir={destino ? () => navegar(destino) : undefined} />)}</div>
     {[['gastos', gastos], ['finanzas', comercial], ['graduandos', resumen]].map(([nombre, consulta]) => consulta.isError &&
       <button type="button" key={nombre} className="min-h-11 underline" onClick={() => consulta.refetch()}>Reintentar consulta de {nombre}</button>)}
-    <Ventas actorId={actorId} />
+    <Ventas key={JSON.stringify(periodo)} actorId={actorId} periodo={periodo} />
   </div>;
 }

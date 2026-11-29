@@ -18,7 +18,7 @@ const contratoPaquete = z.object({
   componentes: z.array(z.object({ tipo: z.enum(['producto', 'servicio']), nombre: z.string(), cantidad: z.number().int().positive() })),
   activo: z.boolean(),
   revision: z.number().int(),
-  actualizado_en: z.string().datetime(),
+  actualizado_en: z.string().datetime().nullable(),
 });
 const contratoListado = z.object({
   data: z.array(contratoPaquete),

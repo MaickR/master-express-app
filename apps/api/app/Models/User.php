@@ -39,13 +39,13 @@ class User extends Authenticatable
 
     /**
      * Roles que pueden abrir sesión operativa.
-     * El núcleo comercial no habilita Vendedor ni Finanzas: su portal sigue pendiente.
+     * El indicador comercial habilita únicamente el acceso al flujo mínimo de cada rol.
      *
      * @return list<string>
      */
     public static function rolesHabilitados(): array
     {
-        return self::ROLES_DE_ACCESO;
+        return config('comercial.habilitado') ? [...self::ROLES_DE_ACCESO, 'vendedor', 'finanzas'] : self::ROLES_DE_ACCESO;
     }
 
     public function codigosDeAcceso(): array

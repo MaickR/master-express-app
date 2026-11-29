@@ -11,7 +11,7 @@ class PaquetePolicy
     public function viewAny(User $actor): Response
     {
         if (! $actor->activa || $actor->cambio_clave_pendiente
-            || ! array_intersect(['administrador', 'colaborador'], $actor->codigosDeAcceso())) {
+            || ! array_intersect(['administrador', 'colaborador', 'vendedor'], $actor->codigosDeAcceso())) {
             return Response::deny('Tu cuenta no tiene acceso al catálogo de paquetes.');
         }
 

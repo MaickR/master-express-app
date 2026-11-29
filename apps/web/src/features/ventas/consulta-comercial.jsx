@@ -1,16 +1,108 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { solicitar } from '@/features/acceso/cliente-sesion';
+import { lazy, Suspense, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
+import { Input } from '@/shared/ui/input';
 import { Button } from '@/shared/ui/button';
+import { listarPaquetes } from './cliente-paquetes';
 import { useSesion } from '@/features/acceso/contexto-sesion';
 
-export function Ventas({ actorId }) {
+const InformeVentas = lazy(() => import('@/features/reportes/Reportes').then(modulo => ({ default: modulo.InformeVentas })));
+
+const RUTA = '/api/comercial/ventas';
+const camposAbono = [['serie', 'Serie o talonera'], ['referencia_fisica', 'Número del recibo físico'], ['medio', 'Medio de pago'], ['importe_cop', 'Importe COP']];
+
+function Operacion({ actorId, ruta, campos, etiqueta, confirmacion, children, alCompletar }) {
+  const [mensaje, informar] = useState('');
+  const cache = useQueryClient();
+  const [operacion, identificar] = useState(null);
+  const envio = useMutation({
+    networkMode: 'always',
+    retry: false,
+    mutationFn: async datos => {
+      if (!navigator.onLine) throw new ErrorSesion(0);
+      const signal = AbortSignal.timeout(18000);
+      await solicitar('/sanctum/csrf-cookie', signal);
+      await solicitar(ruta, signal, datos, campos.map(([clave]) => clave));
+    },
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: ['comercial', actorId] });
+      identificar(null);
+      informar('Operación registrada.');
+      alCompletar?.();
+    },
+    onError: error => informar(error.estado === 409 ? 'La referencia ya existe o el registro cambió. Revisa los datos vigentes.' :
+      error.estado === 404 ? 'La referencia no está disponible en tu ámbito.' :
+      error.estado === 422 ? 'Revisa las referencias y el importe.' : 'No se confirmó la operación. Revisa la conexión y vuelve a intentar.'),
+  });
+  function enviar(evento) {
+    evento.preventDefault();
+    if (envio.isPending) return;
+    const contenido = Object.fromEntries(new FormData(evento.currentTarget));
+    if (confirmacion && !window.confirm(confirmacion)) return;
+    const huella = JSON.stringify(contenido);
+    const id = operacion?.huella === huella ? operacion.id : crypto.randomUUID();
+    identificar({ huella, id });
+    informar('');
+    const formulario = evento.currentTarget;
+    envio.mutate({ ...contenido, operation_id: id }, { onSuccess: () => formulario.reset() });
+  }
+  return <form onSubmit={enviar} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-2">
+    {children}
+    {campos.map(([clave, titulo]) => <label className="min-w-0" key={clave}>{titulo}
+      <Input name={clave} required maxLength={{ serie: 40, referencia_fisica: 64, medio: 50 }[clave] ?? 18}
+        inputMode={clave === 'importe_cop' ? 'numeric' : undefined}
+        pattern={clave === 'importe_cop' ? '[1-9][0-9]*' : undefined} />
+    </label>)}
+    <Button type="submit" disabled={envio.isPending}>{envio.isPending ? 'Procesando…' : etiqueta}</Button>
+    {mensaje && <p role={envio.isError ? 'alert' : 'status'}>{mensaje}</p>}
+  </form>;
+}
+
+function NuevaVenta({ actorId }) {
+  const [paginaInscripciones, cambiarInscripciones] = useState(1);
+  const [paginaPaquetes, cambiarPaquetes] = useState(1);
+  const [paquete, elegirPaquete] = useState('');
+  const inscripciones = useQuery({ queryKey: ['comercial', actorId, 'inscripciones', paginaInscripciones],
+    queryFn: async ({ signal }) => (await solicitar('/api/comercial/inscripciones?page=' + paginaInscripciones, signal)).json(),
+    retry: false, gcTime: 0 });
+  const paquetes = useQuery({ queryKey: ['comercial', actorId, 'catalogo', paginaPaquetes],
+    queryFn: ({ signal }) => listarPaquetes(paginaPaquetes, { estado: 'activo' }, signal),
+    retry: false, gcTime: 0 });
+  if (inscripciones.isPending || paquetes.isPending) return <p>Consultando inscripciones y paquetes…</p>;
+  if (inscripciones.isError || paquetes.isError) return <Button variant="outline" onClick={() => {
+    if (inscripciones.isError) inscripciones.refetch();
+    if (paquetes.isError) paquetes.refetch();
+  }}>Reintentar consulta de inscripciones y paquetes</Button>;
+  if (!inscripciones.data.total || !paquetes.data.meta.total) return <p>Para registrar una venta necesitas una inscripción asignada y un paquete activo.</p>;
+  const revision = paquetes.data.data.find(fila => fila.id === paquete)?.revision ?? '';
+  return <div className="space-y-2">
+    <Operacion key={paginaInscripciones + ':' + paginaPaquetes} actorId={actorId} ruta={RUTA} campos={[]} etiqueta="Registrar venta" alCompletar={() => elegirPaquete('')}>
+      <label className="min-w-0">Inscripción asignada
+        <select required name="registro_id" className="block min-h-11 w-full rounded border bg-background p-2">
+          <option value="">Selecciona la inscripción</option>
+          {inscripciones.data.data.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre} · {fila.ceremonia}</option>)}
+        </select>
+      </label>
+      <label className="min-w-0">Paquete
+        <select required name="paquete_id" value={paquete} onChange={evento => elegirPaquete(evento.target.value)} className="block min-h-11 w-full rounded border bg-background p-2">
+          <option value="">Selecciona el paquete</option>
+          {paquetes.data.data.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre} · {formatoCOP(String(fila.precio))}</option>)}
+        </select>
+      </label>
+      <input type="hidden" name="revision_paquete" value={revision} />
+    </Operacion>
+    <div aria-label="Páginas de inscripciones"><Paginador pagina={paginaInscripciones} ultima={inscripciones.data.last_page} cambiar={cambiarInscripciones} /></div>
+    <div aria-label="Páginas de paquetes"><Paginador pagina={paginaPaquetes} ultima={paquetes.data.meta.last_page} cambiar={n => { elegirPaquete(''); cambiarPaquetes(n); }} /></div>
+  </div>;
+}
+
+export function Ventas({ actorId, rol, periodo = {} }) {
   const [pagina, cambiar] = useState(1);
   const [venta, seleccionar] = useState(null);
   const [paginaRecibos, cambiarRecibos] = useState(1);
-  const lista = useQuery({ queryKey: ['comercial', actorId, 'ventas', pagina],
-    queryFn: async ({ signal }) => (await solicitar('/api/comercial/ventas?page=' + pagina, signal)).json(),
+  const lista = useQuery({ queryKey: ['comercial', actorId, 'ventas', pagina, periodo],
+    queryFn: async ({ signal }) => (await solicitar(RUTA + '?' + new URLSearchParams({ ...periodo, page: pagina }), signal)).json(),
     retry: false, gcTime: 0, refetchInterval: 20000 });
   const detalle = useQuery({ queryKey: ['comercial', actorId, 'venta', venta, paginaRecibos], enabled: !!venta,
     queryFn: async ({ signal }) => (await solicitar('/api/comercial/ventas/' + venta + '?page=' + paginaRecibos, signal)).json(),
@@ -18,6 +110,7 @@ export function Ventas({ actorId }) {
   const ficha = detalle.isSuccess && detalle.data;
   return <section className="space-y-3">
     <h2 className="font-heading text-xl font-semibold">Ventas y recibos</h2>
+    {rol === 'vendedor' && <NuevaVenta actorId={actorId} />}
     {lista.isPending && <p role="status">Consultando ventas…</p>}
     {lista.isError && <p role="status">La consulta comercial no está disponible. <Button variant="outline" onClick={() => lista.refetch()}>Reintentar</Button></p>}
     {lista.isSuccess && <>{!lista.data.total && <p>Sin ventas registradas.</p>}
@@ -33,7 +126,12 @@ export function Ventas({ actorId }) {
         <p className="break-all">Venta {ficha.id} · Inscripción {ficha.registro_id}</p>
         {ficha.componentes.map((c,i) => <p key={i}>{c.nombre} × {c.cantidad}</p>)}
         {!ficha.recibos.total && <p>Sin abonos registrados.</p>}
-        {ficha.recibos.data.map(r => <p className="break-words" key={r.id}>{r.serie} · {r.referencia_fisica} · {formatoCOP(r.importe_cop)} · {r.medio} · {r.confirmado_en ? 'Confirmado' : 'Por verificar'}</p>)}
+        {rol === 'vendedor' && <Operacion key={venta} actorId={actorId} ruta={RUTA + '/' + venta + '/abonos'} campos={camposAbono} etiqueta="Registrar abono" />}
+        {ficha.recibos.data.map(r => <div key={r.id} className="space-y-2 border-b pb-2">
+          <p className="break-words">{r.serie} · {r.referencia_fisica} · {formatoCOP(r.importe_cop)} · {r.medio} · {r.confirmado_en ? 'Confirmado' : 'Por verificar'}</p>
+          {rol === 'finanzas' && !r.confirmado_en && <Operacion actorId={actorId} ruta={RUTA + '/' + venta + '/abonos/' + r.id + '/confirmacion'}
+            campos={[]} etiqueta="Confirmar recaudo" confirmacion={'¿Confirmas el recaudo de ' + formatoCOP(r.importe_cop) + '?'} />}
+        </div>)}
         <Paginador pagina={paginaRecibos} ultima={ficha.recibos.last_page} cambiar={cambiarRecibos} /></>}
     </section>}
   </section>;
@@ -50,6 +148,9 @@ export function Paginador({ pagina, ultima, cambiar }) {
 
 export default function ConsultaComercial({ identidad }) {
   const sesion = useSesion();
+  const rol = window.location.pathname.endsWith('/finanzas') ? 'finanzas' : 'vendedor';
   return <main className="panel-pagina space-y-4"><h1>Consulta comercial</h1>
-    <Ventas actorId={identidad.id} /><Button onClick={() => sesion.cerrar()}>Cerrar sesión</Button></main>;
+    <Ventas actorId={identidad.id} rol={rol} />
+    {rol === 'finanzas' && <Suspense fallback={<p>Abriendo informe…</p>}><InformeVentas /></Suspense>}
+    <Button onClick={() => sesion.cerrar()}>Cerrar sesión</Button></main>;
 }

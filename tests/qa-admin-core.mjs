@@ -18,6 +18,9 @@ const graduandos = process.argv.includes('--graduandos');
 const eventos = process.argv.includes('--eventos');
 const paquetes = process.argv.includes('--paquetes');
 const finalAdmin = process.argv.includes('--admin-final');
+const soloComercio = process.argv.includes('--solo-comercio');
+if (soloComercio && !finalAdmin) throw new Error('El recorrido comercial requiere --admin-final.');
+const argumentosChrome = soloComercio ? ['--solo-comercio'] : [];
 const archivoSolo = process.argv.find(argumento => argumento.startsWith('--archivo='))?.slice('--archivo='.length);
 if (finalAdmin) process.env.ME_ADMIN_FINAL = 'true';
 const integracion = finalAdmin || process.argv.includes('--integracion');
@@ -162,7 +165,7 @@ echo 'PASS Identidad sintética creada exclusivamente en instancia nueva; buzón
       { cwd: raiz, env: { ...env, VITE_BASE44_DATOS_LOCALES: 'true', VITE_API_LOCAL_PORT: '8018', ME_QA_VITE_CACHE_DIR: join(carpeta, 'vite-cache') } });
     console.log('PASS Servicios QA iniciados: http://127.0.0.1:5189/; Laravel 8018.');
     if (process.argv.includes('--chrome')) {
-      try { console.log(await ejecutar(process.execPath, [join(raiz, chrome), carpeta], JSON.stringify({ clave: claveQa }), { cwd: raiz })); } catch (error) { console.log(error.message); if (!process.argv.includes('--iterar')) throw error; }
+      try { console.log(await ejecutar(process.execPath, [join(raiz, chrome), carpeta, ...argumentosChrome], JSON.stringify({ clave: claveQa }), { cwd: raiz })); } catch (error) { console.log(error.message); if (!process.argv.includes('--iterar')) throw error; }
     }
     console.log(`Evidencia QA: ${carpeta}`);
     if (!process.argv.includes('--chrome') || process.argv.includes('--iterar')) {
@@ -171,7 +174,7 @@ echo 'PASS Identidad sintética creada exclusivamente en instancia nueva; buzón
       try {
         if (linea === 'cerrar') process.emit('SIGINT');
         if (linea === 'phpunit') console.log(await ejecutar('php', ['vendor/phpunit/phpunit/phpunit', ...suite]));
-        if (linea === 'chrome') console.log(await ejecutar(process.execPath, [join(raiz, chrome), carpeta], JSON.stringify({ clave: claveQa }), { cwd: raiz }));
+        if (linea === 'chrome') console.log(await ejecutar(process.execPath, [join(raiz, chrome), carpeta, ...argumentosChrome], JSON.stringify({ clave: claveQa }), { cwd: raiz }));
       } catch (error) { console.log(error.message); }
     });
     await new Promise(resolve => { process.on('SIGINT', resolve); process.on('SIGTERM', resolve); });

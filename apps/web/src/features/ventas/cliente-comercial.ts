@@ -8,10 +8,10 @@ const esquema = z.object({
   vendido_cop: pesos, abonado_cop: pesos, recaudado_cop: pesos, saldo_cop: pesos,
 });
 
-export function usarFinanzas(actorId: number) {
+export function usarFinanzas(actorId: number, periodo: Record<string, string> = {}) {
   return useQuery({
-    queryKey: ['comercial', actorId, 'resumen'],
-    queryFn: async ({ signal }) => esquema.parse(await (await solicitar('/api/comercial/resumen', signal)).json()),
+    queryKey: ['comercial', actorId, 'resumen', periodo],
+    queryFn: async ({ signal }) => esquema.parse(await (await solicitar('/api/comercial/resumen?' + new URLSearchParams(periodo), signal)).json()),
     gcTime: 0, retry: false, refetchInterval: 20000, refetchOnWindowFocus: 'always', refetchOnReconnect: 'always',
   });
 }

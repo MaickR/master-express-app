@@ -16,9 +16,11 @@ abort_unless(app()->environment('testing') && DB::getDefaultConnection() === 'my
     && ($puerto === 3338 || ($puerto === 3328 && getenv('ME_QA_ACEPTACION_HUMANA') === 'true' && getenv('ME_QA_INTEGRACION_APROBADA') === 'true')), 403);
 $entrada = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
 abort_unless(preg_match('/^[a-f0-9]{12}$/D', $entrada['sufijo']) && strlen($entrada['clave']) >= 24, 422);
-$resultado = DB::transaction(function () use ($entrada): array {
+$comercial = $puerto === 3338 && getenv('ME_ADMIN_FINAL') === 'true' && config('comercial.habilitado');
+$resultado = DB::transaction(function () use ($entrada, $comercial): array {
     $cuentas = [];
-    foreach (['administrador', 'colaborador', 'institucion', 'graduando'] as $rol) {
+    $roles = ['administrador', 'colaborador', 'institucion', 'graduando'];
+    foreach ($comercial ? [...$roles, 'vendedor', 'finanzas'] : $roles as $rol) {
         $correo = 'qa.ops2bc.'.$entrada['sufijo'].'.'.$rol.'@example.invalid';
         abort_if(User::where('email', $correo)->exists(), 409, 'La ejecución requiere cuentas sintéticas nuevas.');
         $cuenta = User::create(['name' => 'QA integración '.$rol, 'email' => $correo, 'password' => $entrada['clave']]);
@@ -38,7 +40,20 @@ $resultado = DB::transaction(function () use ($entrada): array {
     $evento = app(ProgramarEvento::class)->ejecutar($cuentas['administrador'], ['institucion_id' => $institucion->id,
         'sede_id' => $sede->id, 'fecha' => '2099-03-01', 'numero_ceremonias' => 1, 'operation_id' => (string) Str::uuid()]);
 
-    return ['cuentas' => array_map(fn ($cuenta) => ['id' => $cuenta->id, 'correo' => $cuenta->email], $cuentas),
+    $datosComerciales = [];
+    if ($comercial) {
+        $eventoComercial = app(ProgramarEvento::class)->ejecutar($cuentas['administrador'], ['institucion_id' => $institucion->id,
+            'sede_id' => $sede->id, 'fecha' => '2099-03-02', 'numero_ceremonias' => 1, 'operation_id' => (string) Str::uuid()]);
+        $perfil = DB::table('graduandos')->insertGetId(['nombre_completo' => 'Graduando comercial ficticio']);
+        $registro = DB::table('registros')->insertGetId(['graduando_id' => $perfil, 'ceremonia_id' => $eventoComercial->ceremonias->first()->id,
+            'actor_id' => $cuentas['administrador']->id, 'operation_id' => (string) Str::uuid(), 'huella_solicitud' => str_repeat('a', 64)]);
+        DB::table('asignaciones_comerciales')->insert(['registro_id' => $registro, 'vendedor_id' => $cuentas['vendedor']->id]);
+        $paquete = DB::table('paquetes')->insertGetId(['referencia' => 'COMERCIAL-'.$entrada['sufijo'], 'nombre' => 'Paquete comercial ficticio',
+            'precio' => 150000, 'componentes' => '[]', 'created_at' => now(), 'updated_at' => now()]);
+        $datosComerciales = ['inscripcion' => $registro, 'paquete' => $paquete];
+    }
+
+    return ['comercial' => $datosComerciales, 'cuentas' => array_map(fn ($cuenta) => ['id' => $cuenta->id, 'correo' => $cuenta->email], $cuentas),
         'evento_id' => $evento->id, 'ceremonia_id' => $evento->ceremonias->first()->id,
         'institucion_id' => $institucion->id, 'sede_id' => $sede->id];
 });

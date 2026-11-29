@@ -19,7 +19,7 @@ class PaqueteResource extends JsonResource
             'componentes' => $this->componentes ?? [],
             'activo' => $this->activo,
             'revision' => $this->revision,
-            'actualizado_en' => $this->updated_at->toISOString(),
+            'actualizado_en' => $this->updated_at?->toISOString(),
         ];
     }
 }

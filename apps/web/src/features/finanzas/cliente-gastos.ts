@@ -42,9 +42,9 @@ function usarConsulta<T>(
   });
 }
 
-export function usarTotalGastos(actorId: number, habilitado = true) {
-  return usarConsulta(actorId, ['total'], async signal =>
-    (await leer(z.object({ data: totales }), await solicitar(ruta + '/total', signal))).data, habilitado);
+export function usarTotalGastos(actorId: number, habilitado = true, periodo: Filtros = {}) {
+  return usarConsulta(actorId, ['total', periodo], async signal =>
+    (await leer(z.object({ data: totales }), await solicitar(ruta + '/total?' + new URLSearchParams(periodo), signal))).data, habilitado);
 }
 
 export function usarListaGastos(actorId: number, pagina: number, filtros: Filtros) {
