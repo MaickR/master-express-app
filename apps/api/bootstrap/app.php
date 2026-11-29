@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 $esRecuperacion = fn (Request $request): bool => $request->is('forgot-password', 'reset-password');
-$esIdentidad = fn (Request $request): bool => $request->is('api/graduandos', 'api/graduandos/*', 'api/ceremonias/*/registros', 'api/registros', 'api/registros/*', 'api/mi-perfil', 'api/mi-perfil/*', 'api/administracion/cuentas', 'api/administracion/cuentas/*');
+$esIdentidad = fn (Request $request): bool => $request->is('api/comercial/*', 'api/administracion/resumen', 'api/administracion/comunicaciones', 'api/administracion/paquetes', 'api/administracion/paquetes/*', 'api/graduandos', 'api/graduandos/*', 'api/ceremonias/*/registros', 'api/registros', 'api/registros/*', 'api/mi-perfil', 'api/mi-perfil/*', 'api/administracion/cuentas', 'api/administracion/cuentas/*');
 $esRegistroGraduando = fn (Request $request): bool => $request->is('api/registro-graduando/*');
 $esGasto = fn (Request $request): bool => $request->is('api/administracion/gastos', 'api/administracion/gastos/*');
 $esRegistroInstitucion = fn (Request $request): bool => $request->is(
@@ -72,6 +72,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 $respuesta = response()->json(['message' => 'El envío de códigos no está disponible en este momento.'], 503);
             } elseif ($esGasto($request) && $respuesta->getStatusCode() === 503) {
                 $respuesta = response()->json(['message' => 'Los gastos todavía no están disponibles.'], 503);
+            } elseif ($request->is('api/administracion/paquetes', 'api/administracion/paquetes/*') && $respuesta->getStatusCode() === 503) {
+                $respuesta = response()->json(['message' => 'El catálogo de paquetes todavía no está disponible.'], 503);
+            } elseif ($request->is('api/comercial/*') && $respuesta->getStatusCode() === 503) {
+                $respuesta = response()->json(['message' => 'La operación comercial todavía no está disponible.'], 503);
             } elseif ($respuesta->getStatusCode() >= 500) {
                 $respuesta = response()->json(['message' => 'El servicio no pudo completar la solicitud.'], 500);
             }

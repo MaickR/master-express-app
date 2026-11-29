@@ -1,6 +1,4 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { base44 } from "@/integrations/base44/base44Client";
 import {
   Users, CalendarDays, DollarSign, GraduationCap,
   Shield,
@@ -8,18 +6,17 @@ import {
   ArrowUpRight, Building2, Link2
 } from "lucide-react";
 import PanelOperativo from "@/shared/components/PanelOperativo";
-import IndicadoresPanel from "@/shared/components/IndicadoresPanel";
 import GestionEventos from "@/features/ceremonias/GestionEventos";
-import { consultarEventos } from "@/features/ceremonias/cliente-eventos";
 import GestionPrecios from "@/features/ventas/GestionPrecios";
 import GestionGastos from "@/features/finanzas/GestionGastos";
-import { listarGraduandos } from "@/features/graduandos/cliente-graduandos";
 import GestionGraduandos from "@/features/graduandos/gestion-graduandos";
 import Reportes from "@/features/reportes/Reportes";
 import ResumenFinanciero from "@/features/finanzas/ResumenFinanciero";
-import { estadoTotalGastos, usarTotalGastos } from "@/features/finanzas/cliente-gastos";
+import IndicadorDetallado from "@/shared/components/indicador-detallado";
+import { usarFinanzas } from "@/features/ventas/cliente-comercial";
+import { usarResumen } from "./cliente-resumen";
+import { formatoCOP, estadoTotalGastos, usarTotalGastos } from "@/features/finanzas/cliente-gastos";
 import GestionCuentasInternas from "@/features/personal/GestionCuentasInternas";
-import ExportarExcel from "@/features/graduandos/ExportarExcel";
 import GestionCorreos from "@/features/correo/GestionCorreos";
 import PapeleraGraduandos from "@/features/graduandos/PapeleraGraduandos";
 import SolicitudesInstitucionales from "@/features/paneles/SolicitudesInstitucionales.jsx";
@@ -37,7 +34,7 @@ const TABS = [
   { id: "cuentas-internas", label: "Cuentas internas",       icon: Shield,        group: "gestion" },
   { id: "solicitudes-institucionales", label: "Solicitudes institucionales", icon: Building2, group: "gestion" },
   { id: "vinculacion-graduandos", label: "Vinculación de graduandos", icon: Link2, group: "gestion" },
-  { id: "correos",         label: "Correos Electrónicos", icon: Mail,          group: "datos" },
+  { id: "correos",         label: "Comunicaciones", icon: Mail,          group: "datos" },
   { id: "papelera",        label: "Papelera",             icon: Trash2,        group: "datos" },
 ];
 
@@ -55,44 +52,23 @@ const gruposNavegacion = GROUPS.map(grupo => ({
 /** @param {{ identidad: import('@/features/acceso/cliente-sesion').Identidad }} props */
 export default function AdminDashboard({ identidad }) {
   const [activeTab, setActiveTab] = useState("panel");
-  const colaboradores = useQuery({
-    queryKey: ["colaboradores-activos", identidad.id],
-    queryFn: () => base44.entities.Colaborador.filter({ activo: true }),
-    enabled: activeTab === "panel", gcTime: 0, retry: false,
-  });
-  const gastos = usarTotalGastos(identidad.id, activeTab === "panel");
-  const graduandosOperativos = useQuery({
-    queryKey: ["gestion-graduandos", identidad.id, "resumen"],
-    queryFn: ({ signal }) => listarGraduandos(1, {}, signal),
-    enabled: activeTab === "panel", gcTime: 0, retry: false,
-    refetchOnWindowFocus: "always", refetchOnReconnect: "always",
-  });
-  const programacion = useQuery({
-    queryKey: ["programacion", identidad.id, "listado", "activa", 1, {}],
-    queryFn: ({ signal }) => consultarEventos(1, signal, { vista: "activa" }),
-    enabled: activeTab === "panel",
-    refetchOnWindowFocus: "always",
-    refetchOnReconnect: "always",
-    gcTime: 0,
-    retry: false,
-  });
   const activeTabDef = TABS.find(t => t.id === activeTab);
 
   // Renderiza solo el tab activo — sin key animada para evitar re-mount
   const renderContent = () => {
     switch (activeTab) {
-      case "panel":           return <PanelHome graduandosOperativos={graduandosOperativos} colaboradores={colaboradores} programacion={programacion} gastos={gastos} onNavigate={setActiveTab} />;
+      case "panel":           return <PanelHome actorId={identidad.id} onNavigate={setActiveTab} />;
       case "eventos":         return <GestionEventos actorId={identidad.id} />;
       case "precios":         return <GestionPrecios actorId={identidad.id} />;
       case "gastos":          return <GestionGastos actorId={identidad.id} />;
-      case "resumen":         return <ResumenFinanciero actorId={identidad.id} />;
+      case "resumen":         return <ResumenFinanciero actorId={identidad.id} navegar={setActiveTab} />;
       case "registros":       return <GestionGraduandos actorId={identidad.id} />;
       case "reportes":        return <Reportes actorId={identidad.id} />;
-      case "exportar":        return <ExportarExcel />;
+      case "exportar":        return <Reportes actorId={identidad.id} exportar />;
       case "cuentas-internas": return <GestionCuentasInternas actorId={identidad.id} />;
       case "solicitudes-institucionales": return <SolicitudesInstitucionales />;
       case "vinculacion-graduandos": return <VinculacionGraduandos actorId={identidad.id} />;
-      case "correos":         return <GestionCorreos />;
+      case "correos":         return <GestionCorreos actorId={identidad.id} />;
       case "papelera":        return <PapeleraGraduandos />;
       default:                return null;
     }
@@ -110,13 +86,36 @@ export default function AdminDashboard({ identidad }) {
 }
 
 // ─── Panel Home ───────────────────────────────────────────────────────────────
-function PanelHome({ graduandosOperativos, colaboradores, programacion, gastos, onNavigate }) {
-  /** @type {React.ComponentProps<typeof IndicadoresPanel>["indicadores"]} */
+function PanelHome({ actorId, onNavigate }) {
+  const resumen = usarResumen(actorId);
+  const gastos = usarTotalGastos(actorId);
+  const comercial = usarFinanzas(actorId);
+  const cifras = comercial.isSuccess ? comercial.data : null;
+  const moneda = n => n == null ? 'Sin información disponible' : formatoCOP(n);
+  const datos = resumen.isError ? null : resumen.data;
+  const pendientes = [
+    ['Solicitudes institucionales por revisar', datos?.solicitudes_pendientes, 'solicitudes-institucionales'],
+    ['Graduandos sin vínculo de cuenta', datos?.graduandos?.sin_vinculo, 'vinculacion-graduandos'],
+    ['Ventas con saldo pendiente', cifras?.pendientes, 'resumen'],
+    ['Eventos próximos', datos?.eventos?.proximos, 'eventos'],
+  ];
+  const valor = dato => dato ?? (resumen.isPending ? 'Cargando…' : 'Sin información disponible');
+  const totales = gastos.isError ? null : gastos.data;
   const indicadores = [
-    { label: "Graduandos", value: graduandosOperativos.data?.total ?? (graduandosOperativos.isFetching ? "Cargando…" : "Sin consulta"), icon: GraduationCap },
-    { label: "Colaboradores", value: colaboradores.data?.length ?? (colaboradores.isFetching ? "Cargando…" : "Sin consulta"), icon: Users },
-    { label: "Eventos activos", value: programacion.data?.total ?? (programacion.isFetching ? "Cargando…" : "Sin consulta"), icon: CalendarDays },
-    { label: "Gastos registrados vigentes", value: estadoTotalGastos(gastos), icon: Wallet, tono: "neutro" },
+    ['Graduandos', valor(datos?.graduandos?.total), GraduationCap, 'Personas registradas en la operación.', [
+      ['Personas', datos?.graduandos?.total], ['Sin vínculo de cuenta', datos?.graduandos?.sin_vinculo],
+      ['Vinculados', datos?.graduandos && datos.graduandos.total - datos.graduandos.sin_vinculo],
+      ['Inscripciones', datos?.graduandos?.inscripciones]], 'registros', 'Ver graduandos'],
+    ['Colaboradores', valor(datos?.colaboradores.total), Users, 'Cuentas con el rol Colaborador.', [
+      ['Activos', datos?.colaboradores.activos], ['Suspendidos', datos?.colaboradores.suspendidos]], 'cuentas-internas', 'Ver cuentas internas'],
+    ['Eventos', valor(datos?.eventos?.total), CalendarDays, 'Programación e historial según la fecha de Bogotá.', [
+      ['Próximos', datos?.eventos?.proximos], ['En ejecución', datos?.eventos?.en_ejecucion],
+      ['Finalizados', datos?.eventos?.finalizados], ['Cancelados', datos?.eventos?.cancelados],
+      ['Ceremonias', datos?.eventos?.ceremonias]], 'eventos', 'Ver eventos'],
+    ['Pagos', comercial.isSuccess ? cifras.operaciones : 'Sin información disponible', PiggyBank, 'Ventas clasificadas por el saldo que queda después de los abonos confirmados.', [['Ventas pagadas', cifras?.completas], ['Ventas con saldo', cifras?.pendientes], ['Cartera', moneda(cifras?.saldo_cop)]], 'resumen', 'Ver resumen financiero'],
+    ['Ingresos', moneda(cifras?.recaudado_cop), DollarSign, 'Recaudos con confirmación registrada. No incluye ventas que todavía no se han cobrado.', [['Recaudos confirmados', moneda(cifras?.recaudado_cop)], ['Abonos registrados', moneda(cifras?.abonado_cop)]], 'resumen', 'Ver resumen financiero'],
+    ['Gastos', estadoTotalGastos(gastos), Wallet, 'Gastos registrados durante toda la operación, en pesos colombianos.', [
+      ['Vigentes', totales && formatoCOP(totales.registrados_cop)], ['Anulados', totales && formatoCOP(totales.anulados_cop)]], 'gastos', 'Ver gastos'],
   ];
 
   return (
@@ -130,8 +129,11 @@ function PanelHome({ graduandosOperativos, colaboradores, programacion, gastos, 
 
       <section aria-labelledby="indicadores-admin" className="space-y-3">
         <h2 id="indicadores-admin" className="font-heading text-lg font-semibold">Indicadores de la operación</h2>
-        <IndicadoresPanel indicadores={indicadores} />
-        {programacion.isError && <p role="alert" className="text-sm text-error">No se pudo consultar el total de eventos activos. <button className="underline" type="button" onClick={() => programacion.refetch()}>Volver a intentar</button></p>}
+        <div className="panel-indicadores">{indicadores.map(([titulo, importe, icono, descripcion, filas, destino, accion]) =>
+          <IndicadorDetallado key={titulo} titulo={titulo} valor={importe} icono={icono} descripcion={descripcion} filas={filas}
+            accion={accion} alAbrir={() => onNavigate(destino)} />)}</div>
+        {resumen.isError && <p role="alert">No se pudo consultar la operación. <button type="button" className="underline" onClick={() => resumen.refetch()}>Volver a intentar</button></p>}
+        {comercial.isError && <p role="alert">No se pudo consultar pagos e ingresos. <button type="button" className="underline" onClick={() => comercial.refetch()}>Volver a intentar</button></p>}
         {gastos.isError && <p role="alert" className="text-sm text-error">No se pudo consultar el total de gastos. <button className="underline" type="button" onClick={() => gastos.refetch()}>Volver a intentar</button></p>}
       </section>
 
@@ -156,6 +158,15 @@ function PanelHome({ graduandosOperativos, colaboradores, programacion, gastos, 
             </button>
           ))}
         </div>
+      </section>
+      <section className="space-y-3" aria-labelledby="pendientes-admin">
+        <h2 id="pendientes-admin" className="font-heading text-lg font-semibold">Pendientes de atención</h2>
+        {pendientes.filter(([, cantidad]) => cantidad > 0).map(([etiqueta, cantidad, destino]) =>
+          <button type="button" key={destino} className="panel-acceso w-full" onClick={() => onNavigate(destino)}>
+            {etiqueta} ({cantidad}) <ArrowUpRight aria-hidden="true" className="size-4" />
+          </button>)}
+        {pendientes.every(([, n]) => n === 0) && <p>Todo al día.</p>}
+        {pendientes.some(([, n]) => n == null) && <p>{resumen.isPending ? 'Consultando pendientes…' : 'Hay pendientes que no se pudieron consultar.'}</p>}
       </section>
     </div>
   );

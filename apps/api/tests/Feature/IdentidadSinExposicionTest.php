@@ -45,6 +45,16 @@ class IdentidadSinExposicionTest extends TestCase
             ->all();
 
         $this->assertEqualsCanonicalizing([
+            ['api/administracion/resumen', ['GET', 'HEAD']],
+            ['api/comercial/resumen', ['GET', 'HEAD']],
+            ['api/comercial/ventas', ['GET', 'HEAD']],
+            ['api/comercial/ventas/informe', ['GET', 'HEAD']],
+            ['api/comercial/ventas', ['POST']],
+            ['api/comercial/ventas/{venta}', ['GET', 'HEAD']],
+            ['api/comercial/ventas/{venta}/abonos', ['POST']],
+            ['api/comercial/ventas/{venta}/abonos/{abono}/confirmacion', ['POST']],
+            ['api/administracion/comunicaciones', ['GET', 'HEAD']],
+            ['api/administracion/gastos/informe', ['GET', 'HEAD']],
             ['api/salud', ['GET', 'HEAD']],
             ['api/mi-sesion', ['GET', 'HEAD']],
             ['api/mi-perfil', ['GET', 'HEAD']],
@@ -101,6 +111,7 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/administracion/paquetes/{paquete}/estado', ['POST']],
             ['api/graduandos/programacion', ['GET', 'HEAD']],
             ['api/graduandos/filtros', ['GET', 'HEAD']],
+            ['api/graduandos/informe', ['GET', 'HEAD']],
             ['api/graduandos', ['GET', 'HEAD']],
             ['api/graduandos', ['POST']],
             ['api/graduandos/{graduando}', ['GET', 'HEAD']],

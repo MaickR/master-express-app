@@ -37,7 +37,7 @@ function Selector({ etiqueta, valor, cambiar, opciones, inicial, error }) {
   );
 }
 
-function Filtros({ filtros, cambiar, opciones }) {
+export function FiltrosGastos({ filtros, cambiar, opciones }) {
   const [buscar, setBuscar] = useState('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
@@ -243,7 +243,7 @@ export default function GestionGastos({ actorId }) {
       </div>
       {!conectado && <p role="status">Sin conexión. La información visible puede estar desactualizada.</p>}
       {aviso && <p role="status" className="text-exito">{aviso}</p>}
-      {!indisponible && <Filtros filtros={filtros} opciones={opciones} cambiar={nuevos => { setFiltros(nuevos); setPagina(1); }} />}
+      {!indisponible && <FiltrosGastos filtros={filtros} opciones={opciones} cambiar={nuevos => { setFiltros(nuevos); setPagina(1); }} />}
       {consultaOpciones.isError && <p role="alert">No se pudieron consultar las opciones de gastos. <Button variant="link"
         className="min-h-11" onClick={() => consultaOpciones.refetch()}>Volver a intentar</Button></p>}
       {lista.isError && <div role="alert">

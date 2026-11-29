@@ -9,6 +9,7 @@ use App\Models\SolicitudInstitucional;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 
 class DecisionInstitucionalController extends Controller
@@ -32,6 +33,35 @@ class DecisionInstitucionalController extends Controller
             'data' => $pagina->getCollection()->map(fn (SolicitudInstitucional $solicitud): array => $solicitud->resumen())->values(),
             'hayMas' => $pagina->hasMorePages(),
         ], headers: ['Cache-Control' => 'no-store']);
+    }
+
+    public function comunicaciones(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', SolicitudInstitucional::class);
+        $datos = $request->validate([
+            'tipo' => ['sometimes', 'in:aprobada,rechazada'],
+            'estado' => ['sometimes', 'in:pendiente,enviando,enviada,fallida'],
+            'referencia' => ['sometimes', 'integer', 'min:1'],
+            'page' => ['sometimes', 'integer', 'between:1,1000000'],
+            'desde' => ['sometimes', 'date_format:Y-m-d'],
+            'hasta' => ['sometimes', 'date_format:Y-m-d', ...($request->filled('desde') ? ['after_or_equal:desde'] : [])],
+        ]);
+        $consulta = SolicitudInstitucional::query()->whereNotNull('notificacion_estado');
+        foreach (['tipo' => 'estado', 'estado' => 'notificacion_estado', 'referencia' => 'id'] as $filtro => $columna) {
+            if (isset($datos[$filtro])) {
+                $consulta->where($columna, $datos[$filtro]);
+            }
+        }
+        foreach (['desde' => '>=', 'hasta' => '<'] as $campo => $signo) {
+            if (isset($datos[$campo])) {
+                $fecha = Carbon::parse($datos[$campo], 'America/Bogota')->startOfDay();
+                $consulta->where('decidida_en', $signo, ($campo === 'hasta' ? $fecha->addDay() : $fecha)->utc());
+            }
+        }
+        $filas = $consulta->orderByDesc('decidida_en')->orderByDesc('id')
+            ->paginate(25, ['id', 'estado', 'email', 'decidida_en', 'notificacion_estado']);
+
+        return response()->json($filas, headers: ['Cache-Control' => 'no-store, private']);
     }
 
     public function decisiones(): JsonResponse

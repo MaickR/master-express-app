@@ -30,7 +30,7 @@ async function leer<T>(esquema: z.ZodType<T>, respuesta: Response): Promise<T> {
 }
 
 const revalidacion = {
-  retry: false, gcTime: 0, refetchOnWindowFocus: 'always', refetchOnReconnect: 'always',
+  retry: false, gcTime: 0, refetchInterval: 20000, refetchOnWindowFocus: 'always', refetchOnReconnect: 'always',
 } as const;
 
 function usarConsulta<T>(

@@ -30,6 +30,7 @@ export default defineConfig({
         // Base44 lee el entorno desde la raíz de npm antes de fijar la raíz web.
         return {
           root: web,
+          server: { fs: { allow: [repositorio, base44Dist, ...[process.env.ME_QA_VITE_CACHE_DIR].filter(Boolean)] } },
           resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
         };
       },

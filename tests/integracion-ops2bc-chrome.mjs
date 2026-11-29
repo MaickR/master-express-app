@@ -186,6 +186,27 @@ try {
   await navegar('/'); await hasta(() => texto('Panel de administración'), 'No recuperó sesión.');
   const total = (await solicitud('/api/graduandos')).datos.total;
   await hasta(() => leer(numero => [...document.querySelectorAll('.panel-indicador')].some(el=>el.textContent.includes('Graduandos')&&el.textContent.includes(String(numero))), total), 'El indicador no coincide con Laravel.');
+  if (process.env.ME_ADMIN_FINAL === 'true') {
+    for (const titulo of ['Colaboradores', 'Eventos', 'Pagos', 'Ingresos', 'Gastos', 'Pendientes de atención']) {
+      assert.equal(await texto(titulo), true, 'Falta en el panel: ' + titulo);
+    }
+    await leer(() => document.querySelector('.panel-indicador')?.click());
+    await hasta(() => leer(() => !!document.querySelector('[role="dialog"]')), 'El indicador no abre el detalle.');
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await hasta(() => leer(() => !document.querySelector('[role="dialog"]')), 'Escape no cerró el detalle.');
+    await clic('Gastos'); await hasta(() => texto('Nuevo gasto'), 'No abre Gastos.');
+    await clic('Resumen Financiero'); await hasta(() => texto('Resultado de caja'), 'No abre el resumen financiero.');
+    await clic('Reportes'); await hasta(() => texto('Resumen operativo'), 'No abre reportes.');
+    await clic('Comunicaciones'); await hasta(() => texto('Avisos transaccionales'), 'No abre comunicaciones.');
+    await clic('Panel Principal'); await hasta(() => texto('Indicadores de la operación'), 'No volvió al panel.');
+    for (const ancho of [425, 1024, 1280, 1920]) {
+      await dimensiones(ancho, ancho >= 1280 ? 900 : 800);
+      const desborde = await leer(() => document.documentElement.scrollWidth - innerWidth);
+      assert.ok(desborde <= 1, 'Desborde horizontal en ' + ancho);
+    }
+    await dimensiones(1440);
+  }
   await clic('Registros de Graduandos'); await hasta(() => texto('Graduandos e inscripciones'), 'No abre listado.');
   await campo('#gestion-buscar-graduando', documento); await hasta(() => texto('QA Graduando editado ' + sufijo), 'No persistió tras recargar.');
   const responsive = [];

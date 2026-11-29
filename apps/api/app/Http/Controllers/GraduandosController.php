@@ -17,37 +17,30 @@ class GraduandosController extends Controller
 {
     public function index(ListarGraduandos $request, GraduandoPolicy $politica, RegistroPolicy $registros): JsonResponse
     {
-        $consulta = $politica->consulta($request->user())->withExists(['vinculos as vinculado' => fn ($vinculos) => $vinculos->where('estado', 'activo')]);
-        $buscar = trim((string) $request->validated('buscar', ''));
-        if ($buscar !== '') {
-            $consulta->where(function ($filtro) use ($buscar): void {
-                $patron = '%'.addcslashes($buscar, '%_\\').'%';
-                $filtro->where('nombre_completo', 'like', $patron)->orWhere('correo', 'like', $patron)->orWhere('numero_documento', $buscar);
-            });
-        }
-        $estado = $request->validated('vinculacion');
-        if ($estado !== null) {
-            $vinculos = fn ($vinculo) => $vinculo->where('estado', 'activo');
-            $estado === 'activa' ? $consulta->whereHas('vinculos', $vinculos) : $consulta->whereDoesntHave('vinculos', $vinculos);
-        }
-        $filtros = $request->safe()->only(['evento_id', 'ceremonia_id', 'institucion_id', 'sede_id']);
-        if ($filtros !== []) {
-            // * El mismo registro autorizado debe satisfacer todos los filtros.
-            $inscripciones = $registros->consulta($request->user());
-            foreach ($filtros as $campo => $valor) {
-                if ($campo === 'ceremonia_id') {
-                    $inscripciones->where($campo, $valor);
-                } else {
-                    $inscripciones->whereHas('ceremonia.evento', fn ($eventos) => $eventos->where($campo === 'evento_id' ? 'id' : $campo, $valor));
-                }
-            }
-            $consulta->whereIn('id', $inscripciones->select('graduando_id'));
-        }
+        $consulta = $this->filtrar($request, $politica, $registros);
         $pagina = $consulta->latest('id')->paginate(25);
         $rolGestion = $politica->rolDeGestion($request->user());
 
         return response()->json(['data' => $pagina->getCollection()->map(fn ($fila) => $this->recurso($fila, $request, $politica->permiteEditar($request->user(), $fila, $rolGestion))),
             'total' => $pagina->total(), 'hayMas' => $pagina->hasMorePages()], headers: ['Cache-Control' => 'no-store']);
+    }
+
+    public function informe(ListarGraduandos $request, GraduandoPolicy $politica, RegistroPolicy $registros): JsonResponse
+    {
+        $consulta = $this->filtrar($request, $politica, $registros);
+        $filas = (clone $consulta)->withCount('registros')->latest('id')->limit(1001)->get();
+        abort_if($filas->count() > 1000, 422, 'Acota los filtros a un máximo de 1000 graduandos por archivo.');
+
+        return response()->json([
+            'generado_en' => now('America/Bogota')->toIso8601String(),
+            'total' => (clone $consulta)->count(),
+            'filas' => $filas->map(fn (Graduando $fila): array => [
+                'id' => $fila->id,
+                'nombre' => $fila->nombre_completo,
+                'vinculado' => (bool) $fila->vinculado,
+                'inscripciones' => $fila->registros_count,
+            ])->values(),
+        ], headers: ['Cache-Control' => 'no-store, private']);
     }
 
     public function show(Request $request, string $graduando, GraduandoPolicy $politica): JsonResponse
@@ -96,6 +89,38 @@ class GraduandosController extends Controller
             'id' => $evento->id, 'nombre' => $evento->institucion->nombre.' · '.$evento->fecha->format('Y-m-d').' · '.($evento->sede?->nombre ?? 'Sin sede'),
             'ceremonias' => $evento->ceremonias->map(fn ($ceremonia) => ['id' => $ceremonia->id, 'nombre' => $ceremonia->nombre]),
         ]), 'hayMas' => $pagina->hasMorePages()], headers: ['Cache-Control' => 'no-store']);
+    }
+
+    private function filtrar(ListarGraduandos $request, GraduandoPolicy $politica, RegistroPolicy $registros)
+    {
+        $consulta = $politica->consulta($request->user())->withExists(['vinculos as vinculado' => fn ($vinculos) => $vinculos->where('estado', 'activo')]);
+        $buscar = trim((string) $request->validated('buscar', ''));
+        if ($buscar !== '') {
+            $consulta->where(function ($filtro) use ($buscar): void {
+                $patron = '%'.addcslashes($buscar, '%_\\').'%';
+                $filtro->where('nombre_completo', 'like', $patron)->orWhere('correo', 'like', $patron)->orWhere('numero_documento', $buscar);
+            });
+        }
+        $estado = $request->validated('vinculacion');
+        if ($estado !== null) {
+            $vinculos = fn ($vinculo) => $vinculo->where('estado', 'activo');
+            $estado === 'activa' ? $consulta->whereHas('vinculos', $vinculos) : $consulta->whereDoesntHave('vinculos', $vinculos);
+        }
+        $filtros = $request->safe()->only(['evento_id', 'ceremonia_id', 'institucion_id', 'sede_id']);
+        if ($filtros !== []) {
+            // * El mismo registro autorizado debe satisfacer todos los filtros.
+            $inscripciones = $registros->consulta($request->user());
+            foreach ($filtros as $campo => $valor) {
+                if ($campo === 'ceremonia_id') {
+                    $inscripciones->where($campo, $valor);
+                } else {
+                    $inscripciones->whereHas('ceremonia.evento', fn ($eventos) => $eventos->where($campo === 'evento_id' ? 'id' : $campo, $valor));
+                }
+            }
+            $consulta->whereIn('id', $inscripciones->select('graduando_id'));
+        }
+
+        return $consulta;
     }
 
     private function recurso(Graduando $fila, Request $request, ?bool $puedeEditar = null): array

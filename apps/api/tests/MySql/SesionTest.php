@@ -168,9 +168,10 @@ class SesionTest extends CasoMySql
         $this->solicitar('GET', '/api/mi-sesion', [], $login)->assertOk()->assertExactJson(['data' => [
             'id' => $graduando->id, 'nombre' => $graduando->name, 'correo' => $graduando->email, 'roles' => ['graduando'],
         ]]);
-        foreach ([self::CUENTAS, '/api/instituciones', '/api/eventos', '/api/registros'] as $ruta) {
+        foreach ([self::CUENTAS, '/api/instituciones', '/api/eventos'] as $ruta) {
             $this->solicitar('GET', $ruta, [], $login)->assertForbidden();
         }
+        $this->solicitar('GET', '/api/registros', [], $login)->assertOk()->assertJsonCount(0, 'data');
         $this->solicitar('POST', '/api/ceremonias/1/registros', [], $login)->assertForbidden();
 
         $datos = $this->datosDeRestablecimiento($graduando, $csrf);
@@ -596,7 +597,8 @@ class SesionTest extends CasoMySql
             'numero_ceremonias' => 1,
         ]);
         $ceremonia = $evento->ceremonias()->sole();
-        $graduando = Graduando::query()->create(['nombre_completo' => 'Graduando ficticio']);
+        $graduando = new Graduando(['nombre_completo' => 'Graduando ficticio']);
+        $graduando->forceFill(['creado_por' => $colaborador->id])->save();
         $ruta = '/api/ceremonias/'.$ceremonia->id.'/registros';
         $entrada = [
             'operation_id' => (string) Str::uuid(),

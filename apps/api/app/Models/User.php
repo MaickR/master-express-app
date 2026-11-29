@@ -37,10 +37,20 @@ class User extends Authenticatable
         return $this->belongsToMany(Rol::class, 'rol_user')->withTimestamps();
     }
 
-    /** @return list<string> */
+    /**
+     * Roles que pueden abrir sesión operativa.
+     * El núcleo comercial no habilita Vendedor ni Finanzas: su portal sigue pendiente.
+     *
+     * @return list<string>
+     */
+    public static function rolesHabilitados(): array
+    {
+        return self::ROLES_DE_ACCESO;
+    }
+
     public function codigosDeAcceso(): array
     {
-        return $this->roles()->whereIn('codigo', self::ROLES_DE_ACCESO)
+        return $this->roles()->whereIn('codigo', self::rolesHabilitados())
             ->orderBy('codigo')->pluck('codigo')->all();
     }
 
@@ -67,7 +77,7 @@ class User extends Authenticatable
         $consulta->where('activa', true)
             ->whereNotNull('email_verified_at')
             ->whereHas('roles', fn (Builder $roles) => $roles->where('codigo', 'graduando'))
-            ->whereDoesntHave('roles', fn (Builder $roles) => $roles->whereIn('codigo', self::ROLES_DE_ACCESO));
+            ->whereDoesntHave('roles', fn (Builder $roles) => $roles->whereIn('codigo', self::rolesHabilitados()));
     }
 
     public function puedeRecuperarContrasena(): bool

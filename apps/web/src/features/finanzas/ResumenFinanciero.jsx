@@ -1,37 +1,37 @@
-import { Card, CardContent } from '@/shared/ui/card';
-import { Button } from '@/shared/ui/button';
+import { usarResumen } from '@/features/paneles/cliente-resumen';
+import { usarFinanzas } from '@/features/ventas/cliente-comercial';
+import { Ventas } from '@/features/ventas/consulta-comercial';
+import IndicadorDetallado from '@/shared/components/indicador-detallado';
 import { estadoTotalGastos, formatoCOP, usarTotalGastos } from './cliente-gastos';
 
-export default function ResumenFinanciero({ actorId }) {
-  const total = usarTotalGastos(actorId);
-
-  return (
-    <div className="space-y-4">
-      <h2 className="font-heading text-2xl font-bold">Resumen financiero</h2>
-      <dl className="grid gap-3 sm:grid-cols-2">
-        {[
-          ['Gastos registrados vigentes', estadoTotalGastos(total)],
-          ['Importe de gastos anulados', total.data && !total.isError ? formatoCOP(total.data.anulados_cop) : 'Sin información disponible'],
-          ['Gastos pagados', 'Sin información disponible'],
-          ['Ventas registradas', 'Pendiente de gestión de ventas'],
-          ['Recaudos confirmados', 'Pendiente de gestión de recaudos'],
-          ['Pendiente por cobrar', 'Pendiente de gestión de ventas y recaudos'],
-          ['Resultado financiero', 'Pendiente de ventas, recaudos y confirmación de pagos'],
-        ].map(([etiqueta, valor]) => (
-          <Card key={etiqueta}>
-            <CardContent className="space-y-1 p-4">
-              <dt className="text-sm text-muted-foreground">{etiqueta}</dt>
-              <dd className="break-words font-semibold tabular-nums">{valor}</dd>
-            </CardContent>
-          </Card>
-        ))}
-      </dl>
-      {total.isError && (
-        <div role="alert" className="space-y-2">
-          <p>No se pudieron consultar los totales de gastos.</p>
-          <Button variant="outline" className="min-h-11" onClick={() => total.refetch()}>Volver a intentar</Button>
-        </div>
-      )}
-    </div>
-  );
+export default function ResumenFinanciero({ actorId, navegar }) {
+  const gastos = usarTotalGastos(actorId);
+  const resumen = usarResumen(actorId);
+  const comercial = usarFinanzas(actorId);
+  const c = comercial.isSuccess ? comercial.data : null;
+  const pesos = n => n == null ? 'Sin información disponible' : formatoCOP(n);
+  const g = gastos.isSuccess ? gastos.data : null;
+  const personas = resumen.isSuccess && resumen.data.graduandos;
+  const tarjetas = [
+    ['Graduandos', personas?.total, 'Personas registradas, con independencia de sus ventas.', 'registros'],
+    ['Ventas registradas', pesos(c?.vendido_cop), 'Valor de los paquetes al momento de la venta.'],
+    ['Pagos completos', c?.completas, 'Ventas cuyo saldo confirmado es cero.'],
+    ['Pagos pendientes', c?.pendientes, 'Ventas que conservan saldo después del recaudo confirmado.'],
+    ['Total abonado', pesos(c?.abonado_cop), 'Todos los abonos registrados, incluidos los que esperan verificación.'],
+    ['Recaudos confirmados', pesos(c?.recaudado_cop), 'Abonos que ya tienen confirmación registrada.'],
+    ['Pendiente por cobrar', pesos(c?.saldo_cop), 'Valor vendido menos recaudos confirmados.'],
+    ['Gastos registrados vigentes', estadoTotalGastos(gastos), 'Gastos vigentes de toda la operación. Un gasto registrado no equivale, por sí solo, a un egreso pagado.', 'gastos'],
+    ['Importe de gastos anulados', pesos(g?.anulados_cop), 'Importe histórico excluido del total vigente.', 'gastos'],
+    ['Resultado de caja', 'Sin información disponible', 'Faltan egresos efectivamente pagados para calcular el resultado de caja.'],
+  ];
+  return <div className="space-y-5"><h2 className="font-heading text-2xl font-bold">Resumen financiero</h2>
+    <p>Acumulado de toda la operación · COP</p>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tarjetas.map(([titulo, valor, descripcion, destino]) =>
+      <IndicadorDetallado key={titulo} titulo={titulo} valor={valor ?? 'Sin información disponible'} descripcion={descripcion}
+        filas={valor == null ? [] : [[titulo, valor]]} accion={destino === 'registros' ? 'Consultar graduandos' : 'Consultar gastos'}
+        alAbrir={destino ? () => navegar(destino) : undefined} />)}</div>
+    {[['gastos', gastos], ['finanzas', comercial], ['graduandos', resumen]].map(([nombre, consulta]) => consulta.isError &&
+      <button type="button" key={nombre} className="min-h-11 underline" onClick={() => consulta.refetch()}>Reintentar consulta de {nombre}</button>)}
+    <Ventas actorId={actorId} />
+  </div>;
 }

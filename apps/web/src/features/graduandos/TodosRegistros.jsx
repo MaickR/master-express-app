@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/integrations/base44/base44Client";
-import { ClipboardList, Search, GraduationCap, CheckCircle, AlertCircle, Image, User, ChevronDown, ChevronUp } from "lucide-react";
+import { ClipboardList, Search, CheckCircle, AlertCircle, Image, ChevronDown, ChevronUp } from "lucide-react";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Badge } from "@/shared/ui/badge";

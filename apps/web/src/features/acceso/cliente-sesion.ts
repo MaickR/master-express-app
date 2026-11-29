@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const rolesInternos = z.enum(['administrador', 'colaborador']);
 export type RolInterno = z.infer<typeof rolesInternos>;
-const rolesDeSesion = z.enum([...rolesInternos.options, 'graduando', 'institucion']);
+const rolesDeSesion = z.enum([...rolesInternos.options, 'vendedor', 'finanzas', 'graduando', 'institucion']);
 export type RolDeSesion = z.infer<typeof rolesDeSesion>;
 
 const contratoSesion = z.object({

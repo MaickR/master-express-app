@@ -38,7 +38,7 @@ class CuentasInternasController extends Controller
             'hasta' => ['nullable', 'date_format:Y-m-d', ...($request->filled('desde') ? ['after_or_equal:desde'] : [])],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
-        $portal = fn ($roles) => $roles->whereIn('codigo', User::ROLES_DE_ACCESO);
+        $portal = fn ($roles) => $roles->whereIn('codigo', User::rolesHabilitados());
         $busqueda = trim($filtros['q'] ?? '');
         $patron = '%'.strtr($busqueda, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
 
@@ -72,7 +72,7 @@ class CuentasInternasController extends Controller
                 'principal' => (bool) $cuenta->principal,
                 'creada_en' => $cuenta->created_at?->toDateString(),
                 'cambio_clave_pendiente' => (bool) $cuenta->cambio_clave_pendiente,
-                'acceso_disponible' => $cuenta->activa && $cuenta->roles->whereIn('codigo', User::ROLES_DE_ACCESO)->isNotEmpty(),
+                'acceso_disponible' => $cuenta->activa && $cuenta->roles->whereIn('codigo', User::rolesHabilitados())->isNotEmpty(),
                 'roles' => $cuenta->roles->pluck('codigo'),
             ]),
             'hayMas' => $cuentas->hasMorePages(),

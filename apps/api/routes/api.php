@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\ComercialController;
 use App\Http\Controllers\CuentasInternasController;
+use App\Http\Controllers\DecisionInstitucionalController;
 use App\Http\Controllers\EventosController;
 use App\Http\Controllers\GastosController;
 use App\Http\Controllers\GraduandosController;
@@ -10,9 +12,20 @@ use App\Http\Controllers\MiPerfilController;
 use App\Http\Controllers\MiSesionController;
 use App\Http\Controllers\PaquetesController;
 use App\Http\Controllers\RegistrosController;
+use App\Http\Controllers\ResumenOperativoController;
 use App\Http\Controllers\VinculosGraduandosController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth:web', 'throttle:100,1'])->prefix('comercial')->controller(ComercialController::class)->group(function (): void {
+    Route::get('/resumen', 'resumen');
+    Route::get('/ventas', 'index');
+    Route::get('/ventas/informe', 'informe');
+    Route::post('/ventas', 'operar');
+    Route::get('/ventas/{venta}', 'show')->whereUuid('venta');
+    Route::post('/ventas/{venta}/abonos', 'operar')->whereUuid('venta');
+    Route::post('/ventas/{venta}/abonos/{abono}/confirmacion', 'operar')->whereUuid(['venta', 'abono']);
+});
 
 Route::get('/salud', fn (): JsonResponse => response()->json([
     'estado' => 'correcto',
@@ -54,11 +67,15 @@ Route::middleware(['auth:web', 'throttle:vinculacion-graduandos'])
         Route::post('/{vinculo}/correccion', 'corregir')->whereNumber('vinculo')->name('corregir');
     });
 
+Route::get('/administracion/comunicaciones', [DecisionInstitucionalController::class, 'comunicaciones'])->middleware(['auth:web', 'throttle:60,1']);
+Route::get('/administracion/resumen', ResumenOperativoController::class)->middleware(['auth:web', 'throttle:60,1']);
+
 Route::get('/instituciones', [InstitucionesController::class, 'index'])->middleware('auth:web')->name('instituciones.index');
 
 Route::middleware(['auth:web', 'throttle:120,1'])->prefix('administracion/gastos')
     ->name('gastos.')->controller(GastosController::class)->group(function (): void {
         Route::get('/', 'index')->name('index');
+        Route::get('/informe', 'informe')->name('informe');
         Route::get('/total', 'total')->name('total');
         Route::get('/opciones', 'opciones')->name('opciones');
         Route::post('/', 'store')->name('store');
@@ -99,6 +116,7 @@ Route::middleware('auth:web')->prefix('administracion/paquetes')->name('paquetes
 Route::middleware(['auth:web', 'throttle:60,1'])->prefix('graduandos')->controller(GraduandosController::class)->group(function (): void {
     Route::get('/programacion', 'programacion');
     Route::get('/filtros', 'filtros');
+    Route::get('/informe', 'informe');
     Route::get('/', 'index');
     Route::post('/', 'store');
     Route::get('/{graduando}', 'show')->whereNumber('graduando');

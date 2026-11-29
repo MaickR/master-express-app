@@ -47,6 +47,27 @@ class GastosController extends Controller
         return $this->respuesta(['data' => $this->sumar($this->filtrar($request->validated()))]);
     }
 
+    public function informe(ListarGastos $request): JsonResponse
+    {
+        return DB::transaction(function () use ($request): JsonResponse {
+            $filtros = $request->safe()->except('page');
+            $consulta = $this->filtrar($filtros);
+            $filas = (clone $consulta)->orderBy('fecha')->orderBy('id')->limit(1001)->get();
+            abort_if($filas->count() > 1000, 422, 'Acota los filtros a un máximo de 1000 gastos por archivo.');
+
+            return $this->respuesta([
+                'generado_en' => now('America/Bogota')->toIso8601String(),
+                'filtros' => (object) $filtros,
+                'totales' => $this->sumar($consulta),
+                'filas' => $filas->map(fn ($g) => [
+                    'id' => $g->id, 'fecha' => $g->fecha->toDateString(), 'concepto' => $g->concepto,
+                    'categoria' => $g->categoria, 'importe_cop' => (string) $g->importe_cop,
+                    'estado' => $g->anulado_en ? 'Anulado' : 'Registrado',
+                ]),
+            ]);
+        });
+    }
+
     public function opciones(): JsonResponse
     {
         Gate::authorize('viewAny', Gasto::class);
