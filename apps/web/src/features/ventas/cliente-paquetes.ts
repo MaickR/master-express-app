@@ -1,0 +1,89 @@
+import { z } from 'zod';
+import { ErrorSesion, mensajeSesion, solicitar } from '@/features/acceso/cliente-sesion';
+
+const ruta = '/api/administracion/paquetes';
+const maximoPrecio = 4294967295;
+export const referenciaValida = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
+export const precioValido = (precio: string) => /^[0-9]{1,10}$/.test(precio) && Number(precio) <= maximoPrecio;
+export const formatoCop = new Intl.NumberFormat('es-CO', {
+  style: 'currency', currency: 'COP', minimumFractionDigits: 0, maximumFractionDigits: 0,
+});
+const contratoPaquete = z.object({
+  id: z.string(),
+  referencia: z.string(),
+  nombre: z.string(),
+  descripcion: z.string().nullable(),
+  precio: z.number().int().min(0).max(maximoPrecio),
+  moneda: z.literal('COP'),
+  componentes: z.array(z.object({ tipo: z.enum(['producto', 'servicio']), nombre: z.string(), cantidad: z.number().int().positive() })),
+  activo: z.boolean(),
+  revision: z.number().int(),
+  actualizado_en: z.string().datetime(),
+});
+const contratoListado = z.object({
+  data: z.array(contratoPaquete),
+  meta: z.object({ total: z.number().int(), last_page: z.number().int() }),
+});
+
+export type Paquete = z.infer<typeof contratoPaquete>;
+type DatosPaquete = { nombre: string; descripcion: string | null; precio: string };
+
+async function leer<T>(respuesta: Response, contrato: z.ZodType<T>): Promise<T> {
+  const resultado = contrato.safeParse(await respuesta.json().catch(() => null));
+  if (!resultado.success) throw new ErrorSesion(0);
+  return resultado.data;
+}
+
+export async function listarPaquetes(pagina: number, filtros: Record<string, string>, signal: AbortSignal) {
+  const parametros = new URLSearchParams({ page: String(pagina) });
+  for (const [campo, valor] of Object.entries(filtros)) if (valor.trim()) parametros.set(campo, valor.trim());
+  return leer(await solicitar(`${ruta}?${parametros}`, signal), contratoListado);
+}
+
+async function guardar(destino: string, datos: object) {
+  if (!navigator.onLine) throw new ErrorSesion(0);
+  const signal = AbortSignal.timeout(15000);
+  await solicitar('/sanctum/csrf-cookie', signal);
+  return leer(
+    await solicitar(destino, signal, datos, ['referencia', 'nombre', 'descripcion', 'precio', 'revision', 'activo']),
+    z.object({ data: contratoPaquete }),
+  );
+}
+
+export function guardarPaquete(datos: DatosPaquete, referencia: string, paquete?: Paquete) {
+  return paquete
+    ? guardar(`${ruta}/${paquete.id}`, { ...datos, revision: paquete.revision })
+    : guardar(ruta, { ...datos, referencia });
+}
+
+export function cambiarEstadoPaquete(paquete: Paquete) {
+  return guardar(`${ruta}/${paquete.id}/estado`, { activo: !paquete.activo, revision: paquete.revision });
+}
+
+export function mensajePaquetes(error: unknown): string {
+  if (error instanceof ErrorSesion) {
+    switch (error.estado) {
+      case 403: return 'Tu cuenta no tiene acceso al catálogo de paquetes.';
+      case 404: return 'El paquete ya no está disponible. Actualiza la lista.';
+      case 409: return 'El paquete cambió en otra sesión. Cierra y vuelve a abrirlo para revisar los cambios.';
+      case 422: return 'Revisa los campos marcados e intenta de nuevo.';
+      case 503: return 'El catálogo de paquetes todavía no está disponible.';
+      case 401: case 419: case 429: case 0: return mensajeSesion(error);
+    }
+  }
+  return 'No se pudo completar la solicitud. Vuelve a intentar.';
+}
+
+/** Consulta paginada completa del subconjunto autorizado por servidor. */
+export async function consultarCatalogoActivo(signal: AbortSignal): Promise<Paquete[]> {
+  const paquetes: Paquete[] = [];
+  let pagina = 1;
+  let ultima = 1;
+  do {
+    const resultado = await listarPaquetes(pagina, { estado: 'activo' }, signal);
+    paquetes.push(...resultado.data);
+    ultima = resultado.meta.last_page;
+    pagina++;
+  } while (pagina <= ultima);
+  return paquetes;
+}

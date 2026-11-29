@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\GuardarPaquete;
+use App\Http\Requests\ListarPaquetes;
+use App\Http\Resources\PaqueteResource;
+use App\Models\Paquete;
+use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+
+class PaquetesController extends Controller
+{
+    public function index(ListarPaquetes $request): JsonResponse
+    {
+        $filtros = $request->validated();
+        $consulta = Paquete::query();
+        if (! in_array('administrador', $request->user()->codigosDeAcceso(), true)) {
+            $consulta->where('activo', true);
+        }
+        if (isset($filtros['estado'])) {
+            $consulta->where('activo', $filtros['estado'] === 'activo');
+        }
+        if (isset($filtros['buscar'])) {
+            $patron = '%'.strtr($filtros['buscar'], ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $consulta->whereRaw("(nombre LIKE ? ESCAPE '!' OR referencia LIKE ? ESCAPE '!')", [$patron, $patron]);
+        }
+
+        return PaqueteResource::collection($consulta->orderBy('id')->paginate(25)->appends($filtros))
+            ->response()->header('Cache-Control', 'no-store');
+    }
+
+    public function show(string $paquete): JsonResponse
+    {
+        Gate::authorize('viewAny', Paquete::class);
+
+        $registro = $this->buscar($paquete);
+        abort_unless($registro->activo || in_array('administrador', request()->user()->codigosDeAcceso(), true), 404);
+
+        return $this->detalle($registro);
+    }
+
+    public function store(GuardarPaquete $request): JsonResponse
+    {
+        try {
+            $paquete = DB::transaction(function () use ($request): Paquete {
+                $actor = $this->autorizarEscritura($request->user(), 'create');
+                $paquete = new Paquete($request->validated());
+                $paquete->forceFill(['creado_por' => $actor->id, 'actualizado_por' => $actor->id])->saveOrFail();
+
+                return $paquete;
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['referencia' => 'Ya existe un paquete con esta referencia.']);
+        }
+
+        return $this->detalle($paquete)->setStatusCode(201);
+    }
+
+    public function update(GuardarPaquete $request, string $paquete): JsonResponse
+    {
+        $datos = $request->validated();
+        $resultado = DB::transaction(function () use ($request, $paquete, $datos): Paquete {
+            $actor = $this->autorizarEscritura($request->user(), 'update');
+            $vigente = $this->buscar($paquete, bloquear: true);
+            abort_if($vigente->revision !== (int) $datos['revision'], 409, 'El paquete cambió. Vuelve a abrirlo para revisar la versión vigente.');
+
+            $vigente->fill(Arr::except($datos, ['revision']));
+            if ($vigente->isDirty()) {
+                $vigente->revision++;
+                $vigente->actualizado_por = $actor->id;
+                $vigente->saveOrFail();
+            }
+
+            return $vigente;
+        }, 3);
+
+        return $this->detalle($resultado);
+    }
+
+    private function buscar(string $id, bool $bloquear = false): Paquete
+    {
+        $paquete = Paquete::query()->when($bloquear, fn ($consulta) => $consulta->lockForUpdate())->find($id);
+        abort_unless($paquete, 404, 'El paquete no existe.');
+
+        return $paquete;
+    }
+
+    private function autorizarEscritura(User $actor, string $permiso): User
+    {
+        $vigente = User::query()->lockForUpdate()->find($actor->id);
+        abort_if(! $vigente || $vigente->version_sesion !== $actor->version_sesion, 401, 'Tu sesión terminó.');
+        Gate::forUser($vigente)->authorize($permiso, Paquete::class);
+
+        return $vigente;
+    }
+
+    private function detalle(Paquete $paquete): JsonResponse
+    {
+        return PaqueteResource::make($paquete)->response()->header('Cache-Control', 'no-store');
+    }
+}

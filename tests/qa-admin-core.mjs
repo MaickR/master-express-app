@@ -16,14 +16,17 @@ console.log('Proceso de ensayo automatizado:', process.pid);
 const raiz = fileURLToPath(new URL('../', import.meta.url));
 const graduandos = process.argv.includes('--graduandos');
 const eventos = process.argv.includes('--eventos');
-const suite = graduandos ? ['tests/MySql/GestionGraduandosTest.php', 'tests/MySql/RegistrosTest.php', 'tests/MySql/VinculacionGraduandosTest.php', 'tests/MySql/GestionGraduandosConcurrenciaTest.php'] : eventos
+const paquetes = process.argv.includes('--paquetes');
+const integracion = process.argv.includes('--integracion');
+if ([eventos, paquetes, graduandos, integracion].filter(Boolean).length > 1) throw new Error('Selecciona una sola suite de QA.');
+const suite = integracion ? ['tests/MySql/PaquetesTest.php', 'tests/MySql/GestionGraduandosTest.php', 'tests/Feature/IdentidadSinExposicionTest.php', 'tests/Feature/EnsayoEventosTest.php'] : graduandos ? ['tests/MySql/GestionGraduandosTest.php', 'tests/MySql/RegistrosTest.php', 'tests/MySql/VinculacionGraduandosTest.php', 'tests/MySql/GestionGraduandosConcurrenciaTest.php'] : eventos
   ? ['tests/MySql/EventosTest.php', 'tests/MySql/RegistrosTest.php', 'tests/MySql/ProgramacionInstitucionalTest.php', 'tests/Feature/EnsayoEventosTest.php']
-  : ['tests/MySql/AdminCoreTest.php'];
-const chrome = graduandos ? 'tests/graduandos-chrome.mjs' : eventos ? 'tests/eventos-chrome.mjs' : 'tests/admin-core-chrome.mjs';
+  : [paquetes ? 'tests/MySql/PaquetesTest.php' : 'tests/MySql/AdminCoreTest.php'];
+const chrome = integracion ? 'tests/integracion-ops2bc-chrome.mjs' : graduandos ? 'tests/graduandos-chrome.mjs' : eventos ? 'tests/eventos-chrome.mjs' : paquetes ? 'tests/paquetes-chrome.mjs' : 'tests/admin-core-chrome.mjs';
 const api = join(raiz, 'apps/api');
 const baseTemporal = process.env.ME_QA_TEMP_DIR || tmpdir();
 await mkdir(baseTemporal, { recursive: true });
-const carpeta = await mkdtemp(join(baseTemporal, graduandos ? 'me-ops2c-' : eventos ? 'me-ops2a-' : 'me-admin-core-'));
+const carpeta = await mkdtemp(join(baseTemporal, integracion ? 'me-integracion-ops2bc-' : paquetes ? 'me-ops2b-' : graduandos ? 'me-ops2c-' : eventos ? 'me-ops2a-' : 'me-admin-core-'));
 const datos = join(carpeta, 'mysql');
 const bin = 'C:/Program Files/MySQL/MySQL Server 9.1/bin';
 const puerto = 3338;
@@ -46,6 +49,7 @@ const env = { ...process.env, ME_QA_AUTOMATIZADO: 'true', ME_QA_MYSQL_PORT: Stri
   CACHE_STORE: 'array', QUEUE_CONNECTION: 'database', MAIL_MAILER: 'array',
   MAIL_URL: '', MAIL_FROM_ADDRESS: 'qa@example.invalid', LOG_CHANNEL: 'null',
   SANCTUM_STATEFUL_DOMAINS: '127.0.0.1:5189,127.0.0.1:8018', BCRYPT_ROUNDS: '4',
+  ME_CATALOGO_PAQUETES_HABILITADO: paquetes || integracion ? 'true' : 'false',
 };
 
 function ejecutar(cmd, args, entrada, opciones = {}) {
@@ -119,11 +123,15 @@ $entrada = json_decode(stream_get_contents(STDIN), true);
 $usuario = App\Models\User::create(['name' => 'Administrador automatizado', 'email' => 'administracion-automatizada@example.invalid', 'password' => $entrada['clave']]);
 $usuario->roles()->attach(App\Models\Rol::where('codigo', 'administrador')->firstOrFail()->id);
 $usuario->forceFill(['principal' => true])->saveOrFail();
+if (config('catalogo.habilitado')) {
+    $otro = App\Models\User::create(['name' => 'Administrador catálogo QA', 'email' => 'catalogo-qa@example.invalid', 'password' => $entrada['clave']]);
+    $otro->roles()->attach(App\Models\Rol::where('codigo', 'administrador')->firstOrFail()->id);
+}
 echo 'PASS Identidad sintética creada exclusivamente en instancia nueva; buzón sin verificar.';
 `);
     // La credencial de automatización solo vive en memoria y se entrega por stdin.
     const claveQa = randomBytes(24).toString('hex');
-    if (eventos || graduandos) {
+    if (eventos || graduandos || integracion) {
       console.log(await ejecutar('php', ['artisan', 'qa:ensayo-eventos', 'preparar'], undefined, { env: { ...env, ME_QA_CLAVE: claveQa } }));
     } else {
       console.log(await ejecutar('php', [semilla], JSON.stringify({ clave: claveQa })));

@@ -83,7 +83,7 @@ export default function AdminDashboard({ identidad }) {
     switch (activeTab) {
       case "panel":           return <PanelHome graduandosOperativos={graduandosOperativos} colaboradores={colaboradores} programacion={programacion} gastos={gastos} onNavigate={setActiveTab} />;
       case "eventos":         return <GestionEventos actorId={identidad.id} />;
-      case "precios":         return <GestionPrecios />;
+      case "precios":         return <GestionPrecios actorId={identidad.id} />;
       case "gastos":          return <GestionGastos actorId={identidad.id} />;
       case "resumen":         return <ResumenFinanciero actorId={identidad.id} />;
       case "registros":       return <GestionGraduandos actorId={identidad.id} />;

@@ -1,3 +1,4 @@
+import { consultarCatalogoActivo } from "@/features/ventas/cliente-paquetes";
 import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/integrations/base44/base44Client";
 import { useNavigate } from "react-router-dom";
@@ -73,12 +74,8 @@ export default function RegistroGraduando({ colaboradorId }) {
 
   useEffect(() => {
     if (form.paquete && precios) {
-      const precioMap = {
-        digital: precios.precio_digital,
-        fisico: precios.precio_fisico,
-        fisico_digital: precios.precio_fisico_digital
-      };
-      setForm(prev => ({ ...prev, valor_total: precioMap[form.paquete] || 0 }));
+      const seleccionado = precios.find(p => p.id === form.paquete);
+      setForm(prev => ({ ...prev, valor_total: seleccionado?.precio ?? 0 }));
     }
   }, [form.paquete, precios]);
 
@@ -89,10 +86,10 @@ export default function RegistroGraduando({ colaboradorId }) {
           setErrorEventos("No se pudieron consultar los eventos. Recarga la página e inténtalo de nuevo.");
           return [];
         }),
-        base44.entities.Configuracion.list()
+        consultarCatalogoActivo(AbortSignal.timeout(12000))
       ]);
       setEventos(eventosData);
-      setPrecios(preciosData[0] || { precio_digital: 50000, precio_fisico: 100000, precio_fisico_digital: 120000 });
+      setPrecios(preciosData);
     } catch (error) {
       console.error("Error cargando datos:", error);
     }
@@ -402,12 +399,9 @@ export default function RegistroGraduando({ colaboradorId }) {
                 <Package className="w-5 h-5 text-primary" />
                 Seleccionar Paquete *
               </h3>
+              {precios?.length === 0 && <p role="status">No hay paquetes activos disponibles.</p>}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {[
-                  { id: 'digital', label: 'Paquete Digital', precio: precios?.precio_digital || 50000 },
-                  { id: 'fisico', label: 'Paquete Físico', precio: precios?.precio_fisico || 100000 },
-                  { id: 'fisico_digital', label: 'Físico + Digital', precio: precios?.precio_fisico_digital || 120000 },
-                ].map(pkg => (
+                {(precios ?? []).map(pkg => (
                   <button key={pkg.id} onClick={() => setForm({ ...form, paquete: pkg.id })}
                     className={`p-4 rounded-xl border-2 text-left transition-all duration-200 ${
                       form.paquete === pkg.id
@@ -415,7 +409,7 @@ export default function RegistroGraduando({ colaboradorId }) {
                         : 'border-border hover:border-primary/30 hover:bg-secondary/10'
                     }`}>
                     <div className="flex items-center justify-between mb-2">
-                      <p className="font-semibold text-foreground text-sm">{pkg.label}</p>
+                      <p className="font-semibold text-foreground text-sm">{pkg.nombre}</p>
                       {form.paquete === pkg.id && (
                         <Badge className="bg-primary text-primary-foreground"><Check className="w-3 h-3" /></Badge>
                       )}

@@ -68,6 +68,8 @@ La base actual usa React/JSX, Vite y Base44. React con TypeScript estricto y Lar
 - Registre comando, alcance, resultado y limitaciones. Use **PASS** para una comprobación satisfactoria, **FAIL** ante un resultado incorrecto, **BLOCKED** cuando una condición impide comprobar y **NOT TESTED** cuando la comprobación no se ejecutó. Declare verificadas únicamente las funciones probadas.
 - Cierre cada fase con exactamente dos secciones principales. En **Para el usuario**, use hasta tres párrafos breves para explicar el trabajo, lo comprobado, lo pendiente y el siguiente paso. En **Para ChatGPT**, incluya el informe técnico en la respuesta y marque **N/A** cuando un apartado no aplique. El informe debe cubrir implementación, estado inicial y causa, solución, archivos, contratos API, entidades y migraciones, validaciones y permisos, configuración sin secretos, PHPUnit y aserciones, Chrome, responsive y accesibilidad, PWA y conectividad, fallos, regresiones, aceptación, limitaciones, Git y worktrees, commit y publicación, evidencia y documentación, y dictamen con próxima acción.
 
+Las entregas deben diferenciar QA aislado de aceptación persistente. Mantenga compatibilidad obligatoria entre frontend, contratos API, esquema de base de datos, configuración efectiva y entorno persistente de aceptación hasta autorizar las migraciones necesarias. Verifique la disponibilidad de aceptación al cerrar la entrega y preserve operativos los módulos previamente disponibles durante la transición.
+
 ## Git y agentes
 
 - Aplique [AGENTS.md](../../AGENTS.md) al inicio de cada tarea. Revise estado, exclusiones y cambios ajenos. Prepare cambios acotados y revise los nombres, el diff y el contenido antes del commit. Mantenga secretos y artefactos generados fuera de Git.

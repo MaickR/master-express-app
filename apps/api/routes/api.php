@@ -8,6 +8,7 @@ use App\Http\Controllers\InstitucionesController;
 use App\Http\Controllers\MiInstitucionController;
 use App\Http\Controllers\MiPerfilController;
 use App\Http\Controllers\MiSesionController;
+use App\Http\Controllers\PaquetesController;
 use App\Http\Controllers\RegistrosController;
 use App\Http\Controllers\VinculosGraduandosController;
 use Illuminate\Http\JsonResponse;
@@ -85,6 +86,15 @@ Route::middleware('auth:web')->prefix('eventos')->group(function (): void {
     Route::get('/{evento}/ceremonias/{ceremonia}', [EventosController::class, 'ceremonia'])
         ->whereNumber(['evento', 'ceremonia'])->name('eventos.ceremonias.show');
 });
+
+Route::middleware('auth:web')->prefix('administracion/paquetes')->name('paquetes.')
+    ->controller(PaquetesController::class)->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->middleware('throttle:30,1')->name('store');
+        Route::get('/{paquete}', 'show')->where('paquete', '[1-9][0-9]{0,19}')->name('show');
+        Route::post('/{paquete}', 'update')->where('paquete', '[1-9][0-9]{0,19}')->middleware('throttle:30,1')->name('update');
+        Route::post('/{paquete}/estado', 'update')->where('paquete', '[1-9][0-9]{0,19}')->middleware('throttle:30,1')->name('estado');
+    });
 
 Route::middleware(['auth:web', 'throttle:60,1'])->prefix('graduandos')->controller(GraduandosController::class)->group(function (): void {
     Route::get('/programacion', 'programacion');
