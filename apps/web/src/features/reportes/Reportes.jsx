@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
+import { estadoTotalGastos, usarTotalGastos } from "@/features/finanzas/cliente-gastos";
 import { base44 } from "@/integrations/base44/base44Client";
 import { BarChart3, GraduationCap, DollarSign, TrendingUp, Users, Wallet, Filter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
@@ -11,11 +12,11 @@ const COLORS = ['#6BA3D6', '#E87C7C', '#059669', '#7c3aed', '#1B3A6B'];
 const formatCurrency = (value) =>
   new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(value);
 
-export default function Reportes() {
+export default function Reportes({ actorId }) {
+  const gastos = usarTotalGastos(actorId);
   const [graduandos, setGraduandos] = useState([]);
   const [eventos, setEventos] = useState([]);
   const [ceremonias, setCeremonias] = useState([]);
-  const [gastos, setGastos] = useState([]);
   const [colaboradores, setColaboradores] = useState({});
   const [loading, setLoading] = useState(true);
 
@@ -27,18 +28,16 @@ export default function Reportes() {
 
   const loadData = async () => {
     try {
-      const [grads, evs, cers, cols, gasts] = await Promise.all([
+      const [grads, evs, cers, cols] = await Promise.all([
         base44.entities.Graduando.list(),
         base44.entities.Evento.list(),
         base44.entities.Ceremonia.list(),
-        base44.entities.Colaborador.list(),
-        base44.entities.Gasto.list()
+        base44.entities.Colaborador.list()
       ]);
       // Excluir papelera
       setGraduandos(grads.filter(g => !g.eliminado));
       setEventos(evs);
       setCeremonias(cers);
-      setGastos(gasts);
       const colMap = {};
       cols.forEach(c => { colMap[c.id] = c; });
       setColaboradores(colMap);
@@ -69,7 +68,6 @@ export default function Reportes() {
   const ingresosTotales = graduandosFiltrados.reduce((s, g) => s + (g.valor_total || 0), 0);
   const abonosTotales = graduandosFiltrados.reduce((s, g) => s + (g.abono || 0), 0);
   const saldosPendientes = graduandosFiltrados.reduce((s, g) => s + (g.saldo || 0), 0);
-  const totalGastos = gastos.reduce((s, g) => s + (g.valor || 0), 0);
 
   const reportesPorColaborador = Object.entries(colaboradores).map(([id, col]) => {
     const grads = graduandosFiltrados.filter(g => g.colaborador_id === id);
@@ -130,8 +128,19 @@ export default function Reportes() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold text-foreground font-heading">Reportes e Informes</h2>
-        <p className="text-muted-foreground text-sm mt-1">Análisis general del negocio (excluye papelera)</p>
+        <p className="text-muted-foreground text-sm mt-1">Registros comerciales históricos (excluye papelera)</p>
       </div>
+
+      <Card>
+        <CardContent className="flex flex-wrap items-center gap-3 p-4">
+          <Wallet aria-hidden="true" className="size-5 shrink-0" />
+          <div className="min-w-0">
+            <p className="text-sm text-muted-foreground">Gastos registrados vigentes · total general</p>
+            <p className="break-words font-semibold tabular-nums">{estadoTotalGastos(gastos)}</p>
+          </div>
+          {gastos.isError && <button type="button" className="min-h-11 underline" onClick={() => gastos.refetch()}>Volver a consultar gastos</button>}
+        </CardContent>
+      </Card>
 
       {/* ── Filtros de informe ── */}
       <Card className="border-border/50 bg-muted/20">
@@ -181,7 +190,6 @@ export default function Reportes() {
           { label: "Ingresos Totales",   value: formatCurrency(ingresosTotales), icon: DollarSign, color: "text-primary",     bg: "bg-primary/10" },
           { label: "Abonos Recibidos",   value: formatCurrency(abonosTotales),   icon: TrendingUp, color: "text-exito dark:text-green-600",   bg: "bg-green-100" },
           { label: "Saldos Pendientes",  value: formatCurrency(saldosPendientes),icon: BarChart3,   color: "text-aviso dark:text-amber-600",   bg: "bg-amber-100" },
-          { label: "Total Gastos",       value: formatCurrency(totalGastos),     icon: Wallet,     color: "text-accent",      bg: "bg-accent/10" },
           { label: "Graduandos",         value: graduandosFiltrados.length,      icon: GraduationCap, color: "text-secondary", bg: "bg-secondary/10" },
         ].map(kpi => (
           <Card key={kpi.label} className="border-border/50">

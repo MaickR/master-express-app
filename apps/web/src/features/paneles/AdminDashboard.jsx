@@ -1,13 +1,12 @@
-import React, { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/integrations/base44/base44Client";
 import {
   Users, CalendarDays, DollarSign, GraduationCap,
-  TrendingUp, CheckCircle, AlertCircle, Shield,
+  Shield,
   ClipboardList, BarChart3, Wallet, PiggyBank, Home, Mail, Trash2,
-  Loader2, ArrowUpRight, Building2, Link2
+  ArrowUpRight, Building2, Link2
 } from "lucide-react";
-import { Card, CardContent } from "@/shared/ui/card";
 import PanelOperativo from "@/shared/components/PanelOperativo";
 import IndicadoresPanel from "@/shared/components/IndicadoresPanel";
 import GestionEventos from "@/features/ceremonias/GestionEventos";
@@ -18,7 +17,7 @@ import { listarGraduandos } from "@/features/graduandos/cliente-graduandos";
 import GestionGraduandos from "@/features/graduandos/gestion-graduandos";
 import Reportes from "@/features/reportes/Reportes";
 import ResumenFinanciero from "@/features/finanzas/ResumenFinanciero";
-import Recomendaciones from "@/features/finanzas/Recomendaciones";
+import { estadoTotalGastos, usarTotalGastos } from "@/features/finanzas/cliente-gastos";
 import GestionCuentasInternas from "@/features/personal/GestionCuentasInternas";
 import ExportarExcel from "@/features/graduandos/ExportarExcel";
 import GestionCorreos from "@/features/correo/GestionCorreos";
@@ -56,12 +55,12 @@ const gruposNavegacion = GROUPS.map(grupo => ({
 /** @param {{ identidad: import('@/features/acceso/cliente-sesion').Identidad }} props */
 export default function AdminDashboard({ identidad }) {
   const [activeTab, setActiveTab] = useState("panel");
-  const [stats, setStats] = useState({
-    colaboradoresActivos: 0,
-    ingresosTotales: 0, pagosCompletos: 0, pagosPendientes: 0, totalGastos: 0
+  const colaboradores = useQuery({
+    queryKey: ["colaboradores-activos", identidad.id],
+    queryFn: () => base44.entities.Colaborador.filter({ activo: true }),
+    enabled: activeTab === "panel", gcTime: 0, retry: false,
   });
-  const [loading, setLoading] = useState(true);
-  const [errorIndicadores, setErrorIndicadores] = useState(false);
+  const gastos = usarTotalGastos(identidad.id, activeTab === "panel");
   const graduandosOperativos = useQuery({
     queryKey: ["gestion-graduandos", identidad.id, "resumen"],
     queryFn: ({ signal }) => listarGraduandos(1, {}, signal),
@@ -77,48 +76,18 @@ export default function AdminDashboard({ identidad }) {
     gcTime: 0,
     retry: false,
   });
-  useEffect(() => { void loadStats(); }, []);
-
-  const loadStats = async () => {
-    setLoading(true);
-    setErrorIndicadores(false);
-    try {
-      const [graduandosRaw, colaboradores, gastos] = await Promise.all([
-        base44.entities.Graduando.list(),
-        base44.entities.Colaborador.filter({ activo: true }),
-        base44.entities.Gasto.list()
-      ]);
-      const graduandos = graduandosRaw.filter(g => !g.eliminado);
-      setStats({
-        colaboradoresActivos: colaboradores.length,
-        ingresosTotales: graduandos.reduce((s, g) => s + (g.valor_total || 0), 0),
-        pagosCompletos: graduandos.filter(g => g.estado_pago === 'completo').length,
-        pagosPendientes: graduandos.filter(g => g.estado_pago === 'pendiente').length,
-        totalGastos: gastos.reduce((s, g) => s + (g.valor || 0), 0)
-      });
-    } catch (e) {
-      console.error(e);
-      setErrorIndicadores(true);
-    }
-    setLoading(false);
-  };
-
-  const formatCurrency = (v) =>
-    new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(v);
-
   const activeTabDef = TABS.find(t => t.id === activeTab);
-  const gananciaNeta = stats.ingresosTotales - stats.totalGastos;
 
   // Renderiza solo el tab activo — sin key animada para evitar re-mount
   const renderContent = () => {
     switch (activeTab) {
-      case "panel":           return <PanelHome graduandosOperativos={graduandosOperativos} stats={stats} programacion={programacion} formatCurrency={formatCurrency} gananciaNeta={gananciaNeta} onNavigate={setActiveTab} />;
+      case "panel":           return <PanelHome graduandosOperativos={graduandosOperativos} colaboradores={colaboradores} programacion={programacion} gastos={gastos} onNavigate={setActiveTab} />;
       case "eventos":         return <GestionEventos actorId={identidad.id} />;
-      case "precios":         return <GestionPrecios onUpdate={loadStats} />;
-      case "gastos":          return <GestionGastos onUpdate={loadStats} />;
-      case "resumen":         return <ResumenFinanciero />;
+      case "precios":         return <GestionPrecios />;
+      case "gastos":          return <GestionGastos actorId={identidad.id} />;
+      case "resumen":         return <ResumenFinanciero actorId={identidad.id} />;
       case "registros":       return <GestionGraduandos actorId={identidad.id} />;
-      case "reportes":        return <Reportes />;
+      case "reportes":        return <Reportes actorId={identidad.id} />;
       case "exportar":        return <ExportarExcel />;
       case "cuentas-internas": return <GestionCuentasInternas actorId={identidad.id} />;
       case "solicitudes-institucionales": return <SolicitudesInstitucionales />;
@@ -134,35 +103,21 @@ export default function AdminDashboard({ identidad }) {
       alSeleccionar={setActiveTab}>
       <div className="panel-pagina">
         {activeTab !== "panel" && activeTab !== "cuentas-internas" && <h1 className="sr-only" tabIndex={-1}>{activeTabDef?.label}</h1>}
-        {activeTab === "panel" && loading ? (
-          <div className="panel-estado" role="status">
-            <Loader2 aria-hidden="true" className="mx-auto size-6 animate-spin text-muted-foreground" />
-            <p>Cargando indicadores del panel…</p>
-          </div>
-        ) : activeTab === "panel" && errorIndicadores ? (
-          <div className="panel-estado">
-            <p role="alert">No se pudieron cargar los indicadores del panel.</p>
-            <button type="button" onClick={loadStats} className="panel-accion mx-auto">Volver a intentar</button>
-          </div>
-        ) : renderContent()}
+        {renderContent()}
       </div>
     </PanelOperativo>
   );
 }
 
 // ─── Panel Home ───────────────────────────────────────────────────────────────
-function PanelHome({ graduandosOperativos, stats, programacion, formatCurrency, gananciaNeta, onNavigate }) {
+function PanelHome({ graduandosOperativos, colaboradores, programacion, gastos, onNavigate }) {
   /** @type {React.ComponentProps<typeof IndicadoresPanel>["indicadores"]} */
   const indicadores = [
     { label: "Graduandos", value: graduandosOperativos.data?.total ?? (graduandosOperativos.isFetching ? "Cargando…" : "Sin consulta"), icon: GraduationCap },
-    { label: "Colaboradores", value: stats.colaboradoresActivos, icon: Users },
+    { label: "Colaboradores", value: colaboradores.data?.length ?? (colaboradores.isFetching ? "Cargando…" : "Sin consulta"), icon: Users },
     { label: "Eventos activos", value: programacion.data?.total ?? (programacion.isFetching ? "Cargando…" : "Sin consulta"), icon: CalendarDays },
-    { label: "Pagos completos", value: stats.pagosCompletos, icon: CheckCircle, tono: "exito" },
-    { label: "Pagos pendientes", value: stats.pagosPendientes, icon: AlertCircle, tono: "aviso" },
-    { label: "Ingresos", value: formatCurrency(stats.ingresosTotales), icon: TrendingUp, tono: "exito" },
-    { label: "Gastos", value: formatCurrency(stats.totalGastos), icon: Wallet, tono: "neutro" },
+    { label: "Gastos registrados vigentes", value: estadoTotalGastos(gastos), icon: Wallet, tono: "neutro" },
   ];
-  const esPositivo = gananciaNeta >= 0;
 
   return (
     <div className="space-y-7">
@@ -177,23 +132,7 @@ function PanelHome({ graduandosOperativos, stats, programacion, formatCurrency, 
         <h2 id="indicadores-admin" className="font-heading text-lg font-semibold">Indicadores de la operación</h2>
         <IndicadoresPanel indicadores={indicadores} />
         {programacion.isError && <p role="alert" className="text-sm text-error">No se pudo consultar el total de eventos activos. <button className="underline" type="button" onClick={() => programacion.refetch()}>Volver a intentar</button></p>}
-        <Card className="border-border">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="panel-indicador__icono shrink-0" data-tono={esPositivo ? "exito" : "error"}>
-                <PiggyBank aria-hidden="true" className="size-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-muted-foreground">Ganancia neta (ingresos − gastos)</p>
-                <p className="break-words font-heading text-2xl font-bold tabular-nums">{formatCurrency(Math.abs(gananciaNeta))}</p>
-              </div>
-            </div>
-            <span className="panel-resultado rounded-md px-3 py-1 text-xs font-semibold"
-              data-estado={esPositivo ? "positivo" : "negativo"}>
-              {esPositivo ? "Positivo" : "Negativo"}
-            </span>
-          </CardContent>
-        </Card>
+        {gastos.isError && <p role="alert" className="text-sm text-error">No se pudo consultar el total de gastos. <button className="underline" type="button" onClick={() => gastos.refetch()}>Volver a intentar</button></p>}
       </section>
 
       <section aria-labelledby="accesos-admin" className="space-y-3">
@@ -218,8 +157,6 @@ function PanelHome({ graduandosOperativos, stats, programacion, formatCurrency, 
           ))}
         </div>
       </section>
-
-      <Recomendaciones />
     </div>
   );
 }
