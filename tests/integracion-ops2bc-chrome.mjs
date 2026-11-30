@@ -38,8 +38,8 @@ const navegador = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',
 let conexion;
 let cerrarNavegador;
 let cdpCapturaError;
-async function hasta(fn, mensaje) {
-  for (let intento = 0; intento < 100; intento++) { if (await fn()) return; await esperar(200); }
+async function hasta(fn, mensaje, intentos = 100) {
+  for (let intento = 0; intento < intentos; intento++) { if (await fn()) return; await esperar(200); }
   throw new Error(mensaje);
 }
 try {
@@ -134,7 +134,7 @@ try {
   }, [api, ruta, cuerpo]);
   async function ingresar(correo) {
     await navegar('/');
-    await hasta(() => leer(() => Boolean(document.querySelector('#correo'))), 'No apareció ingreso.');
+    await hasta(() => leer(() => Boolean(document.querySelector('#correo'))), 'No apareció ingreso.', 300);
     await campo('#correo', correo); await campo('#contrasena', clave); await enviar('form');
     await hasta(() => leer(() => !document.querySelector('#correo') && Boolean(document.querySelector('main'))), 'No abrió sesión.');
   }
@@ -354,6 +354,7 @@ try {
     await hasta(() => texto('Graduando comercial ficticio'), 'No aparecen inscripciones asignadas.');
     await campo('[name="registro_id"]', String(fixture.comercial.inscripcion));
     await campo('[name="paquete_id"]', String(fixture.comercial.paquete));
+    const datosRecibo = { serie: 'QA', referencia_fisica: '00027', medio: 'Efectivo', importe_cop: '50000' };
     if (cierre) {
       await cdp('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
       await clic('Guardar borrador');
@@ -365,16 +366,35 @@ try {
       }, fixture.cuentas.vendedor.id);
       assert.match(prueba.uuid, /^[a-f0-9-]{36}$/);
       assert.equal(prueba.ajenas, 0);
-      await clic('Preparar envío');
-      await hasta(() => texto('Venta provisional · Pendiente'), 'El borrador no quedó en la cola.');
+      await clic('Agregar abono provisional');
+      for (const [nombre, valor] of Object.entries(datosRecibo)) await campo('[name="' + nombre + '"]', valor);
+      await clic('Guardar abono provisional');
+      await hasta(() => texto('Abono provisional · Borrador'), 'No se guardó el recibo provisional en IndexedDB.');
+      for (const tipo of ['Abono provisional', 'Venta provisional']) {
+        await leer(titulo => {
+          const encabezado = [...document.querySelectorAll('article > h3')].find(el => el.textContent === titulo + ' · Borrador');
+          const boton = [...encabezado.parentElement.querySelectorAll('button')].find(el => el.textContent === 'Preparar envío');
+          boton.setAttribute('data-qa-preparar', '');
+        }, tipo);
+        await clicSelector('[data-qa-preparar]');
+        await hasta(() => texto(tipo + ' · Pendiente'), 'El borrador no quedó en la cola: ' + tipo);
+      }
       await cdp('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
       await hasta(() => texto('Venta provisional · Sincronizado'), 'No sincronizó la venta al reconectar.');
+      await hasta(() => texto('Abono provisional · Sincronizado'), 'No sincronizó el abono después de la venta.');
       const sincronizada = await leer(async actor => {
         const { listarBorradores } = await import('/src/shared/pwa/deposito-indexeddb.js');
-        const [fila] = await listarBorradores(actor);
-        return { id: fila.operationId, ventaId: fila.resultado };
+        const filas = await listarBorradores(actor);
+        const venta = filas.find(fila => fila.tipo === 'venta');
+        const abono = filas.find(fila => fila.tipo === 'abono');
+        return { id: venta.operationId, ventaId: venta.resultado, abonoId: abono.resultado, dependeDe: abono.dependeDe };
       }, fixture.cuentas.vendedor.id);
       assert.equal(sincronizada.id, prueba.uuid);
+      assert.equal(sincronizada.dependeDe, prueba.uuid);
+      const detalle = await solicitud('/api/comercial/ventas/' + sincronizada.ventaId);
+      assert.equal(detalle.datos.recibos.total, 1);
+      assert.equal(detalle.datos.recibos.data[0].id, sincronizada.abonoId);
+      assert.equal(detalle.datos.recibos.data[0].referencia_fisica, datosRecibo.referencia_fisica);
       const duplicada = await solicitud('/api/comercial/ventas', {
         operation_id: prueba.uuid, registro_id: String(fixture.comercial.inscripcion), paquete_id: String(fixture.comercial.paquete), revision_paquete: '1',
       });
@@ -389,10 +409,10 @@ try {
     await hasta(() => texto('Saldo'), 'No apareció la venta.');
     await clicSelector('button.panel-acceso');
     await hasta(() => texto('Registrar abono'), 'No apareció el formulario del recibo.');
-    for (const [nombre, valor] of Object.entries({ serie: 'QA', referencia_fisica: '00027', medio: 'Efectivo', importe_cop: '50000' })) {
-      await campo('[name="' + nombre + '"]', valor);
+    if (!cierre) {
+      for (const [nombre, valor] of Object.entries(datosRecibo)) await campo('[name="' + nombre + '"]', valor);
+      await clic('Registrar abono');
     }
-    await clic('Registrar abono');
     await hasta(() => texto('Por verificar'), 'No se registró el abono.');
     assert.equal((await solicitud('/api/comercial/resumen')).datos.recaudado_cop, '0');
     assert.equal((await solicitud('/api/comercial/ventas/informe')).estado, 403);
@@ -413,7 +433,7 @@ try {
       const corte = await solicitud('/api/comercial/conciliacion');
       assert.equal(corte.estado, 200);
       assert.equal(corte.datos.resultado_caja_cop, '10000');
-      cierreFinanciero = { asignacion: 'PASS', modales, indexedDB: 'PASS', gasto_pagado: corte.datos.gastos_pagados_cop,
+      cierreFinanciero = { asignacion: 'PASS', modales, indexedDB: 'PASS', abonoDependiente: 'PASS', gasto_pagado: corte.datos.gastos_pagados_cop,
         caja_cop: corte.datos.resultado_caja_cop };
     }
     const informe = await solicitud('/api/comercial/ventas/informe');
@@ -442,14 +462,14 @@ try {
       await salir();
       await ingresar(fixture.cuentas.administrador.correo);
       await clic('Exportar a Excel');
-      async function archivoAdmin(prefijo, boton, verificar) {
+      async function archivoAdmin(prefijo, boton, verificar, carpetaDescarga = exportaciones) {
         await clic(boton);
         let encontrado;
         await hasta(async () => {
-          encontrado = (await readdir(exportaciones)).find(nombre => nombre.startsWith(prefijo + '-') && nombre.endsWith('.xlsx'));
+          encontrado = (await readdir(carpetaDescarga)).find(nombre => nombre.startsWith(prefijo + '-') && nombre.endsWith('.xlsx'));
           return encontrado;
         }, 'La exportación no generó el archivo de ' + prefijo);
-        const libro = read(await readFile(join(exportaciones, encontrado)), { type: 'buffer' });
+        const libro = read(await readFile(join(carpetaDescarga, encontrado)), { type: 'buffer' });
         assert.deepEqual(libro.SheetNames, ['Registros', 'Resumen']);
         assert.ok(libro.Sheets.Resumen.A1.v);
         verificar(libro.Sheets.Registros);
@@ -477,6 +497,76 @@ try {
       await archivoAdmin('recaudos', 'Descargar informe en Excel', hoja => assert.equal(hoja.C2.v, 50000));
       await campo('main select', 'paquetes');
       await archivoAdmin('paquetes', 'Descargar informe en Excel', hoja => assert.equal(hoja.A2.v, 'Activo'));
+      const categorias = join(capturas, 'admin-categorias-xlsx');
+      await mkdir(categorias);
+      await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: categorias });
+      await campo('main select', 'categorias');
+      await archivoAdmin('gastos', 'Descargar informe en Excel', hoja => {
+        assert.equal(hoja.A2.v, 'Operación');
+        assert.equal(hoja.C2.v, 40000);
+      }, categorias);
+
+      // Usar el servidor para cambiar el precio y la asignación. Las operaciones pendientes viven en IndexedDB real.
+      const rutaPaquete = '/api/administracion/paquetes/' + fixture.comercial.paquete;
+      const paquete = (await solicitud(rutaPaquete)).datos.data;
+      const cambio = await solicitud(rutaPaquete, { nombre: paquete.nombre, precio: '160000', revision: paquete.revision });
+      assert.equal(cambio.estado, 200);
+      const revision = cambio.datos.data.revision;
+      assert.equal(revision, paquete.revision + 1);
+
+      const vendedor = fixture.cuentas.vendedor;
+      const contenidoVenta = { registro_id: String(fixture.comercial.inscripcion), paquete_id: String(fixture.comercial.paquete) };
+      const precioAnterior = randomUUID(), ambitoRevocado = randomUUID();
+      const guardarPendiente = (actor, fila) => leer(async ([id, pendiente]) => {
+        const { guardarBorrador } = await import('/src/shared/pwa/deposito-indexeddb.js');
+        await guardarBorrador(id, { ...pendiente, estado: 'pendiente' });
+        window.dispatchEvent(new Event('borrador-comercial'));
+      }, [actor, fila]);
+      const leerBorrador = (actor, uuid) => leer(async ([id, operationId]) => {
+        const { listarBorradores } = await import('/src/shared/pwa/deposito-indexeddb.js');
+        return (await listarBorradores(id)).find(fila => fila.operationId === operationId) ?? null;
+      }, [actor, uuid]);
+
+      await salir(); await ingresar(vendedor.correo);
+      await hasta(() => texto('Borradores comerciales en este dispositivo'), 'No abrió la cola comercial.');
+      await guardarPendiente(vendedor.id, { tipo: 'venta', operationId: precioAnterior,
+        contenido: { ...contenidoVenta, revision_paquete: String(paquete.revision) } });
+      await hasta(() => leer(() => [...document.querySelectorAll('button')]
+        .some(boton => boton.textContent === 'Sincronizar ahora' && !boton.disabled)), 'No se habilitó el envío manual.');
+      await clic('Sincronizar ahora');
+      await hasta(async () => (await leerBorrador(vendedor.id, precioAnterior))?.estado === 'conflicto', 'El precio anterior no produjo un conflicto.');
+      assert.equal((await solicitud('/api/comercial/ventas')).datos.total, 1);
+      await hasta(() => texto('Revisa el precio, la referencia y la asignación'), 'No se mostró la resolución del conflicto.');
+      await leer(() => {
+        const conflicto = [...document.querySelectorAll('article > h3')].find(titulo => titulo.textContent.endsWith('· Conflicto'));
+        conflicto.parentElement.querySelector('button:last-child').setAttribute('data-qa-retirar-conflicto', '');
+      });
+      await clicSelector('[data-qa-retirar-conflicto]');
+      await hasta(async () => (await leerBorrador(vendedor.id, precioAnterior)) === null, 'La eliminación confirmada no retiró el conflicto.');
+
+      await guardarPendiente(vendedor.id, { tipo: 'venta', operationId: ambitoRevocado,
+        contenido: { ...contenidoVenta, revision_paquete: String(revision) } });
+      assert.equal((await solicitud('/logout', {})).estado, 204);
+      const rechazoSesion = await leer(async actor => {
+        const { sincronizarBorradores } = await import('/src/features/ventas/sincronizar-borradores.js');
+        try { await sincronizarBorradores(actor); return null; }
+        catch (error) { return error.estado; }
+      }, vendedor.id);
+      assert.equal(rechazoSesion, 401);
+      assert.equal((await leerBorrador(vendedor.id, ambitoRevocado)).estado, 'pendiente');
+
+      await ingresar(fixture.cuentas.administrador.correo);
+      assert.equal(await leerBorrador(fixture.cuentas.administrador.id, ambitoRevocado), null);
+      const retirar = await solicitud('/api/comercial/asignaciones', {
+        registro_id: fixture.comercial.inscripcion, vendedor_id: vendedor.id, asignar: false,
+      });
+      assert.equal(retirar.estado, 200);
+      assert.equal(retirar.datos.asignada, false);
+      await salir(); await ingresar(vendedor.correo);
+      await hasta(async () => (await leerBorrador(vendedor.id, ambitoRevocado))?.estado === 'conflicto', 'La revocación no bloqueó la operación pendiente.');
+      assert.equal((await solicitud('/api/comercial/ventas')).datos.total, 0);
+      cierreFinanciero.reglasCola = { precio: 'PASS', conflicto: 'PASS', descarteConfirmado: 'PASS',
+        sesionInvalidada: 'PASS', otroActor: 'PASS', asignacionRevocada: 'PASS' };
     }
   }
   assert.deepEqual(errores,[]);
