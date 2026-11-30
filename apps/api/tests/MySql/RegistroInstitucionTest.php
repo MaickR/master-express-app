@@ -3,6 +3,7 @@
 namespace Tests\MySql;
 
 use App\Actions\Autenticacion\DesafioDeCorreo;
+use App\Actions\Autenticacion\HistorialCorreo;
 use App\Models\Institucion;
 use App\Models\Rol;
 use App\Models\SolicitudInstitucional;
@@ -35,6 +36,7 @@ class RegistroInstitucionTest extends CasoMySql
     protected array $tablas = [
         'users', 'roles', 'rol_user', 'sessions', 'password_reset_tokens', 'jobs', 'failed_jobs',
         'instituciones', 'sedes', 'solicitudes_institucionales', 'vinculos_institucionales', 'desafios_de_registro',
+        'historial_comunicaciones',
     ];
 
     protected function setUp(): void
@@ -256,6 +258,30 @@ class RegistroInstitucionTest extends CasoMySql
             User::query()->where('email', 'admin.rechazo@example.invalid')->value('id'),
             $historial->json('data.0.administrador.id'),
         );
+    }
+
+    public function test_historial_esencial_pagina_y_filtra_sin_exponer_el_destinatario(): void
+    {
+        $correo = 'historial@example.invalid';
+        $this->solicitudLista('colegio', '901010101-2', $correo);
+        $admin = $this->ingresar($this->cuenta(['administrador'], 'admin.historial@example.invalid'));
+        $colaborador = $this->ingresar($this->cuenta(['colaborador'], 'colaborador.historial@example.invalid'));
+        $ruta = '/api/administracion/comunicaciones/historial';
+        $this->llamar('GET', $ruta, [], $colaborador)->assertForbidden();
+
+        for ($i = 0; $i < 24; $i++) {
+            HistorialCorreo::registrar('recuperacion', 'procesado_local');
+        }
+
+        $this->llamar('GET', $ruta, [], $admin)->assertOk()->assertJsonCount(25, 'data')->assertJsonPath('total', 27);
+        $pagina = $this->llamar('GET', $ruta.'?page=2', [], $admin)->assertOk()->assertJsonCount(2, 'data');
+        $pagina->assertDontSee($correo)->assertJsonMissingPath('data.0.email')->assertJsonMissingPath('data.0.codigo')
+            ->assertJsonMissingPath('data.0.token')->assertJsonMissingPath('data.0.enlace');
+        $hoy = now('America/Bogota')->toDateString();
+        $tipo = 'otp_'.DesafioDeCorreo::INSTITUCION;
+        $this->llamar('GET', $ruta.'?tipo='.$tipo.'&estado=completada&desde='.$hoy.'&hasta='.$hoy, [], $admin)
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.estado', 'completada');
+        $this->llamar('GET', $ruta.'?estado=desconocido', [], $admin)->assertUnprocessable()->assertJsonValidationErrors('estado');
     }
 
     public function test_fallo_de_correo_conserva_la_decision_y_el_reintento_no_duplica(): void

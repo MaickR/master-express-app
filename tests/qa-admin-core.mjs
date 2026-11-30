@@ -3,11 +3,11 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { createServer } from 'node:net';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, mkdir, writeFile, readdir, copyFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, writeFile, readdir, copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as esperar } from 'node:timers/promises';
+import { crearDirectorioQA } from './directorio-qa.mjs';
 
 if (process.env.ME_QA_ACEPTACION_HUMANA === 'true' || (process.argv.includes('--servir') && !process.argv.includes('--automatizado'))) {
   throw new Error('Este ejecutor crea datos temporales. Para aceptación usa npm run dev:local -- --aceptacion; para pruebas indica --automatizado.');
@@ -18,6 +18,15 @@ const graduandos = process.argv.includes('--graduandos');
 const eventos = process.argv.includes('--eventos');
 const paquetes = process.argv.includes('--paquetes');
 const finalAdmin = process.argv.includes('--admin-final');
+const soloChrome = process.argv.includes('--solo-chrome');
+const soloConcurrencia = process.argv.includes('--solo-concurrencia');
+if (soloChrome && !process.argv.includes('--servir')) throw new Error('--solo-chrome requiere --servir.');
+if (soloConcurrencia && (!finalAdmin || soloChrome || process.argv.includes('--servir') || process.argv.some(arg => arg.startsWith('--archivo=')))) {
+  throw new Error('La suite concurrente requiere --admin-final sin navegador ni selección de archivo.');
+}
+if (finalAdmin && process.argv.includes('--servir') && !soloChrome) {
+  throw new Error('Chrome del cierre requiere --solo-chrome para usar un esquema independiente de PHPUnit.');
+}
 const soloComercio = process.argv.includes('--solo-comercio');
 if (soloComercio && !finalAdmin) throw new Error('El recorrido comercial requiere --admin-final.');
 const cierre = process.argv.includes('--cierre-admin');
@@ -35,9 +44,8 @@ const suite = archivoSolo ? [archivoSolo] : finalAdmin ? ['tests/Feature', ...ar
   : [paquetes ? 'tests/MySql/PaquetesTest.php' : 'tests/MySql/AdminCoreTest.php'];
 const chrome = integracion ? 'tests/integracion-ops2bc-chrome.mjs' : graduandos ? 'tests/graduandos-chrome.mjs' : eventos ? 'tests/eventos-chrome.mjs' : paquetes ? 'tests/paquetes-chrome.mjs' : 'tests/admin-core-chrome.mjs';
 const api = join(raiz, 'apps/api');
-const baseTemporal = process.env.ME_QA_TEMP_DIR || tmpdir();
-await mkdir(baseTemporal, { recursive: true });
-const carpeta = await mkdtemp(join(baseTemporal, integracion ? 'me-integracion-ops2bc-' : paquetes ? 'me-ops2b-' : graduandos ? 'me-ops2c-' : eventos ? 'me-ops2a-' : 'me-admin-core-'));
+const prefijoQA = integracion ? 'me-integracion-ops2bc-' : paquetes ? 'me-ops2b-' : graduandos ? 'me-ops2c-' : eventos ? 'me-ops2a-' : 'me-admin-core-';
+const carpeta = await crearDirectorioQA(prefijoQA, process.env.ME_QA_TEMP_DIR);
 const datos = join(carpeta, 'mysql');
 const bin = 'C:/Program Files/MySQL/MySQL Server 9.1/bin';
 const puerto = 3338;
@@ -123,13 +131,13 @@ try {
   console.log(await ejecutar('php', ['artisan', 'db:seed', '--class=RolSeeder', '--force']));
   const spaChrome = env.ME_QA_SPA_URL;
   try {
-    if (!process.argv.includes('--solo-chrome')) {
+    if (!soloChrome) {
       delete env.ME_QA_SPA_URL;
       const phpunit = ['vendor/phpunit/phpunit/phpunit', '--colors=never'];
-      console.log(await ejecutar('php', [...phpunit, ...suite]));
-      if (finalAdmin && !archivoSolo) {
-        console.log(await ejecutar('php', [...phpunit, ...archivosMySql.filter(n => n.includes('Concurrencia')).map(n => 'tests/MySql/' + n)]));
-      }
+      const seleccion = soloConcurrencia
+        ? archivosMySql.filter(n => n.includes('Concurrencia')).map(n => 'tests/MySql/' + n)
+        : suite;
+      console.log(await ejecutar('php', [...phpunit, ...seleccion]));
     }
   }
   catch (error) { console.log(error.message); if (!process.argv.includes('--iterar')) throw error; }
@@ -163,9 +171,22 @@ echo 'PASS Identidad sintética creada exclusivamente en instancia nueva; buzón
       env.ME_COMERCIAL_HABILITADO = 'true';
       env.ME_GASTOS_HABILITADOS = 'true';
     }
-    iniciar('php', ['-S', '127.0.0.1:8018', '../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php'], { cwd: join(api, 'public') });
-    iniciar(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'apps/web/vite.config.js', '--host', '127.0.0.1', '--port', '5189', '--strictPort'],
+    const servidorApi = iniciar('php', ['-S', '127.0.0.1:8018', '../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php'], { cwd: join(api, 'public') });
+    const servidorWeb = iniciar(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'apps/web/vite.config.js', '--host', '127.0.0.1', '--port', '5189', '--strictPort'],
       { cwd: raiz, env: { ...env, VITE_BASE44_DATOS_LOCALES: 'true', VITE_API_LOCAL_PORT: '8018', ME_QA_VITE_CACHE_DIR: join(carpeta, 'vite-cache') } });
+    let preparados = false;
+    const limite = performance.now() + 60000;
+    while (!preparados && performance.now() < limite) {
+      if (servidorApi.exitCode !== null || servidorWeb.exitCode !== null) throw new Error('Un servidor de QA terminó durante el arranque.');
+      const [salud, pagina] = await Promise.all([
+        fetch('http://127.0.0.1:8018/api/salud', { signal: AbortSignal.timeout(2000) }).then(r => r.json()).catch(() => null),
+        fetch(spaChrome, { signal: AbortSignal.timeout(2000) }).then(r => r.ok && r.text()).catch(() => null),
+      ]);
+      preparados = salud?.servicio === 'masterexpress-api' && typeof pagina === 'string'
+        && pagina.includes('<title>MasterExpress Control</title>');
+      if (!preparados) await esperar(250);
+    }
+    if (!preparados) throw new Error('Los servidores de QA no estuvieron listos antes de iniciar Chrome.');
     console.log('PASS Servicios QA iniciados: http://127.0.0.1:5189/; Laravel 8018.');
     if (process.argv.includes('--chrome')) {
       try { console.log(await ejecutar(process.execPath, [join(raiz, chrome), carpeta, ...argumentosChrome], JSON.stringify({ clave: claveQa }), { cwd: raiz })); } catch (error) { console.log(error.message); if (!process.argv.includes('--iterar')) throw error; }

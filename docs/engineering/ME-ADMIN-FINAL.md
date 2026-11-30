@@ -1,5 +1,125 @@
 # ME-ADMIN-FINAL · Cierre del administrador maestro
 
+## Habilitación y auditoría definitiva
+
+Punto de partida `4fe1f4c` en `feat/admin-maestro-final`. Esta sección actualiza el estado de aceptación de los apartados anteriores.
+
+### Migración 000017 y aceptación
+
+**PASS.** Se verificaron el datadir efectivo, el esquema `masterexpress_control_test`, las migraciones 000013 a 000016, las claves foráneas activas y la cuenta principal. Se creó un respaldo actualizado en el almacenamiento privado de Windows con DPAPI. Su huella SHA-256 es `78954B750E39B9670909FEB8762143AE516CDF50DC23C3E16EAB42265CC285B4`. La restauración aislada en 3348 coincidió con las huellas de 21 tablas. Sobre el clon se ensayó 000017 y se repitió la comparación.
+
+**PASS.** Se ejecutó únicamente `2026_11_29_000017_completar_operacion_administrativa.php` en 3328. Las huellas de los datos anteriores se conservaron. Se verificaron las tres tablas nuevas, tres claves primarias, cinco foráneas y diez índices. El reinicio aprobado de web y API dejó 5188 y 8008 en HTTP 200. La consulta anónima de conciliación devolvió 401. La cuenta principal y MySQL 3328 permanecieron activos.
+
+Las consultas de aceptación se ejecutaron en una transacción MySQL de solo lectura. El diagnóstico de Solicitudes usa el controlador con el actor administrativo. En Chrome también se recorrió la interfaz autenticada existente, se obtuvo una búsqueda de asignaciones vacía con un filtro de ensayo, se abrió el detalle de caja y se consultó el historial esencial. El Administrador recibe 403 en la lista operativa de gastos por pagar reservada a Finanzas. Asignar, retirar, pagar y confirmar se ensayaron con datos ficticios en 3338.
+
+### Incidente y aislamiento del datadir
+
+El registro de la papelera identifica la ruta anterior `E:\CodexQA` y la eliminación del 29 de noviembre de 2026 a las 17:47 en Colombia. Se retiró la carpeta superior completa que contenía tanto los ensayos como la instancia persistente. En el repositorio se revisaron los scripts de arranque, cierre y limpieza. El historial de consola consultable carecía de coincidencias y los registros de seguridad y Sysmon no estaban disponibles para este diagnóstico. **Causa y actor indeterminados.**
+
+La instancia conserva el datadir recuperado. El arranque valida cada ancestro como ruta física y `scripts/aceptacion-local.ps1 -ProtegerDatos` compara el perfil con el datadir reportado por MySQL antes de aplicar reglas NTFS. Se restringe la eliminación y el renombrado de la colección, el contenedor de la instancia y el datadir para el usuario Windows de la operación habitual. Estas reglas de carpeta no son una frontera frente a un administrador que cambie ACL ni sustituyen el respaldo de los archivos del motor.
+
+Los perfiles automatizados nuevos usan `%LOCALAPPDATA%\MasterExpress\qa-aislado` por defecto. Se admite una ruta física independiente para evidencia, como `E:\Codex-QA`. El mapa local de aceptación excluye la ruta persistente y cualquier ancestro o descendiente, y el ejecutor comprueba rutas canónicas antes de crear o limpiar. Solo elimina perfiles creados por el propio proceso. **PASS** en directorios sintéticos para tres intentos de movimiento, un borrado de carpeta, el rechazo de un junction y una limpieza autorizada. La prueba confirmó que los archivos operativos conservan su ciclo de escritura y borrado. No se ensayó borrado sobre la instancia real.
+
+### Incidencias de QA y correo
+
+La ejecución combinada de PHPUnit, concurrencia y Chrome dejó un gasto ficticio concurrente dentro del escenario visual, lo que alteró el corte esperado. El ejecutor ahora separa los tres grupos en bases recién creadas. Las repeticiones detectaron carreras de arranque y navegación. El ejecutor espera la salud de web y API, valida el documento nuevo después de recargar y separa el toque de apertura del cierre por teclado.
+
+**PASS** para 160 pruebas y 3864 aserciones ordinarias. En otra base aislada se ejecutaron cinco pruebas de concurrencia con 85 aserciones. El escenario financiero confirma COP 350.000 en ventas, COP 250.000 de recaudo, COP 100.000 de cartera y COP 60.000 de gastos registrados. El resultado de caja es COP 210.000 al pagar COP 40.000 y COP 190.000 al pagar COP 60.000. Los cortes cruzados usan la fecha financiera de cada flujo y permiten un resultado negativo legítimo de COP -20.000.
+
+**PASS** para ESLint, TypeScript, Vite, `git diff --check`, Pint sobre los PHP modificados y la comprobación XLSX. El Pint general conserva hallazgos de estilo en `PrepararAdministradorPrincipal.php` y `apps/api/tests/soporte-admin-core.php`, fuera de los archivos PHP modificados. Vite mantiene los avisos heredados de Base44 y Browserslist.
+
+**PASS** en Chrome para el escenario financiero completo. La API y las pantallas mostraron los montos esperados y el parser abrió once XLSX de las cuentas de Administrador y Finanzas. Se comprobaron 448 combinaciones sin desbordamiento horizontal sobre catorce pantallas, ocho anchos y cuatro apariencias. Se añadió un reintento de consulta al historial esencial. Un bloqueo controlado de su solicitud reprodujo el mensaje de error y, al retirar el bloqueo, el mismo botón recuperó el historial. Después de retirar la asignación, la misma venta dejó de ser visible para el vendedor. Repetir la reasignación restauró el ámbito y mantuvo los dos movimientos históricos sin duplicarlos.
+
+**PASS** en la regresión independiente de Chrome para Paquetes, Graduandos, Eventos y Cuentas, con captura, edición, inscripción, vinculación, persistencia, filtros, paginación, indicadores y cuatro identidades sintéticas.
+
+**PASS** en Chrome real para las condiciones de instalación, Service Worker e IndexedDB. Se cerró y reabrió un perfil persistente offline, se recuperó el borrador sintético y se verificaron vencimiento simulado, aislamiento por cuenta y exclusión de la API del Cache Storage. **NOT TESTED** en dispositivos físicos.
+
+**PASS** para el perfil privado Resend Sandbox con un único destino y el arranque y finalización del trabajador sobre una cola SQLite nueva y vacía. La aceptación mantiene `array`. No se emitieron mensajes externos adicionales. El módulo administrativo utiliza Laravel y la pantalla heredada de EmailJS queda fuera de su ruta. **NOT TESTED** para entrega, rebotes e identificación de los mensajes en el proveedor y recepción en el buzón.
+
+### Comandos de verificación
+
+```powershell
+node tests/qa-admin-core.mjs --admin-final
+node tests/qa-admin-core.mjs --admin-final --solo-concurrencia
+node tests/qa-admin-core.mjs --admin-final --servir --automatizado --chrome --solo-chrome --solo-comercio --cierre-admin
+node tests/excel-y-cola.mjs
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd run build
+```
+
+### Matriz de cierre
+
+#### Inventario de recorridos
+
+| Recorrido | Controles funcionales revisados | Efecto comprobado |
+| --- | --- | --- |
+| Ingreso y perfil | Correo, contraseña, mostrar clave, sesión recordada, recuperación, menú de cuenta, perfil y aviso de salida | Autenticación, vencimiento, revocación y edición de campos permitidos. |
+| Cuentas internas | Crear, consultar auditoría, buscar, filtrar por rol, estado, acceso y fecha, acciones de cuenta y paginador | Alta, cambio inicial, edición, suspensión, reactivación, revocación y protección de la cuenta principal. |
+| Eventos y ceremonias | Crear, buscar, institución, estado y fechas, limpiar filtros, detalle, edición, cancelación e historial | Programación validada, cambio mediante revisión y conservación de inscripciones. |
+| Paquetes | Nuevo, búsqueda, estado, paginador, edición de componentes, precio y cambio de estado | Revisiones y precios vigentes en catálogo. Las ventas anteriores conservan su precio. |
+| Graduandos | Registrar, editar, buscar, filtros de vínculo, institución, sede, evento y ceremonia, detalle y confirmar inscripción | Persistencia, identificador como texto, prevención de duplicados y permisos. |
+| Vinculación | Buscar graduando y cuenta, estado de vínculo y confirmación | Vínculo, auditoría, corrección y revocación por ámbito. |
+| Solicitudes | Estado, búsqueda de la página, paginación, detalle, aprobación, rechazo con motivo y activación | OTP vigente, decisión auditada, activación de un solo uso y acceso institucional delimitado. |
+| Gastos | Crear, editar, anular, concepto, referencia, fechas, asociaciones, categoría, estado y paginación | Importes exactos y auditoría. Finanzas confirma el pago efectivo con fecha y responsable. |
+| Asignaciones y comercio | Filtro de inscripción, selector de vendedor, asignar, retirar, venta, recibo, abono y confirmación | Idempotencia, revocación inmediata, reasignación, históricos y recaudo confirmado por Finanzas. |
+| Resumen financiero | Período, ámbito, consulta de corte, selector de cartera y modales | Totales exactos, resultado de caja, cartera al corte y diferencias visibles por separar registros y confirmaciones. |
+| Panel principal | Seis indicadores con modal, cuatro accesos rápidos, pendientes de atención y preparación offline | Navegación, foco, Escape, datos reales y actualización tras la operación. |
+| Reportes y Excel | Selector de informe, filtros, consultas y botones de descarga | Agrupaciones, autorizaciones y archivos XLSX abiertos con parser. |
+| Comunicaciones | Tipo, estado, referencia, período, paginación, consultar historial y reintentar | Historial local visible y recuperable. Reintento del aviso sujeto al estado permitido, con protección de OTP y tokens. |
+| PWA | Manifest, pantalla de desconexión, preparación de consulta, borradores, sincronización y descarte | Persistencia real, vencimiento, aislamiento, conflictos, revocación y recuperación tras reconectar. |
+
+#### Criterios de aceptación
+
+La implementación de los 42 criterios corresponde a la rama `feat/admin-maestro-final`. La aceptación comprueba disponibilidad, permisos, lecturas y navegación sobre los datos existentes. Las escrituras, escenarios financieros y fallos controlados se ejecutan en aislamiento. También se reutiliza la evidencia de los recorridos aprobados en [Identidad y cuentas](ME-ADMIN-CORE.md), [Eventos](ME-OPS2A.md), [Paquetes](ME-OPS2B.md), [Graduandos](ME-OPS2C.md) y [Registro institucional](ME-REG-QA.md).
+
+| N.º | Criterio | QA aislado y evidencia | Aceptación persistente | Resultado |
+| --- | --- | --- | --- | --- |
+| 01 | Inicio de sesión | Ingreso, acceso indebido y sesión con QA autenticado | Sesión existente visible y anónimo 401 | PASS |
+| 02 | Mi perfil | Cambio, validación y auditoría de la identidad sintética | Consulta con cuenta administrativa | PASS |
+| 03 | Cuentas internas | Alta, temporal, cambio inicial, filtros, paginación y estados | Lista y auditoría consultables | PASS |
+| 04 | Protección de Ernesto | Acciones restringidas y protección del administrador principal | Cuenta 27 activa, rol e integridad previa | PASS |
+| 05 | Eventos | Alta, edición, fechas, filtros y cancelación | Consulta y navegación | PASS |
+| 06 | Ceremonias | Programación, detalle y conservación de inscripciones | Programación y datos existentes | PASS |
+| 07 | Historial | Eventos finalizados y cancelados, filtro y detalle | Consulta autorizada | PASS |
+| 08 | Paquetes | CRUD autorizado, componentes, precio, estado, filtros y revisiones | Catálogo existente consultado | PASS |
+| 09 | Graduandos | Altas, edición, inscripción, documento, búsqueda y paginación | Lista y datos existentes | PASS |
+| 10 | Vinculaciones | Alta, duplicados, ámbito, auditoría y revocación | Lista, acceso rápido y pendientes | PASS |
+| 11 | Solicitudes institucionales | Alta, aprobación, rechazo y ámbitos con transporte local | Pantalla y consulta autorizada | PASS |
+| 12 | OTP y activación | Vigencia, uso único y acceso institucional en transporte local | Rutas existentes. Correo externo en verificación | PASS |
+| 13 | Gastos | Alta, edición, anulación, importes, fechas, filtros y agrupaciones | Lista y total activos | PASS |
+| 14 | Gasto pagado | Pago Finanzas, auditoría, doble confirmación y protección | Esquema activo. Administrador recibe 403 en la cola de Finanzas | PASS |
+| 15 | Asignaciones | Alta, retiro, reasignación, duplicados y ámbitos | Edición habilitada y búsqueda vacía comprobada | PASS |
+| 16 | Ventas | Registro, histórico y UUID idempotente | Lista y exportación disponibles | PASS |
+| 17 | Recibos | Referencia física, unicidad y orden después de venta | Consulta por contratos con esquema activo | PASS |
+| 18 | Abonos | Provisional, persistencia, saldo y verificación de servidor | Consultas habilitadas | PASS |
+| 19 | Recaudos | Confirmación separada por Finanzas y agrupación por medio | Reporte disponible | PASS |
+| 20 | Cartera | Saldo exacto al corte, filtros y XLSX | Lectura de corte y resumen | PASS |
+| 21 | Resumen financiero | Ventas, abonos, saldos y gastos con fuente MySQL | Corte disponible y detalle visible | PASS |
+| 22 | Resultado de caja | Pago efectivo, fecha Bogotá y resultado negativo legítimo | Modal de caja y consulta | PASS |
+| 23 | Conciliación | Período, filtros, ámbito, corte y reporte | Consulta autorizada, zona Bogotá | PASS |
+| 24 | Seis indicadores | Validación individual y fuente de ingresos | Seis tarjetas visibles | PASS |
+| 25 | Modales | Apertura individual, foco, Escape y toque emulado | Detalle de resultado de caja | PASS |
+| 26 | Accesos rápidos | Navegación y lector de destinos | Cuatro accesos comprobados | PASS |
+| 27 | Pendientes | Navegación a la operación que requiere atención | Pendiente de vinculación abre su destino | PASS |
+| 28 | Reportes | Agrupaciones, filtros, valores y permisos | Cuatro consultas de grupos | PASS |
+| 29 | Excel | Descargas reales, parser, encabezados, filas, fórmulas y valores | Consultas de exportación habilitadas | PASS |
+| 30 | Comunicaciones | Auditoría, paginación, fechas, privacidad y reintento local | Historial consultable. Entrega externa sin confirmar | PASS |
+| 31 | Instalación PWA | Chrome sin errores de instalabilidad | Manifest disponible. Dispositivos físicos sin ensayo | PASS |
+| 32 | Service Worker | Actualización, reapertura offline y caché pública acotada | Recursos compilados y configuración disponibles | PASS |
+| 33 | IndexedDB | Reapertura, aislamiento, vencimiento y descarte | Capacidad habilitada en la interfaz | PASS |
+| 34 | Consulta offline | Copias mínimas y fecha de sincronización | Acción de preparación visible | PASS |
+| 35 | Cola comercial | Persistencia de venta y abono dependiente en Chrome real | Escrituras sintéticas confinadas a 3338 | PASS |
+| 36 | Sincronización | Orden, UUID, conflictos, revocación e invalidación | Contratos autorizados activos | PASS |
+| 37 | Seguridad | Pruebas de acceso, privacidad, mínimo privilegio y datadir sintético | 401/403 y ACL activas | PASS |
+| 38 | Responsive | Ocho anchos y toque emulado con evidencia de Chrome | Interfaz autenticada revisada | PASS |
+| 39 | Temas | Claro, Oscuro y Sistema con ambas preferencias | Tema de la sesión existente visible | PASS |
+| 40 | QA integral | Suites aisladas y recorrido de cierre | Lecturas y navegación en 3328 | PASS |
+| 41 | Aceptación persistente | Restauración e integridad previa y posterior | Web, API, SQL y migración verificados | PASS |
+| 42 | Publicación Git | Staging por rutas y cambios revisados | Rama exacta autorizada | PASS |
+
+**GO OPERATIVO DEL ADMINISTRADOR MAESTRO en aceptación local.** Los recorridos que cambian datos se verificaron en el esquema aislado con las mismas migraciones. La capa persistente se verificó con la sesión existente, consultas autorizadas, controles de permisos y el procedimiento de arranque. El correo externo y las pruebas físicas conservan el estado informado en sus apartados.
+
 ## Continuación operativa autorizada
 
 El checkpoint inicial de esta continuación es `bf5570f`. Las secciones históricas de este documento describen el estado anterior a las operaciones siguientes.

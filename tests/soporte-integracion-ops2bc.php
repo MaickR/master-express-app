@@ -53,6 +53,12 @@ $resultado = DB::transaction(function () use ($entrada, $comercial): array {
         $paquete = DB::table('paquetes')->insertGetId(['referencia' => 'COMERCIAL-'.$entrada['sufijo'], 'nombre' => 'Paquete comercial ficticio',
             'precio' => 150000, 'componentes' => '[]', 'created_at' => now(), 'updated_at' => now()]);
         $datosComerciales = ['inscripcion' => $registro, 'paquete' => $paquete];
+        if (getenv('ME_QA_CIERRE_ADMIN') === 'true') {
+            $datosComerciales['paqueteComplementario'] = DB::table('paquetes')->insertGetId([
+                'referencia' => 'COMERCIAL-B-'.$entrada['sufijo'], 'nombre' => 'Paquete complementario ficticio',
+                'precio' => 200000, 'componentes' => '[]', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
     }
 
     return ['comercial' => $datosComerciales, 'cuentas' => array_map(fn ($cuenta) => ['id' => $cuenta->id, 'correo' => $cuenta->email], $cuentas),

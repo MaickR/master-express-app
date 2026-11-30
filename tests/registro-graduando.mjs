@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, readFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
+import { crearDirectorioQA } from './directorio-qa.mjs';
 import { join } from 'node:path';
 import { setTimeout as dormir } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -95,7 +95,7 @@ async function mensaje(destinatario, propiedad, distinto = '') {
   }, 'La bandeja no recibió el mensaje esperado.');
 }
 
-const perfil = await mkdtemp(join(tmpdir(), 'me-reg1b-chrome-'));
+const perfil = await crearDirectorioQA('me-reg1b-chrome-');
 const chrome = spawn(ejecutable, [
   '--headless', '--no-first-run', '--disable-background-networking', '--remote-debugging-port=0',
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--user-data-dir=' + perfil, 'about:blank',

@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
+import { crearDirectorioQA, limpiarDirectorioQA } from './directorio-qa.mjs';
 import { join } from 'node:path';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,7 @@ assert(ejecutable && capturas, 'Indica el ejecutable del navegador y la carpeta 
 const web = 'http://127.0.0.1:5173';
 const api = 'http://127.0.0.1:8000';
 const carpetaApi = fileURLToPath(new URL('../apps/api', import.meta.url));
-const perfil = await mkdtemp(join(tmpdir(), 'me-auth1b-'));
+const perfil = await crearDirectorioQA('me-auth1b-');
 const sufijo = randomBytes(10).toString('hex');
 const correo = rol => 'qa-' + rol + '-' + sufijo + '@example.invalid';
 const cuentas = [
@@ -35,9 +35,10 @@ try {
     $app = require 'bootstrap/app.php';
     $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
     $db = Illuminate\Support\Facades\DB::connection();
+    $servidor = $db->selectOne('SELECT DATABASE() AS nombre, @@port AS puerto');
     if (!$app->environment('testing') || $db->getName() !== 'mysql_pruebas'
         || $db->getConfig('host') !== '127.0.0.1'
-        || $db->selectOne('SELECT DATABASE() AS nombre')->nombre !== 'masterexpress_control_test'
+        || $servidor->nombre !== 'masterexpress_control_test' || (int) $servidor->puerto === 3328
         || $db->table('information_schema.SCHEMATA')->where('SCHEMA_NAME', 'masterexpress_control_dev')->exists()) {
         exit(2);
     }
@@ -607,6 +608,6 @@ try {
   try {
     if (preparadas) administrarCuentas('limpiar');
   } finally {
-    await rm(perfil, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch(() => {});
+    await limpiarDirectorioQA(perfil).catch(() => {});
   }
 }

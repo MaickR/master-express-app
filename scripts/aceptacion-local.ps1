@@ -1,12 +1,14 @@
 # Arranque persistente de la instancia de aceptación existente. No migra, siembra ni prueba datos.
-param([switch]$GuardarConfiguracion, [switch]$SoloComprobar, [switch]$ReiniciarWebApi, [switch]$EstablecerClave)
+param([switch]$GuardarConfiguracion, [switch]$SoloComprobar, [switch]$ReiniciarWebApi, [switch]$EstablecerClave, [switch]$ProtegerDatos)
 $ErrorActionPreference = 'Stop'
 $raiz = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $api = Join-Path $raiz 'apps\api'
 $carpetaLocal = Join-Path $env:LOCALAPPDATA 'MasterExpress'
 $archivo = Join-Path $carpetaLocal 'aceptacion-local.dpapi'
 $archivoProcesos = Join-Path $carpetaLocal 'aceptacion-procesos.json'
+$archivoRutas = Join-Path $carpetaLocal 'aceptacion-rutas.json'
 Add-Type -AssemblyName System.Security
+. (Join-Path $PSScriptRoot 'rutas-aceptacion.ps1')
 
 function Buscar-Pid([int]$Puerto) {
     foreach ($linea in (& netstat -ano -p tcp)) {
@@ -23,8 +25,8 @@ function Validar-Configuracion($Configuracion) {
         -not (Test-Path -LiteralPath $Configuracion.directorioDatos -PathType Container)) {
         throw 'La configuración no corresponde a la instancia de aceptación autorizada.'
     }
-    $esperado = [IO.Path]::GetFullPath((Join-Path $Configuracion.carpeta 'mysql')).TrimEnd('\', '/')
-    if ([IO.Path]::GetFullPath($Configuracion.directorioDatos).TrimEnd('\', '/') -ne $esperado) {
+    $esperado = Join-Path (Resolver-DirectorioFisico $Configuracion.carpeta) 'mysql'
+    if ((Resolver-DirectorioFisico $Configuracion.directorioDatos) -ne $esperado) {
         throw 'El almacenamiento no corresponde a la instancia existente.'
     }
 }
@@ -70,6 +72,20 @@ function Comprobar-Identidad {
         }
         return $identidad
     } finally { Pop-Location }
+}
+if ($ProtegerDatos) {
+    $identidad = Comprobar-Identidad
+    $datos = Resolver-DirectorioFisico $identidad.directorio_datos
+    $carpetaInstancia = Split-Path $datos -Parent
+    $limite = $carpetaInstancia
+    $padre = Split-Path $carpetaInstancia -Parent
+    # La instalación anterior se recuperó de esta colección. El directorio compartido también debe quedar protegido.
+    if ($padre -eq 'E:\CodexQA') { $limite = $padre }
+    @($limite, $carpetaInstancia, $datos) | Select-Object -Unique | ForEach-Object { Proteger-RaizAceptacion $_ }
+    @{ datadir = $datos; raizProtegida = $limite } |
+        ConvertTo-Json -Compress | Set-Content -LiteralPath $archivoRutas -Encoding ascii
+    Write-Host 'PASS Protección NTFS de las carpetas persistentes y exclusión para ejecutores QA.'
+    exit 0
 }
 if ($SoloComprobar) {
     $identidad = Comprobar-Identidad

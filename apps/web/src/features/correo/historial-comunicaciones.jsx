@@ -26,7 +26,9 @@ export default function HistorialComunicaciones({ actorId }) {
     </form>
     {consulta.isSuccess && consulta.data.disponible === false && <p>Esta consulta todavía no está habilitada en el entorno.</p>}
     {consulta.isPending && <p>Consultando historial…</p>}
-    {consulta.isError && <p role="status">El historial todavía no está disponible.</p>}
+    {consulta.isError && <p role="status">No se pudo consultar el historial.{' '}
+      <button type="button" className="min-h-11 underline" onClick={() => consulta.refetch()}>Reintentar historial</button>
+    </p>}
     {consulta.isSuccess && consulta.data.disponible !== false && <>{!consulta.data.total && <p>Sin eventos registrados.</p>}
       {consulta.data.data.map(fila => <p key={fila.id} className="rounded-lg border p-3">{tipos[fila.tipo] ?? 'Verificación'} · {estados[fila.estado]} · {fila.created_at} UTC</p>)}
       <Paginador pagina={pagina} ultima={consulta.data.last_page} cambiar={cambiar} /></>}
