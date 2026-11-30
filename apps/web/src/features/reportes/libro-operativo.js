@@ -4,12 +4,12 @@ import { utils, write } from 'xlsx';
 export function celdaSegura(valor) {
   if (typeof valor === 'number') return Number.isFinite(valor) ? valor : '';
   const texto = valor == null ? '' : String(valor);
-  return /^[=+\-@\t\r]/.test(texto) ? `'${texto}` : texto;
+  return /^[=+\-@\t\r]/.test(texto) && !/^-?\d+$/.test(texto) ? `'${texto}` : texto;
 }
 
 export function importeExcel(cadena) {
   const texto = String(cadena ?? '');
-  if (!/^\d+$/.test(texto) || texto.length > 15) return texto;
+  if (!/^-?\d+$/.test(texto) || texto.replace('-', '').length > 15) return texto;
   const numero = Number(texto);
   return Number.isSafeInteger(numero) && String(numero) === texto ? numero : texto;
 }

@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Actions\Autenticacion\DesafioDeCorreo;
+use App\Actions\Autenticacion\HistorialCorreo;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
@@ -46,7 +47,9 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
                 ['codigo' => $this->codigo, 'vigencia' => DesafioDeCorreo::VIGENCIA_MINUTOS],
                 fn (Message $mensaje) => $mensaje->to($this->correo)->subject('Tu código de verificación | MasterExpress'),
             );
+            HistorialCorreo::registrar('otp_'.$this->proposito, config('mail.default') === 'array' ? 'procesado_local' : 'aceptado', $this->emision);
         } catch (Throwable) {
+            HistorialCorreo::registrar('otp_'.$this->proposito, 'fallido', $this->emision);
             // El transporte puede incluir el mensaje y las credenciales en sus excepciones.
             throw new RuntimeException('No se pudo procesar el correo de registro.');
         }

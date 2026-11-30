@@ -2,15 +2,15 @@
 
 La primera entrega cubre instalación y trabajo desconectado acotado del rol Vendedor. La matriz de permisos y el vínculo comercial en servidor siguen sujetos al [alcance V1](ME-SCOPE-V1.md). Este contrato define requisitos de aceptación. Su publicación no habilita roles, operaciones ni almacenamiento local.
 
-## Estado al cierre de ME-UI2C
+## Estado en ME-ADMIN-FINAL
 
-| Estado | Capacidad |
-| --- | --- |
-| **IMPLEMENTADO** | La aplicación web responsive usa un logotipo local, tema persistente y sesión Laravel para Administrador y Colaborador. La entrada HTML incluye icono y metadatos móviles. Vite compila y sirve el frontend. |
-| **DISEÑADO** | Instalación, consulta acotada de datos previamente sincronizados para Vendedor, borradores de ventas y recibos, cola privada, validación en servidor y resolución de conflictos. |
-| **PENDIENTE** | Manifest enlazado e iconos de instalación, Service Worker y su registro, política de caché, instalación comprobada, IndexedDB operativo, endpoints Laravel idempotentes, sincronización y pruebas en dispositivos. |
+El manifest y el Service Worker instalan una interfaz pública de desconexión y conservan únicamente cuatro recursos públicos. Las respuestas API y las páginas autenticadas quedan fuera de Cache Storage.
 
-La revisión de la entrada HTML, el código y la configuración de Vite encontró que actualmente faltan el manifest, el Service Worker y un mecanismo offline de la aplicación. El almacenamiento de demostración de Base44 usa datos ficticios del navegador y queda fuera del flujo PWA. La autenticación vigente y los roles habilitados se describen en el [contrato de sesión](../engineering/AUTENTICACION.md).
+El Administrador puede guardar una copia de hasta 25 eventos y 25 paquetes activos, y seis indicadores agregados, con fecha de sincronización y vigencia de 24 horas. La consulta se muestra únicamente en la sesión que la sincronizó. Al iniciar el navegador sin red se abre la pantalla pública. La consulta privada requiere restablecer la sesión en línea.
+
+IndexedDB usa un identificador de instalación y particiones por cuenta y rol. La copia administrativa se limpia al cerrar sesión. La cola de Vendedor guarda identificadores, revisión de paquete e información mínima del recibo, sin nombres, contraseñas, tokens ni OTP. Los borradores sobreviven al reinicio y esperan autenticación antes de enviarse. Su eliminación es explícita y exige resolver los abonos que dependan de una venta pendiente.
+
+La persistencia local no cifra el almacenamiento. Quien controla el perfil del navegador puede inspeccionar su IndexedDB, por lo que se restringen los campos y se recomienda una sesión de sistema separada por operador en equipos de uso compartido.
 
 ## Instalación y consulta acotada
 
@@ -30,7 +30,7 @@ La revisión de la entrada HTML, el código y la configuración de Vite encontr�
 ## Protección de datos y aceptación
 
 - Guardar solo los datos operativos imprescindibles, con vencimiento y limpieza explícitos. Evitar credenciales, tokens de sesión o copias amplias de información privada en la cola local.
-- Al cerrar sesión o cambiar de usuario, aislar de inmediato las copias y borradores de esa identidad y aplicar la política de eliminación. La decisión de conservar borradores sin sincronizar requiere una política aprobada de retención y recuperación. Si expira la sesión, detener los envíos y exigir autenticación para reanudarlos.
+- Al cerrar sesión o cambiar de usuario, aislar de inmediato las copias y borradores de esa identidad y aplicar la política de eliminación. Los borradores pendientes se conservan dentro de la política inicial aprobada en ME-ADMIN-FINAL. Si expira la sesión, detener los envíos y exigir autenticación para reanudarlos.
 - Revisar el comportamiento en equipos compartidos, pérdida de dispositivo, limpieza de datos del navegador y cambios de permisos. IndexedDB conserva datos operativos autorizados y Laravel sigue siendo la autoridad de sesión, permisos y confirmaciones.
 - Probar en dispositivos reales con Chrome en Android y Safari en iOS. Cubrir instalación, apertura, red intermitente, reinicio, sincronización manual, reenvío idempotente, conflictos, cierre y cambio de cuenta, pagos provisionales y ausencia de galerías privadas offline.
 

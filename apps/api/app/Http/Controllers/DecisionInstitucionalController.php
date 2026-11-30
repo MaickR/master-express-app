@@ -10,7 +10,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 
 class DecisionInstitucionalController extends Controller
 {
@@ -62,6 +64,35 @@ class DecisionInstitucionalController extends Controller
             ->paginate(25, ['id', 'estado', 'email', 'decidida_en', 'notificacion_estado']);
 
         return response()->json($filas, headers: ['Cache-Control' => 'no-store, private']);
+    }
+
+    public function historialComunicaciones(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', SolicitudInstitucional::class);
+        if (! Schema::hasTable('historial_comunicaciones')) {
+            return response()->json(['disponible' => false], headers: ['Cache-Control' => 'no-store, private']);
+        }
+        $filtros = $request->validate([
+            'tipo' => ['sometimes', 'string', 'max:32'],
+            'estado' => ['sometimes', 'in:encolado,aceptado,fallido,procesado_local,completada'],
+            'page' => ['sometimes', 'integer', 'between:1,100000'],
+            'desde' => ['sometimes', 'date_format:Y-m-d'],
+            'hasta' => ['sometimes', 'date_format:Y-m-d', ...($request->filled('desde') ? ['after_or_equal:desde'] : [])],
+        ]);
+        $consulta = DB::table('historial_comunicaciones');
+        foreach (['tipo', 'estado'] as $campo) {
+            if (isset($filtros[$campo])) {
+                $consulta->where($campo, $filtros[$campo]);
+            }
+        }
+        foreach (['desde' => '>=', 'hasta' => '<'] as $campo => $signo) {
+            if (isset($filtros[$campo])) {
+                $fecha = Carbon::parse($filtros[$campo], 'America/Bogota')->startOfDay();
+                $consulta->where('created_at', $signo, ($campo === 'hasta' ? $fecha->addDay() : $fecha)->utc());
+            }
+        }
+
+        return response()->json($consulta->orderByDesc('id')->paginate(25), headers: ['Cache-Control' => 'no-store, private']);
     }
 
     public function decisiones(): JsonResponse

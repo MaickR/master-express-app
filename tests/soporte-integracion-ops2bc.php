@@ -47,7 +47,9 @@ $resultado = DB::transaction(function () use ($entrada, $comercial): array {
         $perfil = DB::table('graduandos')->insertGetId(['nombre_completo' => 'Graduando comercial ficticio']);
         $registro = DB::table('registros')->insertGetId(['graduando_id' => $perfil, 'ceremonia_id' => $eventoComercial->ceremonias->first()->id,
             'actor_id' => $cuentas['administrador']->id, 'operation_id' => (string) Str::uuid(), 'huella_solicitud' => str_repeat('a', 64)]);
-        DB::table('asignaciones_comerciales')->insert(['registro_id' => $registro, 'vendedor_id' => $cuentas['vendedor']->id]);
+        if (getenv('ME_QA_CIERRE_ADMIN') !== 'true') {
+            DB::table('asignaciones_comerciales')->insert(['registro_id' => $registro, 'vendedor_id' => $cuentas['vendedor']->id]);
+        }
         $paquete = DB::table('paquetes')->insertGetId(['referencia' => 'COMERCIAL-'.$entrada['sufijo'], 'nombre' => 'Paquete comercial ficticio',
             'precio' => 150000, 'componentes' => '[]', 'created_at' => now(), 'updated_at' => now()]);
         $datosComerciales = ['inscripcion' => $registro, 'paquete' => $paquete];

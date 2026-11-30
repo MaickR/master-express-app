@@ -1,5 +1,43 @@
 # ME-ADMIN-FINAL · Cierre del administrador maestro
 
+## Continuación operativa autorizada
+
+El checkpoint inicial de esta continuación es `bf5570f`. Las secciones históricas de este documento describen el estado anterior a las operaciones siguientes.
+
+### Migración y habilitación del comercio
+
+**PASS** Se verificó MySQL 3328, esquema `masterexpress_control_test`, migraciones 000013 a 000015 y cuenta principal 27. Se tomó un respaldo actualizado cifrado con DPAPI y se restauró en MySQL 3348. El clon ensayó `2026_11_29_000016_crear_operacion_comercial.php` antes del cambio persistente. Se aplicó exclusivamente 000016 y las huellas de los datos previos coincidieron. Se verificaron cuatro tablas, 11 claves foráneas, cuatro claves primarias y dos restricciones únicas.
+
+**PASS** El perfil privado habilitó el comercio y se reiniciaron solo web y API. 5188 y 8008 devolvieron 200. Las consultas de cartera, ventas, panel y gastos devolvieron 200 al resolver los controladores con el actor administrativo y la base persistente. Sin sesión, comercio devuelve 401. Se conservaron Paquetes, Graduandos, Eventos y la cuenta principal. Los fixtures y escrituras de QA se ejecutaron en MySQL 3338.
+
+**PASS** En la reanudación se recuperó la copia exacta del directorio MySQL que estaba en la papelera de Windows. Se verificaron huellas de archivos de MySQL y de ambos respaldos cifrados, se arrancó la instancia existente y se repitieron las lecturas. Web y API devolvieron 200, comercio sin sesión devolvió 401, 000016 sigue aplicada y 000017 sigue pendiente. La recuperación usó el directorio original de datos, sin sembrar ni migrar.
+
+### Contrato adicional y transición de esquema
+
+`2026_11_29_000017_completar_operacion_administrativa.php` agrega tres tablas separadas. La primera audita altas y retiros de asignación con actor, vendedor e inscripción. La segunda conserva un pago efectivo por gasto con confirmador, fecha, medio y referencia. La tercera conserva eventos esenciales de verificación, activación y recuperación sin destinatarios, códigos, tokens ni enlaces. **PASS** restauración privada renovada y ensayo de la migración en 3348. La transición requiere autorización específica de 000017.
+
+| Contrato | Alcance |
+| --- | --- |
+| `GET/POST /api/comercial/asignaciones` | Administrador consulta inscripciones y asigna o retira vendedores. La operación es idempotente y queda auditada. El retiro conserva ventas y corta el ámbito vigente del vendedor. |
+| `GET /api/comercial/gastos/pendientes` y `POST /api/comercial/gastos/{gasto}/pago` | Finanzas verifica un importe ya registrado. Requiere UUID, versión y fecha efectiva en Bogotá. La confirmación es única y protege el importe contra edición o anulación ordinaria. |
+| `GET /api/comercial/conciliacion` | Administrador y Finanzas consultan y exportan el corte por período y ámbito. Cada flujo usa su propia fecha. La cartera usa ventas y confirmaciones hasta el final del día de corte. Caja usa recaudos confirmados menos gastos efectivamente pagados. |
+| `GET /api/administracion/reportes/{reporte}` | Programación por institución y sede, recaudos por medio de pago, gastos por categoría y paquetes por estado. Las exportaciones agrupadas tienen un máximo explícito de 1000 grupos. |
+| `GET /api/administracion/comunicaciones/historial` | Consulta administrativa paginada de eventos esenciales sin contenido privado de seguridad. El historial de decisiones y su reintento usan las rutas previas. |
+
+La fecha de confirmación de un abono atribuye su recaudo. La fecha efectiva de pago atribuye el egreso. Las consultas separan el importe pendiente de confirmación, la cartera y el gasto pendiente. El dinero se agrega como decimal exacto en MySQL. El cierre contable irreversible y las reversiones permanecen reservados a sus contratos.
+
+### QA del flujo de cierre
+
+**PASS** PHPUnit sobre MySQL 3338. La corrida integral y su repetición documentaron 159 pruebas y 3819 aserciones, más 5 pruebas de concurrencia con 85 aserciones. El escenario comercial confirmó 350000 COP vendidos, 250000 COP recaudados, 100000 COP de cartera, 60000 COP registrados de gasto y resultados de caja de 210000 y 190000 COP según el pago efectivo. Se verificaron las fechas cruzadas y la protección del gasto ya pagado. Dos procesos sobre el mismo gasto dejaron un solo pago y una sola auditoría.
+
+**PASS** Chrome 158, con cuentas sintéticas, asignación administrativa, seis modales, venta desde IndexedDB, reenvío del UUID sin duplicar, recibo, confirmación de recaudo y confirmación de gasto. Caja de 10000 COP en el escenario de 50000 de recaudo y 40000 de egreso. Se abrieron nueve archivos XLSX descargados. Se comprobaron ocho anchos en cuatro temas, además de toque emulado y zoom de página al 200%. El modo focalizado se reproduce con `node tests/qa-admin-core.mjs --admin-final --servir --automatizado --chrome --solo-comercio --cierre-admin`. Una repetición agotó la espera del formulario de ingreso antes de iniciar el recorrido.
+
+### PWA y correo
+
+**PASS** Chrome persistió un borrador y la copia mínima en IndexedDB. El ensayo cerró el navegador, reabrió la pantalla pública offline y verificó el UUID, el aislamiento y el vencimiento simulado de 24 horas. La copia privada requiere una sesión vigente. Los borradores vuelven a estar disponibles tras reautenticación. El modo existente no guarda credenciales y limita las consultas offline a campos mínimos. La política se describe en [ME-PWA](../product/ME-PWA.md).
+
+**PASS** perfil Sandbox privado con un único destinatario permitido. Arranque y detención del trabajador en una cola aislada vacía. En 3328 se encontraron tres OTP históricos vencidos, cero vigentes y cero reservados. La aceptación conserva el transporte habitual. **NOT TESTED** recepción en bandeja de los tres mensajes previamente aceptados por Resend.
+
 ## Preflight del 29 de noviembre de 2026
 
 La rama `feat/admin-maestro-final` parte de `origin/develop` en `2c8eec7` y usa el worktree de Gastos. El checkout principal permanece en `87f4387`. Se conservan seis worktrees, `45817c6`, `87f4387`, `41a2bc8` y `cb71ac7`. La rama contiene los checkpoints `d4414ad` (Paquetes) y `f4c4469` (núcleo operativo). Paquetes e integración inicial se detallan en [ME-OPS2B](ME-OPS2B.md) y [ME-OPS2C-ACEPTACION](ME-OPS2C-ACEPTACION.md).

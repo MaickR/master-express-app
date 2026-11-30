@@ -273,7 +273,7 @@ export default function GestionGastos({ actorId }) {
                 <CardContent className="flex flex-wrap justify-between gap-3 p-3 sm:p-4">
                   <div className="min-w-0 flex-1 basis-40">
                     <p className="break-words font-semibold">{gasto.concepto}</p>
-                    <p className="break-words text-sm text-muted-foreground">{gasto.categoria} · {gasto.fecha} · {gasto.estado === 'anulado' ? 'Anulado' : 'Registrado'}</p>
+                    <p className="break-words text-sm text-muted-foreground">{gasto.categoria} · {gasto.fecha} · {gasto.fecha_pago ? 'Pagado el ' + gasto.fecha_pago : gasto.estado === 'anulado' ? 'Anulado' : 'Registrado'}</p>
                     <p className="break-words text-sm text-muted-foreground">
                       {gasto.institucion ? [gasto.institucion.nombre, gasto.ceremonia].filter(Boolean).join(' · ') : 'Gasto general'}
                     </p>
@@ -285,7 +285,7 @@ export default function GestionGastos({ actorId }) {
                   </div>
                   <div className="flex min-w-0 flex-wrap items-center gap-1">
                     <p className="mr-2 break-words font-semibold tabular-nums">{formatoCOP(gasto.importe_cop)}</p>
-                    {gasto.estado === 'registrado' && <>
+                    {gasto.estado === 'registrado' && !gasto.fecha_pago && <>
                       <Button aria-label={'Editar gasto ' + gasto.concepto} className="size-11" size="icon" variant="ghost"
                         disabled={!conectado || !consultaOpciones.data} onClick={e => abrir(e, 'editar', gasto)}><Pencil aria-hidden="true" /></Button>
                       <Button aria-label={'Anular gasto ' + gasto.concepto} className="size-11" size="icon" variant="ghost"

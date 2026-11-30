@@ -236,6 +236,7 @@ class ComercialController extends Controller
                         'importe_cop' => $datos['importe_cop'], 'created_at' => now()]);
                 } else {
                     $recibo = DB::table('abonos')->where('venta_id', $venta)->where('id', $abono)->lockForUpdate()->firstOrFail();
+                    abort_if((int) $recibo->registrado_por === $actor->id, 403, 'Otra persona debe confirmar este recaudo.');
                     abort_if($recibo->confirmado_en !== null, 409);
                     DB::table('abonos')->where('id', $abono)->update(['confirmado_por' => $actor->id, 'confirmado_en' => now()]);
                 }

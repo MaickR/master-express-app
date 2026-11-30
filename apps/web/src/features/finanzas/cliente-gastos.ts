@@ -7,7 +7,7 @@ const pesos = z.string().regex(/^\d+$/);
 const totales = z.object({ registrados_cop: pesos, anulados_cop: pesos });
 const opcion = z.object({ id: z.number().int().positive(), nombre: z.string() });
 const gasto = z.object({
-  id: z.string().uuid(), concepto: z.string(), categoria: z.string(), descripcion: z.string().nullable(),
+  id: z.string().uuid(), fecha_pago: z.string().nullable().optional(), concepto: z.string(), categoria: z.string(), descripcion: z.string().nullable(),
   fecha: z.string(), importe_cop: pesos, estado: z.enum(['registrado', 'anulado']),
   evento_id: z.number().int().nullable(), ceremonia_id: z.number().int().nullable(), ceremonia: z.string().nullable(),
   institucion: opcion.nullable(), responsable_id: z.number().int(), revision: z.number().int(),

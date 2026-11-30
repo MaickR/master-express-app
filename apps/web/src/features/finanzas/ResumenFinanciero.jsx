@@ -1,3 +1,4 @@
+import { useConciliacion } from './conciliacion';
 import { useState } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -12,6 +13,8 @@ export default function ResumenFinanciero({ actorId, navegar }) {
   const gastos = usarTotalGastos(actorId, true, periodo);
   const resumen = usarResumen(actorId);
   const comercial = usarFinanzas(actorId, periodo);
+  const corte = useConciliacion(actorId, periodo);
+  const k = corte.isSuccess && corte.data.disponible ? corte.data : null;
   const c = comercial.isSuccess ? comercial.data : null;
   const pesos = n => n == null ? 'Sin información disponible' : formatoCOP(n);
   const g = gastos.isSuccess ? gastos.data : null;
@@ -21,12 +24,14 @@ export default function ResumenFinanciero({ actorId, navegar }) {
     ['Ventas registradas', pesos(c?.vendido_cop), 'Valor de los paquetes al momento de la venta.'],
     ['Pagos completos', c?.completas, 'Ventas cuyo saldo confirmado es cero.'],
     ['Pagos pendientes', c?.pendientes, 'Ventas que conservan saldo después del recaudo confirmado.'],
-    ['Total abonado', pesos(c?.abonado_cop), 'Todos los abonos registrados, incluidos los que esperan verificación.'],
-    ['Recaudos confirmados', pesos(c?.recaudado_cop), 'Abonos que ya tienen confirmación registrada.'],
-    ['Pendiente por cobrar', pesos(c?.saldo_cop), 'Valor vendido menos recaudos confirmados.'],
+    ['Total abonado', pesos(k?.abonado_cop), 'Todos los abonos registrados, incluidos los que esperan verificación.'],
+    ['Recaudos confirmados', pesos(k?.recaudado_cop), 'Abonos que ya tienen confirmación registrada.'],
+    ['Pendiente por cobrar', pesos(k?.cartera_cop), 'Valor vendido menos recaudos confirmados.'],
     ['Gastos registrados vigentes', estadoTotalGastos(gastos), 'Gastos vigentes de toda la operación. Un gasto registrado no equivale, por sí solo, a un egreso pagado.', 'gastos'],
     ['Importe de gastos anulados', pesos(g?.anulados_cop), 'Importe histórico excluido del total vigente.', 'gastos'],
-    ['Resultado de caja', 'Sin información disponible', 'Faltan egresos efectivamente pagados para calcular el resultado de caja.'],
+    ['Gastos efectivamente pagados', pesos(k?.gastos_pagados_cop), 'Pagos según la fecha efectiva.', 'gastos'],
+    ['Gastos pendientes de pago', pesos(k?.gastos_pendientes_cop), 'Gastos vigentes del período sin pago al corte.', 'gastos'],
+    ['Resultado de caja', pesos(k?.resultado_caja_cop), 'Recaudos confirmados menos gastos pagados del período.'],
   ];
   return <div className="space-y-5"><h2 className="font-heading text-2xl font-bold">Resumen financiero</h2>
     <form className="flex flex-wrap items-end gap-3" onSubmit={evento => {
@@ -39,7 +44,7 @@ export default function ResumenFinanciero({ actorId, navegar }) {
       <Button type="reset" variant="outline" onClick={() => filtrar({})}>Ver acumulado</Button>
     </form>
     <p>{Object.keys(periodo).length
-      ? 'Gastos por fecha del gasto. Los abonos corresponden a las ventas registradas en el período. El total de graduandos es general.'
+      ? 'Ventas y abonos por fecha de registro. Recaudos por fecha de confirmación y pagos de gasto por fecha efectiva. Graduandos corresponde al total general.'
       : 'Acumulado de toda la operación · COP'}</p>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tarjetas.map(([titulo, valor, descripcion, destino]) =>
       <IndicadorDetallado key={titulo} titulo={titulo} valor={valor ?? 'Sin información disponible'} descripcion={descripcion}

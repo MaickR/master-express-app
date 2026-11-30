@@ -54,6 +54,7 @@ class DesafioDeCorreo
 
             Bus::dispatch((new EnviarCodigoDeRegistro($correo, $emision, $codigo, $proposito))
                 ->onConnection('database')->onQueue($cola)->beforeCommit());
+            HistorialCorreo::registrar('otp_'.$proposito, 'encolado', $emision);
         }, 3);
     }
 
@@ -88,6 +89,7 @@ class DesafioDeCorreo
             $consulta->update([
                 'estado' => 'verificado', 'codigo_hmac' => null, 'vence_en' => $ahora + self::VIGENCIA,
             ]);
+            HistorialCorreo::registrar('otp_'.$proposito, 'completada', $desafio->emision);
 
             return true;
         }, 3);

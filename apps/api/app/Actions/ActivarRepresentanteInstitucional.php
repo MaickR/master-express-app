@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Actions\Autenticacion\HistorialCorreo;
 use App\Actions\Autenticacion\RevocarSesiones;
 use App\Models\Rol;
 use App\Models\SolicitudInstitucional;
@@ -38,6 +39,7 @@ class ActivarRepresentanteInstitucional
                 ]);
                 $vinculo->forceFill(['estado' => VinculoInstitucional::ACTIVO])->save();
                 $solicitud->forceFill(['activada_en' => now()])->save();
+                HistorialCorreo::registrar('activacion', 'completada', (string) $solicitud->id);
             });
 
             return $resultado === Password::PASSWORD_RESET;

@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { setTimeout as esperar } from 'node:timers/promises';
 const aceptacion = process.argv.includes('--aceptacion');
 const soloComercio = process.argv.includes('--solo-comercio');
+const cierre = process.argv.includes('--cierre-admin');
+if (cierre) assert.ok(soloComercio && !aceptacion);
 if (soloComercio) assert.ok(!aceptacion && process.env.ME_ADMIN_FINAL === 'true');
 assert.equal(process.env.ME_MYSQL_TEST_PORT, aceptacion ? '3328' : '3338');
 assert.equal(process.env.ME_QA_WEB_PORT, aceptacion ? '5188' : '5189');
@@ -276,6 +278,75 @@ try {
     assert.equal((await solicitud('/api/graduandos')).estado,200);
   }
   let comercio = null;
+  let gastoCierre;
+  const modales = [];
+  let cierreFinanciero = null;
+  const archivosAdmin = [];
+  if (cierre) {
+    await dimensiones(1440);
+    await ingresar(fixture.cuentas.administrador.correo);
+    for (let i = 0; i < 6; i++) {
+      await hasta(() => leer(() => document.querySelectorAll('.panel-indicadores > button').length === 6), 'El panel debe tener seis indicadores.');
+      await clicSelector('.panel-indicadores > button:nth-child(' + (i + 1) + ')');
+      await hasta(() => leer(() => Boolean(document.querySelector('[role="dialog"]'))), 'No abrió el indicador.');
+      modales.push(await leer(() => document.querySelector('[role="dialog"] h2').textContent));
+      await hasta(() => leer(() => document.querySelector('[role="dialog"]')?.contains(document.activeElement)), 'El foco no entró al indicador.');
+      await esperar(250);
+      await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+      await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await hasta(() => leer(() => !document.querySelector('[role="dialog"]')), 'Escape no cerró el indicador.');
+    }
+    assert.deepEqual(modales, ['Graduandos', 'Colaboradores', 'Eventos', 'Pagos', 'Ingresos', 'Gastos']);
+    const apariencia = [
+      ['Claro', 'light', 'light'], ['Oscuro', 'dark', 'dark'],
+      ['Sistema claro', 'system', 'light'], ['Sistema oscuro', 'system', 'dark'],
+    ];
+    for (const [tema, preferencia, sistema] of apariencia) {
+      await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: sistema }] });
+      await leer(modo => localStorage.setItem('theme', modo), preferencia);
+      await cdp('Page.reload');
+      await hasta(() => texto('Pendientes de atención'), 'No cargó el panel al cambiar el tema.');
+      const oscuro = preferencia === 'dark' || (preferencia === 'system' && sistema === 'dark');
+      assert.equal(await leer(() => document.documentElement.classList.contains('dark')), oscuro, 'Tema no aplicado: ' + tema);
+      for (const ancho of [320, 390, 425, 768, 1024, 1280, 1440, 1920]) {
+        await dimensiones(ancho, 900);
+        const desborde = await leer(() => document.documentElement.scrollWidth - innerWidth);
+        assert.ok(desborde <= 1, 'Desborde del panel en ' + ancho + ' · ' + tema);
+        visualFinal.push({ tema, ancho, desborde });
+      }
+    }
+    await dimensiones(390, 850);
+    await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    const puntoIndicador = await leer(() => {
+      const tarjeta = document.querySelector('.panel-indicadores > button');
+      tarjeta.scrollIntoView({ block: 'center' });
+      const caja = tarjeta.getBoundingClientRect();
+      return { x: caja.x + caja.width / 2, y: caja.y + caja.height / 2 };
+    });
+    await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [puntoIndicador] });
+    await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await hasta(() => leer(() => Boolean(document.querySelector('[role="dialog"]'))), 'El toque no abrió el indicador.');
+    await clic('Cerrar diálogo');
+    await cdp('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await cdp('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+    await hasta(() => leer(() => Math.abs(visualViewport.scale - 2) < 0.01), 'Chrome no aplicó zoom de página al 200 %.');
+    await cdp('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+    visualFinal.push({ toqueEmulado: true, zoomDePagina: 200 });
+    await dimensiones(1440);
+    const panelCierre = await cdpCapturaError();
+    await writeFile(join(capturas, 'panel-administrador-cierre.png'), Buffer.from(panelCierre.data, 'base64'));
+    const fecha = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date());
+    const gasto = await solicitud('/api/administracion/gastos', { operation_id: randomUUID(), fecha, concepto: 'Gasto de cierre ficticio',
+      categoria: 'Operación', importe_cop: '40000' });
+    assert.equal(gasto.estado, 201);
+    gastoCierre = { id: gasto.datos.data.id, fecha };
+    await clic('Asignaciones comerciales');
+    await hasta(() => texto('Graduando comercial ficticio'), 'No apareció la inscripción de ensayo.');
+    await campo('main select', String(fixture.cuentas.vendedor.id));
+    await clic('Asignar vendedor');
+    await hasta(() => texto('Asignada al vendedor seleccionado'), 'La asignación no quedó vigente.');
+    await salir();
+  }
   if (soloComercio) assert.ok(fixture.comercial.inscripcion, 'Falta la inscripción comercial de ensayo.');
   if (fixture.comercial.inscripcion && !aceptacion) {
     if (!soloComercio) await salir();
@@ -283,8 +354,36 @@ try {
     await hasta(() => texto('Graduando comercial ficticio'), 'No aparecen inscripciones asignadas.');
     await campo('[name="registro_id"]', String(fixture.comercial.inscripcion));
     await campo('[name="paquete_id"]', String(fixture.comercial.paquete));
-    await clic('Registrar venta');
-    await hasta(() => texto('Operación registrada.'), 'No se registró la venta en la interfaz.');
+    if (cierre) {
+      await cdp('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+      await clic('Guardar borrador');
+      await hasta(() => texto('Venta provisional · Borrador'), 'No se guardó la venta provisional en IndexedDB.');
+      const prueba = await leer(async actor => {
+        const { listarBorradores } = await import('/src/shared/pwa/deposito-indexeddb.js');
+        const propias = await listarBorradores(actor);
+        return { uuid: propias[0]?.operationId, ajenas: (await listarBorradores(actor + 10000)).length };
+      }, fixture.cuentas.vendedor.id);
+      assert.match(prueba.uuid, /^[a-f0-9-]{36}$/);
+      assert.equal(prueba.ajenas, 0);
+      await clic('Preparar envío');
+      await hasta(() => texto('Venta provisional · Pendiente'), 'El borrador no quedó en la cola.');
+      await cdp('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+      await hasta(() => texto('Venta provisional · Sincronizado'), 'No sincronizó la venta al reconectar.');
+      const sincronizada = await leer(async actor => {
+        const { listarBorradores } = await import('/src/shared/pwa/deposito-indexeddb.js');
+        const [fila] = await listarBorradores(actor);
+        return { id: fila.operationId, ventaId: fila.resultado };
+      }, fixture.cuentas.vendedor.id);
+      assert.equal(sincronizada.id, prueba.uuid);
+      const duplicada = await solicitud('/api/comercial/ventas', {
+        operation_id: prueba.uuid, registro_id: String(fixture.comercial.inscripcion), paquete_id: String(fixture.comercial.paquete), revision_paquete: '1',
+      });
+      assert.equal(duplicada.estado, 201);
+      assert.equal(duplicada.datos.venta_id, sincronizada.ventaId);
+    } else {
+      await clic('Registrar venta');
+      await hasta(() => texto('Operación registrada.'), 'No se registró la venta en la interfaz.');
+    }
     const { datos: ventas } = await solicitud('/api/comercial/ventas');
     assert.equal(ventas.total, 1);
     await hasta(() => texto('Saldo'), 'No apareció la venta.');
@@ -304,6 +403,19 @@ try {
     await clic('Confirmar recaudo');
     await hasta(() => leer(() => [...document.querySelectorAll('[aria-label="Detalle de venta"] p')]
       .some(fila => fila.textContent.trim().endsWith('· Confirmado'))), 'No se confirmó el abono.');
+    if (cierre) {
+      await clic('Confirmar pago de gasto');
+      await campo('[name="fecha_pago"]', gastoCierre.fecha);
+      await campo('[name="medio"]', 'Efectivo');
+      await campo('[name="referencia"]', '00051');
+      await clic('Confirmar pago efectivo');
+      await hasta(() => texto('Sin gastos pendientes de pago.'), 'No se confirmó el pago de gasto.');
+      const corte = await solicitud('/api/comercial/conciliacion');
+      assert.equal(corte.estado, 200);
+      assert.equal(corte.datos.resultado_caja_cop, '10000');
+      cierreFinanciero = { asignacion: 'PASS', modales, indexedDB: 'PASS', gasto_pagado: corte.datos.gastos_pagados_cop,
+        caja_cop: corte.datos.resultado_caja_cop };
+    }
     const informe = await solicitud('/api/comercial/ventas/informe');
     assert.equal(informe.estado, 200);
     assert.equal(informe.datos.totales.recaudado_cop, '50000');
@@ -323,9 +435,52 @@ try {
     assert.equal(libro.Sheets.Registros.F2.v, 50000);
     assert.equal(libro.Sheets.Registros.G2.v, 100000);
     comercio = { venta: 'PASS', recibo: 'PASS', confirmacion: 'PASS', exportacion: 'PASS', archivo, recaudado_cop: '50000', saldo_cop: '100000' };
+    if (cierre) {
+      const exportaciones = join(capturas, 'admin-xlsx');
+      await mkdir(exportaciones);
+      await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: exportaciones });
+      await salir();
+      await ingresar(fixture.cuentas.administrador.correo);
+      await clic('Exportar a Excel');
+      async function archivoAdmin(prefijo, boton, verificar) {
+        await clic(boton);
+        let encontrado;
+        await hasta(async () => {
+          encontrado = (await readdir(exportaciones)).find(nombre => nombre.startsWith(prefijo + '-') && nombre.endsWith('.xlsx'));
+          return encontrado;
+        }, 'La exportación no generó el archivo de ' + prefijo);
+        const libro = read(await readFile(join(exportaciones, encontrado)), { type: 'buffer' });
+        assert.deepEqual(libro.SheetNames, ['Registros', 'Resumen']);
+        assert.ok(libro.Sheets.Resumen.A1.v);
+        verificar(libro.Sheets.Registros);
+        archivosAdmin.push(encontrado);
+      }
+      await archivoAdmin('resumen-operativo', 'Descargar resumen en Excel', hoja => assert.equal(hoja.A1.v, 'Indicador'));
+      await campo('main select', 'graduandos');
+      await clic('Consultar graduandos');
+      await archivoAdmin('graduandos', 'Descargar Excel', hoja => assert.equal(hoja.B2.v, 'Graduando comercial ficticio'));
+      await campo('main select', 'gastos');
+      await archivoAdmin('gastos', 'Descargar gastos en Excel', hoja => assert.equal(hoja.E2.v, 40000));
+      await campo('main select', 'financiero');
+      await archivoAdmin('conciliacion', 'Descargar corte financiero en Excel', hoja => {
+        const caja = Object.entries(hoja).find(([clave, celda]) => /^A[0-9]+$/.test(clave) && celda.v === 'Resultado de caja');
+        assert.equal(hoja['B' + caja[0].slice(1)].v, 10000);
+      });
+      await clicSelector('main input[type="checkbox"]');
+      await archivoAdmin('cartera', 'Descargar cartera en Excel', hoja => assert.equal(hoja.B2.v, 100000));
+      await campo('main select', 'ventas');
+      await clic('Consultar ventas');
+      await archivoAdmin('ventas', 'Descargar Excel', hoja => assert.equal(hoja.F2.v, 50000));
+      await campo('main select', 'programacion');
+      await archivoAdmin('programacion', 'Descargar informe en Excel', hoja => assert.equal(hoja.A1.v, 'Institución'));
+      await campo('main select', 'recaudos');
+      await archivoAdmin('recaudos', 'Descargar informe en Excel', hoja => assert.equal(hoja.C2.v, 50000));
+      await campo('main select', 'paquetes');
+      await archivoAdmin('paquetes', 'Descargar informe en Excel', hoja => assert.equal(hoja.A2.v, 'Activo'));
+    }
   }
   assert.deepEqual(errores,[]);
-  await writeFile(join(capturas,'resultado-integracion.json'),JSON.stringify({ resultado:'PASS',aceptacion,soloComercio,navegador:(await cdp('Browser.getVersion')).product,estados,responsive,visualFinal,comercio,cuentas_sinteticas:Object.values(fixture.cuentas).map(c=>c.id),graduando_id:graduandoId,paquete_id:paqueteId,evento_id:fixture.evento_id },null,2));
+  await writeFile(join(capturas,'resultado-integracion.json'),JSON.stringify({ resultado:'PASS',aceptacion,soloComercio,navegador:(await cdp('Browser.getVersion')).product,estados,responsive,visualFinal,comercio,cierreFinanciero,archivosAdmin,cuentas_sinteticas:Object.values(fixture.cuentas).map(c=>c.id),graduando_id:graduandoId,paquete_id:paqueteId,evento_id:fixture.evento_id },null,2));
   if (!soloComercio) console.log('PASS Integración combinada: HTTP 200 de Paquetes/Graduandos/Eventos/Cuentas, captura, edición, inscripción, vínculo, persistencia, filtros, paginación, indicador, cuatro roles y móvil focalizado.');
   if (comercio) console.log('PASS Chrome: venta, recibo, confirmación de recaudo, cartera y archivo XLSX leído.');
   console.log('Evidencia: '+capturas);

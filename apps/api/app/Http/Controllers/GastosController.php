@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ConsultarGastos;
 use App\Http\Requests\GuardarGasto;
 use App\Http\Requests\ListarGastos;
 use App\Http\Resources\GastoResource;
@@ -17,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class GastosController extends Controller
@@ -27,8 +29,8 @@ class GastosController extends Controller
     {
         return DB::transaction(function () use ($request): JsonResponse {
             $filtros = $request->validated();
-            $consulta = $this->filtrar($filtros);
-            $pagina = (clone $consulta)->with(self::RELACIONES)->orderByDesc('fecha')->orderByDesc('id')
+            $consulta = ConsultarGastos::filtrar($filtros);
+            $pagina = $this->conFechaDePago(clone $consulta)->with(self::RELACIONES)->orderByDesc('fecha')->orderByDesc('id')
                 ->paginate(25, page: (int) ($filtros['page'] ?? 1));
 
             return $this->respuesta([
@@ -44,14 +46,14 @@ class GastosController extends Controller
 
     public function total(ListarGastos $request): JsonResponse
     {
-        return $this->respuesta(['data' => $this->sumar($this->filtrar($request->validated()))]);
+        return $this->respuesta(['data' => $this->sumar(ConsultarGastos::filtrar($request->validated()))]);
     }
 
     public function informe(ListarGastos $request): JsonResponse
     {
         return DB::transaction(function () use ($request): JsonResponse {
             $filtros = $request->safe()->except('page');
-            $consulta = $this->filtrar($filtros);
+            $consulta = ConsultarGastos::filtrar($filtros);
             $filas = (clone $consulta)->orderBy('fecha')->orderBy('id')->limit(1001)->get();
             abort_if($filas->count() > 1000, 422, 'Acota los filtros a un máximo de 1000 gastos por archivo.');
 
@@ -89,7 +91,7 @@ class GastosController extends Controller
     public function show(Request $request, string $gasto): JsonResponse
     {
         Gate::authorize('viewAny', Gasto::class);
-        $registro = Gasto::query()->with(self::RELACIONES)->findOrFail($gasto);
+        $registro = $this->conFechaDePago(Gasto::query())->with(self::RELACIONES)->findOrFail($gasto);
         Gate::authorize('view', $registro);
 
         return $this->respuesta(['data' => GastoResource::make($registro)->resolve($request)]);
@@ -143,6 +145,8 @@ class GastosController extends Controller
             }
 
             if ($id) {
+                abort_if(Schema::hasTable('pagos_gastos')
+                    && DB::table('pagos_gastos')->where('gasto_id', $id)->exists(), 409, 'El gasto pagado requiere una reversión autorizada.');
                 abort_if($registro->anulado_en, 409, 'El gasto ya está anulado.');
                 abort_unless($registro->revision === (int) $datos['revision'],
                     409, 'El gasto cambió. Vuelve a abrirlo para revisar la versión vigente.');
@@ -191,39 +195,13 @@ class GastosController extends Controller
         $gasto->evento_id = $ceremonia ? null : $evento;
     }
 
-    private function filtrar(array $filtros): Builder
+    private function conFechaDePago(Builder $consulta): Builder
     {
-        $consulta = Gasto::query();
-        if (isset($filtros['buscar'])) {
-            $patron = '%'.strtr($filtros['buscar'], ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
-            $consulta->whereRaw("(concepto LIKE ? ESCAPE '!' OR id LIKE ? ESCAPE '!')", [$patron, $patron]);
-        }
-        if (isset($filtros['evento_id'])) {
-            $consulta->where(fn (Builder $q) => $q->where('evento_id', $filtros['evento_id'])
-                ->orWhereHas('ceremonia', fn (Builder $ceremonia) => $ceremonia->where('evento_id', $filtros['evento_id'])));
-        }
-        if (isset($filtros['institucion_id'])) {
-            $institucion = fn (Builder $q) => $q->where('institucion_id', $filtros['institucion_id']);
-            $consulta->where(fn (Builder $q) => $q->whereHas('evento', $institucion)
-                ->orWhereHas('ceremonia.evento', $institucion));
-        }
-        foreach (['categoria', 'ceremonia_id'] as $campo) {
-            if (isset($filtros[$campo])) {
-                $consulta->where($campo, $filtros[$campo]);
-            }
-        }
-        if (isset($filtros['desde'])) {
-            $consulta->where('fecha', '>=', $filtros['desde']);
-        }
-        if (isset($filtros['hasta'])) {
-            $consulta->where('fecha', '<=', $filtros['hasta']);
+        if (Schema::hasTable('pagos_gastos')) {
+            $consulta->addSelect(['fecha_pago' => DB::table('pagos_gastos')->select('fecha_pago')->whereColumn('gasto_id', 'gastos.id')]);
         }
 
-        return match ($filtros['estado'] ?? null) {
-            'registrado' => $consulta->whereNull('anulado_en'),
-            'anulado' => $consulta->whereNotNull('anulado_en'),
-            default => $consulta,
-        };
+        return $consulta;
     }
 
     private function sumar(Builder $consulta): array

@@ -24,6 +24,7 @@ class GastoResource extends JsonResource
             'institucion' => $evento ? ['id' => $evento->institucion->id, 'nombre' => $evento->institucion->nombre] : null,
             'responsable_id' => $this->responsable_id,
             'estado' => $this->anulado_en ? 'anulado' : 'registrado',
+            'fecha_pago' => $this->fecha_pago,
             'anulado_en' => $this->anulado_en?->toISOString(),
             'revision' => $this->revision,
         ];

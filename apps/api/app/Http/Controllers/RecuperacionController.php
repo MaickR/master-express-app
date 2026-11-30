@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Autenticacion\HistorialCorreo;
 use App\Actions\Autenticacion\RevocarSesiones;
 use App\Http\Requests\SolicitudRecuperacion;
 use App\Jobs\EnviarEnlaceDeRecuperacion;
@@ -21,6 +22,9 @@ class RecuperacionController
     {
         EnviarEnlaceDeRecuperacion::dispatch($request->validated('email'))
             ->onConnection(config('auth.cola_recuperacion'))->onQueue('recuperacion');
+        if (config('auth.cola_recuperacion') !== 'sync') {
+            HistorialCorreo::registrar('recuperacion', 'encolado');
+        }
 
         return response()->noContent(202, ['Cache-Control' => 'no-store']);
     }
@@ -44,6 +48,7 @@ class RecuperacionController
                 }
                 $revocar->ejecutar($usuario);
                 EventoDeCuenta::create(['actor_id' => $usuario->id, 'cuenta_id' => $usuario->id, 'accion' => 'restablecer-contrasena']);
+                HistorialCorreo::registrar('recuperacion', 'completada');
             });
 
             return $resultado === Password::PASSWORD_RESET ? $usuario?->refresh() : null;

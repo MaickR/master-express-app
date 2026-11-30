@@ -1,3 +1,4 @@
+import HistorialComunicaciones from './historial-comunicaciones';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { solicitar } from '@/features/acceso/cliente-sesion';
@@ -34,5 +35,6 @@ export default function GestionCorreos({ actorId }) {
         {f.notificacion_estado === 'fallida' && <Button variant="outline" disabled={reintento.isPending} onClick={() => reintento.mutate(f.id)}>Reintentar aviso</Button>}</article>)}
       {reintento.isError && <p role="alert">No se pudo reintentar el aviso. Si ya fue aceptado, no se envía de nuevo.</p>}
       <Paginador pagina={pagina} ultima={consulta.data.last_page} cambiar={cambiar} /></>}
+    <HistorialComunicaciones actorId={actorId} />
   </section>;
 }

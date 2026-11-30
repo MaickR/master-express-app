@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Actions\Autenticacion\HistorialCorreo;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
@@ -34,6 +35,7 @@ class EnviarEnlaceDeRecuperacion implements ShouldBeEncrypted, ShouldQueue
             $transporteHabilitado = false;
         }
         if (! $transporteHabilitado) {
+            HistorialCorreo::registrar('recuperacion', 'fallido');
             throw new RuntimeException('La configuración del correo de recuperación es inválida.');
         }
 
@@ -57,9 +59,11 @@ class EnviarEnlaceDeRecuperacion implements ShouldBeEncrypted, ShouldQueue
                 [$usuario, $token] = $entrega;
                 $errorSeguro = 'El transporte de correo de recuperación no confirmó la entrega.';
                 $usuario->sendPasswordResetNotification($token);
+                HistorialCorreo::registrar('recuperacion', config('mail.default') === 'array' ? 'procesado_local' : 'aceptado');
             }
         } catch (Throwable) {
             // Laravel persiste la excepción completa. La causa puede contener credenciales y el enlace.
+            HistorialCorreo::registrar('recuperacion', 'fallido');
             throw new RuntimeException($errorSeguro);
         }
     }

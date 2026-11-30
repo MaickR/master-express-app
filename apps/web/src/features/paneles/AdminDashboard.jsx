@@ -14,6 +14,9 @@ import Reportes from "@/features/reportes/Reportes";
 import ResumenFinanciero from "@/features/finanzas/ResumenFinanciero";
 import IndicadorDetallado from "@/shared/components/indicador-detallado";
 import { usarFinanzas } from "@/features/ventas/cliente-comercial";
+import AsignacionesComerciales from '@/features/ventas/asignaciones-comerciales';
+import ConsultaAdministrativaLocal, { useConexionOperativa } from './consulta-administrativa-local';
+import { useConciliacion } from '@/features/finanzas/conciliacion';
 import { usarResumen } from "./cliente-resumen";
 import { formatoCOP, estadoTotalGastos, usarTotalGastos } from "@/features/finanzas/cliente-gastos";
 import GestionCuentasInternas from "@/features/personal/GestionCuentasInternas";
@@ -33,6 +36,7 @@ const TABS = [
   { id: "exportar",      label: "Exportar a Excel",        icon: ClipboardList, group: "datos" },
   { id: "cuentas-internas", label: "Cuentas internas",       icon: Shield,        group: "gestion" },
   { id: "solicitudes-institucionales", label: "Solicitudes institucionales", icon: Building2, group: "gestion" },
+  { id: "asignaciones", label: "Asignaciones comerciales", icon: Link2, group: "gestion" },
   { id: "vinculacion-graduandos", label: "Vinculación de graduandos", icon: Link2, group: "gestion" },
   { id: "correos",         label: "Comunicaciones", icon: Mail,          group: "datos" },
   { id: "papelera",        label: "Papelera",             icon: Trash2,        group: "datos" },
@@ -52,6 +56,7 @@ const gruposNavegacion = GROUPS.map(grupo => ({
 /** @param {{ identidad: import('@/features/acceso/cliente-sesion').Identidad }} props */
 export default function AdminDashboard({ identidad }) {
   const [activeTab, setActiveTab] = useState("panel");
+  const conectado = useConexionOperativa();
   const activeTabDef = TABS.find(t => t.id === activeTab);
 
   // Renderiza solo el tab activo — sin key animada para evitar re-mount
@@ -67,6 +72,7 @@ export default function AdminDashboard({ identidad }) {
       case "exportar":        return <Reportes actorId={identidad.id} exportar />;
       case "cuentas-internas": return <GestionCuentasInternas actorId={identidad.id} />;
       case "solicitudes-institucionales": return <SolicitudesInstitucionales />;
+      case "asignaciones": return <AsignacionesComerciales actorId={identidad.id} />;
       case "vinculacion-graduandos": return <VinculacionGraduandos actorId={identidad.id} />;
       case "correos":         return <GestionCorreos actorId={identidad.id} />;
       case "papelera":        return <PapeleraGraduandos />;
@@ -79,7 +85,7 @@ export default function AdminDashboard({ identidad }) {
       alSeleccionar={setActiveTab}>
       <div className="panel-pagina">
         {activeTab !== "panel" && activeTab !== "cuentas-internas" && <h1 className="sr-only" tabIndex={-1}>{activeTabDef?.label}</h1>}
-        {renderContent()}
+        {conectado ? renderContent() : <ConsultaAdministrativaLocal actorId={identidad.id} />}
       </div>
     </PanelOperativo>
   );
@@ -90,6 +96,8 @@ function PanelHome({ actorId, onNavigate }) {
   const resumen = usarResumen(actorId);
   const gastos = usarTotalGastos(actorId);
   const comercial = usarFinanzas(actorId);
+  const conciliacion = useConciliacion(actorId);
+  const corte = conciliacion.isSuccess && conciliacion.data.disponible ? conciliacion.data : null;
   const cifras = comercial.isSuccess ? comercial.data : null;
   const moneda = n => n == null ? 'Sin información disponible' : formatoCOP(n);
   const datos = resumen.isError ? null : resumen.data;
@@ -97,6 +105,7 @@ function PanelHome({ actorId, onNavigate }) {
     ['Solicitudes institucionales por revisar', datos?.solicitudes_pendientes, 'solicitudes-institucionales'],
     ['Graduandos sin vínculo de cuenta', datos?.graduandos?.sin_vinculo, 'vinculacion-graduandos'],
     ['Ventas con saldo pendiente', cifras?.pendientes, 'resumen'],
+    ['Abonos por confirmar', corte?.abonos_pendientes, 'resumen'],
     ['Eventos próximos', datos?.eventos?.proximos, 'eventos'],
   ];
   const valor = dato => dato ?? (resumen.isPending ? 'Cargando…' : 'Sin información disponible');
@@ -112,10 +121,10 @@ function PanelHome({ actorId, onNavigate }) {
       ['Próximos', datos?.eventos?.proximos], ['En ejecución', datos?.eventos?.en_ejecucion],
       ['Finalizados', datos?.eventos?.finalizados], ['Cancelados', datos?.eventos?.cancelados],
       ['Ceremonias', datos?.eventos?.ceremonias]], 'eventos', 'Ver eventos'],
-    ['Pagos', comercial.isSuccess ? cifras.operaciones : 'Sin información disponible', PiggyBank, 'Ventas clasificadas por el saldo que queda después de los abonos confirmados.', [['Ventas pagadas', cifras?.completas], ['Ventas con saldo', cifras?.pendientes], ['Cartera', moneda(cifras?.saldo_cop)]], 'resumen', 'Ver resumen financiero'],
-    ['Ingresos', moneda(cifras?.recaudado_cop), DollarSign, 'Recaudos con confirmación registrada. No incluye ventas que todavía no se han cobrado.', [['Recaudos confirmados', moneda(cifras?.recaudado_cop)], ['Abonos registrados', moneda(cifras?.abonado_cop)]], 'resumen', 'Ver resumen financiero'],
+    ['Pagos', comercial.isSuccess ? cifras.operaciones : 'Sin información disponible', PiggyBank, 'Ventas clasificadas por el saldo que queda después de los abonos confirmados.', [['Ventas pagadas', cifras?.completas], ['Ventas con saldo', cifras?.pendientes], ['Abonos por confirmar', corte?.abonos_pendientes], ['Cartera', moneda(corte?.cartera_cop ?? cifras?.saldo_cop)]], 'resumen', 'Ver resumen financiero'],
+    ['Ingresos', moneda(cifras?.recaudado_cop), DollarSign, 'Recaudos con confirmación registrada. No incluye ventas que todavía no se han cobrado.', [['Recaudos confirmados', moneda(corte?.recaudado_cop ?? cifras?.recaudado_cop)], ['Abonos registrados', moneda(corte?.abonado_cop ?? cifras?.abonado_cop)], ['Corte en Bogotá', corte?.corte], ...(corte?.recaudos_por_medio ?? []).map(fila => ['Medio · ' + fila.medio, moneda(fila.importe_cop)])], 'resumen', 'Ver resumen financiero'],
     ['Gastos', estadoTotalGastos(gastos), Wallet, 'Gastos registrados durante toda la operación, en pesos colombianos.', [
-      ['Vigentes', totales && formatoCOP(totales.registrados_cop)], ['Anulados', totales && formatoCOP(totales.anulados_cop)]], 'gastos', 'Ver gastos'],
+      ['Vigentes', totales && formatoCOP(totales.registrados_cop)], ['Anulados', totales && formatoCOP(totales.anulados_cop)], ['Pagados', moneda(corte?.gastos_pagados_cop)], ['Pendientes de pago', moneda(corte?.gastos_pendientes_cop)], ...(corte?.gastos_por_categoria ?? []).map(fila => ['Categoría · ' + fila.categoria, moneda(fila.importe_cop)])], 'gastos', 'Ver gastos'],
   ];
 
   return (
@@ -159,10 +168,11 @@ function PanelHome({ actorId, onNavigate }) {
           ))}
         </div>
       </section>
+      <ConsultaAdministrativaLocal actorId={actorId} resumen={datos} />
       <section className="space-y-3" aria-labelledby="pendientes-admin">
         <h2 id="pendientes-admin" className="font-heading text-lg font-semibold">Pendientes de atención</h2>
         {pendientes.filter(([, cantidad]) => cantidad > 0).map(([etiqueta, cantidad, destino]) =>
-          <button type="button" key={destino} className="panel-acceso w-full" onClick={() => onNavigate(destino)}>
+          <button type="button" key={etiqueta} className="panel-acceso w-full" onClick={() => onNavigate(destino)}>
             {etiqueta} ({cantidad}) <ArrowUpRight aria-hidden="true" className="size-4" />
           </button>)}
         {pendientes.every(([, n]) => n === 0) && <p>Todo al día.</p>}

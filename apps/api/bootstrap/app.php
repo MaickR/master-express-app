@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 $esRecuperacion = fn (Request $request): bool => $request->is('forgot-password', 'reset-password');
-$esIdentidad = fn (Request $request): bool => $request->is('api/comercial/*', 'api/administracion/resumen', 'api/administracion/comunicaciones', 'api/administracion/paquetes', 'api/administracion/paquetes/*', 'api/graduandos', 'api/graduandos/*', 'api/ceremonias/*/registros', 'api/registros', 'api/registros/*', 'api/mi-perfil', 'api/mi-perfil/*', 'api/administracion/cuentas', 'api/administracion/cuentas/*');
+$esIdentidad = fn (Request $request): bool => $request->is('api/comercial/*', 'api/administracion/resumen', 'api/administracion/reportes/*', 'api/administracion/comunicaciones', 'api/administracion/comunicaciones/historial', 'api/administracion/paquetes', 'api/administracion/paquetes/*', 'api/graduandos', 'api/graduandos/*', 'api/ceremonias/*/registros', 'api/registros', 'api/registros/*', 'api/mi-perfil', 'api/mi-perfil/*', 'api/administracion/cuentas', 'api/administracion/cuentas/*');
 $esRegistroGraduando = fn (Request $request): bool => $request->is('api/registro-graduando/*');
 $esGasto = fn (Request $request): bool => $request->is('api/administracion/gastos', 'api/administracion/gastos/*');
 $esRegistroInstitucion = fn (Request $request): bool => $request->is(
