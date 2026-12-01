@@ -8,8 +8,9 @@ class OrigenPublico
     {
         $real = ! str_ends_with(strtolower($correo), '@example.invalid');
         $transporte = app(TransporteDeCorreoSeguro::class);
+        $aceptacion = $transporte->aceptacionSandbox() || $transporte->aceptacionVerificada();
         $origen = rtrim((string) config(
-            $real && (app()->environment('local') || $transporte->aceptacionSandbox())
+            $real && (app()->environment('local') || $aceptacion)
                 ? 'mail.transaccional.origen_recuperacion_local' : 'auth.url_spa',
         ), '/');
 
@@ -18,8 +19,8 @@ class OrigenPublico
             return $origen;
         }
 
-        $origenSandbox = $transporte->aceptacionSandbox() ? 'http://127.0.0.1:5188' : 'http://127.0.0.1:5173';
-        if ($real && $origen === $origenSandbox && $transporte->sandboxLocalActivo()
+        $origenLocal = $aceptacion ? 'http://127.0.0.1:5188' : 'http://127.0.0.1:5173';
+        if ($real && $origen === $origenLocal && ($transporte->sandboxLocalActivo() || $transporte->aceptacionVerificada())
             && $transporte->permiteDestinatario($correo)) {
             return $origen;
         }

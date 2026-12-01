@@ -631,6 +631,12 @@ try {
       await hasta(() => leer(() => Boolean(document.querySelector('[role="dialog"] dt'))), 'La actividad no abrió sus detalles.');
       await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
       await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await hasta(() => leer(() => {
+        const listado = document.querySelector('[role="dialog"] section[aria-label="Registro de actividad"]');
+        return !document.querySelector('[role="dialog"] dt') && listado?.querySelector('li:first-child button') === document.activeElement;
+      }), 'Escape no cerró el detalle y devolvió el foco al registro.');
+      await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
       await hasta(() => leer(() => !document.querySelector('[role="dialog"]')), 'Escape no cerró la actividad.');
       cierreFinanciero.actividad = 'PASS';
       cierreFinanciero.conectividad = 'PASS';

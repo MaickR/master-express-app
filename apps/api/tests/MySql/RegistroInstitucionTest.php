@@ -202,11 +202,16 @@ class RegistroInstitucionTest extends CasoMySql
         $sesion = $this->ingresar($actor);
         $segunda = $this->ingresar($actor);
         $ruta = '/api/mi-perfil/correo/';
-        $this->llamar('POST', $ruta.'codigo', ['email' => $destino, 'current_password' => 'incorrecta'], $sesion)
+        $this->llamar('POST', $ruta.'codigo', ['email' => 'reautenticacion@example.invalid', 'current_password' => 'incorrecta'], $sesion)
             ->assertUnprocessable()->assertJsonValidationErrors('current_password');
         $this->llamar('POST', $ruta.'codigo', ['email' => $otro->email, 'current_password' => self::CLAVE], $sesion)
             ->assertUnprocessable()->assertJsonValidationErrors('email');
-        $this->llamar('POST', $ruta.'codigo', ['email' => strtoupper($destino), 'current_password' => self::CLAVE], $sesion)
+        $solicitud = ['email' => strtoupper($destino), 'current_password' => self::CLAVE];
+        $this->llamar('POST', $ruta.'codigo', $solicitud, $sesion)
+            ->assertUnprocessable()->assertJsonValidationErrors('codigo_actual');
+        $this->llamar('POST', $ruta.'codigo-actual', $solicitud, $sesion)->assertNoContent(202);
+        $codigoActual = $this->procesarCodigo($actor->email, 'cambio-correo', 'Autoriza el cambio de tu correo | MasterExpress');
+        $this->llamar('POST', $ruta.'codigo', $solicitud + ['codigo_actual' => $codigoActual], $sesion)
             ->assertNoContent(202);
         $codigo = $this->procesarCodigo($destino, 'cambio-correo');
         $this->assertSame($actor->email, $actor->fresh()->email);
@@ -577,7 +582,7 @@ class RegistroInstitucionTest extends CasoMySql
             ? null : json_encode($datos, JSON_THROW_ON_ERROR));
     }
 
-    private function procesarCodigo(string $correo = self::CORREO, string $cola = 'registro-institucion'): string
+    private function procesarCodigo(string $correo = self::CORREO, string $cola = 'registro-institucion', ?string $asunto = null): string
     {
         $transporte = Mail::mailer()->getSymfonyTransport();
         $transporte->flush();
@@ -588,7 +593,7 @@ class RegistroInstitucionTest extends CasoMySql
         $this->assertCount(1, $mensajes, Artisan::output().' jobs='.DB::table('jobs')->count().' failed='.DB::table('failed_jobs')->count());
         $mensaje = $mensajes->sole()->getOriginalMessage();
         $this->assertSame($correo, $mensaje->getTo()[0]->getAddress());
-        $this->assertSame(match ($cola) {
+        $this->assertSame($asunto ?? match ($cola) {
             'registro-institucion' => 'Tu código institucional | MasterExpress',
             'cambio-correo' => 'Confirma tu nuevo correo | MasterExpress',
             default => 'Tu código de verificación | MasterExpress',

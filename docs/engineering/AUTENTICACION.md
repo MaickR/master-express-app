@@ -8,6 +8,8 @@ El cambio ordinario y el inicial mantienen el mínimo de 12 caracteres y el lím
 
 El ensayo real de aceptación usa SMTPS de Resend con remitente Sandbox, un único destinatario autorizado y colas dedicadas. El arranque persistente verifica el origen, esquema, transporte y trabajador. El entorno automatizado conserva `array`. La autorización para destinatarios generales depende de la configuración de un dominio habilitado.
 
+Cuando el titular apruebe el remitente y Resend confirme que el dominio está verificado para envío, aceptación puede usar un perfil privado `aceptacion-correo-verificado.dpapi` en la carpeta local habitual. Ese perfil usa SMTPS con verificación TLS y una lista explícita de destinatarios de QA. El arranque valida el remitente contra el dominio configurado, conserva las cuatro colas de aceptación y requiere reiniciar la Web, la API y el trabajador para cambiar de perfil. Los enlaces de esa instancia apuntan a `http://127.0.0.1:5188`. La entrega externa requiere comprobarla con el titular del buzón. Mantenga desactivado el seguimiento de clics para los enlaces de credenciales.
+
 Laravel autentica con el guard `web` y el usuario de ME-D0. Fortify aporta el controlador de sesión y su preparación posterior al ingreso. Las rutas se registran de forma explícita. Sanctum inicializa CSRF y aplica el middleware de sesión de la SPA a `/api/mi-sesion`. Recuperación usa el broker y la notificación nativos de Laravel. La aplicación define el contrato público de respuesta, el enlace de la SPA y la revocación de sesiones.
 
 ## Contrato HTTP
@@ -65,6 +67,8 @@ En local se usan únicamente destinatarios `@example.invalid`, el transporte `ar
 - Configure proxy, APM y proveedor de correo para excluir cuerpos de autenticación, cookies y credenciales de trazas, y para desactivar la reescritura y seguimiento de enlaces de recuperación. Sirva la SPA en la ruta de restablecimiento y aplique `Referrer-Policy: same-origin` y `Cache-Control: no-store` en la respuesta HTML de esa ruta.
 
 Para ME-SEC1 queda validar en preproducción el correo, la configuración real del proxy y la redacción de datos en telemetría, además de formalizar la verificación y custodia del correo de las cuentas internas.
+
+Si el Administrador principal de aceptación pierde su contraseña y el buzón registrado sigue sin estar disponible, el titular puede administrar la recuperación desde la sesión local de Windows con acceso al perfil DPAPI. Primero debe confirmar la instancia y la identidad con `scripts/aceptacion-local.ps1 -SoloComprobar`. Con autorización expresa para restablecerla, `scripts/aceptacion-local.ps1 -EstablecerClave` recibe la nueva contraseña y su confirmación por entrada oculta. Laravel comprueba la cuenta existente, el rol y la unicidad, aplica la contraseña, revoca las sesiones previas y registra la operación. Esta vía es exclusiva de la instancia QA local. En operación general se requiere disponer del buzón bajo control del titular y del procedimiento de custodia aprobado.
 
 El [alta de Graduandos](ME-REG1A.md) y el [portal](ME-REG1B.md) usan la misma sesión web, el correo de Laravel y la protección CSRF de Sanctum.
 

@@ -73,6 +73,13 @@ La base actual usa React/JSX, Vite y Base44. React con TypeScript estricto y Lar
 
 Las entregas deben diferenciar QA aislado de aceptación persistente. Mantenga compatibilidad obligatoria entre frontend, contratos API, esquema de base de datos, configuración efectiva y entorno persistente de aceptación hasta autorizar las migraciones necesarias. Verifique la disponibilidad de aceptación al cerrar la entrega y preserve operativos los módulos previamente disponibles durante la transición.
 
+### Almacenamiento y limpieza de QA local
+
+- Registre el espacio libre en C y E antes y después. Use un presupuesto ordinario de 150 MB de evidencia por fase. Conserve JSON, un resumen y capturas representativas o de errores. Evite video y capturas de cada combinación responsive.
+- Prefiera E para evidencia, temporales y perfiles desechables. Use una carpeta física fuera de las raíces protegidas de aceptación. Cuando `E:\CodexQA` figure como protegida, use una ruta hermana como `E:\Codex-QA`. Verifique el mapa de rutas vigente antes de usar el ejecutor aislado.
+- Haga un inventario acotado de los artefactos anteriores en C. Elimine únicamente los archivos de QA desechables autorizados, como capturas prescindibles, logs duplicados y temporales innecesarios. Compruebe ruta canónica, propietario, ausencia de uso y exclusión de enlaces y puntos de unión. Preserve la evidencia necesaria y registre cada ruta eliminada y el espacio recuperado.
+- Excluya el datadir persistente, respaldos y restauraciones protegidos, el clon EFS cuya eliminación fue rechazada, configuración privada, credenciales, worktrees, datos del navegador del titular y archivos ajenos al QA. Evite vaciar globalmente la papelera o TEMP. Respete las restricciones de las herramientas.
+
 ## Git y agentes
 
 - Aplique [AGENTS.md](../../AGENTS.md) al inicio de cada tarea. Revise estado, exclusiones y cambios ajenos. Prepare cambios acotados y revise los nombres, el diff y el contenido antes del commit. Mantenga secretos y artefactos generados fuera de Git.

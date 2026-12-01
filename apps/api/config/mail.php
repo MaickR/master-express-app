@@ -23,6 +23,7 @@ return [
         'dominio_verificado' => env('ME_CORREO_DOMINIO_VERIFICADO'),
         'prueba_real_local' => env('ME_CORREO_REAL_LOCAL', false) === true,
         'aceptacion_sandbox' => env('ME_CORREO_ACEPTACION_SANDBOX', false) === true,
+        'aceptacion_verificada' => env('ME_CORREO_ACEPTACION_VERIFICADA', false) === true,
         'resend_sandbox' => env('ME_CORREO_RESEND_SANDBOX', false) === true,
         'destinatarios_locales' => array_map(
             fn (string $correo): string => strtolower(trim($correo)),

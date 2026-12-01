@@ -64,6 +64,7 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
 
     return () => {
       window.removeEventListener('focus', alVolver);
+      window.removeEventListener('online', alVolver);
       document.removeEventListener('visibilitychange', alVolver);
       window.clearInterval(intervalo);
       consulta.current?.abort();

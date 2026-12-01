@@ -22,14 +22,30 @@ class TransporteDeCorreoSeguro
     public function aceptacionSandbox(): bool
     {
         return config('mail.transaccional.aceptacion_sandbox') === true
-            && app()->environment('testing') && config('database.default') === 'mysql_pruebas'
+            && config('mail.transaccional.aceptacion_verificada') !== true
+            && $this->instanciaDeAceptacion();
+    }
+
+    public function aceptacionVerificada(): bool
+    {
+        return config('mail.transaccional.aceptacion_verificada') === true
+            && config('mail.transaccional.aceptacion_sandbox') !== true
+            && config('mail.transaccional.resend_sandbox') !== true
+            && $this->instanciaDeAceptacion();
+    }
+
+    private function instanciaDeAceptacion(): bool
+    {
+        return app()->environment('testing') && config('database.default') === 'mysql_pruebas'
+            && config('database.connections.mysql_pruebas.host') === '127.0.0.1'
+            && config('database.connections.mysql_pruebas.database') === 'masterexpress_control_test'
             && (int) config('database.connections.mysql_pruebas.port') === 3328
             && config('auth.url_spa') === 'http://127.0.0.1:5188';
     }
 
     public function colaPara(string $cola): string
     {
-        return $this->aceptacionSandbox() ? 'aceptacion-correo-'.$cola : $cola;
+        return $this->aceptacionSandbox() || $this->aceptacionVerificada() ? 'aceptacion-correo-'.$cola : $cola;
     }
 
     public function permiteDestinatario(string $correo): bool
@@ -48,7 +64,8 @@ class TransporteDeCorreoSeguro
         }
 
         return ! str_ends_with($correo, '.invalid') && (app()->isProduction()
-            || ((app()->environment('local') || $this->sandboxLocalActivo()) && config('mail.transaccional.prueba_real_local') === true
+            || ((app()->environment('local') || $this->sandboxLocalActivo() || $this->aceptacionVerificada())
+                && config('mail.transaccional.prueba_real_local') === true
                 && in_array($correo, config('mail.transaccional.destinatarios_locales', []), true)));
     }
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Autenticacion\OrigenPublico;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -163,5 +164,55 @@ class CorreoTransaccionalTest extends TestCase
         $this->app->instance('env', 'production');
         $this->expectException(\LogicException::class);
         $notificacion->toMail($usuario);
+    }
+
+    public function test_aceptacion_verificada_acota_resend_los_alias_y_el_origen(): void
+    {
+        $guardia = app(TransporteDeCorreoSeguro::class);
+        $origen = app(OrigenPublico::class);
+        $permitido = 'persona+qa@bandeja.test';
+        $claveFicticia = 'credencial-de-pruebas-sin-valor';
+        config([
+            'database.default' => 'mysql_pruebas',
+            'database.connections.mysql_pruebas.host' => '127.0.0.1',
+            'database.connections.mysql_pruebas.database' => 'masterexpress_control_test',
+            'database.connections.mysql_pruebas.port' => 3328,
+            'auth.url_spa' => 'http://127.0.0.1:5188',
+            'mail.default' => 'smtp',
+            'mail.mailers.smtp' => [
+                'transport' => 'smtp', 'host' => 'smtp.resend.com', 'port' => 465,
+                'scheme' => 'smtps', 'username' => 'resend', 'password' => $claveFicticia,
+            ],
+            'services.resend.key' => $claveFicticia,
+            'mail.from.address' => 'control@envios.example.com',
+            'mail.transaccional.dominio_verificado' => 'envios.example.com',
+            'mail.transaccional.aceptacion_verificada' => true,
+            'mail.transaccional.prueba_real_local' => true,
+            'mail.transaccional.destinatarios_locales' => [$permitido, 'persona+perfil@bandeja.test'],
+            'mail.transaccional.origen_recuperacion_local' => 'http://127.0.0.1:5188',
+        ]);
+
+        $this->assertTrue($guardia->habilitar($permitido));
+        $this->assertTrue($guardia->habilitar('persona+perfil@bandeja.test'));
+        $this->assertFalse($guardia->habilitar('persona@bandeja.test'));
+        $this->assertFalse($guardia->habilitar('persona+ajeno@bandeja.test'));
+        $this->assertSame('aceptacion-correo-recuperacion', $guardia->colaPara('recuperacion'));
+        $this->assertSame('http://127.0.0.1:5188', $origen->paraCorreo($permitido));
+        foreach ([
+            'database.connections.mysql_pruebas.port' => 3338,
+            'database.connections.mysql_pruebas.host' => '192.0.2.1',
+            'database.connections.mysql_pruebas.database' => 'otro_esquema',
+            'mail.transaccional.aceptacion_sandbox' => true,
+            'mail.transaccional.resend_sandbox' => true,
+        ] as $opcion => $invalido) {
+            $original = config($opcion);
+            config([$opcion => $invalido]);
+            $this->assertFalse($guardia->habilitar($permitido));
+            $this->assertSame('recuperacion', $guardia->colaPara('recuperacion'));
+            config([$opcion => $original]);
+        }
+
+        $this->expectException(\LogicException::class);
+        $origen->paraCorreo('persona+ajeno@bandeja.test');
     }
 }

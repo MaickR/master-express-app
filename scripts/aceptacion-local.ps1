@@ -95,32 +95,50 @@ if ($SoloComprobar) {
 }
 if (-not (Buscar-Pid 3328)) {
     $mysql = 'C:\Program Files\MySQL\MySQL Server 9.1\bin\mysqld.exe'
-    Start-Process -FilePath $mysql -ArgumentList @('--no-defaults', "--datadir=`"$($configuracion.directorioDatos)`"", '--port=3328', '--bind-address=127.0.0.1', '--mysqlx=OFF', '--skip-log-bin', '--console') -WindowStyle Hidden | Out-Null
-    for ($intento = 0; $intento -lt 100 -and -not (Buscar-Pid 3328); $intento++) { Start-Sleep -Milliseconds 250 }
+    $servidorMysql = Start-Process -FilePath $mysql -ArgumentList @('--no-defaults', "--datadir=`"$($configuracion.directorioDatos)`"", '--port=3328', '--bind-address=127.0.0.1', '--mysqlx=OFF', '--skip-log-bin', '--console') -WindowStyle Hidden -PassThru
+    $limiteMysql = [Diagnostics.Stopwatch]::StartNew()
+    while ($limiteMysql.Elapsed.TotalSeconds -lt 60 -and -not (Buscar-Pid 3328)) {
+        if ($servidorMysql.HasExited) { throw 'MySQL de aceptación terminó durante el arranque. Revisa su registro local.' }
+        Start-Sleep -Milliseconds 250
+    }
+    if (-not (Buscar-Pid 3328)) { throw 'MySQL de aceptación todavía no escucha en el puerto 3328.' }
 }
 $identidad = Comprobar-Identidad
 $anteriores = if (Test-Path -LiteralPath $archivoProcesos) { Get-Content -LiteralPath $archivoProcesos -Raw | ConvertFrom-Json } else { $null }
-$colasCorreo = Cargar-CorreoAceptacion (Join-Path $carpetaLocal 'aceptacion-correo-sandbox.dpapi') $raiz
+$perfilVerificado = Join-Path $carpetaLocal 'aceptacion-correo-verificado.dpapi'
+$correoVerificado = Test-Path -LiteralPath $perfilVerificado -PathType Leaf
+$perfilCorreo = if ($correoVerificado) { $perfilVerificado } else { Join-Path $carpetaLocal 'aceptacion-correo-sandbox.dpapi' }
+$colasCorreo = Cargar-CorreoAceptacion $perfilCorreo $raiz $correoVerificado
+$huellaCorreo = if ($colasCorreo) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { [Convert]::ToBase64String($sha.ComputeHash([IO.File]::ReadAllBytes($perfilCorreo))) }
+    finally { $sha.Dispose() }
+}
 $artisan = Join-Path $api 'artisan'
 $trabajador = $null
 if ($colasCorreo) {
-    $trabajador = Buscar-TrabajadorAceptacion $anteriores.correo $artisan $colasCorreo
-    if ($ReiniciarWebApi -and $trabajador) {
-        Stop-Process -Id $trabajador.Id
-        $trabajador = $null
+    $trabajador = Buscar-TrabajadorAceptacion $anteriores.correo $artisan $colasCorreo $anteriores.identidadCorreo
+    if ($trabajador -and $anteriores.identidadCorreo -and
+        $anteriores.identidadCorreo.huellaPerfil -ne $huellaCorreo -and -not $ReiniciarWebApi) {
+        throw 'Usa el reinicio de Web, API y correo para aplicar el nuevo perfil de aceptación.'
     }
 }
 if ($ReiniciarWebApi) {
-    foreach ($servicio in @(@{ nombre = 'api'; puerto = 8008; ejecutable = 'php' }, @{ nombre = 'web'; puerto = 5188; ejecutable = 'node' })) {
+    $serviciosActivos = foreach ($servicio in @(@{ nombre = 'api'; puerto = 8008; ejecutable = 'php' }, @{ nombre = 'web'; puerto = 5188; ejecutable = 'node' })) {
         $idActual = Buscar-Pid $servicio.puerto
         if ($idActual) {
             if (-not $anteriores -or $idActual -ne $anteriores.($servicio.nombre) -or
                 (Get-Process -Id $idActual).ProcessName -ne $servicio.ejecutable) {
                 throw 'El puerto pertenece a un proceso no registrado; no se detendrá.'
             }
-            Stop-Process -Id $idActual
+            $idActual
         }
     }
+    if ($trabajador) {
+        Stop-Process -Id $trabajador.Id
+        $trabajador = $null
+    }
+    foreach ($idActual in $serviciosActivos) { Stop-Process -Id $idActual }
 }
 if (-not (Buscar-Pid 8008)) {
     Start-Process -FilePath (Get-Command php).Source -ArgumentList @('-S', '127.0.0.1:8008', '../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php') -WorkingDirectory (Join-Path $api 'public') -WindowStyle Hidden | Out-Null
@@ -144,7 +162,10 @@ if ($colasCorreo -and -not $trabajador) {
     Start-Sleep -Milliseconds 800
     if ($trabajador.HasExited) { throw 'El trabajador de correo de aceptación terminó durante el arranque.' }
 }
-@{ web = (Buscar-Pid 5188); api = (Buscar-Pid 8008); mysql = (Buscar-Pid 3328); correo = $trabajador.Id } |
-    ConvertTo-Json | Set-Content -LiteralPath $archivoProcesos -Encoding UTF8
+$identidadCorreo = if ($trabajador) {
+    @{ inicioUtc = $trabajador.StartTime.ToUniversalTime().Ticks.ToString(); artisan = $artisan; colas = $colasCorreo; huellaPerfil = $huellaCorreo }
+}
+@{ web = (Buscar-Pid 5188); api = (Buscar-Pid 8008); mysql = (Buscar-Pid 3328); correo = $trabajador.Id; identidadCorreo = $identidadCorreo } |
+    ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $archivoProcesos -Encoding UTF8
 Write-Host 'PASS http://127.0.0.1:5188/ -> API 8008 -> MySQL 3328. Arranque sin seeders, migraciones ni cambios de contraseña.'
-if ($trabajador) { Write-Host 'PASS trabajador de correo Resend Sandbox activo para las colas dedicadas.' }
+if ($trabajador) { Write-Host 'PASS trabajador de correo Resend activo para las colas dedicadas.' }
