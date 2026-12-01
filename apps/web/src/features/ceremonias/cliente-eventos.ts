@@ -54,6 +54,7 @@ export type AltaEvento = {
   fecha: string;
   lugar: string | null;
   numero_ceremonias: number;
+  ceremonias?: { nombre: string | null; hora: string | null }[];
   operation_id: string;
 };
 

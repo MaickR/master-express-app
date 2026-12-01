@@ -2,6 +2,7 @@ import { useConciliacion } from './conciliacion';
 import { useState } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
+import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { usarResumen } from '@/features/paneles/cliente-resumen';
 import { usarFinanzas } from '@/features/ventas/cliente-comercial';
 import { Ventas } from '@/features/ventas/consulta-comercial';
@@ -10,6 +11,7 @@ import { estadoTotalGastos, formatoCOP, usarTotalGastos } from './cliente-gastos
 
 export default function ResumenFinanciero({ actorId, navegar }) {
   const [periodo, filtrar] = useState({});
+  const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(filtrar);
   const gastos = usarTotalGastos(actorId, true, periodo);
   const resumen = usarResumen(actorId);
   const comercial = usarFinanzas(actorId, periodo);
@@ -26,22 +28,20 @@ export default function ResumenFinanciero({ actorId, navegar }) {
     ['Pagos pendientes', c?.pendientes, 'Ventas que conservan saldo después del recaudo confirmado.'],
     ['Total abonado', pesos(k?.abonado_cop), 'Todos los abonos registrados, incluidos los que esperan verificación.'],
     ['Recaudos confirmados', pesos(k?.recaudado_cop), 'Abonos que ya tienen confirmación registrada.'],
+    ['Abonos pendientes de confirmar', pesos(k?.por_confirmar_cop), 'Importe de abonos registrados que todavía requieren confirmación.'],
     ['Pendiente por cobrar', pesos(k?.cartera_cop), 'Valor vendido menos recaudos confirmados.'],
-    ['Gastos registrados vigentes', estadoTotalGastos(gastos), 'Gastos vigentes de toda la operación. Un gasto registrado no equivale, por sí solo, a un egreso pagado.', 'gastos'],
+    ['Gastos registrados vigentes', estadoTotalGastos(gastos), 'Gastos vigentes según la fecha de registro.', 'gastos'],
     ['Importe de gastos anulados', pesos(g?.anulados_cop), 'Importe histórico excluido del total vigente.', 'gastos'],
     ['Gastos efectivamente pagados', pesos(k?.gastos_pagados_cop), 'Pagos según la fecha efectiva.', 'gastos'],
     ['Gastos pendientes de pago', pesos(k?.gastos_pendientes_cop), 'Gastos vigentes del período sin pago al corte.', 'gastos'],
     ['Resultado de caja', pesos(k?.resultado_caja_cop), 'Recaudos confirmados menos gastos pagados del período.'],
   ];
   return <div className="space-y-5"><h2 className="font-heading text-2xl font-bold">Resumen financiero</h2>
-    <form className="flex flex-wrap items-end gap-3" onSubmit={evento => {
-      evento.preventDefault();
-      filtrar(Object.fromEntries([...new FormData(evento.currentTarget)].filter(([, valor]) => valor)));
-    }}>
+    <form aria-label="Filtrar resumen financiero" className="flex flex-wrap items-end gap-3" {...formulario}>
       <label>Desde<Input name="desde" type="date" className="min-h-11" /></label>
-      <label>Hasta<Input name="hasta" type="date" className="min-h-11" /></label>
-      <Button type="submit">Aplicar período</Button>
-      <Button type="reset" variant="outline" onClick={() => filtrar({})}>Ver acumulado</Button>
+      <label>Hasta<Input name="hasta" type="date" className="min-h-11" aria-invalid={rangoInvalido} /></label>
+      {modificado && <Button type="reset" variant="outline">Limpiar filtros</Button>}
+      {rangoInvalido && <p role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>
     <p>{Object.keys(periodo).length
       ? 'Ventas y abonos por fecha de registro. Recaudos por fecha de confirmación y pagos de gasto por fecha efectiva. Graduandos corresponde al total general.'

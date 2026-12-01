@@ -9,6 +9,7 @@ $archivoProcesos = Join-Path $carpetaLocal 'aceptacion-procesos.json'
 $archivoRutas = Join-Path $carpetaLocal 'aceptacion-rutas.json'
 Add-Type -AssemblyName System.Security
 . (Join-Path $PSScriptRoot 'rutas-aceptacion.ps1')
+. (Join-Path $PSScriptRoot 'correo-aceptacion-local.ps1')
 
 function Buscar-Pid([int]$Puerto) {
     foreach ($linea in (& netstat -ano -p tcp)) {
@@ -99,6 +100,16 @@ if (-not (Buscar-Pid 3328)) {
 }
 $identidad = Comprobar-Identidad
 $anteriores = if (Test-Path -LiteralPath $archivoProcesos) { Get-Content -LiteralPath $archivoProcesos -Raw | ConvertFrom-Json } else { $null }
+$colasCorreo = Cargar-CorreoAceptacion (Join-Path $carpetaLocal 'aceptacion-correo-sandbox.dpapi') $raiz
+$artisan = Join-Path $api 'artisan'
+$trabajador = $null
+if ($colasCorreo) {
+    $trabajador = Buscar-TrabajadorAceptacion $anteriores.correo $artisan $colasCorreo
+    if ($ReiniciarWebApi -and $trabajador) {
+        Stop-Process -Id $trabajador.Id
+        $trabajador = $null
+    }
+}
 if ($ReiniciarWebApi) {
     foreach ($servicio in @(@{ nombre = 'api'; puerto = 8008; ejecutable = 'php' }, @{ nombre = 'web'; puerto = 5188; ejecutable = 'node' })) {
         $idActual = Buscar-Pid $servicio.puerto
@@ -126,6 +137,14 @@ for ($intento = 0; $intento -lt 100; $intento++) {
     Start-Sleep -Milliseconds 250
 }
 if ($intento -ge 100) { throw 'Los servicios no respondieron; no se modificaron credenciales.' }
-@{ web = (Buscar-Pid 5188); api = (Buscar-Pid 8008); mysql = (Buscar-Pid 3328) } |
+if ($colasCorreo -and -not $trabajador) {
+    $trabajador = Start-Process -FilePath (Get-Command php).Source -WorkingDirectory $api -WindowStyle Hidden -PassThru -ArgumentList @(
+        ('"' + $artisan + '"'), 'queue:work', 'database', "--queue=$colasCorreo", '--sleep=2', '--tries=1', '--timeout=30', '--no-ansi'
+    )
+    Start-Sleep -Milliseconds 800
+    if ($trabajador.HasExited) { throw 'El trabajador de correo de aceptación terminó durante el arranque.' }
+}
+@{ web = (Buscar-Pid 5188); api = (Buscar-Pid 8008); mysql = (Buscar-Pid 3328); correo = $trabajador.Id } |
     ConvertTo-Json | Set-Content -LiteralPath $archivoProcesos -Encoding UTF8
 Write-Host 'PASS http://127.0.0.1:5188/ -> API 8008 -> MySQL 3328. Arranque sin seeders, migraciones ni cambios de contraseña.'
+if ($trabajador) { Write-Host 'PASS trabajador de correo Resend Sandbox activo para las colas dedicadas.' }

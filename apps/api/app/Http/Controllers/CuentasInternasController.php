@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Autenticacion\RevocarSesiones;
+use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Actions\CorreoInterno;
 use App\Http\Requests\CrearCuentaInterna;
 use App\Http\Requests\OperacionDeCuenta;
@@ -61,7 +62,7 @@ class CuentasInternasController extends Controller
             ->when($filtros['desde'] ?? null, fn ($consulta, $desde) => $consulta->whereDate('created_at', '>=', $desde))
             ->when($filtros['hasta'] ?? null, fn ($consulta, $hasta) => $consulta->whereDate('created_at', '<=', $hasta))
             ->whereHas('roles', fn ($roles) => $roles->whereIn('codigo', User::ROLES_INTERNOS))
-            ->with('roles:id,codigo')->orderBy('id')->simplePaginate(25, $columnas);
+            ->with('roles:id,codigo')->orderBy('id')->paginate(25, $columnas);
 
         return response()->json([
             'data' => $cuentas->getCollection()->map(fn (User $cuenta): array => [
@@ -71,11 +72,13 @@ class CuentasInternasController extends Controller
                 'activa' => $cuenta->activa,
                 'principal' => (bool) $cuenta->principal,
                 'creada_en' => $cuenta->created_at?->toDateString(),
+                'alta_en' => $cuenta->created_at?->toIso8601String(),
                 'cambio_clave_pendiente' => (bool) $cuenta->cambio_clave_pendiente,
                 'acceso_disponible' => $cuenta->activa && $cuenta->roles->whereIn('codigo', User::rolesHabilitados())->isNotEmpty(),
                 'roles' => $cuenta->roles->pluck('codigo'),
             ]),
             'hayMas' => $cuentas->hasMorePages(),
+            'total' => $cuentas->total(),
             'alta_disponible' => $altaDisponible,
         ], headers: ['Cache-Control' => 'no-store']);
     }
@@ -190,7 +193,8 @@ class CuentasInternasController extends Controller
             if ($accion === 'recuperar') {
                 EventoDeCuenta::create(['actor_id' => $actor->id, 'cuenta_id' => $objetivo->id, 'accion' => 'iniciar-recuperacion']);
                 EnviarEnlaceDeRecuperacion::dispatch($objetivo->email)
-                    ->onConnection(config('auth.cola_recuperacion'))->onQueue('recuperacion')->afterCommit();
+                    ->onConnection(config('auth.cola_recuperacion'))
+                    ->onQueue(app(TransporteDeCorreoSeguro::class)->colaPara('recuperacion'))->afterCommit();
 
                 return false;
             }

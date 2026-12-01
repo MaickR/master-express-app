@@ -1,6 +1,6 @@
 import { useContext, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, Package, Pencil, Plus, Power } from "lucide-react";
+import { Archive, Eye, Package, Pencil, Plus, Power } from "lucide-react";
 import { toast } from "sonner";
 import { ErrorSesion } from "@/features/acceso/cliente-sesion";
 import { ContextoSesion } from "@/features/acceso/contexto-sesion";
@@ -9,6 +9,8 @@ import { Button } from "@/shared/ui/button";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { useFiltrosAutomaticos } from "@/shared/hooks/usar-filtros-automaticos";
+import { fechaColombiana } from "@/shared/utils/fecha-colombiana";
 import { Pagination, PaginationContent, PaginationItem } from "@/shared/ui/pagination";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, omitirTooltipAlRestaurarFoco } from "@/shared/ui/tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
@@ -17,7 +19,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/shared/ui/alert-dialog";
 import EditorPaquete from "./editor-paquete";
-import { cambiarEstadoPaquete, formatoCop, listarPaquetes, mensajePaquetes } from "./cliente-paquetes";
+import { cambiarEstadoPaquete, formatoCop, listarPaquetes, mensajePaquetes, retirarPaquete } from "./cliente-paquetes";
 
 function escucharConexion(avisar) {
   window.addEventListener("online", avisar);
@@ -29,7 +31,6 @@ function escucharConexion(avisar) {
 }
 
 const leerConexion = () => navigator.onLine;
-const formatoFecha = new Intl.DateTimeFormat("es-CO", { dateStyle: "short", timeStyle: "medium", timeZone: "America/Bogota" });
 
 function EstadoPaquete({ activo }) {
   return <Badge className={activo
@@ -51,12 +52,14 @@ function Accion({ icono: Icono, texto, nombre, alPulsar, inhabilitada }) {
   );
 }
 
-function ConfirmarEstado({ paquete, conectado, alCerrar, alRestaurarFoco, alGuardar, alFallar }) {
-  const accion = paquete.activo ? "Desactivar" : "Activar";
+function ConfirmarEstado({ paquete, retiro, conectado, alCerrar, alRestaurarFoco, alGuardar, alFallar }) {
+  const accion = retiro ? "Retirar" : paquete.activo ? "Desactivar" : "Activar";
   const cambio = useMutation({
-    mutationFn: () => cambiarEstadoPaquete(paquete),
+    mutationFn: () => retiro ? retirarPaquete(paquete) : cambiarEstadoPaquete(paquete),
     retry: false,
-    onSuccess: () => alGuardar(paquete.activo ? "Paquete desactivado." : "Paquete activado."),
+    onSuccess: resultado => alGuardar(retiro
+      ? resultado.referenciado ? "Paquete retirado. Sus ventas y recibos se conservaron." : "Paquete retirado. Puedes reactivarlo desde Inactivos."
+      : paquete.activo ? "Paquete desactivado." : "Paquete activado."),
     onError: alFallar,
   });
 
@@ -66,7 +69,7 @@ function ConfirmarEstado({ paquete, conectado, alCerrar, alRestaurarFoco, alGuar
         <AlertDialogHeader>
           <AlertDialogTitle>{accion} paquete</AlertDialogTitle>
           <AlertDialogDescription className="break-words">
-            {paquete.activo
+            {retiro ? `«${paquete.nombre}» quedará inactivo y se podrá reactivar. Las referencias y operaciones históricas se conservan.` : paquete.activo
               ? `«${paquete.nombre}» dejará de estar disponible en el catálogo activo. Su información quedará guardada.`
               : `«${paquete.nombre}» volverá a estar disponible en el catálogo activo.`}
           </AlertDialogDescription>
@@ -105,7 +108,11 @@ export default function GestionPrecios({ actorId }) {
   });
   const accesoDenegado = consulta.error instanceof ErrorSesion && [401, 403].includes(consulta.error.estado);
   const listado = accesoDenegado ? undefined : consulta.data;
-  const fechaConsulta = listado ? formatoFecha.format(consulta.dataUpdatedAt) : null;
+  const fechaConsulta = listado ? fechaColombiana(consulta.dataUpdatedAt) : null;
+  const { formulario, modificado } = useFiltrosAutomaticos(nuevos => {
+    setFiltros(nuevos);
+    setPagina(1);
+  });
 
   function abrir(evento, tipo, paquete) {
     activador.current = evento.currentTarget;
@@ -126,7 +133,9 @@ export default function GestionPrecios({ actorId }) {
   }
 
   function alGuardar(mensaje) {
-    if (dialogo.tipo === "estado" && filtros.estado) activador.current = null;
+    const cambiaListado = ["retiro", "estado"].includes(dialogo.tipo) && filtros.estado;
+    if (cambiaListado) activador.current = null;
+    if (cambiaListado && listado?.data.length === 1 && pagina > 1) setPagina(pagina - 1);
     setDialogo(null);
     void cliente.invalidateQueries({ queryKey: clave });
     toast.success(mensaje);
@@ -136,12 +145,6 @@ export default function GestionPrecios({ actorId }) {
     if (!(error instanceof ErrorSesion)) return;
     if ([401, 403].includes(error.estado)) void sesion?.comprobar();
     if ([401, 403, 409].includes(error.estado)) void cliente.invalidateQueries({ queryKey: clave });
-  }
-
-  function filtrar(evento) {
-    evento.preventDefault();
-    setFiltros(Object.fromEntries(new FormData(evento.currentTarget)));
-    setPagina(1);
   }
 
   const opcionesDialogo = {
@@ -165,7 +168,7 @@ export default function GestionPrecios({ actorId }) {
         Sin conexión. La información que sigue abierta puede estar desactualizada.
         {fechaConsulta && ` Última consulta: ${fechaConsulta}.`}
       </p>}
-      <form aria-label="Filtrar paquetes" onSubmit={filtrar}
+      <form aria-label="Filtrar paquetes" {...formulario}
         className="grid min-w-0 items-end gap-3 rounded-xl border border-border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,auto)_auto]">
         <div className="min-w-0 space-y-1">
           <Label htmlFor="catalogo-buscar">Buscar por nombre o referencia</Label>
@@ -180,7 +183,7 @@ export default function GestionPrecios({ actorId }) {
             <option value="inactivo">Inactivos</option>
           </select>
         </div>
-        <Button type="submit" variant="outline" className="min-h-11" disabled={!conectado}>Aplicar filtros</Button>
+        {modificado && <Button type="reset" variant="outline" className="min-h-11">Limpiar filtros</Button>}
       </form>
 
       {consulta.isPending && consulta.fetchStatus !== "paused" && <p role="status" className="text-sm text-muted-foreground">Cargando paquetes…</p>}
@@ -189,7 +192,7 @@ export default function GestionPrecios({ actorId }) {
         <Button type="button" variant="outline" className="min-h-11" disabled={!conectado || consulta.isFetching}
           onClick={() => consulta.refetch()}>Volver a intentar</Button>
       </div>}
-      {listado?.data.length === 0 && <Card>
+      {!consulta.isFetching && listado?.data.length === 0 && <Card>
         <CardContent className="p-6 text-center text-muted-foreground">
           <Package aria-hidden="true" className="mx-auto mb-2 size-7" />
           <p>{pagina > 1 || filtros.buscar || filtros.estado ? "No hay paquetes en esta página o con estos filtros." : "Todavía no hay paquetes en el catálogo."}</p>
@@ -213,6 +216,8 @@ export default function GestionPrecios({ actorId }) {
                       alPulsar={evento => abrir(evento, "editor", paquete)} />
                     <Accion icono={Power} texto={paquete.activo ? "Desactivar" : "Activar"} nombre={paquete.nombre} inhabilitada={!conectado}
                       alPulsar={evento => abrir(evento, "estado", paquete)} />
+                    {paquete.activo && <Accion icono={Archive} texto="Retirar del catálogo" nombre={paquete.nombre} inhabilitada={!conectado}
+                      alPulsar={evento => abrir(evento, "retiro", paquete)} />}
                   </div>
                 </CardContent>
               </Card>
@@ -231,7 +236,8 @@ export default function GestionPrecios({ actorId }) {
       </Pagination>}
 
       {!accesoDenegado && dialogo?.tipo === "editor" && <EditorPaquete paquete={dialogo.paquete} {...opcionesDialogo} />}
-      {!accesoDenegado && dialogo?.tipo === "estado" && <ConfirmarEstado paquete={dialogo.paquete} {...opcionesDialogo} />}
+      {!accesoDenegado && ["estado", "retiro"].includes(dialogo?.tipo) &&
+        <ConfirmarEstado paquete={dialogo.paquete} retiro={dialogo.tipo === "retiro"} {...opcionesDialogo} />}
       {!accesoDenegado && dialogo?.tipo === "detalle" && <Dialog open onOpenChange={opcionesDialogo.alCerrar}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-lg overflow-y-auto rounded-lg p-4 sm:p-6"
           onCloseAutoFocus={restaurarFoco}>

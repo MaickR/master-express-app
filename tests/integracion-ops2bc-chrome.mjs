@@ -328,6 +328,38 @@ try {
   if (cierre) {
     await dimensiones(1440);
     await ingresar(fixture.cuentas.administrador.correo);
+    await hasta(() => leer(() => {
+      const nombre = document.querySelector('[aria-label^="Conectividad"]')?.getAttribute('aria-label');
+      return nombre === 'Conectividad · Conectado';
+    }), 'El indicador global no comprobó Laravel.');
+    await hasta(() => leer(async () => {
+      if (!(await indexedDB.databases()).some(base => base.name === 'masterexpress-operacion')) return false;
+      return new Promise(resolver => {
+        const apertura = indexedDB.open('masterexpress-operacion');
+        apertura.onerror = () => resolver(false);
+        apertura.onsuccess = () => {
+          const base = apertura.result;
+          if (!base.objectStoreNames.contains('consultas')) { base.close(); resolver(false); return; }
+          const consulta = base.transaction('consultas', 'readonly').objectStore('consultas').getAll();
+          consulta.onerror = () => { base.close(); resolver(false); };
+          consulta.onsuccess = () => {
+            base.close();
+            resolver(consulta.result.some(copia => copia.clave === 'operacion' &&
+              copia.agenda.length <= 25 && copia.catalogo.length <= 25 && Object.keys(copia.datos).length === 6));
+          };
+        };
+      });
+    }), 'El Administrador no preparó automáticamente la copia acotada en IndexedDB.');
+    await hasta(() => leer(() => {
+      const control = document.querySelector('[aria-label^="Conectividad"]');
+      if (control?.getAttribute('aria-expanded') === 'true') return true;
+      control?.click();
+      return false;
+    }), 'El indicador de conectividad no abrió su información.');
+    await hasta(() => texto('Copia disponible'), 'El indicador no muestra la copia ya verificada en IndexedDB.');
+    await hasta(() => texto('Última actualización'), 'La copia no muestra la fecha de actualización.');
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     for (let i = 0; i < 6; i++) {
       await hasta(() => leer(() => document.querySelectorAll('.panel-indicadores > button').length === 6), 'El panel debe tener seis indicadores.');
       await clicSelector('.panel-indicadores > button:nth-child(' + (i + 1) + ')');
@@ -387,8 +419,9 @@ try {
     gastoCierre = { fecha, casos };
     await clic('Asignaciones comerciales');
     await hasta(() => texto('Graduando comercial ficticio'), 'No apareció la inscripción de ensayo.');
-    await campo('main select', String(fixture.cuentas.vendedor.id));
+    await campo('main select[name="vendedor_id"]', String(fixture.cuentas.vendedor.id));
     await clic('Asignar vendedor');
+    await clic('Confirmar');
     await hasta(() => texto('Asignada al vendedor seleccionado'), 'La asignación no quedó vigente.');
     await salir();
   }
@@ -477,6 +510,7 @@ try {
     for (const nombre of paquetes) {
       await abrirVenta(nombre);
       await clic('Confirmar recaudo');
+      await clic('Confirmar');
       await hasta(() => leer(() => [...document.querySelectorAll('[aria-label="Detalle de venta"] p')]
         .some(fila => fila.textContent.trim().endsWith('· Confirmado'))), 'No se confirmó el abono.');
     }
@@ -487,6 +521,7 @@ try {
         await campo('[name="medio"]', 'Efectivo');
         await campo('[name="referencia"]', importe === '40000' ? '00051' : '00052');
         await clic('Confirmar pago efectivo');
+      await clic('Confirmar');
         await hasta(async () => !(await texto(concepto)), 'No se registró el pago efectivo.');
         const parcial = await solicitud('/api/comercial/conciliacion');
         assert.equal(parcial.estado, 200);
@@ -512,7 +547,6 @@ try {
     assert.equal(informe.datos.totales.recaudado_cop, recaudoEsperado);
     assert.equal(informe.datos.totales.saldo_cop, '100000');
     await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: capturas });
-    await clic('Consultar ventas');
     await clic('Descargar Excel');
     let archivo;
     await hasta(async () => {
@@ -551,7 +585,6 @@ try {
       }
       await archivoAdmin('resumen-operativo', 'Descargar resumen en Excel', hoja => assert.equal(hoja.A1.v, 'Indicador'));
       await campo('main select', 'graduandos');
-      await clic('Consultar graduandos');
       await archivoAdmin('graduandos', 'Descargar Excel', hoja => assert.equal(hoja.B2.v, 'Graduando comercial ficticio'));
       await campo('main select', 'gastos');
       await archivoAdmin('gastos', 'Descargar gastos en Excel', hoja => assert.equal(hoja.E2.v + hoja.E3.v, 60000));
@@ -563,7 +596,6 @@ try {
       await clicSelector('main input[type="checkbox"]');
       await archivoAdmin('cartera', 'Descargar cartera en Excel', hoja => assert.equal(hoja.B2.v, 100000));
       await campo('main select', 'ventas');
-      await clic('Consultar ventas');
       await archivoAdmin('ventas', 'Descargar Excel', hoja => assert.equal(hoja.F2.v + hoja.F3.v, 250000));
       await campo('main select', 'programacion');
       await archivoAdmin('programacion', 'Descargar informe en Excel', hoja => assert.equal(hoja.A1.v, 'Institución'));
@@ -584,12 +616,24 @@ try {
       await hasta(() => texto('Sin eventos registrados.'), 'El historial nuevo no mostró su estado vacío.');
       await cdp('Network.setBlockedURLs', { urls: ['*/api/administracion/comunicaciones/historial*'] });
       await campo('section:has(> h3) select[name="estado"]', 'procesado_local');
-      await clic('Consultar historial');
       await hasta(() => texto('No se pudo consultar el historial.'), 'No se mostró un error recuperable del historial.');
       await cdp('Network.setBlockedURLs', { urls: [] });
       await clic('Reintentar historial');
       await hasta(() => texto('Sin eventos registrados.'), 'El reintento no recuperó el historial.');
       cierreFinanciero.reintentoHistorial = 'PASS';
+
+      await clic('Cuentas internas');
+      await clic('Registro de actividad');
+      await campo('form[aria-label="Filtrar actividad"] select[name="modulo"]', 'ventas');
+      await hasta(() => leer(() => [...document.querySelectorAll('section[aria-label="Registro de actividad"] li button')]
+        .some(control => control.textContent.includes('Registró una venta'))), 'El registro no mostró ventas previamente auditadas.');
+      await clicSelector('section[aria-label="Registro de actividad"] li:first-child button');
+      await hasta(() => leer(() => Boolean(document.querySelector('[role="dialog"] dt'))), 'La actividad no abrió sus detalles.');
+      await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await hasta(() => leer(() => !document.querySelector('[role="dialog"]')), 'Escape no cerró la actividad.');
+      cierreFinanciero.actividad = 'PASS';
+      cierreFinanciero.conectividad = 'PASS';
 
       const pantallas = ['Panel Principal', 'Eventos', 'Paquetes', 'Cuentas internas', 'Solicitudes institucionales',
         'Asignaciones comerciales', 'Vinculación de graduandos', 'Gastos', 'Resumen Financiero',
@@ -665,6 +709,9 @@ try {
         conflicto.parentElement.querySelector('button:last-child').setAttribute('data-qa-retirar-conflicto', '');
       });
       await clicSelector('[data-qa-retirar-conflicto]');
+      await hasta(() => leer(() => Boolean(document.querySelector('[role="alertdialog"]'))), 'El retiro no pidió confirmación.');
+      assert.equal((await leerBorrador(vendedor.id, precioAnterior))?.estado, 'conflicto');
+      await clic('Eliminar borrador');
       await hasta(async () => (await leerBorrador(vendedor.id, precioAnterior)) === null, 'La eliminación confirmada no retiró el conflicto.');
 
       await guardarPendiente(vendedor.id, { tipo: 'venta', operationId: ambitoRevocado,

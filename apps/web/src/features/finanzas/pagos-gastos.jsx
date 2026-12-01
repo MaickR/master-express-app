@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { solicitar } from '@/features/acceso/cliente-sesion';
 import { Operacion, Paginador } from '@/features/ventas/consulta-comercial';
 import { formatoCOP } from './cliente-gastos';
+import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 
 const campos = [['fecha_pago', 'Fecha de pago', { type: 'date' }], ['medio', 'Medio de pago', { maxLength: 50, required: false }],
   ['referencia', 'Referencia de pago', { maxLength: 120, required: false }]];
@@ -17,7 +18,7 @@ export default function PagosGastos({ actorId }) {
     {consulta.isPending && <p role="status">Consultando gastos pendientes…</p>}
     {consulta.isSuccess && consulta.data.disponible !== false && !consulta.data.total && <p>Sin gastos pendientes de pago.</p>}
     {consulta.isSuccess && consulta.data.disponible !== false && consulta.data.data.map(fila => <article className="rounded-lg border p-3 space-y-2 break-words" key={fila.id}>
-      <h3>{fila.concepto}</h3><p>{fila.categoria} · {fila.fecha} · {formatoCOP(fila.importe_cop)}</p>
+      <h3>{fila.concepto}</h3><p>{fila.categoria} · {fechaColombiana(fila.fecha.slice(0, 10))} · {formatoCOP(fila.importe_cop)}</p>
       {seleccion !== fila.id
         ? <button type="button" className="min-h-11 underline" onClick={() => elegir(fila.id)}>Confirmar pago de gasto</button>
         : <Operacion actorId={actorId} ruta={'/api/comercial/gastos/' + fila.id + '/pago'} campos={campos}

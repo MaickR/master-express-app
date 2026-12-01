@@ -46,6 +46,26 @@ class EventosTest extends CasoMySql
         });
     }
 
+    public function test_alta_programa_horas_individuales_y_conserva_la_idempotencia(): void
+    {
+        $this->autenticar('administrador');
+        $institucion = $this->institucion();
+        $sede = $institucion->sedes()->create(['nombre' => 'Sede de horarios']);
+        foreach ([1, 2, 3, 6] as $cantidad) {
+            $ceremonias = array_fill(0, $cantidad, ['nombre' => null, 'hora' => null]);
+            $ceremonias[0] = ['nombre' => 'Ceremonia temprana', 'hora' => '08:15'];
+            $entrada = $this->entrada($institucion, ['sede_id' => $sede->id, 'numero_ceremonias' => $cantidad, 'ceremonias' => $ceremonias]);
+            $alta = $this->postJson(self::RUTA, $entrada)->assertCreated()
+                ->assertJsonCount($cantidad, 'data.ceremonias')->assertJsonPath('data.ceremonias.0.hora', '08:15:00');
+            $this->postJson(self::RUTA, $entrada)->assertCreated()->assertJsonPath('data.id', $alta->json('data.id'));
+            $entrada['ceremonias'][0]['hora'] = '09:15';
+            $this->postJson(self::RUTA, $entrada)->assertConflict();
+            $entrada['ceremonias'][0]['hora'] = '25:15';
+            $this->postJson(self::RUTA, $entrada)->assertUnprocessable()->assertJsonValidationErrors('evento.ceremonias.0.hora');
+        }
+        $this->getJson(self::RUTA.'?sede_id='.$entrada['sede_id'])->assertOk()->assertJsonPath('meta.total', 4);
+    }
+
     public function test_edita_atomicamente_consulta_y_cancela_con_auditoria(): void
     {
         $actor = $this->autenticar('administrador');
@@ -210,7 +230,7 @@ class EventosTest extends CasoMySql
         $this->postJson(self::RUTA, $entrada + ['actor_id' => $actor->id, 'activo' => true])
             ->assertUnprocessable()->assertJsonValidationErrors('evento');
         $this->postJson(self::RUTA, $entrada + ['ceremonias' => [['evento_id' => 1]]])
-            ->assertUnprocessable()->assertJsonValidationErrors('evento');
+            ->assertUnprocessable()->assertJsonValidationErrors(['evento.ceremonias', 'evento.ceremonias.0']);
         $this->postJson(self::RUTA, array_replace($entrada, ['operation_id' => 'invalido', 'fecha' => '2027-02-30', 'numero_ceremonias' => 0]))
             ->assertUnprocessable()->assertJsonValidationErrors(['evento.operation_id', 'evento.fecha', 'evento.numero_ceremonias']);
         $this->assertDatabaseMissing('eventos', ['actor_id' => $actor->id]);

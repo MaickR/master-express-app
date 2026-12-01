@@ -15,13 +15,14 @@ import ResumenFinanciero from "@/features/finanzas/ResumenFinanciero";
 import IndicadorDetallado from "@/shared/components/indicador-detallado";
 import { usarFinanzas } from "@/features/ventas/cliente-comercial";
 import AsignacionesComerciales from '@/features/ventas/asignaciones-comerciales';
-import ConsultaAdministrativaLocal, { useConexionOperativa } from './consulta-administrativa-local';
+import ConsultaAdministrativaLocal, { useCopiaAdministrativa } from './consulta-administrativa-local';
+import { useEstadoConexion } from '@/shared/components/indicador-conexion';
+import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { useConciliacion } from '@/features/finanzas/conciliacion';
 import { usarResumen } from "./cliente-resumen";
 import { formatoCOP, estadoTotalGastos, usarTotalGastos } from "@/features/finanzas/cliente-gastos";
 import GestionCuentasInternas from "@/features/personal/GestionCuentasInternas";
 import GestionCorreos from "@/features/correo/GestionCorreos";
-import PapeleraGraduandos from "@/features/graduandos/PapeleraGraduandos";
 import SolicitudesInstitucionales from "@/features/paneles/SolicitudesInstitucionales.jsx";
 import VinculacionGraduandos from "@/features/paneles/VinculacionGraduandos.jsx";
 
@@ -56,36 +57,43 @@ const gruposNavegacion = GROUPS.map(grupo => ({
 /** @param {{ identidad: import('@/features/acceso/cliente-sesion').Identidad }} props */
 export default function AdminDashboard({ identidad }) {
   const [activeTab, setActiveTab] = useState("panel");
-  const conectado = useConexionOperativa();
+  const [filtroPendiente, fijarFiltroPendiente] = useState("");
+  const conexion = useEstadoConexion();
+  const resumen = usarResumen(identidad.id);
+  const sincronizacion = useCopiaAdministrativa(identidad.id, conexion.conectado, resumen.isSuccess ? resumen.data : null);
   const activeTabDef = TABS.find(t => t.id === activeTab);
+  function navegar(destino, filtro = "") {
+    fijarFiltroPendiente(filtro);
+    setActiveTab(destino);
+  }
 
   // Renderiza solo el tab activo — sin key animada para evitar re-mount
   const renderContent = () => {
     switch (activeTab) {
-      case "panel":           return <PanelHome actorId={identidad.id} onNavigate={setActiveTab} />;
-      case "eventos":         return <GestionEventos actorId={identidad.id} />;
+      case "panel":           return <PanelHome actorId={identidad.id} onNavigate={navegar} />;
+      case "eventos":         return <GestionEventos actorId={identidad.id} estadoInicial={filtroPendiente} />;
       case "precios":         return <GestionPrecios actorId={identidad.id} />;
       case "gastos":          return <GestionGastos actorId={identidad.id} />;
-      case "resumen":         return <ResumenFinanciero actorId={identidad.id} navegar={setActiveTab} />;
+      case "resumen":         return <ResumenFinanciero actorId={identidad.id} navegar={navegar} />;
       case "registros":       return <GestionGraduandos actorId={identidad.id} />;
       case "reportes":        return <Reportes actorId={identidad.id} />;
       case "exportar":        return <Reportes actorId={identidad.id} exportar />;
       case "cuentas-internas": return <GestionCuentasInternas actorId={identidad.id} />;
       case "solicitudes-institucionales": return <SolicitudesInstitucionales />;
       case "asignaciones": return <AsignacionesComerciales actorId={identidad.id} />;
-      case "vinculacion-graduandos": return <VinculacionGraduandos actorId={identidad.id} />;
+      case "vinculacion-graduandos": return <VinculacionGraduandos actorId={identidad.id} estadoInicial={filtroPendiente} />;
       case "correos":         return <GestionCorreos actorId={identidad.id} />;
-      case "papelera":        return <PapeleraGraduandos />;
+      case "papelera":        return <section className="space-y-3"><h2 className="font-heading text-xl font-bold">Papelera de graduandos</h2><p>La restauración desde Papelera aún no está habilitada.</p></section>;
       default:                return null;
     }
   };
 
   return (
     <PanelOperativo grupos={gruposNavegacion} activo={activeTab} rol="Administrador" nombre={identidad.nombre}
-      alSeleccionar={setActiveTab}>
+      alSeleccionar={navegar} sincronizacion={sincronizacion}>
       <div className="panel-pagina">
         {activeTab !== "panel" && activeTab !== "cuentas-internas" && <h1 className="sr-only" tabIndex={-1}>{activeTabDef?.label}</h1>}
-        {conectado ? renderContent() : <ConsultaAdministrativaLocal actorId={identidad.id} />}
+        {conexion.red && !conexion.apiInaccesible ? renderContent() : <ConsultaAdministrativaLocal copia={sincronizacion.copia} />}
       </div>
     </PanelOperativo>
   );
@@ -103,10 +111,10 @@ function PanelHome({ actorId, onNavigate }) {
   const datos = resumen.isError ? null : resumen.data;
   const pendientes = [
     ['Solicitudes institucionales por revisar', datos?.solicitudes_pendientes, 'solicitudes-institucionales'],
-    ['Graduandos sin vínculo de cuenta', datos?.graduandos?.sin_vinculo, 'vinculacion-graduandos'],
+    ['Graduandos sin vínculo de cuenta', datos?.graduandos?.sin_vinculo, 'vinculacion-graduandos', 'sin_vinculo'],
     ['Ventas con saldo pendiente', cifras?.pendientes, 'resumen'],
     ['Abonos por confirmar', corte?.abonos_pendientes, 'resumen'],
-    ['Eventos próximos', datos?.eventos?.proximos, 'eventos'],
+    ['Eventos próximos', datos?.eventos?.proximos, 'eventos', 'proximo'],
   ];
   const valor = dato => dato ?? (resumen.isPending ? 'Cargando…' : 'Sin información disponible');
   const totales = gastos.isError ? null : gastos.data;
@@ -122,7 +130,7 @@ function PanelHome({ actorId, onNavigate }) {
       ['Finalizados', datos?.eventos?.finalizados], ['Cancelados', datos?.eventos?.cancelados],
       ['Ceremonias', datos?.eventos?.ceremonias]], 'eventos', 'Ver eventos'],
     ['Pagos', comercial.isSuccess ? cifras.operaciones : 'Sin información disponible', PiggyBank, 'Ventas clasificadas por el saldo que queda después de los abonos confirmados.', [['Ventas pagadas', cifras?.completas], ['Ventas con saldo', cifras?.pendientes], ['Abonos por confirmar', corte?.abonos_pendientes], ['Cartera', moneda(corte?.cartera_cop ?? cifras?.saldo_cop)]], 'resumen', 'Ver resumen financiero'],
-    ['Ingresos', moneda(cifras?.recaudado_cop), DollarSign, 'Recaudos con confirmación registrada. No incluye ventas que todavía no se han cobrado.', [['Recaudos confirmados', moneda(corte?.recaudado_cop ?? cifras?.recaudado_cop)], ['Abonos registrados', moneda(corte?.abonado_cop ?? cifras?.abonado_cop)], ['Corte en Bogotá', corte?.corte], ...(corte?.recaudos_por_medio ?? []).map(fila => ['Medio · ' + fila.medio, moneda(fila.importe_cop)])], 'resumen', 'Ver resumen financiero'],
+    ['Ingresos', moneda(cifras?.recaudado_cop), DollarSign, 'Recaudos con confirmación registrada. No incluye ventas que todavía no se han cobrado.', [['Recaudos confirmados', moneda(corte?.recaudado_cop ?? cifras?.recaudado_cop)], ['Abonos registrados', moneda(corte?.abonado_cop ?? cifras?.abonado_cop)], ['Fecha de corte', fechaColombiana(corte?.corte) || null], ...(corte?.recaudos_por_medio ?? []).map(fila => ['Medio · ' + fila.medio, moneda(fila.importe_cop)])], 'resumen', 'Ver resumen financiero'],
     ['Gastos', estadoTotalGastos(gastos), Wallet, 'Gastos registrados durante toda la operación, en pesos colombianos.', [
       ['Vigentes', totales && formatoCOP(totales.registrados_cop)], ['Anulados', totales && formatoCOP(totales.anulados_cop)], ['Pagados', moneda(corte?.gastos_pagados_cop)], ['Pendientes de pago', moneda(corte?.gastos_pendientes_cop)], ...(corte?.gastos_por_categoria ?? []).map(fila => ['Categoría · ' + fila.categoria, moneda(fila.importe_cop)])], 'gastos', 'Ver gastos'],
   ];
@@ -168,11 +176,10 @@ function PanelHome({ actorId, onNavigate }) {
           ))}
         </div>
       </section>
-      <ConsultaAdministrativaLocal actorId={actorId} resumen={datos} />
       <section className="space-y-3" aria-labelledby="pendientes-admin">
         <h2 id="pendientes-admin" className="font-heading text-lg font-semibold">Pendientes de atención</h2>
-        {pendientes.filter(([, cantidad]) => cantidad > 0).map(([etiqueta, cantidad, destino]) =>
-          <button type="button" key={etiqueta} className="panel-acceso w-full" onClick={() => onNavigate(destino)}>
+        {pendientes.filter(([, cantidad]) => cantidad > 0).map(([etiqueta, cantidad, destino, filtro]) =>
+          <button type="button" key={etiqueta} className="panel-acceso w-full" onClick={() => onNavigate(destino, filtro)}>
             {etiqueta} ({cantidad}) <ArrowUpRight aria-hidden="true" className="size-4" />
           </button>)}
         {pendientes.every(([, n]) => n === 0) && <p>Todo al día.</p>}

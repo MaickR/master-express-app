@@ -1,42 +1,44 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Button } from '@/shared/ui/button';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { consultarEventos } from '@/features/ceremonias/cliente-eventos';
 import { listarPaquetes } from '@/features/ventas/cliente-paquetes';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { consultarSesion } from '@/features/acceso/cliente-sesion';
 import { guardarConsultaAdministrativa, leerConsultaAdministrativa } from '@/shared/pwa/deposito-indexeddb';
+import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 
-function suscribir(avisar) {
-  window.addEventListener('online', avisar);
-  window.addEventListener('offline', avisar);
-  return () => { window.removeEventListener('online', avisar); window.removeEventListener('offline', avisar); };
-}
-export const useConexionOperativa = () => useSyncExternalStore(suscribir, () => navigator.onLine);
 const etiquetas = { graduandos: 'Graduandos', colaboradores: 'Colaboradores', eventos: 'Eventos', proximos: 'Eventos próximos', ceremonias: 'Ceremonias', paquetes: 'Paquetes' };
+const INTERVALO_ACTUALIZACION = 6 * 60 * 60 * 1000;
+const INTERVALO_REINTENTO = 15 * 60 * 1000;
 
-export default function ConsultaAdministrativaLocal({ actorId, resumen }) {
-  const conectado = useConexionOperativa();
-  const [copia, mostrar] = useState(null);
-  const [aviso, informar] = useState('');
+export function useCopiaAdministrativa(actorId, conectado, resumen) {
+  const [lectura, mostrar] = useState();
+  const [fallo, informar] = useState(false);
   const [guardando, ocupar] = useState(false);
   const consultaActiva = useRef(null);
-  useEffect(() => () => consultaActiva.current?.abort(), []);
+  const ultimoIntento = useRef(0);
+  const copia = lectura?.actorId === actorId ? lectura.copia : undefined;
+
+  useEffect(() => {
+    ultimoIntento.current = 0;
+    return () => consultaActiva.current?.abort();
+  }, [actorId]);
   useEffect(() => {
     let vigente = true;
-    if (conectado) return;
-    const leer = () => void leerConsultaAdministrativa(actorId).then(datos => {
-      if (vigente) mostrar(datos);
-    }).catch(() => { if (vigente) mostrar(null); });
+    const leer = () => void leerConsultaAdministrativa(actorId).catch(() => null).then(datos => {
+      if (vigente) mostrar({ actorId, copia: datos });
+    });
     leer();
-    const intervalo = window.setInterval(leer, 15000);
+    const intervalo = window.setInterval(leer, conectado ? 60000 : 15000);
     return () => { vigente = false; window.clearInterval(intervalo); };
   }, [actorId, conectado]);
 
-  async function guardar() {
+  const guardar = useCallback(async () => {
+    if (!resumen || !conectado || consultaActiva.current) return;
+    ultimoIntento.current = Date.now();
     const control = new AbortController();
     consultaActiva.current = control;
     ocupar(true);
-    informar('');
+    informar(false);
     try {
       const signal = AbortSignal.any([control.signal, AbortSignal.timeout(15000)]);
       const identidad = await consultarSesion(signal);
@@ -47,24 +49,31 @@ export default function ConsultaAdministrativaLocal({ actorId, resumen }) {
       ]);
       if (signal.aborted) return;
       await guardarConsultaAdministrativa(actorId, resumen, agenda.eventos, paquetes.data);
-      informar('Consulta guardada en este dispositivo.');
-    } catch { informar('No se pudo guardar la consulta. Revisa la conexión.'); }
+      const copiaActualizada = await leerConsultaAdministrativa(actorId);
+      if (!control.signal.aborted) mostrar({ actorId, copia: copiaActualizada });
+    } catch { if (!control.signal.aborted) informar(true); }
     finally { if (consultaActiva.current === control) consultaActiva.current = null; ocupar(false); }
-  }
+  }, [actorId, conectado, resumen]);
 
-  if (conectado) return <div><Button variant="outline" type="button" disabled={!resumen || guardando} onClick={guardar}>
-    {guardando ? 'Guardando…' : 'Preparar consulta sin conexión'}
-  </Button>{aviso && <p role="status">{aviso}</p>}</div>;
+  useEffect(() => {
+    if (copia === undefined || !conectado || !resumen || guardando) return;
+    const vencidaParaRenovar = !copia || Date.now() - copia.sincronizadaEn >= INTERVALO_ACTUALIZACION;
+    if (vencidaParaRenovar && Date.now() - ultimoIntento.current >= INTERVALO_REINTENTO) void guardar();
+  }, [copia, conectado, resumen, guardando, guardar]);
 
+  return { copia, guardando, fallo, guardar, disponible: Boolean(resumen) };
+}
+
+export default function ConsultaAdministrativaLocal({ copia }) {
   return <section className="space-y-3"><h1 className="font-heading text-xl font-semibold">Consulta sin conexión</h1>
-    {!copia && <p>Conéctate para preparar una copia autorizada.</p>}
-    {copia && <p>Copia del {new Date(copia.sincronizadaEn).toLocaleString('es-CO', { timeZone: 'America/Bogota' })}
+    {!copia && <p>La copia se prepara automáticamente cuando Laravel está disponible.</p>}
+    {copia && <p>Copia del {fechaColombiana(copia.sincronizadaEn)}
       {copia.vencida ? ' · Vencida' : ' · Datos guardados'}</p>}
     {copia && !copia.vencida && <>
       <dl className="grid gap-2 sm:grid-cols-2">{Object.entries(copia.datos).map(([clave, dato]) =>
         <div key={clave} className="rounded-lg border p-3"><dt>{etiquetas[clave]}</dt><dd>{dato}</dd></div>)}</dl>
       <h2 className="font-semibold">Programación básica guardada</h2>
-      {copia.agenda?.map((evento, i) => <p key={i}>{evento.fecha} · {evento.institucion} · {evento.sede} · {evento.ceremonias} ceremonias</p>)}
+      {copia.agenda?.map((evento, i) => <p key={i}>{fechaColombiana(evento.fecha)} · {evento.institucion} · {evento.sede} · {evento.ceremonias} ceremonias</p>)}
       <h2 className="font-semibold">Catálogo guardado</h2>
       {copia.catalogo?.map(paquete => <p key={paquete.referencia}>{paquete.nombre} · {formatoCOP(String(paquete.precio))}</p>)}
     </>}

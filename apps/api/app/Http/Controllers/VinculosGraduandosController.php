@@ -12,18 +12,26 @@ use App\Models\User;
 use App\Models\VinculoGraduando;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 class VinculosGraduandosController extends Controller
 {
     public function graduandos(ListarVinculosGraduandos $request): JsonResponse
     {
-        $consulta = Graduando::query()->with(['vinculos.cuenta:id,name,email']);
+        $consulta = Graduando::query()->with(['vinculos.cuenta:id,name,email',
+            'registros' => fn ($filas) => $filas->latest('id')->limit(5),
+            'registros.ceremonia.evento.institucion:id,nombre',
+        ])->withCount('registros');
+        $conDocumento = Schema::hasColumn('graduandos', 'numero_documento');
         $buscar = trim((string) $request->validated('buscar', ''));
         if ($buscar !== '') {
-            $consulta->where(function ($filtro) use ($buscar): void {
+            $consulta->where(function ($filtro) use ($buscar, $conDocumento): void {
                 $filtro->where('nombre_completo', 'like', '%'.addcslashes($buscar, '%_\\').'%');
                 if (ctype_digit($buscar)) {
                     $filtro->orWhere('id', $buscar);
+                    if ($conDocumento) {
+                        $filtro->orWhere('numero_documento', $buscar);
+                    }
                 }
             });
         }
@@ -34,7 +42,7 @@ class VinculosGraduandosController extends Controller
                 ? $consulta->whereHas('vinculos', $relacion)
                 : $consulta->whereDoesntHave('vinculos', $relacion);
         }
-        $pagina = $consulta->orderBy('id')->simplePaginate(25);
+        $pagina = $consulta->orderBy('id')->paginate(25);
         $homonimos = $this->homonimos($pagina->getCollection()->pluck('nombre_completo'));
 
         return response()->json([
@@ -44,6 +52,14 @@ class VinculosGraduandosController extends Controller
                 return [
                     'id' => $graduando->id,
                     'nombre_completo' => $graduando->nombre_completo,
+                    'documento' => $graduando->numero_documento,
+                    'inscripciones' => $graduando->registros->map(fn ($registro): array => [
+                        'id' => $registro->id,
+                        'institucion' => $registro->ceremonia->evento->institucion->nombre,
+                        'ceremonia' => $registro->ceremonia->nombre,
+                        'fecha' => $registro->ceremonia->evento->fecha->toDateString(),
+                    ])->values(),
+                    'inscripciones_total' => $graduando->registros_count,
                     'homonimo' => $homonimos[$this->clave($graduando->nombre_completo)] ?? false,
                     'vinculo' => $activo instanceof VinculoGraduando ? $this->resumen($activo) : null,
                     'anteriores' => $graduando->vinculos
@@ -53,6 +69,7 @@ class VinculosGraduandosController extends Controller
                 ];
             })->values(),
             'hayMas' => $pagina->hasMorePages(),
+            'total' => $pagina->total(),
         ], headers: ['Cache-Control' => 'no-store']);
     }
 
@@ -72,7 +89,7 @@ class VinculosGraduandosController extends Controller
                 }
             });
         }
-        $pagina = $consulta->orderBy('id')->simplePaginate(25);
+        $pagina = $consulta->orderBy('id')->paginate(25);
 
         return response()->json([
             'data' => $pagina->getCollection()->map(fn (User $cuenta): array => [
@@ -81,6 +98,7 @@ class VinculosGraduandosController extends Controller
                 'correo' => $cuenta->email,
             ])->values(),
             'hayMas' => $pagina->hasMorePages(),
+            'total' => $pagina->total(),
         ], headers: ['Cache-Control' => 'no-store']);
     }
 

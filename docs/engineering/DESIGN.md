@@ -69,6 +69,9 @@ El formulario mantiene las etiquetas persistentes, el foco visible y las zonas t
 ## Reutilización de interfaz por rol
 
 - Reutilizar `PanelOperativo` para cabecera, menú de cuenta, selector de tema y navegación adaptable. Usar `panel-portada` para la bienvenida y `portal-encabezado` para las secciones interiores.
+- Usar `AlertDialog` para confirmar operaciones sensibles. Preservar el foco, Escape, el desplazamiento interno y el retorno al activador. Las ayudas deben ser alcanzables por teclado y toque.
+- Usar `CampoContrasena` con un control de visibilidad por campo y un valor de `autocomplete` pertinente. Mostrar los errores junto al campo y mantener el pegado habilitado.
+- Aplicar búsquedas y filtros automáticamente. Mostrar carga, error recuperable y vacío según el estado de la consulta. Usar fechas como «Noviembre 30 de 2026» y horas como «Noviembre 30 de 2026 a las 2:45 p. m.».
 - Usar `DatosCuentaPortal` cuando la vista presenta nombre, correo, verificación y recuperación de la cuenta. Cada portal determina la verificación con los datos que tiene autorizados. La programación institucional y la vinculación del Graduando conservan vistas propias porque representan procesos distintos.
 - Componer estados con los componentes y tokens existentes. Mostrar carga, vacío y error cuando la vista consulta datos. Conservar el foco al navegar y comprobar cada consumidor afectado con teclado, temas, texto largo, móvil y zoom al 200 %.
 

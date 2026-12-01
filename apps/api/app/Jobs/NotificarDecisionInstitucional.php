@@ -64,7 +64,7 @@ class NotificarDecisionInstitucional implements ShouldBeEncrypted, ShouldQueue
                 [
                     'razonSocial' => $solicitud->razon_social,
                     'tipo' => $solicitud->tipo === 'colegio' ? 'Colegio' : 'Universidad',
-                    'sede' => $solicitud->sede_nombre,
+                    'sede' => $solicitud->sede_nombre !== '' ? $solicitud->sede_nombre : 'No especificada',
                     'url' => $url,
                     'vigencia' => $vigencia,
                     'motivo' => $solicitud->motivo_rechazo,

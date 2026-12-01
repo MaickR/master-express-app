@@ -30,9 +30,9 @@ final class ReglasDeContacto
         return ['bail', 'required', 'string', 'max:30', 'regex:/\A[0-9]+(?:-[0-9]+)?\z/'];
     }
 
-    public static function textoInstitucional(int $maximo): array
+    public static function textoInstitucional(int $maximo, bool $obligatorio = true): array
     {
-        return ['bail', 'required', 'string', 'max:'.$maximo,
+        return ['bail', $obligatorio ? 'required' : 'nullable', 'string', 'max:'.$maximo,
             "regex:/\\A[\\p{L}\\p{M}\\p{N}][\\p{L}\\p{M}\\p{N}\\p{Zs}\\p{Pd}.&'’(),]*\\z/u"];
     }
 }

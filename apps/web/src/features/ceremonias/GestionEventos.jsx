@@ -9,6 +9,9 @@ import { Button } from "@/shared/ui/button";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
+import { useFiltrosAutomaticos } from "@/shared/hooks/usar-filtros-automaticos";
+import { fechaColombiana, horaColombiana } from "@/shared/utils/fecha-colombiana";
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -54,11 +57,15 @@ function EstadoConsulta({ consulta, alReintentar = consulta.refetch }) {
   return null;
 }
 
-export default function GestionEventos({ actorId }) {
+export default function GestionEventos({ actorId, estadoInicial }) {
   const [vista, setVista] = useState("activa");
   const [pagina, setPagina] = useState(1);
-  const [filtros, setFiltros] = useState({});
-  const [rangoInvalido, setRangoInvalido] = useState(false);
+  const [filtros, setFiltros] = useState(() => estadoInicial ? { estado: estadoInicial } : {});
+  const [estadoVisible, escribirEstado] = useState(estadoInicial ?? "");
+  const { formulario, modificado, rangoInvalido, cancelarPendiente } = useFiltrosAutomaticos(nuevos => {
+    setFiltros(nuevos);
+    setPagina(1);
+  });
   const consultaCliente = useQueryClient();
   const sesion = useContext(ContextoSesion);
   const conectado = useSyncExternalStore(escucharConexion, leerConexion);
@@ -75,34 +82,26 @@ export default function GestionEventos({ actorId }) {
     queryFn: ({ signal }) => consultarInstituciones(signal),
   });
   const listado = consulta.data;
+  const sedes = catalogo.data?.filter(fila => !filtros.institucion_id || String(fila.id) === filtros.institucion_id)
+    .flatMap(fila => fila.sedes.map(sede => ({ ...sede, etiqueta: filtros.institucion_id ? sede.nombre : fila.nombre + ' · ' + sede.nombre })));
   const revisarSesion = () => sesion?.comprobar();
 
   function actualizar(evento, mensaje) {
     const claveDetalle = [...clave, "detalle", evento.id];
     if (consultaCliente.getQueryState(claveDetalle)) consultaCliente.setQueryData(claveDetalle, evento);
     void consultaCliente.invalidateQueries({ queryKey: clave });
+    if (evento.estado === "cancelado" && pagina > 1 && listado?.eventos.length === 1) setPagina(pagina - 1);
     toast.success(mensaje);
     if (evento.estado === "cancelado") setTimeout(() => encabezado.current?.focus(), 0);
   }
 
   function cambiarVista(siguiente) {
     if (siguiente === vista) return;
+    cancelarPendiente();
+    escribirEstado("");
     setVista(siguiente);
     setPagina(1);
     setFiltros(({ estado: _estado, ...otros }) => otros);
-  }
-
-  function filtrar(e) {
-    e.preventDefault();
-    const valores = Object.fromEntries(new FormData(e.currentTarget));
-    const invalido = Boolean(valores.desde && valores.hasta && valores.hasta < valores.desde);
-    setRangoInvalido(invalido);
-    if (invalido) {
-      e.currentTarget.elements.namedItem("hasta").focus();
-      return;
-    }
-    setFiltros(valores);
-    setPagina(1);
   }
 
   return (
@@ -123,7 +122,11 @@ export default function GestionEventos({ actorId }) {
         <Button type="button" aria-pressed={vista === "historial"} className="min-h-11" variant={vista === "historial" ? "default" : "outline"}
           onClick={() => cambiarVista("historial")}>Historial</Button>
       </div>
-      <form onSubmit={filtrar} className="grid min-w-0 gap-3 rounded-xl border border-border bg-card p-3 sm:grid-cols-2 xl:grid-cols-3">
+      <form aria-label="Filtrar eventos" {...formulario} onChange={evento => {
+        if (evento.target.name === "institucion_id") evento.currentTarget.elements.sede_id.value = "";
+        formulario.onChange(evento);
+      }} onReset={() => { escribirEstado(""); formulario.onReset(); }}
+        className="grid min-w-0 gap-3 rounded-xl border border-border bg-card p-3 sm:grid-cols-2 xl:grid-cols-3">
         <div className="min-w-0 space-y-1">
           <Label htmlFor="eventos-buscar">Buscar por institución, evento o lugar</Label>
           <Input id="eventos-buscar" name="buscar" type="search" maxLength={120} className="min-h-11" />
@@ -136,8 +139,16 @@ export default function GestionEventos({ actorId }) {
           </select>
         </div>
         <div className="min-w-0 space-y-1">
+          <Label htmlFor="eventos-sede">Sede</Label>
+          <select id="eventos-sede" name="sede_id" className={selector} disabled={!sedes?.length}>
+            <option value="">Todas</option>
+            {sedes?.map(sede => <option key={sede.id} value={sede.id}>{sede.etiqueta}</option>)}
+          </select>
+        </div>
+        <div className="min-w-0 space-y-1">
           <Label htmlFor="eventos-estado">Estado</Label>
-          <select key={vista} id="eventos-estado" name="estado" className={selector}>
+          <select id="eventos-estado" name="estado" className={selector} value={estadoVisible}
+            onChange={evento => escribirEstado(evento.target.value)}>
             <option value="">Todos</option>
             {(vista === "activa" ? ["proximo", "en_ejecucion"] : ["finalizado", "cancelado"])
               .map(estado => <option key={estado} value={estado}>{estados[estado].texto}</option>)}
@@ -154,15 +165,14 @@ export default function GestionEventos({ actorId }) {
           {rangoInvalido && <p id="eventos-error-rango" role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <Button type="submit" variant="outline" className="min-h-11">Aplicar filtros</Button>
-          <Button type="reset" variant="ghost" className="min-h-11" onClick={() => { setFiltros({}); setPagina(1); setRangoInvalido(false); }}>Limpiar</Button>
+          {(modificado || filtros.estado) && <Button type="reset" variant="outline" className="min-h-11">Limpiar filtros</Button>}
         </div>
       </form>
       <EstadoConsulta consulta={consulta} alReintentar={() => consulta.error?.estado === 401 ? revisarSesion() : consulta.refetch()} />
       {catalogo.isError && listado && (
         <p role="alert" className="text-sm text-error">No se pudo cargar el filtro de instituciones. <button type="button" className="underline" onClick={() => catalogo.refetch()}>Volver a cargar</button></p>
       )}
-      {listado?.eventos.length === 0 && (
+      {!consulta.isFetching && listado?.eventos.length === 0 && (
         <Card className="border-dashed">
           <CardContent className="p-8 text-center">
             <CalendarDays aria-hidden="true" className="mx-auto mb-3 size-8 text-muted-foreground" />
@@ -170,7 +180,7 @@ export default function GestionEventos({ actorId }) {
           </CardContent>
         </Card>
       )}
-      <ul className="space-y-4">
+      <ul className="grid min-w-0 gap-4 lg:grid-cols-2">
         {listado?.eventos.map(evento => (
           <li key={evento.id}><TarjetaEvento evento={evento} hoy={listado.fechaOperativa} clave={clave} catalogo={catalogo}
             conectado={conectado} alGuardar={actualizar} alVencerSesion={revisarSesion} /></li>
@@ -189,6 +199,7 @@ export default function GestionEventos({ actorId }) {
 
 function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, alGuardar, alVencerSesion }) {
   const [abierto, setAbierto] = useState(false);
+  const [ceremoniaId, elegirCeremonia] = useState(null);
   const detalle = useQuery({
     ...opcionesConsulta,
     queryKey: [...clave, "detalle", evento.id],
@@ -196,6 +207,7 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, alGuardar, alV
     enabled: abierto,
   });
   const datos = detalle.data;
+  const ceremonia = datos?.ceremonias.find(fila => fila.id === ceremoniaId) ?? datos?.ceremonias[0];
   const dias = Math.round((Date.parse(evento.fecha) - Date.parse(hoy)) / 86400000);
   const tipo = { colegio: "Colegio", universidad: "Universidad" }[evento.institucion.tipo] ?? evento.institucion.tipo;
   const estado = estados[evento.estado];
@@ -204,17 +216,23 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, alGuardar, alV
       <CardContent className="space-y-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2">
           <GraduationCap aria-hidden="true" className="size-5 shrink-0 text-primary" />
-          <h3 className="min-w-0 break-words font-heading text-lg font-bold">{evento.institucion.nombre}</h3>
+          <h3 className="min-w-0 break-words font-heading text-lg font-bold">{evento.nombre || evento.institucion.nombre}</h3>
           <Badge variant={evento.institucion.tipo === "colegio" ? "secondary" : "default"}>{tipo}</Badge>
           <Badge variant="outline" className={"border-transparent " + estado.estilo}>{estado.texto}</Badge>
           {evento.estado === "proximo" && <Badge variant="outline" className="border-transparent bg-muted text-foreground">{dias === 1 ? "Mañana" : "En " + dias + " días"}</Badge>}
           {evento.estado === "en_ejecucion" && <Badge variant="secondary">Hoy</Badge>}
         </div>
-        <p className="break-words text-sm text-muted-foreground">{evento.sede?.nombre ?? "Sede sin confirmar"}</p>
+        <p className="break-words text-sm text-muted-foreground">{evento.institucion.nombre} · {evento.sede?.nombre ?? "Sede sin confirmar"}</p>
         <DatosEvento fecha={evento.fecha} lugar={evento.lugar} />
-        <Button type="button" variant="outline" className="min-h-11 whitespace-normal" aria-expanded={abierto} aria-controls={"evento-detalle-" + evento.id}
-          onClick={() => setAbierto(!abierto)}>{abierto ? "Ocultar detalles" : "Ver detalles"} · {evento.numero_ceremonias} {evento.numero_ceremonias === 1 ? "ceremonia" : "ceremonias"}</Button>
-        <div hidden={!abierto} id={"evento-detalle-" + evento.id} className="space-y-3 border-t pt-3 text-sm">
+        <Dialog open={abierto} onOpenChange={setAbierto}>
+          <DialogTrigger asChild><Button type="button" variant="outline" className="min-h-11 whitespace-normal">
+            Ver detalles · {evento.numero_ceremonias} {evento.numero_ceremonias === 1 ? "ceremonia" : "ceremonias"}
+          </Button></DialogTrigger>
+          <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-3xl overflow-y-auto rounded-lg">
+          <DialogHeader className="min-w-0 pr-8">
+            <DialogTitle className="break-words">{evento.nombre || evento.institucion.nombre}</DialogTitle>
+            <DialogDescription>{evento.institucion.nombre} · {evento.sede?.nombre ?? "Sede sin confirmar"} · {fechaColombiana(evento.fecha)} · {estado.texto}</DialogDescription>
+          </DialogHeader>
           {abierto && <EstadoConsulta consulta={detalle} />}
           {abierto && detalle.fetchStatus === "paused" && !datos && <p role="status">Conéctate para consultar los detalles.</p>}
           {abierto && datos && (
@@ -224,18 +242,27 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, alGuardar, alV
                 <div><dt className="font-semibold">Graduandos previstos</dt><dd>{datos.graduandos_previstos ?? "Sin registrar"}</dd></div>
                 <div className="min-w-0"><dt className="font-semibold">Responsable</dt><dd className="break-words">{datos.responsable ?? "Sin registrar"}</dd></div>
                 {datos.observaciones && <div className="min-w-0 sm:col-span-2"><dt className="font-semibold">Observaciones</dt><dd className="whitespace-pre-wrap break-words">{datos.observaciones}</dd></div>}
-                {datos.cancelado_en && <div><dt className="font-semibold">Fecha de cancelación</dt><dd><time dateTime={datos.cancelado_en}>{new Intl.DateTimeFormat("es-CO", { timeZone: "America/Bogota", dateStyle: "medium", timeStyle: "short" }).format(new Date(datos.cancelado_en))}</time></dd></div>}
+                {datos.cancelado_en && <div><dt className="font-semibold">Fecha de cancelación</dt><dd><time dateTime={datos.cancelado_en}>{fechaColombiana(datos.cancelado_en)}</time></dd></div>}
               </dl>
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {datos.ceremonias.map(ceremonia => (
-                  <li key={ceremonia.id} className="min-w-0 space-y-1 break-words rounded-md border border-border bg-muted p-3">
+              {ceremonia && <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(9rem,0.7fr)_minmax(0,1.3fr)]">
+                <label className="grid gap-1 text-sm sm:hidden">Ceremonia
+                  <select className={selector} value={ceremonia.id} onChange={e => elegirCeremonia(Number(e.target.value))}>
+                    {datos.ceremonias.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre}</option>)}
+                  </select>
+                </label>
+                <div className="hidden max-h-56 flex-col gap-1 overflow-y-auto sm:flex" role="group" aria-label="Ceremonias">
+                  {datos.ceremonias.map(fila => <Button key={fila.id} type="button"
+                    variant={fila.id === ceremonia.id ? "secondary" : "ghost"} aria-pressed={fila.id === ceremonia.id}
+                    className="h-auto min-h-11 justify-start whitespace-normal break-words text-left"
+                    onClick={() => elegirCeremonia(fila.id)}>{fila.nombre}</Button>)}
+                </div>
+                <div className="min-w-0 space-y-1 break-words rounded-md border border-border bg-muted p-3" aria-live="polite">
                     <p className="font-semibold">{ceremonia.nombre}</p>
-                    <p>{ceremonia.hora ? <time>{ceremonia.hora.slice(0, 5)}</time> : "Hora por definir"}</p>
-                    {ceremonia.graduandos_vinculados > 0 && <p className="text-muted-foreground">Graduandos vinculados: {ceremonia.graduandos_vinculados}</p>}
+                    <p>{ceremonia.hora ? <time dateTime={ceremonia.hora}>{horaColombiana(ceremonia.hora)}</time> : "Hora por definir"}</p>
+                    <p className="text-muted-foreground">Graduandos vinculados: {ceremonia.graduandos_vinculados}</p>
                     {ceremonia.programas?.length > 0 && <p className="text-muted-foreground">Programas: {ceremonia.programas.join(", ")}</p>}
-                  </li>
-                ))}
-              </ul>
+                </div>
+              </div>}
               {(datos.estado === "proximo" || datos.estado === "en_ejecucion") && (
                 <div className="flex flex-wrap gap-2">
                   <EditorEvento evento={datos} catalogo={catalogo} conectado={conectado} clave={clave} alGuardar={alGuardar} alVencerSesion={alVencerSesion}>
@@ -246,7 +273,8 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, alGuardar, alV
               )}
             </>
           )}
-        </div>
+          </DialogContent>
+        </Dialog>
       </CardContent>
     </Card>
   );

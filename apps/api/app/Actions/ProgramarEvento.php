@@ -19,9 +19,18 @@ class ProgramarEvento
         $cantidad = (int) $entrada['numero_ceremonias'];
         $operationId = strtolower($entrada['operation_id']);
         $programacion = ['fecha' => $entrada['fecha'], 'lugar' => $entrada['lugar'] ?? null];
-        $huella = hash('sha256', json_encode([$institucionId, $sedeId, $programacion, $cantidad], JSON_THROW_ON_ERROR));
+        $ceremonias = [];
+        foreach (range(1, $cantidad) as $orden) {
+            $dato = $entrada['ceremonias'][$orden - 1] ?? [];
+            $ceremonias[] = ['nombre' => $dato['nombre'] ?? "Ceremonia {$orden}", 'hora' => $dato['hora'] ?? null, 'orden' => $orden];
+        }
+        $huellaEntrada = [$institucionId, $sedeId, $programacion, $cantidad];
+        if (array_filter($ceremonias, fn ($fila) => $fila['hora'] !== null || $fila['nombre'] !== "Ceremonia {$fila['orden']}")) {
+            $huellaEntrada[] = $ceremonias;
+        }
+        $huella = hash('sha256', json_encode($huellaEntrada, JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($actor, $institucionId, $sedeId, $cantidad, $operationId, $programacion, $huella): Evento {
+        return DB::transaction(function () use ($actor, $institucionId, $sedeId, $ceremonias, $operationId, $programacion, $huella): Evento {
             // * Serializa los reintentos del actor y coordina el alta con la revocación de su sesión.
             $actorVigente = User::query()->lockForUpdate()->find($actor->id);
             abort_if(! $actorVigente || $actorVigente->version_sesion !== $actor->version_sesion, 401, 'Tu sesión terminó.');
@@ -61,8 +70,8 @@ class ProgramarEvento
             $evento->sede()->associate($sede);
             throw_unless($evento->save(), RuntimeException::class, 'No se pudo guardar el evento.');
 
-            foreach (range(1, $cantidad) as $orden) {
-                $ceremonia = $evento->ceremonias()->make(['nombre' => "Ceremonia {$orden}", 'orden' => $orden]);
+            foreach ($ceremonias as $datos) {
+                $ceremonia = $evento->ceremonias()->make($datos);
                 throw_unless($ceremonia->save(), RuntimeException::class, 'No se pudo guardar la ceremonia.');
             }
 

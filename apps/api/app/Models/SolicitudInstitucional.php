@@ -73,7 +73,7 @@ class SolicitudInstitucional extends Model
             'tipo' => $this->tipo,
             'razon_social' => $this->razon_social,
             'nit' => $this->nit,
-            'sede' => $this->sede_nombre,
+            'sede' => $this->sede_nombre !== '' ? $this->sede_nombre : 'No especificada',
             'representante' => $this->representante_nombre,
             'email' => $this->email,
             'telefono' => $this->telefono,

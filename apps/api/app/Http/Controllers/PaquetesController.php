@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class PaquetesController extends Controller
@@ -81,6 +82,23 @@ class PaquetesController extends Controller
         }, 3);
 
         return $this->detalle($resultado);
+    }
+
+    public function retirar(GuardarPaquete $request, string $paquete): JsonResponse
+    {
+        $referenciado = DB::transaction(function () use ($request, $paquete): ?bool {
+            $actor = $this->autorizarEscritura($request->user(), 'update');
+            $vigente = $this->buscar($paquete, bloquear: true);
+            abort_if($vigente->revision !== (int) $request->validated('revision'), 409, 'El paquete cambió. Revisa la versión vigente.');
+            $referenciado = Schema::hasTable('ventas') ? DB::table('ventas')->where('paquete_id', $vigente->id)->exists() : null;
+            if ($vigente->activo) {
+                $vigente->forceFill(['activo' => false, 'revision' => $vigente->revision + 1, 'actualizado_por' => $actor->id])->saveOrFail();
+            }
+
+            return $referenciado;
+        }, 3);
+
+        return response()->json(['referenciado' => $referenciado], headers: ['Cache-Control' => 'no-store, private']);
     }
 
     private function buscar(string $id, bool $bloquear = false): Paquete

@@ -1,5 +1,13 @@
 # Sesión de MasterExpress Control
 
+## Perfil y correo de aceptación
+
+El titular solicita el cambio en `POST /api/mi-perfil/correo/codigo` con su contraseña actual y confirma en `POST /api/mi-perfil/correo/confirmacion`. El código se vincula a la cuenta, sesión y versión de sesión. El correo anterior sigue activo hasta confirmar. Laravel vuelve a validar unicidad en la transacción, consume el código, revoca sesiones, elimina el token de recuperación anterior y audita el cambio. La interfaz pide ingresar de nuevo y limpia las copias privadas conforme a ME-PWA.
+
+El cambio ordinario y el inicial mantienen el mínimo de 12 caracteres y el límite efectivo del algoritmo de hash. El usuario recibe mensajes breves por campo. La recuperación pública conserva la respuesta genérica y el perfil ofrece una solicitud contextual para el correo verificado.
+
+El ensayo real de aceptación usa SMTPS de Resend con remitente Sandbox, un único destinatario autorizado y colas dedicadas. El arranque persistente verifica el origen, esquema, transporte y trabajador. El entorno automatizado conserva `array`. La autorización para destinatarios generales depende de la configuración de un dominio habilitado.
+
 Laravel autentica con el guard `web` y el usuario de ME-D0. Fortify aporta el controlador de sesión y su preparación posterior al ingreso. Las rutas se registran de forma explícita. Sanctum inicializa CSRF y aplica el middleware de sesión de la SPA a `/api/mi-sesion`. Recuperación usa el broker y la notificación nativos de Laravel. La aplicación define el contrato público de respuesta, el enlace de la SPA y la revocación de sesiones.
 
 ## Contrato HTTP

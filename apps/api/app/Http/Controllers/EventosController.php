@@ -26,6 +26,9 @@ class EventosController extends Controller
         if (isset($filtros['institucion_id'])) {
             $consulta->where('institucion_id', $filtros['institucion_id']);
         }
+        if (isset($filtros['sede_id'])) {
+            $consulta->where('sede_id', $filtros['sede_id']);
+        }
         if (isset($filtros['buscar'])) {
             $termino = $filtros['buscar'];
             if (ctype_digit($termino) && strlen($termino) <= 19) {

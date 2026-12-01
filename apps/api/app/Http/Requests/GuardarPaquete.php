@@ -19,6 +19,9 @@ class GuardarPaquete extends FormRequest
     public function rules(): array
     {
         $revision = ['required', 'integer', 'min:1', 'max:'.Paquete::MAXIMO_ENTERO];
+        if ($this->routeIs('paquetes.retiro')) {
+            return ['revision' => $revision];
+        }
         if ($this->routeIs('paquetes.estado')) {
             return ['revision' => $revision, 'activo' => ['required', 'boolean:strict']];
         }

@@ -4,6 +4,8 @@ import { solicitar } from '@/features/acceso/cliente-sesion';
 import IndicadorDetallado from '@/shared/components/indicador-detallado';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
+import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { formatoCOP } from './cliente-gastos';
 
 const etiquetas = {
@@ -30,6 +32,7 @@ export function useConciliacion(actorId, filtros = {}) {
 
 export default function Conciliacion({ actorId }) {
   const [filtros, aplicar] = useState({});
+  const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(aplicar);
   const [soloCartera, elegirCartera] = useState(false);
   const consulta = useConciliacion(actorId, filtros);
   const datos = consulta.isSuccess && consulta.data.disponible ? consulta.data : null;
@@ -46,19 +49,18 @@ export default function Conciliacion({ actorId }) {
   } });
   return <section className="space-y-4" aria-labelledby="corte-financiero">
     <h2 id="corte-financiero" className="font-heading text-xl font-semibold">Conciliación operativa</h2>
-    <form className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" onSubmit={evento => {
-      evento.preventDefault(); aplicar(Object.fromEntries([...new FormData(evento.currentTarget)].filter(([, valor]) => valor)));
-    }}>
+    <form aria-label="Filtrar conciliación" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" {...formulario}>
       <label>Desde<Input name="desde" type="date" /></label>
       <label>Hasta y fecha de corte<Input name="hasta" type="date" /></label>
       {Object.entries({ institucion_id: 'institución', evento_id: 'evento', ceremonia_id: 'ceremonia' }).map(([nombre, texto]) =>
         <label key={nombre}>Identificador de {texto}<Input name={nombre} type="number" min="1" /></label>)}
-      <Button className="self-end" type="submit">Consultar corte</Button>
+      {modificado && <Button className="self-end" variant="outline" type="reset">Limpiar filtros</Button>}
+      {rangoInvalido && <p role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>
     {consulta.isError && <p role="alert">El corte financiero no está disponible. <Button onClick={() => consulta.refetch()}>Reintentar</Button></p>}
     {consulta.isSuccess && !datos && <p>El corte financiero todavía no está disponible.</p>}
     {consulta.isPending && <p role="status">Calculando indicadores…</p>}
-    {datos && <><p>Corte al {datos.corte} · Bogotá</p>
+    {datos && <><p>Fecha de corte · {fechaColombiana(datos.corte)}</p>
       <label className="block"><input type="checkbox" checked={soloCartera} onChange={evento => elegirCartera(evento.target.checked)} /> Mostrar solo cartera</label>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{campos.map(campo =>
         <IndicadorDetallado key={campo} titulo={etiquetas[campo][0]} descripcion={etiquetas[campo][1]}

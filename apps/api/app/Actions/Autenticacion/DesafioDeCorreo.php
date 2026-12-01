@@ -17,10 +17,13 @@ class DesafioDeCorreo
 
     public const string INSTITUCION = 'registro-institucion';
 
+    public const string CAMBIO_CORREO = 'cambio-correo';
+
     private const int VIGENCIA = self::VIGENCIA_MINUTOS * 60;
 
     public function solicitar(string $proposito, string $correo, #[\SensitiveParameter] string $sesion, string $cola): void
     {
+        $cola = app(TransporteDeCorreoSeguro::class)->colaPara($cola);
         $this->exigirColaDeIdentidad();
         $clave = $this->huella($proposito, 'correo', $correo);
         $contexto = $this->huella($proposito, 'sesion', $sesion);

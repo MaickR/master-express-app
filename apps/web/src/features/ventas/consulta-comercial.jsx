@@ -4,6 +4,9 @@ import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { Input } from '@/shared/ui/input';
 import { Button } from '@/shared/ui/button';
+import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
+import { CampoImporte } from '@/shared/components/campo-importe';
+import IndicadorConexion from '@/shared/components/indicador-conexion';
 import PagosGastos from '@/features/finanzas/pagos-gastos';
 import Conciliacion from '@/features/finanzas/conciliacion';
 import BorradoresComerciales from './borradores-comerciales';
@@ -20,6 +23,7 @@ export function Operacion({ actorId, ruta, campos, etiqueta, confirmacion, child
   const [mensaje, informar] = useState('');
   const cache = useQueryClient();
   const [operacion, identificar] = useState(null);
+  const [solicitud, revisar] = useState(null);
   const envio = useMutation({
     networkMode: 'always',
     retry: false,
@@ -32,6 +36,7 @@ export function Operacion({ actorId, ruta, campos, etiqueta, confirmacion, child
     onSuccess: () => {
       void cache.invalidateQueries({ queryKey: ['comercial', actorId] });
       void cache.invalidateQueries({ queryKey: ['conciliacion', actorId] });
+      void cache.invalidateQueries({ queryKey: ['informe-autoritativo', actorId] });
       identificar(null);
       informar('Operación registrada.');
       alCompletar?.();
@@ -44,20 +49,22 @@ export function Operacion({ actorId, ruta, campos, etiqueta, confirmacion, child
     evento.preventDefault();
     if (envio.isPending) return;
     const contenido = Object.fromEntries(new FormData(evento.currentTarget));
-    if (confirmacion && !window.confirm(confirmacion)) return;
+    if (confirmacion) { revisar({ contenido, formulario: evento.currentTarget }); return; }
+    registrar(contenido, evento.currentTarget);
+  }
+  function registrar(contenido, formulario) {
     const huella = JSON.stringify(contenido);
     const id = operacion?.huella === huella ? operacion.id : crypto.randomUUID();
     identificar({ huella, id });
     informar('');
-    const formulario = evento.currentTarget;
     envio.mutate({ ...contenido, operation_id: id }, { onSuccess: () => formulario.reset() });
   }
   return <form onSubmit={enviar} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-2">
     {children}
     {campos.map(([clave, titulo, propiedades]) => <label className="min-w-0" key={clave}>{titulo}
-      <Input name={clave} required maxLength={{ serie: 40, referencia_fisica: 64, medio: 50 }[clave] ?? 18}
-        inputMode={clave === 'importe_cop' ? 'numeric' : undefined}
-        pattern={clave === 'importe_cop' ? '[1-9][0-9]*' : undefined} {...propiedades} />
+      {clave === 'importe_cop'
+        ? <CampoImporte name={clave} required maxLength={18} pattern="[1-9][0-9]*" cambiar={(valor, campo) => { campo.value = valor; }} {...propiedades} />
+        : <Input name={clave} required maxLength={{ serie: 40, referencia_fisica: 64, medio: 50 }[clave] ?? 18} {...propiedades} />}
     </label>)}
     {borrador && <Button type="button" variant="outline" disabled={envio.isPending} onClick={async evento => {
       const formulario = evento.currentTarget.form;
@@ -73,6 +80,8 @@ export function Operacion({ actorId, ruta, campos, etiqueta, confirmacion, child
     }}>Guardar borrador</Button>}
     <Button type="submit" disabled={envio.isPending}>{envio.isPending ? 'Procesando…' : etiqueta}</Button>
     {mensaje && <p role={envio.isError ? 'alert' : 'status'}>{mensaje}</p>}
+    {solicitud && <ConfirmacionAccion abierta cambiar={abierta => { if (!abierta) revisar(null); }} titulo={etiqueta}
+      descripcion={confirmacion} confirmar={() => registrar(solicitud.contenido, solicitud.formulario)} />}
   </form>;
 }
 
@@ -166,10 +175,10 @@ export function Paginador({ pagina, ultima, cambiar }) {
 export default function ConsultaComercial({ identidad }) {
   const sesion = useSesion();
   const rol = window.location.pathname.endsWith('/finanzas') ? 'finanzas' : 'vendedor';
-  return <main className="panel-pagina space-y-4"><h1>Consulta comercial</h1>
+  return <main className="panel-pagina space-y-4"><div className="flex items-center justify-between gap-2"><h1>Consulta comercial</h1><IndicadorConexion /></div>
     <Ventas actorId={identidad.id} rol={rol} />
     {rol === 'vendedor' && <BorradoresComerciales actorId={identidad.id} />}
     {rol === 'finanzas' && <><PagosGastos actorId={identidad.id} /><Conciliacion actorId={identidad.id} /></>}
-    {rol === 'finanzas' && <Suspense fallback={<p>Abriendo informe…</p>}><InformeVentas /></Suspense>}
+    {rol === 'finanzas' && <Suspense fallback={<p>Abriendo informe…</p>}><InformeVentas actorId={identidad.id} /></Suspense>}
     <Button onClick={() => sesion.cerrar()}>Cerrar sesión</Button></main>;
 }

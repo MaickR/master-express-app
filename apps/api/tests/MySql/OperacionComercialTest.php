@@ -40,7 +40,8 @@ class OperacionComercialTest extends CasoMySql
         $this->actingAs($admin)->postJson($asignaciones, $asignacion)->assertOk();
         $this->postJson($asignaciones, $asignacion)->assertOk();
         $this->getJson($asignaciones.'?institucion_id='.$institucion->id.'&vendedor_id='.$vendedor->id)
-            ->assertOk()->assertJsonPath('inscripciones.data.0.vendedor_id', $vendedor->id);
+            ->assertOk()->assertJsonPath('inscripciones.data.0.vendedor_id', $vendedor->id)
+            ->assertJsonPath('opciones.eventos.0.id', $evento->id)->assertJsonStructure(['inscripciones' => ['data' => [['asignada_en']]]]);
         $this->assertDatabaseCount('auditoria_asignaciones_comerciales', 1);
         $this->actingAs($vendedor);
         $this->getJson('/api/comercial/inscripciones')->assertOk()->assertJsonPath('data.0.id', $registro->id);
@@ -65,6 +66,17 @@ class OperacionComercialTest extends CasoMySql
         $this->actingAs($admin)->getJson('/api/comercial/resumen')->assertOk()->assertJsonPath('recaudado_cop', '50000')
             ->assertJsonPath('vendido_cop', '150000')->assertJsonPath('saldo_cop', '100000')->assertJsonPath('pendientes', 1);
         $this->assertDatabaseCount('operaciones_comerciales', 3);
+        $this->postJson('/api/administracion/paquetes/'.$paquete.'/retiro', ['revision' => 2])
+            ->assertOk()->assertJsonPath('referenciado', true);
+        $this->assertDatabaseHas('ventas', ['id' => $venta, 'paquete_id' => $paquete, 'precio_cop' => 150000]);
+        $this->actingAs($vendedor)->getJson($ruta.'/'.$venta)->assertOk()
+            ->assertJsonPath('precio_cop', '150000')->assertJsonPath('recibos.data.0.referencia_fisica', '00001');
+        $this->getJson('/api/administracion/actividad')->assertForbidden();
+        $this->actingAs($admin)->getJson('/api/administracion/actividad?modulo=ventas&referencia=00001')
+            ->assertOk()->assertJsonPath('total', 2)->assertJsonPath('data.0.referencia', '00001')
+            ->assertJsonMissingPath('data.0.actor_id')->assertJsonMissingPath('data.0.huella');
+        $this->postJson('/api/administracion/paquetes/'.$paquete.'/estado', ['revision' => 3, 'activo' => true])
+            ->assertOk()->assertJsonPath('data.activo', true);
         $paqueteB = DB::table('paquetes')->insertGetId(['nombre' => 'Paquete ficticio B', 'referencia' => '0008', 'precio' => 200000, 'componentes' => '[]']);
         $altaB = ['operation_id' => (string) Str::uuid(), 'registro_id' => $registro->id, 'paquete_id' => $paqueteB, 'revision_paquete' => 1];
         $this->actingAs($vendedor)->postJson($ruta, $altaB)->assertCreated();

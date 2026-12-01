@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
+
+class ActividadAdministrativaController extends Controller
+{
+    public function __invoke(Request $request): JsonResponse
+    {
+        Gate::authorize('gestionarCuentas', User::class);
+        abort_if($request->user()->cambio_clave_pendiente, 403);
+        $filtros = $request->validate([
+            'actor' => ['nullable', 'string', 'max:120'],
+            'rol' => ['nullable', 'string', 'max:32'],
+            'modulo' => ['nullable', 'in:cuentas,eventos,vinculos,asignaciones,ventas,gastos,instituciones,comunicaciones'],
+            'accion' => ['nullable', 'string', 'max:32'],
+            'referencia' => ['nullable', 'string', 'max:120'],
+            'cuenta' => ['nullable', 'integer', 'min:1'],
+            'desde' => ['nullable', 'date_format:Y-m-d'],
+            'hasta' => ['nullable', 'date_format:Y-m-d', ...($request->filled('desde') ? ['after_or_equal:desde'] : [])],
+            'page' => ['nullable', 'integer', 'between:1,100000'],
+        ]);
+
+        $consulta = DB::query()->fromSub($this->fuentes($filtros['modulo'] ?? null), 'actividad')
+            ->leftJoin('users as actores', 'actores.id', '=', 'actividad.actor_id');
+        if (isset($filtros['actor'])) {
+            $consulta->whereRaw("actores.name LIKE ? ESCAPE '!'", [$this->patron($filtros['actor'])]);
+        }
+        if (isset($filtros['rol'])) {
+            $consulta->whereExists(fn (Builder $roles) => $roles->selectRaw('1')->from('rol_user')
+                ->join('roles', 'roles.id', '=', 'rol_user.rol_id')->whereColumn('rol_user.user_id', 'actividad.actor_id')
+                ->where('roles.codigo', $filtros['rol']));
+        }
+        if (isset($filtros['cuenta'])) {
+            $consulta->where(fn (Builder $filtro) => $filtro->where('actividad.actor_id', $filtros['cuenta'])
+                ->orWhere(fn (Builder $destino) => $destino->where('actividad.modulo', 'cuentas')
+                    ->where('actividad.referencia', (string) $filtros['cuenta'])));
+        }
+        if (isset($filtros['accion'])) {
+            $consulta->where('actividad.accion', $filtros['accion']);
+        }
+        if (isset($filtros['referencia'])) {
+            $consulta->whereRaw("(actividad.referencia LIKE ? ESCAPE '!' OR actividad.entidad LIKE ? ESCAPE '!')",
+                array_fill(0, 2, $this->patron($filtros['referencia'])));
+        }
+        foreach (['desde' => '>=', 'hasta' => '<'] as $campo => $operador) {
+            if (isset($filtros[$campo])) {
+                $fecha = Carbon::parse($filtros[$campo], 'America/Bogota')->startOfDay();
+                $consulta->where('actividad.fecha', $operador, ($campo === 'hasta' ? $fecha->addDay() : $fecha)->utc());
+            }
+        }
+        $pagina = $consulta->orderByDesc('actividad.fecha')->orderBy('actividad.fuente')->orderByDesc('actividad.id')
+            ->paginate(25, ['actividad.*', 'actores.name as actor']);
+        $cuentas = User::query()->whereIn('id', $pagina->getCollection()->pluck('actor_id')->filter()->unique())
+            ->with('roles:id,codigo')->get(['id'])->keyBy('id');
+        $pagina->through(function ($registro) use ($cuentas) {
+            $registro->roles_actuales = $cuentas->get($registro->actor_id)?->roles->pluck('codigo') ?? [];
+            unset($registro->actor_id);
+
+            return $registro;
+        });
+
+        return response()->json($pagina, headers: ['Cache-Control' => 'no-store, private']);
+    }
+
+    private function fuentes(?string $modulo): Builder
+    {
+        // Cada fila sale de un hecho persistido con autor y fecha, cuando estos constan.
+        $origenes = [
+            'cuentas' => [
+                DB::table('eventos_de_cuenta as x')->join('users as cuenta', 'cuenta.id', '=', 'x.cuenta_id')
+                    ->selectRaw("'cuentas' fuente, x.id id, x.actor_id, x.accion, CAST(x.cuenta_id AS CHAR) referencia, cuenta.name entidad, x.created_at fecha, NULL resultado"),
+            ],
+            'eventos' => [
+                DB::table('eventos as x')->join('instituciones as i', 'i.id', '=', 'x.institucion_id')
+                    ->selectRaw("'evento' fuente, x.id id, x.actor_id, 'crear-evento' accion, CAST(x.id AS CHAR) referencia, i.nombre entidad, x.created_at fecha, NULL resultado"),
+                DB::table('eventos as x')->join('instituciones as i', 'i.id', '=', 'x.institucion_id')->whereNotNull('x.cancelado_en')
+                    ->selectRaw("'cancelacion' fuente, x.id id, x.cancelado_por actor_id, 'cancelar-evento' accion, CAST(x.id AS CHAR) referencia, i.nombre entidad, x.cancelado_en fecha, NULL resultado"),
+            ],
+            'vinculos' => [
+                DB::table('auditoria_vinculos_graduandos as x')->join('graduandos as g', 'g.id', '=', 'x.graduando_id')
+                    ->selectRaw("'vinculos' fuente, x.id id, x.actor_id, x.accion, CAST(x.vinculo_id AS CHAR) referencia, g.nombre_completo entidad, x.created_at fecha, NULL resultado"),
+            ],
+            'instituciones' => [
+                DB::table('solicitudes_institucionales as x')->whereNotNull('x.decidida_en')
+                    ->selectRaw("'instituciones' fuente, x.id id, x.decidida_por actor_id, x.estado accion, CAST(x.id AS CHAR) referencia, x.razon_social entidad, x.decidida_en fecha, x.estado resultado"),
+            ],
+        ];
+        if (Schema::hasTable('auditoria_gastos')) {
+            $origenes['gastos'][] = DB::table('auditoria_gastos as x')->join('gastos as g', 'g.id', '=', 'x.gasto_id')
+                ->selectRaw("'gastos' fuente, x.id id, x.actor_id, x.accion, x.gasto_id referencia, g.concepto entidad, x.created_at fecha, NULL resultado");
+        }
+        if (Schema::hasTable('pagos_gastos')) {
+            $origenes['gastos'][] = DB::table('pagos_gastos as x')->join('gastos as g', 'g.id', '=', 'x.gasto_id')
+                ->selectRaw("'pagos' fuente, x.gasto_id id, x.confirmado_por actor_id, 'pagar' accion, x.gasto_id referencia, g.concepto entidad, x.confirmado_en fecha, 'confirmado' resultado");
+        }
+        if (Schema::hasTable('auditoria_asignaciones_comerciales')) {
+            $origenes['asignaciones'][] = DB::table('auditoria_asignaciones_comerciales as x')->join('users as v', 'v.id', '=', 'x.vendedor_id')
+                ->selectRaw("'asignaciones' fuente, x.id id, x.actor_id, x.accion, CAST(x.registro_id AS CHAR) referencia, v.name entidad, x.created_at fecha, NULL resultado");
+        }
+        if (Schema::hasTable('operaciones_comerciales')) {
+            $origenes['ventas'][] = DB::table('operaciones_comerciales as x')->join('ventas as v', 'v.id', '=', 'x.venta_id')
+                ->leftJoin('abonos as a', 'a.id', '=', 'x.abono_id')
+                ->selectRaw("'ventas' fuente, x.id id, x.actor_id, x.accion, COALESCE(a.referencia_fisica, v.referencia) referencia, v.nombre_paquete entidad, x.created_at fecha, NULL resultado");
+        }
+        if (Schema::hasTable('historial_comunicaciones')) {
+            $origenes['comunicaciones'][] = DB::table('historial_comunicaciones as x')
+                ->selectRaw("'comunicaciones' fuente, x.id id, NULL actor_id, x.tipo accion, NULL referencia, NULL entidad, x.created_at fecha, x.estado resultado");
+        }
+
+        $union = null;
+        foreach ($origenes as $clave => $fuentes) {
+            if ($modulo !== null && $modulo !== $clave) {
+                continue;
+            }
+            foreach ($fuentes as $fuente) {
+                $fuente->selectRaw('? modulo', [$clave]);
+                $union = $union ? $union->unionAll($fuente) : $fuente;
+            }
+        }
+
+        return $union ?? DB::query()->selectRaw('NULL fuente, NULL id, NULL actor_id, NULL accion, NULL referencia, NULL entidad, NULL fecha, NULL resultado, NULL modulo')->whereRaw('1 = 0');
+    }
+
+    private function patron(string $texto): string
+    {
+        return '%'.strtr(trim($texto), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+    }
+}

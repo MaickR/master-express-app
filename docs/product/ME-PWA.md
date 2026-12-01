@@ -8,6 +8,8 @@ El manifest y el Service Worker instalan una interfaz pública de desconexión y
 
 El Administrador puede guardar una copia de hasta 25 eventos y 25 paquetes activos, y seis indicadores agregados, con fecha de sincronización y vigencia de 24 horas. La consulta se muestra únicamente en la sesión que la sincronizó. Al iniciar el navegador sin red se abre la pantalla pública. La consulta privada requiere restablecer la sesión en línea.
 
+`PanelOperativo` muestra conectividad mediante el estado de red y una consulta a Laravel. El Administrador prepara automáticamente su copia al iniciar una sesión elegible y la renueva al cumplir seis horas de antigüedad si Laravel está disponible. El popover muestra la última actualización, la vigencia y el control de sincronización manual. Si una actualización automática falla, espera 15 minutos antes de reintentar. Los demás roles conservan el alcance de copia y escrituras autorizado en este contrato.
+
 IndexedDB usa un identificador de instalación y particiones por cuenta y rol. La copia administrativa se limpia al cerrar sesión. La cola de Vendedor guarda identificadores, revisión de paquete e información mínima del recibo, sin nombres, contraseñas, tokens ni OTP. Los borradores sobreviven al reinicio y esperan autenticación antes de enviarse. Su eliminación es explícita y exige resolver los abonos que dependan de una venta pendiente.
 
 La persistencia local no cifra el almacenamiento. Quien controla el perfil del navegador puede inspeccionar su IndexedDB, por lo que se restringen los campos y se recomienda una sesión de sistema separada por operador en equipos de uso compartido.

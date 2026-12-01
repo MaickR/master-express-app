@@ -1,6 +1,5 @@
 import type { ComponentType, HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes, ButtonHTMLAttributes } from 'react';
 import { useState, useEffect, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Home, UserRound } from 'lucide-react';
 import PanelOperativo from '@/shared/components/PanelOperativo';
@@ -10,7 +9,11 @@ import { Input as InputBase } from '@/shared/ui/input';
 import { Label as LabelBase } from '@/shared/ui/label';
 import { useSesion } from '@/features/acceso/contexto-sesion';
 import { ErrorSesion, type Identidad } from '@/features/acceso/cliente-sesion';
-import { consultarPerfil, cambiarPersonal, leerFormulario, errorPersonal } from './cliente-personal';
+import CampoContrasena from '@/features/acceso/campo-contrasena';
+import { validarContrasenaNueva } from '@/features/acceso/validar-contrasena';
+import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
+import { CambiarCorreo, RecuperarDesdePerfil } from './correo-mi-perfil';
+import { consultarPerfil, cambiarPersonal, errorPersonal, rolesPersonal } from './cliente-personal';
 const Card = CardBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
 const CardHeader = CardHeaderBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
 const CardTitle = CardTitleBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
@@ -18,10 +21,16 @@ const CardContent = CardContentBase as ComponentType<HTMLAttributes<HTMLDivEleme
 const Input = InputBase as ComponentType<InputHTMLAttributes<HTMLInputElement>>;
 const Label = LabelBase as ComponentType<LabelHTMLAttributes<HTMLLabelElement>>;
 const Button = ButtonBase as ComponentType<ButtonHTMLAttributes<HTMLButtonElement>>;
+const inicial = { current_password: '', password: '', password_confirmation: '' };
+const camposClave = [
+  ['current_password', 'Contraseña actual', 'current-password'],
+  ['password', 'Nueva contraseña', 'new-password'],
+  ['password_confirmation', 'Confirma la nueva contraseña', 'new-password'],
+] as const;
 
 export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   useEffect(() => { document.getElementById('titulo-mi-perfil')?.focus(); }, []);
-  const { comprobar } = useSesion();
+  const { comprobar, finalizarCambioDeCredencial } = useSesion();
   const cliente = useQueryClient();
   const [aviso, setAviso] = useState('');
   const [nombre, setNombre] = useState<string | null>(null);
@@ -35,23 +44,43 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
       comprobar();
     },
   });
-  const clave = useMutation({
-    mutationFn: (datosClave: Record<string, string>) => cambiarPersonal('/api/mi-perfil/contrasena', datosClave,
-      ['clave.current_password', 'clave.password', 'clave.password_confirmation']),
-    onSuccess: () => { comprobar(); },
-  });
+  const [clave, escribirClave] = useState(inicial);
+  const [intentado, marcarIntento] = useState(false);
+  const [confirmar, abrirConfirmacion] = useState(false);
+  const [ocupado, ocupar] = useState(false);
+  const [errorClave, avisarClave] = useState<unknown>(null);
+  const erroresServidor = errorClave instanceof ErrorSesion ? errorClave.campos : [];
+  const erroresClave = {
+    current_password: erroresServidor.includes('clave.current_password') ? 'Verifica tu contraseña actual.'
+      : !clave.current_password && intentado ? 'Ingresa tu contraseña actual.' : undefined,
+    password: clave.password || intentado
+      ? validarContrasenaNueva(clave.password) || (clave.password === clave.current_password ? 'Elige una contraseña distinta de la actual.' : undefined)
+        || (erroresServidor.includes('clave.password') ? 'Revisa la nueva contraseña.' : undefined) : undefined,
+    password_confirmation: (clave.password_confirmation || intentado) && clave.password_confirmation !== clave.password
+      ? 'La confirmación debe coincidir.' : undefined,
+  };
   const grupos = [{ id: 'cuenta', destinos: [
     { id: 'panel', label: 'Volver al panel', icon: Home, url: identidad.roles.includes('administrador') ? '/AdminDashboard' : '/ColaboradorDashboard' },
     { id: 'perfil', label: 'Mi perfil', icon: UserRound, url: '/MiPerfil' },
   ] }];
   function cambiarClave(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (!window.confirm('¿Cambiar tu contraseña y cerrar todas tus sesiones? Después debes volver a ingresar.')) return;
-    const formulario = evento.currentTarget;
-    const entrada = leerFormulario(formulario);
-    clave.mutate(entrada, { onSuccess: () => formulario.reset() });
+    marcarIntento(true);
+    if (!ocupado && clave.current_password && clave.password_confirmation && !Object.values(erroresClave).some(Boolean)) abrirConfirmacion(true);
   }
-  const erroresClave = clave.error instanceof ErrorSesion ? clave.error.campos : [];
+  async function aplicarClave() {
+    ocupar(true);
+    avisarClave(null);
+    try {
+      await cambiarPersonal('/api/mi-perfil/contrasena', clave, camposClave.map(([campo]) => `clave.${campo}`));
+      escribirClave(inicial);
+      await finalizarCambioDeCredencial('Contraseña actualizada. Ingresa con tu nueva contraseña.');
+    } catch (error) {
+      avisarClave(error);
+    } finally {
+      ocupar(false);
+    }
+  }
   return (
     <PanelOperativo grupos={grupos} activo="perfil" rol={identidad.roles.includes('administrador') ? 'Administrador' : 'Colaborador'} nombre={identidad.nombre}>
       <div className="panel-pagina space-y-6 [&_input]:min-h-11 [&_button]:min-h-11">
@@ -61,7 +90,7 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
         {datos.data && <div className="grid min-w-0 gap-6 xl:grid-cols-2">
           <Card><CardHeader><CardTitle>Información personal</CardTitle></CardHeader><CardContent className="space-y-5">
             <form className="space-y-4" onSubmit={evento => { evento.preventDefault(); setAviso(''); guardar.mutate(); }}>
-              <div className="space-y-2"><Label htmlFor="nombre-perfil">Nombre</Label>
+              <div className="space-y-2"><Label htmlFor="nombre-perfil">Nombre completo</Label>
                 <Input id="nombre-perfil" name="nombre" autoComplete="name" required maxLength={255}
                   value={nombre ?? datos.data.nombre} onChange={evento => setNombre(evento.target.value)}
                   aria-invalid={guardar.isError} aria-describedby={guardar.isError ? 'error-nombre' : undefined} />
@@ -72,31 +101,29 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
             </form>
             <dl className="space-y-3 text-sm [overflow-wrap:anywhere]">
               <div><dt className="text-muted-foreground">Correo electrónico</dt><dd>{datos.data.correo}</dd></div>
-              <div><dt className="text-muted-foreground">Estado del correo</dt><dd>{datos.data.correo_verificado ? 'Verificado' : 'Sin verificar'}</dd></div>
-              <div><dt className="text-muted-foreground">Roles asignados</dt><dd>{datos.data.roles.join(', ')}</dd></div>
-              <div><dt className="text-muted-foreground">Estado de la cuenta</dt><dd>{datos.data.activa ? 'Activa' : 'Suspendida'}{datos.data.principal && ' · Cuenta principal protegida'}</dd></div>
+              {!datos.data.correo_verificado && <div><dt className="text-muted-foreground">Verificación del correo</dt><dd>Pendiente</dd></div>}
+              <div><dt className="text-muted-foreground">Roles asignados</dt>
+                <dd>{datos.data.roles.map(rol => rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol).join(', ')}</dd></div>
             </dl>
-            <p className="text-sm text-muted-foreground">Los roles se administran en Cuentas internas. El cambio de correo requiere verificar el nuevo buzón y todavía no está habilitado.</p>
+            <CambiarCorreo correo={datos.data.correo} />
           </CardContent></Card>
           <Card><CardHeader><CardTitle>Seguridad de acceso</CardTitle></CardHeader><CardContent className="space-y-5">
-            <p className="text-sm text-muted-foreground">Cambia tu contraseña cuando lo necesites. Usa al menos 12 caracteres y hasta 72 bytes. El cambio cerrará todas tus sesiones.</p>
-            <form onSubmit={cambiarClave} className="space-y-4">
-              {[
-                ['current_password', 'Contraseña actual', 'current-password'],
-                ['password', 'Nueva contraseña', 'new-password'],
-                ['password_confirmation', 'Confirma la nueva contraseña', 'new-password'],
-              ].map(([campo, etiqueta, auto]) => <div key={campo} className="space-y-2">
+            <p className="text-sm text-muted-foreground">Usa al menos 12 caracteres. Puedes usar una frase fácil de recordar.</p>
+            <form onSubmit={cambiarClave} className="space-y-4" noValidate>
+              {camposClave.map(([campo, etiqueta, auto]) => <div key={campo} className="space-y-2">
                 <Label htmlFor={`perfil-${campo}`}>{etiqueta}</Label>
-                <Input id={`perfil-${campo}`} name={campo} type="password" autoComplete={auto} required
-                  minLength={campo === 'current_password' ? undefined : 12} maxLength={72}
-                  aria-invalid={erroresClave.includes(`clave.${campo}`)}
-                  aria-describedby={erroresClave.includes(`clave.${campo}`) ? `error-${campo}` : undefined} />
-                {erroresClave.includes(`clave.${campo}`) && <p id={`error-${campo}`} className="text-sm text-destructive">{campo === 'current_password' ? 'Verifica tu contraseña actual.' : 'Revisa la longitud y confirma que ambas contraseñas coincidan.'}</p>}
+                <CampoContrasena id={`perfil-${campo}`} name={campo} autoComplete={auto} etiqueta={etiqueta.toLowerCase()} required
+                  value={clave[campo]} onChange={evento => { escribirClave({ ...clave, [campo]: evento.target.value }); avisarClave(null); }}
+                  aria-invalid={Boolean(erroresClave[campo])}
+                  aria-describedby={erroresClave[campo] ? `error-${campo}` : undefined} />
+                {erroresClave[campo] && <p id={`error-${campo}`} className="text-sm text-destructive">{erroresClave[campo]}</p>}
               </div>)}
-              {clave.isError && <p role="alert" className="text-sm text-destructive">{errorPersonal(clave.error)}</p>}
-              <Button disabled={clave.isPending}>{clave.isPending ? 'Cambiando…' : 'Cambiar contraseña'}</Button>
+              {errorClave != null && !erroresServidor.length && <p role="alert" className="text-sm text-destructive">No se pudo cambiar la contraseña. Vuelve a intentarlo.</p>}
+              <Button disabled={ocupado}>{ocupado ? 'Cambiando…' : 'Cambiar contraseña'}</Button>
             </form>
-            <Link className="inline-block text-sm underline underline-offset-4" to="/recuperar-contrasena">Recuperar mi contraseña</Link>
+            <ConfirmacionAccion abierta={confirmar} cambiar={abrirConfirmacion} titulo="¿Cambiar tu contraseña?"
+              descripcion="Por seguridad, tendrás que volver a iniciar sesión." accion="Cambiar contraseña" confirmar={() => void aplicarClave()} />
+            <RecuperarDesdePerfil correo={datos.data.correo} verificado={datos.data.correo_verificado} />
           </CardContent></Card>
         </div>}
       </div>

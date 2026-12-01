@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
+import { CampoImporte } from "@/shared/components/campo-importe";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
 import { ErrorSesion } from "@/features/acceso/cliente-sesion";
@@ -95,12 +96,12 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
             {errorCampo("referencia")}
           </div>
           <div className="space-y-1">
-            <Label htmlFor="paquete-precio">Precio (COP)</Label>
-            <Input {...atributos("precio")} required type="text" inputMode="numeric"
+            <Label htmlFor="paquete-precio">Precio</Label>
+            <CampoImporte {...atributos("precio")} required
               aria-describedby={errores.precio ? "paquete-error-precio" : "paquete-ayuda-precio"}
-              className="min-h-11" value={precio} onChange={evento => {
+              className="min-h-11" value={precio} cambiar={valor => {
                 atributos("precio").onChange();
-                setPrecio(evento.target.value);
+                setPrecio(valor);
               }} />
             <p id="paquete-ayuda-precio" className="text-xs text-muted-foreground">
               {precioValido(precio) ? formatoCop.format(Number(precio)) : "Digita el valor en pesos enteros, sin separadores."}

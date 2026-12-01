@@ -29,6 +29,9 @@ La base actual usa React/JSX, Vite y Base44. React con TypeScript estricto y Lar
 - Valide entradas numéricas según el dominio tanto en React como en Laravel. Compruebe unidad, rango, precisión y condiciones transversales antes de persistir.
 - En listados extensos, reutilice búsqueda, filtros y paginación. Aplique los filtros y los límites en el servidor.
 - Defina métricas con una fuente autoritativa, reglas compartidas y unidades coherentes entre pantallas.
+- Aplique filtros ordinarios al cambiar el control y espere 300 ms en las búsquedas de texto. Reinicie la página, conserve los demás filtros y cancele consultas desplazadas con TanStack Query. Ofrezca «Limpiar filtros» y consulte únicamente rangos válidos.
+- Presente fechas con `fechaColombiana`. Aplique `America/Bogota` a instantes y conserve el día de las fechas civiles. Los contratos API y archivos de intercambio conservan sus formatos documentados.
+- Reutilice `CampoImporte` para pesos enteros y valide precisión, límite y formato en Laravel. Mantenga ceros iniciales en documentos, teléfonos, referencias y recibos.
 
 ## React, TypeScript y formularios
 

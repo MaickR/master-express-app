@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { buttonVariants } from "@/shared/ui/button";
+import { Button, buttonVariants } from "@/shared/ui/button";
+import { useFiltrosAutomaticos } from "@/shared/hooks/usar-filtros-automaticos";
+import { fechaColombiana } from "@/shared/utils/fecha-colombiana";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/shared/ui/dialog";
@@ -17,11 +19,7 @@ const filtros = [
 const tipos = { colegio: "Colegio", universidad: "Universidad" };
 
 function fecha(valor) {
-  if (!valor) return "Sin fecha";
-  const momento = new Date(valor);
-  return Number.isNaN(momento.getTime()) ? valor : new Intl.DateTimeFormat("es-CO", {
-    dateStyle: "medium", timeStyle: "short",
-  }).format(momento);
+  return fechaColombiana(valor) || "Sin fecha";
 }
 
 function textoAviso(estado) {
@@ -46,6 +44,10 @@ export default function SolicitudesInstitucionales() {
   const [estado, establecerEstado] = useState("pendiente");
   const [pagina, establecerPagina] = useState(1);
   const [busqueda, establecerBusqueda] = useState("");
+  const { formulario, modificado } = useFiltrosAutomaticos(({ buscar }) => {
+    establecerBusqueda(buscar ?? "");
+    establecerPagina(1);
+  });
   const [seleccion, establecerSeleccion] = useState(null);
   const [confirmar, establecerConfirmar] = useState(false);
   const [rechazo, establecerRechazo] = useState(false);
@@ -54,9 +56,10 @@ export default function SolicitudesInstitucionales() {
   const [aviso, establecerAviso] = useState("");
   const cliente = useQueryClient();
   const lista = useQuery({
-    queryKey: ["solicitudes-institucionales", estado, pagina],
-    queryFn: ({ signal }) => listarSolicitudesInstitucionales(estado, pagina, signal),
+    queryKey: ["solicitudes-institucionales", estado, pagina, busqueda],
+    queryFn: ({ signal }) => listarSolicitudesInstitucionales(estado, pagina, signal, busqueda),
     retry: false,
+    refetchInterval: 20000,
   });
   const detalle = useQuery({
     queryKey: ["solicitud-institucional", seleccion],
@@ -72,6 +75,7 @@ export default function SolicitudesInstitucionales() {
       establecerConfirmar(false);
       establecerRechazo(false);
       establecerMotivo("");
+      if (pagina > 1 && lista.data?.data.length === 1) establecerPagina(pagina - 1);
       await cliente.invalidateQueries({ queryKey: ["solicitudes-institucionales"] });
       await cliente.invalidateQueries({ queryKey: ["solicitud-institucional", resultado.data.id] });
     },
@@ -86,10 +90,7 @@ export default function SolicitudesInstitucionales() {
     },
   });
   const ocupado = decision.isPending || reintento.isPending;
-  const texto = busqueda.trim().toLocaleLowerCase("es-CO");
-  const visibles = (lista.data?.data ?? []).filter(solicitud => !texto || [
-    solicitud.razon_social, solicitud.nit, solicitud.email, solicitud.representante,
-  ].some(campo => campo.toLocaleLowerCase("es-CO").includes(texto)));
+  const visibles = lista.data?.data ?? [];
   const ficha = detalle.data?.data;
   const avisoVisible = ficha?.notificacion
     ? textoAviso(ficha.notificacion.estado)
@@ -117,15 +118,19 @@ export default function SolicitudesInstitucionales() {
           </button>
         ))}
       </div>
-      <label className="grid max-w-md gap-1 text-sm font-medium" htmlFor="buscar-solicitud">
-        Buscar en esta página
-        <input id="buscar-solicitud" value={busqueda} onChange={evento => establecerBusqueda(evento.target.value)}
+      <form aria-label="Filtrar solicitudes" className="flex flex-wrap items-end gap-2" {...formulario}>
+        <label className="grid w-full max-w-md gap-1 text-sm font-medium" htmlFor="buscar-solicitud">
+        Buscar solicitudes
+        <input id="buscar-solicitud" name="buscar" type="search" maxLength={160}
           placeholder="Institución, NIT, representante o correo"
           className="h-11 rounded-md border bg-background px-3 text-base" />
-      </label>
+        </label>
+        {modificado && <Button variant="outline" type="reset" className="min-h-11">Limpiar filtros</Button>}
+      </form>
       {lista.isError && <p role="alert">{mensajeError(lista.error)}</p>}
       <p role="status">{ocupado ? "Guardando la decisión…" : avisoVisible || (lista.isPending ? "Cargando solicitudes…" : "")}</p>
-      {lista.data && visibles.length === 0 && <p>No hay solicitudes para este filtro.</p>}
+      {!lista.isFetching && lista.data && visibles.length === 0 && <p>No hay solicitudes para este filtro.</p>}
+      {lista.data && <p className="text-sm text-muted-foreground">{lista.data.total} {lista.data.total === 1 ? "solicitud" : "solicitudes"}</p>}
       <ul className="space-y-3">
         {visibles.map(solicitud => (
           <li key={solicitud.id}>

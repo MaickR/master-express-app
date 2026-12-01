@@ -1,5 +1,7 @@
 # ME-OPS2C · Gestión de graduandos e inscripciones
 
+El listado administrativo de vinculación devuelve el documento autorizado, el conteo de inscripciones y hasta las cinco más recientes por graduando. Seleccionar una cuenta sigue siendo una acción explícita. El vínculo de acceso se mantiene independiente de la inscripción y las correcciones preservan sus auditorías.
+
 ## Preflight y decisiones aprobadas
 
 28 de noviembre de 2026. Base `origin/develop` actualizada: `f065883`. Worktree independiente `C:/Users/Mike/Documents/Development/master-express-ops2c`, rama `feat/gestion-graduandos`. La aceptación continúa en `C:/Users/Mike/Documents/Development/master-express-app`, rama `feat/catalogo-paquetes`, con sus cambios locales de ME-OPS2B. No se cambió esa rama ni se publicaron sus archivos. No se usaron stash, reset, clean, PR, merge ni deploy.

@@ -45,7 +45,11 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
             Mail::send(
                 ['html' => 'correo.verificacion', 'text' => 'correo.verificacion-texto'],
                 ['codigo' => $this->codigo, 'vigencia' => DesafioDeCorreo::VIGENCIA_MINUTOS],
-                fn (Message $mensaje) => $mensaje->to($this->correo)->subject('Tu código de verificación | MasterExpress'),
+                fn (Message $mensaje) => $mensaje->to($this->correo)->subject(match ($this->proposito) {
+                    DesafioDeCorreo::INSTITUCION => 'Tu código institucional | MasterExpress',
+                    DesafioDeCorreo::CAMBIO_CORREO => 'Confirma tu nuevo correo | MasterExpress',
+                    default => 'Tu código de verificación | MasterExpress',
+                }),
             );
             HistorialCorreo::registrar('otp_'.$this->proposito, config('mail.default') === 'array' ? 'procesado_local' : 'aceptado', $this->emision);
         } catch (Throwable) {

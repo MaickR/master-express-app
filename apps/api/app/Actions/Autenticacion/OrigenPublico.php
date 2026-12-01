@@ -7,17 +7,19 @@ class OrigenPublico
     public function paraCorreo(string $correo): string
     {
         $real = ! str_ends_with(strtolower($correo), '@example.invalid');
+        $transporte = app(TransporteDeCorreoSeguro::class);
         $origen = rtrim((string) config(
-            $real && app()->environment('local') ? 'mail.transaccional.origen_recuperacion_local' : 'auth.url_spa',
+            $real && (app()->environment('local') || $transporte->aceptacionSandbox())
+                ? 'mail.transaccional.origen_recuperacion_local' : 'auth.url_spa',
         ), '/');
 
-        $transporte = app(TransporteDeCorreoSeguro::class);
         if ($transporte->demostracionInterna($correo) && $transporte->habilitar($correo)
             && preg_match('~\Ahttp://127\.0\.0\.1:[0-9]{1,5}\z~', $origen)) {
             return $origen;
         }
 
-        if ($real && $origen === 'http://127.0.0.1:5173' && $transporte->sandboxLocalActivo()
+        $origenSandbox = $transporte->aceptacionSandbox() ? 'http://127.0.0.1:5188' : 'http://127.0.0.1:5173';
+        if ($real && $origen === $origenSandbox && $transporte->sandboxLocalActivo()
             && $transporte->permiteDestinatario($correo)) {
             return $origen;
         }

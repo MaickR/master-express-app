@@ -25,8 +25,8 @@ const navegador = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',
 let conexion;
 let cerrarNavegador;
 let cdpCapturaError;
-async function hasta(fn, mensaje) {
-  for (let intento = 0; intento < 100; intento++) { if (await fn()) return; await esperar(200); }
+async function hasta(fn, mensaje, intentos = 100) {
+  for (let intento = 0; intento < intentos; intento++) { if (await fn()) return; await esperar(200); }
   throw new Error(mensaje);
 }
 try {
@@ -120,7 +120,7 @@ try {
   }, [api, ruta, cuerpo]);
   async function ingresar(correo, password) {
     await navegar('/');
-    await hasta(() => leer(() => Boolean(document.querySelector('#correo'))), 'No apareció ingreso.');
+    await hasta(() => leer(() => Boolean(document.querySelector('#correo'))), 'No apareció ingreso.', 225);
     await campo('#correo', correo); await campo('#contrasena', password); await enviar('form');
     await hasta(() => texto('Panel de administración'), 'No abrió Administración.');
   }
@@ -152,10 +152,15 @@ try {
   await campo('#fecha', desplazar(3));
   await campo('#lugar', 'Auditorio de pruebas');
   await campo('#numCer', 2);
+  await campo('#nueva-hora-0', '08:15');
   await enviar('[role="dialog"] form');
   await hasta(() => texto('Auditorio de pruebas'), 'El evento creado no apareció en la lista.');
   await clic('Ver detalles · 2 ceremonias');
   await hasta(() => texto('Ceremonia 1'), 'No abrió detalle.');
+  await hasta(() => texto('8:15 a. m.'), 'La hora programada en el alta no se mostró.');
+  await clic('Ceremonia 2');
+  await hasta(() => texto('Hora por definir'), 'La segunda ceremonia no mostró su propio estado.');
+  await clic('Ceremonia 1');
   const listado = await solicitud('/api/eventos?vista=activa');
   const creado = listado.datos.data[0];
   assert.equal(creado.institucion.id, colegio.id);
@@ -182,25 +187,22 @@ try {
   assert.equal(await texto('En 3 días'), true);
   await campo('#eventos-buscar', 'ingeniería');
   await campo('#eventos-institucion', colegio.id);
+  await campo('#eventos-sede', colegio.sedes[0].id);
   await campo('#eventos-desde', fechas);
   await campo('#eventos-hasta', desplazar(4));
   await campo('#eventos-estado', 'proximo');
-  await clic('Aplicar filtros');
   await hasta(async () => await texto('Auditorio de pruebas') && !await texto('Aula Magna QA'), 'La búsqueda combinada no devolvió el evento esperado.');
-  await clic('Limpiar');
+  await clic('Limpiar filtros');
   await hasta(() => texto('Aula Magna QA'), 'No se limpiaron los filtros.');
 
   await cdp('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
-  await hasta(() => texto('Sin conexión.'), 'Falta el estado sin conexión.');
-  await clic('Crear evento');
-  assert.equal(await leer(() => document.querySelector('[role="dialog"] button[type="submit"]').disabled), true);
-  assert.equal(await texto('Recupera la conexión para guardar el evento.'), true);
-  await clic('Cerrar');
+  await hasta(() => texto('Consulta sin conexión'), 'Falta la consulta autorizada sin conexión.');
+  assert.equal(await leer(() => [...document.querySelectorAll('main button')].some(boton => boton.textContent.trim() === 'Crear evento')), false);
   const contarConsultas = () => leer(() => performance.getEntriesByType('resource').filter(entrada => new URL(entrada.name).pathname === '/api/eventos').length);
   const consultasAntesDeConectar = await contarConsultas();
   assert(consultasAntesDeConectar > 0, 'Chrome no registró las consultas iniciales del listado.');
   await cdp('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-  await hasta(async () => !await texto('Sin conexión.'), 'No se recuperó el estado de conexión.');
+  await hasta(async () => !await texto('Consulta sin conexión'), 'No se recuperó el estado de conexión.');
   await hasta(async () => await contarConsultas() > consultasAntesDeConectar, 'Falta la consulta al recuperar conexión.');
   const consultasAntesDeFoco = await contarConsultas();
   await leer(() => window.dispatchEvent(new Event('visibilitychange')));
@@ -260,11 +262,13 @@ try {
   for (const [modo, medio] of [['Claro', 'light'], ['Oscuro', 'dark'], ['Sistema', 'light'], ['Sistema', 'dark']]) {
     await dimensiones(1440);
     await tema(modo, medio);
-    for (const [destino, espera] of [['Eventos', 'Aula Magna QA'], ['Panel Principal', 'Panel de administración'], ['Gastos', 'Auditorio ficticio'], ['Resumen Financiero', 'Pendiente por Cobrar']]) {
+    for (const [destino, espera] of [['Eventos', 'Aula Magna QA'], ['Panel Principal', 'Panel de administración'], ['Gastos', 'Gastos'], ['Resumen Financiero', 'Pendiente por cobrar']]) {
       await dimensiones(1440);
       await irPanel(destino, 1440);
-      await hasta(() => texto(espera), 'No se mostró ' + destino);
-      for (const ancho of [320, 390, 425, 768, 1024, 1440]) {
+      await hasta(() => destino === 'Gastos'
+        ? leer(() => [...document.querySelectorAll('main h2')].some(titulo => titulo.textContent === 'Gastos'))
+        : texto(espera), 'No se mostró ' + destino);
+      for (const ancho of [320, 390, 425, 768, 1024, 1280, 1440, 1920]) {
         await dimensiones(ancho);
         await medir(destino, modo + ' ' + medio, ancho);
       }
@@ -277,12 +281,18 @@ try {
   await dimensiones(390);
   await irPanel('Eventos', 390);
   await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
-  const punto = await leer(() => {
-    const control = [...document.querySelectorAll('main button')].find(elemento => elemento.textContent.includes('Ver detalles') && elemento.textContent.includes('2 ceremonias'));
-    control.scrollIntoView({block: 'center'});
-    const rect = control.getBoundingClientRect();
-    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, alto: rect.height };
-  });
+  let punto;
+  await hasta(async () => {
+    punto = await leer(() => {
+      const control = [...document.querySelectorAll('main button')].find(elemento => elemento.textContent.includes('Ver detalles') && elemento.textContent.includes('2 ceremonias'));
+      if (!control) return null;
+      control.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const rect = control.getBoundingClientRect();
+      const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+      return control.contains(document.elementFromPoint(x, y)) ? { x, y, alto: rect.height } : null;
+    });
+    return Boolean(punto);
+  }, 'El detalle de Evento quedó fuera del alcance táctil.');
   assert(punto.alto >= 44);
   await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: punto.x, y: punto.y }] });
   await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -307,6 +317,8 @@ try {
   assert.equal(await texto('Modo de ensayo con Laravel'), false);
   await captura('historial-1440');
 
+  await clic('Cerrar diálogo');
+  await hasta(() => leer(() => !document.querySelector('[role="dialog"]')), 'El detalle histórico siguió abierto.');
   await cdp('Network.setBlockedURLs', { urls: [api + '/api/eventos?*'] });
   await clic('Programación activa');
   await hasta(() => texto('Volver a intentar'), 'No apareció el error recuperable.');

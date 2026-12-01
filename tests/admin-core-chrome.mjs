@@ -161,7 +161,7 @@ try {
       await dimensiones(ancho);
       await esperar(100);
       const medidas = await leer(() => {
-        const boton = document.querySelector('main [aria-label^="Acciones de "]');
+        const boton = document.querySelector('main [aria-label^="Editar cuenta"]');
         const estilo = getComputedStyle(boton);
         let fondo = estilo.backgroundColor;
         let padre = boton.parentElement;
@@ -227,10 +227,27 @@ try {
   assert.equal(await texto('Cerraste sesión'), false, 'El aviso quedó visible después del plazo.');
   await ingresar(correo, definitiva);
   assert.equal(await texto('Cerraste sesión'), false, 'El aviso reapareció al ingresar.');
+  await navegar('/MiPerfil');
+  await hasta(() => leer(() => Boolean(document.querySelector('#perfil-password'))), 'No abrió Mi perfil.');
+  await campo('#perfil-current_password', definitiva);
+  await campo('#perfil-password', definitiva);
+  await hasta(() => texto('Elige una contraseña distinta de la actual.'), 'Falta la validación inmediata de contraseña repetida.');
+  const siguiente = randomBytes(24).toString('hex');
+  await campo('#perfil-password', siguiente);
+  await campo('#perfil-password_confirmation', definitiva);
+  await hasta(() => texto('La confirmación debe coincidir.'), 'Falta la validación inmediata de confirmación.');
+  await campo('#perfil-password_confirmation', siguiente);
+  await enviar('form:has(#perfil-password)');
+  await hasta(() => texto('¿Cambiar tu contraseña?'), 'No abrió la confirmación de seguridad.');
+  await clicSelector('[role="alertdialog"] button:last-child');
+  await hasta(() => texto('Contraseña actualizada.'), 'No informó el cambio de contraseña.');
+  assert.equal((await solicitud('/api/mi-sesion')).estado, 401);
+  await ingresar(correo, siguiente);
+  assert.equal((await solicitud('/api/mi-sesion')).datos.data.id, idCreada);
   assert.deepEqual(errores, []);
   await writeFile(join(capturas, 'resultado.json'), JSON.stringify({
     estado: 'PASS', navegador: (await cdp('Browser.getVersion')).product, vistas: contraste,
-    altaDirecta: true, duplicado422: true, cambioInicial: true, accesoPendiente403: true,
+    altaDirecta: true, duplicado422: true, cambioInicial: true, cambioOrdinario: true, accesoPendiente403: true,
     principal403: true, notificacionManualTeclado: true, notificacionManualTactil: true, notificacionAutomatica: true, sinAvisoResidual: true,
   }, null, 2));
   console.log('PASS Chrome alta directa, búsqueda, cambio inicial, login definitivo, protección y avisos de cierre.');

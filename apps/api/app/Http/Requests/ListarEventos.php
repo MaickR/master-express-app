@@ -25,6 +25,7 @@ class ListarEventos extends FormRequest
     {
         return [
             'institucion_id' => ['sometimes', 'required', 'integer', 'min:1'],
+            'sede_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'page' => ['sometimes', 'required', 'integer', 'between:1,2147483647'],
             'buscar' => ['sometimes', 'required', 'string', 'max:120'],
             'estado' => ['sometimes', 'required', 'in:proximo,en_ejecucion,finalizado,cancelado'],

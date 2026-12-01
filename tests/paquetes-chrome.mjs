@@ -89,14 +89,17 @@ try {
     const texto = esperado => leer(valor => document.body?.textContent.includes(valor), esperado);
     const punto = selector => leer(valor => {
       const elemento = document.querySelector(valor);
-      elemento.scrollIntoView({ block: 'center' });
+      elemento.scrollIntoView({ block: 'center', behavior: 'instant' });
       const rect = elemento.getBoundingClientRect();
       return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
     }, selector);
     const pulsar = async selector => {
       await hasta(() => leer(valor => Boolean(document.querySelector(valor)?.getClientRects().length), selector), 'No apareció ' + selector);
-      const posicion = await punto(selector);
-      await hasta(() => leer(([valor, { x, y }]) => document.querySelector(valor)?.contains(document.elementFromPoint(x, y)), [selector, posicion]),
+      let posicion;
+      await hasta(async () => {
+        posicion = await punto(selector);
+        return leer(([valor, { x, y }]) => document.querySelector(valor)?.contains(document.elementFromPoint(x, y)), [selector, posicion]);
+      },
         'El control quedó cubierto: ' + selector);
       await enviar('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, ...posicion });
       await enviar('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, ...posicion });
@@ -120,7 +123,9 @@ try {
       elemento.dispatchEvent(new Event(elemento.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
     }, [selector, valor]);
     const tecla = async (key, windowsVirtualKeyCode) => {
-      for (const type of ['keyDown', 'keyUp']) await enviar('Input.dispatchKeyEvent', { key, code: key, type, windowsVirtualKeyCode });
+      for (const type of ['keyDown', 'keyUp']) {
+        await enviar('Input.dispatchKeyEvent', { key, code: key, type, windowsVirtualKeyCode, nativeVirtualKeyCode: windowsVirtualKeyCode });
+      }
     };
     const consulta = (subruta = '', datos) => leer(async ([url, contenido]) => {
       const headers = { Accept: 'application/json' };
@@ -166,6 +171,9 @@ try {
   await campo('[aria-label="Nombre del componente 1"]', 'Impresión QA');
   await campo('[aria-label="Cantidad del componente 1"]', '2');
   await campo('#paquete-precio', '0');
+  await campo('#paquete-precio', '0222');
+  assert.equal(await leer(() => document.querySelector('#paquete-precio').value), '222');
+  await campo('#paquete-precio', '0');
   await boton('Crear paquete', '[role=dialog]');
   await hasta(() => leer(nombre => document.querySelector('h3')?.textContent === nombre, producto), 'El paquete no se creó.');
   await pulsar(accion('Editar'));
@@ -187,18 +195,15 @@ try {
   await hasta(() => leer(() => !document.querySelector('[role=alertdialog]') && document.querySelector('main ul[aria-label="Paquetes del catálogo"]').textContent.includes('Inactivo')),
     'El paquete no quedó inactivo.');
   await campo('#catalogo-estado', 'activo');
-  await boton('Aplicar filtros');
   await hasta(() => texto('No hay paquetes en esta página o con estos filtros.'), 'El filtro Activos devolvió un paquete inactivo.');
   await campo('#catalogo-estado', 'inactivo');
   await campo('#catalogo-buscar', '0007');
-  await boton('Aplicar filtros');
   await hasta(() => texto(producto), 'El filtro por referencia no encontró el paquete.');
   await pulsar(accion('Activar'));
   await boton('Activar', '[role=alertdialog]');
   await hasta(() => leer(() => !document.querySelector('[role=alertdialog]')), 'La activación no se guardó.');
   await campo('#catalogo-estado', '');
   await campo('#catalogo-buscar', 'fotografía');
-  await boton('Aplicar filtros');
   await hasta(() => texto(producto), 'El filtro por nombre no encontró el paquete.');
 
   const otra = await crearSesion('catalogo-qa@example.invalid');
@@ -218,12 +223,11 @@ try {
   const contarConsultas = () => leer(ruta => performance.getEntriesByType('resource')
     .filter(({ name }) => new URL(name).pathname === ruta).length, ruta);
   await condiciones(true);
-  await hasta(() => texto('Sin conexión.'), 'Falta aviso sin conexión.');
-  assert.equal(await texto('Última consulta:'), true);
-  assert.equal(await leer(selector => document.querySelector(selector).disabled, accion('Editar')), true);
+  await hasta(() => texto('Consulta sin conexión'), 'Falta la consulta administrativa sin conexión.');
+  assert.equal(await leer(selector => Boolean(document.querySelector(selector)), accion('Editar')), false);
   const antesDeReconectar = await contarConsultas();
   await condiciones(false);
-  await hasta(async () => !await texto('Sin conexión.') && await contarConsultas() > antesDeReconectar, 'La reconexión no revalidó.');
+  await hasta(async () => !await texto('Consulta sin conexión') && await contarConsultas() > antesDeReconectar, 'La reconexión no revalidó.');
   const antesDeFoco = await contarConsultas();
   await leer(() => window.dispatchEvent(new Event('visibilitychange')));
   await hasta(async () => await contarConsultas() > antesDeFoco, 'El foco no revalidó.');
@@ -232,7 +236,6 @@ try {
 
   await enviar('Network.setBlockedURLs', { urls: [api + ruta + '?*'] });
   await campo('#catalogo-buscar', 'bloqueo-QA');
-  await boton('Aplicar filtros');
   await hasta(() => texto('Volver a intentar'), 'No apareció el error recuperable.');
   await enviar('Network.setBlockedURLs', { urls: [] });
   await boton('Volver a intentar');
@@ -242,14 +245,13 @@ try {
     assert.equal((await otra.consulta('', { nombre: 'Muestra QA ' + indice, referencia: 'QA-' + indice, precio: '500' })).estado, 201);
   }
   await campo('#catalogo-buscar', '');
-  await boton('Aplicar filtros');
+  await hasta(() => texto('26 paquetes'), 'Borrar la búsqueda no recuperó todos los paquetes.');
   await boton('Siguiente');
   await hasta(() => texto('Página 2'), 'No abrió la segunda página.');
   assert.equal(await leer(() => document.querySelectorAll('[aria-label="Paquetes del catálogo"] li').length), 1);
   await boton('Anterior');
   await hasta(() => texto('Página 1'), 'No volvió a la primera página.');
   await campo('#catalogo-buscar', '0007');
-  await boton('Aplicar filtros');
   await hasta(() => texto(producto), 'El paquete principal no se encontró tras paginar.');
   assert.equal((await consulta('/' + registro.id)).datos.data.referencia, '0007-QA');
 
@@ -290,12 +292,14 @@ try {
     await pulsar('[aria-label^="Tema visual:"]');
     await boton(tema, '[role=menu]');
     await hasta(() => leer(oscuro => document.documentElement.classList.contains('dark') === oscuro, medio === 'dark'), 'El tema no se aplicó.');
-    for (const medida of [320, 390, 425, 768, 1024, 1440]) {
+    for (const medida of [320, 390, 425, 768, 1024, 1280, 1440, 1920]) {
       await ancho(medida);
       await medir(medida, tema + '-' + medio);
       await pulsar(accion('Editar'));
       await hasta(() => leer(() => Boolean(document.querySelector('#paquete-precio'))), 'No abrió el formulario responsive.');
       await medir(medida, tema + '-' + medio + '-editor');
+      await hasta(() => leer(() => document.querySelector('[role=dialog]')?.contains(document.activeElement)), 'El foco no entró al editor.');
+      await esperar(250);
       await tecla('Escape', 27);
       await hasta(() => leer(() => !document.querySelector('[role=dialog]')), 'No cerró el editor.');
     }

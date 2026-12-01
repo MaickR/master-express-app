@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { eliminarBorrador, guardarBorrador, listarBorradores } from '@/shared/pwa/deposito-indexeddb';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
+import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { sincronizarBorradores } from './sincronizar-borradores';
 
 const estados = { borrador: 'Borrador', pendiente: 'Pendiente', sincronizando: 'Sincronizando', sincronizado: 'Sincronizado',
@@ -14,6 +15,7 @@ export default function BorradoresComerciales({ actorId }) {
   const [mensaje, avisar] = useState('');
   const [ocupado, ocupar] = useState(false);
   const [abono, seleccionarAbono] = useState(null);
+  const [retiro, seleccionarRetiro] = useState(null);
   const cache = useQueryClient();
   const actualizar = useCallback(async (sincronizar = false, automatico = false) => {
     ocupar(true);
@@ -57,9 +59,7 @@ export default function BorradoresComerciales({ actorId }) {
       <div className="flex flex-wrap gap-2">
         {fila.estado === 'borrador' && <Button disabled={ocupado} onClick={() => ejecutar(() => guardarBorrador(actorId, { ...fila, estado: 'pendiente' }))}>Preparar envío</Button>}
         {fila.tipo === 'venta' && fila.estado !== 'sincronizado' && <Button variant="outline" disabled={ocupado} onClick={() => seleccionarAbono(fila.operationId)}>Agregar abono provisional</Button>}
-        <Button variant="outline" disabled={ocupado} onClick={() => {
-          if (window.confirm('¿Eliminar este borrador del dispositivo?')) void ejecutar(() => eliminarBorrador(actorId, fila.operationId));
-        }}>Eliminar del dispositivo</Button>
+        <Button variant="outline" disabled={ocupado} onClick={() => seleccionarRetiro(fila.operationId)}>Eliminar del dispositivo</Button>
       </div>
     </article>)}
     {abono && <form className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2" onSubmit={evento => {
@@ -75,5 +75,9 @@ export default function BorradoresComerciales({ actorId }) {
       <Button type="submit" disabled={ocupado}>Guardar abono provisional</Button>
       <Button type="button" variant="outline" onClick={() => seleccionarAbono(null)}>Cancelar</Button>
     </form>}
+    {retiro && <ConfirmacionAccion abierta cambiar={abierta => { if (!abierta) seleccionarRetiro(null); }}
+      titulo="Eliminar borrador de este dispositivo"
+      descripcion="Se eliminará la copia local del borrador. Las operaciones registradas en el servidor se conservan."
+      accion="Eliminar borrador" confirmar={() => void ejecutar(() => eliminarBorrador(actorId, retiro))} />}
   </section>;
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActividadAdministrativaController;
 use App\Http\Controllers\AsignacionesComercialesController;
 use App\Http\Controllers\ComercialController;
 use App\Http\Controllers\ConciliacionController;
@@ -43,6 +44,7 @@ Route::get('/salud', fn (): JsonResponse => response()->json([
 ]))->name('salud');
 
 Route::get('/mi-sesion', MiSesionController::class)->middleware('auth:web')->name('mi-sesion');
+Route::get('/administracion/actividad', ActividadAdministrativaController::class)->middleware(['auth:web', 'throttle:60,1']);
 Route::middleware('auth:web')->prefix('mi-institucion')->controller(MiInstitucionController::class)
     ->group(function (): void {
         Route::get('/', '__invoke')->name('mi-institucion');
@@ -56,6 +58,8 @@ Route::middleware(['auth:web', 'throttle:30,1'])->prefix('mi-perfil')->controlle
     Route::get('/', 'show');
     Route::post('/', 'guardar');
     Route::post('/contrasena', 'contrasena')->name('perfil.contrasena');
+    Route::post('/correo/codigo', 'solicitarCorreo')->middleware('throttle:solicitar-recuperacion')->name('perfil.correo.solicitar');
+    Route::post('/correo/confirmacion', 'confirmarCorreo')->middleware('throttle:restablecer-contrasena')->name('perfil.correo.confirmar');
 });
 
 Route::middleware(['auth:web', 'throttle:30,1'])->prefix('administracion/cuentas')->group(function (): void {
@@ -124,6 +128,7 @@ Route::middleware('auth:web')->prefix('administracion/paquetes')->name('paquetes
         Route::get('/{paquete}', 'show')->where('paquete', '[1-9][0-9]{0,19}')->name('show');
         Route::post('/{paquete}', 'update')->where('paquete', '[1-9][0-9]{0,19}')->middleware('throttle:30,1')->name('update');
         Route::post('/{paquete}/estado', 'update')->where('paquete', '[1-9][0-9]{0,19}')->middleware('throttle:30,1')->name('estado');
+        Route::post('/{paquete}/retiro', 'retirar')->where('paquete', '[1-9][0-9]{0,19}')->middleware('throttle:30,1')->name('retiro');
     });
 
 Route::middleware(['auth:web', 'throttle:60,1'])->prefix('graduandos')->controller(GraduandosController::class)->group(function (): void {

@@ -86,7 +86,7 @@ export const vistasRegistro: readonly VistaRegistro[] = [
           { id: 'tipoInstitucion', etiqueta: 'Tipo de institución', tipo: 'tipoInstitucion' },
           { id: 'razonSocial', etiqueta: 'Razón social', tipo: 'text', limite: 200 },
           { id: 'nit', etiqueta: 'NIT', tipo: 'nit', limite: 30 },
-          { id: 'sede', etiqueta: 'Sede', tipo: 'text', limite: 150 },
+          { id: 'sede', etiqueta: 'Sede', tipo: 'text', limite: 150, opcional: true },
         ],
       },
       {

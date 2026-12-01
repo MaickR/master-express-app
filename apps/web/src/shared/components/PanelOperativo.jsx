@@ -9,6 +9,7 @@ import {
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
 import { useSesion } from "@/features/acceso/contexto-sesion";
 import SelectorTema from "@/shared/components/selector-tema";
+import IndicadorConexion from "@/shared/components/indicador-conexion";
 
 /**
  * @typedef {{ id: string, label: string, icon: import("lucide-react").LucideIcon, url?: string }} Destino
@@ -67,10 +68,10 @@ function MarcaPanel() {
  * @param {{
  *   grupos: Grupo[], activo: string, rol: string, nombre: string,
  *   alSeleccionar?: (id: string) => void, avatar?: React.ReactNode, alAbrirPerfil?: () => void,
- *   children: React.ReactNode
+ *   children: React.ReactNode, sincronizacion?: any
  * }} props
  */
-export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccionar, avatar, alAbrirPerfil, children }) {
+export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccionar, avatar, alAbrirPerfil, children, sincronizacion }) {
   const navegar = useNavigate();
   const { estado, cerrar } = useSesion();
   const [menuAbierto, setMenuAbierto] = useState(false);
@@ -146,6 +147,7 @@ export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccio
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <IndicadorConexion sincronizacion={sincronizacion} />
             <SelectorTema />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

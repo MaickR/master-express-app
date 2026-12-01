@@ -1,5 +1,7 @@
 # ME-OPS2B · Catálogo comercial de paquetes
 
+En ME-ADMIN-REFINEMENT, `POST /api/administracion/paquetes/{id}/retiro` exige la revisión vigente, comprueba referencias a ventas dentro de una transacción y deja el paquete inactivo, reactivable y con actor y revisión de la última modificación. Las ventas conservan sus instantáneas. El retiro utiliza el mismo estado de catálogo que la desactivación.
+
 ## Preflight y alcance
 
 - **PASS** · El árbol inicial estaba limpio. `git fetch origin --prune` y `git merge --ff-only origin/develop` avanzaron `develop` de `1bb2597` a `f0658831fb7818dfa157cf6a333803bb89ef4139`. Esta base incorpora ME-ADMIN-CORE (#25) y ME-OPS2A (#26). Se creó `feat/catalogo-paquetes` desde ese SHA.

@@ -71,7 +71,7 @@ class SolicitudRegistroInstitucion extends FormRequest
             'tipo' => ['bail', 'required', 'string', 'in:colegio,universidad'],
             'razon_social' => ReglasDeContacto::textoInstitucional(200),
             'nit' => ReglasDeContacto::nit(),
-            'sede' => ReglasDeContacto::textoInstitucional(150),
+            'sede' => ReglasDeContacto::textoInstitucional(150, obligatorio: false),
             'representante' => ReglasDeContacto::nombre(),
             'telefono' => ReglasDeContacto::telefono(),
         ];
@@ -84,7 +84,7 @@ class SolicitudRegistroInstitucion extends FormRequest
             'tipo.*' => 'Selecciona Colegio o Universidad.',
             'razon_social.*' => 'Ingresa la razón social (hasta 200 caracteres).',
             'nit.*' => 'Ingresa el NIT con dígitos. Si usas un guion, debe separar dos grupos.',
-            'sede.*' => 'Ingresa la sede (hasta 150 caracteres).',
+            'sede.*' => 'Verifica la sede (hasta 150 caracteres).',
             'representante.*' => 'Ingresa el nombre completo con letras y signos propios del nombre (hasta 150 caracteres).',
             'telefono.*' => 'Ingresa entre 7 y 15 dígitos. Puedes incluir el indicativo.',
         ];

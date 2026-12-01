@@ -20,6 +20,7 @@ class AsignacionesComercialesController extends Controller
             'evento_id' => ['nullable', 'integer', 'min:1'],
             'ceremonia_id' => ['nullable', 'integer', 'min:1'],
             'vendedor_id' => ['nullable', 'integer', 'min:1'],
+            'asignacion' => ['nullable', 'in:vigente'],
             'page' => ['nullable', 'integer', 'between:1,100000'],
         ]);
         $vendedor = $filtros['vendedor_id'] ?? 0;
@@ -38,14 +39,29 @@ class AsignacionesComercialesController extends Controller
                 ->orWhereRaw("i.nombre LIKE ? ESCAPE '!'", [$patron])->orWhereRaw("c.nombre LIKE ? ESCAPE '!'", [$patron]));
         }
 
-        return response()->json(['editable' => Schema::hasTable('auditoria_asignaciones_comerciales'), 'inscripciones' => $consulta->orderByDesc('r.id')->paginate(25, [
-            'r.id', 'g.nombre_completo as graduando', 'i.nombre as institucion', 'e.fecha', 'c.nombre as ceremonia',
-            'e.cancelado_en', 'a.vendedor_id',
-        ]), 'vendedores' => User::query()->where(fn ($q) => $q->whereHas('roles', fn ($rol) => $rol->where('codigo', 'vendedor'))
-            ->orWhereIn('id', DB::table('asignaciones_comerciales')->select('vendedor_id')))
-            ->with('roles:id,codigo')->orderByDesc('activa')->orderBy('name')->orderBy('id')->get(['id', 'name', 'activa'])
-            ->map(fn (User $cuenta) => ['id' => $cuenta->id, 'name' => $cuenta->name,
-                'disponible' => $cuenta->activa && $cuenta->roles->contains('codigo', 'vendedor')])], headers: ['Cache-Control' => 'no-store, private']);
+        $editable = Schema::hasTable('auditoria_asignaciones_comerciales');
+        if ($editable) {
+            $consulta->selectSub(DB::table('auditoria_asignaciones_comerciales as h')
+                ->whereColumn('h.registro_id', 'a.registro_id')->whereColumn('h.vendedor_id', 'a.vendedor_id')
+                ->where('h.accion', 'asignar')->latest('id')->limit(1)->select('h.created_at'), 'asignada_en');
+        }
+        if (($filtros['asignacion'] ?? null) === 'vigente') {
+            $consulta->whereNotNull('a.vendedor_id');
+        }
+        $eventos = DB::table('eventos')->where('institucion_id', $filtros['institucion_id'] ?? 0)
+            ->orderByDesc('fecha')->orderByDesc('id')->get(['id', 'fecha', 'lugar']);
+        $ceremonias = DB::table('ceremonias')->where('evento_id', $filtros['evento_id'] ?? 0)
+            ->whereIn('evento_id', $eventos->pluck('id'))->orderBy('orden')->get(['id', 'nombre', 'hora']);
+
+        return response()->json(['editable' => $editable, 'opciones' => ['eventos' => $eventos, 'ceremonias' => $ceremonias],
+            'inscripciones' => $consulta->addSelect([
+                'r.id', 'g.nombre_completo as graduando', 'i.nombre as institucion', 'e.fecha', 'c.nombre as ceremonia',
+                'e.cancelado_en', 'a.vendedor_id',
+            ])->orderByDesc('r.id')->paginate(25), 'vendedores' => User::query()->where(fn ($q) => $q->whereHas('roles', fn ($rol) => $rol->where('codigo', 'vendedor'))
+                ->orWhereIn('id', DB::table('asignaciones_comerciales')->select('vendedor_id')))
+                ->with('roles:id,codigo')->orderByDesc('activa')->orderBy('name')->orderBy('id')->get(['id', 'name', 'activa'])
+                ->map(fn (User $cuenta) => ['id' => $cuenta->id, 'name' => $cuenta->name,
+                    'disponible' => $cuenta->activa && $cuenta->roles->contains('codigo', 'vendedor')])], headers: ['Cache-Control' => 'no-store, private']);
     }
 
     public function actualizar(Request $request): JsonResponse

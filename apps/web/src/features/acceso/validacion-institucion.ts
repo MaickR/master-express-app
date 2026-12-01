@@ -51,8 +51,8 @@ export function validarSolicitudInstitucional(
   if (!valorNit || valorNit.length > 30 || !nit.test(valorNit)) {
     errores.nit = 'Ingresa el NIT con dígitos. Si usas un guion, debe separar dos grupos.';
   }
-  if (!sede || sede.length > 150 || !institucional.test(sede)) {
-    errores.sede = 'Ingresa la sede (hasta 150 caracteres).';
+  if (sede && (sede.length > 150 || !institucional.test(sede))) {
+    errores.sede = 'Verifica la sede (hasta 150 caracteres).';
   }
   if (!representante || representante.length > 150 || !nombre.test(representante)) {
     errores.representante = 'Ingresa el nombre completo con letras y signos propios del nombre (hasta 150 caracteres).';

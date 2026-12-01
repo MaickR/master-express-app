@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Autenticacion\DesafioDeCorreo;
 use App\Actions\Autenticacion\RevocarSesiones;
+use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Http\Requests\CambiarContrasenaPropia;
+use App\Http\Requests\CambiarCorreoPropio;
 use App\Http\Requests\GuardarPerfil;
 use App\Models\EventoDeCuenta;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -51,8 +55,8 @@ class MiPerfilController extends Controller
             // * Revalidar dentro del bloqueo evita competir con un restablecimiento.
             abort_unless(Hash::check($request->validated('clave.current_password'), $cuenta->password), 409);
             $nueva = $request->validated('clave.password');
-            if ($cuenta->cambio_clave_pendiente && Hash::check($nueva, $cuenta->password)) {
-                throw ValidationException::withMessages(['clave.password' => 'Elige una contraseña distinta de la temporal.']);
+            if (Hash::check($nueva, $cuenta->password)) {
+                throw ValidationException::withMessages(['clave.password' => 'Elige una contraseña distinta de la actual.']);
             }
             $cuenta->password = $nueva;
             if ($cuenta->cambio_clave_pendiente) {
@@ -62,6 +66,73 @@ class MiPerfilController extends Controller
             $revocar->ejecutar($cuenta);
             EventoDeCuenta::create(['actor_id' => $cuenta->id, 'cuenta_id' => $cuenta->id, 'accion' => 'cambiar-contrasena']);
         }, 3);
+
+        return $this->terminarSesion($request);
+    }
+
+    public function solicitarCorreo(CambiarCorreoPropio $request, DesafioDeCorreo $desafios, TransporteDeCorreoSeguro $transporte)
+    {
+        $correo = $request->validated('email');
+        DB::transaction(function () use ($request, $desafios, $transporte, $correo): void {
+            $cuenta = $this->bloquear($request);
+            abort_if($cuenta->cambio_clave_pendiente, 403);
+            abort_unless(Hash::check($request->validated('current_password'), $cuenta->password), 409);
+            $this->verificarDisponibilidad($correo);
+            abort_unless($transporte->habilitar($correo), 503);
+            $desafios->solicitar(DesafioDeCorreo::CAMBIO_CORREO, $correo, $this->contextoCorreo($request, $cuenta), 'cambio-correo');
+        }, 3);
+
+        return response()->noContent(202, ['Cache-Control' => 'no-store']);
+    }
+
+    public function confirmarCorreo(CambiarCorreoPropio $request, DesafioDeCorreo $desafios, RevocarSesiones $revocar)
+    {
+        $correo = $request->validated('email');
+        try {
+            $error = DB::transaction(function () use ($request, $desafios, $revocar, $correo): ?ValidationException {
+                $cuenta = $this->bloquear($request);
+                abort_if($cuenta->cambio_clave_pendiente, 403);
+                $contexto = $this->contextoCorreo($request, $cuenta);
+                try {
+                    $desafios->confirmar(DesafioDeCorreo::CAMBIO_CORREO, $correo, $contexto, $request->validated('codigo'));
+                } catch (ValidationException $error) {
+                    // Conservar el intento fallido al cerrar la transacción.
+                    return $error;
+                }
+                $desafios->usarVerificacion(DesafioDeCorreo::CAMBIO_CORREO, $correo, $contexto, function () use ($cuenta, $correo, $revocar): void {
+                    $this->verificarDisponibilidad($correo);
+                    Password::broker()->deleteToken($cuenta);
+                    $cuenta->forceFill(['email' => $correo, 'email_verified_at' => now()]);
+                    $revocar->ejecutar($cuenta);
+                    EventoDeCuenta::create(['actor_id' => $cuenta->id, 'cuenta_id' => $cuenta->id, 'accion' => 'cambiar-correo']);
+                }, fn () => abort(409, 'El código ya se utilizó.'));
+
+                return null;
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['email' => 'Ese correo ya está en uso.']);
+        }
+        if ($error !== null) {
+            throw $error;
+        }
+
+        return $this->terminarSesion($request);
+    }
+
+    private function verificarDisponibilidad(string $correo): void
+    {
+        if (User::query()->where('email', $correo)->exists()) {
+            throw ValidationException::withMessages(['email' => 'Ese correo ya está en uso.']);
+        }
+    }
+
+    private function contextoCorreo(Request $request, User $cuenta): string
+    {
+        return implode('|', [$request->session()->getId(), $cuenta->id, $cuenta->version_sesion]);
+    }
+
+    private function terminarSesion(Request $request)
+    {
         Auth::guard('web')->logoutCurrentDevice();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

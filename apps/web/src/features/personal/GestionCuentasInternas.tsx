@@ -1,20 +1,21 @@
-import type { ComponentType, HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes } from 'react';
+import type { ComponentProps, ComponentType, HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes } from 'react';
 import { useState, useEffect, useRef, type FormEvent } from 'react';
-import { MoreHorizontal, Pencil, KeyRound, Mail, ShieldOff, ShieldCheck, LogOut, UserCog } from 'lucide-react';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent as MenuContenido, DropdownMenuItem as MenuElemento } from '@/shared/ui/dropdown-menu';
+import { History, Pencil, Shield } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Card as CardBase, CardContent as CardContentBase, CardHeader as CardHeaderBase, CardTitle as CardTitleBase } from '@/shared/ui/card';
 import { Input as InputBase } from '@/shared/ui/input';
 import { Label as LabelBase } from '@/shared/ui/label';
 import { Dialog, DialogContent as ContenidoDialogo, DialogHeader as EncabezadoDialogo, DialogTitle as TituloDialogo, DialogDescription as DescripcionDialogo } from '@/shared/ui/dialog';
-import { consultarAuditoria, cambiarPersonal, leerFormulario, errorPersonal, rolesPersonal } from './cliente-personal';
+import { cambiarPersonal, leerFormulario, errorPersonal, rolesPersonal } from './cliente-personal';
 import { buttonVariants } from '@/shared/ui/button';
 import { useSesion } from '@/features/acceso/contexto-sesion';
 import { consultarCuentas, ErrorSesion, mensajeSesion } from '@/features/acceso/cliente-sesion';
-const Card = CardBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
-const CardHeader = CardHeaderBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
-const CardTitle = CardTitleBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
-const CardContent = CardContentBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
+import CampoContrasena from '@/features/acceso/campo-contrasena';
+import ConfirmacionAccionBase from '@/shared/components/confirmacion-accion';
+import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import RegistroActividadBase from './registro-actividad';
+const ConfirmacionAccion = ConfirmacionAccionBase as ComponentType<Omit<ComponentProps<typeof ConfirmacionAccionBase>, 'accion'> & { accion?: string }>;
+type Cuenta = Awaited<ReturnType<typeof consultarCuentas>>['data'][number];
+const RegistroActividad = RegistroActividadBase as ComponentType<{ actorId: number; cuenta?: Cuenta }>;
 const Input = InputBase as ComponentType<InputHTMLAttributes<HTMLInputElement>>;
 const Label = LabelBase as ComponentType<LabelHTMLAttributes<HTMLLabelElement>>;
 const DialogContent = ContenidoDialogo as ComponentType<import('@radix-ui/react-dialog').DialogContentProps>;
@@ -22,8 +23,6 @@ const DialogHeader = EncabezadoDialogo as ComponentType<HTMLAttributes<HTMLDivEl
 const DialogTitle = TituloDialogo as ComponentType<HTMLAttributes<HTMLHeadingElement>>;
 const DialogDescription = DescripcionDialogo as ComponentType<HTMLAttributes<HTMLParagraphElement>>;
 
-const DropdownMenuContent = MenuContenido as ComponentType<import('@radix-ui/react-dropdown-menu').DropdownMenuContentProps>;
-const DropdownMenuItem = MenuElemento as ComponentType<import('@radix-ui/react-dropdown-menu').DropdownMenuItemProps>;
 
 const mensajes: Record<string, string> = {
   suspender: 'Cuenta suspendida y sesiones revocadas.',
@@ -55,6 +54,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
   const [temporal, setTemporal] = useState('');
   const [manual, setManual] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const [confirmacion, confirmarAccion] = useState<{ id: number; nombre: string; accion: string; descripcion: string; rol?: string }>();
   const [error, setError] = useState<unknown>();
   const [buscar, setBuscar] = useState('');
   const [filtros, setFiltros] = useState({ q: '', rol: '', estado: '', acceso: '', desde: '', hasta: '' });
@@ -65,8 +65,8 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
     }, 300);
     return () => window.clearTimeout(espera);
   }, [buscar]);
-  const [paginaAuditoria, setPaginaAuditoria] = useState(1);
-  const [verAuditoria, setVerAuditoria] = useState(false);
+  const [actividad, verActividad] = useState<Cuenta | true>();
+  const [gestion, abrirGestion] = useState<{ cuenta: Cuenta; vista: 'editar' | 'acceso' }>();
   const [pagina, establecerPagina] = useState(1);
   const [aviso, establecerAviso] = useState('');
   const cliente = useQueryClient();
@@ -77,10 +77,6 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
     queryFn: ({ signal }) => consultarCuentas(pagina, signal, filtros),
     retry: false,
     enabled: !(filtros.desde && filtros.hasta && filtros.hasta < filtros.desde),
-  });
-  const auditoria = useQuery({
-    queryKey: ['auditoria-cuentas', actorId, paginaAuditoria],
-    queryFn: ({ signal }) => consultarAuditoria(paginaAuditoria, signal), enabled: verAuditoria, retry: false,
   });
   async function guardar(id: number | null, datos: Record<string, string>) {
     if (ocupado) return;
@@ -99,7 +95,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
       if (id === actorId && ['suspender', 'revocar-sesiones', 'cambiar-rol'].includes(datos.accion)) comprobar();
       await Promise.all([
         cliente.invalidateQueries({ queryKey: clave }),
-        cliente.invalidateQueries({ queryKey: ['auditoria-cuentas'] }),
+        cliente.invalidateQueries({ queryKey: ['registro-actividad'] }),
       ]);
     } catch (problema) {
       setError(problema);
@@ -126,8 +122,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
       'restablecer-clave': 'generar una contraseña temporal y cerrar todas las sesiones',
       'cambiar-rol': 'cambiar el rol y cerrar todas las sesiones',
     };
-    if (!window.confirm('¿Quieres ' + confirmaciones[accion] + ' de ' + nombre + '?')) return;
-    void guardar(id, { accion, ...(rol ? { rol } : {}) });
+    confirmarAccion({ id, nombre, accion, descripcion: '¿Quieres ' + confirmaciones[accion] + ' de ' + nombre + '?', rol });
   }
 
   const erroresCampo = error instanceof ErrorSesion ? error.campos : [];
@@ -136,10 +131,9 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
   return (
     <section aria-label="Gestión de cuentas internas" className="space-y-4 [&_button]:min-h-11">
       <div className="portal-encabezado"><h1 tabIndex={-1}>Cuentas internas</h1><p>Administra las cuentas y el acceso del personal.</p></div>
-      <p className="text-sm text-muted-foreground">Administrador y Colaborador tienen acceso. Vendedor, Finanzas e Inventario están pendientes de portal y permisos operativos.</p>
       <div className="flex flex-wrap gap-2">
         <button ref={crearBoton} type="button" disabled={!altaDisponible} className={buttonVariants()} onClick={() => { retornoFoco.current = crearBoton.current; setError(undefined); setManual(false); setFormulario('crear'); }}>Crear cuenta interna</button>
-        <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => setVerAuditoria(!verAuditoria)}>{verAuditoria ? 'Ocultar auditoría' : 'Consultar auditoría'}</button>
+        <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => verActividad(actividad === true ? undefined : true)}>{actividad === true ? 'Cerrar registro de actividad' : 'Registro de actividad'}</button>
       </div>
       {!altaDisponible && <p role="status" className="text-sm text-muted-foreground">El alta con contraseña temporal todavía no está disponible.</p>}
       <Dialog open={Boolean(formulario)} onOpenChange={abierta => { if (!abierta && !ocupado) setFormulario(undefined); }}>
@@ -172,8 +166,8 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
               <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={manual} onChange={evento => setManual(evento.target.checked)} /> Establecer la contraseña temporal manualmente</label>
               {manual && <div className="space-y-1">
                 <Label htmlFor="crear-password">Contraseña temporal</Label>
-                <Input id="crear-password" name="password" type="password" autoComplete="new-password" required minLength={12} aria-describedby="crear-password-ayuda" />
-                <p id="crear-password-ayuda" className="text-sm text-muted-foreground">Desde 12 caracteres y hasta 72 bytes.</p>
+                <CampoContrasena id="crear-password" name="password" etiqueta="contraseña temporal" autoComplete="new-password" required minLength={12} aria-describedby="crear-password-ayuda" />
+                <p id="crear-password-ayuda" className="text-sm text-muted-foreground">Usa al menos 12 caracteres.</p>
               </div>}
               {!manual && <p className="text-sm text-muted-foreground">La contraseña se genera al crear la cuenta.</p>}
             </>}
@@ -211,18 +205,14 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           }} />
         </label>)}
         {rangoInvalido && <p role="alert" className="text-sm text-destructive sm:col-span-2">La fecha final debe ser igual o posterior a la inicial.</p>}
+        {(buscar || Object.values(filtros).some(Boolean)) && <button type="button" className={buttonVariants({ variant: 'outline' })}
+          onClick={() => { setBuscar(''); setFiltros({ q: '', rol: '', estado: '', acceso: '', desde: '', hasta: '' }); establecerPagina(1); }}>Limpiar filtros</button>}
       </div>
       {Boolean(error) && !formulario && <p role="alert">{mensajeError(error)}</p>}
-      {verAuditoria && <Card><CardHeader><CardTitle>Auditoría de cuentas</CardTitle></CardHeader><CardContent className="space-y-3">
-        {auditoria.isPending && <p role="status">Cargando auditoría…</p>}
-        {auditoria.isError && <p role="alert">{errorPersonal(auditoria.error)}</p>}
-        <ul className="space-y-2 text-sm [overflow-wrap:anywhere]">{auditoria.data?.data.map(evento => <li key={evento.id} className="border-b pb-2">
-          {evento.accion} · Cuenta #{evento.cuenta_id} · Actor #{evento.actor_id}<br /><time dateTime={evento.created_at}>{new Date(evento.created_at).toLocaleString('es-CO')}</time>
-        </li>)}</ul>
-        {auditoria.data?.data.length === 0 && <p>No hay operaciones registradas.</p>}
-        <div className="flex flex-wrap items-center gap-2"><button className={buttonVariants({ variant: 'outline' })} disabled={paginaAuditoria === 1} onClick={() => setPaginaAuditoria(paginaAuditoria - 1)}>Auditoría anterior</button>
-          <span>Página {paginaAuditoria}</span><button className={buttonVariants({ variant: 'outline' })} disabled={!auditoria.data?.hayMas} onClick={() => setPaginaAuditoria(paginaAuditoria + 1)}>Auditoría siguiente</button></div>
-      </CardContent></Card>}
+      {actividad && <div className="rounded-lg border bg-card p-4">
+        {actividad !== true && <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => verActividad(undefined)}>Cerrar actividad de {actividad.nombre}</button>}
+        <RegistroActividad key={actividad === true ? 'global' : actividad.id} actorId={actorId} cuenta={actividad === true ? undefined : actividad} />
+      </div>}
       {!rangoInvalido && cuentas.isPending && <p role="status">Cargando cuentas…</p>}
       {cuentas.isError && (
         <div className="space-y-2">
@@ -234,38 +224,32 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
       <p role="status">{aviso || (ocupado ? 'Aplicando el cambio…' : '')}</p>
       {!rangoInvalido && !cuentas.isError && cuentas.data && (
         <>
-          {cuentas.data.data.length === 0 && <p>No hay cuentas en esta página.</p>}
+          {cuentas.data.total !== undefined && <p className="text-sm text-muted-foreground">{cuentas.data.total} cuentas</p>}
+          {!cuentas.isFetching && cuentas.data.data.length === 0 && <p>No hay cuentas en esta página.</p>}
           <ul className="space-y-3">
             {cuentas.data.data.map(cuenta => (
               <li key={cuenta.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
                 <div className="min-w-0">
                   <p className="font-medium">{cuenta.nombre}{cuenta.id === actorId && ' (tu cuenta)'}</p>
                   <p className="break-all text-sm text-muted-foreground">{cuenta.correo}</p>
-                  <p className="text-sm">{cuenta.activa ? 'Activa' : 'Suspendida'} · {cuenta.roles.map(rol => rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol).join(', ')}{cuenta.principal && ' · Principal protegida'}</p>
-                  <p className="text-sm text-muted-foreground">{cuenta.acceso_disponible ? 'Acceso disponible' : 'Acceso no disponible'}{cuenta.cambio_clave_pendiente && ' · Cambio de contraseña pendiente'}{cuenta.creada_en && ' · Alta ' + cuenta.creada_en}</p>
+                  <div className="my-1 flex flex-wrap gap-1 text-xs font-medium">
+                    <span className={'rounded-full px-2 py-1 ' + (cuenta.activa ? 'bg-exito-suave text-exito' : 'bg-aviso-suave text-aviso')}>{cuenta.activa ? 'Activa' : 'Suspendida'}</span>
+                    {cuenta.roles.map(rol => <span className="rounded-full bg-muted px-2 py-1 text-foreground" key={rol}>{rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol}</span>)}
+                    {cuenta.principal && <span className="rounded-full bg-muted px-2 py-1 text-foreground">Principal protegida</span>}
+                  </div>
+                  <p className="text-sm text-muted-foreground">{cuenta.acceso_disponible ? 'Acceso disponible' : 'Acceso no disponible'}{cuenta.cambio_clave_pendiente && ' · Cambio de contraseña pendiente'}{cuenta.creada_en && ' · Alta ' + fechaColombiana(cuenta.alta_en ?? cuenta.creada_en)}</p>
                 </div>
-                {(!cuenta.principal || cuenta.id === actorId) && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button type="button" className={buttonVariants({ variant: 'outline' })} disabled={ocupado}
-                        id={'acciones-cuenta-' + cuenta.id} aria-label={'Acciones de ' + cuenta.nombre} title="Acciones de cuenta">
-                        <MoreHorizontal aria-hidden="true" size={18} /> Acciones
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-56 [&_[role=menuitem]]:min-h-11">
-                      {!cuenta.principal && <DropdownMenuItem onSelect={() => { retornoFoco.current = document.getElementById('acciones-cuenta-' + cuenta.id); setError(undefined); setFormulario(cuenta); }}><Pencil size={16} aria-hidden="true" /> Editar nombre</DropdownMenuItem>}
-                      {altaDisponible && !cuenta.principal && cuenta.id !== actorId && <DropdownMenuItem onSelect={() => ejecutar(cuenta.id, cuenta.nombre, 'restablecer-clave')}><KeyRound size={16} aria-hidden="true" /> Generar nueva temporal</DropdownMenuItem>}
-                      <DropdownMenuItem onSelect={() => ejecutar(cuenta.id, cuenta.nombre, 'recuperar')}><Mail size={16} aria-hidden="true" /> Recuperar por correo</DropdownMenuItem>
-                      {!cuenta.principal && <DropdownMenuItem onSelect={() => ejecutar(cuenta.id, cuenta.nombre, cuenta.activa ? 'suspender' : 'reactivar')}>
-                        {cuenta.activa ? <ShieldOff size={16} aria-hidden="true" /> : <ShieldCheck size={16} aria-hidden="true" />} {cuenta.activa ? 'Suspender' : 'Reactivar'}
-                      </DropdownMenuItem>}
-                      {cuenta.activa && <DropdownMenuItem onSelect={() => ejecutar(cuenta.id, cuenta.nombre, 'revocar-sesiones')}><LogOut size={16} aria-hidden="true" /> Revocar sesiones</DropdownMenuItem>}
-                      {!cuenta.principal && rolesPersonal.filter(([codigo]) => cuenta.roles.length !== 1 || !cuenta.roles.includes(codigo)).map(([codigo, etiqueta]) => (
-                        <DropdownMenuItem key={codigo} onSelect={() => ejecutar(cuenta.id, cuenta.nombre, 'cambiar-rol', codigo)}><UserCog size={16} aria-hidden="true" /> Asignar {etiqueta}</DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
+                <div className="flex max-w-full flex-wrap gap-2">
+                  {(!cuenta.principal || cuenta.id === actorId) && ([
+                    ['editar', 'Editar cuenta', Pencil], ['acceso', 'Administrar acceso', Shield],
+                  ] as const).map(([vista, etiqueta, Icono]) => <button key={vista} type="button"
+                    className={buttonVariants({ variant: 'outline' })} disabled={ocupado} aria-haspopup="dialog" aria-label={etiqueta + ' · ' + cuenta.nombre}
+                    onClick={evento => { retornoFoco.current = evento.currentTarget; abrirGestion({ vista, cuenta }); }}>
+                    <Icono size={16} aria-hidden="true" /> {etiqueta}
+                  </button>)}
+                  <button type="button" className={buttonVariants({ variant: 'ghost' })} aria-label={'Actividad de ' + cuenta.nombre}
+                    onClick={() => verActividad(cuenta)}><History size={16} aria-hidden="true" /> Actividad</button>
+                </div>
               </li>
             ))}
           </ul>
@@ -282,6 +266,50 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           )}
         </>
       )}
+      <Dialog open={Boolean(gestion)} onOpenChange={abierta => { if (!abierta) abrirGestion(undefined); }}>
+        {gestion && <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-auto rounded-lg" onCloseAutoFocus={evento => {
+          evento.preventDefault(); retornoFoco.current?.focus();
+        }}>
+          <DialogHeader className="pr-7">
+            <DialogTitle>{gestion.vista === 'editar' ? 'Editar cuenta' : 'Administrar acceso'}</DialogTitle>
+            <DialogDescription>{gestion.cuenta.nombre}</DialogDescription>
+          </DialogHeader>
+          <p className="break-words text-sm">{gestion.cuenta.correo}</p>
+          <div className="flex flex-wrap gap-2">
+            {gestion.vista === 'editar' && <>
+              {!gestion.cuenta.principal && <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => {
+                abrirGestion(undefined); setError(undefined); setFormulario(gestion.cuenta);
+              }}>Editar nombre</button>}
+              {altaDisponible && !gestion.cuenta.principal && gestion.cuenta.id !== actorId &&
+                <button type="button" className={buttonVariants({ variant: 'outline' })}
+                  onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'restablecer-clave')}>Generar nueva temporal</button>}
+              <button type="button" className={buttonVariants({ variant: 'outline' })}
+                onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'recuperar')}>Recuperar por correo</button>
+            </>}
+            {gestion.vista === 'acceso' && <>
+              {!gestion.cuenta.principal && <button type="button" className={buttonVariants({ variant: 'outline' })}
+                onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, gestion.cuenta.activa ? 'suspender' : 'reactivar')}>
+                {gestion.cuenta.activa ? 'Suspender' : 'Reactivar'}
+              </button>}
+              {gestion.cuenta.activa && <button type="button" className={buttonVariants({ variant: 'outline' })}
+                onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'revocar-sesiones')}>Revocar sesiones</button>}
+            </>}
+          </div>
+          {gestion.vista === 'editar' && !gestion.cuenta.principal && <label className="space-y-1 text-sm font-medium">Rol
+            <select className={estiloCampo} value="" onChange={evento => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'cambiar-rol', evento.target.value)}>
+              <option value="">Cambiar rol</option>
+              {rolesPersonal.filter(([codigo]) => gestion.cuenta.roles.length !== 1 || !gestion.cuenta.roles.includes(codigo))
+                .map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
+            </select>
+          </label>}
+        </DialogContent>}
+      </Dialog>
+      {confirmacion && <ConfirmacionAccion abierta cambiar={(abierta: boolean) => { if (!abierta) confirmarAccion(undefined); }}
+        titulo="Confirmar acción de cuenta" descripcion={confirmacion.descripcion} confirmar={() => {
+          const { id, accion, rol } = confirmacion;
+          abrirGestion(undefined);
+          void guardar(id, { accion, ...(rol ? { rol } : {}) });
+        }} />}
     </section>
   );
 }

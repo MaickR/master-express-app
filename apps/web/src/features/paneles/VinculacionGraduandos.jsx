@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/shared/ui/badge";
+import { fechaColombiana } from "@/shared/utils/fecha-colombiana";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import {
@@ -16,11 +17,7 @@ import {
 } from "@/features/acceso/cliente-sesion";
 
 function fecha(valor) {
-  if (!valor) return "Sin fecha";
-  const momento = new Date(valor);
-  return Number.isNaN(momento.getTime()) ? valor : new Intl.DateTimeFormat("es-CO", {
-    dateStyle: "medium", timeStyle: "short",
-  }).format(momento);
+  return fechaColombiana(valor) || "Sin fecha";
 }
 
 function normalizar(valor) {
@@ -55,12 +52,22 @@ function mensajeError(error) {
   return mensajeSesion(error);
 }
 
-export default function VinculacionGraduandos({ actorId }) {
+export default function VinculacionGraduandos({ actorId, estadoInicial = "" }) {
   const [pagina, establecerPagina] = useState(1);
   const [paginaCuentas, establecerPaginaCuentas] = useState(1);
   const [busqueda, establecerBusqueda] = useState("");
-  const [estadoVinculo, establecerEstadoVinculo] = useState("");
+  const [estadoVinculo, establecerEstadoVinculo] = useState(estadoInicial);
   const [busquedaCuenta, establecerBusquedaCuenta] = useState("");
+  const [busquedaEnCurso, escribirBusqueda] = useState("");
+  const [cuentaEnCurso, escribirCuenta] = useState("");
+  useEffect(() => {
+    const espera = setTimeout(() => { establecerBusqueda(busquedaEnCurso.trim()); establecerPagina(1); }, 300);
+    return () => clearTimeout(espera);
+  }, [busquedaEnCurso]);
+  useEffect(() => {
+    const espera = setTimeout(() => { establecerBusquedaCuenta(cuentaEnCurso.trim()); establecerPaginaCuentas(1); }, 300);
+    return () => clearTimeout(espera);
+  }, [cuentaEnCurso]);
   const [graduando, establecerGraduando] = useState(null);
   const [cuentaId, establecerCuentaId] = useState("");
   const [confirmar, establecerConfirmar] = useState(false);
@@ -146,6 +153,7 @@ export default function VinculacionGraduandos({ actorId }) {
     establecerCuentaId("");
     establecerPaginaCuentas(1);
     establecerBusquedaCuenta("");
+    escribirCuenta("");
     establecerMotivo("");
     establecerErrorMotivo("");
     establecerConfirmar(false);
@@ -177,18 +185,21 @@ export default function VinculacionGraduandos({ actorId }) {
         <CardHeader className="p-4 sm:p-6">
           <CardTitle className="font-heading text-xl">Vinculación de graduandos</CardTitle>
           <CardDescription className="text-sm leading-relaxed">
-            Relaciona una cuenta con rol Graduando y un graduando operativo mediante sus identificadores.
-            Un nombre, correo, documento o teléfono parecido no concede acceso.
+            El registro identifica a la persona y cada inscripción indica en qué ceremonia participa.
+            Al vincular una cuenta, le permites consultar su registro.
           </CardDescription>
         </CardHeader>
       </Card>
 
       <label className="grid max-w-md gap-1 text-sm font-medium" htmlFor="buscar-graduando-operativo">
         Buscar graduando
-        <input ref={filtroGraduandos} id="buscar-graduando-operativo" value={busqueda} onChange={evento => { establecerBusqueda(evento.target.value); establecerPagina(1); }}
-          placeholder="Nombre o identificador"
+        <input ref={filtroGraduandos} id="buscar-graduando-operativo" type="search" maxLength={150} value={busquedaEnCurso} onChange={evento => escribirBusqueda(evento.target.value)}
+          placeholder="Nombre o documento"
           className="h-11 rounded-md border border-input bg-background px-3 text-base" />
       </label>
+      {(busquedaEnCurso || estadoVinculo) && <Button type="button" variant="outline" onClick={() => {
+        escribirBusqueda(""); establecerBusqueda(""); establecerEstadoVinculo(""); establecerPagina(1);
+      }}>Limpiar filtros</Button>}
 
       <label className="grid max-w-md gap-1 text-sm font-medium" htmlFor="estado-vinculo-graduando">
         Estado de vinculación
@@ -207,13 +218,14 @@ export default function VinculacionGraduandos({ actorId }) {
       <p role="status" className="text-sm text-muted-foreground">
         {lista.isPending ? "Cargando graduandos…" : ""}
         {resultado?.anulado && !lista.isPending
-          ? `La vinculación ${resultado.id} quedó anulada. La cuenta ${resultado.cuenta.id} ya no accede a ese graduando. Las inscripciones no se movieron.`
+          ? 'La cuenta perdió el acceso al perfil operativo. Las inscripciones se conservan.'
           : ""}
         {resultado && !resultado.anulado && !lista.isPending
-          ? `La vinculación ${resultado.id} quedó activa. Cuenta ${resultado.cuenta.id} y graduando ${resultado.graduando.id}. Decisión: ${fecha(resultado.decidida_en)}${resultado.anterior ? `. La cuenta anterior ${resultado.anterior.cuenta_id} quedó sin ese acceso.` : ""}`
+          ? `${resultado.cuenta.nombre} ya tiene acceso al perfil de ${resultado.graduando.nombre_completo}.`
           : ""}
       </p>
-      {lista.data && visibles.length === 0 && (
+      {lista.data?.total > 0 && <p className="text-sm text-muted-foreground">{lista.data.total} graduandos</p>}
+      {!lista.isFetching && lista.data && visibles.length === 0 && (
         <p className="text-sm text-muted-foreground">No hay graduandos operativos para este filtro.</p>
       )}
 
@@ -229,15 +241,19 @@ export default function VinculacionGraduandos({ actorId }) {
                   <Badge variant={item.vinculo ? "default" : "outline"}>{item.vinculo ? "Vinculada" : "Sin vínculo"}</Badge>
                 </div>
                 <CardDescription className="space-y-1 text-sm">
-                  <span className="block">Identificador {item.id}</span>
+                  <span className="block">Documento · {item.documento ?? "No registrado"}</span>
                   {item.homonimo && <Badge variant="secondary">Nombre compartido</Badge>}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 p-4 pt-0 sm:p-5 sm:pt-0">
+                {item.inscripciones?.length > 0 ? <ul aria-label="Inscripciones" className="space-y-1 text-sm text-muted-foreground">
+                  {item.inscripciones.map(fila => <li key={fila.id}>{fila.institucion} · {fila.ceremonia} · {fecha(fila.fecha)}</li>)}
+                  {item.inscripciones_total > item.inscripciones.length && <li>{item.inscripciones_total - item.inscripciones.length} inscripciones anteriores</li>}
+                </ul> : <p className="text-sm text-muted-foreground">Sin inscripciones registradas</p>}
                 {item.vinculo ? (
                   <div className="space-y-3">
                     <p className="text-sm leading-relaxed [overflow-wrap:anywhere]">
-                      {`Cuenta ${item.vinculo.cuenta_id}${item.vinculo.cuenta_nombre ? ` · ${item.vinculo.cuenta_nombre}` : ""}${item.vinculo.cuenta_correo ? ` · ${item.vinculo.cuenta_correo}` : ""}. Decidida el ${fecha(item.vinculo.decidida_en)}`}
+                      {`Cuenta vinculada · ${item.vinculo.cuenta_nombre ?? "No registrada"}${item.vinculo.cuenta_correo ? ` · ${item.vinculo.cuenta_correo}` : ""} · ${fecha(item.vinculo.decidida_en)}`}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" className="min-h-11 h-auto whitespace-normal" onClick={evento => preparar(item, "corregir", evento.currentTarget)}>
@@ -258,7 +274,7 @@ export default function VinculacionGraduandos({ actorId }) {
                   <ul className="space-y-2 border-t border-border pt-3 text-sm text-muted-foreground">
                     {item.anteriores.map(anterior => (
                       <li key={anterior.id} className="[overflow-wrap:anywhere]">
-                        {`Vinculación ${anterior.id} anulada. Cuenta anterior ${anterior.cuenta_id}${anterior.cuenta_nombre ? ` · ${anterior.cuenta_nombre}` : ""}. ${fecha(anterior.anulado_en)}. ${anterior.motivo ?? ""}`}
+                        {`Vínculo anterior anulado · ${anterior.cuenta_nombre ?? "Cuenta sin nombre registrado"} · ${fecha(anterior.anulado_en)}. ${anterior.motivo ?? ""}`}
                       </li>
                     ))}
                   </ul>
@@ -293,19 +309,19 @@ export default function VinculacionGraduandos({ actorId }) {
           {graduando && (
             <div className="space-y-4 text-sm">
               <p className="[overflow-wrap:anywhere]">
-                <span className="font-medium text-foreground">Graduando {graduando.id}.</span>{" "}
-                {graduando.nombre_completo}
+                <span className="font-medium text-foreground">{graduando.nombre_completo}</span>
+                {graduando.documento && ' · Documento ' + graduando.documento}
               </p>
               {modo === "corregir" && graduando.vinculo && (
                 <p className="rounded-md border border-border bg-muted p-3 [overflow-wrap:anywhere]">
-                  {`Acceso actual: cuenta ${graduando.vinculo.cuenta_id}${graduando.vinculo.cuenta_nombre ? ` · ${graduando.vinculo.cuenta_nombre}` : ""}. Esta relación se anula al confirmar la cuenta nueva.`}
+                  {`Cuenta actual · ${graduando.vinculo.cuenta_nombre ?? 'Nombre sin registrar'}. Al confirmar, esa cuenta perderá el acceso.`}
                 </p>
               )}
               <label className="grid gap-1 font-medium" htmlFor="buscar-cuenta-graduando">
                 Buscar cuenta
-                <input id="buscar-cuenta-graduando" value={busquedaCuenta}
-                  onChange={evento => { establecerBusquedaCuenta(evento.target.value); establecerPaginaCuentas(1); establecerCuentaId(""); }}
-                  placeholder="Nombre, correo o identificador"
+                <input id="buscar-cuenta-graduando" type="search" maxLength={150} value={cuentaEnCurso}
+                  onChange={evento => { escribirCuenta(evento.target.value); establecerCuentaId(""); }}
+                  placeholder="Nombre o correo"
                   className="h-11 rounded-md border border-input bg-background px-3 text-base font-normal" />
               </label>
               {cuentas.isPending && <p role="status">Cargando cuentas…</p>}
@@ -322,7 +338,6 @@ export default function VinculacionGraduandos({ actorId }) {
                     <span className="min-w-0 [overflow-wrap:anywhere]">
                       <span className="block font-medium">{item.nombre}</span>
                       <span className="block text-muted-foreground">{item.correo}</span>
-                      <span className="block text-muted-foreground">Identificador {item.id}</span>
                     </span>
                   </label>
                 ))}
@@ -363,7 +378,7 @@ export default function VinculacionGraduandos({ actorId }) {
             <AlertDialogTitle>{modo === "corregir" ? "Confirmar la corrección" : "Confirmar vinculación"}</AlertDialogTitle>
             <AlertDialogDescription className="space-y-2 [overflow-wrap:anywhere]">
               <span className="block">
-                Graduando {graduando?.id}: {graduando?.nombre_completo}. Cuenta {cuenta?.id}: {cuenta?.nombre} ({cuenta?.correo}).
+                {cuenta?.nombre} ({cuenta?.correo}) tendrá acceso al perfil de {graduando?.nombre_completo}.
               </span>
               {modo === "corregir" && (
                 <span className="block">

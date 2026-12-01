@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Actions\Autenticacion\DesafioDeCorreo;
+use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Jobs\NotificarDecisionInstitucional;
 use App\Models\Institucion;
 use App\Models\Rol;
@@ -41,7 +42,7 @@ class DecidirSolicitudInstitucional
             $sede = new Sede;
             $sede->forceFill([
                 'institucion_id' => $institucion->id,
-                'nombre' => $solicitud->sede_nombre,
+                'nombre' => $solicitud->sede_nombre !== '' ? $solicitud->sede_nombre : Sede::AMBITO_INSTITUCIONAL,
             ])->save();
 
             if (! $solicitud->requiere_activacion) {
@@ -191,7 +192,7 @@ class DecidirSolicitudInstitucional
     {
         try {
             Bus::dispatch((new NotificarDecisionInstitucional($id))
-                ->onConnection('database')->onQueue('registro-institucion'));
+                ->onConnection('database')->onQueue(app(TransporteDeCorreoSeguro::class)->colaPara('registro-institucion')));
         } catch (Throwable) {
             // La decisión ya quedó confirmada. El estado pendiente admite un reintento.
         }

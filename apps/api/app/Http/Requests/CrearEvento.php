@@ -23,12 +23,16 @@ class CrearEvento extends FormRequest
     public function rules(): array
     {
         return [
-            'evento' => ['required', 'array:institucion_id,sede_id,fecha,lugar,numero_ceremonias,operation_id'],
+            'evento' => ['required', 'array:institucion_id,sede_id,fecha,lugar,numero_ceremonias,ceremonias,operation_id'],
             'evento.institucion_id' => ['required', 'integer', 'min:1'],
             'evento.sede_id' => ['required', 'integer', 'min:1'],
             'evento.fecha' => ['required', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
             'evento.lugar' => ['nullable', 'string', 'max:255'],
             'evento.numero_ceremonias' => ['required', 'integer', 'between:1,6'],
+            'evento.ceremonias' => ['sometimes', 'array', 'list', 'size:'.((int) $this->input('numero_ceremonias'))],
+            'evento.ceremonias.*' => ['array:nombre,hora'],
+            'evento.ceremonias.*.nombre' => ['nullable', 'string', 'max:255'],
+            'evento.ceremonias.*.hora' => ['nullable', 'date_format:H:i'],
             'evento.operation_id' => ['required', 'uuid'],
         ];
     }

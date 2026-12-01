@@ -19,8 +19,9 @@ export type Credenciales = { email: string; password: string; remember?: boolean
 export type DatosRestablecimiento = { email: string; token: string; password: string; password_confirmation: string };
 
 const contratoCuentas = z.object({
-  data: z.array(z.object({ id: z.number().int(), nombre: z.string(), correo: z.string(), activa: z.boolean(), principal: z.boolean(), roles: z.array(z.string()), creada_en: z.string().nullable(), acceso_disponible: z.boolean(), cambio_clave_pendiente: z.boolean() })),
+  data: z.array(z.object({ id: z.number().int(), nombre: z.string(), correo: z.string(), activa: z.boolean(), principal: z.boolean(), roles: z.array(z.string()), creada_en: z.string().nullable(), alta_en: z.string().nullable().optional(), acceso_disponible: z.boolean(), cambio_clave_pendiente: z.boolean() })),
   hayMas: z.boolean(),
+  total: z.number().int().nonnegative().optional(),
   alta_disponible: z.boolean().optional(),
 });
 const rutaCuentas = '/api/administracion/cuentas';
@@ -214,6 +215,8 @@ const resumenSolicitud = z.object({
 const paginaSolicitudes = z.object({
   data: z.array(resumenSolicitud),
   hayMas: z.boolean(),
+  total: z.number().int().nonnegative(),
+  ultimaPagina: z.number().int().positive(),
 });
 const detalleSolicitud = z.object({
   data: resumenSolicitud.extend({
@@ -249,9 +252,11 @@ const ambitoInstitucional = z.object({
 });
 
 export async function listarSolicitudesInstitucionales(
-  estado: EstadoSolicitud, pagina: number, signal: AbortSignal,
+  estado: EstadoSolicitud, pagina: number, signal: AbortSignal, buscar = '',
 ) {
-  const respuesta = await solicitar(`${rutaSolicitudes}?estado=${estado}&page=${pagina}`, signal);
+  const parametros = new URLSearchParams({ estado, page: String(pagina) });
+  if (buscar) parametros.set('buscar', buscar);
+  const respuesta = await solicitar(`${rutaSolicitudes}?${parametros}`, signal);
   return leerJson(respuesta, paginaSolicitudes);
 }
 
@@ -277,6 +282,9 @@ export async function reintentarAvisoInstitucional(id: number) {
 const graduandoOperativo = z.object({
   id: z.number().int(),
   nombre_completo: z.string(),
+  documento: z.string().nullable().optional(),
+  inscripciones: z.array(z.object({ id: z.number().int(), institucion: z.string(), ceremonia: z.string(), fecha: z.string() })).optional(),
+  inscripciones_total: z.number().int().optional(),
   homonimo: z.boolean(),
   vinculo: z.object({
     id: z.number().int(),
@@ -302,6 +310,7 @@ const graduandoOperativo = z.object({
 const paginaGraduandos = z.object({
   data: z.array(graduandoOperativo),
   hayMas: z.boolean(),
+  total: z.number().int().optional(),
 });
 const paginaCuentasGraduando = z.object({
   data: z.array(z.object({
@@ -310,6 +319,7 @@ const paginaCuentasGraduando = z.object({
     correo: z.string(),
   })),
   hayMas: z.boolean(),
+  total: z.number().int().optional(),
 });
 const vinculoGraduandoCreado = z.object({
   data: z.object({

@@ -68,7 +68,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $esRecuperacion($request) && ! $esRegistroGraduando($request) && ! $esRegistroInstitucion($request) && ! $esIdentidad($request) && ! $esGasto($request)) {
                 return $respuesta;
             }
-            if ($request->routeIs('registro-institucion.solicitar') && $respuesta->getStatusCode() === 503) {
+            if ($request->routeIs('registro-institucion.solicitar', 'registro-graduando.solicitar', 'perfil.correo.solicitar') && $respuesta->getStatusCode() === 503) {
                 $respuesta = response()->json(['message' => 'El envío de códigos no está disponible en este momento.'], 503);
             } elseif ($esGasto($request) && $respuesta->getStatusCode() === 503) {
                 $respuesta = response()->json(['message' => 'Los gastos todavía no están disponibles.'], 503);

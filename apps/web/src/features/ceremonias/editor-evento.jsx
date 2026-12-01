@@ -17,6 +17,7 @@ export function EditorEvento({ evento, catalogo, conectado, clave, alGuardar, al
   const [abierto, setAbierto] = useState(false);
   const [institucion, setInstitucion] = useState("");
   const [sede, setSede] = useState("");
+  const [cantidad, setCantidad] = useState(1);
   const [errores, setErrores] = useState({});
   const [edicion, setEdicion] = useState(evento);
   const operacion = useRef(null);
@@ -37,6 +38,7 @@ export function EditorEvento({ evento, catalogo, conectado, clave, alGuardar, al
     if (valor) {
       setInstitucion("");
       setSede("");
+      setCantidad(1);
       setErrores({});
       setEdicion(evento);
       guardado.reset();
@@ -82,7 +84,10 @@ export function EditorEvento({ evento, catalogo, conectado, clave, alGuardar, al
         responsable: leer("responsable") || null, observaciones: leer("observaciones") || null,
       };
     } else {
-      const alta = { ...entrada, institucion_id: Number(institucion), sede_id: Number(sede), numero_ceremonias: Number(leer("numCer")) };
+      const ceremonias = Array.from({ length: cantidad }, (_, indice) => ({
+        nombre: leer("nueva-ceremonia-" + indice) || null, hora: leer("nueva-hora-" + indice) || null,
+      }));
+      const alta = { ...entrada, institucion_id: Number(institucion), sede_id: Number(sede), numero_ceremonias: cantidad, ceremonias };
       const huella = JSON.stringify(alta);
       if (operacion.current && operacion.current.huella !== huella) {
         marcar({ general: "Ya se envió un intento sin confirmación. Revisa la lista y vuelve a ingresar los datos originales para reintentar." });
@@ -197,10 +202,18 @@ export function EditorEvento({ evento, catalogo, conectado, clave, alGuardar, al
             ) : (
               <div className="space-y-1">
                 <Label htmlFor="numCer">Número de ceremonias</Label>
-                <select id="numCer" name="numCer" className={estiloSelector} {...atributos("numCer")}>
+                <select id="numCer" name="numCer" className={estiloSelector} {...atributos("numCer")} value={cantidad}
+                  onChange={evento => { atributos("numCer").onChange?.(evento); setCantidad(Number(evento.target.value)); }}>
                   {[1, 2, 3, 4, 5, 6].map(numero => <option key={numero} value={numero}>{numero}</option>)}
                 </select>
                 {avisoCampo("numCer")}
+                {Array.from({ length: cantidad }, (_, indice) => <fieldset key={indice} className="min-w-0 space-y-2 rounded-md border p-3">
+                  <legend className="px-1 text-sm font-semibold">Ceremonia {indice + 1}</legend>
+                  <Label htmlFor={"nueva-ceremonia-" + indice}>Nombre</Label>
+                  <Input id={"nueva-ceremonia-" + indice} name={"nueva-ceremonia-" + indice} maxLength={255} placeholder={"Ceremonia " + (indice + 1)} />
+                  <Label htmlFor={"nueva-hora-" + indice}>Hora (opcional)</Label>
+                  <Input id={"nueva-hora-" + indice} name={"nueva-hora-" + indice} type="time" className="min-w-0" />
+                </fieldset>)}
               </div>
             )}
           </fieldset>

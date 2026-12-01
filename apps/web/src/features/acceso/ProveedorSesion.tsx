@@ -12,6 +12,8 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
   const avisoSalida = useRef<ReturnType<typeof toast>>();
   const consulta = useRef<AbortController>();
   const operacion = useRef<AbortController>();
+  const estadoActual = useRef(estado);
+  estadoActual.current = estado;
   const clienteConsultas = useQueryClient();
   const { pathname } = useLocation();
 
@@ -25,6 +27,8 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
     } catch (error) {
       if (control.signal.aborted) return;
       if (error instanceof ErrorSesion && [401, 403].includes(error.estado)) {
+        const anterior = estadoActual.current;
+        if (anterior.tipo === 'autenticado') void limpiarConsultas(anterior.identidad.id).catch(() => {});
         clienteConsultas.clear();
         establecerEstado(anterior => ({
           tipo: 'anonimo',
@@ -46,12 +50,12 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
   }, [clienteConsultas]);
 
   useEffect(() => {
-    void comprobar();
+    if (estadoActual.current.tipo !== 'anonimo') void comprobar();
   }, [comprobar, pathname]);
 
   useEffect(() => {
     const alVolver = () => {
-      if (document.visibilityState === 'visible') void comprobar();
+      if (document.visibilityState === 'visible' && estadoActual.current.tipo !== 'anonimo') void comprobar();
     };
     window.addEventListener('focus', alVolver);
     window.addEventListener('online', alVolver);
@@ -106,9 +110,16 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
     }
   });
 
-  return <ContextoSesion.Provider value={{ estado, iniciar, cerrar, comprobar }}>
+  const finalizarCambioDeCredencial = async (aviso: string) => {
+    consulta.current?.abort();
+    if (estado.tipo === 'autenticado') await limpiarConsultas(estado.identidad.id).catch(() => {});
+    clienteConsultas.clear();
+    establecerEstado({ tipo: 'anonimo', aviso });
+  };
+
+  return <ContextoSesion.Provider value={{ estado, iniciar, cerrar, comprobar, finalizarCambioDeCredencial }}>
     {estado.tipo === 'autenticado' && estado.identidad.cambio_clave_pendiente
-      ? <CambioInicial key={estado.identidad.id} alTerminar={() => { clienteConsultas.clear(); establecerEstado({ tipo: 'anonimo', aviso: 'Contraseña actualizada. Ingresa con tu nueva contraseña.' }); }} alCerrar={() => void cerrar()} />
+      ? <CambioInicial key={estado.identidad.id} alTerminar={() => void finalizarCambioDeCredencial('Contraseña actualizada. Ingresa con tu nueva contraseña.')} alCerrar={() => void cerrar()} />
       : children}
   </ContextoSesion.Provider>;
 }

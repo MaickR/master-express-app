@@ -13,10 +13,23 @@ class TransporteDeCorreoSeguro
 
     public function sandboxLocalActivo(): bool
     {
-        return app()->environment('local')
+        return ($this->aceptacionSandbox() || app()->environment('local'))
             && config('mail.transaccional.prueba_real_local') === true
             && config('mail.transaccional.resend_sandbox') === true
             && config('mail.from.address') === 'onboarding@resend.dev';
+    }
+
+    public function aceptacionSandbox(): bool
+    {
+        return config('mail.transaccional.aceptacion_sandbox') === true
+            && app()->environment('testing') && config('database.default') === 'mysql_pruebas'
+            && (int) config('database.connections.mysql_pruebas.port') === 3328
+            && config('auth.url_spa') === 'http://127.0.0.1:5188';
+    }
+
+    public function colaPara(string $cola): string
+    {
+        return $this->aceptacionSandbox() ? 'aceptacion-correo-'.$cola : $cola;
     }
 
     public function permiteDestinatario(string $correo): bool
@@ -35,7 +48,7 @@ class TransporteDeCorreoSeguro
         }
 
         return ! str_ends_with($correo, '.invalid') && (app()->isProduction()
-            || (app()->environment('local') && config('mail.transaccional.prueba_real_local') === true
+            || ((app()->environment('local') || $this->sandboxLocalActivo()) && config('mail.transaccional.prueba_real_local') === true
                 && in_array($correo, config('mail.transaccional.destinatarios_locales', []), true)));
     }
 

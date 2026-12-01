@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Autenticacion\HistorialCorreo;
 use App\Actions\Autenticacion\RevocarSesiones;
+use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Http\Requests\SolicitudRecuperacion;
 use App\Jobs\EnviarEnlaceDeRecuperacion;
 use App\Models\EventoDeCuenta;
@@ -21,7 +22,7 @@ class RecuperacionController
     public function solicitar(SolicitudRecuperacion $request): Response
     {
         EnviarEnlaceDeRecuperacion::dispatch($request->validated('email'))
-            ->onConnection(config('auth.cola_recuperacion'))->onQueue('recuperacion');
+            ->onConnection(config('auth.cola_recuperacion'))->onQueue(app(TransporteDeCorreoSeguro::class)->colaPara('recuperacion'));
         if (config('auth.cola_recuperacion') !== 'sync') {
             HistorialCorreo::registrar('recuperacion', 'encolado');
         }

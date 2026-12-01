@@ -5,6 +5,7 @@ import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { Paginador } from '@/features/ventas/consulta-comercial';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
+import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 
 const ambito = [['institucion_id', 'Institución'], ['evento_id', 'Evento'], ['ceremonia_id', 'Ceremonia']];
 const porFecha = [['desde', 'Desde', 'date'], ['hasta', 'Hasta', 'date']];
@@ -28,6 +29,7 @@ const informes = {
 export default function InformeAgrupado({ actorId, tipo }) {
   const [filtros, aplicar] = useState({});
   const [pagina, cambiar] = useState(1);
+  const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(nuevos => { aplicar(nuevos); cambiar(1); });
   const informe = informes[tipo];
   const ruta = '/api/administracion/reportes/' + tipo;
   const consulta = useQuery({
@@ -48,13 +50,10 @@ export default function InformeAgrupado({ actorId, tipo }) {
   const datos = consulta.isSuccess ? consulta.data : null;
   return <section className="space-y-3">
     <h3 className="font-semibold">{informe.titulo}</h3>
-    {informe.filtros.length > 0 && <form className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" onSubmit={evento => {
-      evento.preventDefault();
-      aplicar(Object.fromEntries([...new FormData(evento.currentTarget)].filter(([, valor]) => valor)));
-      cambiar(1);
-    }}>
+    {informe.filtros.length > 0 && <form className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label="Filtrar informe" {...formulario}>
       {informe.filtros.map(([nombre, etiqueta, clase = 'number']) => <label key={nombre}>{clase === 'number' ? 'ID de ' + etiqueta.toLowerCase() : etiqueta}<Input name={nombre} type={clase} min={clase === 'number' ? 1 : undefined} /></label>)}
-      <Button type="submit" className="self-end">Aplicar filtros</Button>
+      {modificado && <Button type="reset" variant="outline" className="self-end">Limpiar filtros</Button>}
+      {rangoInvalido && <p className="text-sm text-error" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>}
     {consulta.isPending && <p>Consultando informe…</p>}
     {consulta.isError && <p role="alert">No se pudo consultar el informe. <Button onClick={() => consulta.refetch()}>Reintentar</Button></p>}

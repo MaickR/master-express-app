@@ -43,6 +43,11 @@ class PaquetesTest extends CasoMySql
         $this->deleteJson($ruta)->assertMethodNotAllowed();
         $this->assertDatabaseHas('paquetes', ['id' => $id, 'referencia' => '0007', 'precio' => 4294967295, 'activo' => 1,
             'creado_por' => $actor->id, 'actualizado_por' => $actor->id, 'revision' => 4]);
+        $this->postJson($ruta.'/retiro', ['revision' => 3])->assertConflict();
+        $this->postJson($ruta.'/retiro', ['revision' => 4])->assertOk()->assertJsonPath('referenciado', false);
+        $this->getJson($ruta)->assertOk()->assertJsonPath('data.activo', false)->assertJsonPath('data.revision', 5)
+            ->assertJsonPath('data.precio', 4294967295);
+        $this->postJson($ruta.'/estado', ['revision' => 5, 'activo' => true])->assertOk()->assertJsonPath('data.activo', true);
     }
 
     public function test_api_rechaza_precios_invalidos_y_referencias_numericas_o_duplicadas(): void

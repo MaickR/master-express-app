@@ -6,6 +6,9 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
+import { CampoImporte } from '@/shared/components/campo-importe';
+import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
+import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { Textarea } from '@/shared/ui/textarea';
 import { formatoCOP, importeValido, operarGasto, usarListaGastos, usarOpcionesGastos } from './cliente-gastos';
 
@@ -26,10 +29,10 @@ function Campo({ etiqueta, error, children }) {
   );
 }
 
-function Selector({ etiqueta, valor, cambiar, opciones, inicial, error }) {
+function Selector({ etiqueta, valor, cambiar, opciones, inicial, error, nombre }) {
   return (
     <Campo etiqueta={etiqueta} error={error}>
-      <select className={claseSelect} value={valor} onChange={e => cambiar(e.target.value)} aria-invalid={Boolean(error)}>
+      <select name={nombre} className={claseSelect} value={valor} onChange={cambiar ? e => cambiar(e.target.value) : undefined} aria-invalid={Boolean(error)}>
         <option value="">{inicial}</option>
         {opciones.map(opcion => <option key={opcion.id} value={opcion.id}>{opcion.nombre}</option>)}
       </select>
@@ -37,47 +40,41 @@ function Selector({ etiqueta, valor, cambiar, opciones, inicial, error }) {
   );
 }
 
-export function FiltrosGastos({ filtros, cambiar, opciones }) {
-  const [buscar, setBuscar] = useState('');
-  const [desde, setDesde] = useState('');
-  const [hasta, setHasta] = useState('');
-  const eventos = opciones.eventos.filter(fila => !filtros.institucion_id || String(fila.institucion_id) === filtros.institucion_id);
-  const evento = eventos.find(fila => String(fila.id) === filtros.evento_id);
+export function FiltrosGastos({ cambiar, opciones }) {
+  const [ambito, elegirAmbito] = useState({});
+  const eventos = opciones.eventos.filter(fila => !ambito.institucion_id || String(fila.institucion_id) === ambito.institucion_id);
+  const evento = eventos.find(fila => String(fila.id) === ambito.evento_id);
   const ceremonias = evento?.ceremonias ?? eventos.flatMap(fila => fila.ceremonias.map(ceremonia => ({
     ...ceremonia, nombre: fila.nombre + ' · ' + ceremonia.nombre,
   })));
-  const aplicar = e => {
-    e.preventDefault();
-    const datos = Object.fromEntries(new FormData(e.currentTarget));
-    cambiar({ ...filtros, ...datos, buscar: buscar.trim() });
-  };
+  const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(cambiar);
+
+  function cambiarAmbito(eventoCambio) {
+    const campo = eventoCambio.target.name;
+    const campos = eventoCambio.currentTarget.elements;
+    if (campo === 'institucion_id') campos.evento_id.value = '';
+    if (campo === 'institucion_id' || campo === 'evento_id') campos.ceremonia_id.value = '';
+    elegirAmbito({ institucion_id: campos.institucion_id.value, evento_id: campos.evento_id.value });
+    formulario.onChange(eventoCambio);
+  }
 
   return (
-    <form className="grid gap-3 rounded-lg border bg-card p-3 sm:grid-cols-2 xl:grid-cols-4" onSubmit={aplicar} aria-label="Filtros de gastos">
+    <form className="grid gap-3 rounded-lg border bg-card p-3 sm:grid-cols-2 xl:grid-cols-4" {...formulario} onChange={cambiarAmbito}
+      onReset={() => { elegirAmbito({}); formulario.onReset(); }} aria-label="Filtros de gastos">
       <Campo etiqueta="Concepto o referencia">
-        <Input value={buscar} onChange={e => setBuscar(e.target.value)} maxLength={160} className="min-h-11" />
+        <Input name="buscar" type="search" maxLength={160} className="min-h-11" />
       </Campo>
-      <Campo etiqueta="Desde"><Input className="min-h-11" type="date" name="desde" max={hasta || undefined}
-        value={desde} onChange={e => setDesde(e.target.value)} /></Campo>
-      <Campo etiqueta="Hasta"><Input className="min-h-11" type="date" name="hasta" min={desde || undefined}
-        value={hasta} onChange={e => setHasta(e.target.value)} /></Campo>
-      <Selector etiqueta="Institución" valor={filtros.institucion_id ?? ''} opciones={opciones.instituciones} inicial="Todas"
-        cambiar={institucion_id => cambiar({ ...filtros, institucion_id, evento_id: '', ceremonia_id: '' })} />
-      <Selector etiqueta="Evento" valor={filtros.evento_id ?? ''} opciones={eventos} inicial="Todos"
-        cambiar={evento_id => cambiar({ ...filtros, evento_id, ceremonia_id: '' })} />
-      <Selector etiqueta="Ceremonia" valor={filtros.ceremonia_id ?? ''} opciones={ceremonias} inicial="Todas"
-        cambiar={ceremonia_id => cambiar({ ...filtros, ceremonia_id })} />
-      <Selector etiqueta="Categoría" valor={filtros.categoria ?? ''} inicial="Todas"
-        opciones={opciones.categorias.map(nombre => ({ id: nombre, nombre }))}
-        cambiar={categoria => cambiar({ ...filtros, categoria })} />
-      <Selector etiqueta="Estado" valor={filtros.estado ?? ''} inicial="Todos"
-        opciones={[{ id: 'registrado', nombre: 'Registrado' }, { id: 'anulado', nombre: 'Anulado' }]}
-        cambiar={estado => cambiar({ ...filtros, estado })} />
-      <div className="flex flex-wrap gap-2 sm:col-span-2">
-        <Button type="submit" variant="outline" className="min-h-11">Aplicar filtros</Button>
-        <Button type="button" variant="ghost" className="min-h-11"
-          onClick={() => { setBuscar(''); setDesde(''); setHasta(''); cambiar({}); }}>Limpiar filtros</Button>
-      </div>
+      <Campo etiqueta="Desde"><Input className="min-h-11" type="date" name="desde" /></Campo>
+      <Campo etiqueta="Hasta"><Input className="min-h-11" type="date" name="hasta" aria-invalid={rangoInvalido} /></Campo>
+      <Selector nombre="institucion_id" etiqueta="Institución" opciones={opciones.instituciones} inicial="Todas" />
+      <Selector nombre="evento_id" etiqueta="Evento" opciones={eventos} inicial="Todos" />
+      <Selector nombre="ceremonia_id" etiqueta="Ceremonia" opciones={ceremonias} inicial="Todas" />
+      <Selector nombre="categoria" etiqueta="Categoría" inicial="Todas"
+        opciones={opciones.categorias.map(nombre => ({ id: nombre, nombre }))} />
+      <Selector nombre="estado" etiqueta="Estado" inicial="Todos"
+        opciones={[{ id: 'registrado', nombre: 'Registrado' }, { id: 'anulado', nombre: 'Anulado' }]} />
+      {modificado && <Button type="reset" variant="outline" className="min-h-11 self-end">Limpiar filtros</Button>}
+      {rangoInvalido && <p className="text-sm text-error sm:col-span-2" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>
   );
 }
@@ -174,9 +171,9 @@ function EditorGasto({ actorId, operacion, cerrar, opciones, conectado }) {
                     maxLength={maximo} aria-invalid={Boolean(errores[clave])} />
                 </Campo>
               ))}
-              <Campo etiqueta="Importe (COP)" error={errores.importe_cop}>
-                <Input required ref={importe} type="text" inputMode="numeric" className="min-h-11" value={datos.importe_cop}
-                  onChange={e => cambiar('importe_cop', e.target.value)} aria-invalid={Boolean(errores.importe_cop)} />
+              <Campo etiqueta="Importe" error={errores.importe_cop}>
+                <CampoImporte required ref={importe} className="min-h-11" value={datos.importe_cop}
+                  cambiar={valor => cambiar('importe_cop', valor)} aria-invalid={Boolean(errores.importe_cop)} />
               </Campo>
               <Campo etiqueta="Fecha del gasto" error={errores.fecha}>
                 <Input required className="min-h-11" type="date" min="1000-01-01" max="9999-12-31" value={datos.fecha}
@@ -243,7 +240,7 @@ export default function GestionGastos({ actorId }) {
       </div>
       {!conectado && <p role="status">Sin conexión. La información visible puede estar desactualizada.</p>}
       {aviso && <p role="status" className="text-exito">{aviso}</p>}
-      {!indisponible && <FiltrosGastos filtros={filtros} opciones={opciones} cambiar={nuevos => { setFiltros(nuevos); setPagina(1); }} />}
+      {!indisponible && <FiltrosGastos opciones={opciones} cambiar={nuevos => { setFiltros(nuevos); setPagina(1); }} />}
       {consultaOpciones.isError && <p role="alert">No se pudieron consultar las opciones de gastos. <Button variant="link"
         className="min-h-11" onClick={() => consultaOpciones.refetch()}>Volver a intentar</Button></p>}
       {lista.isError && <div role="alert">
@@ -273,7 +270,7 @@ export default function GestionGastos({ actorId }) {
                 <CardContent className="flex flex-wrap justify-between gap-3 p-3 sm:p-4">
                   <div className="min-w-0 flex-1 basis-40">
                     <p className="break-words font-semibold">{gasto.concepto}</p>
-                    <p className="break-words text-sm text-muted-foreground">{gasto.categoria} · {gasto.fecha} · {gasto.fecha_pago ? 'Pagado el ' + gasto.fecha_pago : gasto.estado === 'anulado' ? 'Anulado' : 'Registrado'}</p>
+                    <p className="break-words text-sm text-muted-foreground">{gasto.categoria} · {fechaColombiana(gasto.fecha)} · {gasto.fecha_pago ? 'Pagado el ' + fechaColombiana(gasto.fecha_pago) : gasto.estado === 'anulado' ? 'Anulado' : 'Registrado'}</p>
                     <p className="break-words text-sm text-muted-foreground">
                       {gasto.institucion ? [gasto.institucion.nombre, gasto.ceremonia].filter(Boolean).join(' · ') : 'Gasto general'}
                     </p>

@@ -60,6 +60,14 @@ export function cambiarEstadoPaquete(paquete: Paquete) {
   return guardar(`${ruta}/${paquete.id}/estado`, { activo: !paquete.activo, revision: paquete.revision });
 }
 
+export async function retirarPaquete(paquete: Paquete) {
+  if (!navigator.onLine) throw new ErrorSesion(0);
+  const signal = AbortSignal.timeout(15000);
+  await solicitar('/sanctum/csrf-cookie', signal);
+  return leer(await solicitar(`${ruta}/${paquete.id}/retiro`, signal, { revision: paquete.revision }),
+    z.object({ referenciado: z.boolean().nullable() }));
+}
+
 export function mensajePaquetes(error: unknown): string {
   if (error instanceof ErrorSesion) {
     switch (error.estado) {
