@@ -58,6 +58,7 @@ Route::middleware(['auth:web', 'throttle:30,1'])->prefix('mi-perfil')->controlle
     Route::get('/', 'show');
     Route::post('/', 'guardar');
     Route::post('/contrasena', 'contrasena')->name('perfil.contrasena');
+    Route::post('/correo/codigo-actual', 'solicitarCorreoVigente')->middleware('throttle:solicitar-recuperacion')->name('perfil.correo.vigente');
     Route::post('/correo/codigo', 'solicitarCorreo')->middleware('throttle:solicitar-recuperacion')->name('perfil.correo.solicitar');
     Route::post('/correo/confirmacion', 'confirmarCorreo')->middleware('throttle:restablecer-contrasena')->name('perfil.correo.confirmar');
 });

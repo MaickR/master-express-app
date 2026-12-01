@@ -105,8 +105,18 @@ class ComercialController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $request->validate(['page' => ['sometimes', 'integer', 'between:1,1000000']]);
-        $pagina = $this->consultar($request->user(), $this->filtros($request))->select('ventas.id', 'ventas.registro_id', 'ventas.nombre_paquete', 'ventas.created_at')
+        $entrada = $request->validate([
+            'page' => ['sometimes', 'integer', 'between:1,1000000'],
+            'atencion' => ['sometimes', 'in:saldo-pendiente,abonos-por-confirmar'],
+        ]);
+        $consulta = $this->consultar($request->user(), $this->filtros($request));
+        match ($entrada['atencion'] ?? null) {
+            'saldo-pendiente' => $consulta->whereRaw('ventas.precio_cop > COALESCE(pagos.confirmado, 0)'),
+            'abonos-por-confirmar' => $consulta->whereExists(fn (Builder $abonos) => $abonos->selectRaw('1')->from('abonos')
+                ->whereColumn('abonos.venta_id', 'ventas.id')->whereNull('abonos.confirmado_en')),
+            default => null,
+        };
+        $pagina = $consulta->select('ventas.id', 'ventas.registro_id', 'ventas.nombre_paquete', 'ventas.created_at')
             ->selectRaw('CAST(precio_cop AS CHAR) precio_cop, CAST(COALESCE(confirmado,0) AS CHAR) recaudado_cop,
                 CAST(precio_cop - COALESCE(confirmado,0) AS CHAR) saldo_cop')
             ->orderByDesc('ventas.created_at')->orderByDesc('ventas.id')->paginate(25);
@@ -152,11 +162,16 @@ class ComercialController extends Controller
 
     public function show(Request $request, string $venta): JsonResponse
     {
-        $request->validate(['page' => ['sometimes', 'integer', 'between:1,1000000']]);
+        $entrada = $request->validate([
+            'page' => ['sometimes', 'integer', 'between:1,1000000'],
+            'atencion' => ['sometimes', 'in:abonos-por-confirmar'],
+        ]);
         $fila = $this->ventasVisibles($request->user())->where('id', $venta)->firstOrFail();
         $fila->componentes = json_decode($fila->componentes, true, flags: JSON_THROW_ON_ERROR);
         $fila->precio_cop = $this->textoEntero($fila->precio_cop);
-        $fila->recibos = DB::table('abonos')->where('venta_id', $venta)->orderByDesc('created_at')->orderByDesc('id')
+        $fila->recibos = DB::table('abonos')->where('venta_id', $venta)
+            ->when(isset($entrada['atencion']), fn (Builder $recibos) => $recibos->whereNull('confirmado_en'))
+            ->orderByDesc('created_at')->orderByDesc('id')
             ->select('id', 'serie', 'referencia_fisica', 'medio', 'created_at', 'confirmado_en', 'confirmado_por', 'registrado_por')
             ->selectRaw('CAST(importe_cop AS CHAR) importe_cop')->paginate(25);
         $fila->recibos->setCollection($fila->recibos->getCollection()->map(function (object $recibo): object {

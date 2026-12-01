@@ -1,7 +1,6 @@
 import { useContext, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, Eye, Package, Pencil, Plus, Power } from "lucide-react";
-import { toast } from "sonner";
 import { ErrorSesion } from "@/features/acceso/cliente-sesion";
 import { ContextoSesion } from "@/features/acceso/contexto-sesion";
 import { Badge } from "@/shared/ui/badge";
@@ -69,8 +68,8 @@ function ConfirmarEstado({ paquete, retiro, conectado, alCerrar, alRestaurarFoco
         <AlertDialogHeader>
           <AlertDialogTitle>{accion} paquete</AlertDialogTitle>
           <AlertDialogDescription className="break-words">
-            {retiro ? `«${paquete.nombre}» quedará inactivo y se podrá reactivar. Las referencias y operaciones históricas se conservan.` : paquete.activo
-              ? `«${paquete.nombre}» dejará de estar disponible en el catálogo activo. Su información quedará guardada.`
+            {retiro ? `«${paquete.nombre}» quedará inactivo y se podrá reactivar. MasterExpress verifica si el paquete tiene ventas vinculadas y conserva toda su historia comercial.` : paquete.activo
+              ? `«${paquete.nombre}» dejará de ofrecerse hasta que decidas activarlo de nuevo.`
               : `«${paquete.nombre}» volverá a estar disponible en el catálogo activo.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -90,6 +89,7 @@ function ConfirmarEstado({ paquete, retiro, conectado, alCerrar, alRestaurarFoco
 export default function GestionPrecios({ actorId }) {
   const [filtros, setFiltros] = useState({});
   const [pagina, setPagina] = useState(1);
+  const [aviso, informar] = useState("");
   const [dialogo, setDialogo] = useState(null);
   const encabezado = useRef(null);
   const activador = useRef(null);
@@ -115,6 +115,7 @@ export default function GestionPrecios({ actorId }) {
   });
 
   function abrir(evento, tipo, paquete) {
+    informar("");
     activador.current = evento.currentTarget;
     setDialogo({ tipo, paquete });
   }
@@ -138,7 +139,7 @@ export default function GestionPrecios({ actorId }) {
     if (cambiaListado && listado?.data.length === 1 && pagina > 1) setPagina(pagina - 1);
     setDialogo(null);
     void cliente.invalidateQueries({ queryKey: clave });
-    toast.success(mensaje);
+    informar(mensaje);
   }
 
   function alFallar(error) {
@@ -164,6 +165,7 @@ export default function GestionPrecios({ actorId }) {
         </Button>
       </header>
 
+      <p role="status" className={aviso ? "text-sm text-exito" : "sr-only"}>{aviso}</p>
       {!conectado && <p role="status" className="rounded-md bg-aviso-suave p-3 text-sm text-aviso">
         Sin conexión. La información que sigue abierta puede estar desactualizada.
         {fechaConsulta && ` Última consulta: ${fechaConsulta}.`}

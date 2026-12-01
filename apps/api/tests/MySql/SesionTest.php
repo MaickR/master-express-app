@@ -420,7 +420,96 @@ class SesionTest extends CasoMySql
         $this->assertDatabaseMissing('eventos_de_cuenta', ['cuenta_id' => $externa->id]);
     }
 
-    public function test_ultimo_administrador_activo_no_se_puede_suspender(): void
+    public function test_cambio_administrativo_de_correo_exige_titular_y_ambos_buzones(): void
+    {
+        config(['mail.default' => 'array', 'queue.connections.database.connection' => 'mysql_pruebas']);
+        $administrador = $this->crearUsuario(['administrador']);
+        $principal = $this->crearUsuario(['administrador']);
+        $principal->forceFill(['principal' => true])->saveOrFail();
+        $titular = $this->crearUsuario(['colaborador']);
+        $otro = $this->crearUsuario(['colaborador']);
+        $actor = $this->ingresar($administrador);
+        $sesion = $this->ingresar($titular);
+        $segundaSesion = $this->ingresar($titular);
+        $nuevo = 'cuenta-nueva@example.invalid';
+        $ruta = self::CUENTAS.'/'.$titular->id;
+        $propuesta = ['accion' => 'solicitar-cambio-correo', 'correo' => strtoupper($nuevo)];
+        $this->solicitar('POST', $ruta, $propuesta, $sesion)->assertForbidden();
+        $this->solicitar('POST', self::CUENTAS.'/'.$principal->id, $propuesta, $actor)->assertForbidden();
+        $this->solicitar('POST', self::CUENTAS.'/'.$administrador->id, $propuesta, $actor)->assertConflict();
+        $this->solicitar('POST', $ruta, ['correo' => $otro->email] + $propuesta, $actor)
+            ->assertUnprocessable()->assertJsonValidationErrors('operacion.correo');
+        $this->solicitar('POST', $ruta, ['accion' => 'editar', 'nombre' => 'Nombre de prueba', 'correo' => $nuevo], $actor)
+            ->assertUnprocessable()->assertJsonValidationErrors('operacion.correo');
+        $this->solicitar('POST', $ruta, $propuesta, $actor)->assertNoContent();
+        $this->assertSame($titular->email, $titular->fresh()->email);
+        $actual = $this->codigoDeCorreo($titular->email);
+
+        $verificar = '/api/mi-perfil/correo/codigo';
+        $confirmar = '/api/mi-perfil/correo/confirmacion';
+        $datos = ['email' => $nuevo, 'current_password' => $this->clave];
+        $this->solicitar('POST', $verificar, $datos, $sesion)
+            ->assertUnprocessable()->assertJsonValidationErrors('codigo_actual');
+        $this->solicitar('POST', $verificar, ['email' => 'otra-direccion@example.invalid', 'codigo_actual' => $actual] + $datos, $sesion)
+            ->assertUnprocessable()->assertJsonValidationErrors('codigo_actual');
+        $this->solicitar('POST', $verificar, $datos + ['codigo_actual' => $actual], $sesion)->assertNoContent(202);
+        $codigo = $this->codigoDeCorreo($nuevo);
+        $confirmacion = ['email' => $nuevo, 'codigo' => $codigo];
+        $this->solicitar('POST', $confirmar, $confirmacion, $segundaSesion)
+            ->assertUnprocessable()->assertJsonValidationErrors('codigo');
+        $this->assertSame($titular->email, $titular->fresh()->email);
+        $this->solicitar('POST', $confirmar, $confirmacion, $sesion)->assertNoContent();
+
+        $this->assertDatabaseHas('users', ['id' => $titular->id, 'email' => $nuevo, 'version_sesion' => 1]);
+        $this->assertNotNull($titular->fresh()->email_verified_at);
+        $this->assertSame(['colaborador'], $titular->fresh()->codigosDeAcceso());
+        $this->solicitar('GET', '/api/mi-sesion', [], $segundaSesion)->assertUnauthorized();
+        $this->assertDatabaseHas('eventos_de_cuenta', [
+            'actor_id' => $titular->id, 'cuenta_id' => $titular->id, 'accion' => 'cambiar-correo',
+        ]);
+
+        $lector = $this->ingresar($principal);
+        $administrador->roles()->sync(Rol::query()->where('codigo', 'colaborador')->value('id'));
+        $actividad = '/api/administracion/actividad?modulo=cuentas&cuenta='.$titular->id;
+        $this->solicitar('GET', $actividad.'&rol=administrador', [], $lector)
+            ->assertOk()->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.accion', 'solicitar-cambio-correo')
+            ->assertJsonPath('data.0.rol_historico', 'administrador')
+            ->assertJsonPath('data.0.roles_actuales', ['colaborador']);
+        $this->solicitar('GET', $actividad.'&rol=colaborador', [], $lector)
+            ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.accion', 'cambiar-correo')
+            ->assertJsonPath('data.0.rol_historico', null);
+    }
+
+    public function test_principal_conserva_el_cambio_propio_con_verificacion_del_buzon_nuevo(): void
+    {
+        config(['mail.default' => 'array', 'queue.connections.database.connection' => 'mysql_pruebas']);
+        $principal = $this->crearUsuario(['administrador']);
+        $principal->forceFill(['principal' => true])->saveOrFail();
+        $sesion = $this->ingresar($principal);
+        $nuevo = 'principal-ficticia@example.invalid';
+        $datos = ['email' => $nuevo, 'current_password' => $this->clave];
+        $this->solicitar('POST', '/api/mi-perfil/correo/codigo-actual', $datos, $sesion)->assertConflict();
+        $this->solicitar('POST', '/api/mi-perfil/correo/codigo', $datos, $sesion)->assertNoContent(202);
+        $this->solicitar('POST', '/api/mi-perfil/correo/confirmacion', [
+            'email' => $nuevo, 'codigo' => $this->codigoDeCorreo($nuevo),
+        ], $sesion)->assertNoContent();
+        $this->assertDatabaseHas('users', ['id' => $principal->id, 'email' => $nuevo, 'principal' => true]);
+    }
+
+    private function codigoDeCorreo(string $destino): string
+    {
+        $transporte = Mail::mailer('array')->getSymfonyTransport();
+        $transporte->flush();
+        Artisan::call('queue:work', ['connection' => 'database', '--queue' => 'cambio-correo', '--once' => true, '--tries' => 1]);
+        $mensaje = $transporte->messages()->sole()->getOriginalMessage();
+        $this->assertSame($destino, $mensaje->getTo()[0]->getAddress());
+        $this->assertSame(1, preg_match('/\b([0-9]{6})\b/', $mensaje->getTextBody(), $coincidencia));
+
+        return $coincidencia[1];
+    }
+
+    public function test_ultimo_administrador_activo_no_se_puede_suspender_ni_reemplazar_su_rol(): void
     {
         $primero = $this->crearUsuario(['administrador', 'colaborador']);
         $segundo = $this->crearUsuario(['administrador']);
@@ -429,7 +518,10 @@ class SesionTest extends CasoMySql
         $this->solicitar('POST', self::CUENTAS.'/'.$segundo->id, ['accion' => 'suspender'], $actor)->assertNoContent();
         $this->solicitar('POST', self::CUENTAS.'/'.$primero->id, ['accion' => 'suspender'], $actor)
             ->assertConflict()->assertJsonPath('message', 'Debe quedar al menos un administrador activo.');
+        $this->solicitar('POST', self::CUENTAS.'/'.$primero->id, ['accion' => 'cambiar-rol', 'rol' => 'colaborador'], $actor)
+            ->assertConflict()->assertJsonPath('message', 'Debe quedar al menos un administrador activo.');
         $this->assertTrue($primero->refresh()->activa);
+        $this->assertSame(['administrador', 'colaborador'], $primero->codigosDeAcceso());
         $this->assertFalse($segundo->refresh()->activa);
         $this->assertDatabaseMissing('eventos_de_cuenta', ['cuenta_id' => $primero->id]);
         $this->solicitar('GET', self::CUENTAS, [], $actor)->assertOk();

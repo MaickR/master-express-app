@@ -38,7 +38,9 @@ function Navegacion() {
       <Route path="/Home" element={<Navigate to="/" replace />} />
       {paginasPrivadas.map(({ ruta, rol, Pantalla }) => (
         <Route key={ruta} path={ruta} element={
-          estado.tipo === 'autenticado' && estado.identidad.roles.includes(rol)
+          estado.tipo === 'autenticado' && (rol === null
+            ? estado.identidad.roles.some(codigo => codigo !== 'graduando' && codigo !== 'institucion')
+            : estado.identidad.roles.includes(rol))
             ? <Pantalla key={estado.identidad.id} identidad={estado.identidad} />
             : <Navigate to={estado.tipo === 'autenticado' && estado.identidad.roles.length === 1
               ? paneles[estado.identidad.roles[0]].ruta : '/'} replace />

@@ -28,7 +28,7 @@ function avisosDeRevision(graduando, cuenta) {
   if (!graduando || !cuenta) return [];
   const avisos = [];
   if (normalizar(graduando.nombre_completo) !== normalizar(cuenta.nombre)) {
-    avisos.push("El nombre de la cuenta y el del graduando no coinciden. La vinculación solo usa los identificadores que confirmes.");
+    avisos.push("El nombre de la cuenta y el del graduando no coinciden. Revisa el correo y el registro antes de confirmar la vinculación.");
   }
   if (graduando.homonimo) {
     avisos.push("Hay otro graduando con el mismo nombre. No se fusionan personas: el acceso queda en el identificador seleccionado.");
@@ -382,7 +382,7 @@ export default function VinculacionGraduandos({ actorId, estadoInicial = "" }) {
               </span>
               {modo === "corregir" && (
                 <span className="block">
-                  {`La cuenta anterior ${graduando?.vinculo?.cuenta_id} deja de acceder a este graduando. Las inscripciones no se trasladan de ceremonia ni se borran.`}
+                  {`La cuenta de ${graduando?.vinculo?.cuenta_nombre ?? 'la persona vinculada'} pierde acceso. Las inscripciones quedan en sus ceremonias.`}
                 </span>
               )}
               {avisos.map(aviso => <span key={aviso} className="block">{aviso}</span>)}
@@ -409,7 +409,7 @@ export default function VinculacionGraduandos({ actorId, estadoInicial = "" }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Anular vinculación</AlertDialogTitle>
             <AlertDialogDescription className="[overflow-wrap:anywhere]">
-              {`La cuenta ${anular?.vinculo?.cuenta_id ?? ""} deja de acceder al graduando ${anular?.id ?? ""}. La fila y las inscripciones se conservan.`}
+              {`La cuenta de ${anular?.vinculo?.cuenta_nombre ?? 'la persona vinculada'} perderá el acceso al registro de ${anular?.nombre_completo ?? 'este graduando'}. Las inscripciones se conservan.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <label className="grid gap-1 text-sm font-medium" htmlFor="motivo-anulacion">

@@ -6,10 +6,13 @@ import { Input } from '@/shared/ui/input';
 import { consultarInstituciones } from '@/features/ceremonias/cliente-eventos';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
-import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
 import { Paginador } from './consulta-comercial';
 
 const RUTA = '/api/comercial/asignaciones';
+
+const contextoInscripcion = fila => [fila.institucion, fila.sede, fechaColombiana(fila.fecha), fila.lugar,
+  fila.ceremonia, fila.hora_ceremonia && horaColombiana(fila.hora_ceremonia)].filter(Boolean).join(' · ');
 
 export default function AsignacionesComerciales({ actorId }) {
   const [filtros, aplicar] = useState({});
@@ -48,7 +51,7 @@ export default function AsignacionesComerciales({ actorId }) {
   }
   return <section className="space-y-4">
     <h2 className="font-heading text-2xl font-bold">Asignaciones comerciales</h2>
-    <p>Asigna vendedores a los graduandos que atenderán durante las ceremonias.</p>
+    <p>Selecciona una inscripción para definir qué vendedor la atenderá. El vínculo de la cuenta del graduando se administra en Vinculación.</p>
     {consulta.isError && <p role="alert">La consulta de asignaciones no está disponible. <Button onClick={() => consulta.refetch()}>Reintentar</Button></p>}
     {(consulta.isPending || consulta.isPlaceholderData) && <p role="status">Consultando inscripciones…</p>}
     <form aria-label="Filtrar inscripciones" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" {...formulario} onChange={cambiarFiltros}>
@@ -59,12 +62,12 @@ export default function AsignacionesComerciales({ actorId }) {
       <label>Evento<select className={opcion} name="evento_id" disabled={!filtros.institucion_id}>
         <option value="">Todos</option>
         {(ultimoResultado?.opciones.eventos ?? []).map(fila => <option key={fila.id} value={fila.id}>
-          {fechaColombiana(fila.fecha)}{fila.lugar ? ' · ' + fila.lugar : ''}
+          {[fechaColombiana(fila.fecha), fila.sede, fila.lugar, 'Evento ' + fila.id].filter(Boolean).join(' · ')}
         </option>)}
       </select></label>
       <label>Ceremonia<select className={opcion} name="ceremonia_id" disabled={!filtros.evento_id}>
         <option value="">Todas</option>
-        {(ultimoResultado?.opciones.ceremonias ?? []).map(fila => <option key={fila.id} value={fila.id}>{fila.nombre}</option>)}
+        {(ultimoResultado?.opciones.ceremonias ?? []).map(fila => <option key={fila.id} value={fila.id}>{[fila.nombre, fila.hora && horaColombiana(fila.hora), 'Ceremonia ' + fila.orden].filter(Boolean).join(' · ')}</option>)}
       </select></label>
       <label>Graduando, institución o ceremonia<Input name="buscar" type="search" maxLength={150} /></label>
       {vendedor && <label>Estado<select key={vendedor} className={opcion} name="asignacion">
@@ -86,19 +89,21 @@ export default function AsignacionesComerciales({ actorId }) {
     {datos && !consulta.isFetching && <p>{datos.inscripciones.total ? datos.inscripciones.total + ' inscripciones' : 'Sin inscripciones para estos filtros.'}</p>}
     {datos?.inscripciones.data.map(fila => <article key={fila.id} className="space-y-1 rounded-xl border p-3">
       <h3 className="break-words font-semibold">{fila.graduando}</h3>
-      <p>{fila.institucion} · {fila.ceremonia} · {fechaColombiana(fila.fecha)}</p>
+      <p className="break-words">{contextoInscripcion(fila)}</p>
+      <p className="text-sm text-muted-foreground">Evento {fila.evento_id} · Ceremonia {fila.orden_ceremonia}</p>
       <p>{fila.cancelado_en ? 'Evento cancelado' : fila.vendedor_id ? 'Asignada al vendedor seleccionado' : vendedor ? 'Sin asignación a este vendedor' : 'Selecciona un vendedor para consultar su asignación'}</p>
       {fila.vendedor_id && vendedorElegido && <p>{vendedorElegido.name}{fila.asignada_en ? ' · ' + fechaColombiana(fila.asignada_en) : ''}</p>}
       {vendedor && datos.editable && <Button variant="outline"
-        disabled={mutacion.isPending || Boolean((fila.cancelado_en || !vendedorElegido?.disponible) && !fila.vendedor_id)}
+        disabled={mutacion.isPending || !vendedorElegido || Boolean((fila.cancelado_en || !vendedorElegido?.disponible) && !fila.vendedor_id)}
         onClick={() => confirmar({ fila, vendedor: vendedorElegido, asignar: !fila.vendedor_id })}>{fila.vendedor_id ? 'Retirar asignación' : 'Asignar vendedor'}</Button>}
     </article>)}
     {datos && <Paginador pagina={pagina} ultima={datos.inscripciones.last_page} cambiar={cambiar} />}
     {confirmacion && <ConfirmacionAccion abierta cambiar={abierta => { if (!abierta) confirmar(null); }}
       titulo={confirmacion.asignar ? 'Confirmar asignación' : 'Confirmar retiro'}
       descripcion={confirmacion.asignar
-        ? confirmacion.vendedor.name + ' podrá atender a ' + confirmacion.fila.graduando + ' en ' + confirmacion.fila.ceremonia + '.'
-        : 'Se retirará el acceso de ' + confirmacion.vendedor.name + ' a esta inscripción. Las ventas anteriores se conservan.'}
+        ? confirmacion.vendedor.name + ' atenderá a ' + confirmacion.fila.graduando + '. ' + contextoInscripcion(confirmacion.fila) + '.'
+        : 'Se retirará la asignación de ' + confirmacion.vendedor.name + ' para ' + confirmacion.fila.graduando + '. '
+          + contextoInscripcion(confirmacion.fila) + '. Las ventas anteriores se conservan.'}
       confirmar={() => mutacion.mutate({ registro_id: confirmacion.fila.id, vendedor_id: confirmacion.vendedor.id, asignar: confirmacion.asignar })} />}
   </section>;
 }

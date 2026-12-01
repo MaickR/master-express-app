@@ -27,6 +27,7 @@ class AsignacionesComercialesController extends Controller
         $consulta = DB::table('registros as r')->join('graduandos as g', 'g.id', '=', 'r.graduando_id')
             ->join('ceremonias as c', 'c.id', '=', 'r.ceremonia_id')->join('eventos as e', 'e.id', '=', 'c.evento_id')
             ->join('instituciones as i', 'i.id', '=', 'e.institucion_id')
+            ->leftJoin('sedes as s', 's.id', '=', 'e.sede_id')
             ->leftJoin('asignaciones_comerciales as a', fn ($join) => $join->on('a.registro_id', '=', 'r.id')->where('a.vendedor_id', $vendedor));
         foreach (['institucion_id' => 'i.id', 'evento_id' => 'e.id', 'ceremonia_id' => 'c.id'] as $campo => $columna) {
             if (isset($filtros[$campo])) {
@@ -48,14 +49,16 @@ class AsignacionesComercialesController extends Controller
         if (($filtros['asignacion'] ?? null) === 'vigente') {
             $consulta->whereNotNull('a.vendedor_id');
         }
-        $eventos = DB::table('eventos')->where('institucion_id', $filtros['institucion_id'] ?? 0)
-            ->orderByDesc('fecha')->orderByDesc('id')->get(['id', 'fecha', 'lugar']);
+        $eventos = DB::table('eventos as e')->leftJoin('sedes as s', 's.id', '=', 'e.sede_id')
+            ->where('e.institucion_id', $filtros['institucion_id'] ?? 0)
+            ->orderByDesc('e.fecha')->orderByDesc('e.id')->get(['e.id', 'e.fecha', 'e.lugar', 's.nombre as sede']);
         $ceremonias = DB::table('ceremonias')->where('evento_id', $filtros['evento_id'] ?? 0)
-            ->whereIn('evento_id', $eventos->pluck('id'))->orderBy('orden')->get(['id', 'nombre', 'hora']);
+            ->whereIn('evento_id', $eventos->pluck('id'))->orderBy('orden')->get(['id', 'nombre', 'hora', 'orden']);
 
         return response()->json(['editable' => $editable, 'opciones' => ['eventos' => $eventos, 'ceremonias' => $ceremonias],
             'inscripciones' => $consulta->addSelect([
-                'r.id', 'g.nombre_completo as graduando', 'i.nombre as institucion', 'e.fecha', 'c.nombre as ceremonia',
+                'r.id', 'g.nombre_completo as graduando', 'i.nombre as institucion', 'e.fecha', 'e.lugar', 's.nombre as sede',
+                'e.id as evento_id', 'c.nombre as ceremonia', 'c.hora as hora_ceremonia', 'c.orden as orden_ceremonia',
                 'e.cancelado_en', 'a.vendedor_id',
             ])->orderByDesc('r.id')->paginate(25), 'vendedores' => User::query()->where(fn ($q) => $q->whereHas('roles', fn ($rol) => $rol->where('codigo', 'vendedor'))
                 ->orWhereIn('id', DB::table('asignaciones_comerciales')->select('vendedor_id')))

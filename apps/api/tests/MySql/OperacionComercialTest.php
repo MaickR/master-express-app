@@ -57,6 +57,11 @@ class OperacionComercialTest extends CasoMySql
         $this->postJson($abonos, $recibo)->assertCreated()->assertJsonPath('abono_id', $id);
         $this->postJson($abonos, ['importe_cop' => '55000'] + $recibo)->assertConflict();
         $this->postJson($abonos, ['operation_id' => (string) Str::uuid()] + $recibo)->assertConflict();
+        $this->actingAs($admin)->getJson($ruta.'?atencion=abonos-por-confirmar')
+            ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $venta);
+        $this->getJson($ruta.'/'.$venta.'?atencion=abonos-por-confirmar')
+            ->assertOk()->assertJsonPath('recibos.total', 1);
+        $this->actingAs($vendedor);
         $confirmar = $abonos.'/'.$id.'/confirmacion';
         $accion = ['operation_id' => (string) Str::uuid()];
         $this->postJson($confirmar, $accion)->assertForbidden();
@@ -65,6 +70,10 @@ class OperacionComercialTest extends CasoMySql
         $this->postJson($confirmar, $accion)->assertOk();
         $this->actingAs($admin)->getJson('/api/comercial/resumen')->assertOk()->assertJsonPath('recaudado_cop', '50000')
             ->assertJsonPath('vendido_cop', '150000')->assertJsonPath('saldo_cop', '100000')->assertJsonPath('pendientes', 1);
+        $this->getJson($ruta.'?atencion=abonos-por-confirmar')->assertOk()->assertJsonPath('total', 0);
+        $this->getJson($ruta.'/'.$venta.'?atencion=abonos-por-confirmar')->assertOk()->assertJsonPath('recibos.total', 0);
+        $this->getJson($ruta.'?atencion=saldo-pendiente')->assertOk()->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.saldo_cop', '100000');
         $this->assertDatabaseCount('operaciones_comerciales', 3);
         $this->postJson('/api/administracion/paquetes/'.$paquete.'/retiro', ['revision' => 2])
             ->assertOk()->assertJsonPath('referenciado', true);

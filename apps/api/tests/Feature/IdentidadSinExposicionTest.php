@@ -69,6 +69,7 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/mi-perfil', ['POST']],
             ['api/mi-perfil/contrasena', ['POST']],
             ['api/mi-perfil/correo/codigo', ['POST']],
+            ['api/mi-perfil/correo/codigo-actual', ['POST']],
             ['api/mi-perfil/correo/confirmacion', ['POST']],
             ['api/mi-institucion', ['GET', 'HEAD']],
             ['api/mi-institucion/vinculos/{vinculo}/eventos', ['GET', 'HEAD']],

@@ -3,7 +3,7 @@ import { solicitar, ErrorSesion } from '@/features/acceso/cliente-sesion';
 
 const perfil = z.object({ data: z.object({
   nombre: z.string(), correo: z.string(), roles: z.array(z.string()), activa: z.boolean(),
-  principal: z.boolean(), correo_verificado: z.boolean(),
+  principal: z.boolean(), correo_verificado: z.boolean(), requiere_correo_actual: z.boolean().default(false),
 }) });
 const auditoria = z.object({ data: z.array(z.object({
   id: z.number(), actor_id: z.number(), cuenta_id: z.number(), accion: z.string(), created_at: z.string(),
@@ -33,6 +33,8 @@ export const rolesPersonal = [
   ['administrador', 'Administrador'], ['colaborador', 'Colaborador'], ['vendedor', 'Vendedor'],
   ['finanzas', 'Finanzas'], ['inventario', 'Inventario'],
 ] as const;
+
+export const etiquetasRoles = [...rolesPersonal, ['graduando', 'Graduando'], ['institucion', 'Institución']] as const;
 
 export function errorPersonal(error: unknown): string {
   if (error instanceof ErrorSesion) {

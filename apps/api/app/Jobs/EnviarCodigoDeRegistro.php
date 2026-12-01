@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Actions\Autenticacion\CorreoVigente;
 use App\Actions\Autenticacion\DesafioDeCorreo;
 use App\Actions\Autenticacion\HistorialCorreo;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
@@ -34,8 +35,12 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
         }
 
         try {
-            if (! $desafios->vigente($this->proposito, $this->correo, $this->emision)
-                || User::query()->where('email', $this->correo)->exists()) {
+            $cuenta = User::query()->where('email', $this->correo);
+            $destinatarioValido = $this->proposito === CorreoVigente::PROPOSITO
+                ? $cuenta->where('activa', true)->whereNull('principal')
+                    ->whereHas('roles', fn ($roles) => $roles->whereIn('codigo', User::ROLES_INTERNOS))->exists()
+                : ! $cuenta->exists();
+            if (! $destinatarioValido || ! $desafios->vigente($this->proposito, $this->correo, $this->emision)) {
                 return;
             }
             if (! $transporte->habilitar($this->correo)) {
@@ -44,9 +49,18 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
 
             Mail::send(
                 ['html' => 'correo.verificacion', 'text' => 'correo.verificacion-texto'],
-                ['codigo' => $this->codigo, 'vigencia' => DesafioDeCorreo::VIGENCIA_MINUTOS],
+                [
+                    'codigo' => $this->codigo,
+                    'vigencia' => DesafioDeCorreo::VIGENCIA_MINUTOS,
+                    'cambioDeCorreo' => match ($this->proposito) {
+                        CorreoVigente::PROPOSITO => 'En Mi perfil, ingresa este código del correo vigente para autorizar el envío de un código al nuevo buzón.',
+                        DesafioDeCorreo::CAMBIO_CORREO => 'En Mi perfil, ingresa este código para confirmar tu nuevo correo de acceso.',
+                        default => null,
+                    },
+                ],
                 fn (Message $mensaje) => $mensaje->to($this->correo)->subject(match ($this->proposito) {
                     DesafioDeCorreo::INSTITUCION => 'Tu código institucional | MasterExpress',
+                    CorreoVigente::PROPOSITO => 'Autoriza el cambio de tu correo | MasterExpress',
                     DesafioDeCorreo::CAMBIO_CORREO => 'Confirma tu nuevo correo | MasterExpress',
                     default => 'Tu código de verificación | MasterExpress',
                 }),

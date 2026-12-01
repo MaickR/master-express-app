@@ -9,12 +9,12 @@ class CorreoInterno
 {
     public const array RESERVADOS = ['admin', 'administrador', 'root', 'soporte', 'postmaster', 'abuse', 'security', 'noreply'];
 
-    public function validar(string $correo): void
+    public function validar(string $correo, string $campo = 'cuenta.correo'): void
     {
         $local = explode('@', $correo, 2)[0];
         $identificador = preg_split('/[.+_-]/', $local, 2)[0];
         if (strlen($local) > 64 || in_array($identificador, self::RESERVADOS, true)) {
-            throw ValidationException::withMessages(['cuenta.correo' => 'Esta dirección está reservada o supera el límite permitido.']);
+            throw ValidationException::withMessages([$campo => 'Esta dirección está reservada o supera el límite permitido.']);
         }
     }
 

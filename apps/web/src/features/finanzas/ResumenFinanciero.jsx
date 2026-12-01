@@ -1,5 +1,5 @@
 import { useConciliacion } from './conciliacion';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
@@ -9,8 +9,13 @@ import { Ventas } from '@/features/ventas/consulta-comercial';
 import IndicadorDetallado from '@/shared/components/indicador-detallado';
 import { estadoTotalGastos, formatoCOP, usarTotalGastos } from './cliente-gastos';
 
-export default function ResumenFinanciero({ actorId, navegar }) {
+export default function ResumenFinanciero({ actorId, navegar, atencionInicial }) {
   const [periodo, filtrar] = useState({});
+  const [atencion, filtrarAtencion] = useState(atencionInicial);
+  const tituloVentas = useRef(null);
+  useEffect(() => {
+    if (atencionInicial) tituloVentas.current?.focus();
+  }, [atencionInicial]);
   const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(filtrar);
   const gastos = usarTotalGastos(actorId, true, periodo);
   const resumen = usarResumen(actorId);
@@ -52,6 +57,7 @@ export default function ResumenFinanciero({ actorId, navegar }) {
         alAbrir={destino ? () => navegar(destino) : undefined} />)}</div>
     {[['gastos', gastos], ['finanzas', comercial], ['graduandos', resumen]].map(([nombre, consulta]) => consulta.isError &&
       <button type="button" key={nombre} className="min-h-11 underline" onClick={() => consulta.refetch()}>Reintentar consulta de {nombre}</button>)}
-    <Ventas key={JSON.stringify(periodo)} actorId={actorId} periodo={periodo} />
+    <Ventas key={JSON.stringify(periodo)} actorId={actorId} periodo={periodo} atencion={atencion} alFiltrarAtencion={filtrarAtencion}
+      tituloRef={tituloVentas} />
   </div>;
 }

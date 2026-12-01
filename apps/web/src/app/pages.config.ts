@@ -10,8 +10,8 @@ import Layout from './Layout';
 
 type PropsPantalla = { identidad: Identidad };
 
-export const paginasPrivadas: Array<{ ruta: string; rol: RolDeSesion; Pantalla: ComponentType<PropsPantalla> }> = [
-  { ruta: '/MiPerfil', rol: 'administrador', Pantalla: MiPerfil },
+export const paginasPrivadas: Array<{ ruta: string; rol: RolDeSesion | null; Pantalla: ComponentType<PropsPantalla> }> = [
+  { ruta: '/MiPerfil', rol: null, Pantalla: MiPerfil },
   { ruta: paneles.administrador.ruta, rol: 'administrador', Pantalla: AdminDashboard },
   {
     ruta: paneles.colaborador.ruta, rol: 'colaborador',

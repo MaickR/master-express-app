@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Autenticacion\CorreoVigente;
 use App\Actions\Autenticacion\DesafioDeCorreo;
 use App\Actions\Autenticacion\RevocarSesiones;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
@@ -30,6 +31,7 @@ class MiPerfilController extends Controller
             'nombre' => $cuenta->name, 'correo' => $cuenta->email,
             'roles' => $cuenta->roles()->orderBy('codigo')->pluck('codigo'),
             'activa' => $cuenta->activa, 'principal' => (bool) $cuenta->principal,
+            'requiere_correo_actual' => $this->requiereCorreoActual($cuenta),
             'correo_verificado' => $cuenta->email_verified_at !== null,
         ]], headers: ['Cache-Control' => 'no-store']);
     }
@@ -70,17 +72,50 @@ class MiPerfilController extends Controller
         return $this->terminarSesion($request);
     }
 
-    public function solicitarCorreo(CambiarCorreoPropio $request, DesafioDeCorreo $desafios, TransporteDeCorreoSeguro $transporte)
+    public function solicitarCorreoVigente(CambiarCorreoPropio $request, CorreoVigente $vigente)
+    {
+        DB::transaction(function () use ($request, $vigente): void {
+            $cuenta = $this->bloquear($request);
+            abort_unless($this->requiereCorreoActual($cuenta), 409);
+            $this->reautenticarCorreo($request, $cuenta);
+            $correo = $request->validated('email');
+            $this->verificarDisponibilidad($correo);
+            $vigente->solicitar($cuenta, $correo);
+        }, 3);
+
+        return response()->noContent(202, ['Cache-Control' => 'no-store']);
+    }
+
+    public function solicitarCorreo(CambiarCorreoPropio $request, DesafioDeCorreo $desafios, TransporteDeCorreoSeguro $transporte, CorreoVigente $vigente)
     {
         $correo = $request->validated('email');
-        DB::transaction(function () use ($request, $desafios, $transporte, $correo): void {
+        $error = DB::transaction(function () use ($request, $desafios, $transporte, $vigente, $correo): ?ValidationException {
             $cuenta = $this->bloquear($request);
-            abort_if($cuenta->cambio_clave_pendiente, 403);
-            abort_unless(Hash::check($request->validated('current_password'), $cuenta->password), 409);
+            $this->reautenticarCorreo($request, $cuenta);
             $this->verificarDisponibilidad($correo);
             abort_unless($transporte->habilitar($correo), 503);
-            $desafios->solicitar(DesafioDeCorreo::CAMBIO_CORREO, $correo, $this->contextoCorreo($request, $cuenta), 'cambio-correo');
+            $emitir = fn () => $desafios->solicitar(DesafioDeCorreo::CAMBIO_CORREO, $correo, $this->contextoCorreo($request, $cuenta), 'cambio-correo');
+            if (! $this->requiereCorreoActual($cuenta)) {
+                $emitir();
+
+                return null;
+            }
+            $codigo = $request->validated('codigo_actual');
+            if ($codigo === null) {
+                return ValidationException::withMessages(['codigo_actual' => 'Ingresa el código del correo actual.']);
+            }
+            try {
+                $vigente->autorizar($cuenta, $correo, $codigo, $emitir);
+            } catch (ValidationException $error) {
+                // La transacción conserva los intentos fallidos del buzón vigente.
+                return ValidationException::withMessages(['codigo_actual' => $error->getMessage()]);
+            }
+
+            return null;
         }, 3);
+        if ($error !== null) {
+            throw $error;
+        }
 
         return response()->noContent(202, ['Cache-Control' => 'no-store']);
     }
@@ -117,6 +152,17 @@ class MiPerfilController extends Controller
         }
 
         return $this->terminarSesion($request);
+    }
+
+    private function requiereCorreoActual(User $cuenta): bool
+    {
+        return ! $cuenta->principal && $cuenta->esInterna();
+    }
+
+    private function reautenticarCorreo(Request $request, User $cuenta): void
+    {
+        abort_if($cuenta->cambio_clave_pendiente, 403);
+        abort_unless(Hash::check($request->validated('current_password'), $cuenta->password), 409);
     }
 
     private function verificarDisponibilidad(string $correo): void

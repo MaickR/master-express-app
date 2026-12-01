@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Autenticacion\CorreoVigente;
 use App\Actions\Autenticacion\RevocarSesiones;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Actions\CorreoInterno;
@@ -15,6 +16,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -59,8 +61,8 @@ class CuentasInternasController extends Controller
             ->when(($filtros['acceso'] ?? null) === 'no-disponible', fn ($consulta) => $consulta->where(
                 fn ($estado) => $estado->where('activa', false)->orWhereDoesntHave('roles', $portal)
             ))
-            ->when($filtros['desde'] ?? null, fn ($consulta, $desde) => $consulta->whereDate('created_at', '>=', $desde))
-            ->when($filtros['hasta'] ?? null, fn ($consulta, $hasta) => $consulta->whereDate('created_at', '<=', $hasta))
+            ->when($filtros['desde'] ?? null, fn ($consulta, $desde) => $consulta->where('created_at', '>=', Carbon::parse($desde, 'America/Bogota')->startOfDay()->utc()))
+            ->when($filtros['hasta'] ?? null, fn ($consulta, $hasta) => $consulta->where('created_at', '<', Carbon::parse($hasta, 'America/Bogota')->startOfDay()->addDay()->utc()))
             ->whereHas('roles', fn ($roles) => $roles->whereIn('codigo', User::ROLES_INTERNOS))
             ->with('roles:id,codigo')->orderBy('id')->paginate(25, $columnas);
 
@@ -128,7 +130,7 @@ class CuentasInternasController extends Controller
             headers: ['Cache-Control' => 'no-store']);
     }
 
-    public function actualizar(OperacionDeCuenta $request, string $cuenta, RevocarSesiones $revocar): Response|JsonResponse
+    public function actualizar(OperacionDeCuenta $request, string $cuenta, RevocarSesiones $revocar, CorreoVigente $vigente, CorreoInterno $correos): Response|JsonResponse
     {
         $cuentaId = filter_var($cuenta, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         abort_unless($cuentaId, 404, 'La cuenta interna no existe.');
@@ -137,7 +139,7 @@ class CuentasInternasController extends Controller
         $accion = $request->validated('operacion.accion');
 
         $temporal = $accion === 'restablecer-clave' ? Str::random(24) : null;
-        $cerrarSesion = DB::transaction(function () use ($actor, $cuentaId, $accion, $revocar, $request, $temporal): bool {
+        $cerrarSesion = DB::transaction(function () use ($actor, $cuentaId, $accion, $revocar, $request, $temporal, $vigente, $correos): bool {
             // Serializa el conteo y los cambios de estado entre administradores.
             $rol = Rol::query()->where('codigo', 'administrador')->lockForUpdate()->first();
             abort_unless($rol, 403, 'Tu cuenta no puede gestionar cuentas internas.');
@@ -149,6 +151,21 @@ class CuentasInternasController extends Controller
             $objetivo = User::query()->lockForUpdate()->find($cuentaId);
             abort_unless($objetivo, 404, 'La cuenta interna no existe.');
             Gate::forUser($actorVigente)->authorize('operarCuenta', $objetivo);
+
+            if ($accion === 'solicitar-cambio-correo') {
+                abort_if($objetivo->principal || $actor->is($objetivo), 409, 'Cambia tu correo desde Mi perfil.');
+                abort_unless($objetivo->activa && $objetivo->codigosDeAcceso() !== [], 409, 'La cuenta debe tener acceso para confirmar el cambio.');
+                abort_if($objetivo->cambio_clave_pendiente, 409, 'El titular debe cambiar primero su contraseña temporal.');
+                $correo = $request->validated('operacion.correo');
+                $correos->validar($correo, 'operacion.correo');
+                if (User::query()->where('email', $correo)->exists()) {
+                    throw ValidationException::withMessages(['operacion.correo' => 'Ese correo ya está en uso.']);
+                }
+                $vigente->solicitar($objetivo, $correo);
+                EventoDeCuenta::create(['actor_id' => $actor->id, 'cuenta_id' => $objetivo->id, 'accion' => 'solicitar-cambio-correo']);
+
+                return false;
+            }
 
             if ($accion === 'editar') {
                 abort_if($objetivo->principal, 409, 'Edita el nombre de la cuenta principal desde Mi perfil.');

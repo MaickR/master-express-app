@@ -35,7 +35,7 @@ export function useEstadoConexion() {
   };
 }
 
-export default function IndicadorConexion({ sincronizacion }) {
+export default function IndicadorConexion({ sincronizacion, rol }) {
   const conexion = useEstadoConexion();
   const { copia, guardando, fallo, guardar } = sincronizacion ?? {};
   const estado = !conexion.red ? 'Sin conexión'
@@ -54,6 +54,9 @@ export default function IndicadorConexion({ sincronizacion }) {
     <PopoverContent align="end" collisionPadding={10} className="w-[min(19rem,calc(100vw-1.25rem))] space-y-2 text-sm">
       <p className="font-semibold" role="status">{estado}</p>
       <p>Red del dispositivo {conexion.red ? 'disponible' : 'sin conexión'}. API {conexion.conectado ? 'disponible' : 'sin respuesta verificada'}.</p>
+      {!sincronizacion && rol && <p>{rol === 'vendedor'
+        ? 'Los borradores comerciales de este dispositivo se sincronizan desde tu panel.'
+        : 'La consulta de información y los cambios de cuenta requieren conexión.'}</p>}
       {sincronizacion && <>
         <p>{copia ? 'Última actualización · ' + fechaColombiana(copia.sincronizadaEn) : 'Todavía no hay copia en este dispositivo.'}</p>
         <p>{copia?.vencida ? 'La copia venció.' : copia ? 'Copia disponible.' : 'Copia pendiente.'} Sin conexión puedes consultar la programación básica, el catálogo activo y los indicadores guardados.</p>

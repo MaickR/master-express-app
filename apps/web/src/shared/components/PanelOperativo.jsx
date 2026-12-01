@@ -1,12 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeftRight, ChevronDown, ChevronRight, LogOut, Menu, UserRound } from "lucide-react";
-import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/shared/ui/dialog";
-import { Button } from "@/shared/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
+import { paneles } from "@/features/acceso/destinos";
 import { useSesion } from "@/features/acceso/contexto-sesion";
 import SelectorTema from "@/shared/components/selector-tema";
 import IndicadorConexion from "@/shared/components/indicador-conexion";
@@ -73,11 +72,10 @@ function MarcaPanel() {
  */
 export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccionar, avatar, alAbrirPerfil, children, sincronizacion }) {
   const navegar = useNavigate();
+  const { pathname } = useLocation();
   const { estado, cerrar } = useSesion();
   const [menuAbierto, setMenuAbierto] = useState(false);
-  const [perfilAbierto, setPerfilAbierto] = useState(false);
   const activadorMenu = useRef(null);
-  const activadorCuenta = useRef(null);
   const contenido = useRef(null);
   const enfocarAlCerrarMenu = useRef(false);
   const enfocarAlCerrarCuenta = useRef(false);
@@ -85,6 +83,9 @@ export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccio
   const nombreVisible = nombre?.trim() || rol;
   const iniciales = nombreVisible.split(/\s+/).slice(0, 2).map(parte => parte.charAt(0)).join("").toUpperCase();
   const variosRoles = estado.tipo === "autenticado" && new Set(estado.identidad.roles).size > 1;
+
+  const rolPerfil = estado.tipo === "autenticado"
+    ? estado.identidad.roles.find(codigo => paneles[codigo].nombre === rol) : null;
 
   function enfocarTitulo() {
     const titulo = contenido.current?.querySelector('h1[tabindex="-1"]');
@@ -147,11 +148,11 @@ export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccio
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            <IndicadorConexion sincronizacion={sincronizacion} />
+            <IndicadorConexion sincronizacion={sincronizacion} rol={rolPerfil} />
             <SelectorTema />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button ref={activadorCuenta} type="button" className="panel-cuenta" aria-label="Menú de cuenta">
+                <button type="button" className="panel-cuenta" aria-label="Menú de cuenta">
                   {avatar || <span aria-hidden="true" className="panel-avatar">{iniciales}</span>}
                   <span className="panel-cuenta__identidad">
                     <span className="block truncate text-sm font-semibold leading-snug">{nombreVisible}</span>
@@ -166,12 +167,7 @@ export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccio
                   const enfocarDestino = enfocarAlCerrarCuenta.current;
                   enfocarAlCerrarCuenta.current = false;
                   if (!enfocarDestino) return;
-                  if (!alAbrirPerfil && rol !== "Administrador") {
-                    evento.preventDefault();
-                    setPerfilAbierto(true);
-                  } else if (enfocarTitulo()) {
-                    evento.preventDefault();
-                  }
+                  if ((alAbrirPerfil && enfocarTitulo()) || pathname !== "/MiPerfil") evento.preventDefault();
                 }}>
                 <DropdownMenuLabel className="px-3 py-2 [overflow-wrap:anywhere]">
                   <span className="block">{nombreVisible}</span>
@@ -181,8 +177,8 @@ export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccio
                 {(alAbrirPerfil || estado.tipo === "autenticado") && (
                   <DropdownMenuItem className="panel-cuenta-menu__accion" onSelect={() => {
                     enfocarAlCerrarCuenta.current = true;
-                    if (rol === "Administrador") navegar("/MiPerfil");
-                    else alAbrirPerfil?.();
+                    if (alAbrirPerfil) alAbrirPerfil();
+                    else navegar(rolPerfil ? "/MiPerfil?panel=" + rolPerfil : "/MiPerfil");
                   }}>
                     <UserRound aria-hidden="true" /> Ver perfil
                   </DropdownMenuItem>
@@ -199,24 +195,6 @@ export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccio
             </DropdownMenu>
           </div>
         </header>
-        {!alAbrirPerfil && rol !== "Administrador" && estado.tipo === "autenticado" && (
-          <Dialog open={perfilAbierto} onOpenChange={setPerfilAbierto}>
-            <DialogContent aria-describedby={undefined}
-              className="panel-perfil w-[calc(100%-2rem)] max-w-sm rounded-xl sm:rounded-xl motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none"
-              onCloseAutoFocus={evento => {
-                evento.preventDefault();
-                activadorCuenta.current?.focus({ preventScroll: true });
-              }}>
-              <DialogTitle>Mi perfil</DialogTitle>
-              <dl className="grid gap-3 text-sm [overflow-wrap:anywhere]">
-                <div><dt className="text-muted-foreground">Nombre</dt><dd className="font-medium">{nombreVisible}</dd></div>
-                <div><dt className="text-muted-foreground">Correo electrónico</dt><dd className="font-medium">{estado.identidad.correo}</dd></div>
-                <div><dt className="text-muted-foreground">Rol en este panel</dt><dd className="font-medium">{rol}</dd></div>
-              </dl>
-              <DialogClose asChild><Button type="button" variant="outline" className="min-h-11 justify-self-end">Cerrar</Button></DialogClose>
-            </DialogContent>
-          </Dialog>
-        )}
         <main id="contenido-panel" ref={contenido} tabIndex={-1} className="panel-contenido">{children}</main>
       </div>
     </div>

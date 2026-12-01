@@ -15,16 +15,18 @@ const DialogHeader = EncabezadoBase as ComponentType<ComponentProps<'div'>>;
 const DialogTitle = TituloBase as ComponentType<ComponentProps<'h2'>>;
 const DialogDescription = DescripcionBase as ComponentType<ComponentProps<'p'>>;
 
-export function CambiarCorreo({ correo }: { correo: string }) {
+export function CambiarCorreo({ correo, requiereCorreoActual }: { correo: string; requiereCorreoActual: boolean }) {
   const { finalizarCambioDeCredencial } = useSesion();
   const [abierto, abrir] = useState(false);
   const [pendiente, esperar] = useState(false);
   const [destino, elegir] = useState('');
   const [error, avisar] = useState('');
+  const [aviso, informar] = useState('');
   function cambiarVentana(siguiente: boolean) {
     if (pendiente) return;
     elegir('');
     avisar('');
+    informar('');
     abrir(siguiente);
   }
   async function enviar(evento: FormEvent<HTMLFormElement>) {
@@ -33,19 +35,30 @@ export function CambiarCorreo({ correo }: { correo: string }) {
     const formulario = evento.currentTarget;
     const campos = new FormData(formulario);
     const email = destino || String(campos.get('email') ?? '').trim();
-    const ruta = destino ? '/confirmacion' : '/codigo';
-    const datos = destino ? { email, codigo: campos.get('codigo') } : { email, current_password: campos.get('current_password') };
+    const solicitaActual = !destino && (evento.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'codigo-actual';
+    const ruta = destino ? '/confirmacion' : solicitaActual ? '/codigo-actual' : '/codigo';
+    const datos = destino ? { email, codigo: campos.get('codigo') } : {
+      email, current_password: campos.get('current_password'),
+      ...(!solicitaActual && requiereCorreoActual && { codigo_actual: campos.get('codigo_actual') }),
+    };
     esperar(true);
     avisar('');
+    informar('');
     try {
-      await cambiarPersonal('/api/mi-perfil/correo' + ruta, datos, ['email', 'current_password', 'codigo']);
-      formulario.reset();
-      if (destino) await finalizarCambioDeCredencial('Correo actualizado. Ingresa con tu nuevo correo.');
-      else elegir(email);
+      await cambiarPersonal('/api/mi-perfil/correo' + ruta, datos, ['email', 'current_password', 'codigo', 'codigo_actual']);
+      if (solicitaActual) {
+        informar('Código solicitado al correo actual. Escríbelo para verificar el nuevo buzón.');
+        formulario.querySelector<HTMLInputElement>('[name="codigo_actual"]')?.focus();
+      } else {
+        formulario.reset();
+        if (destino) await finalizarCambioDeCredencial('Correo actualizado. Ingresa con tu nuevo correo.');
+        else elegir(email);
+      }
     } catch (fallo) {
       if (fallo instanceof ErrorSesion && fallo.estado === 422) {
         avisar(fallo.campos.includes('current_password') ? 'Verifica tu contraseña actual.'
-          : fallo.campos.includes('codigo') ? 'El código es incorrecto o venció.'
+          : fallo.campos.includes('codigo_actual') ? 'Verifica el código del correo actual. Debe corresponder al nuevo correo indicado.'
+            : fallo.campos.includes('codigo') ? 'El código es incorrecto o venció.'
             : 'Revisa el correo. Debe ser válido y estar disponible.');
       } else if (fallo instanceof ErrorSesion && fallo.estado === 503) {
         avisar('El correo de verificación no está disponible para esa dirección en este entorno.');
@@ -74,10 +87,16 @@ export function CambiarCorreo({ correo }: { correo: string }) {
           <label className="block space-y-2" htmlFor="correo-clave-actual"><span>Contraseña actual</span>
             <CampoContrasena id="correo-clave-actual" name="current_password" required autoComplete="current-password" etiqueta="contraseña actual" />
           </label>
+          {requiereCorreoActual && <label className="block space-y-2"><span>Código del correo actual</span>
+            <Input name="codigo_actual" inputMode="numeric" maxLength={6} autoComplete="one-time-code" aria-describedby="instruccion-codigo-actual" />
+            <span id="instruccion-codigo-actual" className="block text-sm text-muted-foreground">Usa el código solicitado por el administrador para esta dirección o pide uno al correo actual.</span>
+          </label>}
         </>}
+        {aviso && <p role="status" className="text-sm">{aviso}</p>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={pendiente}>{destino ? 'Confirmar correo' : 'Solicitar código'}</Button>
+          <Button type="submit" disabled={pendiente}>{destino ? 'Confirmar correo' : requiereCorreoActual ? 'Verificar y enviar nuevo código' : 'Solicitar código'}</Button>
+          {!destino && requiereCorreoActual && <Button type="submit" value="codigo-actual" disabled={pendiente}>Pedir código al correo actual</Button>}
           {destino && <Button type="button" disabled={pendiente} onClick={() => { elegir(''); avisar(''); }}>Cambiar dirección o pedir otro código</Button>}
         </div>
       </form>

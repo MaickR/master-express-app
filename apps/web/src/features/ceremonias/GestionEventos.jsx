@@ -1,7 +1,6 @@
 import { useContext, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, GraduationCap, Plus } from "lucide-react";
-import { toast } from "sonner";
 import { ContextoSesion } from "@/features/acceso/contexto-sesion";
 import { ErrorSesion } from "@/features/acceso/cliente-sesion";
 import { Badge } from "@/shared/ui/badge";
@@ -60,6 +59,7 @@ function EstadoConsulta({ consulta, alReintentar = consulta.refetch }) {
 export default function GestionEventos({ actorId, estadoInicial }) {
   const [vista, setVista] = useState("activa");
   const [pagina, setPagina] = useState(1);
+  const [aviso, informar] = useState("");
   const [filtros, setFiltros] = useState(() => estadoInicial ? { estado: estadoInicial } : {});
   const [estadoVisible, escribirEstado] = useState(estadoInicial ?? "");
   const { formulario, modificado, rangoInvalido, cancelarPendiente } = useFiltrosAutomaticos(nuevos => {
@@ -91,12 +91,13 @@ export default function GestionEventos({ actorId, estadoInicial }) {
     if (consultaCliente.getQueryState(claveDetalle)) consultaCliente.setQueryData(claveDetalle, evento);
     void consultaCliente.invalidateQueries({ queryKey: clave });
     if (evento.estado === "cancelado" && pagina > 1 && listado?.eventos.length === 1) setPagina(pagina - 1);
-    toast.success(mensaje);
+    informar(mensaje);
     if (evento.estado === "cancelado") setTimeout(() => encabezado.current?.focus(), 0);
   }
 
   function cambiarVista(siguiente) {
     if (siguiente === vista) return;
+    informar("");
     cancelarPendiente();
     escribirEstado("");
     setVista(siguiente);
@@ -115,6 +116,7 @@ export default function GestionEventos({ actorId, estadoInicial }) {
           <Button type="button" className="min-h-11"><Plus aria-hidden="true" /> Crear evento</Button>
         </EditorEvento>
       </div>
+      <p role="status" className={aviso ? "text-sm text-exito" : "sr-only"}>{aviso}</p>
       {!conectado && <p role="status" className="rounded-md bg-aviso-suave p-3 text-sm text-aviso">Sin conexión. Puedes consultar la información que ya está abierta. Conéctate para actualizarla o guardar cambios.</p>}
       <div role="group" aria-label="Vista de eventos" className="flex flex-wrap gap-2">
         <Button type="button" aria-pressed={vista === "activa"} className="min-h-11" variant={vista === "activa" ? "default" : "outline"}
@@ -237,30 +239,31 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, alGuardar, alV
           {abierto && detalle.fetchStatus === "paused" && !datos && <p role="status">Conéctate para consultar los detalles.</p>}
           {abierto && datos && (
             <>
+              <h3 className="font-semibold">Datos del evento</h3>
               <dl className="grid gap-2 sm:grid-cols-2">
                 <div><dt className="font-semibold">Número de evento</dt><dd>{datos.id}</dd></div>
-                <div><dt className="font-semibold">Graduandos previstos</dt><dd>{datos.graduandos_previstos ?? "Sin registrar"}</dd></div>
+                <div><dt className="font-semibold">Graduandos previstos en el evento</dt><dd>{datos.graduandos_previstos ?? "Sin registrar"}</dd></div>
                 <div className="min-w-0"><dt className="font-semibold">Responsable</dt><dd className="break-words">{datos.responsable ?? "Sin registrar"}</dd></div>
                 {datos.observaciones && <div className="min-w-0 sm:col-span-2"><dt className="font-semibold">Observaciones</dt><dd className="whitespace-pre-wrap break-words">{datos.observaciones}</dd></div>}
                 {datos.cancelado_en && <div><dt className="font-semibold">Fecha de cancelación</dt><dd><time dateTime={datos.cancelado_en}>{fechaColombiana(datos.cancelado_en)}</time></dd></div>}
               </dl>
-              {ceremonia && <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(9rem,0.7fr)_minmax(0,1.3fr)]">
+              {ceremonia && <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(9rem,0.7fr)]">
                 <label className="grid gap-1 text-sm sm:hidden">Ceremonia
                   <select className={selector} value={ceremonia.id} onChange={e => elegirCeremonia(Number(e.target.value))}>
                     {datos.ceremonias.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre}</option>)}
                   </select>
                 </label>
+                <div className="min-w-0 space-y-1 break-words rounded-md border border-border bg-muted p-3" aria-live="polite">
+                    <p className="font-semibold">{ceremonia.nombre}</p>
+                    <p>{ceremonia.hora ? <time dateTime={ceremonia.hora}>{horaColombiana(ceremonia.hora)}</time> : "Hora por definir"}</p>
+                    <p className="text-muted-foreground">Graduandos vinculados: {ceremonia.graduandos_vinculados}</p>
+                    <p className="text-muted-foreground">Programas: {ceremonia.programas?.length ? ceremonia.programas.join(", ") : "Sin programas registrados"}</p>
+                </div>
                 <div className="hidden max-h-56 flex-col gap-1 overflow-y-auto sm:flex" role="group" aria-label="Ceremonias">
                   {datos.ceremonias.map(fila => <Button key={fila.id} type="button"
                     variant={fila.id === ceremonia.id ? "secondary" : "ghost"} aria-pressed={fila.id === ceremonia.id}
                     className="h-auto min-h-11 justify-start whitespace-normal break-words text-left"
                     onClick={() => elegirCeremonia(fila.id)}>{fila.nombre}</Button>)}
-                </div>
-                <div className="min-w-0 space-y-1 break-words rounded-md border border-border bg-muted p-3" aria-live="polite">
-                    <p className="font-semibold">{ceremonia.nombre}</p>
-                    <p>{ceremonia.hora ? <time dateTime={ceremonia.hora}>{horaColombiana(ceremonia.hora)}</time> : "Hora por definir"}</p>
-                    <p className="text-muted-foreground">Graduandos vinculados: {ceremonia.graduandos_vinculados}</p>
-                    {ceremonia.programas?.length > 0 && <p className="text-muted-foreground">Programas: {ceremonia.programas.join(", ")}</p>}
                 </div>
               </div>}
               {(datos.estado === "proximo" || datos.estado === "en_ejecucion") && (

@@ -2,6 +2,8 @@ import type { ComponentType, HTMLAttributes, InputHTMLAttributes, LabelHTMLAttri
 import { useState, useEffect, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Home, UserRound } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { paneles } from '@/features/acceso/destinos';
 import PanelOperativo from '@/shared/components/PanelOperativo';
 import { Card as CardBase, CardContent as CardContentBase, CardHeader as CardHeaderBase, CardTitle as CardTitleBase } from '@/shared/ui/card';
 import { Button as ButtonBase } from '@/shared/ui/button';
@@ -13,7 +15,7 @@ import CampoContrasena from '@/features/acceso/campo-contrasena';
 import { validarContrasenaNueva } from '@/features/acceso/validar-contrasena';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { CambiarCorreo, RecuperarDesdePerfil } from './correo-mi-perfil';
-import { consultarPerfil, cambiarPersonal, errorPersonal, rolesPersonal } from './cliente-personal';
+import { consultarPerfil, cambiarPersonal, errorPersonal, etiquetasRoles } from './cliente-personal';
 const Card = CardBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
 const CardHeader = CardHeaderBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
 const CardTitle = CardTitleBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
@@ -59,9 +61,13 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
     password_confirmation: (clave.password_confirmation || intentado) && clave.password_confirmation !== clave.password
       ? 'La confirmación debe coincidir.' : undefined,
   };
+  const [parametros] = useSearchParams();
+  const rol = identidad.roles.find(codigo => codigo === parametros.get('panel'))
+    ?? (identidad.roles.length === 1 ? identidad.roles[0] : undefined);
+  const panel = rol ? paneles[rol] : null;
   const grupos = [{ id: 'cuenta', destinos: [
-    { id: 'panel', label: 'Volver al panel', icon: Home, url: identidad.roles.includes('administrador') ? '/AdminDashboard' : '/ColaboradorDashboard' },
-    { id: 'perfil', label: 'Mi perfil', icon: UserRound, url: '/MiPerfil' },
+    { id: 'panel', label: panel ? 'Volver al panel' : 'Elegir panel', icon: Home, url: panel?.ruta ?? '/' },
+    { id: 'perfil', label: 'Mi perfil', icon: UserRound, url: rol ? '/MiPerfil?panel=' + rol : '/MiPerfil' },
   ] }];
   function cambiarClave(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -82,7 +88,8 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
     }
   }
   return (
-    <PanelOperativo grupos={grupos} activo="perfil" rol={identidad.roles.includes('administrador') ? 'Administrador' : 'Colaborador'} nombre={identidad.nombre}>
+    <PanelOperativo grupos={grupos} activo="perfil" rol={panel?.nombre ?? 'Mi perfil'} nombre={identidad.nombre}
+      alAbrirPerfil={() => document.getElementById('titulo-mi-perfil')?.focus()}>
       <div className="panel-pagina space-y-6 [&_input]:min-h-11 [&_button]:min-h-11">
         <div className="portal-encabezado"><h1 id="titulo-mi-perfil" tabIndex={-1}>Mi perfil</h1><p>Administra tus datos y la seguridad de tu cuenta.</p></div>
         {datos.isPending && <p role="status">Cargando tu perfil…</p>}
@@ -103,9 +110,9 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
               <div><dt className="text-muted-foreground">Correo electrónico</dt><dd>{datos.data.correo}</dd></div>
               {!datos.data.correo_verificado && <div><dt className="text-muted-foreground">Verificación del correo</dt><dd>Pendiente</dd></div>}
               <div><dt className="text-muted-foreground">Roles asignados</dt>
-                <dd>{datos.data.roles.map(rol => rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol).join(', ')}</dd></div>
+                <dd>{datos.data.roles.map(rol => etiquetasRoles.find(([codigo]) => codigo === rol)?.[1] ?? rol).join(', ')}</dd></div>
             </dl>
-            <CambiarCorreo correo={datos.data.correo} />
+            <CambiarCorreo correo={datos.data.correo} requiereCorreoActual={datos.data.requiere_correo_actual} />
           </CardContent></Card>
           <Card><CardHeader><CardTitle>Seguridad de acceso</CardTitle></CardHeader><CardContent className="space-y-5">
             <p className="text-sm text-muted-foreground">Usa al menos 12 caracteres. Puedes usar una frase fácil de recordar.</p>

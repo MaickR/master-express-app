@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { solicitar } from '@/features/acceso/cliente-sesion';
 import { Paginador } from '@/features/ventas/consulta-comercial';
@@ -7,7 +7,7 @@ import { Input } from '@/shared/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
-import { rolesPersonal } from './cliente-personal';
+import { etiquetasRoles } from './cliente-personal';
 
 const modulos = {
   cuentas: 'Cuentas internas', eventos: 'Eventos', vinculos: 'Vinculación de graduandos',
@@ -16,6 +16,8 @@ const modulos = {
 };
 const acciones = {
   crear: 'Creó el registro', editar: 'Actualizó el registro', anular: 'Anuló el registro',
+  'crear-cuenta': 'Creó la cuenta', 'solicitar-cambio-correo': 'Solicitó un cambio de correo',
+  'restablecer-contrasena': 'Restableció su contraseña', 'preparar-principal-qa': 'Preparó la cuenta principal de pruebas',
   'editar-perfil': 'Actualizó su perfil', 'cambiar-correo': 'Cambió su correo de acceso',
   'cambiar-contrasena': 'Cambió su contraseña', 'restablecer-clave': 'Generó una contraseña temporal',
   'iniciar-recuperacion': 'Solicitó recuperación de contraseña', 'revocar-sesiones': 'Revocó sesiones',
@@ -26,6 +28,7 @@ const acciones = {
   vender: 'Registró una venta', abonar: 'Registró un recibo', confirmar: 'Confirmó el recaudo', pagar: 'Confirmó el pago del gasto',
   aprobada: 'Aprobó la solicitud', rechazada: 'Rechazó la solicitud',
   'otp_registro-institucion': 'Procesó la verificación institucional', 'otp_registro-graduando': 'Procesó la verificación del graduando',
+  'otp_autorizar-cambio-correo': 'Procesó la autorización del correo vigente',
   'otp_cambio-correo': 'Procesó la verificación del correo nuevo', recuperacion: 'Procesó la recuperación de contraseña',
 };
 const resultados = {
@@ -41,14 +44,17 @@ function textoAccion(fila) {
 }
 
 function textoActor(fila) {
-  const roles = fila.roles_actuales.map(codigo => rolesPersonal.find(([rol]) => rol === codigo)?.[1] ?? codigo);
-  return (fila.actor ?? 'Proceso del sistema') + (roles.length ? ' · Rol actual: ' + roles.join(', ') : '');
+  const codigos = fila.rol_historico ? [fila.rol_historico] : fila.roles_actuales;
+  const roles = codigos.map(codigo => etiquetasRoles.find(([rol]) => rol === codigo)?.[1] ?? codigo);
+  const origen = fila.rol_historico ? 'Rol al momento' : 'Rol actual';
+  return (fila.actor ?? 'Actor sin registrar') + (roles.length ? ' · ' + origen + ': ' + roles.join(', ') : '');
 }
 
 export default function RegistroActividad({ actorId, cuenta }) {
   const [pagina, cambiarPagina] = useState(1);
   const [filtros, cambiarFiltros] = useState({});
   const [detalle, abrirDetalle] = useState(null);
+  const activadorDetalle = useRef(null);
   const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(nuevos => {
     cambiarFiltros(nuevos);
     cambiarPagina(1);
@@ -62,11 +68,10 @@ export default function RegistroActividad({ actorId, cuenta }) {
   });
   const selector = 'block min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-2';
   return <section className="space-y-4" aria-label="Registro de actividad">
-    <h2 className="font-heading text-xl font-bold">Registro de actividad{cuenta && ' · ' + cuenta.nombre}</h2>
     <form aria-label="Filtrar actividad" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" {...formulario}>
       <label>Actor<Input name="actor" maxLength={120} type="search" /></label>
-      <label>Rol actual<select name="rol" className={selector}><option value="">Todos</option>
-        {rolesPersonal.map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
+      <label>Rol del actor<select name="rol" className={selector}><option value="">Todos</option>
+        {etiquetasRoles.map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
       </select></label>
       <label>Módulo<select name="modulo" className={selector}><option value="">Todos</option>
         {Object.entries(modulos).map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
@@ -87,17 +92,18 @@ export default function RegistroActividad({ actorId, cuenta }) {
       <ul className="space-y-2">
         {consulta.data.data.map(fila => <li key={fila.fuente + '-' + fila.id}>
           <button type="button" className="w-full space-y-1 break-words rounded-lg border p-3 text-left hover:bg-muted"
-            onClick={() => abrirDetalle(fila)}>
+            aria-haspopup="dialog" onClick={evento => { activadorDetalle.current = evento.currentTarget; abrirDetalle(fila); }}>
             <span className="block font-semibold">{textoAccion(fila)}</span>
             <span className="block text-sm">{textoActor(fila)}{fila.entidad && ' · ' + fila.entidad}</span>
-            <span className="block text-sm text-muted-foreground">{fechaColombiana(fila.fecha)}</span>
+            <time className="block text-sm text-muted-foreground">{fechaColombiana(fila.fecha)}</time>
           </button>
         </li>)}
       </ul>
       <Paginador pagina={pagina} ultima={consulta.data.last_page} cambiar={cambiarPagina} />
     </>}
     <Dialog open={Boolean(detalle)} onOpenChange={abierto => { if (!abierto) abrirDetalle(null); }}>
-      {detalle && <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto break-words rounded-lg">
+      {detalle && <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto break-words rounded-lg"
+        onCloseAutoFocus={evento => { evento.preventDefault(); activadorDetalle.current?.focus(); }}>
         <DialogHeader className="pr-6">
           <DialogTitle>{textoAccion(detalle)}</DialogTitle>
           <DialogDescription>{modulos[detalle.modulo]} · {fechaColombiana(detalle.fecha)}</DialogDescription>
@@ -106,7 +112,8 @@ export default function RegistroActividad({ actorId, cuenta }) {
           <div><dt className="font-medium">Actor</dt><dd>{textoActor(detalle)}</dd></div>
           {detalle.entidad && <div><dt className="font-medium">Entidad</dt><dd>{detalle.entidad}</dd></div>}
           {detalle.referencia && <div><dt className="font-medium">Referencia</dt><dd>{detalle.referencia}</dd></div>}
-          {detalle.resultado && <div><dt className="font-medium">Resultado</dt><dd>{resultados[detalle.resultado] ?? detalle.resultado}</dd></div>}
+          <div><dt className="font-medium">Resultado</dt><dd>{detalle.resultado
+            ? resultados[detalle.resultado] ?? detalle.resultado : 'Operación registrada'}</dd></div>
         </dl>
       </DialogContent>}
     </Dialog>

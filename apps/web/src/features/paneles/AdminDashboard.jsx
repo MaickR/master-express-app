@@ -74,7 +74,7 @@ export default function AdminDashboard({ identidad }) {
       case "eventos":         return <GestionEventos actorId={identidad.id} estadoInicial={filtroPendiente} />;
       case "precios":         return <GestionPrecios actorId={identidad.id} />;
       case "gastos":          return <GestionGastos actorId={identidad.id} />;
-      case "resumen":         return <ResumenFinanciero actorId={identidad.id} navegar={navegar} />;
+      case "resumen":         return <ResumenFinanciero actorId={identidad.id} navegar={navegar} atencionInicial={filtroPendiente} />;
       case "registros":       return <GestionGraduandos actorId={identidad.id} />;
       case "reportes":        return <Reportes actorId={identidad.id} />;
       case "exportar":        return <Reportes actorId={identidad.id} exportar />;
@@ -112,8 +112,8 @@ function PanelHome({ actorId, onNavigate }) {
   const pendientes = [
     ['Solicitudes institucionales por revisar', datos?.solicitudes_pendientes, 'solicitudes-institucionales'],
     ['Graduandos sin vínculo de cuenta', datos?.graduandos?.sin_vinculo, 'vinculacion-graduandos', 'sin_vinculo'],
-    ['Ventas con saldo pendiente', cifras?.pendientes, 'resumen'],
-    ['Abonos por confirmar', corte?.abonos_pendientes, 'resumen'],
+    ['Ventas con saldo pendiente', cifras?.pendientes, 'resumen', 'saldo-pendiente'],
+    ['Abonos por confirmar', corte?.abonos_pendientes, 'resumen', 'abonos-por-confirmar'],
     ['Eventos próximos', datos?.eventos?.proximos, 'eventos', 'proximo'],
   ];
   const valor = dato => dato ?? (resumen.isPending ? 'Cargando…' : 'Sin información disponible');
