@@ -1,6 +1,6 @@
 import { useState, type ComponentType, type ComponentProps, type FormEvent } from 'react';
 import { Pencil } from 'lucide-react';
-import { buttonVariants, Button as ButtonBase } from '@/shared/ui/button';
+import { Button as ButtonBase } from '@/shared/ui/button';
 import { Dialog, DialogContent as ContenidoBase, DialogDescription as DescripcionBase, DialogHeader as EncabezadoBase,
   DialogTitle as TituloBase, DialogTrigger } from '@/shared/ui/dialog';
 import { Input as InputBase } from '@/shared/ui/input';
@@ -9,7 +9,7 @@ import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { useSesion } from '@/features/acceso/contexto-sesion';
 import { cambiarPersonal, errorPersonal } from './cliente-personal';
 
-const Button = ButtonBase as ComponentType<ComponentProps<'button'>>;
+const Button = ButtonBase as ComponentType<ComponentProps<'button'> & { variant?: 'outline' }>;
 const Input = InputBase as ComponentType<ComponentProps<'input'>>;
 const DialogContent = ContenidoBase as ComponentType<ComponentProps<'div'>>;
 const DialogHeader = EncabezadoBase as ComponentType<ComponentProps<'div'>>;
@@ -71,7 +71,7 @@ export function CambiarCorreo({ correo, requiereCorreoActual }: { correo: string
     }
   }
   return <Dialog open={abierto} onOpenChange={cambiarVentana}>
-    <DialogTrigger asChild><Button type="button" className={buttonVariants({ variant: 'outline', className: 'min-h-11' })}><Pencil aria-hidden="true" /> Cambiar correo</Button></DialogTrigger>
+    <DialogTrigger asChild><Button type="button" variant="outline" className="min-h-11"><Pencil aria-hidden="true" /> Cambiar correo</Button></DialogTrigger>
     <DialogContent>
       <DialogHeader>
         <DialogTitle>Cambiar correo electrónico</DialogTitle>
@@ -117,7 +117,7 @@ export function RecuperarDesdePerfil({ correo, verificado }: { correo: string; v
     }
   }
   return <Dialog onOpenChange={abierto => { if (!abierto && estado !== 'enviando') cambiar('listo'); }}>
-    <DialogTrigger asChild><Button type="button" className={buttonVariants({ variant: 'outline', className: 'min-h-11' })}>Recuperar mi contraseña</Button></DialogTrigger>
+    <DialogTrigger asChild><Button type="button" variant="outline" className="min-h-11">Recuperar mi contraseña</Button></DialogTrigger>
     <DialogContent>
       <DialogHeader><DialogTitle>Recuperar contraseña</DialogTitle>
         <DialogDescription>{verificado ? 'Puedes solicitar un enlace temporal al correo registrado.'

@@ -14,6 +14,22 @@ $app->make(Kernel::class)->bootstrap();
 $puerto = (int) DB::selectOne('SELECT @@port AS puerto')->puerto;
 abort_unless(app()->environment('testing') && DB::getDefaultConnection() === 'mysql_pruebas'
     && ($puerto === 3338 || ($puerto === 3328 && getenv('ME_QA_ACEPTACION_HUMANA') === 'true' && getenv('ME_QA_INTEGRACION_APROBADA') === 'true')), 403);
+if (in_array('--corte-sql', $argv, true)) {
+    abort_unless($puerto === 3338 && getenv('ME_QA_AUTOMATIZADO') === 'true', 403);
+    $vendido = (int) DB::table('ventas')->sum('precio_cop');
+    $recaudado = (int) DB::table('abonos')->whereNotNull('confirmado_en')->sum('importe_cop');
+    $gastos = (int) DB::table('gastos')->whereNull('anulado_en')->sum('importe_cop');
+    $pagado = (int) DB::table('pagos_gastos')->join('gastos', 'gastos.id', '=', 'pagos_gastos.gasto_id')->sum('gastos.importe_cop');
+    echo json_encode([
+        'vendido_cop' => (string) $vendido,
+        'recaudado_cop' => (string) $recaudado,
+        'cartera_cop' => (string) ($vendido - $recaudado),
+        'gastos_registrados_cop' => (string) $gastos,
+        'gastos_pagados_cop' => (string) $pagado,
+        'resultado_caja_cop' => (string) ($recaudado - $pagado),
+    ], JSON_THROW_ON_ERROR);
+    exit;
+}
 $entrada = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
 abort_unless(preg_match('/^[a-f0-9]{12}$/D', $entrada['sufijo']) && strlen($entrada['clave']) >= 24, 422);
 $comercial = $puerto === 3338 && getenv('ME_ADMIN_FINAL') === 'true' && config('comercial.habilitado');

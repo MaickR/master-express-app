@@ -25,15 +25,15 @@ const perfil = join(carpeta, 'perfil-chrome-' + randomBytes(4).toString('hex'));
 await mkdir(capturas, { recursive: true });
 const web = 'http://127.0.0.1:' + (process.env.ME_QA_WEB_PORT || '5189');
 const api = 'http://127.0.0.1:' + (process.env.ME_QA_API_PORT || '8018');
-const correo = 'persona.qa.' + randomBytes(4).toString('hex') + '@hotmail.com';
+const correo = 'persona.qa.' + randomBytes(4).toString('hex') + '@example.invalid';
 const navegador = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', [
   '--headless', '--disable-background-networking', '--no-first-run', '--remote-debugging-port=0',
   `--user-data-dir=${perfil}`, '--window-size=1440,1000', 'about:blank',
 ], { windowsHide: true, stdio: 'ignore' });
 let conexion;
 let cerrarNavegador;
-async function hasta(fn, mensaje) {
-  for (let intento = 0; intento < 100; intento++) { if (await fn()) return; await esperar(200); }
+async function hasta(fn, mensaje, intentos = 100) {
+  for (let intento = 0; intento < intentos; intento++) { if (await fn()) return; await esperar(200); }
   throw new Error(mensaje);
 }
 try {
@@ -126,7 +126,15 @@ try {
   }, [api, ruta, cuerpo]);
   async function ingresar(correo, password) {
     await navegar('/');
-    await hasta(() => leer(() => Boolean(document.querySelector('#correo'))), 'No apareció ingreso.');
+    try {
+      await hasta(() => leer(() => Boolean(document.querySelector('#correo'))), 'No apareció ingreso.', 260);
+    } catch (error) {
+      const estado = await leer(() => ({
+        ruta: location.pathname, titulo: document.title, encabezado: document.querySelector('h1')?.textContent,
+        errorVite: Boolean(document.querySelector('vite-error-overlay')),
+      }));
+      throw new Error(error.message + ' ' + JSON.stringify(estado));
+    }
     await campo('#correo', correo); await campo('#contrasena', password); await enviar('form');
     await hasta(() => texto('Panel de administración'), 'No abrió Administración.');
   }
@@ -135,7 +143,7 @@ try {
   const identidadInicial = (await solicitud('/api/mi-sesion')).datos.data;
   assert.equal(identidadInicial.roles[0], 'administrador');
   await clic('Cuentas internas');
-  await clic('Crear cuenta interna');
+  await clic('Crear cuenta');
   await campo('#crear-nombre', 'Persona de aceptación');
   await campo('#crear-correo', correo);
   await campo('#crear-rol', 'administrador');
@@ -157,7 +165,7 @@ try {
   const contraste = [];
   for (const tema of ['light', 'dark']) {
     await leer(modo => document.documentElement.classList.toggle('dark', modo === 'dark'), tema);
-    for (const ancho of [390, 425, 1440]) {
+    for (const ancho of [390, 768, 1440]) {
       await dimensiones(ancho);
       await esperar(100);
       const medidas = await leer(() => {
@@ -179,7 +187,7 @@ try {
       assert(medidas.sinDesborde && medidas.alto >= 44, 'La pantalla desborda o el objetivo táctil es pequeño.');
       assert(medidas.ratio >= 4.5, 'El contraste del botón de acciones no alcanza 4.5:1.');
       contraste.push({ tema, ancho, ...medidas });
-      await captura('cuentas-' + tema + '-' + ancho);
+      if (tema === 'dark' && ancho === 768) await captura('cuentas-oscuro-768');
     }
   }
 
@@ -214,13 +222,18 @@ try {
   assert.equal((await solicitud('/api/administracion/cuentas/' + identidadInicial.id, { accion: 'restablecer-clave' })).estado, 403);
   await salir();
   await hasta(() => leer(() => Boolean(document.querySelector('#correo'))), 'El cierre táctil no volvió al ingreso.');
+  await dimensiones(390);
+  await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  await esperar(350);
   const botonCerrar = await leer(() => {
     const rect = document.querySelector('button[aria-label="Cerrar notificación"]').getBoundingClientRect();
     return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
   });
   await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [botonCerrar] });
   await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp('Emulation.setTouchEmulationEnabled', { enabled: false });
   await hasta(async () => !(await texto('Cerraste sesión')), 'Cerrar el aviso mediante toque no funcionó.');
+  await dimensiones(1440);
   await ingresar(correo, definitiva);
   await salir();
   await esperar(4800);
@@ -228,25 +241,65 @@ try {
   await ingresar(correo, definitiva);
   assert.equal(await texto('Cerraste sesión'), false, 'El aviso reapareció al ingresar.');
   await navegar('/MiPerfil');
-  await hasta(() => leer(() => Boolean(document.querySelector('#perfil-password'))), 'No abrió Mi perfil.');
-  await campo('#perfil-current_password', definitiva);
+  await hasta(() => texto('Seguridad de acceso'), 'No abrió Mi perfil.');
+  await clicSelector('button[role="tab"][id$="-trigger-seguridad"]');
+  await hasta(() => leer(() => Boolean(document.querySelector('#perfil-password'))), 'No abrió Seguridad de acceso.');
+  assert.equal(await leer(() => document.querySelector('#perfil-current_password')), null);
+  const vistasPerfil = [];
+  for (const tema of ['light','dark','system']) {
+    const resuelto = tema === 'light' ? 'light' : 'dark';
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: resuelto }] });
+    await leer(valor => {
+      const anterior = localStorage.getItem('theme');
+      localStorage.setItem('theme', valor);
+      window.dispatchEvent(new StorageEvent('storage', { key: 'theme', oldValue: anterior, newValue: valor }));
+    }, tema);
+    await hasta(() => leer(valor => document.documentElement.classList.contains(valor), resuelto), 'No se aplicó el tema de perfil.');
+    for (const ancho of [390, 768, 1440]) {
+      await dimensiones(ancho);
+      assert.ok(await leer(() => document.documentElement.scrollWidth <= innerWidth));
+      vistasPerfil.push({ tema, ancho, resuelto });
+    }
+  }
+  await dimensiones(390);
+  await campo('#perfil-password', 'corta');
+  await hasta(() => texto('Usa al menos 12 caracteres.'), 'Falta el mínimo de contraseña.');
   await campo('#perfil-password', definitiva);
-  await hasta(() => texto('Elige una contraseña distinta de la actual.'), 'Falta la validación inmediata de contraseña repetida.');
+  await campo('#perfil-password_confirmation', definitiva);
+  assert.equal(await texto('Elige una contraseña diferente.'), false);
+  await enviar('form:has(#perfil-password)');
+  await hasta(() => texto('Confirma tu identidad'), 'No abrió la reautenticación.');
+  await hasta(() => leer(() => document.activeElement?.id === 'perfil-current_password'), 'El modal no enfocó la credencial.');
+  await captura('perfil-confirmacion-sistema-390');
+  await campo('#perfil-current_password', 'clave ficticia incorrecta');
+  await enviar('[role="dialog"] form');
+  await hasta(() => texto('Verifica tu contraseña actual.'), 'Laravel no rechazó la credencial vigente incorrecta.');
+  assert.equal((await solicitud('/api/mi-sesion')).estado, 200);
+  await campo('#perfil-current_password', definitiva);
+  await enviar('[role="dialog"] form');
+  await hasta(() => texto('Elige una contraseña diferente.'), 'Laravel no rechazó reutilizar la contraseña vigente.');
+  await hasta(() => leer(() => document.activeElement?.id === 'perfil-password'), 'El foco no volvió a la contraseña nueva.');
   const siguiente = randomBytes(24).toString('hex');
   await campo('#perfil-password', siguiente);
   await campo('#perfil-password_confirmation', definitiva);
-  await hasta(() => texto('La confirmación debe coincidir.'), 'Falta la validación inmediata de confirmación.');
+  await hasta(() => texto('Las contraseñas deben coincidir.'), 'Falta la validación inmediata de confirmación.');
   await campo('#perfil-password_confirmation', siguiente);
   await enviar('form:has(#perfil-password)');
-  await hasta(() => texto('¿Cambiar tu contraseña?'), 'No abrió la confirmación de seguridad.');
-  await clicSelector('[role="alertdialog"] button:last-child');
+  await hasta(() => texto('Confirma tu identidad'), 'No volvió a abrir la reautenticación.');
+  await clic('Cancelar');
+  await hasta(() => leer(() => document.activeElement?.id === 'actualizar-contrasena'), 'Cancelar no restauró el foco.');
+  await enviar('form:has(#perfil-password)');
+  await hasta(() => texto('Confirma tu identidad'), 'No abrió la reautenticación final.');
+  assert.equal(await leer(() => document.querySelector('#perfil-current_password').value), '');
+  await campo('#perfil-current_password', definitiva);
+  await enviar('[role="dialog"] form');
   await hasta(() => texto('Contraseña actualizada.'), 'No informó el cambio de contraseña.');
   assert.equal((await solicitud('/api/mi-sesion')).estado, 401);
   await ingresar(correo, siguiente);
   assert.equal((await solicitud('/api/mi-sesion')).datos.data.id, idCreada);
   assert.deepEqual(errores, []);
   await writeFile(join(capturas, 'resultado.json'), JSON.stringify({
-    estado: 'PASS', navegador: (await cdp('Browser.getVersion')).product, vistas: contraste,
+    estado: 'PASS', navegador: (await cdp('Browser.getVersion')).product, vistas: contraste, vistasPerfil, reautenticacion: true, actualIncorrectaRechazada: true, igualdadRechazadaPorLaravel: true,
     altaDirecta: true, duplicado422: true, cambioInicial: true, cambioOrdinario: true, accesoPendiente403: true,
     principal403: true, notificacionManualTeclado: true, notificacionManualTactil: true, notificacionAutomatica: true, sinAvisoResidual: true,
   }, null, 2));

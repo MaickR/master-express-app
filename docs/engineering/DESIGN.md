@@ -74,6 +74,8 @@ El formulario mantiene las etiquetas persistentes, el foco visible y las zonas t
 
 ## Reutilización de interfaz por rol
 
+El cambio de contraseña de Mi perfil presenta la reautenticación en un diálogo con formulario. Al cancelar vuelve al botón de actualización. Si Laravel rechaza reutilizar la contraseña vigente, devuelve el foco al campo de contraseña nueva y muestra el motivo allí.
+
 - Reutilizar `PanelOperativo` para cabecera, menú de cuenta, selector de tema y navegación adaptable. Usar `panel-portada` para la bienvenida y `portal-encabezado` para las secciones interiores.
 - Usar `AlertDialog` para confirmar operaciones sensibles. Preservar el foco, Escape, el desplazamiento interno y el retorno al activador. Las ayudas deben ser alcanzables por teclado y toque.
 - Usar `CampoContrasena` con un control de visibilidad por campo y un valor de `autocomplete` pertinente. Mostrar los errores junto al campo y mantener el pegado habilitado.
@@ -93,7 +95,7 @@ Estos contratos aplican [ME-REG-DESIGN-01](#me-reg-design-01) en la aceptación 
 
 | Vista | Composición |
 | --- | --- |
-| Mi perfil | Tarjeta superior con avatar de iniciales, nombre, correo y rol. Pestañas Radix para información personal y seguridad, con un solo panel visible. La contraseña tiene tres controles de visibilidad, validación, requisitos, confirmación y recuperación en diálogo. |
+| Mi perfil | Tarjeta superior con avatar de iniciales, nombre, correo y rol. Pestañas Radix para información personal y seguridad, con un solo panel visible. Seguridad muestra Nueva contraseña y Confirmar contraseña con visibilidad y validación inmediata. Actualizar contraseña abre un diálogo contextual con la contraseña vigente y el control de visibilidad. Laravel reautentica, comprueba la diferencia, invalida la recuperación anterior y revoca las sesiones. La recuperación desde el perfil conserva su diálogo. |
 | Cuentas internas | Encabezado con Crear cuenta. Totales globales de Laravel, filtros compactos y una tarjeta por cuenta con identidad, estado, rol, acceso y alta. Tres iconos en un pie separado. Edición y solicitud de correo en un diálogo, gestión de acceso en secciones. |
 | Registro de actividad | Filas con icono de operación, acción, actor, rol histórico cuando existe, entidad, fecha y resultado. El detalle abre en diálogo y la paginación la controla Laravel. |
 | Panel principal | Los seis indicadores conservan sus diálogos. Los pendientes se agrupan en una lista acotada con cantidad, icono, explicación y destino filtrado. Conectividad se mantiene junto al tema. |

@@ -164,7 +164,8 @@ echo 'PASS Identidad sintética creada exclusivamente en instancia nueva; buzón
     const claveQa = randomBytes(24).toString('hex');
     if (eventos || graduandos || integracion) {
       console.log(await ejecutar('php', ['artisan', 'qa:ensayo-eventos', 'preparar'], undefined, { env: { ...env, ME_QA_CLAVE: claveQa } }));
-    } else {
+    }
+    if (cierre || !(eventos || graduandos || integracion)) {
       console.log(await ejecutar('php', [semilla], JSON.stringify({ clave: claveQa })));
     }
     if (finalAdmin) {
@@ -188,8 +189,24 @@ echo 'PASS Identidad sintética creada exclusivamente en instancia nueva; buzón
     }
     if (!preparados) throw new Error('Los servidores de QA no estuvieron listos antes de iniciar Chrome.');
     console.log('PASS Servicios QA iniciados: http://127.0.0.1:5189/; Laravel 8018.');
+    async function probarChrome() {
+      const recorridos = cierre
+        ? [['tests/admin-core-chrome.mjs', []], [chrome, argumentosChrome]]
+        : [[chrome, argumentosChrome]];
+      const fallos = [];
+      for (const [recorrido, opciones] of recorridos) {
+        try {
+          console.log(await ejecutar(process.execPath, [join(raiz, recorrido), carpeta, ...opciones],
+            JSON.stringify({ clave: claveQa }), { cwd: raiz }));
+        } catch (error) {
+          console.error(error.message);
+          fallos.push(recorrido);
+        }
+      }
+      if (fallos.length) throw new Error('Fallaron recorridos de Chrome: ' + fallos.join(', '));
+    }
     if (process.argv.includes('--chrome')) {
-      try { console.log(await ejecutar(process.execPath, [join(raiz, chrome), carpeta, ...argumentosChrome], JSON.stringify({ clave: claveQa }), { cwd: raiz })); } catch (error) { console.log(error.message); if (!process.argv.includes('--iterar')) throw error; }
+      try { await probarChrome(); } catch (error) { if (!process.argv.includes('--iterar')) throw error; }
     }
     console.log(`Evidencia QA: ${carpeta}`);
     if (!process.argv.includes('--chrome') || process.argv.includes('--iterar')) {
@@ -198,7 +215,7 @@ echo 'PASS Identidad sintética creada exclusivamente en instancia nueva; buzón
       try {
         if (linea === 'cerrar') process.emit('SIGINT');
         if (linea === 'phpunit') console.log(await ejecutar('php', ['vendor/phpunit/phpunit/phpunit', ...suite]));
-        if (linea === 'chrome') console.log(await ejecutar(process.execPath, [join(raiz, chrome), carpeta, ...argumentosChrome], JSON.stringify({ clave: claveQa }), { cwd: raiz }));
+        if (linea === 'chrome') await probarChrome();
       } catch (error) { console.log(error.message); }
     });
     await new Promise(resolve => { process.on('SIGINT', resolve); process.on('SIGTERM', resolve); });

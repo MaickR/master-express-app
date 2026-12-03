@@ -112,17 +112,17 @@ try {
     await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, ...punto });
     await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, ...punto });
   }
-  async function clic(etiqueta) {
+  async function clic(etiqueta, ambito = 'button,a,[role="menuitem"],[role="menuitemradio"]') {
     if (etiqueta === 'Cerrar diálogo') await hasta(() => leer(() => document.querySelector('[role=dialog]')?.getAttribute('aria-busy') !== 'true'), 'La operación no terminó.');
     let selector;
     await hasta(async () => {
-      selector = await leer(valor => {
-        const elementos = [...document.querySelectorAll('button,a,[role="menuitem"],[role="menuitemradio"]')];
+      selector = await leer(([valor, alcance]) => {
+        const elementos = [...document.querySelectorAll(alcance)];
         const indice = elementos.findIndex(elemento => elemento.textContent.trim() === valor && elemento.getClientRects().length && (valor !== 'Registrar graduando' || elemento.tagName === 'BUTTON'));
         if (indice < 0) return null;
         elementos[indice].setAttribute('data-qa-control', 'seleccionado');
         return '[data-qa-control="seleccionado"]';
-      }, etiqueta);
+      }, [etiqueta, ambito]);
       return selector;
     }, 'No apareció control: ' + etiqueta);
     await clicSelector(selector);
@@ -525,7 +525,28 @@ try {
         await hasta(async () => !(await texto(concepto)), 'No se registró el pago efectivo.');
         const parcial = await solicitud('/api/comercial/conciliacion');
         assert.equal(parcial.estado, 200);
-        assert.equal(parcial.datos.resultado_caja_cop, importe === '40000' ? '210000' : '190000');
+        const esperado = importe === '40000' ? '210000' : '190000';
+        assert.equal(parcial.datos.resultado_caja_cop, esperado);
+        await hasta(() => texto(importe === '40000' ? '210.000' : '190.000'), 'La caja visual no coincidió con Laravel.');
+        const sql = await new Promise((resolve, reject) => {
+          const proceso = spawn('php', ['../../tests/soporte-integracion-ops2bc.php', '--corte-sql'], {
+            cwd: 'apps/api', env: process.env, windowsHide: true, stdio: ['ignore','pipe','ignore'],
+          });
+          let salida = '';
+          proceso.stdout.on('data', dato => { salida += dato; });
+          proceso.on('error', reject);
+          proceso.on('close', codigo => {
+            try {
+              if (codigo !== 0) throw new Error();
+              resolve(JSON.parse(salida));
+            } catch {
+              reject(new Error('No se pudo leer el corte SQL aislado.'));
+            }
+          });
+        });
+        for (const [campo, valor] of Object.entries(sql)) assert.equal(parcial.datos[campo], valor, campo);
+        await writeFile(join(capturas, 'corte-sql-' + importe + '.json'),
+          JSON.stringify({ sql, api: Object.fromEntries(Object.keys(sql).map(campo => [campo, parcial.datos[campo]])), interfaz: esperado }, null, 2));
       }
       const corte = await solicitud('/api/comercial/conciliacion');
       assert.equal(corte.estado, 200);
@@ -535,7 +556,7 @@ try {
       }
       await hasta(() => texto('190.000'), 'El resumen visual no mostró el resultado conciliado.');
       cierreFinanciero = { asignacion: 'PASS', modales, indexedDB: 'PASS', abonoDependiente: 'PASS', gasto_pagado: corte.datos.gastos_pagados_cop,
-        caja_parcial_cop: '210000', caja_cop: corte.datos.resultado_caja_cop };
+        sql: 'PASS', caja_parcial_cop: '210000', caja_cop: corte.datos.resultado_caja_cop };
       await writeFile(join(capturas, 'resultado-financiero.json'), JSON.stringify({ ...cierreFinanciero, totales: {
         vendido_cop: corte.datos.vendido_cop, recaudado_cop: corte.datos.recaudado_cop, cartera_cop: corte.datos.cartera_cop,
         gastos_registrados_cop: corte.datos.gastos_registrados_cop,
@@ -547,7 +568,7 @@ try {
     assert.equal(informe.datos.totales.recaudado_cop, recaudoEsperado);
     assert.equal(informe.datos.totales.saldo_cop, '100000');
     await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: capturas });
-    await clic('Descargar Excel');
+    await clic('Exportar a Excel', 'main form[aria-label="Filtrar ventas y recaudos"] ~ div button');
     let archivo;
     await hasta(async () => {
       archivo = (await readdir(capturas)).find(nombre => /^ventas-\d{4}-\d{2}-\d{2}\.xlsx$/.test(nombre));
@@ -571,7 +592,7 @@ try {
         .some(boton => boton.textContent.includes('Ingresos') && boton.textContent.includes('250.000'))), 'El indicador de ingresos no coincide con el corte.');
       await clic('Exportar a Excel');
       async function archivoAdmin(prefijo, boton, verificar, carpetaDescarga = exportaciones) {
-        await clic(boton);
+        await clic(boton, 'main button');
         let encontrado;
         await hasta(async () => {
           encontrado = (await readdir(carpetaDescarga)).find(nombre => nombre.startsWith(prefijo + '-') && nombre.endsWith('.xlsx'));
@@ -583,44 +604,41 @@ try {
         verificar(libro.Sheets.Registros);
         archivosAdmin.push(encontrado);
       }
-      await archivoAdmin('resumen-operativo', 'Descargar resumen en Excel', hoja => assert.equal(hoja.A1.v, 'Indicador'));
-      await campo('main select', 'graduandos');
-      await archivoAdmin('graduandos', 'Descargar Excel', hoja => assert.equal(hoja.B2.v, 'Graduando comercial ficticio'));
-      await campo('main select', 'gastos');
-      await archivoAdmin('gastos', 'Descargar gastos en Excel', hoja => assert.equal(hoja.E2.v + hoja.E3.v, 60000));
-      await campo('main select', 'financiero');
-      await archivoAdmin('conciliacion', 'Descargar corte financiero en Excel', hoja => {
+      await archivoAdmin('resumen-operativo', 'Exportar a Excel', hoja => assert.equal(hoja.A1.v, 'Indicador'));
+      await clic('Graduandos', 'main [aria-label="Seleccionar informe"] button');
+      await archivoAdmin('graduandos', 'Exportar a Excel', hoja => assert.equal(hoja.B2.v, 'Graduando comercial ficticio'));
+      await clic('Gastos por período', 'main [aria-label="Seleccionar informe"] button');
+      await archivoAdmin('gastos', 'Exportar a Excel', hoja => assert.equal(hoja.E2.v + hoja.E3.v, 60000));
+      await clic('Resumen financiero y cartera', 'main [aria-label="Seleccionar informe"] button');
+      await archivoAdmin('conciliacion', 'Exportar a Excel', hoja => {
         const caja = Object.entries(hoja).find(([clave, celda]) => /^A[0-9]+$/.test(clave) && celda.v === 'Resultado de caja');
         assert.equal(hoja['B' + caja[0].slice(1)].v, 190000);
       });
       await clicSelector('main input[type="checkbox"]');
-      await archivoAdmin('cartera', 'Descargar cartera en Excel', hoja => assert.equal(hoja.B2.v, 100000));
-      await campo('main select', 'ventas');
-      await archivoAdmin('ventas', 'Descargar Excel', hoja => assert.equal(hoja.F2.v + hoja.F3.v, 250000));
-      await campo('main select', 'programacion');
-      await archivoAdmin('programacion', 'Descargar informe en Excel', hoja => assert.equal(hoja.A1.v, 'Institución'));
-      await campo('main select', 'recaudos');
-      await archivoAdmin('recaudos', 'Descargar informe en Excel', hoja => assert.equal(hoja.C2.v, 250000));
-      await campo('main select', 'paquetes');
-      await archivoAdmin('paquetes', 'Descargar informe en Excel', hoja => assert.equal(hoja.A2.v, 'Activo'));
+      await archivoAdmin('cartera', 'Exportar a Excel', hoja => assert.equal(hoja.B2.v, 100000));
+      await clic('Ventas y recaudos', 'main [aria-label="Seleccionar informe"] button');
+      await archivoAdmin('ventas', 'Exportar a Excel', hoja => assert.equal(hoja.F2.v + hoja.F3.v, 250000));
+      await clic('Programación por institución y sede', 'main [aria-label="Seleccionar informe"] button');
+      await archivoAdmin('programacion', 'Exportar a Excel', hoja => assert.equal(hoja.A1.v, 'Institución'));
+      await clic('Recaudos por medio de pago', 'main [aria-label="Seleccionar informe"] button');
+      await archivoAdmin('recaudos', 'Exportar a Excel', hoja => assert.equal(hoja.C2.v, 250000));
+      await clic('Paquetes por estado', 'main [aria-label="Seleccionar informe"] button');
+      await archivoAdmin('paquetes', 'Exportar a Excel', hoja => assert.equal(hoja.A2.v, 'Activo'));
       const categorias = join(capturas, 'admin-categorias-xlsx');
       await mkdir(categorias);
       await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: categorias });
-      await campo('main select', 'categorias');
-      await archivoAdmin('gastos', 'Descargar informe en Excel', hoja => {
+      await clic('Gastos por categoría', 'main [aria-label="Seleccionar informe"] button');
+      await archivoAdmin('gastos', 'Exportar a Excel', hoja => {
         assert.equal(hoja.A2.v, 'Operación');
         assert.equal(hoja.C2.v, 60000);
       }, categorias);
 
       await clic('Comunicaciones');
-      await hasta(() => texto('Sin eventos registrados.'), 'El historial nuevo no mostró su estado vacío.');
-      await cdp('Network.setBlockedURLs', { urls: ['*/api/administracion/comunicaciones/historial*'] });
-      await campo('section:has(> h3) select[name="estado"]', 'procesado_local');
-      await hasta(() => texto('No se pudo consultar el historial.'), 'No se mostró un error recuperable del historial.');
-      await cdp('Network.setBlockedURLs', { urls: [] });
-      await clic('Reintentar historial');
-      await hasta(() => texto('Sin eventos registrados.'), 'El reintento no recuperó el historial.');
-      cierreFinanciero.reintentoHistorial = 'PASS';
+      await clic('Verificación y acceso', 'main [role="tab"]');
+      await hasta(() => texto('Sin eventos registrados.'), 'Laravel no devolvió el estado vacío del historial.');
+      await campo('main [role="tabpanel"] select[name="estado"]', 'procesado_local');
+      await hasta(() => texto('Sin eventos registrados.'), 'El filtro de Laravel no devolvió el historial vacío.');
+      cierreFinanciero.historialLaravel = 'PASS';
 
       await clic('Cuentas internas');
       await clic('Registro de actividad');
@@ -675,7 +693,7 @@ try {
         }
       }
       await writeFile(join(capturas, 'resultado-visual-primarias.json'),
-        JSON.stringify({ resultado: 'PASS', pantallas: visualPrimarias, reintentoHistorial: cierreFinanciero.reintentoHistorial }, null, 2));
+        JSON.stringify({ resultado: 'PASS', pantallas: visualPrimarias, historialLaravel: cierreFinanciero.historialLaravel }, null, 2));
 
       // Usar el servidor para cambiar el precio y la asignación. Las operaciones pendientes viven en IndexedDB real.
       const rutaPaquete = '/api/administracion/paquetes/' + fixture.comercial.paquete;

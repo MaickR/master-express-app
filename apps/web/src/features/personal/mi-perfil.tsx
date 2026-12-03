@@ -1,5 +1,5 @@
 import type { ComponentType, HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes, ButtonHTMLAttributes } from 'react';
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Circle, Home, LockKeyhole, UserRound } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
@@ -15,7 +15,8 @@ import { useSesion } from '@/features/acceso/contexto-sesion';
 import { ErrorSesion, type Identidad } from '@/features/acceso/cliente-sesion';
 import CampoContrasena from '@/features/acceso/campo-contrasena';
 import { validarContrasenaNueva } from '@/features/acceso/validar-contrasena';
-import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
+import { Dialog, DialogContent as ContenidoDialogo, DialogDescription as DescripcionDialogo,
+  DialogTitle as TituloDialogo } from '@/shared/ui/dialog';
 import { CambiarCorreo, RecuperarDesdePerfil } from './correo-mi-perfil';
 import { consultarPerfil, cambiarPersonal, errorPersonal, etiquetasRoles } from './cliente-personal';
 const Card = CardBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
@@ -24,13 +25,15 @@ const CardTitle = CardTitleBase as ComponentType<HTMLAttributes<HTMLDivElement>>
 const CardContent = CardContentBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
 const Input = InputBase as ComponentType<InputHTMLAttributes<HTMLInputElement>>;
 const Label = LabelBase as ComponentType<LabelHTMLAttributes<HTMLLabelElement>>;
-const Button = ButtonBase as ComponentType<ButtonHTMLAttributes<HTMLButtonElement>>;
+const Button = ButtonBase as ComponentType<ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'outline' }>;
 const estiloPestana = 'flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md px-2 py-2 text-sm font-semibold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm';
-const inicial = { current_password: '', password: '', password_confirmation: '' };
+const DialogContent = ContenidoDialogo as ComponentType<import('@radix-ui/react-dialog').DialogContentProps>;
+const DialogTitle = TituloDialogo as ComponentType<HTMLAttributes<HTMLHeadingElement>>;
+const DialogDescription = DescripcionDialogo as ComponentType<HTMLAttributes<HTMLParagraphElement>>;
+const inicial = { password: '', password_confirmation: '' };
 const camposClave = [
-  ['current_password', 'Contraseña actual', 'current-password'],
   ['password', 'Nueva contraseña', 'new-password'],
-  ['password_confirmation', 'Confirma la nueva contraseña', 'new-password'],
+  ['password_confirmation', 'Confirmar contraseña', 'new-password'],
 ] as const;
 
 export default function MiPerfil({ identidad }: { identidad: Identidad }) {
@@ -53,17 +56,18 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   const [clave, escribirClave] = useState(inicial);
   const [intentado, marcarIntento] = useState(false);
   const [confirmar, abrirConfirmacion] = useState(false);
+  const [actual, escribirActual] = useState('');
+  const [errorActual, avisarActual] = useState('');
+  const [repetida, marcarRepetida] = useState(false);
   const [ocupado, ocupar] = useState(false);
-  const [errorClave, avisarClave] = useState<unknown>(null);
-  const erroresServidor = errorClave instanceof ErrorSesion ? errorClave.campos : [];
+  const enCurso = useRef(false);
+  const destinoFoco = useRef('actualizar-contrasena');
+  const campoActual = useRef<HTMLInputElement>(null);
   const erroresClave = {
-    current_password: erroresServidor.includes('clave.current_password') ? 'Verifica tu contraseña actual.'
-      : !clave.current_password && intentado ? 'Ingresa tu contraseña actual.' : undefined,
-    password: clave.password || intentado
-      ? validarContrasenaNueva(clave.password) || (clave.password === clave.current_password ? 'Elige una contraseña distinta de la actual.' : undefined)
-        || (erroresServidor.includes('clave.password') ? 'Revisa la nueva contraseña.' : undefined) : undefined,
+    password: repetida ? 'Elige una contraseña diferente.'
+      : clave.password || intentado ? validarContrasenaNueva(clave.password) : undefined,
     password_confirmation: (clave.password_confirmation || intentado) && clave.password_confirmation !== clave.password
-      ? 'La confirmación debe coincidir.' : undefined,
+      ? 'Las contraseñas deben coincidir.' : undefined,
   };
   const [parametros] = useSearchParams();
   const rol = identidad.roles.find(codigo => codigo === parametros.get('panel'))
@@ -76,18 +80,47 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   function cambiarClave(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     marcarIntento(true);
-    if (!ocupado && clave.current_password && clave.password && !validarContrasenaNueva(clave.password) && clave.password_confirmation && !Object.values(erroresClave).some(Boolean)) abrirConfirmacion(true);
+    if (ocupado || validarContrasenaNueva(clave.password) || clave.password !== clave.password_confirmation || repetida) return;
+    destinoFoco.current = 'actualizar-contrasena';
+    avisarActual('');
+    abrirConfirmacion(true);
   }
-  async function aplicarClave() {
+  function cerrarConfirmacion(abierta: boolean) {
+    if (abierta || enCurso.current) return;
+    escribirActual('');
+    avisarActual('');
+    abrirConfirmacion(false);
+  }
+  async function aplicarClave(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (enCurso.current) return;
+    if (!actual) {
+      avisarActual('Ingresa tu contraseña actual.');
+      campoActual.current?.focus();
+      return;
+    }
+    enCurso.current = true;
     ocupar(true);
-    avisarClave(null);
+    avisarActual('');
     try {
-      await cambiarPersonal('/api/mi-perfil/contrasena', clave, camposClave.map(([campo]) => `clave.${campo}`));
+      await cambiarPersonal('/api/mi-perfil/contrasena', { ...clave, current_password: actual },
+        ['clave.current_password', 'clave.password', 'clave.password_confirmation']);
       escribirClave(inicial);
+      abrirConfirmacion(false);
       await finalizarCambioDeCredencial('Contraseña actualizada. Ingresa con tu nueva contraseña.');
     } catch (error) {
-      avisarClave(error);
+      if (error instanceof ErrorSesion && error.campos.includes('clave.password')) {
+        marcarRepetida(true);
+        destinoFoco.current = 'perfil-password';
+        abrirConfirmacion(false);
+      } else if (error instanceof ErrorSesion && error.campos.includes('clave.current_password')) {
+        avisarActual('Verifica tu contraseña actual.');
+      } else {
+        avisarActual('No se pudo actualizar la contraseña. Vuelve a intentarlo.');
+      }
     } finally {
+      escribirActual('');
+      enCurso.current = false;
       ocupar(false);
     }
   }
@@ -95,7 +128,6 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   const requisitos = [
     ['Al menos 12 caracteres', Array.from(clave.password).length >= 12],
     ['Longitud y caracteres admitidos', new TextEncoder().encode(clave.password).length <= 72 && !clave.password.includes('\0')],
-    ['Distinta de la contraseña actual', Boolean(clave.current_password) && clave.current_password !== clave.password],
     ['Confirmación coincidente', clave.password === clave.password_confirmation],
   ] as const;
   return (
@@ -117,7 +149,7 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
           </section>
           <Tabs.Root value={pestana} onValueChange={valor => {
             cambiarPestana(valor);
-            if (valor !== 'seguridad') { escribirClave(inicial); marcarIntento(false); avisarClave(null); }
+            if (valor !== 'seguridad') { escribirClave(inicial); marcarIntento(false); marcarRepetida(false); }
           }}>
             <Tabs.List aria-label="Opciones de Mi perfil" className="mb-4 flex flex-wrap gap-1 rounded-lg bg-muted p-1 sm:w-fit">
               <Tabs.Trigger className={estiloPestana} value="personal"><UserRound aria-hidden="true" className="size-4 shrink-0" /> Información personal</Tabs.Trigger>
@@ -151,9 +183,12 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
                     <div className="space-y-4">{camposClave.map(([campo, etiqueta, auto]) => <div key={campo} className="space-y-2">
                       <Label htmlFor={`perfil-${campo}`}>{etiqueta}</Label>
                       <CampoContrasena id={`perfil-${campo}`} name={campo} autoComplete={auto} etiqueta={etiqueta.toLowerCase()} required
-                        value={clave[campo]} onChange={evento => { escribirClave({ ...clave, [campo]: evento.target.value }); avisarClave(null); }}
+                        value={clave[campo]} onChange={evento => {
+                          escribirClave({ ...clave, [campo]: evento.target.value });
+                          if (campo === 'password') marcarRepetida(false);
+                        }}
                         aria-invalid={Boolean(erroresClave[campo])}
-                        aria-describedby={[campo !== 'current_password' && 'requisitos-clave', erroresClave[campo] && `error-${campo}`].filter(Boolean).join(' ') || undefined} />
+                        aria-describedby={['requisitos-clave', erroresClave[campo] && `error-${campo}`].filter(Boolean).join(' ') || undefined} />
                       {erroresClave[campo] && <p id={`error-${campo}`} className="text-sm text-destructive">{erroresClave[campo]}</p>}
                     </div>)}</div>
                     <div id="requisitos-clave" className="self-start rounded-lg bg-muted p-4">
@@ -167,11 +202,34 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
                       })}</ul>
                     </div>
                   </div>
-                  {errorClave != null && !erroresServidor.length && <p role="alert" className="text-sm text-destructive">No se pudo cambiar la contraseña. Vuelve a intentarlo.</p>}
-                  <Button disabled={ocupado}>{ocupado ? 'Cambiando…' : 'Cambiar contraseña'}</Button>
+                  <Button id="actualizar-contrasena" disabled={ocupado}>Actualizar contraseña</Button>
                 </form>
-                <ConfirmacionAccion abierta={confirmar} cambiar={abrirConfirmacion} titulo="¿Cambiar tu contraseña?"
-                  descripcion="Por seguridad, tendrás que volver a iniciar sesión." accion="Cambiar contraseña" confirmar={() => void aplicarClave()} />
+                <Dialog open={confirmar} onOpenChange={cerrarConfirmacion}>
+                  <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl"
+                    onOpenAutoFocus={evento => { evento.preventDefault(); campoActual.current?.focus(); }}
+                    onCloseAutoFocus={evento => {
+                      const destino = document.getElementById(destinoFoco.current);
+                      if (destino) { evento.preventDefault(); destino.focus(); }
+                    }}>
+                    <DialogTitle className="pr-8">Confirma tu identidad</DialogTitle>
+                    <DialogDescription>Ingresa tu contraseña actual para actualizarla. Tendrás que volver a iniciar sesión.</DialogDescription>
+                    <form className="space-y-4" noValidate onSubmit={aplicarClave}>
+                      <div className="space-y-2">
+                        <Label htmlFor="perfil-current_password">Contraseña actual</Label>
+                        <CampoContrasena ref={campoActual} id="perfil-current_password" name="current_password"
+                          autoComplete="current-password" etiqueta="contraseña actual" required disabled={ocupado}
+                          value={actual} onChange={evento => { escribirActual(evento.target.value); avisarActual(''); }}
+                          aria-invalid={Boolean(errorActual)} aria-describedby={errorActual ? 'error-clave-actual' : undefined} />
+                        {errorActual && <p id="error-clave-actual" className="text-sm text-destructive" role="alert">{errorActual}</p>}
+                      </div>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button type="button" variant="outline" className="min-h-11"
+                          onClick={() => cerrarConfirmacion(false)} disabled={ocupado}>Cancelar</Button>
+                        <Button className="min-h-11" disabled={ocupado}>{ocupado ? 'Actualizando…' : 'Confirmar cambio'}</Button>
+                      </div>
+                    </form>
+                  </DialogContent>
+                </Dialog>
                 <div className="border-t pt-4"><RecuperarDesdePerfil correo={datos.data.correo} verificado={datos.data.correo_verificado} /></div>
               </CardContent></Card>
             </Tabs.Content>

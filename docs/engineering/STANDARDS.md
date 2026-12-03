@@ -65,6 +65,22 @@ La base actual usa React/JSX, Vite y Base44. React con TypeScript estricto y Lar
 
 ## QA
 
+### ME-REG-QA-01
+
+Registre cada requisito por separado y conserve el comando, entorno, evidencia, resultado y limitación por nivel.
+
+| Nivel | Qué acredita |
+| --- | --- |
+| QA visual | Composición renderizada, legibilidad, foco y comportamiento adaptable contrastados con la referencia aprobada. |
+| QA con respuestas ficticias | Estados y comportamiento de React con los datos e interacciones simulados especificados. |
+| QA backend | Contratos, persistencia, autorización, validación y concurrencia cubiertos por las pruebas ejecutadas. |
+| Integración real | Operaciones recorridas con React, Laravel, MySQL y sesiones reales de QA, con contratos observados y sin interceptar la operación que se certifica. |
+| QA externo | Estado registrado por el servicio externo, correlacionado con la operación y su momento. |
+| Aceptación humana | Resultado confirmado por el propietario o titular, en la versión, sesión y entorno indicados. |
+
+Una ruta interceptada acredita la conducta con datos simulados y el HTML de Vite acredita la disponibilidad de interfaz. Las mutaciones se acreditan con su resultado y persistencia en Laravel. HTTP 202 acredita la recepción de una solicitud para procesamiento. La aceptación SMTP y la entrega reportada por el proveedor se registran por separado. La recepción del titular exige su confirmación. La ausencia de desbordamientos acredita el control geométrico. La aprobación estética corresponde al propietario. Use PASS solo para el nivel efectivamente comprobado y marque los demás estados por separado.
+
+
 - Contraste cada vista afectada con la referencia de [ME-REG-DESIGN-01](DESIGN.md#me-reg-design-01) en teléfono, tableta y escritorio y en los temas aplicables. La ausencia de desbordamiento es una comprobación técnica. Registre por separado la fidelidad visual y la aprobación del propietario.
 - Use pruebas unitarias, de integración y de navegador según el riesgo. Cubra flujos normales y regresiones entre módulos y roles, incluidos permisos, persistencia y cálculos cuando se vean afectados.
 - Ejecute de forma autónoma las comprobaciones autorizadas. Reserve la intervención del titular para credenciales privadas y decisiones de aceptación.
