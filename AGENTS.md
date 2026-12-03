@@ -14,6 +14,7 @@
 
 ## Convenciones, QA y cierre
 
+- Aplique [ME-REG-DESIGN-01](docs/engineering/DESIGN.md#me-reg-design-01) en las vistas de todos los roles, incluidos los futuros.
 - Use español de Colombia para el dominio y aplique los principios y convenciones de [STANDARDS](docs/engineering/STANDARDS.md). Reutilice patrones existentes cuando resuelvan la tarea.
 - Registre puntos de control al cerrar el preflight, después de ejecutar las operaciones autorizadas y al verificar la entrega. Compare los cambios observados con el alcance permitido.
 - Registre comandos, resultados y limitaciones con PASS, FAIL, BLOCKED o NOT TESTED. Mantenga visibles los fallos y distinga funciones probadas de las pendientes.

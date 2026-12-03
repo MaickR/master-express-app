@@ -65,6 +65,7 @@ La base actual usa React/JSX, Vite y Base44. React con TypeScript estricto y Lar
 
 ## QA
 
+- Contraste cada vista afectada con la referencia de [ME-REG-DESIGN-01](DESIGN.md#me-reg-design-01) en teléfono, tableta y escritorio y en los temas aplicables. La ausencia de desbordamiento es una comprobación técnica. Registre por separado la fidelidad visual y la aprobación del propietario.
 - Use pruebas unitarias, de integración y de navegador según el riesgo. Cubra flujos normales y regresiones entre módulos y roles, incluidos permisos, persistencia y cálculos cuando se vean afectados.
 - Ejecute de forma autónoma las comprobaciones autorizadas. Reserve la intervención del titular para credenciales privadas y decisiones de aceptación.
 - Aísle las pruebas automatizadas del almacenamiento persistente de aceptación y use datos ficticios. No modifique datos reales durante QA ni altere pruebas para ocultar fallos. Genere artefactos de compilación o prueba solo en rutas autorizadas.

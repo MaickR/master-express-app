@@ -14,6 +14,7 @@ function Cargar-CorreoAceptacion([string]$Ruta, [string]$Raiz, [bool]$Verificado
     $env:ME_CORREO_ACEPTACION_SANDBOX = if ($Verificado) { 'false' } else { 'true' }
     $env:ME_CORREO_ACEPTACION_VERIFICADA = if ($Verificado) { 'true' } else { 'false' }
     if ($Verificado) { $env:MAIL_FROM_NAME = 'MasterExpress Control' }
+    $env:MAIL_REPLY_TO_ADDRESS = if ($Verificado) { $privado.MAIL_REPLY_TO_ADDRESS } else { $null }
     $env:ME_CORREO_URL_SPA_LOCAL = 'http://127.0.0.1:5188'
     $estado = & php (Join-Path $Raiz 'scripts/comprobar-correo-aceptacion.php') 2>$null
     if ($LASTEXITCODE -ne 0) { throw 'El perfil privado Resend o la cola no corresponden a la aceptación autorizada.' }

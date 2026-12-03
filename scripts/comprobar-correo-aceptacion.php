@@ -26,6 +26,15 @@ try {
         || config('queue.connections.database.table') !== 'jobs') {
         exit(3);
     }
+
+    if ($verificado && (config('mail.transaccional.dominio_verificado') !== 'notificaciones.masterexpress.com.co'
+        || config('mail.from.address') !== 'no-reply@notificaciones.masterexpress.com.co'
+        || config('mail.from.name') !== 'MasterExpress Control'
+        || config('mail.reply_to.address') !== 'gerencia@masterexpress.com.co'
+        || $transporte->permiteDestinatario('gerencia@masterexpress.com.co'))) {
+        exit(3);
+    }
+
     foreach ($destinos as $destino) {
         if (! $transporte->habilitar($destino) || app(OrigenPublico::class)->paraCorreo($destino) !== 'http://127.0.0.1:5188') {
             exit(3);

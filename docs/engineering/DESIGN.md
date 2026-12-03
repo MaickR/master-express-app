@@ -1,5 +1,11 @@
 # Identidad y temas de MasterExpress Control
 
+## ME-REG-DESIGN-01
+
+Toda propuesta visual presentada por ChatGPT que el propietario acepte explícita o implícitamente se convierte en una referencia obligatoria para la implementación y las revisiones posteriores de todos los roles, incluidos los futuros.
+
+Conserve la composición, la jerarquía, la distribución, el estilo, los componentes, las acciones y el comportamiento adaptable de la referencia. Justifique por escrito cualquier desviación material y obtenga la aprobación del propietario antes de incorporarla.
+
 ## Identidad
 
 - Se usa el logotipo del sitio corporativo (`assets/img/logo.png`), ya incorporado como `apps/web/public/master-express.png`. Ambos archivos tienen el mismo SHA-256.

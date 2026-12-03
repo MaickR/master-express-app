@@ -1,5 +1,5 @@
 # Arranque persistente de la instancia de aceptación existente. No migra, siembra ni prueba datos.
-param([switch]$GuardarConfiguracion, [switch]$SoloComprobar, [switch]$ReiniciarWebApi, [switch]$EstablecerClave, [switch]$ProtegerDatos)
+param([switch]$GuardarConfiguracion, [switch]$SoloComprobar, [switch]$ReiniciarWebApi, [switch]$EstablecerClave, [switch]$ProtegerDatos, [switch]$CorreoSandbox)
 $ErrorActionPreference = 'Stop'
 $raiz = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $api = Join-Path $raiz 'apps\api'
@@ -93,6 +93,11 @@ if ($SoloComprobar) {
     Write-Host "PASS MySQL 3328, masterexpress_control_test; cuenta $($identidad.cuentas[0].id), Administrador y principal."
     exit 0
 }
+$nombrePerfilCorreo = if ($CorreoSandbox) { 'aceptacion-correo-sandbox.dpapi' } else { 'aceptacion-correo-verificado.dpapi' }
+$perfilCorreo = Join-Path $carpetaLocal $nombrePerfilCorreo
+if (-not (Test-Path -LiteralPath $perfilCorreo -PathType Leaf)) {
+    throw "Falta el perfil privado solicitado para aceptación: $nombrePerfilCorreo"
+}
 if (-not (Buscar-Pid 3328)) {
     $mysql = 'C:\Program Files\MySQL\MySQL Server 9.1\bin\mysqld.exe'
     $servidorMysql = Start-Process -FilePath $mysql -ArgumentList @('--no-defaults', "--datadir=`"$($configuracion.directorioDatos)`"", '--port=3328', '--bind-address=127.0.0.1', '--mysqlx=OFF', '--skip-log-bin', '--console') -WindowStyle Hidden -PassThru
@@ -105,10 +110,7 @@ if (-not (Buscar-Pid 3328)) {
 }
 $identidad = Comprobar-Identidad
 $anteriores = if (Test-Path -LiteralPath $archivoProcesos) { Get-Content -LiteralPath $archivoProcesos -Raw | ConvertFrom-Json } else { $null }
-$perfilVerificado = Join-Path $carpetaLocal 'aceptacion-correo-verificado.dpapi'
-$correoVerificado = Test-Path -LiteralPath $perfilVerificado -PathType Leaf
-$perfilCorreo = if ($correoVerificado) { $perfilVerificado } else { Join-Path $carpetaLocal 'aceptacion-correo-sandbox.dpapi' }
-$colasCorreo = Cargar-CorreoAceptacion $perfilCorreo $raiz $correoVerificado
+$colasCorreo = Cargar-CorreoAceptacion $perfilCorreo $raiz (-not $CorreoSandbox)
 $huellaCorreo = if ($colasCorreo) {
     $sha = [Security.Cryptography.SHA256]::Create()
     try { [Convert]::ToBase64String($sha.ComputeHash([IO.File]::ReadAllBytes($perfilCorreo))) }
