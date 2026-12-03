@@ -88,7 +88,7 @@ export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccio
     ? estado.identidad.roles.find(codigo => paneles[codigo].nombre === rol) : null;
 
   function enfocarTitulo() {
-    const titulo = contenido.current?.querySelector('h1[tabindex="-1"]');
+    const titulo = contenido.current?.querySelector('[data-titulo-operativo]') ?? contenido.current?.querySelector('h1[tabindex="-1"]');
     titulo?.focus();
     return Boolean(titulo);
   }

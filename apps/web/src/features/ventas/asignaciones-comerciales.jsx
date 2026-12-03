@@ -1,3 +1,5 @@
+import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { GraduationCap, Link2, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { solicitar } from '@/features/acceso/cliente-sesion';
@@ -42,7 +44,7 @@ export default function AsignacionesComerciales({ actorId }) {
   const datos = consulta.isSuccess && !consulta.isPlaceholderData ? consulta.data : null;
   const { data: ultimoResultado } = consulta;
   const vendedorElegido = ultimoResultado?.vendedores.find(fila => String(fila.id) === vendedor);
-  const opcion = 'block min-h-11 w-full rounded border bg-background p-2';
+  const opcion = 'block min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-2';
   function cambiarFiltros(evento) {
     const elementos = evento.currentTarget.elements;
     if (evento.target.name === 'institucion_id') elementos.evento_id.value = '';
@@ -50,11 +52,13 @@ export default function AsignacionesComerciales({ actorId }) {
     formulario.onChange(evento);
   }
   return <section className="space-y-4">
-    <h2 className="font-heading text-2xl font-bold">Asignaciones comerciales</h2>
-    <p>Selecciona una inscripción para definir qué vendedor la atenderá. El vínculo de la cuenta del graduando se administra en Vinculación.</p>
+    <EncabezadoOperativo titulo="Asignaciones comerciales" icono={Link2}
+      descripcion="Define qué vendedor atenderá a un graduando inscrito en una ceremonia." />
     {consulta.isError && <p role="alert">La consulta de asignaciones no está disponible. <Button onClick={() => consulta.refetch()}>Reintentar</Button></p>}
     {(consulta.isPending || consulta.isPlaceholderData) && <p role="status">Consultando inscripciones…</p>}
-    <form aria-label="Filtrar inscripciones" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" {...formulario} onChange={cambiarFiltros}>
+    <section className="space-y-3 rounded-xl border bg-card p-4">
+    <h3 className="font-semibold">Contexto de la inscripción</h3>
+    <form aria-label="Filtrar inscripciones" className="grid items-end gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3 [&_input]:min-h-11" {...formulario} onChange={cambiarFiltros}>
       <label>Institución<select className={opcion} name="institucion_id">
         <option value="">Todas</option>
         {instituciones.data?.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre}</option>)}
@@ -75,8 +79,11 @@ export default function AsignacionesComerciales({ actorId }) {
       </select></label>}
       {modificado && <Button variant="outline" type="reset" className="self-end">Limpiar filtros</Button>}
     </form>
+    </section>
     {instituciones.isError && <p role="alert">No se pudo consultar instituciones. <Button variant="outline" onClick={() => instituciones.refetch()}>Reintentar</Button></p>}
-    <label className="block">Vendedor
+    <section className="space-y-2 rounded-xl border bg-card p-4">
+      <h3 className="flex items-center gap-2 font-semibold"><UserRound aria-hidden="true" className="size-4" /> Atención comercial</h3>
+      <label className="block max-w-md text-sm">Vendedor
       <select name="vendedor_id" className="block min-h-11 w-full rounded border bg-background p-2" value={vendedor} onChange={evento => {
         elegir(evento.target.value); aplicar(({ asignacion: _asignacion, ...otros }) => otros); cambiar(1); mutacion.reset();
       }}>
@@ -84,19 +91,32 @@ export default function AsignacionesComerciales({ actorId }) {
         {ultimoResultado?.vendedores.map(fila => <option key={fila.id} value={fila.id}>{fila.name}{!fila.disponible && ' · Sin acceso'}</option>)}
       </select>
     </label>
+    {vendedorElegido && <EstadoOperativo tono={vendedorElegido.disponible ? 'exito' : 'aviso'}>
+      {vendedorElegido.disponible ? 'Acceso disponible' : 'Sin acceso'}
+    </EstadoOperativo>}
+    </section>
+    {mutacion.isSuccess && <p role="status" className="text-sm text-exito">Se guardó el cambio de asignación.</p>}
     {mutacion.isError && <p role="alert">El cambio no se confirmó. Actualiza la consulta y verifica la cuenta y la inscripción.</p>}
     {datos && !datos.editable && <p>La edición de asignaciones todavía no está disponible.</p>}
     {datos && !consulta.isFetching && <p>{datos.inscripciones.total ? datos.inscripciones.total + ' inscripciones' : 'Sin inscripciones para estos filtros.'}</p>}
-    {datos?.inscripciones.data.map(fila => <article key={fila.id} className="space-y-1 rounded-xl border p-3">
-      <h3 className="break-words font-semibold">{fila.graduando}</h3>
-      <p className="break-words">{contextoInscripcion(fila)}</p>
-      <p className="text-sm text-muted-foreground">Evento {fila.evento_id} · Ceremonia {fila.orden_ceremonia}</p>
-      <p>{fila.cancelado_en ? 'Evento cancelado' : fila.vendedor_id ? 'Asignada al vendedor seleccionado' : vendedor ? 'Sin asignación a este vendedor' : 'Selecciona un vendedor para consultar su asignación'}</p>
-      {fila.vendedor_id && vendedorElegido && <p>{vendedorElegido.name}{fila.asignada_en ? ' · ' + fechaColombiana(fila.asignada_en) : ''}</p>}
-      {vendedor && datos.editable && <Button variant="outline"
-        disabled={mutacion.isPending || !vendedorElegido || Boolean((fila.cancelado_en || !vendedorElegido?.disponible) && !fila.vendedor_id)}
-        onClick={() => confirmar({ fila, vendedor: vendedorElegido, asignar: !fila.vendedor_id })}>{fila.vendedor_id ? 'Retirar asignación' : 'Asignar vendedor'}</Button>}
-    </article>)}
+    <div className="grid gap-3 lg:grid-cols-2">{datos?.inscripciones.data.map(fila => <article key={fila.id} className="flex flex-col rounded-xl border bg-card">
+      <header className="flex items-start gap-3 border-b bg-muted/35 p-4">
+        <span className="panel-indicador__icono shrink-0"><GraduationCap aria-hidden="true" className="size-4" /></span>
+        <div className="min-w-0"><h3 className="break-words font-heading font-semibold">{fila.graduando}</h3>
+          <p className="break-words text-sm text-muted-foreground">{contextoInscripcion(fila)}</p></div>
+      </header>
+      <div className="grow space-y-2 p-4 text-sm">
+        <EstadoOperativo tono={fila.cancelado_en ? 'aviso' : fila.vendedor_id ? 'exito' : 'neutro'}>
+          {fila.cancelado_en ? 'Evento cancelado' : fila.vendedor_id ? 'Asignada al vendedor seleccionado' : vendedor ? 'Sin asignación a este vendedor' : 'Selecciona un vendedor'}
+        </EstadoOperativo>
+        {fila.vendedor_id && vendedorElegido && <p>{vendedorElegido.name}{fila.asignada_en ? ' · ' + fechaColombiana(fila.asignada_en) : ''}</p>}
+      </div>
+      {vendedor && datos.editable && <footer className="border-t p-3">
+        <Button variant="outline" className="min-h-11"
+          disabled={mutacion.isPending || !vendedorElegido || Boolean((fila.cancelado_en || !vendedorElegido?.disponible) && !fila.vendedor_id)}
+          onClick={() => confirmar({ fila, vendedor: vendedorElegido, asignar: !fila.vendedor_id })}>{fila.vendedor_id ? 'Retirar asignación' : 'Asignar vendedor'}</Button>
+      </footer>}
+    </article>)}</div>
     {datos && <Paginador pagina={pagina} ultima={datos.inscripciones.last_page} cambiar={cambiar} />}
     {confirmacion && <ConfirmacionAccion abierta cambiar={abierta => { if (!abierta) confirmar(null); }}
       titulo={confirmacion.asignar ? 'Confirmar asignación' : 'Confirmar retiro'}

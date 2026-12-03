@@ -86,3 +86,22 @@ El formulario mantiene las etiquetas persistentes, el foco visible y las zonas t
 Las tarjetas y los badges de Panel Principal, Eventos, Gastos y Resumen Financiero usan pares semánticos para texto, iconos y superficies. Los controles de Eventos reutilizan los diálogos existentes, con confirmación de cancelación y acciones de 44 px. La cobertura específica de la fase se registra en [ME-OPS2A](ME-OPS2A.md). Queda pendiente la evaluación integral de WCAG 2.2 AA del producto.
 
 Las capacidades sin conexión se rigen por el [alcance PWA aprobado](../product/ME-PWA.md).
+
+## Composición del Administrador en ME-ADMIN-VISUAL-LOCAL
+
+Estos contratos aplican [ME-REG-DESIGN-01](#me-reg-design-01) en la aceptación local. Los encabezados usan título, descripción y acción primaria cuando corresponde. Las superficies, el foco y los estados reutilizan los tokens semánticos de la identidad en Claro, Oscuro y Sistema. Las acciones compactas tienen etiquetas accesibles, ayudas por puntero o foco y un área táctil de 44 px. Los listados usan filtros automáticos y paginación según su contrato Laravel.
+
+| Vista | Composición |
+| --- | --- |
+| Mi perfil | Tarjeta superior con avatar de iniciales, nombre, correo y rol. Pestañas Radix para información personal y seguridad, con un solo panel visible. La contraseña tiene tres controles de visibilidad, validación, requisitos, confirmación y recuperación en diálogo. |
+| Cuentas internas | Encabezado con Crear cuenta. Totales globales de Laravel, filtros compactos y una tarjeta por cuenta con identidad, estado, rol, acceso y alta. Tres iconos en un pie separado. Edición y solicitud de correo en un diálogo, gestión de acceso en secciones. |
+| Registro de actividad | Filas con icono de operación, acción, actor, rol histórico cuando existe, entidad, fecha y resultado. El detalle abre en diálogo y la paginación la controla Laravel. |
+| Panel principal | Los seis indicadores conservan sus diálogos. Los pendientes se agrupan en una lista acotada con cantidad, icono, explicación y destino filtrado. Conectividad se mantiene junto al tema. |
+| Eventos y ceremonias | Tarjetas con institución, programación, lugar disponible, estado y cantidad de ceremonias. Dos columnas cuando hay ancho. El detalle separa el evento y muestra una ceremonia a la vez, con selector a la derecha y selector compacto en teléfono. |
+| Paquetes | Cabecera de tarjeta con nombre, estado y precio. Componentes en el cuerpo y controles compactos en el pie. Su detalle conserva los componentes completos. |
+| Solicitudes institucionales | Tarjetas con institución, representante, correo, sede disponible, fecha y estado. El detalle agrupa institución, representante y decisión, con activación y comunicación por separado. |
+| Asignaciones comerciales | Los selectores de institución, evento y ceremonia acotan las inscripciones. La selección de vendedor se presenta junto al contexto de atención. La confirmación identifica a las dos personas y la programación. |
+| Vinculaciones | Tarjetas de graduandos con documento autorizado, inscripciones y cuenta vinculada en bloques diferenciados. La operación requiere elegir la cuenta y confirmar el objetivo. |
+| Gastos | Encabezado con Registrar gasto. Totales generales autoritativos y tarjetas con concepto, categoría, importe, fecha, contexto, estado de pago y acciones. |
+| Resumen financiero | Período sobre la tarjeta destacada de Resultado de caja. Debajo se agrupan ingresos, cartera, gastos y operación. Accesos visibles a conciliación y reportes. |
+| Datos | Graduandos distingue datos personales de inscripciones. Reportes y Exportar a Excel comparten selector visual, filtros, resumen, resultados y descarga. Comunicaciones separa avisos institucionales de verificación y acceso. La entrega se muestra únicamente si existe un estado de entrega. Papelera continúa pendiente. |

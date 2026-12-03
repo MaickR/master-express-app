@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { Building2, Eye } from 'lucide-react';
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { useFiltrosAutomaticos } from "@/shared/hooks/usar-filtros-automaticos";
@@ -16,6 +18,8 @@ const filtros = [
   { id: "aprobada", etiqueta: "Aprobadas" },
   { id: "rechazada", etiqueta: "Rechazadas" },
 ];
+const decisionEstado = { pendiente: ['Pendiente', 'aviso'], aprobada: ['Aprobada', 'exito'], rechazada: ['Rechazada', 'error'] };
+const avisoEstado = { pendiente: 'Pendiente de envío', enviando: 'En proceso', enviada: 'Aceptado por el transporte', fallida: 'Envío fallido' };
 const tipos = { colegio: "Colegio", universidad: "Universidad" };
 
 function fecha(valor) {
@@ -41,6 +45,7 @@ function mensajeError(error) {
 }
 
 export default function SolicitudesInstitucionales() {
+  const activador = useRef(null);
   const [estado, establecerEstado] = useState("pendiente");
   const [pagina, establecerPagina] = useState(1);
   const [busqueda, establecerBusqueda] = useState("");
@@ -109,6 +114,9 @@ export default function SolicitudesInstitucionales() {
 
   return (
     <section aria-label="Solicitudes institucionales" className="space-y-4">
+      <EncabezadoOperativo titulo="Solicitudes institucionales" icono={Building2}
+        descripcion="Revisa los datos de cada institución y consulta el estado de sus decisiones y avisos." />
+      <div className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
         {filtros.map(filtro => (
           <button key={filtro.id} type="button" aria-pressed={estado === filtro.id}
@@ -127,28 +135,37 @@ export default function SolicitudesInstitucionales() {
         </label>
         {modificado && <Button variant="outline" type="reset" className="min-h-11">Limpiar filtros</Button>}
       </form>
-      {lista.isError && <p role="alert">{mensajeError(lista.error)}</p>}
+      </div>
+      {lista.isError && <p role="alert">{mensajeError(lista.error)} <Button variant="outline" onClick={() => lista.refetch()}>Reintentar</Button></p>}
       <p role="status">{ocupado ? "Guardando la decisión…" : avisoVisible || (lista.isPending ? "Cargando solicitudes…" : "")}</p>
       {!lista.isFetching && lista.data && visibles.length === 0 && <p>No hay solicitudes para este filtro.</p>}
       {lista.data && <p className="text-sm text-muted-foreground">{lista.data.total} {lista.data.total === 1 ? "solicitud" : "solicitudes"}</p>}
-      <ul className="space-y-3">
-        {visibles.map(solicitud => (
-          <li key={solicitud.id}>
-            <button type="button" className="w-full rounded-lg border bg-card p-4 text-left"
-              onClick={() => { reintento.reset(); establecerSeleccion(solicitud.id); establecerAviso(""); }}>
-              <span className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold [overflow-wrap:anywhere]">{solicitud.razon_social}</span>
-                <span className="rounded-md border px-2 py-0.5 text-xs font-semibold">{tipos[solicitud.tipo]}</span>
-              </span>
-              <span className="mt-2 grid gap-1 text-sm text-muted-foreground">
-                <span>NIT {solicitud.nit} · {solicitud.sede}</span>
-                <span className="[overflow-wrap:anywhere]">{solicitud.representante} · {solicitud.email}</span>
-                <span>{fecha(solicitud.creada_en)} · {solicitud.estado}</span>
-                {solicitud.notificacion_estado && <span>Aviso: {solicitud.notificacion_estado}</span>}
-              </span>
-            </button>
-          </li>
-        ))}
+      <ul className="grid gap-4 lg:grid-cols-2">
+        {visibles.map(solicitud => {
+          const [etiqueta, tono] = decisionEstado[solicitud.estado] ?? [solicitud.estado, 'neutro'];
+          return <li key={solicitud.id} className="flex min-w-0 flex-col rounded-xl border bg-card">
+            <header className="flex flex-wrap items-start gap-3 border-b bg-muted/30 p-4">
+              <span className="panel-indicador__icono shrink-0"><Building2 className="size-4" aria-hidden="true" /></span>
+              <div className="min-w-0 flex-1 basis-32">
+                <h3 className="break-words font-heading text-lg font-semibold">{solicitud.razon_social}</h3>
+                <p className="text-sm text-muted-foreground">{[tipos[solicitud.tipo], solicitud.sede].filter(Boolean).join(' · ')}</p>
+              </div>
+              <EstadoOperativo tono={tono}>{etiqueta}</EstadoOperativo>
+            </header>
+            <dl className="grow space-y-2 p-4 text-sm">
+              <div><dt className="text-muted-foreground">Representante</dt><dd className="break-words font-medium">{solicitud.representante}</dd></div>
+              <div><dt className="text-muted-foreground">Correo</dt><dd className="[overflow-wrap:anywhere]">{solicitud.email}</dd></div>
+              <div><dt className="text-muted-foreground">Solicitud recibida</dt><dd>{fecha(solicitud.creada_en)}</dd></div>
+              {avisoEstado[solicitud.notificacion_estado] && <div><dt className="text-muted-foreground">Aviso de decisión</dt><dd>{avisoEstado[solicitud.notificacion_estado]}</dd></div>}
+            </dl>
+            <footer className="flex justify-end border-t px-3 py-2">
+              <Button type="button" variant="ghost" className="min-h-11" aria-haspopup="dialog" aria-label={'Ver solicitud de ' + solicitud.razon_social}
+                onClick={evento => { activador.current = evento.currentTarget; reintento.reset(); establecerSeleccion(solicitud.id); establecerAviso(""); }}>
+                <Eye aria-hidden="true" /> Ver solicitud
+              </Button>
+            </footer>
+          </li>;
+        })}
       </ul>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={buttonVariants({ variant: "outline" })} disabled={pagina === 1 || lista.isPending}
@@ -158,11 +175,12 @@ export default function SolicitudesInstitucionales() {
       </div>
 
       <Dialog open={seleccion !== null} onOpenChange={abierto => { if (!abierto && !ocupado) { establecerSeleccion(null); establecerAviso(""); } }}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl sm:max-w-2xl" onCloseAutoFocus={evento => { evento.preventDefault(); activador.current?.focus(); }}>
           <DialogHeader>
             <DialogTitle>Detalle de la solicitud</DialogTitle>
-            <DialogDescription>La decisión la confirma el servidor. Esta pantalla no asigna permisos.</DialogDescription>
+            <DialogDescription>{ficha?.razon_social ?? "Consulta la información y el estado de la solicitud."}</DialogDescription>
           </DialogHeader>
+          {detalle.isPending && <p role="status">Cargando solicitud…</p>}
           {ficha && <Ficha detalle={ficha} />}
           {(detalle.isError || reintento.isError) && <p role="alert">{mensajeError(detalle.error || reintento.error)}</p>}
           <DialogFooter className="flex-wrap gap-2">
@@ -183,7 +201,7 @@ export default function SolicitudesInstitucionales() {
       </Dialog>
 
       <Dialog open={confirmar} onOpenChange={establecerConfirmar}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl">
           <DialogHeader>
             <DialogTitle>Aprobar solicitud</DialogTitle>
             <DialogDescription>Se creará el vínculo autorizado y se solicitará el envío del aviso. Esta acción no se puede repetir.</DialogDescription>
@@ -199,7 +217,7 @@ export default function SolicitudesInstitucionales() {
       </Dialog>
 
       <Dialog open={rechazo} onOpenChange={establecerRechazo}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl">
           <DialogHeader>
             <DialogTitle>Rechazar solicitud</DialogTitle>
             <DialogDescription>El motivo es obligatorio y se envía en el aviso de rechazo.</DialogDescription>
@@ -224,26 +242,23 @@ export default function SolicitudesInstitucionales() {
 }
 
 function Ficha({ detalle }) {
-  const filas = [
-    ["Institución", detalle.razon_social],
-    ["Tipo", tipos[detalle.tipo]],
-    ["NIT", detalle.nit],
-    ["Sede", detalle.sede],
-    ["Representante", detalle.representante],
-    ["Correo", detalle.email],
-    ["Teléfono", detalle.telefono],
-    ["Estado", detalle.estado],
-    ["Creada", fecha(detalle.creada_en)],
-    ["Activación", detalle.activada_en ? fecha(detalle.activada_en) : detalle.requiere_activacion ? "Pendiente de contraseña" : "No requerida"],
-    ["Aviso", detalle.notificacion ? `${detalle.notificacion.estado}${detalle.notificacion.detalle ? ` — ${detalle.notificacion.detalle}` : ""}` : "Sin aviso"],
-    ["Decisión", detalle.decision ? `${detalle.decision.estado} · ${fecha(detalle.decision.en)}` : "Sin decisión"],
-    ["Motivo", detalle.decision?.motivo || "Sin motivo"],
+  const grupos = [
+    ['Institución', [['Razón social', detalle.razon_social], ['Tipo', tipos[detalle.tipo]], ['NIT', detalle.nit], ['Sede', detalle.sede]]],
+    ['Representante', [['Nombre', detalle.representante], ['Correo', detalle.email], ['Teléfono', detalle.telefono]]],
+    ['Decisión y seguimiento', [
+      ['Estado', decisionEstado[detalle.estado]?.[0]], ['Recibida', fecha(detalle.creada_en)],
+      ['Activación de la cuenta', detalle.activada_en ? fecha(detalle.activada_en) : detalle.requiere_activacion ? 'Pendiente de contraseña' : 'No requerida'],
+      ['Comunicación', avisoEstado[detalle.notificacion?.estado] ?? 'Sin aviso'],
+      ['Fecha de decisión', detalle.decision?.en && fecha(detalle.decision.en)], ['Motivo', detalle.decision?.motivo],
+    ]],
   ];
-  return (
-    <div className="grid gap-2 rounded-lg border p-4 text-sm">
-      {filas.map(([etiqueta, valor]) => (
-        <p key={etiqueta} className="[overflow-wrap:anywhere]"><strong>{etiqueta}. </strong>{valor}</p>
-      ))}
-    </div>
-  );
+  return <div className="grid gap-3">
+    {grupos.map(([titulo, filas]) => <section key={titulo} className="space-y-2 rounded-lg border bg-muted/25 p-3 sm:p-4">
+      <h3 className="font-semibold">{titulo}</h3>
+      <dl className="grid gap-2 text-sm sm:grid-cols-2">
+        {filas.filter(([, valor]) => valor).map(([etiqueta, valor]) =>
+          <div key={etiqueta} className="min-w-0 [overflow-wrap:anywhere]"><dt className="text-muted-foreground">{etiqueta}</dt><dd className="font-medium">{valor}</dd></div>)}
+      </dl>
+    </section>)}
+  </div>;
 }

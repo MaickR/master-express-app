@@ -1,9 +1,10 @@
+import { AccionIcono, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { useConciliacion } from './conciliacion';
 import { cloneElement, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { onlineManager, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, XCircle } from 'lucide-react';
+import { CalendarDays, Pencil, Plus, Receipt, Wallet, XCircle } from 'lucide-react';
 import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent } from '@/shared/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { CampoImporte } from '@/shared/components/campo-importe';
@@ -213,6 +214,8 @@ export default function GestionGastos({ actorId }) {
   const activador = useRef(null);
   const conectado = useSyncExternalStore(escucharConexion, leerConexion);
   const lista = usarListaGastos(actorId, pagina, filtros);
+  const conciliacion = useConciliacion(actorId);
+  const corte = conciliacion.data?.disponible && !conciliacion.isError ? conciliacion.data : null;
   const consultaOpciones = usarOpcionesGastos(actorId, Boolean(lista.data));
   const opciones = consultaOpciones.data ?? sinOpciones;
   const datos = lista.isError ? undefined : lista.data;
@@ -233,11 +236,23 @@ export default function GestionGastos({ actorId }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-heading text-2xl font-bold">Gastos</h2>
-        {!indisponible && <Button ref={nuevo} className="min-h-11" disabled={!datos || !consultaOpciones.data || !conectado}
-          onClick={e => abrir(e, 'crear')}><Plus aria-hidden="true" /> Nuevo gasto</Button>}
-      </div>
+      <EncabezadoOperativo titulo="Gastos" icono={Wallet} descripcion="Consulta los gastos de la operación y su estado de pago."
+        acciones={!indisponible && <Button ref={nuevo} className="min-h-11" disabled={!datos || !consultaOpciones.data || !conectado}
+          onClick={e => abrir(e, 'crear')}><Plus aria-hidden="true" /> Registrar gasto</Button>} />
+      {datos && <section aria-labelledby="totales-gastos" className="space-y-2">
+        <h3 id="totales-gastos" className="font-semibold">Resumen general</h3>
+        <dl className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+          {[
+            ['Registrados vigentes', datos.general.registrados_cop, 'border-t-primary'],
+            ['Pagados', corte?.gastos_pagados_cop, 'border-t-exito'],
+            ['Pendientes de pago', corte?.gastos_pendientes_cop, 'border-t-aviso'],
+            ['Anulados', datos.general.anulados_cop, 'border-t-muted-foreground'],
+          ].map(([etiqueta, valor, clase]) => <div key={etiqueta} className={'min-w-0 rounded-lg border border-t-2 bg-card p-3 sm:p-4 ' + clase}>
+            <dt className="text-sm text-muted-foreground">{etiqueta}</dt>
+            <dd className="mt-1 break-words font-heading text-lg font-bold tabular-nums">{valor == null ? 'Sin información' : formatoCOP(valor)}</dd>
+          </div>)}
+        </dl>
+      </section>}
       {!conectado && <p role="status">Sin conexión. La información visible puede estar desactualizada.</p>}
       {aviso && <p role="status" className="text-exito">{aviso}</p>}
       {!indisponible && <FiltrosGastos opciones={opciones} cambiar={nuevos => { setFiltros(nuevos); setPagina(1); }} />}
@@ -249,48 +264,45 @@ export default function GestionGastos({ actorId }) {
       </div>}
       {lista.isFetching && !datos && <p role="status">Cargando gastos…</p>}
       {datos && <>
-        <dl className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
-          {[
-            ['Total general de gastos vigentes', datos.general.registrados_cop],
-            ['Total filtrado de gastos vigentes', datos.filtrado.registrados_cop],
-            ['Total general de gastos anulados', datos.general.anulados_cop],
-            ['Total filtrado de gastos anulados', datos.filtrado.anulados_cop],
-          ].map(([label, valor]) => (
-            <div key={label} className="min-w-0">
-              <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="break-words font-semibold tabular-nums">{formatoCOP(valor)}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="font-semibold">Gastos registrados</h3>
+          <p className="text-sm text-muted-foreground">{datos.total_registros} {datos.total_registros === 1 ? 'resultado' : 'resultados'}</p>
+        </div>
+        {Object.keys(filtros).length > 0 && <p className="text-sm text-muted-foreground">
+          Importe filtrado · {formatoCOP(datos.filtrado.registrados_cop)} vigentes · {formatoCOP(datos.filtrado.anulados_cop)} anulados
+        </p>}
         {datos.data.length === 0 && <div className="panel-estado"><p>No hay gastos para esta consulta.</p></div>}
-        <ul className="space-y-2">
+        <ul className="grid gap-3 lg:grid-cols-2">
           {datos.data.map(gasto => (
-            <li key={gasto.id}>
-              <Card>
-                <CardContent className="flex flex-wrap justify-between gap-3 p-3 sm:p-4">
-                  <div className="min-w-0 flex-1 basis-40">
-                    <p className="break-words font-semibold">{gasto.concepto}</p>
-                    <p className="break-words text-sm text-muted-foreground">{gasto.categoria} · {fechaColombiana(gasto.fecha)} · {gasto.fecha_pago ? 'Pagado el ' + fechaColombiana(gasto.fecha_pago) : gasto.estado === 'anulado' ? 'Anulado' : 'Registrado'}</p>
-                    <p className="break-words text-sm text-muted-foreground">
-                      {gasto.institucion ? [gasto.institucion.nombre, gasto.ceremonia].filter(Boolean).join(' · ') : 'Gasto general'}
-                    </p>
-                    <details className="mt-1 text-sm">
-                      <summary className="w-fit cursor-pointer py-3">Detalles</summary>
-                      {gasto.descripcion && <p className="break-words">{gasto.descripcion}</p>}
-                      <p className="break-all text-muted-foreground">Referencia {gasto.id}</p>
-                    </details>
-                  </div>
-                  <div className="flex min-w-0 flex-wrap items-center gap-1">
-                    <p className="mr-2 break-words font-semibold tabular-nums">{formatoCOP(gasto.importe_cop)}</p>
-                    {gasto.estado === 'registrado' && !gasto.fecha_pago && <>
-                      <Button aria-label={'Editar gasto ' + gasto.concepto} className="size-11" size="icon" variant="ghost"
-                        disabled={!conectado || !consultaOpciones.data} onClick={e => abrir(e, 'editar', gasto)}><Pencil aria-hidden="true" /></Button>
-                      <Button aria-label={'Anular gasto ' + gasto.concepto} className="size-11" size="icon" variant="ghost"
-                        disabled={!conectado} onClick={e => abrir(e, 'anular', gasto)}><XCircle aria-hidden="true" /></Button>
-                    </>}
-                  </div>
-                </CardContent>
-              </Card>
+            <li key={gasto.id} className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card">
+              <header className="flex flex-wrap items-start gap-3 border-b bg-muted/30 p-4">
+                <span className="panel-indicador__icono shrink-0"><Receipt aria-hidden="true" className="size-4" /></span>
+                <div className="min-w-0 flex-1 basis-32">
+                  <h4 className="break-words font-heading font-semibold">{gasto.concepto}</h4>
+                  <p className="break-words text-sm text-muted-foreground">{gasto.categoria}</p>
+                </div>
+                <p className="break-words font-heading text-lg font-bold tabular-nums">{formatoCOP(gasto.importe_cop)}</p>
+              </header>
+              <div className="grow space-y-2 p-4">
+                <EstadoOperativo tono={gasto.estado === 'anulado' ? 'neutro' : gasto.fecha_pago ? 'exito' : 'aviso'}>
+                  {gasto.estado === 'anulado' ? 'Anulado' : gasto.fecha_pago ? 'Pagado' : 'Pendiente de pago'}
+                </EstadoOperativo>
+                <p className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays className="size-4 shrink-0" aria-hidden="true" />
+                  <time dateTime={gasto.fecha}>{fechaColombiana(gasto.fecha)}</time></p>
+                <p className="break-words text-sm">{gasto.institucion ? [gasto.institucion.nombre, gasto.ceremonia].filter(Boolean).join(' · ') : 'Gasto general'}</p>
+                <details className="text-sm">
+                  <summary className="w-fit cursor-pointer py-3 font-medium">Detalles</summary>
+                  {gasto.fecha_pago && <p>Fecha de pago · {fechaColombiana(gasto.fecha_pago)}</p>}
+                  {gasto.descripcion && <p className="break-words">{gasto.descripcion}</p>}
+                  <p className="break-all text-muted-foreground">Referencia {gasto.id}</p>
+                </details>
+              </div>
+              {gasto.estado === 'registrado' && !gasto.fecha_pago && <footer className="flex justify-end gap-1 border-t px-2 py-1">
+                <AccionIcono etiqueta="Editar gasto" aria-label={'Editar gasto ' + gasto.concepto} icono={Pencil} aria-haspopup="dialog"
+                  disabled={!conectado || !consultaOpciones.data} onClick={e => abrir(e, 'editar', gasto)} />
+                <AccionIcono etiqueta="Anular gasto" aria-label={'Anular gasto ' + gasto.concepto} icono={XCircle} aria-haspopup="dialog"
+                  disabled={!conectado} onClick={e => abrir(e, 'anular', gasto)} />
+              </footer>}
             </li>
           ))}
         </ul>

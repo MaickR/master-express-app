@@ -180,13 +180,13 @@ export function Ventas({ actorId, rol, periodo = {}, atencion = '', alFiltrarAte
   </section>;
 }
 
-export function Paginador({ pagina, ultima, cambiar }) {
-  if (ultima <= 1) return null;
-  return <div className="flex flex-wrap items-center gap-2">
-    <Button variant="outline" disabled={pagina <= 1} onClick={() => cambiar(pagina - 1)}>Anterior</Button>
-    <span>Página {pagina} de {ultima}</span>
-    <Button variant="outline" disabled={pagina >= ultima} onClick={() => cambiar(pagina + 1)}>Siguiente</Button>
-  </div>;
+export function Paginador({ pagina, ultima, hayMas = pagina < ultima, cambiar }) {
+  if (pagina <= 1 && !hayMas) return null;
+  return <nav aria-label="Paginación de resultados" className="flex flex-wrap items-center gap-2">
+    <Button type="button" className="min-h-11" variant="outline" disabled={pagina <= 1} onClick={() => cambiar(pagina - 1)}>Anterior</Button>
+    <span aria-current="page">Página {pagina}{ultima !== undefined ? ' de ' + ultima : ''}</span>
+    <Button type="button" className="min-h-11" variant="outline" disabled={!hayMas} onClick={() => cambiar(pagina + 1)}>Siguiente</Button>
+  </nav>;
 }
 
 export default function ConsultaComercial({ identidad }) {

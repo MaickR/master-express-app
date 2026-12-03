@@ -8,6 +8,10 @@ export type PerfilGraduando = z.infer<typeof perfil>;
 export type DatosGraduando = { nombre_completo: string; tipo_documento: string; numero_documento: string; correo: string; telefono: string };
 const inscripcion = z.object({ id: z.number().int(), evento_id: z.number().int(), ceremonia_id: z.number().int(),
   programa_academico: z.string().nullable(), creado_en: z.string().optional() }).passthrough();
+const inscrito = inscripcion.extend({
+  graduando: z.object({ id: z.number().int(), nombre_completo: z.string() }),
+});
+const enlaces = z.object({ next: z.string().nullable() });
 async function leer<T>(respuesta: Response, contrato: z.ZodType<T>) {
   const resultado = contrato.safeParse(await respuesta.json().catch(() => null));
   if (!resultado.success) throw new ErrorSesion(0);
@@ -32,8 +36,13 @@ export async function guardarGraduando(datos: DatosGraduando, operacion: string,
 }
 export function listarInscripciones(id: number, pagina: number, signal: AbortSignal) {
   return solicitar(`/api/registros?graduando_id=${id}&page=${pagina}`, signal).then(respuesta => leer(respuesta,
-    z.object({ data: z.array(inscripcion), links: z.object({ next: z.string().nullable() }) })));
+    z.object({ data: z.array(inscripcion), links: enlaces })));
 }
+export function listarInscritosEnCeremonia(ceremoniaId: number, pagina: number, signal: AbortSignal) {
+  return solicitar(`/api/registros?ceremonia_id=${ceremoniaId}&page=${pagina}`, signal).then(respuesta => leer(respuesta,
+    z.object({ data: z.array(inscrito), links: enlaces })));
+}
+
 export function listarProgramacion(pagina: number, signal: AbortSignal) {
   return solicitar('/api/graduandos/programacion?page=' + pagina, signal).then(respuesta => leer(respuesta,
     z.object({ data: z.array(z.object({ id: z.number().int(), nombre: z.string(),

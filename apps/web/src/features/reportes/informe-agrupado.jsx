@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { solicitar } from '@/features/acceso/cliente-sesion';
@@ -33,7 +34,7 @@ export default function InformeAgrupado({ actorId, tipo }) {
   const informe = informes[tipo];
   const ruta = '/api/administracion/reportes/' + tipo;
   const consulta = useQuery({
-    queryKey: ['informes', actorId, tipo, filtros, pagina], retry: false, gcTime: 0,
+    queryKey: ['informes', actorId, tipo, filtros, pagina], retry: false, gcTime: 0, enabled: !rangoInvalido,
     queryFn: async ({ signal }) => (await solicitar(ruta + '?' + new URLSearchParams({ ...filtros, page: pagina }), signal)).json(),
   });
   const descarga = useMutation({ retry: false, mutationFn: async () => {
@@ -47,21 +48,23 @@ export default function InformeAgrupado({ actorId, tipo }) {
       totales: [['Grupos exportados', libro.data.length]],
     }));
   } });
-  const datos = consulta.isSuccess ? consulta.data : null;
+  const datos = !rangoInvalido && consulta.isSuccess ? consulta.data : null;
   return <section className="space-y-3">
     <h3 className="font-semibold">{informe.titulo}</h3>
-    {informe.filtros.length > 0 && <form className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label="Filtrar informe" {...formulario}>
+    {informe.filtros.length > 0 && <form className="grid items-end gap-3 rounded-xl border bg-card p-3 text-sm sm:grid-cols-2 lg:grid-cols-3 [&_input]:min-h-11" aria-label="Filtrar informe" {...formulario}>
       {informe.filtros.map(([nombre, etiqueta, clase = 'number']) => <label key={nombre}>{clase === 'number' ? 'ID de ' + etiqueta.toLowerCase() : etiqueta}<Input name={nombre} type={clase} min={clase === 'number' ? 1 : undefined} /></label>)}
       {modificado && <Button type="reset" variant="outline" className="self-end">Limpiar filtros</Button>}
       {rangoInvalido && <p className="text-sm text-error" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>}
-    {consulta.isPending && <p>Consultando informe…</p>}
+    {!rangoInvalido && consulta.isPending && <p role="status">Consultando informe…</p>}
     {consulta.isError && <p role="alert">No se pudo consultar el informe. <Button onClick={() => consulta.refetch()}>Reintentar</Button></p>}
-    {datos && <><p>{datos.total} grupos. La exportación admite hasta 1000 grupos por archivo.</p>
-      <Button onClick={() => descarga.mutate()} disabled={descarga.isPending || datos.total > 1000}>Descargar informe en Excel</Button>
+     {datos && <><div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/35 p-3">
+      <p className="text-sm">{datos.total} grupos · hasta 1000 por archivo</p>
+      <Button className="min-h-11" onClick={() => descarga.mutate()} disabled={descarga.isPending || datos.total > 1000}><Download aria-hidden="true" /> Exportar a Excel</Button></div>
+      {!datos.data.length && <p className="panel-estado">Sin resultados para estos filtros.</p>}
       {descarga.isError && <p role="alert">No se pudo exportar. Revisa el período y los filtros.</p>}
-      {datos.data.map((fila, i) => <dl key={i} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
-        {Object.entries(informe.columnas).map(([campo, etiqueta]) => <div key={campo}><dt>{etiqueta}</dt><dd>
+      {datos.data.map((fila, i) => <dl key={i} className="grid gap-2 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
+        {Object.entries(informe.columnas).map(([campo, etiqueta]) => <div key={campo}><dt className="text-sm text-muted-foreground">{etiqueta}</dt><dd className="break-words font-semibold tabular-nums">
           {campo.endsWith('_cop') ? formatoCOP(fila[campo]) : fila[campo] ?? 'Sin sede'}
         </dd></div>)}</dl>)}
       <Paginador pagina={pagina} ultima={datos.last_page} cambiar={cambiar} /></>}

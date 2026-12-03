@@ -1,5 +1,6 @@
 import { useState, type ComponentType, type ComponentProps, type FormEvent } from 'react';
-import { Button as ButtonBase } from '@/shared/ui/button';
+import { Pencil } from 'lucide-react';
+import { buttonVariants, Button as ButtonBase } from '@/shared/ui/button';
 import { Dialog, DialogContent as ContenidoBase, DialogDescription as DescripcionBase, DialogHeader as EncabezadoBase,
   DialogTitle as TituloBase, DialogTrigger } from '@/shared/ui/dialog';
 import { Input as InputBase } from '@/shared/ui/input';
@@ -70,7 +71,7 @@ export function CambiarCorreo({ correo, requiereCorreoActual }: { correo: string
     }
   }
   return <Dialog open={abierto} onOpenChange={cambiarVentana}>
-    <DialogTrigger asChild><Button type="button" className="min-h-11 underline">Cambiar correo</Button></DialogTrigger>
+    <DialogTrigger asChild><Button type="button" className={buttonVariants({ variant: 'outline', className: 'min-h-11' })}><Pencil aria-hidden="true" /> Cambiar correo</Button></DialogTrigger>
     <DialogContent>
       <DialogHeader>
         <DialogTitle>Cambiar correo electrónico</DialogTitle>
@@ -116,7 +117,7 @@ export function RecuperarDesdePerfil({ correo, verificado }: { correo: string; v
     }
   }
   return <Dialog onOpenChange={abierto => { if (!abierto && estado !== 'enviando') cambiar('listo'); }}>
-    <DialogTrigger asChild><Button type="button" className="min-h-11 underline">Recuperar mi contraseña</Button></DialogTrigger>
+    <DialogTrigger asChild><Button type="button" className={buttonVariants({ variant: 'outline', className: 'min-h-11' })}>Recuperar mi contraseña</Button></DialogTrigger>
     <DialogContent>
       <DialogHeader><DialogTitle>Recuperar contraseña</DialogTitle>
         <DialogDescription>{verificado ? 'Puedes solicitar un enlace temporal al correo registrado.'

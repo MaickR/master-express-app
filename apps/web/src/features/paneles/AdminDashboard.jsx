@@ -5,6 +5,7 @@ import {
   ClipboardList, BarChart3, Wallet, PiggyBank, Home, Mail, Trash2,
   ArrowUpRight, Building2, Link2
 } from "lucide-react";
+import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import PanelOperativo from "@/shared/components/PanelOperativo";
 import GestionEventos from "@/features/ceremonias/GestionEventos";
 import GestionPrecios from "@/features/ventas/GestionPrecios";
@@ -76,7 +77,7 @@ export default function AdminDashboard({ identidad }) {
       case "gastos":          return <GestionGastos actorId={identidad.id} />;
       case "resumen":         return <ResumenFinanciero actorId={identidad.id} navegar={navegar} atencionInicial={filtroPendiente} />;
       case "registros":       return <GestionGraduandos actorId={identidad.id} />;
-      case "reportes":        return <Reportes actorId={identidad.id} />;
+      case "reportes":        return <Reportes actorId={identidad.id} inicial={filtroPendiente || undefined} />;
       case "exportar":        return <Reportes actorId={identidad.id} exportar />;
       case "cuentas-internas": return <GestionCuentasInternas actorId={identidad.id} />;
       case "solicitudes-institucionales": return <SolicitudesInstitucionales />;
@@ -110,11 +111,11 @@ function PanelHome({ actorId, onNavigate }) {
   const moneda = n => n == null ? 'Sin información disponible' : formatoCOP(n);
   const datos = resumen.isError ? null : resumen.data;
   const pendientes = [
-    ['Solicitudes institucionales por revisar', datos?.solicitudes_pendientes, 'solicitudes-institucionales'],
-    ['Graduandos sin vínculo de cuenta', datos?.graduandos?.sin_vinculo, 'vinculacion-graduandos', 'sin_vinculo'],
-    ['Ventas con saldo pendiente', cifras?.pendientes, 'resumen', 'saldo-pendiente'],
-    ['Abonos por confirmar', corte?.abonos_pendientes, 'resumen', 'abonos-por-confirmar'],
-    ['Eventos próximos', datos?.eventos?.proximos, 'eventos', 'proximo'],
+    ['Solicitudes institucionales por revisar', 'Revisa las solicitudes en espera de aprobación.', Building2, datos?.solicitudes_pendientes, 'solicitudes-institucionales'],
+    ['Graduandos sin vínculo de cuenta', 'Abre los registros que aún requieren vinculación.', Link2, datos?.graduandos?.sin_vinculo, 'vinculacion-graduandos', 'sin_vinculo'],
+    ['Ventas con saldo pendiente', 'Consulta las ventas con cobro pendiente.', Wallet, cifras?.pendientes, 'resumen', 'saldo-pendiente'],
+    ['Abonos por confirmar', 'Revisa los recibos pendientes de confirmación.', PiggyBank, corte?.abonos_pendientes, 'resumen', 'abonos-por-confirmar'],
+    ['Eventos próximos', 'Consulta la programación por realizar.', CalendarDays, datos?.eventos?.proximos, 'eventos', 'proximo'],
   ];
   const valor = dato => dato ?? (resumen.isPending ? 'Cargando…' : 'Sin información disponible');
   const totales = gastos.isError ? null : gastos.data;
@@ -123,8 +124,8 @@ function PanelHome({ actorId, onNavigate }) {
       ['Personas', datos?.graduandos?.total], ['Sin vínculo de cuenta', datos?.graduandos?.sin_vinculo],
       ['Vinculados', datos?.graduandos && datos.graduandos.total - datos.graduandos.sin_vinculo],
       ['Inscripciones', datos?.graduandos?.inscripciones]], 'registros', 'Ver graduandos'],
-    ['Colaboradores', valor(datos?.colaboradores.total), Users, 'Cuentas con el rol Colaborador.', [
-      ['Activos', datos?.colaboradores.activos], ['Suspendidos', datos?.colaboradores.suspendidos]], 'cuentas-internas', 'Ver cuentas internas'],
+    ['Colaboradores', valor(datos?.colaboradores?.total), Users, 'Cuentas con el rol Colaborador.', [
+      ['Activos', datos?.colaboradores?.activos], ['Suspendidos', datos?.colaboradores?.suspendidos]], 'cuentas-internas', 'Ver cuentas internas'],
     ['Eventos', valor(datos?.eventos?.total), CalendarDays, 'Programación e historial según la fecha de Bogotá.', [
       ['Próximos', datos?.eventos?.proximos], ['En ejecución', datos?.eventos?.en_ejecucion],
       ['Finalizados', datos?.eventos?.finalizados], ['Cancelados', datos?.eventos?.cancelados],
@@ -137,21 +138,38 @@ function PanelHome({ actorId, onNavigate }) {
 
   return (
     <div className="space-y-7">
-      <div className="panel-portada">
-        <div>
-          <h1 tabIndex={-1}>Panel de administración</h1>
-          <p>Consulta los registros, las ceremonias y los resultados de la operación.</p>
-        </div>
-      </div>
+      <EncabezadoOperativo nivel={1} titulo="Panel de administración" icono={Home}
+        descripcion="Consulta el estado de la operación y abre los pendientes que requieren tu atención." />
 
       <section aria-labelledby="indicadores-admin" className="space-y-3">
         <h2 id="indicadores-admin" className="font-heading text-lg font-semibold">Indicadores de la operación</h2>
-        <div className="panel-indicadores">{indicadores.map(([titulo, importe, icono, descripcion, filas, destino, accion]) =>
+        <div className="panel-indicadores sm:grid-cols-3">{indicadores.map(([titulo, importe, icono, descripcion, filas, destino, accion]) =>
           <IndicadorDetallado key={titulo} titulo={titulo} valor={importe} icono={icono} descripcion={descripcion} filas={filas}
             accion={accion} alAbrir={() => onNavigate(destino)} />)}</div>
         {resumen.isError && <p role="alert">No se pudo consultar la operación. <button type="button" className="underline" onClick={() => resumen.refetch()}>Volver a intentar</button></p>}
         {comercial.isError && <p role="alert">No se pudo consultar pagos e ingresos. <button type="button" className="underline" onClick={() => comercial.refetch()}>Volver a intentar</button></p>}
         {gastos.isError && <p role="alert" className="text-sm text-error">No se pudo consultar el total de gastos. <button className="underline" type="button" onClick={() => gastos.refetch()}>Volver a intentar</button></p>}
+      </section>
+
+      <section className="min-w-0 space-y-3" aria-labelledby="pendientes-admin">
+        <h2 id="pendientes-admin" className="font-heading text-lg font-semibold">Pendientes de atención</h2>
+        <ul className="overflow-hidden rounded-xl border bg-card">
+          {pendientes.filter(([, , , cantidad]) => cantidad > 0).map(([etiqueta, descripcion, Icono, cantidad, destino, filtro]) =>
+            <li key={etiqueta} className="border-b last:border-b-0">
+              <button type="button" className="flex min-h-16 w-full items-center gap-3 p-3 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
+                onClick={() => onNavigate(destino, filtro)}>
+                <span className="panel-indicador__icono shrink-0"><Icono className="size-4" aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{etiqueta}</span>
+                  <span className="block text-xs text-muted-foreground sm:text-sm">{descripcion}</span>
+                </span>
+                <strong className="min-w-8 rounded-full bg-[hsl(var(--primary-suave))] px-2 py-1 text-center tabular-nums text-[hsl(var(--primary-suave-foreground))]">{cantidad}</strong>
+                <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            </li>)}
+          {pendientes.every(([, , , n]) => n === 0) && <li className="p-4 text-sm text-exito">Todo al día.</li>}
+          {pendientes.some(([, , , n]) => n == null) && <li className="p-4 text-sm text-muted-foreground" role="status">{resumen.isPending || comercial.isPending || conciliacion.isPending ? 'Consultando pendientes…' : 'Hay pendientes que no se pudieron consultar.'}</li>}
+        </ul>
       </section>
 
       <section aria-labelledby="accesos-admin" className="space-y-3">
@@ -163,7 +181,7 @@ function PanelHome({ actorId, onNavigate }) {
             { id: "registros", label: "Ver registros de graduandos", desc: "Consulta los registros de la operación.", icon: ClipboardList },
             { id: "vinculacion-graduandos", label: "Vincular graduandos", desc: "Relaciona una cuenta con su identidad operativa.", icon: Link2 },
           ].map(action => (
-            <button key={action.id} type="button" onClick={() => onNavigate(action.id)} className="panel-acceso">
+            <button key={action.id} type="button" onClick={() => onNavigate(action.id)} className="panel-acceso h-full">
               <span className="panel-indicador__icono shrink-0">
                 <action.icon aria-hidden="true" className="size-[18px]" />
               </span>
@@ -175,15 +193,6 @@ function PanelHome({ actorId, onNavigate }) {
             </button>
           ))}
         </div>
-      </section>
-      <section className="space-y-3" aria-labelledby="pendientes-admin">
-        <h2 id="pendientes-admin" className="font-heading text-lg font-semibold">Pendientes de atención</h2>
-        {pendientes.filter(([, cantidad]) => cantidad > 0).map(([etiqueta, cantidad, destino, filtro]) =>
-          <button type="button" key={etiqueta} className="panel-acceso w-full" onClick={() => onNavigate(destino, filtro)}>
-            {etiqueta} ({cantidad}) <ArrowUpRight aria-hidden="true" className="size-4" />
-          </button>)}
-        {pendientes.every(([, n]) => n === 0) && <p>Todo al día.</p>}
-        {pendientes.some(([, n]) => n == null) && <p>{resumen.isPending ? 'Consultando pendientes…' : 'Hay pendientes que no se pudieron consultar.'}</p>}
       </section>
     </div>
   );

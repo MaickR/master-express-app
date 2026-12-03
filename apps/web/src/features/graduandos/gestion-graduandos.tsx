@@ -1,3 +1,5 @@
+import { Eye, GraduationCap, Pencil } from 'lucide-react';
+import { AccionIcono, AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { useEffect, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorSesion } from '@/features/acceso/cliente-sesion';
@@ -102,11 +104,12 @@ export default function GestionGraduandos({ actorId, lectura = false }: { actorI
   const ceremoniaVisible = eventoVisible?.ceremonias.find(fila => fila.id === Number(ceremonia));
   const nombreEvento = (nombre: string) => nombre.replace(/ · (\d{4}-\d{2}-\d{2})(?= · |$)/, (_, fecha) => ' · ' + fechaColombiana(fecha));
   return <section aria-label="Gestión de graduandos" className="space-y-4 [overflow-wrap:anywhere]">
-    <header className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Graduandos e inscripciones</h2>
-      {!lectura && <button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={!conectado} onClick={evento => abrir(null, true, evento.currentTarget)}>Registrar graduando</button>}</header>
-    <p className="text-sm text-muted-foreground">El perfil operativo y la cuenta de acceso se gestionan por separado. Las inscripciones no confirman ventas ni pagos.</p>
+    <EncabezadoOperativo titulo="Graduandos e inscripciones" icono={GraduationCap}
+      descripcion="Consulta datos personales y la participación del graduando en cada ceremonia."
+      acciones={!lectura && <button type="button" className="panel-accion disabled:cursor-not-allowed disabled:opacity-50"
+        disabled={!conectado} onClick={evento => abrir(null, true, evento.currentTarget)}>Registrar graduando</button>} />
     {!conectado && <p role="status" className="rounded-md border border-border bg-muted p-3">Sin conexión. Los datos visibles pueden estar desactualizados. Conéctate para guardar o confirmar inscripciones.</p>}
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid items-end gap-3 rounded-xl border bg-card p-3 sm:grid-cols-2 xl:grid-cols-3">
       <label className="grid gap-1 text-sm font-medium">Buscar graduando<input className={estiloCampo} value={busqueda} type="search" maxLength={150} id="gestion-buscar-graduando" placeholder="Nombre, documento o correo" onChange={e => escribirBusqueda(e.target.value)} /></label>
       <label className="grid gap-1 text-sm font-medium">Estado de vinculación<select className={estiloCampo} value={filtros.vinculacion ?? ''} onChange={e => filtrar('vinculacion', e.target.value)}><option value="">Todos</option><option value="activa">Con vínculo activo</option><option value="sin_vinculo">Sin vínculo activo</option></select></label>
       {(['institucion_id', 'sede_id', 'evento_id', 'ceremonia_id'] as const).map((campo, indice) => <label className="grid gap-1 text-sm font-medium" key={campo}>{['Institución', 'Sede', 'Evento', 'Ceremonia'][indice]}<select className={estiloCampo} value={filtros[campo] ?? ''} onChange={e => filtrar(campo, e.target.value)}><option value="">Todas las opciones autorizadas</option>{opcionesFiltro[campo].map(fila => <option key={fila.id} value={fila.id}>{campo === 'evento_id' ? nombreEvento(fila.nombre) : fila.nombre}</option>)}</select></label>)}
@@ -119,11 +122,24 @@ export default function GestionGraduandos({ actorId, lectura = false }: { actorI
     {aviso && <p role="status">{aviso}</p>}
     {datosLista && <p className="text-sm text-muted-foreground">{datosLista.total} graduandos · Página {pagina}{lista.isFetching ? ' · Actualizando…' : ''}</p>}
     {!lista.isFetching && datosLista?.data.length === 0 && <p>No hay graduandos para estos filtros.</p>}
-    <ul className="grid gap-3 lg:grid-cols-2">{datosLista?.data.map(fila => <li key={fila.id} className="space-y-3 rounded-lg border border-border bg-card p-4">
-      <h3 className="font-semibold">{fila.nombre_completo}</h3><p className="text-sm text-muted-foreground">{fila.vinculado ? 'Cuenta vinculada' : 'Sin cuenta vinculada'}</p>
-      <p className="text-sm">{fila.tipo_documento ? `${fila.tipo_documento} ${fila.numero_documento}` : 'Documento no registrado'}{fila.correo && ` · ${fila.correo}`}</p>
-      <div className="flex flex-wrap gap-2"><button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" onClick={evento => abrir(fila, false, evento.currentTarget)}>Ver detalle</button>
-      {!lectura && fila.puede_editar && <button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={!conectado} onClick={evento => abrir(fila, true, evento.currentTarget)}>Editar perfil</button>}</div></li>)}</ul>
+    <ul className="grid gap-3 lg:grid-cols-2">{datosLista?.data.map(fila =>
+      <li key={fila.id} className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card">
+        <header className="flex flex-wrap items-center gap-3 border-b bg-muted/35 p-4">
+          <AvatarIniciales nombre={fila.nombre_completo} />
+          <h3 className="min-w-0 flex-1 basis-28 font-heading font-semibold">{fila.nombre_completo}</h3>
+          <EstadoOperativo tono={fila.vinculado ? 'exito' : 'aviso'}>{fila.vinculado ? 'Cuenta vinculada' : 'Sin vínculo de cuenta'}</EstadoOperativo>
+        </header>
+        <dl className="grid grow gap-2 p-4 text-sm sm:grid-cols-2">
+          <div><dt className="text-muted-foreground">Documento</dt><dd>{fila.tipo_documento ? `${fila.tipo_documento} ${fila.numero_documento}` : 'Sin registrar'}</dd></div>
+          {fila.correo && <div><dt className="text-muted-foreground">Correo</dt><dd>{fila.correo}</dd></div>}
+        </dl>
+        <footer className="flex justify-end border-t px-2 py-1">
+          <AccionIcono etiqueta="Ver detalle" aria-label={'Ver detalle de ' + fila.nombre_completo} icono={Eye} aria-haspopup="dialog"
+            onClick={evento => abrir(fila, false, evento.currentTarget)} />
+          {!lectura && fila.puede_editar && <AccionIcono etiqueta="Editar perfil" aria-label={'Editar perfil de ' + fila.nombre_completo} icono={Pencil}
+            aria-haspopup="dialog" disabled={!conectado} onClick={evento => abrir(fila, true, evento.currentTarget)} />}
+        </footer>
+      </li>)}</ul>
     <div className="flex flex-wrap gap-2"><button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={pagina === 1 || lista.isFetching} onClick={() => cambiarPagina(pagina - 1)}>Anterior</button><button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={!datosLista?.hayMas || lista.isFetching} onClick={() => cambiarPagina(pagina + 1)}>Siguiente</button></div>
     <Dialog open={abierto} onOpenChange={(valor: boolean) => { if (!ocupado) cambiarAbierto(valor); }}>
       <ContenidoDialogo onCloseAutoFocus={evento => { evento.preventDefault(); (activador.current?.isConnected ? activador.current : document.getElementById('gestion-buscar-graduando'))?.focus(); }} aria-busy={ocupado} className="max-h-[90dvh] min-w-0 overflow-y-auto [overflow-wrap:anywhere] [&>*]:min-w-0 sm:max-w-2xl">
@@ -140,12 +156,20 @@ export default function GestionGraduandos({ actorId, lectura = false }: { actorI
           {guardar.isError && <p id="error-perfil-graduando" role="alert" className="text-destructive">{mensajeGraduandos(guardar.error)}</p>}
           <button type="submit" className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={ocupado || !conectado || !confirmado}>{guardar.isPending ? 'Guardando…' : 'Guardar perfil'}</button>
         </form> : <div className="space-y-4">
-          {detalle.isError ? <p role="alert">{mensajeGraduandos(detalle.error)}</p> : <><h3 className="font-semibold">{actual?.nombre_completo}</h3><p>{actual?.tipo_documento} {actual?.numero_documento}</p><p>{actual?.correo || 'Sin correo'} · {actual?.telefono || 'Sin teléfono'}</p></>}
+          {detalle.isError ? <p role="alert">{mensajeGraduandos(detalle.error)}</p> : <section className="space-y-2 rounded-lg border bg-muted/35 p-4">
+            <h3 className="font-semibold">{actual?.nombre_completo}</h3>
+            <dl className="grid gap-2 text-sm sm:grid-cols-2">
+              <div><dt className="text-muted-foreground">Documento</dt><dd>{actual?.tipo_documento && actual.numero_documento ? actual.tipo_documento + ' ' + actual.numero_documento : 'Sin registrar'}</dd></div>
+              <div><dt className="text-muted-foreground">Correo</dt><dd>{actual?.correo || 'Sin registrar'}</dd></div>
+              <div><dt className="text-muted-foreground">Teléfono</dt><dd>{actual?.telefono || 'Sin registrar'}</dd></div>
+            </dl>
+          </section>}
           <h3 className="font-semibold">Inscripciones autorizadas</h3>
           {registros.isPending && <p role="status">Consultando inscripciones…</p>}
           {registros.isError && <p role="alert">{mensajeGraduandos(registros.error)}</p>}
           {datosRegistros?.data.length === 0 && <p>No hay inscripciones autorizadas.</p>}
-          <ul className="space-y-2">{datosRegistros?.data.map(fila => <li key={fila.id} className="rounded-md border border-border p-3">Inscripción {fila.id} · Evento {fila.evento_id} · Ceremonia {fila.ceremonia_id}<span className="block text-sm text-muted-foreground">{fila.programa_academico || 'Sin programa académico'}</span></li>)}</ul>
+          <ul className="space-y-2">{datosRegistros?.data.map(fila => <li key={fila.id} className="rounded-md border border-border p-3"><span className="block font-semibold">{fila.programa_academico || 'Sin programa académico'}</span>
+            <span className="block text-sm text-muted-foreground">Inscripción {fila.id} · Evento {fila.evento_id} · Ceremonia {fila.ceremonia_id}</span></li>)}</ul>
           <div className="flex flex-wrap gap-2"><button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={paginaRegistros === 1 || registros.isFetching} onClick={() => cambiarPaginaRegistros(paginaRegistros - 1)}>Inscripciones anteriores</button><button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={!datosRegistros?.links.next || registros.isFetching} onClick={() => cambiarPaginaRegistros(paginaRegistros + 1)}>Más inscripciones</button></div>
           {!lectura && actual?.puede_editar && !detalle.isError && <form className="space-y-3 border-t border-border pt-4" onSubmit={e => { e.preventDefault(); if (confirmado && conectado && !ocupado) inscribir.mutate(); }}>
             <h3 className="font-semibold">Inscribir en ceremonia</h3>

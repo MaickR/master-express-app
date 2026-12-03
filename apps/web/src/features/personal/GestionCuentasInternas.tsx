@@ -1,8 +1,9 @@
 import type { ComponentProps, ComponentType, HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes } from 'react';
 import { useState, useRef, type FormEvent } from 'react';
-import { History, Pencil, Shield } from 'lucide-react';
+import { History, Pencil, Shield, UserPlus, Users } from 'lucide-react';
+import { AccionIcono, AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Link } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input as InputBase } from '@/shared/ui/input';
 import { Label as LabelBase } from '@/shared/ui/label';
 import { Dialog, DialogContent as ContenidoDialogo, DialogHeader as EncabezadoDialogo, DialogTitle as TituloDialogo, DialogDescription as DescripcionDialogo } from '@/shared/ui/dialog';
@@ -36,6 +37,7 @@ const mensajes: Record<string, string> = {
   'solicitar-cambio-correo': 'Código solicitado al correo vigente. El titular completa el cambio en Mi perfil.',
   'restablecer-clave': 'Contraseña temporal generada y sesiones revocadas.',
 };
+const contadores = [['Cuentas', {}], ['Activas', { estado: 'activa' }], ['Suspendidas', { estado: 'suspendida' }]] as const;
 const estiloCampo = 'min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground';
 
 function mensajeError(error: unknown): string {
@@ -54,7 +56,7 @@ function mensajeError(error: unknown): string {
 export default function GestionCuentasInternas({ actorId }: { actorId: number }) {
   const crearBoton = useRef<HTMLButtonElement>(null);
   const retornoFoco = useRef<HTMLElement | null>(null);
-  const [formulario, setFormulario] = useState<{ cuenta: Cuenta; campo: 'nombre' | 'correo' } | 'crear'>();
+  const [formulario, setFormulario] = useState<{ cuenta: Cuenta } | 'crear'>();
   const [temporal, setTemporal] = useState('');
   const [manual, setManual] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -62,7 +64,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
   const [error, setError] = useState<unknown>();
   const [filtros, setFiltros] = useState<Parameters<typeof consultarCuentas>[2]>({});
   const [actividad, verActividad] = useState<Cuenta | true>();
-  const [gestion, abrirGestion] = useState<{ cuenta: Cuenta; vista: 'editar' | 'acceso' }>();
+  const [gestion, abrirGestion] = useState<{ cuenta: Cuenta; vista: 'acceso' }>();
   const [pagina, establecerPagina] = useState(1);
   const { formulario: filtroAutomatico, modificado, rangoInvalido } = useFiltrosAutomaticos((nuevos: Parameters<typeof consultarCuentas>[2]) => {
     setFiltros(nuevos);
@@ -78,6 +80,9 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
     retry: false,
     enabled: !rangoInvalido,
   });
+  const totales = useQueries({ queries: contadores.map(([, filtro]) => ({
+    queryKey: [...clave, 1, filtro], queryFn: ({ signal }: { signal: AbortSignal }) => consultarCuentas(1, signal, filtro), retry: false,
+  })) });
   async function guardar(id: number | null, datos: Record<string, string>) {
     if (ocupado) return;
     setOcupado(true);
@@ -110,7 +115,8 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
       if (!manual) delete datos.password;
       void guardar(null, datos);
     } else if (formulario) {
-      const { cuenta, campo } = formulario;
+      const { cuenta } = formulario;
+      const campo = evento.currentTarget.dataset.accion;
       void guardar(cuenta.id, campo === 'correo' ? { accion: 'solicitar-cambio-correo', correo: datos.correo }
         : { accion: 'editar', nombre: datos.nombre });
     }
@@ -128,15 +134,28 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
   }
 
   const erroresCampo = error instanceof ErrorSesion ? error.campos : [];
-  const cambiaCorreo = formulario && formulario !== 'crear' && formulario.campo === 'correo';
+  const cuentaEditada = formulario && formulario !== 'crear' ? formulario.cuenta : undefined;
+  const puedeSolicitarCorreo = cuentaEditada && !cuentaEditada.principal && cuentaEditada.id !== actorId &&
+    cuentaEditada.acceso_disponible && !cuentaEditada.cambio_clave_pendiente;
   const altaDisponible = cuentas.data?.alta_disponible !== false;
   return (
     <section aria-label="Gestión de cuentas internas" className="space-y-4 [&_button]:min-h-11">
-      <div className="portal-encabezado"><h1 tabIndex={-1}>Cuentas internas</h1><p>Administra las cuentas y el acceso del personal.</p></div>
-      <div className="flex flex-wrap gap-2">
-        <button ref={crearBoton} type="button" disabled={!altaDisponible} className={buttonVariants()} onClick={() => { retornoFoco.current = crearBoton.current; setError(undefined); setManual(false); setFormulario('crear'); }}>Crear cuenta interna</button>
-        <button type="button" className={buttonVariants({ variant: 'outline' })} aria-haspopup="dialog" onClick={evento => { retornoFoco.current = evento.currentTarget; verActividad(true); }}>Registro de actividad</button>
-      </div>
+      <EncabezadoOperativo nivel={1} titulo="Cuentas internas" icono={Users}
+        descripcion="Consulta el personal, administra permisos y revisa la actividad de las cuentas." acciones={<>
+          <button ref={crearBoton} type="button" disabled={!altaDisponible} className={buttonVariants()} onClick={() => { retornoFoco.current = crearBoton.current; setError(undefined); setManual(false); setFormulario('crear'); }}>
+            <UserPlus aria-hidden="true" /> Crear cuenta
+          </button>
+          <button type="button" className={buttonVariants({ variant: 'outline' })} aria-haspopup="dialog" onClick={evento => { retornoFoco.current = evento.currentTarget; verActividad(true); }}>
+            <History aria-hidden="true" /> Registro de actividad
+          </button>
+        </>} />
+      {totales.some(consulta => consulta.data?.total !== undefined) && <dl aria-label="Totales globales de cuentas" className="grid grid-cols-3 gap-2 sm:gap-3">
+        {contadores.map(([etiqueta], indice) => totales[indice].data?.total !== undefined &&
+          <div key={etiqueta} className="rounded-lg border bg-card px-3 py-3 sm:px-4">
+            <dt className="break-words text-xs font-medium text-muted-foreground sm:text-sm">{etiqueta}</dt>
+            <dd className="mt-1 font-heading text-xl font-bold tabular-nums sm:text-2xl">{totales[indice].data.total}</dd>
+          </div>)}
+      </dl>}
       {!altaDisponible && <p role="status" className="text-sm text-muted-foreground">El alta con contraseña temporal todavía no está disponible.</p>}
       <Dialog open={Boolean(formulario)} onOpenChange={abierta => { if (!abierta && !ocupado) setFormulario(undefined); }}>
         <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto" onCloseAutoFocus={evento => {
@@ -144,24 +163,16 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           if (!document.querySelector('output')) retornoFoco.current?.focus();
         }}>
           <DialogHeader>
-            <DialogTitle>{formulario === 'crear' ? 'Crear cuenta interna' : cambiaCorreo ? 'Solicitar cambio de correo' : 'Editar nombre'}</DialogTitle>
-            <DialogDescription>{formulario === 'crear' ? 'Usa el correo del titular. Podrá iniciar sesión con la contraseña temporal.' : cambiaCorreo
-              ? 'Enviaremos un código al correo vigente. Informa al titular de la nueva dirección. El titular ingresará el código en Mi perfil y verificará el nuevo buzón.'
-              : 'El cambio se aplica al nombre que aparece en el panel.'}</DialogDescription>
+            <DialogTitle>{formulario === 'crear' ? 'Crear cuenta interna' : 'Editar cuenta'}</DialogTitle>
+            <DialogDescription>{formulario === 'crear' ? 'Usa el correo del titular. Podrá iniciar sesión con la contraseña temporal.' : cuentaEditada?.nombre}</DialogDescription>
           </DialogHeader>
+          {cuentaEditada?.principal ? <Link className={buttonVariants({ variant: 'outline' })} to="/MiPerfil?panel=administrador">Editar mi perfil</Link> :
           <form className="space-y-4 [&_input]:min-h-11" onSubmit={enviar}>
-            {!cambiaCorreo && <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="crear-nombre">Nombre completo</Label>
-              <Input id="crear-nombre" name="nombre" required maxLength={255} defaultValue={formulario && formulario !== 'crear' ? formulario.cuenta.nombre : ''} />
+              <Input id="crear-nombre" name="nombre" required maxLength={255} defaultValue={cuentaEditada?.nombre ?? ''} />
               {erroresCampo.some(campo => campo.endsWith('.nombre')) && <p role="alert" className="text-sm text-destructive">Ingresa un nombre válido.</p>}
-            </div>}
-            {cambiaCorreo && <div className="space-y-1">
-              <p className="break-all text-sm text-muted-foreground">Correo vigente · {formulario.cuenta.correo}</p>
-              <Label htmlFor="cuenta-correo-nuevo">Nuevo correo electrónico</Label>
-              <Input id="cuenta-correo-nuevo" name="correo" type="email" maxLength={254} required
-                aria-invalid={erroresCampo.includes('operacion.correo')} aria-describedby={erroresCampo.includes('operacion.correo') ? 'invalidar-correo' : undefined} />
-              {erroresCampo.includes('operacion.correo') && <p id="invalidar-correo" role="alert" className="text-sm text-destructive">Usa un correo válido, disponible y sin identificadores reservados.</p>}
-            </div>}
+            </div>
             {formulario === 'crear' && <>
               <div className="space-y-1">
                 <Label htmlFor="crear-correo">Correo electrónico</Label>
@@ -183,8 +194,21 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
               {!manual && <p className="text-sm text-muted-foreground">La contraseña se genera al crear la cuenta.</p>}
             </>}
             {Boolean(error) && !erroresCampo.includes('operacion.correo') && <p role="alert" className="text-sm text-destructive">{erroresCampo.includes('cuenta.password') ? 'Revisa los requisitos de la contraseña temporal.' : mensajeError(error)}</p>}
-            <button className={buttonVariants()} disabled={ocupado}>{ocupado ? 'Guardando…' : formulario === 'crear' ? 'Crear cuenta' : cambiaCorreo ? 'Solicitar verificación' : 'Guardar nombre'}</button>
-          </form>
+            <button className={buttonVariants()} disabled={ocupado}>{ocupado ? 'Guardando…' : formulario === 'crear' ? 'Crear cuenta' : 'Guardar nombre'}</button>
+          </form>}
+          {cuentaEditada && <section className="space-y-3 border-t pt-4" aria-labelledby="editar-correo-titulo">
+            <h3 className="font-semibold" id="editar-correo-titulo">Correo electrónico</h3>
+            <p className="break-words text-sm text-muted-foreground">Correo vigente · {cuentaEditada.correo}</p>
+            {puedeSolicitarCorreo && <form className="space-y-2" data-accion="correo" onSubmit={enviar}>
+              <Label htmlFor="cuenta-correo-nuevo">Nuevo correo electrónico</Label>
+              <Input id="cuenta-correo-nuevo" name="correo" type="email" maxLength={254} required className="min-h-11"
+                aria-invalid={erroresCampo.includes('operacion.correo')} aria-describedby="instruccion-editar-correo" />
+              <p id="instruccion-editar-correo" className="text-sm text-muted-foreground">El titular recibirá un código en el buzón vigente y completará el cambio desde Mi perfil.</p>
+              {erroresCampo.includes('operacion.correo') && <p role="alert" className="text-sm text-destructive">Usa un correo válido, disponible y sin identificadores reservados.</p>}
+              <button value="correo" className={buttonVariants({ variant: 'outline' })} disabled={ocupado}>Solicitar cambio de correo</button>
+            </form>}
+            {cuentaEditada.id === actorId && !cuentaEditada.principal && <Link className={buttonVariants({ variant: 'outline' })} to="/MiPerfil?panel=administrador">Editar mi perfil</Link>}
+          </section>}
         </DialogContent>
       </Dialog>
       <Dialog open={Boolean(temporal)} onOpenChange={abierta => { if (!abierta) setTemporal(''); }}>
@@ -194,7 +218,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           <button type="button" className={buttonVariants()} onClick={() => setTemporal('')}>Listo</button>
         </DialogContent>
       </Dialog>
-      <form className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 xl:grid-cols-3"
+      <form className="grid items-end gap-3 rounded-lg border bg-card p-3 sm:grid-cols-2 xl:grid-cols-4 xl:p-4"
         aria-label="Filtrar cuentas internas" {...filtroAutomatico}>
         <label className="space-y-1 text-sm font-medium">Buscar por nombre o correo
           <Input className="min-h-11" name="q" type="search" maxLength={255} />
@@ -237,33 +261,38 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
       <p role="status">{aviso || (ocupado ? 'Aplicando el cambio…' : '')}</p>
       {!rangoInvalido && !cuentas.isError && cuentas.data && (
         <>
-          {cuentas.data.total !== undefined && <p className="text-sm text-muted-foreground">{cuentas.data.total} cuentas</p>}
+          {modificado && cuentas.data.total !== undefined && <p className="text-sm text-muted-foreground">{cuentas.data.total} cuentas coinciden con los filtros</p>}
           {!cuentas.isFetching && cuentas.data.data.length === 0 && <p>No hay cuentas en esta página.</p>}
-          <ul className="space-y-3">
+          <ul className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
             {cuentas.data.data.map(cuenta => (
-              <li key={cuenta.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
-                <div className="min-w-0">
-                  <p className="font-medium">{cuenta.nombre}{cuenta.id === actorId && ' (tu cuenta)'}</p>
-                  <p className="break-all text-sm text-muted-foreground">{cuenta.correo}</p>
-                  <div className="my-1 flex flex-wrap gap-1 text-xs font-medium">
-                    <span className={'rounded-full px-2 py-1 ' + (cuenta.activa ? 'bg-exito-suave text-exito' : 'bg-aviso-suave text-aviso')}>{cuenta.activa ? 'Activa' : 'Suspendida'}</span>
-                    {cuenta.roles.map(rol => <span className="rounded-full bg-muted px-2 py-1 text-foreground" key={rol}>{rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol}</span>)}
-                    {cuenta.principal && <span className="rounded-full bg-muted px-2 py-1 text-foreground">Principal protegida</span>}
+              <li key={cuenta.id} className="flex min-w-0 flex-col rounded-xl border bg-card">
+                <header className="flex flex-wrap items-start gap-3 p-4">
+                  <AvatarIniciales nombre={cuenta.nombre} />
+                  <div className="min-w-0 flex-1 basis-32">
+                    <h2 className="break-words font-semibold">{cuenta.nombre}{cuenta.id === actorId && ' (tu cuenta)'}</h2>
+                    <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{cuenta.correo}</p>
                   </div>
-                  <p className="text-sm text-muted-foreground">{cuenta.acceso_disponible ? 'Acceso disponible' : 'Acceso no disponible'}{cuenta.cambio_clave_pendiente && ' · Cambio de contraseña pendiente'}{cuenta.creada_en && ' · Alta ' + fechaColombiana(cuenta.alta_en ?? cuenta.creada_en)}</p>
-                </div>
-                <div className="flex max-w-full flex-wrap gap-2">
-                  {(!cuenta.principal || cuenta.id === actorId) && cuenta.roles.every(rol => rolesPersonal.some(([codigo]) => codigo === rol)) && ([
-                    ['editar', 'Editar cuenta', Pencil], ['acceso', 'Administrar acceso', Shield],
-                  ] as const).map(([vista, etiqueta, Icono]) => <button key={vista} type="button"
-                    className={buttonVariants({ variant: 'outline' })} disabled={ocupado} aria-haspopup="dialog" aria-label={etiqueta + ' · ' + cuenta.nombre}
-                    onClick={evento => { retornoFoco.current = evento.currentTarget; abrirGestion({ vista, cuenta }); }}>
-                    <Icono size={16} aria-hidden="true" /> {etiqueta}
-                  </button>)}
-                  <button type="button" className={buttonVariants({ variant: 'ghost' })} aria-haspopup="dialog" aria-label={'Registro de actividad de ' + cuenta.nombre}
-                    onClick={evento => { retornoFoco.current = evento.currentTarget; verActividad(cuenta); }}>
-                    <History size={16} aria-hidden="true" /> Registro de actividad</button>
-                </div>
+                  <EstadoOperativo tono={cuenta.activa ? 'exito' : 'aviso'}>{cuenta.activa ? 'Activa' : 'Suspendida'}</EstadoOperativo>
+                </header>
+                <dl className="grid grow grid-cols-2 gap-3 px-4 pb-4 text-sm">
+                  <div><dt className="text-muted-foreground">Rol</dt>
+                    <dd className="font-medium">{cuenta.roles.map(rol => rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol).join(', ')}</dd></div>
+                  <div><dt className="text-muted-foreground">Acceso</dt>
+                    <dd className="font-medium">{cuenta.acceso_disponible ? 'Disponible' : 'No disponible'}</dd>
+                    {cuenta.cambio_clave_pendiente && <dd className="text-xs text-aviso">Cambio de contraseña pendiente</dd>}</div>
+                  <div className="col-span-2"><dt className="text-muted-foreground">Alta</dt>
+                    <dd className="font-medium">{fechaColombiana(cuenta.alta_en ?? cuenta.creada_en) || 'Sin fecha registrada'}</dd></div>
+                </dl>
+                <footer className="flex justify-end gap-0.5 rounded-b-xl border-t bg-muted/30 px-2 py-1">
+                  {(!cuenta.principal || cuenta.id === actorId) && cuenta.roles.every(rol => rolesPersonal.some(([codigo]) => codigo === rol)) && <>
+                    <AccionIcono etiqueta="Editar cuenta" icono={Pencil} disabled={ocupado} aria-haspopup="dialog" aria-label={'Editar cuenta · ' + cuenta.nombre}
+                      onClick={evento => { retornoFoco.current = evento.currentTarget; setError(undefined); setFormulario({ cuenta }); }} />
+                    <AccionIcono etiqueta="Administrar acceso" icono={Shield} disabled={ocupado} aria-haspopup="dialog" aria-label={'Administrar acceso · ' + cuenta.nombre}
+                      onClick={evento => { retornoFoco.current = evento.currentTarget; abrirGestion({ vista: 'acceso', cuenta }); }} />
+                  </>}
+                  <AccionIcono etiqueta="Registro de actividad" icono={History} aria-haspopup="dialog" aria-label={'Registro de actividad de ' + cuenta.nombre}
+                    onClick={evento => { retornoFoco.current = evento.currentTarget; verActividad(cuenta); }} />
+                </footer>
               </li>
             ))}
           </ul>
@@ -285,42 +314,47 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           evento.preventDefault(); retornoFoco.current?.focus();
         }}>
           <DialogHeader className="pr-7">
-            <DialogTitle>{gestion.vista === 'editar' ? 'Editar cuenta' : 'Administrar acceso'}</DialogTitle>
+            <DialogTitle>Administrar acceso</DialogTitle>
             <DialogDescription>{gestion.cuenta.nombre}</DialogDescription>
           </DialogHeader>
-          <p className="break-words text-sm">{gestion.cuenta.correo}</p>
-          <div className="flex flex-wrap gap-2">
-            {gestion.vista === 'editar' && <>
-              {!gestion.cuenta.principal && <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => {
-                abrirGestion(undefined); setError(undefined); setFormulario({ cuenta: gestion.cuenta, campo: 'nombre' });
-              }}>Editar nombre</button>}
-              {!gestion.cuenta.principal && gestion.cuenta.id !== actorId && gestion.cuenta.acceso_disponible && !gestion.cuenta.cambio_clave_pendiente &&
-                <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => {
-                  abrirGestion(undefined); setError(undefined); setFormulario({ cuenta: gestion.cuenta, campo: 'correo' });
-                }}>Solicitar cambio de correo</button>}
-              {gestion.cuenta.id === actorId && <Link className={buttonVariants({ variant: 'outline' })} to="/MiPerfil?panel=administrador">Editar mi perfil</Link>}
-            </>}
-            {gestion.vista === 'acceso' && <>
+          <p className="break-words text-sm text-muted-foreground">{gestion.cuenta.correo}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <section className="space-y-2 rounded-lg border p-3">
+              <h3 className="font-semibold">Rol</h3>
+              <p className="text-sm text-muted-foreground">{gestion.cuenta.roles.map(rol => rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol).join(', ')}</p>
+              {!gestion.cuenta.principal && <label className="block space-y-1 text-sm font-medium">Reemplazar rol actual
+                <select className={estiloCampo} value="" onChange={evento => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'cambiar-rol', evento.target.value)}>
+                  <option value="">Selecciona un rol</option>
+                  {rolesPersonal.filter(([codigo]) => gestion.cuenta.roles.length !== 1 || !gestion.cuenta.roles.includes(codigo))
+                    .map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
+                </select>
+              </label>}
+            </section>
+            <section className="space-y-2 rounded-lg border p-3">
+              <h3 className="font-semibold">Estado</h3>
+              <p><EstadoOperativo tono={gestion.cuenta.activa ? 'exito' : 'aviso'}>{gestion.cuenta.activa ? 'Activa' : 'Suspendida'}</EstadoOperativo></p>
+              {!gestion.cuenta.principal && <button type="button" className={buttonVariants({ variant: 'outline' })}
+                onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, gestion.cuenta.activa ? 'suspender' : 'reactivar')}>
+                {gestion.cuenta.activa ? 'Suspender' : 'Reactivar'}
+              </button>}
+            </section>
+          </div>
+          <section className="space-y-2 rounded-lg border p-3">
+            <h3 className="font-semibold">Sesiones</h3>
+            {gestion.cuenta.activa ? <button type="button" className={buttonVariants({ variant: 'outline' })}
+              onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'revocar-sesiones')}>Revocar sesiones</button>
+              : <p className="text-sm text-muted-foreground">El acceso está suspendido.</p>}
+          </section>
+          <section className="space-y-2 rounded-lg border p-3">
+            <h3 className="font-semibold">Credenciales</h3>
+            <div className="flex flex-wrap gap-2">
               {altaDisponible && !gestion.cuenta.principal && gestion.cuenta.id !== actorId &&
                 <button type="button" className={buttonVariants({ variant: 'outline' })}
                   onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'restablecer-clave')}>Generar nueva temporal</button>}
               <button type="button" className={buttonVariants({ variant: 'outline' })}
                 onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'recuperar')}>Recuperar por correo</button>
-              {!gestion.cuenta.principal && <button type="button" className={buttonVariants({ variant: 'outline' })}
-                onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, gestion.cuenta.activa ? 'suspender' : 'reactivar')}>
-                {gestion.cuenta.activa ? 'Suspender' : 'Reactivar'}
-              </button>}
-              {gestion.cuenta.activa && <button type="button" className={buttonVariants({ variant: 'outline' })}
-                onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'revocar-sesiones')}>Revocar sesiones</button>}
-            </>}
-          </div>
-          {gestion.vista === 'acceso' && !gestion.cuenta.principal && <label className="space-y-1 text-sm font-medium">Rol
-            <select className={estiloCampo} value="" onChange={evento => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'cambiar-rol', evento.target.value)}>
-              <option value="">Reemplazar rol actual</option>
-              {rolesPersonal.filter(([codigo]) => gestion.cuenta.roles.length !== 1 || !gestion.cuenta.roles.includes(codigo))
-                .map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
-            </select>
-          </label>}
+            </div>
+          </section>
         </DialogContent>}
       </Dialog>
       {confirmacion && <ConfirmacionAccion abierta cambiar={(abierta: boolean) => { if (!abierta) confirmarAccion(undefined); }}

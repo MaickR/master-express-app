@@ -1,3 +1,5 @@
+import { Activity, CalendarDays, ChevronRight, CircleSlash, KeyRound, Mail, Pencil, Plus, Shield } from 'lucide-react';
+import { EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { solicitar } from '@/features/acceso/cliente-sesion';
@@ -33,7 +35,7 @@ const acciones = {
 };
 const resultados = {
   aceptado: 'Aceptado por el proveedor', encolado: 'En cola', fallido: 'Fallido',
-  procesado_local: 'Procesado en entorno local', completada: 'Verificación completada',
+  entregado: 'Entregado', procesado_local: 'Procesado en entorno local', completada: 'Verificación completada',
   aprobada: 'Aprobada', rechazada: 'Rechazada', confirmado: 'Confirmado',
 };
 
@@ -43,11 +45,26 @@ function textoAccion(fila) {
   return acciones[fila.accion] ?? 'Registró una operación en ' + modulos[fila.modulo];
 }
 
-function textoActor(fila) {
-  const codigos = fila.rol_historico ? [fila.rol_historico] : fila.roles_actuales;
+function rolActor(fila) {
+  const codigos = fila.rol_historico ? [fila.rol_historico] : fila.roles_actuales ?? [];
   const roles = codigos.map(codigo => etiquetasRoles.find(([rol]) => rol === codigo)?.[1] ?? codigo);
-  const origen = fila.rol_historico ? 'Rol al momento' : 'Rol actual';
-  return (fila.actor ?? 'Actor sin registrar') + (roles.length ? ' · ' + origen + ': ' + roles.join(', ') : '');
+  if (!roles.length) return null;
+  return (fila.rol_historico ? 'Rol al momento · ' : 'Rol actual · ') + roles.join(', ');
+}
+
+function iconoOperacion({ accion, modulo }) {
+  if (accion.startsWith('crear')) return Plus;
+  if (accion.startsWith('editar')) return Pencil;
+  if (accion.includes('correo') || modulo === 'comunicaciones') return Mail;
+  if (accion.includes('clave') || accion.includes('contrasena')) return KeyRound;
+  if (['anular', 'retirar', 'suspender', 'rechazada'].includes(accion)) return CircleSlash;
+  if (modulo === 'cuentas') return Shield;
+  if (modulo === 'eventos') return CalendarDays;
+  return Activity;
+}
+
+function resultado(fila) {
+  return fila.resultado ? resultados[fila.resultado] ?? 'Resultado registrado' : 'Operación registrada';
 }
 
 export default function RegistroActividad({ actorId, cuenta }) {
@@ -64,11 +81,11 @@ export default function RegistroActividad({ actorId, cuenta }) {
     queryFn: async ({ signal }) => (await solicitar('/api/administracion/actividad?' + new URLSearchParams({
       ...filtros, ...(cuenta && { cuenta: cuenta.id }), page: pagina,
     }), signal)).json(),
-    retry: false, gcTime: 0,
+    retry: false, gcTime: 0, enabled: !rangoInvalido,
   });
   const selector = 'block min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-2';
   return <section className="space-y-4" aria-label="Registro de actividad">
-    <form aria-label="Filtrar actividad" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" {...formulario}>
+    <form aria-label="Filtrar actividad" className="grid items-end gap-3 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-2 lg:grid-cols-3 [&_input]:min-h-11" {...formulario}>
       <label>Actor<Input name="actor" maxLength={120} type="search" /></label>
       <label>Rol del actor<select name="rol" className={selector}><option value="">Todos</option>
         {etiquetasRoles.map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
@@ -85,19 +102,33 @@ export default function RegistroActividad({ actorId, cuenta }) {
       {modificado && <Button type="reset" variant="outline" className="self-end">Limpiar filtros</Button>}
       {rangoInvalido && <p role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>
-    {consulta.isPending && <p role="status">Consultando actividad…</p>}
+    {!rangoInvalido && consulta.isPending && <p role="status">Consultando actividad…</p>}
     {consulta.isError && <p role="alert">No se pudo consultar la actividad. <Button variant="outline" onClick={() => consulta.refetch()}>Reintentar</Button></p>}
-    {consulta.data && <>
+    {!rangoInvalido && consulta.data && <>
       <p className="text-sm text-muted-foreground">{consulta.data.total ? consulta.data.total + ' operaciones registradas' : 'Sin actividad para estos filtros.'}</p>
       <ul className="space-y-2">
-        {consulta.data.data.map(fila => <li key={fila.fuente + '-' + fila.id}>
-          <button type="button" className="w-full space-y-1 break-words rounded-lg border p-3 text-left hover:bg-muted"
-            aria-haspopup="dialog" onClick={evento => { activadorDetalle.current = evento.currentTarget; abrirDetalle(fila); }}>
-            <span className="block font-semibold">{textoAccion(fila)}</span>
-            <span className="block text-sm">{textoActor(fila)}{fila.entidad && ' · ' + fila.entidad}</span>
-            <time className="block text-sm text-muted-foreground">{fechaColombiana(fila.fecha)}</time>
-          </button>
-        </li>)}
+        {consulta.data.data.map(fila => {
+          const Icono = iconoOperacion(fila);
+          return <li key={fila.fuente + '-' + fila.id}>
+            <button type="button" className="flex w-full items-start gap-3 rounded-lg border bg-card p-3 text-left hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:items-center"
+              aria-haspopup="dialog" onClick={evento => { activadorDetalle.current = evento.currentTarget; abrirDetalle(fila); }}>
+              <span className="panel-indicador__icono shrink-0"><Icono aria-hidden="true" className="size-4" /></span>
+              <span className="grid min-w-0 flex-1 gap-1.5 break-words sm:grid-cols-[1fr_auto] sm:gap-3">
+                <span>
+                  <span className="block font-semibold">{textoAccion(fila)}</span>
+                  <span className="block text-sm">{fila.actor ?? 'Actor sin registrar'}</span>
+                  {rolActor(fila) && <span className="block text-xs text-muted-foreground">{rolActor(fila)}</span>}
+                  {fila.entidad && <span className="mt-1 block text-xs text-muted-foreground">{fila.entidad}</span>}
+                </span>
+                <span className="flex flex-wrap items-start gap-1.5 sm:flex-col sm:items-end">
+                  <time dateTime={fila.fecha ?? undefined} className="block text-xs text-muted-foreground">{fechaColombiana(fila.fecha)}</time>
+                  <EstadoOperativo tono={fila.resultado === 'fallido' ? 'error' : fila.resultado === 'encolado' ? 'aviso' : 'info'}>{resultado(fila)}</EstadoOperativo>
+                </span>
+              </span>
+              <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground sm:mt-0" aria-hidden="true" />
+            </button>
+          </li>;
+        })}
       </ul>
       <Paginador pagina={pagina} ultima={consulta.data.last_page} cambiar={cambiarPagina} />
     </>}
@@ -109,11 +140,10 @@ export default function RegistroActividad({ actorId, cuenta }) {
           <DialogDescription>{modulos[detalle.modulo]} · {fechaColombiana(detalle.fecha)}</DialogDescription>
         </DialogHeader>
         <dl className="space-y-2">
-          <div><dt className="font-medium">Actor</dt><dd>{textoActor(detalle)}</dd></div>
+          <div><dt className="font-medium">Actor</dt><dd>{detalle.actor ?? 'Actor sin registrar'}{rolActor(detalle) && <span className="block text-sm text-muted-foreground">{rolActor(detalle)}</span>}</dd></div>
           {detalle.entidad && <div><dt className="font-medium">Entidad</dt><dd>{detalle.entidad}</dd></div>}
           {detalle.referencia && <div><dt className="font-medium">Referencia</dt><dd>{detalle.referencia}</dd></div>}
-          <div><dt className="font-medium">Resultado</dt><dd>{detalle.resultado
-            ? resultados[detalle.resultado] ?? detalle.resultado : 'Operación registrada'}</dd></div>
+          <div><dt className="font-medium">Resultado</dt><dd>{resultado(detalle)}</dd></div>
         </dl>
       </DialogContent>}
     </Dialog>

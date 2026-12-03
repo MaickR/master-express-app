@@ -1,9 +1,9 @@
+import { AccionIcono, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { useContext, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, Eye, Package, Pencil, Plus, Power } from "lucide-react";
 import { ErrorSesion } from "@/features/acceso/cliente-sesion";
 import { ContextoSesion } from "@/features/acceso/contexto-sesion";
-import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
@@ -11,7 +11,7 @@ import { Label } from "@/shared/ui/label";
 import { useFiltrosAutomaticos } from "@/shared/hooks/usar-filtros-automaticos";
 import { fechaColombiana } from "@/shared/utils/fecha-colombiana";
 import { Pagination, PaginationContent, PaginationItem } from "@/shared/ui/pagination";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, omitirTooltipAlRestaurarFoco } from "@/shared/ui/tooltip";
+import { omitirTooltipAlRestaurarFoco } from "@/shared/ui/tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -32,23 +32,12 @@ function escucharConexion(avisar) {
 const leerConexion = () => navigator.onLine;
 
 function EstadoPaquete({ activo }) {
-  return <Badge className={activo
-    ? "border-transparent bg-exito-suave text-exito hover:bg-exito-suave"
-    : "border-transparent bg-muted text-muted-foreground hover:bg-muted"}>{activo ? "Activo" : "Inactivo"}</Badge>;
+  return <EstadoOperativo tono={activo ? "exito" : "neutro"}>{activo ? "Activo" : "Inactivo"}</EstadoOperativo>;
 }
 
 function Accion({ icono: Icono, texto, nombre, alPulsar, inhabilitada }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" aria-label={`${texto}: ${nombre}`}
-          aria-haspopup="dialog" className="size-11 text-interactivo" onClick={alPulsar} disabled={inhabilitada}>
-          <Icono aria-hidden="true" className="size-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent collisionPadding={8}>{texto}</TooltipContent>
-    </Tooltip>
-  );
+  return <AccionIcono icono={Icono} etiqueta={texto} aria-label={`${texto}: ${nombre}`}
+    aria-haspopup="dialog" onClick={alPulsar} disabled={inhabilitada} />;
 }
 
 function ConfirmarEstado({ paquete, retiro, conectado, alCerrar, alRestaurarFoco, alGuardar, alFallar }) {
@@ -154,16 +143,11 @@ export default function GestionPrecios({ actorId }) {
 
   return (
     <section aria-labelledby="catalogo-titulo" className="min-w-0 space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 ref={encabezado} id="catalogo-titulo" tabIndex={-1} className="font-heading text-2xl font-bold">Gestión de Paquetes</h2>
-          {listado && <p className="mt-1 text-sm text-muted-foreground">{listado.meta.total} {listado.meta.total === 1 ? "paquete" : "paquetes"}</p>}
-        </div>
-        <Button type="button" className="min-h-11" onClick={evento => abrir(evento, "editor")}
-          disabled={!conectado || !listado}>
-          <Plus aria-hidden="true" /> Nuevo paquete
-        </Button>
-      </header>
+      <EncabezadoOperativo id="catalogo-titulo" titulo="Paquetes" icono={Package} referencia={encabezado}
+        descripcion="Administra los precios, componentes y disponibilidad del catálogo comercial."
+        acciones={<Button type="button" className="min-h-11" onClick={evento => abrir(evento, "editor")}
+          disabled={!conectado || !listado}><Plus aria-hidden="true" /> Nuevo paquete</Button>} />
+      {listado && <p className="text-sm text-muted-foreground">{listado.meta.total} {listado.meta.total === 1 ? "paquete" : "paquetes"}</p>}
 
       <p role="status" className={aviso ? "text-sm text-exito" : "sr-only"}>{aviso}</p>
       {!conectado && <p role="status" className="rounded-md bg-aviso-suave p-3 text-sm text-aviso">
@@ -200,19 +184,29 @@ export default function GestionPrecios({ actorId }) {
           <p>{pagina > 1 || filtros.buscar || filtros.estado ? "No hay paquetes en esta página o con estos filtros." : "Todavía no hay paquetes en el catálogo."}</p>
         </CardContent>
       </Card>}
-      {listado && <TooltipProvider delayDuration={300}>
+      {listado && (
         <ul aria-label="Paquetes del catálogo" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {listado.data.map(paquete => (
             <li key={paquete.id} className="min-w-0">
               <Card className="h-full">
-                <CardContent className="flex h-full flex-col gap-2 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="break-all text-xs font-medium text-muted-foreground">{paquete.referencia}</span>
-                    <EstadoPaquete activo={paquete.activo} />
+                <CardContent className="flex h-full flex-col p-0">
+                  <header className="space-y-2 rounded-t-lg border-b bg-[hsl(var(--primary-suave))] p-4 text-[hsl(var(--primary-suave-foreground))]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="break-all text-xs font-medium">{paquete.referencia}</span>
+                      <EstadoPaquete activo={paquete.activo} />
+                    </div>
+                    <h3 className="break-words font-heading font-semibold">{paquete.nombre}</h3>
+                    <p className="break-words font-heading text-2xl font-bold tabular-nums">{formatoCop.format(paquete.precio)}</p>
+                  </header>
+                  <div className="grow p-4">
+                    <p className="text-sm font-semibold">Componentes</p>
+                    {paquete.componentes.length ? <ul className="mt-1 space-y-1 text-sm text-muted-foreground">
+                      {paquete.componentes.slice(0, 3).map((componente, indice) =>
+                        <li key={indice} className="break-words">{componente.cantidad} × {componente.nombre}</li>)}
+                      {paquete.componentes.length > 3 && <li>+ {paquete.componentes.length - 3} en el detalle</li>}
+                    </ul> : <p className="mt-1 text-sm text-muted-foreground">Sin componentes registrados.</p>}
                   </div>
-                  <h3 className="break-words font-heading font-semibold">{paquete.nombre}</h3>
-                  <p className="text-lg font-bold tabular-nums">{formatoCop.format(paquete.precio)}</p>
-                  <div className="mt-auto flex flex-wrap justify-end gap-1">
+                  <footer className="flex flex-wrap justify-end gap-1 border-t px-2 py-1">
                     <Accion icono={Eye} texto="Ver detalle" nombre={paquete.nombre} alPulsar={evento => abrir(evento, "detalle", paquete)} />
                     <Accion icono={Pencil} texto="Editar" nombre={paquete.nombre} inhabilitada={!conectado}
                       alPulsar={evento => abrir(evento, "editor", paquete)} />
@@ -220,13 +214,13 @@ export default function GestionPrecios({ actorId }) {
                       alPulsar={evento => abrir(evento, "estado", paquete)} />
                     {paquete.activo && <Accion icono={Archive} texto="Retirar del catálogo" nombre={paquete.nombre} inhabilitada={!conectado}
                       alPulsar={evento => abrir(evento, "retiro", paquete)} />}
-                  </div>
+                  </footer>
                 </CardContent>
               </Card>
             </li>
           ))}
         </ul>
-      </TooltipProvider>}
+      )}
       {listado && (pagina > 1 || listado.meta.last_page > 1) && <Pagination aria-label="Páginas del catálogo">
         <PaginationContent className="flex-wrap justify-center gap-2">
           <PaginationItem><Button type="button" variant="outline" className="min-h-11" disabled={pagina === 1 || !conectado}
