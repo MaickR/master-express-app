@@ -125,3 +125,18 @@ Estos contratos aplican [ME-REG-DESIGN-01](#me-reg-design-01) en la aceptación 
 - Para crear paquetes, mostrar «Usa una referencia única. Ejemplo: PREMIUM001.» y ofrecer una sugerencia editable. Laravel confirma la unicidad, incluida la de las referencias históricas. Papelera restaura el paquete como inactivo.
 - En Cuentas internas, conservar tarjetas y contadores. Administrar acceso agrupa rol y permisos, estado, sesiones iniciadas, contraseña temporal y recuperación por correo. La credencial emitida muestra titular, rol, correo, acción mostrar u ocultar, copiar y Finalizar. La sección Contraseña temporal informa si el cambio sigue pendiente y la fecha de la última actualización auditada cuando existe.
 - Usar Sonner para confirmar operaciones ordinarias durante aproximadamente cuatro segundos con cierre manual. Las confirmaciones sensibles se presentan antes de ejecutar. Mantener errores críticos visibles y ubicar la validación junto al campo cuando el error corresponde a un dato editable.
+
+## Composición inicial del Vendedor
+
+Esta composición queda definida para el acceso y la estructura. Las pantallas de ceremonias, catálogo, cartera e historial ampliado siguen como propuesta hasta su fase.
+
+El Vendedor usa `PanelOperativo`, con una sola cabecera, un selector de tema y un indicador de conexión. El rol visible es Vendedor. En escritorio se usa la navegación lateral. En teléfono y tableta se usa el menú adaptable existente.
+
+La navegación habilitada en esta fase es la que ya tiene función:
+
+- Inicio: Panel Principal, con bienvenida, estado de las inscripciones asignadas y estado de conexión.
+- Gestión comercial: Ventas y recibos, que reutiliza el registro, el listado y el abono dentro del detalle.
+- Operación: Operaciones pendientes, que reutiliza la cola local.
+- Cuenta: Mi perfil compartido y cierre de sesión.
+
+No se muestran módulos vacíos de ceremonias, graduandos o catálogo como si ya fueran pantallas propias. Esas consultas entran hoy por la venta. No se muestran indicadores financieros nuevos. Los identificadores internos no encabezan el detalle de una venta.

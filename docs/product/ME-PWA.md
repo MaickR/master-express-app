@@ -2,6 +2,10 @@
 
 La primera entrega cubre instalación y trabajo desconectado acotado del rol Vendedor. La matriz de permisos y el vínculo comercial en servidor siguen sujetos al [alcance V1](ME-SCOPE-V1.md). Este contrato define requisitos de aceptación. Su publicación no habilita roles, operaciones ni almacenamiento local.
 
+## Diferencia observada entre copia y cola
+
+La copia de consulta en IndexedDB está implementada para el Administrador: eventos, paquetes activos e indicadores, con vigencia de 24 horas. La cola del Vendedor guarda borradores de venta y abono, con identificadores y datos mínimos del recibo. No guarda una consulta autorizada de ceremonias, graduandos ni catálogo. Esa consulta offline sigue siendo requisito P1 y todavía no está implementada. El almacenamiento local no confirma un recaudo.
+
 ## Estado en ME-ADMIN-FINAL
 
 El manifest y el Service Worker instalan una interfaz pública de desconexión y conservan únicamente cuatro recursos públicos. Las respuestas API y las páginas autenticadas quedan fuera de Cache Storage.

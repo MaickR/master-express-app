@@ -3,7 +3,7 @@
 ## Inicio y fuentes de verdad
 
 - Lea este archivo al inicio de cada tarea. La instrucción vigente del responsable define el alcance y la autorización. Consulte solo las fuentes pertinentes: [alcance V1](docs/product/ME-SCOPE-V1.md), [línea base técnica](docs/engineering/BASELINE.md) y [estándares de ingeniería](docs/engineering/STANDARDS.md). Verifique las afirmaciones sobre la aplicación actual con el código correspondiente.
-- Si las fuentes difieren, documente la discrepancia y confirme la decisión con el responsable antes de implementar la parte afectada. Distinga el código actual en React/JSX y Base44 de los objetivos React/TypeScript y Laravel.
+- Si las fuentes difieren, documente la discrepancia y confirme la decisión con el responsable antes de implementar la parte afectada. Distinga capacidad implementada, habilitada, verificada y propuesta. Base44 sigue como legado donde el código todavía lo use. Laravel y React son la operación vigente de las capacidades ya migradas.
 
 ## Alcance, seguridad y Git
 
@@ -21,3 +21,16 @@
 - Registre puntos de control al cerrar el preflight, después de ejecutar las operaciones autorizadas y al verificar la entrega. Compare los cambios observados con el alcance permitido.
 - Registre comandos, resultados y limitaciones con PASS, FAIL, BLOCKED o NOT TESTED. Mantenga visibles los fallos y distinga funciones probadas de las pendientes.
 - Separe hechos, hallazgos heredados, supuestos, propuestas y decisiones pendientes. Informe cambios, pruebas, riesgos y estado Git. Cierre con GO, NO-GO o BLOCKED y deténgase en el punto de control solicitado.
+
+## Índice
+
+La instrucción vigente manda. Estas fuentes se consultan solo en la parte que aplica:
+
+- Planificación, reutilización, roles, contratos, entorno, finanzas, operación sin conexión, cierre, eficiencia y almacenamiento: [STANDARDS](docs/engineering/STANDARDS.md).
+- Composición visual: [DESIGN](docs/engineering/DESIGN.md).
+- Aprendizajes de acceso, correo, integridad y QA: [ME-LESSONS](docs/engineering/ME-LESSONS.md).
+- Cómo se acredita una prueba: [ME-QA-PROTOCOL](docs/engineering/ME-QA-PROTOCOL.md).
+- Reglas de negocio y permisos: [ME-BUSINESS-RULES](docs/product/ME-BUSINESS-RULES.md) y [ME-PERMISOS](docs/product/ME-PERMISOS.md).
+- Alcance del Vendedor: [ME-VENDEDOR](docs/product/ME-VENDEDOR.md).
+- PWA: [ME-PWA](docs/product/ME-PWA.md).
+- Decisiones abiertas: [ME-PREGUNTAS-ERNESTO](docs/product/ME-PREGUNTAS-ERNESTO.md).

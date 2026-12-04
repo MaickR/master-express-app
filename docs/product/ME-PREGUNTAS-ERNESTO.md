@@ -12,3 +12,15 @@ Estas decisiones siguen abiertas. El sistema mantiene las reglas vigentes mientr
 8. ¿Qué información necesita Ernesto en el registro de actividad?
 9. ¿La asignación masiva debe tomar una ceremonia, un programa o una selección de inscripciones? Confirme quién puede ejecutarla, cómo resolver asignaciones parciales y si puede retirar o añadir varios vendedores en la misma operación.
 10. ¿Qué tipo de baja se autoriza para graduandos que conservan inscripciones, cuentas vinculadas o movimientos? Confirme qué registros pueden volver a operación y cuál será el destino de los marcadores de Base44 que no tienen correspondencia demostrada en Laravel.
+11. ¿Cómo se organizan las taloneras y quién autoriza una serie y una referencia física?
+12. ¿Una inscripción puede tener una sola venta o varias, y cada venta uno o varios paquetes?
+13. ¿Se puede cambiar el paquete de una venta ya registrada y qué ocurre con los abonos ya hechos?
+14. ¿Quién corrige un recibo y cómo queda el recibo anterior?
+15. ¿Habrá descuentos, devoluciones o anulaciones en V1 y quién las autoriza?
+16. ¿Qué medios de pago se capturan y cuáles exigen referencia?
+17. ¿Cómo se entrega y concilia el efectivo con Finanzas?
+18. Si una inscripción con ventas cambia de vendedor, ¿quién conserva el historial y quién puede seguir abonando?
+19. ¿El vendedor puede dar de alta un graduando durante la ceremonia o solo atiende inscripciones ya asignadas?
+20. Sin conexión, ¿qué datos autorizados debe consultar y durante cuántas horas?
+21. ¿Qué aviso de pago recibe el graduando y en qué momento: al registrar, al sincronizar o al confirmar Finanzas?
+22. ¿Qué dato de la venta pueden consumir después fotografía, producción e inventario?

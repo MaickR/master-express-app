@@ -1,0 +1,17 @@
+# Aprendizajes permanentes
+
+Estos aprendizajes quedan como reglas. El identificador vive en [STANDARDS](STANDARDS.md). Aquí se conserva la causa, sin repetir la matriz de cada fase.
+
+| Aprendizaje | Regla |
+| --- | --- |
+| Una pantalla de acceso no acredita un ingreso. Hay que comprobar cookie, CSRF, sesión, rol, vigencia y flag del módulo. | ME-REG-ENV-01 y el contrato de autenticación |
+| No se atribuye un fallo al frontend sin la respuesta del servidor. | ME-REG-QA-01 |
+| Se reutiliza Fortify, Sanctum, hash, cambio inicial y revocación. V1 no agrega MFA. | ME-REG-REUSE-01 |
+| Solicitud, encolado, aceptación, entrega y consumación de un correo son estados distintos. No se reenvía un desafío vencido ni se exponen OTP, tokens o contraseñas. | ME-REG-QA-01 |
+| Ninguna pantalla se programa sin propósito y composición. Mobile first, tres temas, contraste de controles reales, 44 px, Radix, shadcn, Sonner y Lucide. | ME-REG-DESIGN-01 y ME-REG-PLAN-01 |
+| Persona, cuenta, inscripción, ceremonia, institución, vendedor y venta no se mezclan. Los totales salen de la relación autoritativa. El precio histórico no se reescribe. | ME-REG-INTEGRIDAD-01 y ME-REG-FINANCE-01 |
+| Mocks, backend, integración real, proveedor externo y aceptación humana se dictaminan por separado. | ME-REG-QA-01 y ME-REG-CLOSE-01 |
+| Worktree, SHA, puertos, esquema y migraciones aplicadas se verifican juntos. Un HTTP 200 no acredita toda la operación. | ME-REG-ENV-01 |
+| No se borran datadirs MySQL, respaldos, EFS, DPAPI ni worktrees. La evidencia cabe en un presupuesto corto y prefiere `E:\Codex-QA` cuando la raíz de aceptación está protegida. | ME-REG-STORAGE-01 |
+
+La evidencia histórica de Login, Institución, Graduando y Administrador permanece en sus checkpoints. No se vuelve a ejecutar por este registro.

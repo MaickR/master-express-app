@@ -38,6 +38,15 @@ La base actual usa React/JSX, Vite y Base44. React con TypeScript estricto y Lar
 - **ME-REG-LENGUAJE-01.** Identifique personas, operaciones y estados con el vocabulario de trabajo. Por ejemplo, use «Responsable», «Cuenta afectada» y «Gasto». Muestre una referencia técnica solo cuando sirva para rastrear una operación y el usuario tenga permiso.
 - **ME-REG-NAVEGACION-01.** Desde un registro, abra los módulos relacionados en el ámbito exacto del registro mediante filtros visibles. Laravel vuelve a validar el ámbito y los permisos en el destino. Conserve una forma clara de limpiar los filtros.
 - **ME-REG-INTEGRIDAD-01.** Obtenga datos derivados de su relación autoritativa. El total de inscritos se calcula a partir de las inscripciones. Los agregados de un listado corresponden a toda la consulta autorizada. Los detalles, las fórmulas y el recorte de los archivos se mantienen coherentes con el contrato del servidor.
+- **ME-REG-PLAN-01.** Antes de construir una pantalla, fije propósito, usuario, permisos, datos, estados, acciones, excepciones, comportamiento sin conexión, contratos y criterios de aceptación. Una composición que el propietario todavía no revisó permanece como propuesta.
+- **ME-REG-REUSE-01.** Reutilice autenticación, `PanelOperativo`, perfil, `CampoImporte`, `CampoContrasena`, `ConfirmacionAccion`, `Paginador`, `fechaColombiana`, `IndicadorConexion`, `SelectorTema`, Sonner, Radix y el cliente de sesión. Un componente nuevo exige que el existente no cubra el caso.
+- **ME-REG-CROSSROLE-01.** Cada rol entra por el destino de su código vigente. El cliente no concede alcance. Laravel vuelve a autorizar acción, recurso y ámbito en cada lectura, mutación y reintento.
+- **ME-REG-CONTRACT-01.** Conserve los contratos publicados. `operation_id` es un UUID estable por actor y contenido, sujeto a la sesión y a la autorización vigentes. Un reintento idéntico devuelve el resultado original solo si el ámbito sigue autorizado. Otro contenido con el mismo identificador devuelve conflicto. El cliente no envía actor, rol ni precio. Antes de cerrar ME-VEN-03, una misma intención de venta o abono debe conservar un único identificador al pasar a borrador o al perder la respuesta. Esa protección todavía no está implementada.
+- **ME-REG-ENV-01.** El preflight registra worktree, SHA, origen servido, puertos, esquema, migraciones aplicadas y flags efectivos. Un HTTP 200 de salud no acredita el resto de las operaciones. Una migración escrita no equivale a una migración aplicada.
+- **ME-REG-FINANCE-01.** Los importes son enteros en pesos colombianos, con la misma regla en interfaz, API, SQL y exportaciones. El precio y los componentes quedan congelados en la venta. Un abono confirmado no se edita en el flujo ordinario. El almacenamiento local no confirma dinero. El saldo financiero y el máximo para registrar un abono nuevo se nombran por separado.
+- **ME-REG-OFFLINE-01.** La cola conserva su UUID y espera una sesión autorizada. No guarda credenciales, tokens, OTP ni datos personales de más. La copia local declara fecha y vigencia, y no se presenta como cifrada. Precio, ámbito, referencia e identidad se revalidan en Laravel. El detalle está en [ME-PWA](../product/ME-PWA.md).
+- **ME-REG-CLOSE-01.** Cada cierre separa GO técnico, aceptación humana, fidelidad visual y preparación para PR. Un resultado de un nivel no arrastra los demás.
+- **ME-REG-EFFICIENCY-01.** Reutilice la evidencia del código que no cambió. No repita matrices masivas ni suites completas para un cambio que no las afecta. La evidencia nueva se limita al comportamiento tocado.
 
 ## React, TypeScript y formularios
 
@@ -90,7 +99,7 @@ Registre cada requisito por separado y conserve el comando, entorno, evidencia, 
 | QA externo | Estado registrado por el servicio externo, correlacionado con la operación y su momento. |
 | Aceptación humana | Resultado confirmado por el propietario o titular, en la versión, sesión y entorno indicados. |
 
-Una ruta interceptada acredita la conducta con datos simulados y el HTML de Vite acredita la disponibilidad de interfaz. Las mutaciones se acreditan con su resultado y persistencia en Laravel. HTTP 202 acredita la recepción de una solicitud para procesamiento. La aceptación SMTP y la entrega reportada por el proveedor se registran por separado. La recepción del titular exige su confirmación. La ausencia de desbordamientos acredita el control geométrico. La aprobación estética corresponde al propietario. Use PASS solo para el nivel efectivamente comprobado y marque los demás estados por separado.
+Una ruta interceptada acredita la conducta con datos simulados y el HTML de Vite acredita la disponibilidad de interfaz. Las mutaciones se acreditan con su resultado y persistencia en Laravel. HTTP 202 acredita la recepción de una solicitud para procesamiento. La aceptación SMTP y la entrega reportada por el proveedor se registran por separado. La recepción del titular exige su confirmación. La ausencia de desbordamientos acredita el control geométrico. La aprobación estética corresponde al propietario. Use PASS solo para el nivel efectivamente comprobado y marque los demás estados por separado. Aplique [ME-REG-CLOSE-01](#lenguaje-operativo-navegación-e-integridad) al dictamen final.
 
 
 - Contraste cada vista afectada con la referencia de [ME-REG-DESIGN-01](DESIGN.md#me-reg-design-01) en teléfono, tableta y escritorio y en los temas aplicables. La ausencia de desbordamiento es una comprobación técnica. Registre por separado la fidelidad visual y la aprobación del propietario.
@@ -102,7 +111,7 @@ Una ruta interceptada acredita la conducta con datos simulados y el HTML de Vite
 
 Las entregas deben diferenciar QA aislado de aceptación persistente. Mantenga compatibilidad obligatoria entre frontend, contratos API, esquema de base de datos, configuración efectiva y entorno persistente de aceptación hasta autorizar las migraciones necesarias. Verifique la disponibilidad de aceptación al cerrar la entrega y preserve operativos los módulos previamente disponibles durante la transición.
 
-### Almacenamiento y limpieza de QA local
+### ME-REG-STORAGE-01
 
 - Registre el espacio libre en C y E antes y después. Use un presupuesto ordinario de 150 MB de evidencia por fase. Conserve JSON, un resumen y capturas representativas o de errores. Evite video y capturas de cada combinación responsive.
 - Prefiera E para evidencia, temporales y perfiles desechables. Use una carpeta física fuera de las raíces protegidas de aceptación. Cuando `E:\CodexQA` figure como protegida, use una ruta hermana como `E:\Codex-QA`. Verifique el mapa de rutas vigente antes de usar el ejecutor aislado.
