@@ -144,7 +144,7 @@ export function Ventas({ actorId, rol, periodo = {}, atencion = '', alFiltrarAte
     retry: false, gcTime: 0, refetchInterval: 20000 });
   const ficha = detalle.isSuccess && detalle.data;
   return <section className="space-y-3">
-    <h2 ref={tituloRef} tabIndex={-1} className="font-heading text-xl font-semibold">Ventas y recibos</h2>
+    <h2 ref={tituloRef} tabIndex={-1} data-titulo-operativo className="font-heading text-xl font-semibold">Ventas y recibos</h2>
     {rol === 'vendedor' && <NuevaVenta actorId={actorId} />}
     {alFiltrarAtencion && <label className="grid max-w-sm gap-1 text-sm">Filtrar ventas
       <select className="min-h-11 rounded-md border border-input bg-background px-2" value={atencion} onChange={evento => {
@@ -167,7 +167,7 @@ export function Ventas({ actorId, rol, periodo = {}, atencion = '', alFiltrarAte
       {detalle.isPending && <p>Consultando recibos…</p>}
       {detalle.isError && <Button onClick={() => detalle.refetch()}>Reintentar detalle</Button>}
       {ficha && <><h3>{ficha.nombre_paquete} · {formatoCOP(ficha.precio_cop)}</h3>
-        <p className="break-all">Venta {ficha.id} · Inscripción {ficha.registro_id}</p>
+        <p>{fechaColombiana(ficha.created_at)}</p>
         {ficha.componentes.map((c,i) => <p key={i}>{c.nombre} × {c.cantidad}</p>)}
         {!ficha.recibos.total && <p>{atencion === 'abonos-por-confirmar' ? 'Sin abonos por confirmar.' : 'Sin abonos registrados.'}</p>}
         {rol === 'vendedor' && <Operacion key={venta} actorId={actorId} ruta={RUTA + '/' + venta + '/abonos'} campos={camposAbono} etiqueta="Registrar abono" borrador={{ tipo: 'abono', ventaId: venta }} />}

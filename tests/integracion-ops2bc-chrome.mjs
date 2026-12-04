@@ -440,6 +440,27 @@ try {
   if (fixture.comercial.inscripcion && !aceptacion) {
     if (!soloComercio) await salir();
     await ingresar(fixture.cuentas.vendedor.correo);
+    await hasta(() => texto('Panel del vendedor'), 'No abrió el panel del vendedor.');
+    assert.equal(await leer(() => document.querySelector('[data-rol="Vendedor"]') !== null), true, 'El panel no identifica al vendedor.');
+    assert.equal(await leer(() => Boolean(document.querySelector('button[aria-label^="Conectividad"]'))), true, 'Falta el indicador de conexión.');
+    for (const ancho of [390, 768, 1440]) {
+      await dimensiones(ancho);
+      assert.equal(await leer(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true, 'Desborde del panel en ' + ancho);
+    }
+    await dimensiones(1440);
+    await clicSelector('button[aria-label^="Tema visual"]');
+    await clic('Oscuro');
+    assert.equal(await leer(() => document.documentElement.classList.contains('dark')), true, 'El tema oscuro no se aplicó.');
+    await clicSelector('button[aria-label^="Tema visual"]');
+    await clic('Claro');
+    assert.equal(await leer(() => document.documentElement.classList.contains('dark')), false, 'El tema claro no se restauró.');
+    await clicSelector('button[aria-label^="Tema visual"]');
+    await clic('Sistema');
+    assert.equal(await leer(() => document.querySelector('button[aria-label="Tema visual: Sistema"]') !== null), true, 'El tema del sistema no quedó seleccionado.');
+    await clic('Mi perfil');
+    await hasta(() => texto('Volver al panel'), 'No abrió Mi perfil.');
+    await clic('Volver al panel');
+    await hasta(() => texto('Panel del vendedor'), 'Mi perfil no regresó al panel del vendedor.');
     await hasta(() => texto('Graduando comercial ficticio'), 'No aparecen inscripciones asignadas.');
     await campo('[name="registro_id"]', String(fixture.comercial.inscripcion));
     await campo('[name="paquete_id"]', String(fixture.comercial.paquete));
@@ -593,6 +614,13 @@ try {
     assert.deepEqual(ventaPrincipal.slice(3, 7), [150000, 50000, 50000, 100000]);
     assert.equal(ventasExcel.reduce((total, fila) => total + fila[5], 0), Number(recaudoEsperado));
     comercio = { venta: 'PASS', recibo: 'PASS', confirmacion: 'PASS', exportacion: 'PASS', archivo, recaudado_cop: recaudoEsperado, saldo_cop: '100000' };
+    if (!cierre) {
+      await salir();
+      await ingresar(fixture.cuentas.administrador.correo);
+      await hasta(() => texto('Panel de administración'), 'El administrador no conservó su panel.');
+      await hasta(() => texto('Asignaciones de vendedores'), 'Falta la navegación de asignaciones.');
+      await hasta(() => texto('Eventos'), 'Falta la navegación de eventos.');
+    }
     if (cierre) {
       const exportaciones = join(capturas, 'admin-xlsx');
       await mkdir(exportaciones);

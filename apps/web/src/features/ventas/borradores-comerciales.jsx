@@ -46,7 +46,7 @@ export default function BorradoresComerciales({ actorId }) {
     catch (error) { avisar(error.message); }
     finally { ocupar(false); }
   };
-  return <section className="space-y-3"><h2 className="font-heading text-xl font-semibold">Borradores comerciales en este dispositivo</h2>
+  return <section className="space-y-3"><h2 tabIndex={-1} data-titulo-operativo className="font-heading text-xl font-semibold">Borradores comerciales en este dispositivo</h2>
     <p>Las operaciones locales requieren verificación del servidor.</p>
     <Button variant="outline" disabled={ocupado || !filas.some(fila => ['pendiente', 'error', 'sincronizando'].includes(fila.estado))}
       onClick={() => actualizar(true)}>Sincronizar ahora</Button>
@@ -54,7 +54,7 @@ export default function BorradoresComerciales({ actorId }) {
     {!filas.length && <p>Sin borradores.</p>}
     {filas.map(fila => <article className="space-y-2 rounded-lg border p-3" key={fila.operationId}>
       <h3>{fila.tipo === 'venta' ? 'Venta provisional' : 'Abono provisional'} · {estados[fila.estado]}</h3>
-      <p className="break-words">{fila.tipo === 'venta' ? 'Inscripción ' + fila.contenido.registro_id : 'Recibo ' + fila.contenido.referencia_fisica}</p>
+      <p className="break-words">{fila.tipo === 'venta' ? 'Guardada en este dispositivo hasta sincronizar.' : 'Recibo ' + fila.contenido.referencia_fisica}</p>
       {fila.estado === 'conflicto' && <p>Revisa el precio, la referencia y la asignación antes de descartar o registrar una nueva operación.</p>}
       <div className="flex flex-wrap gap-2">
         {fila.estado === 'borrador' && <Button disabled={ocupado} onClick={() => ejecutar(() => guardarBorrador(actorId, { ...fila, estado: 'pendiente' }))}>Preparar envío</Button>}
