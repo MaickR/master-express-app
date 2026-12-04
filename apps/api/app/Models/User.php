@@ -48,6 +48,12 @@ class User extends Authenticatable
         return config('comercial.habilitado') ? [...self::ROLES_DE_ACCESO, 'vendedor', 'finanzas'] : self::ROLES_DE_ACCESO;
     }
 
+    /** @return HasMany<EventoDeCuenta, $this> */
+    public function eventosDeCuenta(): HasMany
+    {
+        return $this->hasMany(EventoDeCuenta::class, 'cuenta_id');
+    }
+
     public function codigosDeAcceso(): array
     {
         return $this->roles()->whereIn('codigo', self::rolesHabilitados())

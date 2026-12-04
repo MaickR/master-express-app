@@ -19,7 +19,7 @@ export type Credenciales = { email: string; password: string; remember?: boolean
 export type DatosRestablecimiento = { email: string; token: string; password: string; password_confirmation: string };
 
 const contratoCuentas = z.object({
-  data: z.array(z.object({ id: z.number().int(), nombre: z.string(), correo: z.string(), activa: z.boolean(), principal: z.boolean(), roles: z.array(z.string()), creada_en: z.string().nullable(), alta_en: z.string().nullable().optional(), acceso_disponible: z.boolean(), cambio_clave_pendiente: z.boolean() })),
+  data: z.array(z.object({ id: z.number().int(), nombre: z.string(), correo: z.string(), activa: z.boolean(), principal: z.boolean(), roles: z.array(z.string()), creada_en: z.string().nullable(), alta_en: z.string().nullable().optional(), acceso_disponible: z.boolean(), cambio_clave_pendiente: z.boolean(), ultima_credencial_en: z.string().nullish() })),
   hayMas: z.boolean(),
   total: z.number().int().nonnegative().optional(),
   desde: z.number().nullish(),

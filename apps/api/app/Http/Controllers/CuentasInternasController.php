@@ -27,6 +27,17 @@ use Illuminate\Validation\ValidationException;
 
 class CuentasInternasController extends Controller
 {
+    private const array PALABRAS_TEMPORALES = [
+        'Ala', 'Alba', 'Alce', 'Alerce', 'Ancla', 'Arco', 'Arena', 'Astro',
+        'Bahia', 'Balsa', 'Bambu', 'Barco', 'Bosque', 'Brisa', 'Bruma', 'Cacao',
+        'Cala', 'Campo', 'Cedro', 'Cielo', 'Ciruela', 'Cobre', 'Colina', 'Coral',
+        'Dalia', 'Delta', 'Duna', 'Faro', 'Fresa', 'Garza', 'Grano', 'Higo',
+        'Isla', 'Jade', 'Jazmin', 'Junco', 'Lago', 'Laurel', 'Lince', 'Loto',
+        'Luna', 'Mango', 'Marea', 'Menta', 'Monte', 'Nardo', 'Nube', 'Olivo',
+        'Onda', 'Palma', 'Panda', 'Perla', 'Pino', 'Pluma', 'Prado', 'Rama',
+        'Rio', 'Roble', 'Roca', 'Rosa', 'Senda', 'Sol', 'Vela', 'Zorro',
+    ];
+
     public function index(Request $request): JsonResponse
     {
         Gate::authorize('gestionarCuentas', User::class);
@@ -50,7 +61,12 @@ class CuentasInternasController extends Controller
             $columnas[] = 'cambio_clave_pendiente';
         }
 
-        $cuentas = User::query()
+        $accionesCredencial = ['restablecer-clave', 'cambiar-contrasena', 'restablecer-contrasena',
+            ...array_map(fn (string $rol) => 'crear-'.$rol, User::ROLES_INTERNOS),
+        ];
+        $cuentas = User::query()->select($columnas)
+            ->withMax(['eventosDeCuenta as ultima_credencial_en' => fn ($eventos) => $eventos->whereIn('accion', $accionesCredencial)], 'created_at')
+            ->withCasts(['ultima_credencial_en' => 'immutable_datetime'])
             ->when($busqueda !== '', fn ($consulta) => $consulta->where(
                 fn ($campos) => $campos->whereRaw("name LIKE ? ESCAPE '!'", [$patron])->orWhereRaw("email LIKE ? ESCAPE '!'", [$patron])
             ))
@@ -63,7 +79,7 @@ class CuentasInternasController extends Controller
             ->when($filtros['desde'] ?? null, fn ($consulta, $desde) => $consulta->where('created_at', '>=', Carbon::parse($desde, 'America/Bogota')->startOfDay()->utc()))
             ->when($filtros['hasta'] ?? null, fn ($consulta, $hasta) => $consulta->where('created_at', '<', Carbon::parse($hasta, 'America/Bogota')->startOfDay()->addDay()->utc()))
             ->whereHas('roles', fn ($roles) => $roles->whereIn('codigo', User::ROLES_INTERNOS))
-            ->with('roles:id,codigo')->orderBy('id')->paginate(25, $columnas);
+            ->with('roles:id,codigo')->orderBy('id')->paginate(25);
 
         return response()->json([
             'data' => $cuentas->getCollection()->map(fn (User $cuenta): array => [
@@ -75,6 +91,7 @@ class CuentasInternasController extends Controller
                 'creada_en' => $cuenta->created_at?->toDateString(),
                 'alta_en' => $cuenta->created_at?->toIso8601String(),
                 'cambio_clave_pendiente' => (bool) $cuenta->cambio_clave_pendiente,
+                'ultima_credencial_en' => $cuenta->ultima_credencial_en?->toIso8601String(),
                 'acceso_disponible' => $cuenta->activa && $cuenta->roles->whereIn('codigo', User::rolesHabilitados())->isNotEmpty(),
                 'roles' => $cuenta->roles->pluck('codigo'),
             ]),
@@ -93,7 +110,7 @@ class CuentasInternasController extends Controller
         $correo = $datos['correo'];
         $correos->validar($correo);
         $generada = ! isset($datos['password']);
-        $clave = $datos['password'] ?? $this->claveTemporal();
+        $clave = $datos['password'] ?? $this->claveTemporal($datos['rol']);
         try {
             $id = DB::transaction(function () use ($request, $datos, $correo, $clave): int {
                 Rol::query()->where('codigo', 'administrador')->lockForUpdate()->firstOrFail();
@@ -141,8 +158,7 @@ class CuentasInternasController extends Controller
         $actor = $request->user();
         $accion = $request->validated('operacion.accion');
 
-        $temporal = $accion === 'restablecer-clave' ? $this->claveTemporal() : null;
-        $resultado = DB::transaction(function () use ($actor, $cuentaId, $accion, $revocar, $request, $temporal, $vigente, $correos): array|bool {
+        $resultado = DB::transaction(function () use ($actor, $cuentaId, $accion, $revocar, $request, $vigente, $correos): array|bool {
             // Serializa el conteo y los cambios de estado entre administradores.
             $rol = Rol::query()->where('codigo', 'administrador')->lockForUpdate()->first();
             abort_unless($rol, 403, 'Tu cuenta no puede gestionar cuentas internas.');
@@ -181,16 +197,19 @@ class CuentasInternasController extends Controller
                 return false;
             }
 
-            if ($temporal !== null) {
+            if ($accion === 'restablecer-clave') {
                 abort_if($objetivo->principal || $actor->is($objetivo), 409, 'Cambia tu contraseña desde Mi perfil.');
                 $this->exigirSoporteTemporal();
+                $roles = $objetivo->roles()->orderBy('codigo')->pluck('codigo');
+                $rolTemporal = $roles->first(fn (string $codigo) => in_array($codigo, User::ROLES_INTERNOS, true));
+                $temporal = $this->claveTemporal($rolTemporal);
                 $objetivo->forceFill(['password' => $temporal, 'cambio_clave_pendiente' => true]);
                 Password::broker()->deleteToken($objetivo);
                 $revocar->ejecutar($objetivo);
                 EventoDeCuenta::create(['actor_id' => $actor->id, 'cuenta_id' => $objetivo->id, 'accion' => 'restablecer-clave']);
 
                 return ['password_temporal' => $temporal, 'nombre' => $objetivo->name, 'correo' => $objetivo->email,
-                    'roles' => $objetivo->roles()->orderBy('codigo')->pluck('codigo'),
+                    'roles' => $roles,
                 ];
             }
 
@@ -256,15 +275,24 @@ class CuentasInternasController extends Controller
         return response()->noContent(headers: ['Cache-Control' => 'no-store']);
     }
 
-    private function claveTemporal(): string
+    private function claveTemporal(string $rol): string
     {
+        $palabras = self::PALABRAS_TEMPORALES;
         $alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
         $clave = '';
         for ($posicion = 0; $posicion < 20; $posicion++) {
             $clave .= $alfabeto[random_int(0, strlen($alfabeto) - 1)];
         }
 
-        return implode('-', str_split($clave, 5));
+        $signos = '!#$%';
+        $ultimoIndice = count($palabras) - 1;
+
+        return implode('-', [
+            ucfirst($rol),
+            $palabras[random_int(0, $ultimoIndice)],
+            $palabras[random_int(0, $ultimoIndice)],
+            ...str_split($clave, 5),
+        ]).$signos[random_int(0, strlen($signos) - 1)];
     }
 
     private function exigirSoporteTemporal(): void

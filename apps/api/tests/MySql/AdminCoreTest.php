@@ -18,6 +18,8 @@ use Symfony\Component\Console\Tester\CommandTester;
 
 class AdminCoreTest extends CasoMySql
 {
+    private const string TEMPORAL_COLABORADOR = '/^Colaborador(?:-[A-Z][a-z]+){2}(?:-[A-HJ-NP-Za-km-z2-9]{5}){4}[!#$%]$/';
+
     protected array $tablas = ['users', 'roles', 'rol_user', 'sessions', 'password_reset_tokens', 'eventos_de_cuenta'];
 
     private User $principal;
@@ -81,7 +83,7 @@ class AdminCoreTest extends CasoMySql
             ->assertJsonPath('data.roles', ['colaborador'])
             ->assertJsonPath('data.nombre', 'María José EnsayoPhp Pérez Gómez')
             ->assertHeader('Cache-Control', 'no-store, private');
-        $this->assertMatchesRegularExpression('/^[A-HJ-NP-Za-km-z2-9]{5}(?:-[A-HJ-NP-Za-km-z2-9]{5}){3}$/', $alta->json('data.password_temporal'));
+        $this->assertSame(1, preg_match(self::TEMPORAL_COLABORADOR, $alta->json('data.password_temporal')));
         $cuenta = User::findOrFail($alta->json('data.id'));
         $this->assertSame(['colaborador'], $cuenta->codigosDeAcceso());
         $this->assertNull($cuenta->email_verified_at);
@@ -89,7 +91,10 @@ class AdminCoreTest extends CasoMySql
         $this->assertSame('bcrypt', Hash::info($cuenta->password)['algoName']);
         $this->postJson('/api/administracion/cuentas', $entrada)->assertUnprocessable();
         $this->assertSame(1, User::where('email', $cuenta->email)->count());
-        $this->getJson('/api/administracion/cuentas')->assertOk()->assertJsonMissingPath('data.0.password');
+        $this->getJson('/api/administracion/cuentas?q='.urlencode($cuenta->email))->assertOk()
+            ->assertJsonPath('data.0.cambio_clave_pendiente', true)
+            ->assertJsonPath('data.0.ultima_credencial_en', $cuenta->created_at->toIso8601String())
+            ->assertJsonMissingPath('data.0.password')->assertJsonMissingPath('data.0.password_temporal');
         $this->assertDatabaseHas('eventos_de_cuenta', ['cuenta_id' => $cuenta->id, 'accion' => 'crear-colaborador']);
     }
 
@@ -131,11 +136,17 @@ class AdminCoreTest extends CasoMySql
         $this->getJson($ruta.'&page=2')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('hayMas', false);
         $this->getJson('/api/administracion/cuentas?desde=2026-10-12&hasta=2026-10-11')->assertUnprocessable();
         $this->postJson($this->ruta($cuenta), ['accion' => 'editar', 'nombre' => 'Nombre revisado'])->assertNoContent();
-        $this->getJson('/api/administracion/cuentas?q='.urlencode($cuenta->email))->assertOk()->assertJsonPath('data.0.nombre', 'Nombre revisado');
-        $this->postJson($this->ruta($cuenta), ['accion' => 'restablecer-clave'])->assertOk()->assertJsonStructure(['data' => ['password_temporal']]);
+        $this->getJson('/api/administracion/cuentas?q='.urlencode($cuenta->email))->assertOk()
+            ->assertJsonPath('data.0.nombre', 'Nombre revisado')->assertJsonPath('data.0.ultima_credencial_en', null);
+        $this->freezeSecond();
+        $emision = $this->postJson($this->ruta($cuenta), ['accion' => 'restablecer-clave'])->assertOk();
+        $this->assertSame(1, preg_match(self::TEMPORAL_COLABORADOR, $emision->json('data.password_temporal')));
+        $this->assertTrue(Hash::check($emision->json('data.password_temporal'), $cuenta->fresh()->password));
         $this->assertTrue($cuenta->fresh()->cambio_clave_pendiente);
         $this->postJson($this->ruta($this->principal), ['accion' => 'restablecer-clave'])->assertConflict();
-        $this->getJson('/api/administracion/cuentas?q=Nombre+revisado')->assertOk()->assertJsonMissingPath('data.0.password_temporal');
+        $this->getJson('/api/administracion/cuentas?q=Nombre+revisado')->assertOk()
+            ->assertJsonPath('data.0.ultima_credencial_en', now()->toIso8601String())
+            ->assertJsonMissingPath('data.0.password_temporal');
     }
 
     public static function roles(): array

@@ -381,9 +381,15 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           </section>
           <section className="space-y-2 rounded-lg border p-3">
             <h3 className="font-semibold">Contraseña temporal</h3>
-            <p className="text-sm text-muted-foreground">{gestion.cuenta.cambio_clave_pendiente
-              ? 'El titular aún debe cambiar su contraseña temporal.'
-              : 'Generar una nueva cierra las sesiones y exige cambiarla al ingresar.'}</p>
+            <p><EstadoOperativo tono={gestion.cuenta.cambio_clave_pendiente ? 'aviso' : 'neutro'}>
+              {gestion.cuenta.cambio_clave_pendiente ? 'Cambio obligatorio pendiente' : 'Sin cambio pendiente'}
+            </EstadoOperativo></p>
+            <dl className="text-sm">
+              <dt className="text-muted-foreground">Última actualización registrada</dt>
+              <dd className="font-medium">{fechaColombiana(gestion.cuenta.ultima_credencial_en) || 'Sin fecha registrada'}</dd>
+            </dl>
+            {altaDisponible && !gestion.cuenta.principal && gestion.cuenta.id !== actorId &&
+              <p className="text-sm text-muted-foreground">Generar una nueva cierra las sesiones y exige cambiarla al ingresar.</p>}
             {altaDisponible && !gestion.cuenta.principal && gestion.cuenta.id !== actorId &&
               <button type="button" className={buttonVariants({ variant: 'outline' })}
                 onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'restablecer-clave')}>Generar nueva temporal</button>}
