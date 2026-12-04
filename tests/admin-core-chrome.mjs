@@ -82,7 +82,7 @@ try {
   async function clicSelector(selector) {
     const punto = await leer(valor => {
       const elemento = document.querySelector(valor);
-      elemento.scrollIntoView({ block: 'center' });
+      elemento.scrollIntoView({ block: 'center', behavior: 'instant' });
       const rect = elemento.getBoundingClientRect(); return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
     }, selector);
     await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, ...punto });
@@ -287,10 +287,13 @@ try {
       await dimensiones(ancho);
       assert.ok(await leer(() => document.documentElement.scrollWidth <= innerWidth));
       await clicSelector('button[role="tab"][id$="-trigger-personal"]');
+      await hasta(() => leer(() => [...document.querySelectorAll('[role="tabpanel"] button')]
+        .some(boton => boton.getClientRects().length && boton.textContent.trim() === 'Cambiar correo')), 'La pestaña personal no quedó visible.');
       const personal = await medirControles(['Cambiar correo', 'Información personal']);
       if (ancho < 1024) {
         await clicSelector('[aria-label="Abrir menú del panel"]');
-        await hasta(() => texto('Volver al panel'), 'El menú móvil no mostró el retorno al panel.');
+        await hasta(() => leer(() => Boolean(document.querySelector('[role="dialog"][data-state="open"] .panel-navegacion__destino'))),
+          'El menú móvil no mostró el retorno al panel.');
         await esperar(320);
       }
       const navegacion = await medirControles(['Volver al panel']);
@@ -300,6 +303,8 @@ try {
         await hasta(() => leer(() => !document.querySelector('[role="dialog"]')), 'El menú móvil no se cerró.');
       }
       await clicSelector('button[role="tab"][id$="-trigger-seguridad"]');
+      await hasta(() => leer(() => Boolean(document.querySelector('#perfil-password')?.getClientRects().length)),
+        'La pestaña de seguridad no quedó visible.');
       const seguridad = await medirControles(['Recuperar mi contraseña', 'Seguridad de acceso']);
       await campo('#perfil-password', 'clave sintética exclusiva de contraste');
       await campo('#perfil-password_confirmation', 'clave sintética exclusiva de contraste');
@@ -312,11 +317,13 @@ try {
         assert.ok(medida?.contraste >= 4.5, etiqueta + ' en ' + tema + ' a ' + ancho + ': ' + medida?.contraste);
       }
       await clic('Cancelar');
+      await hasta(() => leer(() => !document.querySelector('[role="dialog"]')), 'El diálogo de reautenticación no se cerró.');
       await campo('#perfil-password', '');
       await campo('#perfil-password_confirmation', '');
       vistasPerfil.push({ tema, ancho, resuelto, controles });
     }
   }
+  await writeFile(join(capturas, 'contraste-perfil.json'), JSON.stringify(vistasPerfil, null, 2));
   await dimensiones(390);
   await campo('#perfil-password', 'corta');
   await hasta(() => texto('Usa al menos 12 caracteres.'), 'Falta el mínimo de contraseña.');
