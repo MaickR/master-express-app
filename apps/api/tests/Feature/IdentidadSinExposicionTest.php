@@ -21,13 +21,18 @@ class IdentidadSinExposicionTest extends TestCase
         $this->assertArrayNotHasKey('password', $usuario->toArray());
     }
 
-    public function test_cors_de_programacion_institucional_respeta_el_origen_y_exige_sesion(): void
+    public function test_cors_institucional_respeta_el_origen_y_exige_sesion(): void
     {
         $origen = 'http://127.0.0.1:5173';
         $origenAjeno = 'https://otro.example.invalid';
         config(['cors.allowed_origins' => [$origen]]);
 
-        foreach (['/api/mi-institucion/vinculos/1/eventos', '/api/mi-institucion/vinculos/1/eventos/2'] as $ruta) {
+        foreach ([
+            '/api/mi-institucion/vinculos/1/eventos',
+            '/api/mi-institucion/vinculos/1/eventos/2',
+            '/api/administracion/instituciones',
+            '/api/administracion/instituciones/1',
+        ] as $ruta) {
             $this->getJson($ruta, ['Origin' => $origen])
                 ->assertUnauthorized()
                 ->assertHeader('Access-Control-Allow-Origin', $origen);
@@ -103,6 +108,8 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/administracion/vinculos-graduandos/{vinculo}/anulacion', ['POST']],
             ['api/administracion/vinculos-graduandos/{vinculo}/correccion', ['POST']],
             ['api/instituciones', ['GET', 'HEAD']],
+            ['api/administracion/instituciones', ['GET', 'HEAD']],
+            ['api/administracion/instituciones/{institucion}', ['GET', 'HEAD']],
             ['api/eventos', ['GET', 'HEAD']],
             ['api/eventos', ['POST']],
             ['api/eventos/{evento}', ['GET', 'HEAD']],
