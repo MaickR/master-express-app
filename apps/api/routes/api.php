@@ -29,7 +29,10 @@ Route::middleware(['auth:web', 'throttle:100,1'])->prefix('comercial')->controll
     Route::get('/gastos/pendientes', [PagosGastosController::class, 'index']);
     Route::post('/gastos/{gasto}/pago', [PagosGastosController::class, 'confirmar'])->whereUuid('gasto');
     Route::get('/resumen', 'resumen');
+    Route::get('/ceremonias', 'ceremonias');
+    Route::get('/ceremonias/{ceremonia}', 'ceremonia')->whereNumber('ceremonia');
     Route::get('/inscripciones', 'inscripciones');
+    Route::get('/inscripciones/{registro}', 'inscripcion')->whereNumber('registro');
     Route::get('/ventas', 'index');
     Route::get('/ventas/informe', 'informe');
     Route::post('/ventas', 'operar');

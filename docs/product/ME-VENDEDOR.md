@@ -1,6 +1,6 @@
 # Vendedor
 
-Especificación operativa. Las prioridades no obligan a construir el módulo completo en la primera fase. Lo marcado como habilitado en ME-VEN-01 es lo que el panel muestra porque ya tiene función. El resto permanece propuesto.
+Especificación operativa. La base del panel se entregó en ME-VEN-01. ME-VEN-02 incorpora las consultas comerciales descritas aquí.
 
 ## Prioridad
 
@@ -10,24 +10,46 @@ P2. Indicadores avanzados, reportes comerciales avanzados e historial ampliado c
 
 P3. Centro de notificaciones.
 
-## Habilitado en ME-VEN-01
+## Panel y consultas de ME-VEN-02
 
 El destino sigue siendo `/comercial/ventas`. El panel reutiliza `PanelOperativo`, el menú de cuenta, el tema, la conexión y Mi perfil. No hay un segundo login ni otro formulario de perfil.
 
 | Destino | Función real |
 | --- | --- |
-| Panel Principal | Bienvenida, rol Vendedor, estado de inscripciones asignadas y estado de conexión. Sin cifras financieras nuevas. |
-| Ventas y recibos | La consulta comercial existente: inscripción, paquete activo, registro, listado y abono dentro del detalle. |
+| Panel Principal | Bienvenida, estado de operación, accesos rápidos y próxima ceremonia asignada. Ofrece Registrar venta cuando hay una inscripción para atención y un paquete activo. |
+| Mis ceremonias | Tarjetas de programación activa e historial de asignaciones vigentes. Cada tarjeta muestra institución, sede o ámbito institucional, fecha, hora, lugar, estado y total de inscripciones asignadas al vendedor. Abre el detalle o el listado de sus graduandos. |
+| Mis graduandos | Tarjetas por inscripción con avatar de iniciales, nombre, programa, institución y ceremonia. Atender inscripción abre el formulario existente con la inscripción seleccionada. |
+| Catálogo de paquetes | Tarjetas de paquetes activos con referencia, descripción, precio COP, componentes y cantidades. El detalle consulta el paquete vigente. Seleccionar paquete abre Ventas y recibos y conserva la inscripción cuando viene seleccionada. |
+| Ventas y recibos | Alta existente con una inscripción asignada y un paquete activo. Listado de ventas propias del ámbito vigente. Abono y recibos en el detalle. |
 | Operaciones pendientes | Cola local existente. |
 | Mi perfil | Pantalla compartida. El regreso usa `/comercial/ventas`. |
 | Cerrar sesión | Acción del panel. |
 
-Mis ceremonias, Mis graduandos y Catálogo no tienen pantalla propia en esta fase. Se consultan al registrar la venta. Abonos y cartera no tienen tablero aparte: el abono se registra en el detalle y no se calculan indicadores nuevos. El historial básico es el listado de ventas del ámbito vigente. El historial después de retirar la asignación no se muestra al vendedor.
+En escritorio se presentan dos tarjetas por fila para las ceremonias cuando hay espacio. En teléfono hay una tarjeta por fila. Se reutilizan el panel y el encabezado operativos, el avatar de iniciales, los controles de acción, el paginador y los formatos colombianos. Los listados aplican los filtros y la paginación en Laravel. La búsqueda espera 300 ms y los filtros reinician la página. React Router conserva la vista, los filtros, la página y los identificadores seleccionados. El regreso contextual recupera el listado de origen. Las fichas muestran los nombres y las referencias comerciales.
+
+### Alcance y contratos de consulta
+
+El ámbito empieza en la asignación vigente del vendedor autenticado y sigue la relación con la inscripción, la ceremonia, el evento, la institución y la sede. El nombre viene de la identidad operativa del graduando y el programa de la inscripción. Los homónimos y las distintas inscripciones de una misma persona conservan sus registros separados. Las respuestas excluyen documento, teléfono y correo.
+
+| GET | Parámetros y respuesta |
+| --- | --- |
+| `/api/comercial/ceremonias` | `buscar` (hasta 150 caracteres), `institucion_id`, `programacion` (`activa` por defecto, `historica` o `proxima` para el inicio), `desde` y `hasta` inclusivos en `AAAA-MM-DD`, `page` y `opciones=1` para el selector de instituciones. Cada fila devuelve `id`, `nombre`, `institucion_id`, `institucion`, `sede`, `fecha`, `hora`, `lugar`, `lugar_particular`, `estado` e `inscripciones_asignadas`. |
+| `/api/comercial/ceremonias/{ceremonia}` | Devuelve la ficha con el mismo esquema de una fila. Devuelve 404 tras retirar la última asignación del vendedor a esa ceremonia. |
+| `/api/comercial/inscripciones` | Conserva `id`, `nombre` y `ceremonia`. Agrega `ceremonia_id`, `institucion_id`, `institucion`, `sede`, `fecha`, `hora` y `programa`. Acepta `buscar` por nombre (hasta 150 caracteres), `institucion_id`, `ceremonia_id`, `page` y `opciones=1` para los selectores autorizados. |
+| `/api/comercial/inscripciones/{registro}` | Devuelve la ficha con el mismo esquema de una fila. Devuelve 404 si corresponde a un evento cancelado, es ajena o se retiró la asignación. |
+| `/api/administracion/paquetes` y `/api/administracion/paquetes/{paquete}` | Contratos existentes de `PaquetePolicy`, `PaquetesController` y `PaqueteResource`. La vista solicita `estado=activo`, `buscar` por nombre o referencia y `page`. Conserva `id` y `revision` para el formulario existente. La cuenta ordinaria de Vendedor solo puede consultar paquetes activos y vigentes. |
+
+Los listados devuelven 25 registros por página. El total y el rango provienen de Laravel. En los contratos comerciales, `opciones` contiene instituciones con `id` y `nombre`. En inscripciones también devuelve las ceremonias autorizadas para la institución seleccionada con `id`, `nombre`, `fecha` e `institucion`. Las rutas comerciales de consulta requieren sesión de Vendedor, cuenta activa, cambio inicial de contraseña completado y `comercial.habilitado`. El catálogo conserva su flag y su Policy.
+
+Programación activa incluye eventos desde el día operativo de Bogotá y excluye cancelados. Historial incluye eventos anteriores o cancelados con asignaciones aún vigentes. La fecha no impide consultar inscripciones de eventos sin cancelación. La próxima ceremonia se ordena por fecha y hora. La consulta excluye las horas ya transcurridas del día operativo. Cuando hay un lugar particular se etiqueta como lugar de la ceremonia. En los demás casos se usa el lugar general del evento. Las fechas y horas son valores civiles. El esquema existente cubre estas consultas.
+
+### Conectividad
+
+Ceremonias, graduandos y catálogo requieren respuesta de Laravel. Sin conexión, las vistas informan la indisponibilidad y se puede abrir Operaciones pendientes. La cola existente mantiene sus borradores y su sincronización. La copia privada mínima autorizada sigue en ME-VEN-05.
 
 ## Fases siguientes
 
-- ME-VEN-02. Ceremonias, graduandos y catálogo como consultas propias, en línea y con el hueco offline explícito.
-- ME-VEN-03. Recorrido de venta en pasos y protección contra un segundo `operation_id` para la misma intención. Esta protección es obligatoria antes de cerrar esa fase. Hoy «Guardar borrador» puede crear un UUID distinto del envío en línea. Es un riesgo observado en el código, no un defecto reproducido en ME-VEN-01, y no se corrige aquí.
+- ME-VEN-03. Recorrido de venta en pasos y protección de un único `operation_id` por intención. Antes de habilitar el recorrido comercial en producción, se debe verificar la persistencia de ese identificador en recarga, respuesta ambigua, conversión a borrador y reintento, y resolver el conflicto de precio y la revocación de ámbito. Hoy «Guardar borrador» puede crear un UUID distinto del envío en línea.
 - ME-VEN-04. Abonos, saldo financiero y máximo para registrar, con nombres distintos.
 - ME-VEN-05. Cola, conflictos, reinicio y copia mínima autorizada.
 - ME-VEN-06. Indicadores y historial ampliado, solo con fórmulas y regla de reasignación confirmadas.
@@ -35,7 +57,7 @@ Mis ceremonias, Mis graduandos y Catálogo no tienen pantalla propia en esta fas
 
 ## Riesgos documentados
 
-No se declaran defectos reproducidos en ME-VEN-01. No se resuelven en esta fase.
+Los riesgos heredados de escritura continúan pendientes de ME-VEN-03.
 
 - El `operation_id` del formulario en línea vive en el estado de la pantalla y se pierde al recargar.
 - Un reintento con respuesta ambigua debe reutilizar ese identificador. En la cola local sí se conserva. En el formulario, guardar borrador genera otro.
@@ -49,7 +71,7 @@ No se declaran defectos reproducidos en ME-VEN-01. No se resuelven en esta fase.
 - El historial visible tras la reasignación espera la decisión de Ernesto.
 - El reintento idempotente queda sujeto a la sesión y al ámbito vigentes. No debe devolver datos de un ámbito revocado.
 
-## Contratos que no cambian en ME-VEN-01
+## Contratos vigentes de escritura
 
 Alta de venta: `operation_id`, `registro_id`, `paquete_id`, `revision_paquete`.
 

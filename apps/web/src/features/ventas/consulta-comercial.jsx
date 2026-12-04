@@ -16,15 +16,16 @@ import PagosGastos from '@/features/finanzas/pagos-gastos';
 import Conciliacion from '@/features/finanzas/conciliacion';
 import BorradoresComerciales from './borradores-comerciales';
 import { guardarBorrador } from '@/shared/pwa/deposito-indexeddb';
-import { listarPaquetes } from './cliente-paquetes';
-import { Link, useLocation } from 'react-router-dom';
+import { consultarPaqueteActivo, listarPaquetes } from './cliente-paquetes';
+import { leerComercial, rutaVendedor, useConsultaVendedor, useInscripcionAsignada } from './consultas-vendedor';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 const InformeVentas = lazy(() => import('@/features/reportes/Reportes').then(modulo => ({ default: modulo.InformeVentas })));
 
 const RUTA = '/api/comercial/ventas';
 const camposAbono = [['serie', 'Serie o talonera'], ['referencia_fisica', 'Número del recibo físico'], ['medio', 'Medio de pago'], ['importe_cop', 'Importe COP']];
 
-export function Operacion({ actorId, ruta, campos, etiqueta, confirmacion, children, alCompletar, borrador }) {
+export function Operacion({ actorId, ruta, campos, etiqueta, confirmacion, children, alCompletar, borrador, bloqueada = false }) {
   const [mensaje, informar] = useState('');
   const cache = useQueryClient();
   const [operacion, identificar] = useState(null);
@@ -52,7 +53,7 @@ export function Operacion({ actorId, ruta, campos, etiqueta, confirmacion, child
   });
   function enviar(evento) {
     evento.preventDefault();
-    if (envio.isPending) return;
+    if (envio.isPending || bloqueada) return;
     const contenido = Object.fromEntries(new FormData(evento.currentTarget));
     if (confirmacion) { revisar({ contenido, formulario: evento.currentTarget }); return; }
     registrar(contenido, evento.currentTarget);
@@ -71,7 +72,7 @@ export function Operacion({ actorId, ruta, campos, etiqueta, confirmacion, child
         ? <CampoImporte name={clave} required maxLength={18} pattern="[1-9][0-9]*" cambiar={(valor, campo) => { campo.value = valor; }} {...propiedades} />
         : <Input name={clave} required maxLength={{ serie: 40, referencia_fisica: 64, medio: 50 }[clave] ?? 18} {...propiedades} />}
     </label>)}
-    {borrador && <Button type="button" variant="outline" disabled={envio.isPending} onClick={async evento => {
+    {borrador && <Button type="button" variant="outline" disabled={envio.isPending || bloqueada} onClick={async evento => {
       const formulario = evento.currentTarget.form;
       if (!formulario.reportValidity()) return;
       try {
@@ -83,7 +84,7 @@ export function Operacion({ actorId, ruta, campos, etiqueta, confirmacion, child
         informar('Borrador guardado en este dispositivo.');
       } catch { informar('No se pudo guardar el borrador.'); }
     }}>Guardar borrador</Button>}
-    <Button type="submit" disabled={envio.isPending}>{envio.isPending ? 'Procesando…' : etiqueta}</Button>
+    <Button type="submit" disabled={envio.isPending || bloqueada}>{envio.isPending ? 'Procesando…' : etiqueta}</Button>
     {mensaje && <p role={envio.isError ? 'alert' : 'status'}>{mensaje}</p>}
     {solicitud && <ConfirmacionAccion abierta cambiar={abierta => { if (!abierta) revisar(null); }} titulo={etiqueta}
       descripcion={confirmacion} confirmar={() => registrar(solicitud.contenido, solicitud.formulario)} />}
@@ -93,42 +94,84 @@ export function Operacion({ actorId, ruta, campos, etiqueta, confirmacion, child
 function NuevaVenta({ actorId }) {
   const [paginaInscripciones, cambiarInscripciones] = useState(1);
   const [paginaPaquetes, cambiarPaquetes] = useState(1);
-  const [paquete, elegirPaquete] = useState('');
-  const inscripciones = useQuery({ queryKey: ['comercial', actorId, 'inscripciones', paginaInscripciones],
-    queryFn: async ({ signal }) => (await solicitar('/api/comercial/inscripciones?page=' + paginaInscripciones, signal)).json(),
-    retry: false, gcTime: 0 });
-  const paquetes = useQuery({ queryKey: ['comercial', actorId, 'catalogo', paginaPaquetes],
-    queryFn: ({ signal }) => listarPaquetes(paginaPaquetes, { estado: 'activo' }, signal),
-    retry: false, gcTime: 0 });
+  const ubicacion = useLocation();
+  const navegar = useNavigate();
+  const parametros = new URLSearchParams(ubicacion.search);
+  const registroId = parametros.get('registro_id') ?? '';
+  const paqueteId = parametros.get('paquete_id') ?? '';
+  const seleccion = { registro_id: registroId, paquete_id: paqueteId };
+  const inscripciones = useConsultaVendedor(actorId, ['inscripciones', paginaInscripciones],
+    signal => leerComercial('inscripciones', signal, { page: paginaInscripciones }));
+  const paquetes = useConsultaVendedor(actorId, ['catalogo', paginaPaquetes],
+    signal => listarPaquetes(paginaPaquetes, { estado: 'activo' }, signal));
+  const registro = useInscripcionAsignada(actorId, registroId);
+  const paqueteValido = /^[1-9]\d{0,19}$/.test(paqueteId);
+  const paquete = useConsultaVendedor(actorId, ['paquete-activo', paqueteId],
+    signal => consultarPaqueteActivo(paqueteId, signal), paqueteValido);
+  const cambiarSeleccion = cambios => navegar(rutaVendedor('ventas', { ...seleccion, ...cambios }),
+    { replace: true, state: ubicacion.state });
+
+  if (!inscripciones.disponible) return <p role="status">El formulario de venta requiere conexión con el servicio. Tus borradores están en Operaciones pendientes.</p>;
   if (inscripciones.isPending || paquetes.isPending) return <p>Consultando inscripciones y paquetes…</p>;
+  if (inscripciones.estado === 503 || paquetes.estado === 503) return <p role="status">El registro de ventas todavía no está habilitado.</p>;
   if (inscripciones.isError || paquetes.isError) return <Button variant="outline" onClick={() => {
-    if (inscripciones.isError) inscripciones.refetch();
-    if (paquetes.isError) paquetes.refetch();
+    if (inscripciones.isError) void inscripciones.refetch();
+    if (paquetes.isError) void paquetes.refetch();
   }}>Reintentar consulta de inscripciones y paquetes</Button>;
-  if (!inscripciones.data.total || !paquetes.data.meta.total) return <p>Para registrar una venta necesitas una inscripción asignada y un paquete activo.</p>;
-  const revision = paquetes.data.data.find(fila => fila.id === paquete)?.revision ?? '';
+  const consultandoSeleccion = (registroId && /^[1-9]\d{0,19}$/.test(registroId) && registro.isPending)
+    || (paqueteValido && paquete.isPending);
+  const seleccionNoDisponible = !consultandoSeleccion && ((registroId && !registro.datos) || (paqueteId && !paquete.datos));
+  if (!inscripciones.datos.total || !paquetes.datos.meta.total) return <p>Para registrar una venta necesitas una inscripción asignada y un paquete activo.</p>;
+  const filasInscripciones = inscripciones.datos.data;
+  const filasPaquetes = paquetes.datos.data;
   return <div className="space-y-2">
-    <Operacion key={paginaInscripciones + ':' + paginaPaquetes} actorId={actorId} ruta={RUTA} campos={[]} etiqueta="Registrar venta" borrador={{ tipo: 'venta' }} alCompletar={() => elegirPaquete('')}>
+    {consultandoSeleccion && <p role="status">Comprobando la inscripción y el paquete seleccionados…</p>}
+    {seleccionNoDisponible && <div className="space-y-2 rounded-xl border p-3">
+      <p role="status">La inscripción o el paquete seleccionado ya no está disponible para esta venta.</p>
+      <Button variant="outline" onClick={() => cambiarSeleccion({
+        registro_id: registro.datos?.id, paquete_id: paquete.datos?.id,
+      })}>Quitar selección no disponible</Button>
+    </div>}
+    {registro.datos && <p className="break-words rounded-xl border bg-card p-3 text-sm">
+      <strong>Inscripción seleccionada</strong> · {registro.datos.nombre} · {registro.datos.institucion} · {registro.datos.ceremonia} · {fechaColombiana(registro.datos.fecha)}
+    </p>}
+    <Button variant="outline" className="min-h-11" asChild>
+      <Link to={rutaVendedor('catalogo', seleccion)} state={{ origen: { seccion: 'ventas',
+        url: ubicacion.pathname + ubicacion.search, estado: ubicacion.state } }}>Consultar catálogo de paquetes</Link>
+    </Button>
+    <Operacion actorId={actorId} ruta={RUTA} campos={[]} etiqueta="Registrar venta" borrador={{ tipo: 'venta' }}
+      bloqueada={Boolean(consultandoSeleccion || seleccionNoDisponible)}
+      alCompletar={() => cambiarSeleccion({ registro_id: '', paquete_id: '' })}>
       <label className="min-w-0">Inscripción asignada
-        <select required name="registro_id" className="block min-h-11 w-full rounded border bg-background p-2">
+        <select required name="registro_id" value={registroId} onChange={evento => cambiarSeleccion({ registro_id: evento.target.value })}
+          className="block min-h-11 w-full rounded border border-input bg-background p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <option value="">Selecciona la inscripción</option>
-          {inscripciones.data.data.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre} · {fila.ceremonia}</option>)}
+          {registroId && !registro.datos && !filasInscripciones.some(fila => String(fila.id) === registroId) &&
+            <option value={registroId}>{consultandoSeleccion ? 'Comprobando inscripción…' : 'Inscripción no disponible'}</option>}
+          {registro.datos && !filasInscripciones.some(fila => fila.id === registro.datos.id) &&
+            <option value={registro.datos.id}>{registro.datos.nombre} · {registro.datos.ceremonia}</option>}
+          {filasInscripciones.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre} · {fila.ceremonia}</option>)}
         </select>
       </label>
       <label className="min-w-0">Paquete
-        <select required name="paquete_id" value={paquete} onChange={evento => elegirPaquete(evento.target.value)} className="block min-h-11 w-full rounded border bg-background p-2">
+        <select required name="paquete_id" value={paqueteId} onChange={evento => cambiarSeleccion({ paquete_id: evento.target.value })}
+          className="block min-h-11 w-full rounded border border-input bg-background p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <option value="">Selecciona el paquete</option>
-          {paquetes.data.data.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre} · {formatoCOP(String(fila.precio))}</option>)}
+          {paqueteId && !paquete.datos && !filasPaquetes.some(fila => fila.id === paqueteId) &&
+            <option value={paqueteId}>{consultandoSeleccion ? 'Comprobando paquete…' : 'Paquete no disponible'}</option>}
+          {paquete.datos && !filasPaquetes.some(fila => fila.id === paquete.datos.id) &&
+            <option value={paquete.datos.id}>{paquete.datos.nombre} · {formatoCOP(String(paquete.datos.precio))}</option>}
+          {filasPaquetes.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre} · {formatoCOP(String(fila.precio))}</option>)}
         </select>
       </label>
-      <input type="hidden" name="revision_paquete" value={revision} />
+      <input type="hidden" name="revision_paquete" value={paquete.datos?.revision ?? ''} />
     </Operacion>
-    <div aria-label="Páginas de inscripciones"><Paginador pagina={paginaInscripciones} ultima={inscripciones.data.last_page} cambiar={cambiarInscripciones} /></div>
-    <div aria-label="Páginas de paquetes"><Paginador pagina={paginaPaquetes} ultima={paquetes.data.meta.last_page} cambiar={n => { elegirPaquete(''); cambiarPaquetes(n); }} /></div>
+    <Paginador pagina={paginaInscripciones} ultima={inscripciones.datos.last_page} cambiar={cambiarInscripciones} etiqueta="Páginas de inscripciones" />
+    <Paginador pagina={paginaPaquetes} ultima={paquetes.datos.meta.last_page} cambiar={cambiarPaquetes} etiqueta="Páginas de paquetes" />
   </div>;
 }
 
-export function Ventas({ actorId, rol, periodo = {}, atencion = '', alFiltrarAtencion, tituloRef }) {
+export function Ventas({ actorId, rol, periodo = {}, atencion = '', alFiltrarAtencion, tituloRef, encabezadoExterno = false }) {
   const [pagina, cambiar] = useState(1);
   const [venta, seleccionar] = useState(null);
   const [paginaRecibos, cambiarRecibos] = useState(1);
@@ -144,7 +187,7 @@ export function Ventas({ actorId, rol, periodo = {}, atencion = '', alFiltrarAte
     retry: false, gcTime: 0, refetchInterval: 20000 });
   const ficha = detalle.isSuccess && detalle.data;
   return <section className="space-y-3">
-    <h2 ref={tituloRef} tabIndex={-1} data-titulo-operativo className="font-heading text-xl font-semibold">Ventas y recibos</h2>
+    {!encabezadoExterno && <h2 ref={tituloRef} tabIndex={-1} data-titulo-operativo className="font-heading text-xl font-semibold">Ventas y recibos</h2>}
     {rol === 'vendedor' && <NuevaVenta actorId={actorId} />}
     {alFiltrarAtencion && <label className="grid max-w-sm gap-1 text-sm">Filtrar ventas
       <select className="min-h-11 rounded-md border border-input bg-background px-2" value={atencion} onChange={evento => {

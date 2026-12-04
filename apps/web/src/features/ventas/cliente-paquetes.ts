@@ -42,6 +42,12 @@ export async function listarPaquetes(pagina: number, filtros: Record<string, str
   return leer(await solicitar(`${ruta}${papelera ? '/papelera' : ''}?${parametros}`, signal), contratoListado);
 }
 
+export async function consultarPaqueteActivo(id: string, signal: AbortSignal) {
+  const { data } = await leer(await solicitar(`${ruta}/${encodeURIComponent(id)}`, signal), z.object({ data: contratoPaquete }));
+  if (!data.activo || data.retirado_en) throw new ErrorSesion(404);
+  return data;
+}
+
 async function guardar(destino: string, datos: object) {
   if (!navigator.onLine) throw new ErrorSesion(0);
   const signal = AbortSignal.timeout(15000);

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Ceremonia;
+use App\Models\Evento;
 use App\Models\Paquete;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
@@ -9,6 +11,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -81,26 +84,161 @@ class ComercialController extends Controller
 
     public function inscripciones(Request $request): JsonResponse
     {
-        $actor = $request->user();
-        $this->autorizar($actor, ['vendedor']);
+        $ambito = $this->ambitoInscripciones($request->user());
         $datos = $request->validate([
             'buscar' => ['sometimes', 'string', 'max:150'],
+            'institucion_id' => ['sometimes', 'integer', 'min:1'],
+            'ceremonia_id' => ['sometimes', 'integer', 'min:1'],
             'page' => ['sometimes', 'integer', 'between:1,1000000'],
+            'opciones' => ['sometimes', 'boolean'],
         ]);
-        $consulta = DB::table('asignaciones_comerciales as asignacion')
-            ->join('registros as registro', 'asignacion.registro_id', '=', 'registro.id')
-            ->join('graduandos as graduando', 'registro.graduando_id', '=', 'graduando.id')
-            ->join('ceremonias as ceremonia', 'registro.ceremonia_id', '=', 'ceremonia.id')
-            ->join('eventos as evento', 'ceremonia.evento_id', '=', 'evento.id')
-            ->where('asignacion.vendedor_id', $actor->id)->whereNull('evento.cancelado_en');
-        if (isset($datos['buscar'])) {
-            $patron = '%'.strtr($datos['buscar'], ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
-            $consulta->whereRaw("graduando.nombre_completo LIKE ? ESCAPE '!'", [$patron]);
+        $consulta = $this->datosInscripcion(clone $ambito);
+        $this->filtrarInstitucion($consulta, $datos);
+        if (isset($datos['ceremonia_id'])) {
+            $consulta->where('ceremonia.id', $datos['ceremonia_id']);
+        }
+        $this->buscarEn($consulta, $datos, ['graduando.nombre_completo']);
+        $pagina = $consulta->orderByDesc('registro.id')->paginate(25)->toArray();
+        if ($request->boolean('opciones')) {
+            $pagina['opciones'] = [
+                'instituciones' => $this->opcionesInstitucion($ambito),
+                'ceremonias' => $this->filtrarInstitucion($ambito, $datos)
+                    ->distinct()->orderBy('evento.fecha')->orderBy('ceremonia.nombre')->orderBy('ceremonia.id')
+                    ->get(['ceremonia.id', 'ceremonia.nombre', 'evento.fecha', 'institucion.nombre as institucion']),
+            ];
         }
 
-        return $this->respuesta($consulta->orderByDesc('registro.id')->paginate(25, [
+        return $this->respuesta($pagina);
+    }
+
+    public function inscripcion(Request $request, string $registro): JsonResponse
+    {
+        $ambito = $this->ambitoInscripciones($request->user());
+
+        return $this->respuesta($this->datosInscripcion($ambito)->where('registro.id', $registro)->firstOrFail());
+    }
+
+    public function ceremonias(Request $request): JsonResponse
+    {
+        $consulta = $this->datosCeremonia($request->user());
+        $datos = $request->validate([
+            'buscar' => ['sometimes', 'string', 'max:150'],
+            'institucion_id' => ['sometimes', 'integer', 'min:1'],
+            'programacion' => ['sometimes', 'in:activa,historica,proxima'],
+            'page' => ['sometimes', 'integer', 'between:1,1000000'],
+            'opciones' => ['sometimes', 'boolean'],
+        ]) + $this->filtros($request);
+        $ahora = now('America/Bogota');
+        $hoy = $ahora->toDateString();
+        $programacion = $datos['programacion'] ?? 'activa';
+        if ($programacion === 'historica') {
+            $consulta->where(fn (Builder $eventos) => $eventos->whereNotNull('evento.cancelado_en')->orWhere('evento.fecha', '<', $hoy));
+        } else {
+            $consulta->whereNull('evento.cancelado_en')->where('evento.fecha', '>=', $hoy);
+            if ($programacion === 'proxima') {
+                $consulta->where(fn (Builder $eventos) => $eventos->where('evento.fecha', '>', $hoy)
+                    ->orWhere('ceremonia.hora', '>=', $ahora->toTimeString()));
+            }
+        }
+        $opciones = $request->boolean('opciones') ? $this->opcionesInstitucion($consulta) : null;
+        $this->filtrarInstitucion($consulta, $datos);
+        foreach (['desde' => '>=', 'hasta' => '<='] as $campo => $operador) {
+            if (isset($datos[$campo])) {
+                $consulta->where('evento.fecha', $operador, $datos[$campo]);
+            }
+        }
+        $this->buscarEn($consulta, $datos, ['ceremonia.nombre', 'institucion.nombre', 'sede.nombre']);
+        $pagina = $consulta->orderBy('evento.fecha', $programacion === 'historica' ? 'desc' : 'asc')
+            ->orderByRaw('ceremonia.hora IS NULL')->orderBy('ceremonia.hora')->orderBy('ceremonia.orden')->orderBy('ceremonia.id')
+            ->paginate(25)->through(fn (object $fila) => $this->estadoCeremonia($fila, $hoy))->toArray();
+        if ($opciones !== null) {
+            $pagina['opciones'] = ['instituciones' => $opciones];
+        }
+
+        return $this->respuesta($pagina);
+    }
+
+    public function ceremonia(Request $request, string $ceremonia): JsonResponse
+    {
+        $fila = $this->datosCeremonia($request->user())->where('ceremonia.id', $ceremonia)->firstOrFail();
+
+        return $this->respuesta($this->estadoCeremonia($fila, Evento::fechaOperativa()));
+    }
+
+    private function ambitoAsignado(User $actor): Builder
+    {
+        $this->autorizar($actor, ['vendedor']);
+
+        return DB::table('asignaciones_comerciales as asignacion')
+            ->join('registros as registro', 'asignacion.registro_id', '=', 'registro.id')
+            ->where('asignacion.vendedor_id', $actor->id);
+    }
+
+    private function ambitoInscripciones(User $actor): Builder
+    {
+        return $this->ambitoAsignado($actor)
+            ->join('ceremonias as ceremonia', 'registro.ceremonia_id', '=', 'ceremonia.id')
+            ->join('eventos as evento', 'ceremonia.evento_id', '=', 'evento.id')
+            ->join('instituciones as institucion', 'evento.institucion_id', '=', 'institucion.id')
+            ->leftJoin('sedes as sede', 'evento.sede_id', '=', 'sede.id')
+            ->whereNull('evento.cancelado_en');
+    }
+
+    private function datosInscripcion(Builder $consulta): Builder
+    {
+        return $consulta->join('graduandos as graduando', 'registro.graduando_id', '=', 'graduando.id')->select([
             'registro.id', 'graduando.nombre_completo as nombre', 'ceremonia.nombre as ceremonia',
-        ]));
+            'ceremonia.id as ceremonia_id', 'institucion.id as institucion_id', 'institucion.nombre as institucion',
+            'sede.nombre as sede', 'evento.fecha', 'ceremonia.hora', 'registro.programa_academico as programa',
+        ]);
+    }
+
+    private function datosCeremonia(User $actor): Builder
+    {
+        $asignadas = $this->ambitoAsignado($actor)->groupBy('registro.ceremonia_id')
+            ->selectRaw('registro.ceremonia_id, COUNT(*) as inscripciones_asignadas');
+        $lugarParticular = Ceremonia::disponeDeDatosParticulares() ? "NULLIF(ceremonia.lugar, '')" : 'NULL';
+
+        return DB::query()->fromSub($asignadas, 'asignadas')
+            ->join('ceremonias as ceremonia', 'asignadas.ceremonia_id', '=', 'ceremonia.id')
+            ->join('eventos as evento', 'ceremonia.evento_id', '=', 'evento.id')
+            ->join('instituciones as institucion', 'evento.institucion_id', '=', 'institucion.id')
+            ->leftJoin('sedes as sede', 'evento.sede_id', '=', 'sede.id')
+            ->select('ceremonia.id', 'ceremonia.nombre', 'institucion.id as institucion_id', 'institucion.nombre as institucion',
+                'sede.nombre as sede', 'evento.fecha', 'ceremonia.hora', 'evento.cancelado_en', 'asignadas.inscripciones_asignadas')
+            ->selectRaw("COALESCE($lugarParticular, evento.lugar) as lugar, ($lugarParticular IS NOT NULL) as lugar_particular");
+    }
+
+    private function estadoCeremonia(object $fila, string $hoy): object
+    {
+        $fila->estado = (new Evento)->forceFill(['fecha' => $fila->fecha, 'cancelado_en' => $fila->cancelado_en])->estado($hoy);
+        $fila->lugar_particular = (bool) $fila->lugar_particular;
+        unset($fila->cancelado_en);
+
+        return $fila;
+    }
+
+    private function filtrarInstitucion(Builder $consulta, array $datos): Builder
+    {
+        return $consulta->when(isset($datos['institucion_id']), fn (Builder $filas) => $filas->where('institucion.id', $datos['institucion_id']));
+    }
+
+    private function opcionesInstitucion(Builder $consulta): Collection
+    {
+        return (clone $consulta)->select('institucion.id', 'institucion.nombre')
+            ->distinct()->orderBy('institucion.nombre')->orderBy('institucion.id')->get();
+    }
+
+    private function buscarEn(Builder $consulta, array $datos, array $columnas): void
+    {
+        if (isset($datos['buscar'])) {
+            $patron = '%'.strtr($datos['buscar'], ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $consulta->where(function (Builder $filas) use ($columnas, $patron): void {
+                foreach ($columnas as $columna) {
+                    $filas->orWhereRaw("$columna LIKE ? ESCAPE '!'", [$patron]);
+                }
+            });
+        }
     }
 
     public function index(Request $request): JsonResponse

@@ -10,12 +10,10 @@ const estados = { borrador: 'Borrador', pendiente: 'Pendiente', sincronizando: '
   error: 'Error recuperable', conflicto: 'Conflicto' };
 const campos = [['serie', 'Serie', 40], ['referencia_fisica', 'Referencia física', 64], ['medio', 'Medio de pago', 50], ['importe_cop', 'Importe COP', 10]];
 
-export default function BorradoresComerciales({ actorId }) {
+export function useBorradoresComerciales(actorId) {
   const [filas, mostrar] = useState([]);
   const [mensaje, avisar] = useState('');
   const [ocupado, ocupar] = useState(false);
-  const [abono, seleccionarAbono] = useState(null);
-  const [retiro, seleccionarRetiro] = useState(null);
   const cache = useQueryClient();
   const actualizar = useCallback(async (sincronizar = false, automatico = false) => {
     ocupar(true);
@@ -46,7 +44,14 @@ export default function BorradoresComerciales({ actorId }) {
     catch (error) { avisar(error.message); }
     finally { ocupar(false); }
   };
-  return <section className="space-y-3"><h2 tabIndex={-1} data-titulo-operativo className="font-heading text-xl font-semibold">Borradores comerciales en este dispositivo</h2>
+  return { filas, mensaje, ocupado, actualizar, ejecutar };
+}
+
+export function VistaBorradoresComerciales({ actorId, borradores }) {
+  const { filas, mensaje, ocupado, actualizar, ejecutar } = borradores;
+  const [abono, seleccionarAbono] = useState(null);
+  const [retiro, seleccionarRetiro] = useState(null);
+  return <section className="space-y-3"><h2 className="font-heading text-xl font-semibold">Borradores comerciales en este dispositivo</h2>
     <p>Las operaciones locales requieren verificación del servidor.</p>
     <Button variant="outline" disabled={ocupado || !filas.some(fila => ['pendiente', 'error', 'sincronizando'].includes(fila.estado))}
       onClick={() => actualizar(true)}>Sincronizar ahora</Button>
@@ -80,4 +85,9 @@ export default function BorradoresComerciales({ actorId }) {
       descripcion="Se eliminará la copia local del borrador. Las operaciones registradas en el servidor se conservan."
       accion="Eliminar borrador" confirmar={() => void ejecutar(() => eliminarBorrador(actorId, retiro))} />}
   </section>;
+}
+
+export default function BorradoresComerciales({ actorId }) {
+  const borradores = useBorradoresComerciales(actorId);
+  return <VistaBorradoresComerciales actorId={actorId} borradores={borradores} />;
 }
