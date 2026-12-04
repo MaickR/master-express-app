@@ -78,7 +78,7 @@ class RegistrarSolicitudInstitucional
             'tipo' => $datos['tipo'],
             'razon_social' => $datos['razon_social'],
             'nit' => $datos['nit'],
-            'sede_nombre' => $datos['sede'],
+            'sede_nombre' => $datos['sede'] ?? '',
             'representante_nombre' => $datos['representante'],
             'email' => $datos['email'],
             'telefono' => $datos['telefono'],
@@ -125,7 +125,7 @@ class RegistrarSolicitudInstitucional
     private function huella(array $datos): string
     {
         return hash('sha256', json_encode([
-            $datos['tipo'], $datos['razon_social'], $datos['nit'], $datos['sede'],
+            $datos['tipo'], $datos['razon_social'], $datos['nit'], $datos['sede'] ?? '',
             $datos['representante'], $datos['email'], $datos['telefono'],
         ], JSON_THROW_ON_ERROR));
     }

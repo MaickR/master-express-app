@@ -21,13 +21,18 @@ class IdentidadSinExposicionTest extends TestCase
         $this->assertArrayNotHasKey('password', $usuario->toArray());
     }
 
-    public function test_cors_de_programacion_institucional_respeta_el_origen_y_exige_sesion(): void
+    public function test_cors_institucional_respeta_el_origen_y_exige_sesion(): void
     {
         $origen = 'http://127.0.0.1:5173';
         $origenAjeno = 'https://otro.example.invalid';
         config(['cors.allowed_origins' => [$origen]]);
 
-        foreach (['/api/mi-institucion/vinculos/1/eventos', '/api/mi-institucion/vinculos/1/eventos/2'] as $ruta) {
+        foreach ([
+            '/api/mi-institucion/vinculos/1/eventos',
+            '/api/mi-institucion/vinculos/1/eventos/2',
+            '/api/administracion/instituciones',
+            '/api/administracion/instituciones/1',
+        ] as $ruta) {
             $this->getJson($ruta, ['Origin' => $origen])
                 ->assertUnauthorized()
                 ->assertHeader('Access-Control-Allow-Origin', $origen);
@@ -45,11 +50,32 @@ class IdentidadSinExposicionTest extends TestCase
             ->all();
 
         $this->assertEqualsCanonicalizing([
+            ['api/administracion/resumen', ['GET', 'HEAD']],
+            ['api/administracion/reportes/{reporte}', ['GET', 'HEAD']],
+            ['api/comercial/resumen', ['GET', 'HEAD']],
+            ['api/comercial/conciliacion', ['GET', 'HEAD']],
+            ['api/comercial/asignaciones', ['GET', 'HEAD']],
+            ['api/comercial/asignaciones', ['POST']],
+            ['api/comercial/gastos/pendientes', ['GET', 'HEAD']],
+            ['api/comercial/gastos/{gasto}/pago', ['POST']],
+            ['api/comercial/inscripciones', ['GET', 'HEAD']],
+            ['api/comercial/ventas', ['GET', 'HEAD']],
+            ['api/comercial/ventas/informe', ['GET', 'HEAD']],
+            ['api/comercial/ventas', ['POST']],
+            ['api/comercial/ventas/{venta}', ['GET', 'HEAD']],
+            ['api/comercial/ventas/{venta}/abonos', ['POST']],
+            ['api/comercial/ventas/{venta}/abonos/{abono}/confirmacion', ['POST']],
+            ['api/administracion/comunicaciones', ['GET', 'HEAD']],
+            ['api/administracion/comunicaciones/historial', ['GET', 'HEAD']],
+            ['api/administracion/gastos/informe', ['GET', 'HEAD']],
             ['api/salud', ['GET', 'HEAD']],
             ['api/mi-sesion', ['GET', 'HEAD']],
             ['api/mi-perfil', ['GET', 'HEAD']],
             ['api/mi-perfil', ['POST']],
             ['api/mi-perfil/contrasena', ['POST']],
+            ['api/mi-perfil/correo/codigo', ['POST']],
+            ['api/mi-perfil/correo/codigo-actual', ['POST']],
+            ['api/mi-perfil/correo/confirmacion', ['POST']],
             ['api/mi-institucion', ['GET', 'HEAD']],
             ['api/mi-institucion/vinculos/{vinculo}/eventos', ['GET', 'HEAD']],
             ['api/mi-institucion/vinculos/{vinculo}/eventos/{evento}', ['GET', 'HEAD']],
@@ -67,11 +93,13 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/administracion/solicitudes-institucionales/{solicitud}/aprobacion', ['POST']],
             ['api/administracion/solicitudes-institucionales/{solicitud}/rechazo', ['POST']],
             ['api/administracion/solicitudes-institucionales/{solicitud}/notificacion', ['POST']],
+            ['api/administracion/solicitudes-institucionales/{solicitud}/renovacion-activacion', ['POST']],
             ['api/registros', ['GET', 'HEAD']],
             ['api/registros/{registro}', ['GET', 'HEAD']],
             ['api/ceremonias/{ceremonia}/registros', ['POST']],
             ['api/administracion/cuentas', ['GET', 'HEAD']],
             ['api/administracion/cuentas', ['POST']],
+            ['api/administracion/actividad', ['GET', 'HEAD']],
             ['api/administracion/cuentas/auditoria', ['GET', 'HEAD']],
             ['api/administracion/cuentas/{cuenta}', ['POST']],
             ['api/administracion/vinculos-graduandos/graduandos', ['GET', 'HEAD']],
@@ -80,6 +108,8 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/administracion/vinculos-graduandos/{vinculo}/anulacion', ['POST']],
             ['api/administracion/vinculos-graduandos/{vinculo}/correccion', ['POST']],
             ['api/instituciones', ['GET', 'HEAD']],
+            ['api/administracion/instituciones', ['GET', 'HEAD']],
+            ['api/administracion/instituciones/{institucion}', ['GET', 'HEAD']],
             ['api/eventos', ['GET', 'HEAD']],
             ['api/eventos', ['POST']],
             ['api/eventos/{evento}', ['GET', 'HEAD']],
@@ -87,8 +117,24 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/eventos/{evento}/cancelacion', ['POST']],
             ['api/eventos/{evento}/ceremonias', ['GET', 'HEAD']],
             ['api/eventos/{evento}/ceremonias/{ceremonia}', ['GET', 'HEAD']],
+            ['api/administracion/gastos', ['GET', 'HEAD']],
+            ['api/administracion/gastos', ['POST']],
+            ['api/administracion/gastos/total', ['GET', 'HEAD']],
+            ['api/administracion/gastos/opciones', ['GET', 'HEAD']],
+            ['api/administracion/gastos/{gasto}', ['GET', 'HEAD']],
+            ['api/administracion/gastos/{gasto}', ['POST']],
+            ['api/administracion/gastos/{gasto}/anulacion', ['POST']],
+            ['api/administracion/paquetes', ['GET', 'HEAD']],
+            ['api/administracion/paquetes', ['POST']],
+            ['api/administracion/paquetes/{paquete}', ['GET', 'HEAD']],
+            ['api/administracion/paquetes/{paquete}', ['POST']],
+            ['api/administracion/paquetes/{paquete}/estado', ['POST']],
+            ['api/administracion/paquetes/{paquete}/retiro', ['POST']],
+            ['api/administracion/paquetes/papelera', ['GET', 'HEAD']],
+            ['api/administracion/paquetes/{paquete}/restauracion', ['POST']],
             ['api/graduandos/programacion', ['GET', 'HEAD']],
             ['api/graduandos/filtros', ['GET', 'HEAD']],
+            ['api/graduandos/informe', ['GET', 'HEAD']],
             ['api/graduandos', ['GET', 'HEAD']],
             ['api/graduandos', ['POST']],
             ['api/graduandos/{graduando}', ['GET', 'HEAD']],

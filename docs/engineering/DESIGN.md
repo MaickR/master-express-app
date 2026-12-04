@@ -1,5 +1,20 @@
 # Identidad y temas de MasterExpress Control
 
+## ME-REG-DESIGN-01
+
+Toda propuesta visual presentada por ChatGPT que el propietario acepte explícita o implícitamente se convierte en una referencia obligatoria para la implementación y las revisiones posteriores de todos los roles, incluidos los futuros.
+
+Conserve la composición, la jerarquía, la distribución, el estilo, los componentes, las acciones y el comportamiento adaptable de la referencia. Justifique por escrito cualquier desviación material y obtenga la aprobación del propietario antes de incorporarla.
+
+### Composiciones operativas del Administrador
+
+- **Mi perfil.** La pestaña Seguridad muestra dos campos de contraseña y abre un diálogo de reautenticación. El cambio voluntario conserva una sesión renovada y se confirma en la misma vista. Los botones outline y ghost usan el texto semántico del tema. Los botones link usan el acento interactivo. Los controles deshabilitados usan las superficies y los textos atenuados del tema.
+- **Solicitud institucional.** El detalle separa datos de la institución, representante y una secuencia de estados que identifica decisión, correo, activación y acceso. El rechazo presenta la institución y el motivo obligatorio. El aspecto de entrega requiere evidencia del proveedor.
+- **Ceremonia.** Una ceremonia visible por vez con selector compacto en teléfono y panel derecho desde tableta. El lugar y el responsable particulares aparecen en la ceremonia cuando el esquema los habilita. Las acciones abren los datos relacionados con su contexto aplicado.
+- **Vinculación de cuentas.** Alinee avatar, identidad y estado. Presente institución, evento, ceremonia, programa y fecha con etiquetas independientes. Distinga la gestión de inscripciones de los cambios de cuenta.
+- **Asignaciones de vendedores.** Comience en programación activa y conserve una consulta de historial. Muestre ámbito, totales de la consulta y vendedores por inscripción. Use una confirmación para asignar o retirar.
+- **Paginación.** Use el control compartido para listados operativos. Presente el rango que devuelve Laravel y conserve indicadores y totales agrupados en la misma pantalla.
+
 ## Identidad
 
 - Se usa el logotipo del sitio corporativo (`assets/img/logo.png`), ya incorporado como `apps/web/public/master-express.png`. Ambos archivos tienen el mismo SHA-256.
@@ -68,7 +83,12 @@ El formulario mantiene las etiquetas persistentes, el foco visible y las zonas t
 
 ## Reutilización de interfaz por rol
 
+El cambio de contraseña de Mi perfil presenta la reautenticación en un diálogo con formulario. Al cancelar vuelve al botón de actualización. Si Laravel rechaza reutilizar la contraseña vigente, devuelve el foco al campo de contraseña nueva y muestra el motivo allí.
+
 - Reutilizar `PanelOperativo` para cabecera, menú de cuenta, selector de tema y navegación adaptable. Usar `panel-portada` para la bienvenida y `portal-encabezado` para las secciones interiores.
+- Usar `AlertDialog` para confirmar operaciones sensibles. Preservar el foco, Escape, el desplazamiento interno y el retorno al activador. Las ayudas deben ser alcanzables por teclado y toque.
+- Usar `CampoContrasena` con un control de visibilidad por campo y un valor de `autocomplete` pertinente. Mostrar los errores junto al campo y mantener el pegado habilitado.
+- Aplicar búsquedas y filtros automáticamente. Mostrar carga, error recuperable y vacío según el estado de la consulta. Usar fechas como «Noviembre 30 de 2026» y horas como «Noviembre 30 de 2026 a las 2:45 p. m.».
 - Usar `DatosCuentaPortal` cuando la vista presenta nombre, correo, verificación y recuperación de la cuenta. Cada portal determina la verificación con los datos que tiene autorizados. La programación institucional y la vinculación del Graduando conservan vistas propias porque representan procesos distintos.
 - Componer estados con los componentes y tokens existentes. Mostrar carga, vacío y error cuando la vista consulta datos. Conservar el foco al navegar y comprobar cada consumidor afectado con teclado, temas, texto largo, móvil y zoom al 200 %.
 
@@ -77,3 +97,31 @@ El formulario mantiene las etiquetas persistentes, el foco visible y las zonas t
 Las tarjetas y los badges de Panel Principal, Eventos, Gastos y Resumen Financiero usan pares semánticos para texto, iconos y superficies. Los controles de Eventos reutilizan los diálogos existentes, con confirmación de cancelación y acciones de 44 px. La cobertura específica de la fase se registra en [ME-OPS2A](ME-OPS2A.md). Queda pendiente la evaluación integral de WCAG 2.2 AA del producto.
 
 Las capacidades sin conexión se rigen por el [alcance PWA aprobado](../product/ME-PWA.md).
+
+## Composición del Administrador en ME-ADMIN-VISUAL-LOCAL
+
+Estos contratos aplican [ME-REG-DESIGN-01](#me-reg-design-01) en la aceptación local. Los encabezados usan título, descripción y acción primaria cuando corresponde. Las superficies, el foco y los estados reutilizan los tokens semánticos de la identidad en Claro, Oscuro y Sistema. Las acciones compactas tienen etiquetas accesibles, ayudas por puntero o foco y un área táctil de 44 px. Los listados usan filtros automáticos y paginación según su contrato Laravel.
+
+| Vista | Composición |
+| --- | --- |
+| Mi perfil | Tarjeta superior con avatar de iniciales, nombre, correo y rol. Pestañas Radix para información personal y seguridad, con un solo panel visible. Seguridad muestra Nueva contraseña y Confirmar contraseña con visibilidad y validación inmediata. Actualizar contraseña abre un diálogo contextual con la contraseña vigente y el control de visibilidad. Laravel reautentica, comprueba la diferencia, invalida la recuperación anterior y revoca las sesiones. La recuperación desde el perfil conserva su diálogo. |
+| Cuentas internas | Encabezado con Crear cuenta. Totales globales de Laravel, filtros compactos y una tarjeta por cuenta con identidad, estado, rol, acceso y alta. Tres iconos en un pie separado. Edición y solicitud de correo en un diálogo, gestión de acceso en secciones. |
+| Registro de actividad | Filas con icono de operación, acción, actor, rol histórico cuando existe, entidad, fecha y resultado. El detalle abre en diálogo y la paginación la controla Laravel. |
+| Panel principal | Los seis indicadores conservan sus diálogos. Los pendientes se agrupan en una lista acotada con cantidad, icono, explicación y destino filtrado. Conectividad se mantiene junto al tema. |
+| Eventos y ceremonias | Tarjetas con institución, programación, lugar disponible, estado y cantidad de ceremonias. Dos columnas cuando hay ancho. El detalle separa el evento y muestra una ceremonia a la vez, con selector a la derecha y selector compacto en teléfono. |
+| Paquetes | Cabecera de tarjeta con nombre, estado y precio. Componentes en el cuerpo y controles compactos en el pie. Su detalle conserva los componentes completos. |
+| Solicitudes institucionales | Tarjetas con institución, representante, correo, sede disponible, fecha y estado. El detalle agrupa institución, representante y decisión, con activación y comunicación por separado. |
+| Asignaciones comerciales | Los selectores de institución, evento y ceremonia acotan las inscripciones. La selección de vendedor se presenta junto al contexto de atención. La confirmación identifica a las dos personas y la programación. |
+| Vinculaciones | Tarjetas de graduandos con documento autorizado, inscripciones y cuenta vinculada en bloques diferenciados. La operación requiere elegir la cuenta y confirmar el objetivo. |
+| Gastos | Encabezado con Registrar gasto. Totales generales autoritativos y tarjetas con concepto, categoría, importe, fecha, contexto, estado de pago y acciones. |
+| Resumen financiero | Período sobre la tarjeta destacada de Resultado de caja. Debajo se agrupan ingresos, cartera, gastos y operación. Accesos visibles a conciliación y reportes. |
+| Datos | Graduandos distingue datos personales de inscripciones. Reportes y Exportar a Excel comparten selector visual, filtros, resumen, resultados y descarga. Comunicaciones separa avisos institucionales de verificación y acceso. La entrega se muestra únicamente si existe un estado de entrega. Papelera ofrece listado, búsqueda, filtros por fecha, paginación y restauración de paquetes. La elegibilidad de graduandos para baja todavía requiere decisión. |
+
+## Cierre funcional del Administrador maestro
+
+- Conservar la composición aprobada del Panel Principal. En el detalle de eventos, la tarjeta general presenta institución, sede o ámbito, fecha, lugar, estado, responsable operativo y totales con etiquetas separadas. Editar evento y Cancelar evento van en el encabezado de esa tarjeta según disponibilidad.
+- Seleccionar una ceremonia a la vez, a la derecha en escritorio y con lista compacta en móvil. Mostrar aparte el nombre, horario, datos particulares, inscritos y programas derivados. Editar ceremonia, Gestionar graduandos y Gestionar asignaciones son acciones de icono con etiqueta accesible, ayuda y superficie de 44 px. Gastos e informe quedan en un menú. El regreso reabre el mismo evento y ceremonia.
+- En Gestión, Instituciones activas lista instituciones con aprobación registrada. La ficha muestra sedes, representantes, estado de acceso, eventos activos y graduandos inscritos. Las consultas de programación y graduandos abren su filtro institucional.
+- Para crear paquetes, mostrar «Usa una referencia única. Ejemplo: PREMIUM001.» y ofrecer una sugerencia editable. Laravel confirma la unicidad, incluida la de las referencias históricas. Papelera restaura el paquete como inactivo.
+- En Cuentas internas, conservar tarjetas y contadores. Administrar acceso agrupa rol y permisos, estado, sesiones iniciadas, contraseña temporal y recuperación por correo. La credencial emitida muestra titular, rol, correo, acción mostrar u ocultar, copiar y Finalizar. La sección Contraseña temporal informa si el cambio sigue pendiente y la fecha de la última actualización auditada cuando existe.
+- Usar Sonner para confirmar operaciones ordinarias durante aproximadamente cuatro segundos con cierre manual. Las confirmaciones sensibles se presentan antes de ejecutar. Mantener errores críticos visibles y ubicar la validación junto al campo cuando el error corresponde a un dato editable.

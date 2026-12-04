@@ -1,20 +1,27 @@
-import type { ComponentType, HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes } from 'react';
-import { useState, useEffect, useRef, type FormEvent } from 'react';
-import { MoreHorizontal, Pencil, KeyRound, Mail, ShieldOff, ShieldCheck, LogOut, UserCog } from 'lucide-react';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent as MenuContenido, DropdownMenuItem as MenuElemento } from '@/shared/ui/dropdown-menu';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Card as CardBase, CardContent as CardContentBase, CardHeader as CardHeaderBase, CardTitle as CardTitleBase } from '@/shared/ui/card';
+import { toast } from 'sonner';
+import { Paginador } from '@/shared/components/paginador';
+import type { ComponentProps, ComponentType, HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes } from 'react';
+import { useState, useRef, type FormEvent } from 'react';
+import { Copy, Eye, EyeOff, History, Pencil, Shield, UserPlus, Users } from 'lucide-react';
+import { AccionIcono, AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { Link } from 'react-router-dom';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input as InputBase } from '@/shared/ui/input';
 import { Label as LabelBase } from '@/shared/ui/label';
 import { Dialog, DialogContent as ContenidoDialogo, DialogHeader as EncabezadoDialogo, DialogTitle as TituloDialogo, DialogDescription as DescripcionDialogo } from '@/shared/ui/dialog';
-import { consultarAuditoria, cambiarPersonal, leerFormulario, errorPersonal, rolesPersonal } from './cliente-personal';
+import { cambiarPersonal, leerFormulario, errorPersonal, rolesPersonal } from './cliente-personal';
 import { buttonVariants } from '@/shared/ui/button';
 import { useSesion } from '@/features/acceso/contexto-sesion';
 import { consultarCuentas, ErrorSesion, mensajeSesion } from '@/features/acceso/cliente-sesion';
-const Card = CardBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
-const CardHeader = CardHeaderBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
-const CardTitle = CardTitleBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
-const CardContent = CardContentBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
+import CampoContrasena from '@/features/acceso/campo-contrasena';
+import ConfirmacionAccionBase from '@/shared/components/confirmacion-accion';
+import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
+import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import RegistroActividadBase from './registro-actividad';
+const ConfirmacionAccion = ConfirmacionAccionBase as ComponentType<Omit<ComponentProps<typeof ConfirmacionAccionBase>, 'accion'> & { accion?: string }>;
+type CredencialEmitida = { password_temporal?: string; nombre: string; correo: string; roles: string[] };
+type Cuenta = Awaited<ReturnType<typeof consultarCuentas>>['data'][number];
+const RegistroActividad = RegistroActividadBase as ComponentType<{ actorId: number; cuenta?: Cuenta }>;
 const Input = InputBase as ComponentType<InputHTMLAttributes<HTMLInputElement>>;
 const Label = LabelBase as ComponentType<LabelHTMLAttributes<HTMLLabelElement>>;
 const DialogContent = ContenidoDialogo as ComponentType<import('@radix-ui/react-dialog').DialogContentProps>;
@@ -22,8 +29,6 @@ const DialogHeader = EncabezadoDialogo as ComponentType<HTMLAttributes<HTMLDivEl
 const DialogTitle = TituloDialogo as ComponentType<HTMLAttributes<HTMLHeadingElement>>;
 const DialogDescription = DescripcionDialogo as ComponentType<HTMLAttributes<HTMLParagraphElement>>;
 
-const DropdownMenuContent = MenuContenido as ComponentType<import('@radix-ui/react-dropdown-menu').DropdownMenuContentProps>;
-const DropdownMenuItem = MenuElemento as ComponentType<import('@radix-ui/react-dropdown-menu').DropdownMenuItemProps>;
 
 const mensajes: Record<string, string> = {
   suspender: 'Cuenta suspendida y sesiones revocadas.',
@@ -32,8 +37,10 @@ const mensajes: Record<string, string> = {
   recuperar: 'Solicitud de recuperación recibida.',
   editar: 'Nombre actualizado.',
   'cambiar-rol': 'Rol actualizado y sesiones revocadas.',
+  'solicitar-cambio-correo': 'Código solicitado al correo vigente. El titular completa el cambio en Mi perfil.',
   'restablecer-clave': 'Contraseña temporal generada y sesiones revocadas.',
 };
+const contadores = [['Cuentas', {}], ['Activas', { estado: 'activa' }], ['Suspendidas', { estado: 'suspendida' }]] as const;
 const estiloCampo = 'min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground';
 
 function mensajeError(error: unknown): string {
@@ -42,6 +49,7 @@ function mensajeError(error: unknown): string {
       case 403: return errorPersonal(error);
       case 404: return 'La cuenta interna ya no está disponible. Actualiza la lista.';
       case 409: return error.aviso || 'La cuenta está protegida.';
+      case 503: return 'La verificación por correo no está disponible en este momento.';
       case 422: return 'La acción de cuenta no es válida.';
     }
   }
@@ -51,24 +59,22 @@ function mensajeError(error: unknown): string {
 export default function GestionCuentasInternas({ actorId }: { actorId: number }) {
   const crearBoton = useRef<HTMLButtonElement>(null);
   const retornoFoco = useRef<HTMLElement | null>(null);
-  const [formulario, setFormulario] = useState<{ id: number; nombre: string; roles: string[] } | 'crear'>();
-  const [temporal, setTemporal] = useState('');
+  const [formulario, setFormulario] = useState<{ cuenta: Cuenta } | 'crear'>();
+  const [temporal, setTemporal] = useState<CredencialEmitida>();
+  const [visibleTemporal, mostrarTemporal] = useState(false);
+  const [errorCopia, avisarCopia] = useState(false);
   const [manual, setManual] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const [confirmacion, confirmarAccion] = useState<{ id: number; nombre: string; accion: string; descripcion: string; rol?: string }>();
   const [error, setError] = useState<unknown>();
-  const [buscar, setBuscar] = useState('');
-  const [filtros, setFiltros] = useState({ q: '', rol: '', estado: '', acceso: '', desde: '', hasta: '' });
-  useEffect(() => {
-    const espera = window.setTimeout(() => {
-      setFiltros(actual => ({ ...actual, q: buscar }));
-      establecerPagina(1);
-    }, 300);
-    return () => window.clearTimeout(espera);
-  }, [buscar]);
-  const [paginaAuditoria, setPaginaAuditoria] = useState(1);
-  const [verAuditoria, setVerAuditoria] = useState(false);
+  const [filtros, setFiltros] = useState<Parameters<typeof consultarCuentas>[2]>({});
+  const [actividad, verActividad] = useState<Cuenta | true>();
+  const [gestion, abrirGestion] = useState<{ cuenta: Cuenta; vista: 'acceso' }>();
   const [pagina, establecerPagina] = useState(1);
-  const [aviso, establecerAviso] = useState('');
+  const { formulario: filtroAutomatico, modificado, rangoInvalido } = useFiltrosAutomaticos((nuevos: Parameters<typeof consultarCuentas>[2]) => {
+    setFiltros(nuevos);
+    establecerPagina(1);
+  });
   const cliente = useQueryClient();
   const { comprobar } = useSesion();
   const clave = ['cuentas-internas', actorId];
@@ -76,30 +82,32 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
     queryKey: [...clave, pagina, filtros],
     queryFn: ({ signal }) => consultarCuentas(pagina, signal, filtros),
     retry: false,
-    enabled: !(filtros.desde && filtros.hasta && filtros.hasta < filtros.desde),
+    enabled: !rangoInvalido,
   });
-  const auditoria = useQuery({
-    queryKey: ['auditoria-cuentas', actorId, paginaAuditoria],
-    queryFn: ({ signal }) => consultarAuditoria(paginaAuditoria, signal), enabled: verAuditoria, retry: false,
-  });
+  const totales = useQueries({ queries: contadores.map(([, filtro]) => ({
+    queryKey: [...clave, 1, filtro], queryFn: ({ signal }: { signal: AbortSignal }) => consultarCuentas(1, signal, filtro), retry: false,
+  })) });
   async function guardar(id: number | null, datos: Record<string, string>) {
     if (ocupado) return;
     setOcupado(true);
     setError(undefined);
-    establecerAviso('');
     try {
       const ruta = '/api/administracion/cuentas' + (id === null ? '' : '/' + id);
-      const respuesta = await cambiarPersonal(ruta, datos, ['cuenta.nombre', 'cuenta.correo', 'cuenta.rol', 'cuenta.password', 'operacion.nombre', 'operacion.rol']);
+      const respuesta = await cambiarPersonal(ruta, datos, ['cuenta.nombre', 'cuenta.correo', 'cuenta.rol', 'cuenta.password', 'operacion.nombre', 'operacion.rol', 'operacion.correo']);
       if (respuesta.status !== 204) {
-        const resultado = await respuesta.json() as { data: { password_temporal?: string } };
-        setTemporal(resultado.data.password_temporal ?? '');
+        const resultado = await respuesta.json() as { data: CredencialEmitida };
+        if (resultado.data.password_temporal) {
+          mostrarTemporal(false);
+          avisarCopia(false);
+          setTemporal(resultado.data);
+        }
       }
       setFormulario(undefined);
-      establecerAviso(id === null ? 'Cuenta creada. El titular debe cambiar la contraseña temporal al ingresar.' : mensajes[datos.accion]);
+      if (datos.accion !== 'restablecer-clave') toast.success(id === null ? 'Cuenta creada.' : mensajes[datos.accion]);
       if (id === actorId && ['suspender', 'revocar-sesiones', 'cambiar-rol'].includes(datos.accion)) comprobar();
       await Promise.all([
         cliente.invalidateQueries({ queryKey: clave }),
-        cliente.invalidateQueries({ queryKey: ['auditoria-cuentas'] }),
+        cliente.invalidateQueries({ queryKey: ['registro-actividad'] }),
       ]);
     } catch (problema) {
       setError(problema);
@@ -114,7 +122,10 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
       if (!manual) delete datos.password;
       void guardar(null, datos);
     } else if (formulario) {
-      void guardar(formulario.id, { accion: 'editar', nombre: datos.nombre });
+      const { cuenta } = formulario;
+      const campo = evento.currentTarget.dataset.accion;
+      void guardar(cuenta.id, campo === 'correo' ? { accion: 'solicitar-cambio-correo', correo: datos.correo }
+        : { accion: 'editar', nombre: datos.nombre });
     }
   }
   function ejecutar(id: number, nombre: string, accion: string, rol?: string) {
@@ -126,35 +137,47 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
       'restablecer-clave': 'generar una contraseña temporal y cerrar todas las sesiones',
       'cambiar-rol': 'cambiar el rol y cerrar todas las sesiones',
     };
-    if (!window.confirm('¿Quieres ' + confirmaciones[accion] + ' de ' + nombre + '?')) return;
-    void guardar(id, { accion, ...(rol ? { rol } : {}) });
+    confirmarAccion({ id, nombre, accion, descripcion: '¿Quieres ' + confirmaciones[accion] + ' de ' + nombre + '?', rol });
   }
 
   const erroresCampo = error instanceof ErrorSesion ? error.campos : [];
+  const cuentaEditada = formulario && formulario !== 'crear' ? formulario.cuenta : undefined;
+  const puedeSolicitarCorreo = cuentaEditada && !cuentaEditada.principal && cuentaEditada.id !== actorId &&
+    cuentaEditada.acceso_disponible && !cuentaEditada.cambio_clave_pendiente;
   const altaDisponible = cuentas.data?.alta_disponible !== false;
-  const rangoInvalido = Boolean(filtros.desde && filtros.hasta && filtros.hasta < filtros.desde);
   return (
     <section aria-label="Gestión de cuentas internas" className="space-y-4 [&_button]:min-h-11">
-      <div className="portal-encabezado"><h1 tabIndex={-1}>Cuentas internas</h1><p>Administra las cuentas y el acceso del personal.</p></div>
-      <p className="text-sm text-muted-foreground">Administrador y Colaborador tienen acceso. Vendedor, Finanzas e Inventario están pendientes de portal y permisos operativos.</p>
-      <div className="flex flex-wrap gap-2">
-        <button ref={crearBoton} type="button" disabled={!altaDisponible} className={buttonVariants()} onClick={() => { retornoFoco.current = crearBoton.current; setError(undefined); setManual(false); setFormulario('crear'); }}>Crear cuenta interna</button>
-        <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => setVerAuditoria(!verAuditoria)}>{verAuditoria ? 'Ocultar auditoría' : 'Consultar auditoría'}</button>
-      </div>
+      <EncabezadoOperativo nivel={1} titulo="Cuentas internas" icono={Users}
+        descripcion="Consulta el personal, administra permisos y revisa la actividad de las cuentas." acciones={<>
+          <button ref={crearBoton} type="button" disabled={!altaDisponible} className={buttonVariants()} onClick={() => { retornoFoco.current = crearBoton.current; setError(undefined); setManual(false); setFormulario('crear'); }}>
+            <UserPlus aria-hidden="true" /> Crear cuenta
+          </button>
+          <button type="button" className={buttonVariants({ variant: 'outline' })} aria-haspopup="dialog" onClick={evento => { retornoFoco.current = evento.currentTarget; verActividad(true); }}>
+            <History aria-hidden="true" /> Registro de actividad
+          </button>
+        </>} />
+      {totales.some(consulta => consulta.data?.total !== undefined) && <dl aria-label="Totales globales de cuentas" className="grid grid-cols-3 gap-2 sm:gap-3">
+        {contadores.map(([etiqueta], indice) => totales[indice].data?.total !== undefined &&
+          <div key={etiqueta} className="rounded-lg border bg-card px-3 py-3 sm:px-4">
+            <dt className="break-words text-xs font-medium text-muted-foreground sm:text-sm">{etiqueta}</dt>
+            <dd className="mt-1 font-heading text-xl font-bold tabular-nums sm:text-2xl">{totales[indice].data.total}</dd>
+          </div>)}
+      </dl>}
       {!altaDisponible && <p role="status" className="text-sm text-muted-foreground">El alta con contraseña temporal todavía no está disponible.</p>}
       <Dialog open={Boolean(formulario)} onOpenChange={abierta => { if (!abierta && !ocupado) setFormulario(undefined); }}>
         <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto" onCloseAutoFocus={evento => {
           evento.preventDefault();
-          if (!document.querySelector('output')) retornoFoco.current?.focus();
+          if (!document.querySelector('[aria-label="Mostrar contraseña temporal"]')) retornoFoco.current?.focus();
         }}>
           <DialogHeader>
-            <DialogTitle>{formulario === 'crear' ? 'Crear cuenta interna' : 'Editar nombre'}</DialogTitle>
-            <DialogDescription>{formulario === 'crear' ? 'Usa el correo del titular. Podrá iniciar sesión con la contraseña temporal.' : 'El cambio se aplica al nombre que aparece en el panel.'}</DialogDescription>
+            <DialogTitle>{formulario === 'crear' ? 'Crear cuenta interna' : 'Editar cuenta'}</DialogTitle>
+            <DialogDescription>{formulario === 'crear' ? 'Usa el correo del titular. Podrá iniciar sesión con la contraseña temporal.' : cuentaEditada?.nombre}</DialogDescription>
           </DialogHeader>
+          {cuentaEditada?.principal ? <Link className={buttonVariants({ variant: 'outline' })} to="/MiPerfil?panel=administrador">Editar mi perfil</Link> :
           <form className="space-y-4 [&_input]:min-h-11" onSubmit={enviar}>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="crear-nombre">Nombre completo</Label>
-              <Input id="crear-nombre" name="nombre" required maxLength={255} defaultValue={formulario && formulario !== 'crear' ? formulario.nombre : ''} />
+              <Input id="crear-nombre" name="nombre" required maxLength={255} defaultValue={cuentaEditada?.nombre ?? ''} />
               {erroresCampo.some(campo => campo.endsWith('.nombre')) && <p role="alert" className="text-sm text-destructive">Ingresa un nombre válido.</p>}
             </div>
             {formulario === 'crear' && <>
@@ -172,57 +195,100 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
               <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={manual} onChange={evento => setManual(evento.target.checked)} /> Establecer la contraseña temporal manualmente</label>
               {manual && <div className="space-y-1">
                 <Label htmlFor="crear-password">Contraseña temporal</Label>
-                <Input id="crear-password" name="password" type="password" autoComplete="new-password" required minLength={12} aria-describedby="crear-password-ayuda" />
-                <p id="crear-password-ayuda" className="text-sm text-muted-foreground">Desde 12 caracteres y hasta 72 bytes.</p>
+                <CampoContrasena id="crear-password" name="password" etiqueta="contraseña temporal" autoComplete="new-password" required minLength={12} aria-describedby="crear-password-ayuda" />
+                <p id="crear-password-ayuda" className="text-sm text-muted-foreground">Usa al menos 12 caracteres.</p>
               </div>}
               {!manual && <p className="text-sm text-muted-foreground">La contraseña se genera al crear la cuenta.</p>}
             </>}
-            {Boolean(error) && <p role="alert" className="text-sm text-destructive">{erroresCampo.includes('cuenta.password') ? 'Revisa los requisitos de la contraseña temporal.' : mensajeError(error)}</p>}
+            {Boolean(error) && !erroresCampo.includes('operacion.correo') && <p role="alert" className="text-sm text-destructive">{erroresCampo.includes('cuenta.password') ? 'Revisa los requisitos de la contraseña temporal.' : mensajeError(error)}</p>}
             <button className={buttonVariants()} disabled={ocupado}>{ocupado ? 'Guardando…' : formulario === 'crear' ? 'Crear cuenta' : 'Guardar nombre'}</button>
-          </form>
+          </form>}
+          {cuentaEditada && !cuentaEditada.principal && <button type="button" className={buttonVariants({ variant: 'outline' })}
+            onClick={() => { setFormulario(undefined); abrirGestion({ cuenta: cuentaEditada, vista: 'acceso' }); }}>Gestionar rol y permisos</button>}
+          {cuentaEditada && <section className="space-y-3 border-t pt-4" aria-labelledby="editar-correo-titulo">
+            <h3 className="font-semibold" id="editar-correo-titulo">Correo electrónico</h3>
+            <p className="break-words text-sm text-muted-foreground">Correo vigente · {cuentaEditada.correo}</p>
+            {puedeSolicitarCorreo && <form className="space-y-2" data-accion="correo" onSubmit={enviar}>
+              <Label htmlFor="cuenta-correo-nuevo">Nuevo correo electrónico</Label>
+              <Input id="cuenta-correo-nuevo" name="correo" type="email" maxLength={254} required className="min-h-11"
+                aria-invalid={erroresCampo.includes('operacion.correo')} aria-describedby="instruccion-editar-correo" />
+              <p id="instruccion-editar-correo" className="text-sm text-muted-foreground">El titular recibirá un código en el buzón vigente y completará el cambio desde Mi perfil.</p>
+              {erroresCampo.includes('operacion.correo') && <p role="alert" className="text-sm text-destructive">Usa un correo válido, disponible y sin identificadores reservados.</p>}
+              <button value="correo" className={buttonVariants({ variant: 'outline' })} disabled={ocupado}>Solicitar cambio de correo</button>
+            </form>}
+            {cuentaEditada.id === actorId && !cuentaEditada.principal && <Link className={buttonVariants({ variant: 'outline' })} to="/MiPerfil?panel=administrador">Editar mi perfil</Link>}
+          </section>}
         </DialogContent>
       </Dialog>
-      <Dialog open={Boolean(temporal)} onOpenChange={abierta => { if (!abierta) setTemporal(''); }}>
-        <DialogContent className="w-[calc(100%-2rem)]" onCloseAutoFocus={evento => { evento.preventDefault(); crearBoton.current?.focus(); }}>
-          <DialogHeader><DialogTitle>Contraseña temporal</DialogTitle><DialogDescription>Compártela con el titular por un canal privado. Se muestra una sola vez.</DialogDescription></DialogHeader>
-          <output className="block break-all rounded-md border bg-muted p-3 font-mono text-foreground">{temporal}</output>
-          <button type="button" className={buttonVariants()} onClick={() => setTemporal('')}>Listo</button>
+      <Dialog open={Boolean(temporal)} onOpenChange={abierta => { if (!abierta) setTemporal(undefined); }}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto" onCloseAutoFocus={evento => {
+          evento.preventDefault();
+          (retornoFoco.current?.isConnected ? retornoFoco.current : crearBoton.current)?.focus();
+        }}>
+          <DialogHeader>
+            <DialogTitle>Contraseña temporal</DialogTitle>
+            <DialogDescription>Compártela por un canal privado. El titular deberá cambiarla al ingresar.</DialogDescription>
+          </DialogHeader>
+          {temporal && <dl className="space-y-2 break-words text-sm">
+            <div><dt className="text-muted-foreground">Titular</dt><dd className="font-medium">{temporal.nombre}</dd></div>
+            <div><dt className="text-muted-foreground">Rol</dt><dd>{temporal.roles.map(rol => rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol).join(', ')}</dd></div>
+            <div><dt className="text-muted-foreground">Correo de acceso</dt><dd>{temporal.correo}</dd></div>
+          </dl>}
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-1 rounded-md border bg-muted p-3 font-mono text-foreground">
+              {visibleTemporal ? <code className="block break-all" aria-label="Contraseña temporal emitida">{temporal?.password_temporal}</code>
+                : <span aria-label="Contraseña oculta" aria-live="off">••••••••••••••••</span>}
+            </div>
+            <AccionIcono etiqueta={visibleTemporal ? 'Ocultar contraseña temporal' : 'Mostrar contraseña temporal'}
+              icono={visibleTemporal ? EyeOff : Eye} onClick={() => mostrarTemporal(actual => !actual)} />
+            <AccionIcono etiqueta="Copiar contraseña temporal" icono={Copy} onClick={async () => {
+              try {
+                if (!temporal?.password_temporal) return;
+                await navigator.clipboard.writeText(temporal.password_temporal);
+                avisarCopia(false);
+                toast.success('Contraseña temporal copiada.');
+              } catch {
+                avisarCopia(true);
+              }
+            }} />
+          </div>
+          {errorCopia && <p role="alert" className="text-sm text-destructive">No fue posible copiarla. Puedes mostrarla y copiarla manualmente.</p>}
+          <p className="text-sm text-muted-foreground">Al cerrar, se descarta la contraseña mostrada. Si la pierdes, genera una nueva.</p>
+          <button type="button" className={buttonVariants()} onClick={() => setTemporal(undefined)}>Finalizar</button>
         </DialogContent>
       </Dialog>
-      <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 xl:grid-cols-3">
+      <form className="grid items-end gap-3 rounded-lg border bg-card p-3 sm:grid-cols-2 xl:grid-cols-4 xl:p-4"
+        aria-label="Filtrar cuentas internas" {...filtroAutomatico}>
         <label className="space-y-1 text-sm font-medium">Buscar por nombre o correo
-          <Input className="min-h-11" type="search" maxLength={255} value={buscar} onChange={evento => setBuscar(evento.target.value)} />
+          <Input className="min-h-11" name="q" type="search" maxLength={255} />
         </label>
         {([
           ['rol', 'Rol', rolesPersonal],
           ['estado', 'Estado', [['activa', 'Activa'], ['suspendida', 'Suspendida']]],
           ['acceso', 'Acceso', [['disponible', 'Disponible'], ['no-disponible', 'No disponible']]],
         ] as const).map(([campo, etiqueta, opciones]) => <label key={campo} className="space-y-1 text-sm font-medium">{etiqueta}
-          <select className={estiloCampo} value={filtros[campo]} onChange={evento => {
-            setFiltros({ ...filtros, [campo]: evento.target.value }); establecerPagina(1);
-          }}>
+          <select className={estiloCampo} name={campo}>
             <option value="">Todos</option>
             {opciones.map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}
           </select>
         </label>)}
         {(['desde', 'hasta'] as const).map(campo => <label key={campo} className="space-y-1 text-sm font-medium">Creación {campo}
-          <Input className="min-h-11 min-w-0" type="date" aria-invalid={rangoInvalido} value={filtros[campo]} onChange={evento => {
-            setFiltros({ ...filtros, [campo]: evento.target.value }); establecerPagina(1);
-          }} />
+          <Input className="min-h-11 min-w-0" type="date" name={campo} aria-invalid={rangoInvalido} />
         </label>)}
         {rangoInvalido && <p role="alert" className="text-sm text-destructive sm:col-span-2">La fecha final debe ser igual o posterior a la inicial.</p>}
-      </div>
+        {modificado && <button type="reset" className={buttonVariants({ variant: 'outline' })}>Limpiar filtros</button>}
+      </form>
       {Boolean(error) && !formulario && <p role="alert">{mensajeError(error)}</p>}
-      {verAuditoria && <Card><CardHeader><CardTitle>Auditoría de cuentas</CardTitle></CardHeader><CardContent className="space-y-3">
-        {auditoria.isPending && <p role="status">Cargando auditoría…</p>}
-        {auditoria.isError && <p role="alert">{errorPersonal(auditoria.error)}</p>}
-        <ul className="space-y-2 text-sm [overflow-wrap:anywhere]">{auditoria.data?.data.map(evento => <li key={evento.id} className="border-b pb-2">
-          {evento.accion} · Cuenta #{evento.cuenta_id} · Actor #{evento.actor_id}<br /><time dateTime={evento.created_at}>{new Date(evento.created_at).toLocaleString('es-CO')}</time>
-        </li>)}</ul>
-        {auditoria.data?.data.length === 0 && <p>No hay operaciones registradas.</p>}
-        <div className="flex flex-wrap items-center gap-2"><button className={buttonVariants({ variant: 'outline' })} disabled={paginaAuditoria === 1} onClick={() => setPaginaAuditoria(paginaAuditoria - 1)}>Auditoría anterior</button>
-          <span>Página {paginaAuditoria}</span><button className={buttonVariants({ variant: 'outline' })} disabled={!auditoria.data?.hayMas} onClick={() => setPaginaAuditoria(paginaAuditoria + 1)}>Auditoría siguiente</button></div>
-      </CardContent></Card>}
+      <Dialog open={Boolean(actividad)} onOpenChange={abierta => { if (!abierta) verActividad(undefined); }}>
+        {actividad && <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-lg"
+          onCloseAutoFocus={evento => { evento.preventDefault(); retornoFoco.current?.focus(); }}>
+          <DialogHeader className="pr-6">
+            <DialogTitle>Registro de actividad{actividad !== true && ' · ' + actividad.nombre}</DialogTitle>
+            <DialogDescription>Consulta las operaciones registradas y sus resultados.</DialogDescription>
+          </DialogHeader>
+          <RegistroActividad key={actividad === true ? 'global' : actividad.id} actorId={actorId} cuenta={actividad === true ? undefined : actividad} />
+        </DialogContent>}
+      </Dialog>
       {!rangoInvalido && cuentas.isPending && <p role="status">Cargando cuentas…</p>}
       {cuentas.isError && (
         <div className="space-y-2">
@@ -231,57 +297,117 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
             onClick={() => void cuentas.refetch()}>Actualizar lista</button>
         </div>
       )}
-      <p role="status">{aviso || (ocupado ? 'Aplicando el cambio…' : '')}</p>
+      {ocupado && <p role="status">Aplicando el cambio…</p>}
       {!rangoInvalido && !cuentas.isError && cuentas.data && (
         <>
-          {cuentas.data.data.length === 0 && <p>No hay cuentas en esta página.</p>}
-          <ul className="space-y-3">
+          {modificado && cuentas.data.total !== undefined && <p className="text-sm text-muted-foreground">{cuentas.data.total === 1 ? '1 cuenta coincide con los filtros' : cuentas.data.total + ' cuentas coinciden con los filtros'}</p>}
+          {!cuentas.isFetching && cuentas.data.data.length === 0 && <p>No hay cuentas en esta página.</p>}
+          <ul className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
             {cuentas.data.data.map(cuenta => (
-              <li key={cuenta.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
-                <div className="min-w-0">
-                  <p className="font-medium">{cuenta.nombre}{cuenta.id === actorId && ' (tu cuenta)'}</p>
-                  <p className="break-all text-sm text-muted-foreground">{cuenta.correo}</p>
-                  <p className="text-sm">{cuenta.activa ? 'Activa' : 'Suspendida'} · {cuenta.roles.map(rol => rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol).join(', ')}{cuenta.principal && ' · Principal protegida'}</p>
-                  <p className="text-sm text-muted-foreground">{cuenta.acceso_disponible ? 'Acceso disponible' : 'Acceso no disponible'}{cuenta.cambio_clave_pendiente && ' · Cambio de contraseña pendiente'}{cuenta.creada_en && ' · Alta ' + cuenta.creada_en}</p>
-                </div>
-                {(!cuenta.principal || cuenta.id === actorId) && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button type="button" className={buttonVariants({ variant: 'outline' })} disabled={ocupado}
-                        id={'acciones-cuenta-' + cuenta.id} aria-label={'Acciones de ' + cuenta.nombre} title="Acciones de cuenta">
-                        <MoreHorizontal aria-hidden="true" size={18} /> Acciones
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-56 [&_[role=menuitem]]:min-h-11">
-                      {!cuenta.principal && <DropdownMenuItem onSelect={() => { retornoFoco.current = document.getElementById('acciones-cuenta-' + cuenta.id); setError(undefined); setFormulario(cuenta); }}><Pencil size={16} aria-hidden="true" /> Editar nombre</DropdownMenuItem>}
-                      {altaDisponible && !cuenta.principal && cuenta.id !== actorId && <DropdownMenuItem onSelect={() => ejecutar(cuenta.id, cuenta.nombre, 'restablecer-clave')}><KeyRound size={16} aria-hidden="true" /> Generar nueva temporal</DropdownMenuItem>}
-                      <DropdownMenuItem onSelect={() => ejecutar(cuenta.id, cuenta.nombre, 'recuperar')}><Mail size={16} aria-hidden="true" /> Recuperar por correo</DropdownMenuItem>
-                      {!cuenta.principal && <DropdownMenuItem onSelect={() => ejecutar(cuenta.id, cuenta.nombre, cuenta.activa ? 'suspender' : 'reactivar')}>
-                        {cuenta.activa ? <ShieldOff size={16} aria-hidden="true" /> : <ShieldCheck size={16} aria-hidden="true" />} {cuenta.activa ? 'Suspender' : 'Reactivar'}
-                      </DropdownMenuItem>}
-                      {cuenta.activa && <DropdownMenuItem onSelect={() => ejecutar(cuenta.id, cuenta.nombre, 'revocar-sesiones')}><LogOut size={16} aria-hidden="true" /> Revocar sesiones</DropdownMenuItem>}
-                      {!cuenta.principal && rolesPersonal.filter(([codigo]) => cuenta.roles.length !== 1 || !cuenta.roles.includes(codigo)).map(([codigo, etiqueta]) => (
-                        <DropdownMenuItem key={codigo} onSelect={() => ejecutar(cuenta.id, cuenta.nombre, 'cambiar-rol', codigo)}><UserCog size={16} aria-hidden="true" /> Asignar {etiqueta}</DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
+              <li key={cuenta.id} className="flex min-w-0 flex-col rounded-xl border bg-card">
+                <header className="flex flex-wrap items-start gap-3 p-4">
+                  <AvatarIniciales nombre={cuenta.nombre} />
+                  <div className="min-w-0 flex-1 basis-32">
+                    <h2 className="break-words font-semibold">{cuenta.nombre}{cuenta.id === actorId && ' (tu cuenta)'}</h2>
+                    <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{cuenta.correo}</p>
+                  </div>
+                  <EstadoOperativo tono={cuenta.activa ? 'exito' : 'aviso'}>{cuenta.activa ? 'Activa' : 'Suspendida'}</EstadoOperativo>
+                </header>
+                <dl className="grid grow grid-cols-2 gap-3 px-4 pb-4 text-sm">
+                  <div><dt className="text-muted-foreground">Rol</dt>
+                    <dd className="font-medium">{cuenta.roles.map(rol => rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol).join(', ')}</dd></div>
+                  <div><dt className="text-muted-foreground">Acceso</dt>
+                    <dd className="font-medium">{cuenta.acceso_disponible ? 'Disponible' : 'No disponible'}</dd>
+                    {cuenta.cambio_clave_pendiente && <dd className="text-xs text-aviso">Cambio de contraseña pendiente</dd>}</div>
+                  <div className="col-span-2"><dt className="text-muted-foreground">Alta</dt>
+                    <dd className="font-medium">{fechaColombiana(cuenta.alta_en ?? cuenta.creada_en) || 'Sin fecha registrada'}</dd></div>
+                </dl>
+                <footer className="flex justify-end gap-0.5 rounded-b-xl border-t bg-muted/30 px-2 py-1">
+                  {(!cuenta.principal || cuenta.id === actorId) && cuenta.roles.every(rol => rolesPersonal.some(([codigo]) => codigo === rol)) && <>
+                    <AccionIcono etiqueta="Editar cuenta" icono={Pencil} disabled={ocupado} aria-haspopup="dialog" aria-label={'Editar cuenta · ' + cuenta.nombre}
+                      onClick={evento => { retornoFoco.current = evento.currentTarget; setError(undefined); setFormulario({ cuenta }); }} />
+                    <AccionIcono etiqueta="Administrar acceso" icono={Shield} disabled={ocupado} aria-haspopup="dialog" aria-label={'Administrar acceso · ' + cuenta.nombre}
+                      onClick={evento => { retornoFoco.current = evento.currentTarget; abrirGestion({ vista: 'acceso', cuenta }); }} />
+                  </>}
+                  <AccionIcono etiqueta="Registro de actividad" icono={History} aria-haspopup="dialog" aria-label={'Registro de actividad de ' + cuenta.nombre}
+                    onClick={evento => { retornoFoco.current = evento.currentTarget; verActividad(cuenta); }} />
+                </footer>
               </li>
             ))}
           </ul>
-          {(pagina > 1 || cuentas.data.hayMas) && (
-            <nav aria-label="Páginas de cuentas" className="flex flex-wrap items-center gap-3">
-              <button type="button" className={buttonVariants({ variant: 'outline' })}
-                disabled={pagina === 1 || ocupado}
-                onClick={() => establecerPagina(pagina - 1)}>Anterior</button>
-              <span>Página {pagina}</span>
-              <button type="button" className={buttonVariants({ variant: 'outline' })}
-                disabled={!cuentas.data.hayMas || ocupado}
-                onClick={() => establecerPagina(pagina + 1)}>Siguiente</button>
-            </nav>
-          )}
+          <Paginador pagina={pagina} hayMas={cuentas.data.hayMas} total={cuentas.data.total}
+            desde={cuentas.data.desde} hasta={cuentas.data.hasta} ocupado={ocupado || cuentas.isFetching}
+            cambiar={establecerPagina} etiqueta="Páginas de cuentas" />
         </>
       )}
+      <Dialog open={Boolean(gestion)} onOpenChange={abierta => { if (!abierta) abrirGestion(undefined); }}>
+        {gestion && <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-auto rounded-lg" onCloseAutoFocus={evento => {
+          evento.preventDefault(); retornoFoco.current?.focus();
+        }}>
+          <DialogHeader className="pr-7">
+            <DialogTitle>Administrar acceso</DialogTitle>
+            <DialogDescription>{gestion.cuenta.nombre}</DialogDescription>
+          </DialogHeader>
+          <p className="break-words text-sm text-muted-foreground">{gestion.cuenta.correo}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <section className="space-y-2 rounded-lg border p-3">
+              <h3 className="font-semibold">Rol y permisos</h3>
+              <p className="text-sm text-muted-foreground">El rol determina qué módulos puede usar. Cambiarlo cierra sus sesiones.</p>
+              <p className="text-sm text-muted-foreground">{gestion.cuenta.roles.map(rol => rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol).join(', ')}</p>
+              {!gestion.cuenta.principal && <label className="block space-y-1 text-sm font-medium">Reemplazar rol actual
+                <select className={estiloCampo} value="" onChange={evento => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'cambiar-rol', evento.target.value)}>
+                  <option value="">Selecciona un rol</option>
+                  {rolesPersonal.filter(([codigo]) => gestion.cuenta.roles.length !== 1 || !gestion.cuenta.roles.includes(codigo))
+                    .map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
+                </select>
+              </label>}
+            </section>
+            <section className="space-y-2 rounded-lg border p-3">
+              <h3 className="font-semibold">Estado de la cuenta</h3>
+              <p className="text-sm text-muted-foreground">Suspender impide el ingreso y cierra las sesiones.</p>
+              <p><EstadoOperativo tono={gestion.cuenta.activa ? 'exito' : 'aviso'}>{gestion.cuenta.activa ? 'Activa' : 'Suspendida'}</EstadoOperativo></p>
+              {!gestion.cuenta.principal && <button type="button" className={buttonVariants({ variant: 'outline' })}
+                onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, gestion.cuenta.activa ? 'suspender' : 'reactivar')}>
+                {gestion.cuenta.activa ? 'Suspender' : 'Reactivar'}
+              </button>}
+            </section>
+          </div>
+          <section className="space-y-2 rounded-lg border p-3">
+            <h3 className="font-semibold">Sesiones iniciadas</h3>
+            <p className="text-sm text-muted-foreground">Revocar obliga al titular a iniciar sesión de nuevo.</p>
+            {gestion.cuenta.activa ? <button type="button" className={buttonVariants({ variant: 'outline' })}
+              onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'revocar-sesiones')}>Revocar sesiones</button>
+              : <p className="text-sm text-muted-foreground">El acceso está suspendido.</p>}
+          </section>
+          <section className="space-y-2 rounded-lg border p-3">
+            <h3 className="font-semibold">Contraseña temporal</h3>
+            <p><EstadoOperativo tono={gestion.cuenta.cambio_clave_pendiente ? 'aviso' : 'neutro'}>
+              {gestion.cuenta.cambio_clave_pendiente ? 'Cambio obligatorio pendiente' : 'Sin cambio pendiente'}
+            </EstadoOperativo></p>
+            <dl className="text-sm">
+              <dt className="text-muted-foreground">Última actualización registrada</dt>
+              <dd className="font-medium">{fechaColombiana(gestion.cuenta.ultima_credencial_en) || 'Sin fecha registrada'}</dd>
+            </dl>
+            {altaDisponible && !gestion.cuenta.principal && gestion.cuenta.id !== actorId &&
+              <p className="text-sm text-muted-foreground">Generar una nueva cierra las sesiones y exige cambiarla al ingresar.</p>}
+            {altaDisponible && !gestion.cuenta.principal && gestion.cuenta.id !== actorId &&
+              <button type="button" className={buttonVariants({ variant: 'outline' })}
+                onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'restablecer-clave')}>Generar nueva temporal</button>}
+          </section>
+          <section className="space-y-2 rounded-lg border p-3">
+            <h3 className="font-semibold">Recuperación por correo</h3>
+            <p className="text-sm text-muted-foreground">Solicita un enlace al buzón registrado. El titular completa el cambio.</p>
+            <button type="button" className={buttonVariants({ variant: 'outline' })}
+              onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'recuperar')}>Recuperar por correo</button>
+          </section>
+        </DialogContent>}
+      </Dialog>
+      {confirmacion && <ConfirmacionAccion abierta cambiar={(abierta: boolean) => { if (!abierta) confirmarAccion(undefined); }}
+        titulo="Confirmar acción de cuenta" descripcion={confirmacion.descripcion} confirmar={() => {
+          const { id, accion, rol } = confirmacion;
+          abrirGestion(undefined);
+          void guardar(id, { accion, ...(rol ? { rol } : {}) });
+        }} />}
     </section>
   );
 }

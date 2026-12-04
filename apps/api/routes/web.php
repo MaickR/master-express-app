@@ -45,5 +45,7 @@ Route::middleware(['auth:web', 'throttle:decision-institucional'])
         Route::get('/{solicitud}', 'show')->whereNumber('solicitud')->name('show');
         Route::post('/{solicitud}/aprobacion', 'aprobar')->whereNumber('solicitud')->name('aprobar');
         Route::post('/{solicitud}/rechazo', 'rechazar')->whereNumber('solicitud')->name('rechazar');
+        Route::post('/{solicitud}/renovacion-activacion', 'renovarActivacion')->whereNumber('solicitud')
+            ->middleware('throttle:6,1')->name('renovar-activacion');
         Route::post('/{solicitud}/notificacion', 'notificar')->whereNumber('solicitud')->name('notificar');
     });

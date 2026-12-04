@@ -28,10 +28,10 @@ const erroresDeAlta: Partial<Record<CampoRegistro['id'], string>> = {
   telefono: 'Ingresa entre 7 y 15 dígitos. Puedes incluir el indicativo.',
   tipoDocumento: 'Selecciona Cédula de ciudadanía o Tarjeta de identidad.',
   numeroDocumento: 'Ingresa hasta 32 dígitos del 0 al 9.',
-  contrasena: 'Usa al menos 12 caracteres y una contraseña de hasta 72 bytes.',
+  contrasena: 'Usa al menos 12 caracteres. Si la contraseña es muy larga, elige una más corta.',
   razonSocial: 'Ingresa la razón social (hasta 200 caracteres).',
   nit: 'Ingresa el NIT con dígitos. Si usas un guion, debe separar dos grupos.',
-  sede: 'Ingresa la sede (hasta 150 caracteres).',
+  sede: 'Verifica la sede (hasta 150 caracteres).',
   responsable: 'Ingresa el nombre completo con letras y signos propios del nombre.',
   tipoInstitucion: 'Selecciona Colegio o Universidad.',
 };

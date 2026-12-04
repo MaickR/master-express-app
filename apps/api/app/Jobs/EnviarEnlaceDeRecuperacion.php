@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Actions\Autenticacion\HistorialCorreo;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
@@ -28,22 +29,19 @@ class EnviarEnlaceDeRecuperacion implements ShouldBeEncrypted, ShouldQueue
             return;
         }
 
-        try {
-            $transporteHabilitado = $transporte->habilitar($this->correo);
-        } catch (Throwable) {
-            $transporteHabilitado = false;
-        }
-        if (! $transporteHabilitado) {
-            throw new RuntimeException('La configuración del correo de recuperación es inválida.');
-        }
-
         $errorSeguro = 'No se pudo preparar el enlace de recuperación.';
         try {
-            $entrega = DB::transaction(function (): ?array {
+            $entrega = DB::transaction(function () use ($transporte, &$errorSeguro): ?array {
                 $usuario = User::query()->where('email', $this->correo)->lockForUpdate()->first();
                 if (! $usuario?->puedeRecuperarContrasena()) {
                     return null;
                 }
+
+                $errorSeguro = 'La configuración del correo de recuperación es inválida.';
+                if (! $transporte->habilitar($this->correo)) {
+                    throw new RuntimeException;
+                }
+                $errorSeguro = 'No se pudo preparar el enlace de recuperación.';
 
                 $resultado = Password::broker()->sendResetLink(
                     ['email' => $this->correo],
@@ -55,11 +53,13 @@ class EnviarEnlaceDeRecuperacion implements ShouldBeEncrypted, ShouldQueue
 
             if ($entrega !== null) {
                 [$usuario, $token] = $entrega;
-                $errorSeguro = 'El transporte de correo de recuperación no confirmó la entrega.';
+                $errorSeguro = 'El transporte de correo de recuperación no confirmó la aceptación.';
                 $usuario->sendPasswordResetNotification($token);
+                HistorialCorreo::registrar('recuperacion', config('mail.default') === 'array' ? 'procesado_local' : 'aceptado');
             }
         } catch (Throwable) {
             // Laravel persiste la excepción completa. La causa puede contener credenciales y el enlace.
+            HistorialCorreo::registrar('recuperacion', 'fallido');
             throw new RuntimeException($errorSeguro);
         }
     }

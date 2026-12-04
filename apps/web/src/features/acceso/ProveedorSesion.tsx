@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/shared/ui/use-toast';
 import { consultarSesion, ErrorSesion, iniciarSesion, mensajeSesion, terminarSesion, type Credenciales } from './cliente-sesion';
+import { limpiarConsultas } from '@/shared/pwa/deposito-indexeddb';
 import CambioInicial from './cambio-inicial';
 import { ContextoSesion, type EstadoSesion } from './contexto-sesion';
 
@@ -11,6 +12,8 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
   const avisoSalida = useRef<ReturnType<typeof toast>>();
   const consulta = useRef<AbortController>();
   const operacion = useRef<AbortController>();
+  const estadoActual = useRef(estado);
+  estadoActual.current = estado;
   const clienteConsultas = useQueryClient();
   const { pathname } = useLocation();
 
@@ -24,6 +27,8 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
     } catch (error) {
       if (control.signal.aborted) return;
       if (error instanceof ErrorSesion && [401, 403].includes(error.estado)) {
+        const anterior = estadoActual.current;
+        if (anterior.tipo === 'autenticado') void limpiarConsultas(anterior.identidad.id).catch(() => {});
         clienteConsultas.clear();
         establecerEstado(anterior => ({
           tipo: 'anonimo',
@@ -32,9 +37,12 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
             : anterior.tipo === 'anonimo' ? anterior.aviso : undefined,
         }));
       } else {
-        establecerEstado(anterior => anterior.tipo === 'anonimo' || anterior.tipo === 'comprobando'
-          ? { tipo: 'anonimo', aviso: mensajeSesion(error) }
-          : { tipo: 'error', mensaje: mensajeSesion(error) });
+        establecerEstado(anterior => {
+          if (!navigator.onLine && anterior.tipo === 'autenticado') return anterior;
+          return anterior.tipo === 'anonimo' || anterior.tipo === 'comprobando'
+            ? { tipo: 'anonimo', aviso: mensajeSesion(error) }
+            : { tipo: 'error', mensaje: mensajeSesion(error) };
+        });
       }
     } finally {
       if (consulta.current === control) consulta.current = undefined;
@@ -42,19 +50,21 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
   }, [clienteConsultas]);
 
   useEffect(() => {
-    void comprobar();
+    if (estadoActual.current.tipo !== 'anonimo') void comprobar();
   }, [comprobar, pathname]);
 
   useEffect(() => {
     const alVolver = () => {
-      if (document.visibilityState === 'visible') void comprobar();
+      if (document.visibilityState === 'visible' && estadoActual.current.tipo !== 'anonimo') void comprobar();
     };
     window.addEventListener('focus', alVolver);
+    window.addEventListener('online', alVolver);
     document.addEventListener('visibilitychange', alVolver);
     const intervalo = window.setInterval(alVolver, 30000);
 
     return () => {
       window.removeEventListener('focus', alVolver);
+      window.removeEventListener('online', alVolver);
       document.removeEventListener('visibilitychange', alVolver);
       window.clearInterval(intervalo);
       consulta.current?.abort();
@@ -87,6 +97,7 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
   }));
 
   const cerrar = () => ejecutar(async signal => {
+    const cuenta = estado.tipo === 'autenticado' ? estado.identidad.id : null;
     establecerEstado({ tipo: 'comprobando' });
     try {
       await terminarSesion(signal);
@@ -95,12 +106,21 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
       return { tipo: 'anonimo' };
     } catch (error) {
       return { tipo: 'error', mensaje: `No se pudo confirmar el cierre de sesión. ${mensajeSesion(error)}` };
+    } finally {
+      if (cuenta !== null) await limpiarConsultas(cuenta).catch(() => {});
     }
   });
 
-  return <ContextoSesion.Provider value={{ estado, iniciar, cerrar, comprobar }}>
+  const finalizarCambioDeCredencial = async (aviso: string) => {
+    consulta.current?.abort();
+    if (estado.tipo === 'autenticado') await limpiarConsultas(estado.identidad.id).catch(() => {});
+    clienteConsultas.clear();
+    establecerEstado({ tipo: 'anonimo', aviso });
+  };
+
+  return <ContextoSesion.Provider value={{ estado, iniciar, cerrar, comprobar, finalizarCambioDeCredencial }}>
     {estado.tipo === 'autenticado' && estado.identidad.cambio_clave_pendiente
-      ? <CambioInicial key={estado.identidad.id} alTerminar={() => { clienteConsultas.clear(); establecerEstado({ tipo: 'anonimo', aviso: 'Contraseña actualizada. Ingresa con tu nueva contraseña.' }); }} alCerrar={() => void cerrar()} />
+      ? <CambioInicial key={estado.identidad.id} alTerminar={() => void finalizarCambioDeCredencial('Contraseña actualizada. Ingresa con tu nueva contraseña.')} alCerrar={() => void cerrar()} />
       : children}
   </ContextoSesion.Provider>;
 }

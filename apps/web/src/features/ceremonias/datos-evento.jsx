@@ -1,15 +1,9 @@
 import { MapPin } from "lucide-react";
-import { format, parseISO } from "date-fns";
-import { es } from "date-fns/locale";
+import { fechaColombiana } from "@/shared/utils/fecha-colombiana";
 
 /** @param {{ fecha: string, lugar?: string | null, destacarFecha?: boolean }} props */
 export default function DatosEvento({ fecha, lugar, destacarFecha = false }) {
-  let fechaVisible = fecha;
-  try {
-    fechaVisible = format(parseISO(fecha), "d 'de' MMMM, yyyy", { locale: es });
-  } catch {
-    // * Conserva la fecha original de los registros legados que no estén en formato ISO.
-  }
+  const fechaVisible = fechaColombiana(fecha) || fecha;
   const fechaFormateada = <time dateTime={fecha}>{fechaVisible}</time>;
 
   return (

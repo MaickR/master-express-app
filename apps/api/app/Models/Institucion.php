@@ -17,6 +17,12 @@ class Institucion extends Model
         return $this->hasMany(Evento::class);
     }
 
+    /** @return HasMany<VinculoInstitucional, $this> */
+    public function vinculos(): HasMany
+    {
+        return $this->hasMany(VinculoInstitucional::class);
+    }
+
     /** @return HasMany<Sede, $this> */
     public function sedes(): HasMany
     {

@@ -15,6 +15,12 @@ class CeremoniaResource extends JsonResource
             'nombre' => $this->nombre,
             'hora' => $this->hora,
             'orden' => $this->orden,
+            $this->mergeWhen(array_key_exists('observaciones', $this->resource->getAttributes()), fn () => [
+                'lugar' => $this->lugar,
+                'graduandos_previstos' => $this->graduandos_previstos,
+                'responsable' => $this->responsable,
+                'observaciones' => $this->observaciones,
+            ]),
             'graduandos_vinculados' => $this->whenLoaded('registros', fn () => $this->registros->count()),
             'programas' => $this->whenLoaded('registros', fn () => $this->registros->pluck('programa_academico')->filter()->unique()->sort()->values()),
         ];

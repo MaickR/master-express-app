@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,6 +15,12 @@ class VigenciaSesionRecordada
     public const string VENCIMIENTO = 'sesion_recordada_vence';
 
     public const string VERSION = 'version_sesion';
+
+    public static function registrarVersion(Store $sesion, User $usuario): void
+    {
+        $sesion->put(self::VERSION, $usuario->version_sesion);
+        $sesion->put('password_hash_web', Auth::guard('web')->hashPasswordForCookie($usuario->getAuthPassword()));
+    }
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -43,8 +51,7 @@ class VigenciaSesionRecordada
             Cookie::queue(Cookie::forget($nombre));
         } elseif ($restaurada) {
             $sesion->put(self::VENCIMIENTO, $vence);
-            $sesion->put(self::VERSION, $usuario->version_sesion);
-            $sesion->put('password_hash_web', $guard->hashPasswordForCookie($usuario->getAuthPassword()));
+            self::registrarVersion($sesion, $usuario);
         }
 
         return $next($request);

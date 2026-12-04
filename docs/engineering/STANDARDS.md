@@ -29,6 +29,15 @@ La base actual usa React/JSX, Vite y Base44. React con TypeScript estricto y Lar
 - Valide entradas numéricas según el dominio tanto en React como en Laravel. Compruebe unidad, rango, precisión y condiciones transversales antes de persistir.
 - En listados extensos, reutilice búsqueda, filtros y paginación. Aplique los filtros y los límites en el servidor.
 - Defina métricas con una fuente autoritativa, reglas compartidas y unidades coherentes entre pantallas.
+- Aplique filtros ordinarios al cambiar el control y espere 300 ms en las búsquedas de texto. Reinicie la página, conserve los demás filtros y cancele consultas desplazadas con TanStack Query. Ofrezca «Limpiar filtros» y consulte únicamente rangos válidos.
+- Presente fechas con `fechaColombiana`. Aplique `America/Bogota` a instantes y conserve el día de las fechas civiles. Los contratos API y archivos de intercambio conservan sus formatos documentados.
+- Reutilice `CampoImporte` para pesos enteros y valide precisión, límite y formato en Laravel. Mantenga ceros iniciales en documentos, teléfonos, referencias y recibos.
+
+### Lenguaje operativo, navegación e integridad
+
+- **ME-REG-LENGUAJE-01.** Identifique personas, operaciones y estados con el vocabulario de trabajo. Por ejemplo, use «Responsable», «Cuenta afectada» y «Gasto». Muestre una referencia técnica solo cuando sirva para rastrear una operación y el usuario tenga permiso.
+- **ME-REG-NAVEGACION-01.** Desde un registro, abra los módulos relacionados en el ámbito exacto del registro mediante filtros visibles. Laravel vuelve a validar el ámbito y los permisos en el destino. Conserve una forma clara de limpiar los filtros.
+- **ME-REG-INTEGRIDAD-01.** Obtenga datos derivados de su relación autoritativa. El total de inscritos se calcula a partir de las inscripciones. Los agregados de un listado corresponden a toda la consulta autorizada. Los detalles, las fórmulas y el recorte de los archivos se mantienen coherentes con el contrato del servidor.
 
 ## React, TypeScript y formularios
 
@@ -42,6 +51,12 @@ La base actual usa React/JSX, Vite y Base44. React con TypeScript estricto y Lar
 - Diseñe primero para teléfono y compruebe también tableta y escritorio. Mantenga accesibles las acciones con zoom, textos largos y tablas anchas.
 - Reutilice Tailwind y los componentes shadcn/ui existentes. Use tokens visuales semánticos para los modos claro y oscuro y evite sistemas de estilos duplicados. Use BEM en CSS o SCSS personalizado cuando ayude. Evite imponer `font-size: 62.5%` global.
 - Tome WCAG AA como objetivo. Use HTML semántico, nombres accesibles, orden de tabulación lógico, foco visible y tamaños táctiles adecuados. Compruebe teclado y foco en diálogos. Acompañe el color con texto o un indicador equivalente.
+
+### Avisos de operación y emisión de credenciales
+
+- Use Sonner para resultados satisfactorios ordinarios. El aviso dura aproximadamente cuatro segundos y ofrece cierre manual. Mantenga un solo mensaje de éxito por operación. Use AlertDialog antes de operaciones sensibles, alertas persistentes para fallos que exigen intervención y mensajes vinculados al campo cuando haya una corrección de formulario.
+- Emita credenciales temporales con un generador criptográfico y longitud mínima vigente. El rol puede servir de prefijo legible y el resto debe conservar entropía suficiente. Consulte el estado y la fecha a través de la auditoría de emisiones y cambios efectivos. Exija cambio al primer ingreso. Entregue la contraseña en la respuesta autorizada con no-store y muéstrela en el diálogo bajo acción explícita. Conserve únicamente el hash y el estado de cambio pendiente. Excluya credenciales de auditorías, logs, caché, capturas y reportes.
+- Identifique paquetes con referencias legibles y únicas. Valide su unicidad en Laravel y en la base de datos. Conserve las referencias históricas de paquetes inactivos y retirados.
 
 ## Laravel y PHP
 
@@ -62,11 +77,37 @@ La base actual usa React/JSX, Vite y Base44. React con TypeScript estricto y Lar
 
 ## QA
 
+### ME-REG-QA-01
+
+Registre cada requisito por separado y conserve el comando, entorno, evidencia, resultado y limitación por nivel.
+
+| Nivel | Qué acredita |
+| --- | --- |
+| QA visual | Composición renderizada, legibilidad, foco y comportamiento adaptable contrastados con la referencia aprobada. |
+| QA con respuestas ficticias | Estados y comportamiento de React con los datos e interacciones simulados especificados. |
+| QA backend | Contratos, persistencia, autorización, validación y concurrencia cubiertos por las pruebas ejecutadas. |
+| Integración real | Operaciones recorridas con React, Laravel, MySQL y sesiones reales de QA, con contratos observados y sin interceptar la operación que se certifica. |
+| QA externo | Estado registrado por el servicio externo, correlacionado con la operación y su momento. |
+| Aceptación humana | Resultado confirmado por el propietario o titular, en la versión, sesión y entorno indicados. |
+
+Una ruta interceptada acredita la conducta con datos simulados y el HTML de Vite acredita la disponibilidad de interfaz. Las mutaciones se acreditan con su resultado y persistencia en Laravel. HTTP 202 acredita la recepción de una solicitud para procesamiento. La aceptación SMTP y la entrega reportada por el proveedor se registran por separado. La recepción del titular exige su confirmación. La ausencia de desbordamientos acredita el control geométrico. La aprobación estética corresponde al propietario. Use PASS solo para el nivel efectivamente comprobado y marque los demás estados por separado.
+
+
+- Contraste cada vista afectada con la referencia de [ME-REG-DESIGN-01](DESIGN.md#me-reg-design-01) en teléfono, tableta y escritorio y en los temas aplicables. La ausencia de desbordamiento es una comprobación técnica. Registre por separado la fidelidad visual y la aprobación del propietario.
 - Use pruebas unitarias, de integración y de navegador según el riesgo. Cubra flujos normales y regresiones entre módulos y roles, incluidos permisos, persistencia y cálculos cuando se vean afectados.
 - Ejecute de forma autónoma las comprobaciones autorizadas. Reserve la intervención del titular para credenciales privadas y decisiones de aceptación.
 - Aísle las pruebas automatizadas del almacenamiento persistente de aceptación y use datos ficticios. No modifique datos reales durante QA ni altere pruebas para ocultar fallos. Genere artefactos de compilación o prueba solo en rutas autorizadas.
 - Registre comando, alcance, resultado y limitaciones. Use **PASS** para una comprobación satisfactoria, **FAIL** ante un resultado incorrecto, **BLOCKED** cuando una condición impide comprobar y **NOT TESTED** cuando la comprobación no se ejecutó. Declare verificadas únicamente las funciones probadas.
 - Cierre cada fase con exactamente dos secciones principales. En **Para el usuario**, use hasta tres párrafos breves para explicar el trabajo, lo comprobado, lo pendiente y el siguiente paso. En **Para ChatGPT**, incluya el informe técnico en la respuesta y marque **N/A** cuando un apartado no aplique. El informe debe cubrir implementación, estado inicial y causa, solución, archivos, contratos API, entidades y migraciones, validaciones y permisos, configuración sin secretos, PHPUnit y aserciones, Chrome, responsive y accesibilidad, PWA y conectividad, fallos, regresiones, aceptación, limitaciones, Git y worktrees, commit y publicación, evidencia y documentación, y dictamen con próxima acción.
+
+Las entregas deben diferenciar QA aislado de aceptación persistente. Mantenga compatibilidad obligatoria entre frontend, contratos API, esquema de base de datos, configuración efectiva y entorno persistente de aceptación hasta autorizar las migraciones necesarias. Verifique la disponibilidad de aceptación al cerrar la entrega y preserve operativos los módulos previamente disponibles durante la transición.
+
+### Almacenamiento y limpieza de QA local
+
+- Registre el espacio libre en C y E antes y después. Use un presupuesto ordinario de 150 MB de evidencia por fase. Conserve JSON, un resumen y capturas representativas o de errores. Evite video y capturas de cada combinación responsive.
+- Prefiera E para evidencia, temporales y perfiles desechables. Use una carpeta física fuera de las raíces protegidas de aceptación. Cuando `E:\CodexQA` figure como protegida, use una ruta hermana como `E:\Codex-QA`. Verifique el mapa de rutas vigente antes de usar el ejecutor aislado.
+- Haga un inventario acotado de los artefactos anteriores en C. Elimine únicamente los archivos de QA desechables autorizados, como capturas prescindibles, logs duplicados y temporales innecesarios. Compruebe ruta canónica, propietario, ausencia de uso y exclusión de enlaces y puntos de unión. Preserve la evidencia necesaria y registre cada ruta eliminada y el espacio recuperado.
+- Excluya el datadir persistente, respaldos y restauraciones protegidos, el clon EFS cuya eliminación fue rechazada, configuración privada, credenciales, worktrees, datos del navegador del titular y archivos ajenos al QA. Evite vaciar globalmente la papelera o TEMP. Respete las restricciones de las herramientas.
 
 ## Git y agentes
 

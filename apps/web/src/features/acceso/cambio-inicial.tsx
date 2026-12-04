@@ -1,14 +1,26 @@
 import { useState, type FormEvent } from 'react';
 import Button from './BotonAcceso';
 import { ErrorSesion, solicitar } from './cliente-sesion';
+import CampoContrasena from './campo-contrasena';
+import { validarContrasenaNueva } from './validar-contrasena';
 
 export default function CambioInicial({ alTerminar, alCerrar }: { alTerminar: () => void; alCerrar: () => void }) {
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState('');
+  function validar(formulario: HTMLFormElement) {
+    const campos = new FormData(formulario);
+    const vigente = String(campos.get('current_password') ?? '');
+    const nueva = String(campos.get('password') ?? '');
+    return !vigente ? 'Ingresa la contraseña temporal.'
+      : validarContrasenaNueva(nueva) || (nueva === vigente ? 'Elige una contraseña distinta de la temporal.'
+        : nueva !== campos.get('password_confirmation') ? 'Confirma la contraseña con el mismo valor.' : '');
+  }
   async function guardar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     if (ocupado) return;
     const formulario = evento.currentTarget;
+    const errorValidacion = validar(formulario);
+    if (errorValidacion) { setAviso(errorValidacion); return; }
     const campos = new FormData(formulario);
     setOcupado(true);
     setAviso('');
@@ -24,7 +36,7 @@ export default function CambioInicial({ alTerminar, alCerrar }: { alTerminar: ()
       alTerminar();
     } catch (error) {
       setAviso(error instanceof ErrorSesion && error.estado === 422
-        ? 'Verifica la contraseña temporal y confirma una nueva, distinta, de al menos 12 caracteres y hasta 72 bytes.'
+        ? 'Revisa la contraseña temporal y confirma la nueva.'
         : 'No se pudo guardar. Vuelve a intentar o cierra sesión.');
     } finally {
       setOcupado(false);
@@ -35,12 +47,12 @@ export default function CambioInicial({ alTerminar, alCerrar }: { alTerminar: ()
     <main className="mx-auto my-8 w-[calc(100%-2rem)] max-w-md space-y-4 rounded-xl border bg-card p-5 text-card-foreground sm:p-8">
       <h1 className="text-xl font-semibold">Cambia tu contraseña temporal</h1>
       <p className="text-sm text-muted-foreground">Elige tu contraseña definitiva para continuar. Después deberás iniciar sesión con ella.</p>
-      <form className="space-y-4" onSubmit={guardar}>
+      <form className="space-y-4" onSubmit={guardar} onChange={evento => { if (aviso) setAviso(validar(evento.currentTarget)); }}>
         {[['current_password', 'Contraseña temporal'], ['password', 'Nueva contraseña'], ['password_confirmation', 'Confirma la nueva contraseña']].map(([campo, etiqueta]) => (
           <div className="space-y-2" key={campo}>
             <label className="text-sm font-medium" htmlFor={campo}>{etiqueta}</label>
-            <input className="min-h-11 w-full rounded-md border border-input bg-background px-3" id={campo} name={campo}
-              type="password" required minLength={campo === 'current_password' ? undefined : 12}
+            <CampoContrasena className="min-h-11 w-full" id={campo} name={campo} etiqueta={etiqueta.toLowerCase()}
+              required minLength={campo === 'current_password' ? undefined : 12}
               autoComplete={campo === 'current_password' ? 'current-password' : 'new-password'} />
           </div>
         ))}

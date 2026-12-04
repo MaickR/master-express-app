@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const rolesInternos = z.enum(['administrador', 'colaborador']);
 export type RolInterno = z.infer<typeof rolesInternos>;
-const rolesDeSesion = z.enum([...rolesInternos.options, 'graduando', 'institucion']);
+const rolesDeSesion = z.enum([...rolesInternos.options, 'vendedor', 'finanzas', 'graduando', 'institucion']);
 export type RolDeSesion = z.infer<typeof rolesDeSesion>;
 
 const contratoSesion = z.object({
@@ -19,8 +19,11 @@ export type Credenciales = { email: string; password: string; remember?: boolean
 export type DatosRestablecimiento = { email: string; token: string; password: string; password_confirmation: string };
 
 const contratoCuentas = z.object({
-  data: z.array(z.object({ id: z.number().int(), nombre: z.string(), correo: z.string(), activa: z.boolean(), principal: z.boolean(), roles: z.array(z.string()), creada_en: z.string().nullable(), acceso_disponible: z.boolean(), cambio_clave_pendiente: z.boolean() })),
+  data: z.array(z.object({ id: z.number().int(), nombre: z.string(), correo: z.string(), activa: z.boolean(), principal: z.boolean(), roles: z.array(z.string()), creada_en: z.string().nullable(), alta_en: z.string().nullable().optional(), acceso_disponible: z.boolean(), cambio_clave_pendiente: z.boolean(), ultima_credencial_en: z.string().nullish() })),
   hayMas: z.boolean(),
+  total: z.number().int().nonnegative().optional(),
+  desde: z.number().nullish(),
+  hasta: z.number().nullish(),
   alta_disponible: z.boolean().optional(),
 });
 const rutaCuentas = '/api/administracion/cuentas';
@@ -176,8 +179,10 @@ export type DetalleSolicitud = ResumenSolicitud & {
   activada_en: string | null;
   institucion_id: number | null;
   sede_id: number | null;
-  decision: { estado: string; en: string; administrador_id: number | null; motivo: string | null } | null;
-  notificacion: { estado: string; detalle: string | null } | null;
+  acceso_habilitado?: boolean;
+  puede_renovar_activacion?: boolean;
+  decision: { estado: string; en: string; administrador_id: number | null; responsable?: string | null; motivo: string | null } | null;
+  notificacion: { estado: string; detalle: string | null; reintentable?: boolean } | null;
 };
 export type AmbitoInstitucional = {
   vinculo_id: number;
@@ -214,6 +219,10 @@ const resumenSolicitud = z.object({
 const paginaSolicitudes = z.object({
   data: z.array(resumenSolicitud),
   hayMas: z.boolean(),
+  total: z.number().int().nonnegative(),
+  ultimaPagina: z.number().int().positive(),
+  desde: z.number().nullable().optional(),
+  hasta: z.number().nullable().optional(),
 });
 const detalleSolicitud = z.object({
   data: resumenSolicitud.extend({
@@ -222,15 +231,19 @@ const detalleSolicitud = z.object({
     activada_en: z.string().nullable(),
     institucion_id: z.number().int().nullable(),
     sede_id: z.number().int().nullable(),
+    acceso_habilitado: z.boolean().optional(),
+    puede_renovar_activacion: z.boolean().optional(),
     decision: z.object({
       estado: z.string(),
       en: z.string(),
       administrador_id: z.number().int().nullable(),
+      responsable: z.string().nullish(),
       motivo: z.string().nullable(),
     }).nullable(),
     notificacion: z.object({
       estado: z.string(),
       detalle: z.string().nullable(),
+      reintentable: z.boolean().optional(),
     }).nullable(),
   }),
 });
@@ -249,9 +262,11 @@ const ambitoInstitucional = z.object({
 });
 
 export async function listarSolicitudesInstitucionales(
-  estado: EstadoSolicitud, pagina: number, signal: AbortSignal,
+  estado: EstadoSolicitud, pagina: number, signal: AbortSignal, buscar = '',
 ) {
-  const respuesta = await solicitar(`${rutaSolicitudes}?estado=${estado}&page=${pagina}`, signal);
+  const parametros = new URLSearchParams({ estado, page: String(pagina) });
+  if (buscar) parametros.set('buscar', buscar);
+  const respuesta = await solicitar(`${rutaSolicitudes}?${parametros}`, signal);
   return leerJson(respuesta, paginaSolicitudes);
 }
 
@@ -268,15 +283,18 @@ export async function decidirSolicitudInstitucional(id: number, decision: 'aprob
   return leerJson(respuesta, detalleSolicitud);
 }
 
-export async function reintentarAvisoInstitucional(id: number) {
+export async function reintentarAvisoInstitucional(id: number, renovacion = false) {
   const signal = AbortSignal.timeout(15000);
   await solicitar('/sanctum/csrf-cookie', signal);
-  await solicitar(`${rutaSolicitudes}/${id}/notificacion`, signal, {}, camposSolicitud);
+  await solicitar(`${rutaSolicitudes}/${id}/${renovacion ? 'renovacion-activacion' : 'notificacion'}`, signal, {}, camposSolicitud);
 }
 
 const graduandoOperativo = z.object({
   id: z.number().int(),
   nombre_completo: z.string(),
+  documento: z.string().nullable().optional(),
+  inscripciones: z.array(z.object({ id: z.number().int(), institucion: z.string(), ceremonia: z.string(), fecha: z.string(), evento: z.string().nullish(), programa: z.string().nullish() })).optional(),
+  inscripciones_total: z.number().int().optional(),
   homonimo: z.boolean(),
   vinculo: z.object({
     id: z.number().int(),
@@ -302,6 +320,9 @@ const graduandoOperativo = z.object({
 const paginaGraduandos = z.object({
   data: z.array(graduandoOperativo),
   hayMas: z.boolean(),
+  total: z.number().int().optional(),
+  desde: z.number().nullish(),
+  hasta: z.number().nullish(),
 });
 const paginaCuentasGraduando = z.object({
   data: z.array(z.object({
@@ -310,6 +331,7 @@ const paginaCuentasGraduando = z.object({
     correo: z.string(),
   })),
   hayMas: z.boolean(),
+  total: z.number().int().optional(),
 });
 const vinculoGraduandoCreado = z.object({
   data: z.object({

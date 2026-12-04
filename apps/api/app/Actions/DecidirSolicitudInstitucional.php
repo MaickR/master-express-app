@@ -3,7 +3,9 @@
 namespace App\Actions;
 
 use App\Actions\Autenticacion\DesafioDeCorreo;
+use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Jobs\NotificarDecisionInstitucional;
+use App\Models\EventoDeCuenta;
 use App\Models\Institucion;
 use App\Models\Rol;
 use App\Models\Sede;
@@ -41,7 +43,7 @@ class DecidirSolicitudInstitucional
             $sede = new Sede;
             $sede->forceFill([
                 'institucion_id' => $institucion->id,
-                'nombre' => $solicitud->sede_nombre,
+                'nombre' => $solicitud->sede_nombre !== '' ? $solicitud->sede_nombre : Sede::AMBITO_INSTITUCIONAL,
             ])->save();
 
             if (! $solicitud->requiere_activacion) {
@@ -115,9 +117,9 @@ class DecidirSolicitudInstitucional
             abort_if($solicitud->notificacion_estado === SolicitudInstitucional::AVISO_ENVIADA, 409, 'El servicio de correo ya aceptó la notificación.');
             abort_if($solicitud->notificacion_estado === SolicitudInstitucional::AVISO_ENVIANDO, 409, 'La notificación está en curso.');
             abort_unless(
-                in_array($solicitud->notificacion_estado, [SolicitudInstitucional::AVISO_PENDIENTE, SolicitudInstitucional::AVISO_FALLIDA], true),
+                $solicitud->avisoReintentable(),
                 409,
-                'La notificación no admite reintento.',
+                'Verifica el resultado con el proveedor antes de solicitar otro aviso.',
             );
             if ($solicitud->notificacion_estado === SolicitudInstitucional::AVISO_FALLIDA) {
                 $solicitud->forceFill([
@@ -125,6 +127,29 @@ class DecidirSolicitudInstitucional
                     'notificacion_detalle' => null,
                 ])->save();
             }
+        }, 3);
+        $this->encolar($id);
+    }
+
+    public function renovarActivacion(User $actor, int $id): void
+    {
+        $this->desafios->exigirColaDeIdentidad();
+        DB::transaction(function () use ($actor, $id): void {
+            $responsable = $this->responsable($actor);
+            $titularId = SolicitudInstitucional::query()->findOrFail($id)->user_id;
+            abort_unless($titularId, 409, 'La solicitud todavía no tiene una cuenta pendiente.');
+            $titular = User::query()->lockForUpdate()->findOrFail($titularId);
+            $solicitud = SolicitudInstitucional::query()->lockForUpdate()->findOrFail($id);
+            abort_unless($solicitud->puedeRenovarActivacion() && $titular->activa && $titular->email_verified_at !== null
+                && $solicitud->user_id === $titular->id && $solicitud->email === $titular->email
+                && VinculoInstitucional::query()->where('solicitud_id', $id)->where('user_id', $titular->id)
+                    ->where('estado', VinculoInstitucional::PENDIENTE)->exists(),
+                409, 'Solo se puede renovar un enlace vencido para una solicitud aprobada y pendiente de activación.');
+            abort_unless(app(TransporteDeCorreoSeguro::class)->habilitar($titular->email),
+                503, 'El correo de activación no está disponible.');
+            $solicitud->forceFill(['notificacion_estado' => SolicitudInstitucional::AVISO_PENDIENTE,
+                'notificacion_detalle' => null])->saveOrFail();
+            EventoDeCuenta::create(['actor_id' => $responsable->id, 'cuenta_id' => $titular->id, 'accion' => 'renovar-activacion']);
         }, 3);
         $this->encolar($id);
     }
@@ -191,7 +216,7 @@ class DecidirSolicitudInstitucional
     {
         try {
             Bus::dispatch((new NotificarDecisionInstitucional($id))
-                ->onConnection('database')->onQueue('registro-institucion'));
+                ->onConnection('database')->onQueue(app(TransporteDeCorreoSeguro::class)->colaPara('registro-institucion')));
         } catch (Throwable) {
             // La decisión ya quedó confirmada. El estado pendiente admite un reintento.
         }

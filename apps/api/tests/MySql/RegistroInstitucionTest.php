@@ -3,8 +3,10 @@
 namespace Tests\MySql;
 
 use App\Actions\Autenticacion\DesafioDeCorreo;
+use App\Actions\Autenticacion\HistorialCorreo;
 use App\Models\Institucion;
 use App\Models\Rol;
+use App\Models\Sede;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
 use App\Models\VinculoInstitucional;
@@ -17,7 +19,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
-use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Symfony\Component\Mime\Email;
 
 class RegistroInstitucionTest extends CasoMySql
@@ -35,6 +37,7 @@ class RegistroInstitucionTest extends CasoMySql
     protected array $tablas = [
         'users', 'roles', 'rol_user', 'sessions', 'password_reset_tokens', 'jobs', 'failed_jobs',
         'instituciones', 'sedes', 'solicitudes_institucionales', 'vinculos_institucionales', 'desafios_de_registro',
+        'historial_comunicaciones',
     ];
 
     protected function setUp(): void
@@ -125,6 +128,14 @@ class RegistroInstitucionTest extends CasoMySql
         $this->assertSame($antes + 1, Institucion::query()->count());
         $this->assertSame('0900123456-7', Institucion::query()->find($institucionId)->nit);
         $this->assertSame(1, VinculoInstitucional::query()->where('estado', 'pendiente_activacion')->count());
+        $catalogo = '/api/administracion/instituciones';
+        $this->llamar('GET', $catalogo.'?buscar=Colegio', [], $admin)->assertOk()
+            ->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $institucionId);
+        $this->llamar('GET', $catalogo.'?buscar=%25', [], $admin)->assertOk()->assertJsonPath('total', 0);
+        $this->llamar('GET', $catalogo.'/'.$institucionId, [], $admin)->assertOk()
+            ->assertJsonPath('data.representantes.0.estado_acceso', 'pendiente_activacion')
+            ->assertJsonPath('data.eventos_activos', 0)->assertJsonPath('data.graduandos_inscritos', 0)
+            ->assertJsonMissingPath('data.representantes.0.password');
 
         $mensaje = $this->procesarDecision();
         $this->assertSame('Tu solicitud institucional fue aprobada', $mensaje->getSubject());
@@ -135,6 +146,23 @@ class RegistroInstitucionTest extends CasoMySql
         $usuario = User::query()->where('email', self::CORREO)->sole();
         $this->assertSame([], $usuario->roles()->pluck('codigo')->all());
         $this->enviar('login', ['email' => self::CORREO, 'password' => self::CLAVE], $sesion)->assertUnprocessable();
+
+        $renovar = self::ADMIN.'/'.$id.'/renovacion-activacion';
+        $this->llamar('POST', $renovar, [], $admin)->assertConflict();
+        $anterior = $parametros['token'];
+        DB::table('password_reset_tokens')->where('email', self::CORREO)->update(['created_at' => now()->subHour()]);
+        $this->llamar('GET', self::ADMIN.'/'.$id, [], $admin)->assertOk()->assertJsonPath('data.puede_renovar_activacion', true);
+        $this->llamar('POST', $renovar, [], $admin)->assertNoContent(202);
+        $this->llamar('POST', $renovar, [], $admin)->assertConflict();
+        $mensajeRenovado = $this->procesarDecision();
+        $this->assertSame(1, preg_match('/activar-institucion#([^\s]+)/', $mensajeRenovado->getTextBody(), $enlace));
+        parse_str(html_entity_decode($enlace[1]), $parametros);
+        $this->assertTrue(! hash_equals($anterior, $parametros['token']));
+        $this->enviar('activacion', [
+            'email' => self::CORREO, 'token' => $anterior,
+            'password' => self::CLAVE, 'password_confirmation' => self::CLAVE,
+        ], $sesion)->assertUnprocessable()->assertJsonValidationErrors('token');
+        $this->assertDatabaseHas('eventos_de_cuenta', ['cuenta_id' => $usuario->id, 'accion' => 'renovar-activacion']);
 
         $this->enviar('activacion', [
             'email' => self::CORREO, 'token' => $parametros['token'],
@@ -154,10 +182,12 @@ class RegistroInstitucionTest extends CasoMySql
         $this->assertTrue($usuario->operaEnInstitucion($institucionId));
         $this->assertFalse($usuario->operaEnInstitucion($institucionId + 1));
         $this->assertNotNull($usuario->email_verified_at);
+        $this->llamar('GET', $catalogo.'/'.$institucionId, [], $admin)->assertOk()
+            ->assertJsonPath('data.representantes.0.estado_acceso', 'habilitado');
         $ingreso = $this->enviar('login', ['email' => self::CORREO, 'password' => self::CLAVE], $this->sesionNueva())->assertNoContent();
         $this->llamar('GET', '/api/mi-sesion', [], $ingreso)->assertOk()->assertJsonPath('data.roles', ['institucion']);
         $this->llamar('GET', '/api/registros', [], $ingreso)->assertOk()->assertJsonCount(0, 'data');
-        foreach (['/api/instituciones', '/api/eventos', '/api/eventos/1/ceremonias', '/api/administracion/cuentas', self::ADMIN] as $ruta) {
+        foreach (['/api/instituciones', '/api/eventos', '/api/eventos/1/ceremonias', '/api/administracion/cuentas', self::ADMIN, $catalogo, $catalogo.'/'.$institucionId] as $ruta) {
             $this->llamar('GET', $ruta, [], $ingreso)->assertForbidden();
         }
         $this->llamar('POST', '/api/eventos', ['institucion_id' => $institucionId], $ingreso)->assertForbidden();
@@ -170,6 +200,63 @@ class RegistroInstitucionTest extends CasoMySql
         $this->assertCount(0, $transporte->messages());
         $this->assertSame(1, User::query()->where('email', self::CORREO)->count());
         $this->assertSame(['institucion'], $usuario->refresh()->codigosDeSesion());
+    }
+
+    public function test_solicitud_sin_sede_se_consulta_y_aprueba_con_ambito_identificable(): void
+    {
+        $sesion = $this->sesionNueva();
+        $this->enviar('codigo', ['email' => self::CORREO], $sesion)->assertNoContent(202);
+        $this->enviar('confirmacion', ['email' => self::CORREO, 'codigo' => $this->procesarCodigo()], $sesion)->assertNoContent();
+        $datos = $this->datos(['razon_social' => 'Colegio sin sede declarada']);
+        unset($datos['sede']);
+        $id = $this->enviar('solicitud', $datos, $sesion)->assertCreated()->assertJsonPath('data.sede', 'No especificada')->json('data.id');
+        $admin = $this->ingresar($this->cuenta(['administrador'], 'admin.sede@example.invalid'));
+        $this->llamar('GET', self::ADMIN.'?buscar='.rawurlencode('sin sede'), [], $admin)->assertOk()
+            ->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $id);
+        $this->llamar('GET', self::ADMIN.'?buscar=%25', [], $admin)->assertOk()->assertJsonPath('total', 0);
+        $aprobada = $this->llamar('POST', self::ADMIN.'/'.$id.'/aprobacion', [], $admin)->assertOk();
+        $this->assertDatabaseHas('sedes', [
+            'id' => $aprobada->json('data.sede_id'), 'institucion_id' => $aprobada->json('data.institucion_id'),
+            'nombre' => Sede::AMBITO_INSTITUCIONAL,
+        ]);
+    }
+
+    public function test_cambio_de_correo_requiere_reautenticacion_codigo_y_sesion_original(): void
+    {
+        $actor = $this->cuenta(['administrador'], 'perfil.original@example.invalid');
+        $otro = $this->cuenta(['administrador'], 'otro.perfil@example.invalid');
+        $destino = 'perfil.nuevo@example.invalid';
+        $sesion = $this->ingresar($actor);
+        $segunda = $this->ingresar($actor);
+        $ruta = '/api/mi-perfil/correo/';
+        $this->llamar('POST', $ruta.'codigo', ['email' => 'reautenticacion@example.invalid', 'current_password' => 'incorrecta'], $sesion)
+            ->assertUnprocessable()->assertJsonValidationErrors('current_password');
+        $this->llamar('POST', $ruta.'codigo', ['email' => $otro->email, 'current_password' => self::CLAVE], $sesion)
+            ->assertUnprocessable()->assertJsonValidationErrors('email');
+        $solicitud = ['email' => strtoupper($destino), 'current_password' => self::CLAVE];
+        $this->llamar('POST', $ruta.'codigo', $solicitud, $sesion)
+            ->assertUnprocessable()->assertJsonValidationErrors('codigo_actual');
+        $this->llamar('POST', $ruta.'codigo-actual', $solicitud, $sesion)->assertNoContent(202);
+        $codigoActual = $this->procesarCodigo($actor->email, 'cambio-correo', 'Autoriza el cambio de tu correo | MasterExpress');
+        $this->llamar('POST', $ruta.'codigo', $solicitud + ['codigo_actual' => $codigoActual], $sesion)
+            ->assertNoContent(202);
+        $codigo = $this->procesarCodigo($destino, 'cambio-correo');
+        $this->assertSame($actor->email, $actor->fresh()->email);
+        $datos = ['email' => $destino, 'codigo' => $codigo];
+        $this->llamar('POST', $ruta.'confirmacion', $datos, $segunda)->assertUnprocessable()->assertJsonValidationErrors('codigo');
+        $this->llamar('POST', $ruta.'confirmacion', $datos, $this->ingresar($otro))->assertUnprocessable()->assertJsonValidationErrors('codigo');
+        $incorrecto = $codigo === '000000' ? '111111' : '000000';
+        $this->llamar('POST', $ruta.'confirmacion', array_replace($datos, ['codigo' => $incorrecto]), $sesion)
+            ->assertUnprocessable()->assertJsonValidationErrors('codigo');
+        $this->assertDatabaseHas('desafios_de_registro', ['intentos' => 1, 'estado' => 'pendiente']);
+        $this->llamar('POST', $ruta.'confirmacion', $datos, $sesion)->assertNoContent();
+        $this->llamar('GET', '/api/mi-sesion', [], $segunda)->assertUnauthorized();
+        $this->assertDatabaseHas('eventos_de_cuenta', ['actor_id' => $actor->id, 'cuenta_id' => $actor->id, 'accion' => 'cambiar-correo']);
+        $actor->refresh();
+        $this->assertSame($destino, $actor->email);
+        $this->assertNotNull($actor->email_verified_at);
+        $this->assertSame(['administrador'], $actor->codigosDeAcceso());
+        $this->llamar('POST', $ruta.'confirmacion', $datos, $this->ingresar($actor))->assertUnprocessable();
     }
 
     #[TestWith([['graduando'], ['graduando', 'institucion']])]
@@ -258,6 +345,30 @@ class RegistroInstitucionTest extends CasoMySql
         );
     }
 
+    public function test_historial_esencial_pagina_y_filtra_sin_exponer_el_destinatario(): void
+    {
+        $correo = 'historial@example.invalid';
+        $this->solicitudLista('colegio', '901010101-2', $correo);
+        $admin = $this->ingresar($this->cuenta(['administrador'], 'admin.historial@example.invalid'));
+        $colaborador = $this->ingresar($this->cuenta(['colaborador'], 'colaborador.historial@example.invalid'));
+        $ruta = '/api/administracion/comunicaciones/historial';
+        $this->llamar('GET', $ruta, [], $colaborador)->assertForbidden();
+
+        for ($i = 0; $i < 24; $i++) {
+            HistorialCorreo::registrar('recuperacion', 'procesado_local');
+        }
+
+        $this->llamar('GET', $ruta, [], $admin)->assertOk()->assertJsonCount(25, 'data')->assertJsonPath('total', 27);
+        $pagina = $this->llamar('GET', $ruta.'?page=2', [], $admin)->assertOk()->assertJsonCount(2, 'data');
+        $pagina->assertDontSee($correo)->assertJsonMissingPath('data.0.email')->assertJsonMissingPath('data.0.codigo')
+            ->assertJsonMissingPath('data.0.token')->assertJsonMissingPath('data.0.enlace');
+        $hoy = now('America/Bogota')->toDateString();
+        $tipo = 'otp_'.DesafioDeCorreo::INSTITUCION;
+        $this->llamar('GET', $ruta.'?tipo='.$tipo.'&estado=completada&desde='.$hoy.'&hasta='.$hoy, [], $admin)
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.estado', 'completada');
+        $this->llamar('GET', $ruta.'?estado=desconocido', [], $admin)->assertUnprocessable()->assertJsonValidationErrors('estado');
+    }
+
     public function test_fallo_de_correo_conserva_la_decision_y_el_reintento_no_duplica(): void
     {
         $id = $this->solicitudLista('colegio', '901000111-2', 'fallo@example.invalid');
@@ -265,7 +376,7 @@ class RegistroInstitucionTest extends CasoMySql
         $mailer = Mail::mailer();
         Mail::partialMock()->shouldReceive('mailer')->andReturn($mailer);
         Mail::shouldReceive('send')->once()->andReturnUsing(function (): never {
-            throw new TransportException('SECRETO-QA token-privado fallo@example.invalid');
+            throw new UnexpectedResponseException('SECRETO-QA token-privado fallo@example.invalid', 451);
         });
         $this->llamar('POST', self::ADMIN.'/'.$id.'/aprobacion', [], $admin)->assertOk();
         $this->assertSame(0, Artisan::call('queue:work', [
@@ -274,13 +385,18 @@ class RegistroInstitucionTest extends CasoMySql
         $solicitud = SolicitudInstitucional::query()->find($id);
         $this->assertSame('aprobada', $solicitud->estado);
         $this->assertSame('fallida', $solicitud->notificacion_estado);
-        $this->assertSame(SolicitudInstitucional::FALLO_ENTREGA, $solicitud->notificacion_detalle);
+        $this->assertSame(SolicitudInstitucional::RECHAZO_SMTP, $solicitud->notificacion_detalle);
         $this->assertSame(1, Institucion::query()->where('nit', '901000111-2')->count());
         $fallo = DB::table('failed_jobs')->where('queue', 'registro-institucion')->sole();
-        $this->assertStringContainsString(SolicitudInstitucional::FALLO_ENTREGA, $fallo->exception);
+        $this->assertStringContainsString(SolicitudInstitucional::RECHAZO_SMTP, $fallo->exception);
         $this->assertStringNotContainsString('SECRETO-QA', $fallo->exception);
         $this->assertStringNotContainsString('fallo@example.invalid', $fallo->exception);
         $this->assertStringNotContainsString('fallo@example.invalid', $fallo->payload);
+
+        $solicitud->forceFill(['notificacion_detalle' => SolicitudInstitucional::FALLO_ENTREGA])->save();
+        $this->llamar('POST', self::ADMIN.'/'.$id.'/notificacion', [], $admin)->assertConflict();
+        $this->assertSame(0, DB::table('jobs')->count());
+        $solicitud->forceFill(['notificacion_detalle' => SolicitudInstitucional::RECHAZO_SMTP])->save();
 
         $this->app->forgetInstance('mail.manager');
         Mail::clearResolvedInstances();
@@ -498,7 +614,7 @@ class RegistroInstitucionTest extends CasoMySql
             ? null : json_encode($datos, JSON_THROW_ON_ERROR));
     }
 
-    private function procesarCodigo(string $correo = self::CORREO, string $cola = 'registro-institucion'): string
+    private function procesarCodigo(string $correo = self::CORREO, string $cola = 'registro-institucion', ?string $asunto = null): string
     {
         $transporte = Mail::mailer()->getSymfonyTransport();
         $transporte->flush();
@@ -509,7 +625,11 @@ class RegistroInstitucionTest extends CasoMySql
         $this->assertCount(1, $mensajes, Artisan::output().' jobs='.DB::table('jobs')->count().' failed='.DB::table('failed_jobs')->count());
         $mensaje = $mensajes->sole()->getOriginalMessage();
         $this->assertSame($correo, $mensaje->getTo()[0]->getAddress());
-        $this->assertSame('Tu código de verificación | MasterExpress', $mensaje->getSubject());
+        $this->assertSame($asunto ?? match ($cola) {
+            'registro-institucion' => 'Tu código institucional | MasterExpress',
+            'cambio-correo' => 'Confirma tu nuevo correo | MasterExpress',
+            default => 'Tu código de verificación | MasterExpress',
+        }, $mensaje->getSubject());
         $this->assertSame(1, preg_match('/\b[0-9]{6}\b/', $mensaje->getTextBody(), $codigo));
 
         return $codigo[0];

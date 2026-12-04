@@ -11,6 +11,7 @@ if (process.argv.includes('--aceptacion') || (perfilAceptacion && !process.argv.
   const script = fileURLToPath(new URL('./aceptacion-local.ps1', import.meta.url));
   const args = ['-NoProfile', '-File', script];
   if (process.argv.includes('--reiniciar')) args.push('-ReiniciarWebApi');
+  if (process.argv.includes('--correo-sandbox')) args.push('-CorreoSandbox');
   const hijo = spawn('powershell.exe', args, { windowsHide: true, stdio: 'inherit' });
   const codigo = await new Promise((resolve, reject) => { hijo.on('error', reject); hijo.on('close', resolve); });
   process.exit(codigo ?? 1);

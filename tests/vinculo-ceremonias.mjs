@@ -1,9 +1,8 @@
 // Ejecutar con: node tests/vinculo-ceremonias.mjs "ruta al ejecutable de Chrome o Edge"
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
+import { crearDirectorioQA, limpiarDirectorioQA } from "./directorio-qa.mjs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -239,7 +238,7 @@ const { outputFiles: [bundle] } = await build({
   }],
 });
 
-const perfil = await mkdtemp(join(tmpdir(), "me-vinculo-"));
+const perfil = await crearDirectorioQA("me-vinculo-");
 const servidor = createServer();
 let proceso;
 try {
@@ -285,5 +284,5 @@ try {
   }
   servidor.closeAllConnections();
   servidor.close();
-  await rm(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  await limpiarDirectorioQA(perfil);
 }

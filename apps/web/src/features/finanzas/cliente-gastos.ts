@@ -7,14 +7,16 @@ const pesos = z.string().regex(/^\d+$/);
 const totales = z.object({ registrados_cop: pesos, anulados_cop: pesos });
 const opcion = z.object({ id: z.number().int().positive(), nombre: z.string() });
 const gasto = z.object({
-  id: z.string().uuid(), concepto: z.string(), categoria: z.string(), descripcion: z.string().nullable(),
+  id: z.string().uuid(), fecha_pago: z.string().nullable().optional(), concepto: z.string(), categoria: z.string(), descripcion: z.string().nullable(),
   fecha: z.string(), importe_cop: pesos, estado: z.enum(['registrado', 'anulado']),
   evento_id: z.number().int().nullable(), ceremonia_id: z.number().int().nullable(), ceremonia: z.string().nullable(),
+  ambito: z.enum(['general', 'evento', 'ceremonia']).optional(),
+  evento: z.object({ fecha: z.string(), lugar: z.string().nullable() }).nullish(), responsable: z.string().nullish(),
   institucion: opcion.nullable(), responsable_id: z.number().int(), revision: z.number().int(),
 });
 const listado = z.object({
   data: z.array(gasto), pagina: z.number(), ultima_pagina: z.number(), total_registros: z.number(),
-  general: totales, filtrado: totales,
+  general: totales, filtrado: totales, desde: z.number().nullish(), hasta: z.number().nullish(),
 });
 const opciones = z.object({
   instituciones: z.array(opcion), categorias: z.array(z.string()),
@@ -30,7 +32,7 @@ async function leer<T>(esquema: z.ZodType<T>, respuesta: Response): Promise<T> {
 }
 
 const revalidacion = {
-  retry: false, gcTime: 0, refetchOnWindowFocus: 'always', refetchOnReconnect: 'always',
+  retry: false, gcTime: 0, refetchInterval: 20000, refetchOnWindowFocus: 'always', refetchOnReconnect: 'always',
 } as const;
 
 function usarConsulta<T>(
@@ -42,9 +44,9 @@ function usarConsulta<T>(
   });
 }
 
-export function usarTotalGastos(actorId: number, habilitado = true) {
-  return usarConsulta(actorId, ['total'], async signal =>
-    (await leer(z.object({ data: totales }), await solicitar(ruta + '/total', signal))).data, habilitado);
+export function usarTotalGastos(actorId: number, habilitado = true, periodo: Filtros = {}) {
+  return usarConsulta(actorId, ['total', periodo], async signal =>
+    (await leer(z.object({ data: totales }), await solicitar(ruta + '/total?' + new URLSearchParams(periodo), signal))).data, habilitado);
 }
 
 export function usarListaGastos(actorId: number, pagina: number, filtros: Filtros) {

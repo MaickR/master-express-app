@@ -1,0 +1,106 @@
+const NOMBRE = 'masterexpress-operacion';
+const VERSION = 1;
+const VIGENCIA = 24 * 60 * 60 * 1000;
+
+function abrir() {
+  return new Promise((resolver, rechazar) => {
+    const peticion = indexedDB.open(NOMBRE, VERSION);
+    peticion.onupgradeneeded = () => {
+      const base = peticion.result;
+      base.createObjectStore('instalacion').put(crypto.randomUUID(), 'id');
+      base.createObjectStore('borradores', { keyPath: ['ambito', 'operationId'] }).createIndex('ambito', 'ambito');
+      base.createObjectStore('consultas', { keyPath: ['ambito', 'clave'] }).createIndex('ambito', 'ambito');
+    };
+    peticion.onerror = () => rechazar(peticion.error);
+    peticion.onblocked = () => rechazar(new Error('Cierra las otras ventanas para actualizar el almacenamiento.'));
+    peticion.onsuccess = () => {
+      peticion.result.onversionchange = () => peticion.result.close();
+      resolver(peticion.result);
+    };
+  });
+}
+
+function ejecutar(base, almacen, modo, operar) {
+  return new Promise((resolver, rechazar) => {
+    const transaccion = base.transaction(almacen, modo);
+    const peticion = operar(transaccion.objectStore(almacen));
+    transaccion.oncomplete = () => resolver(peticion.result);
+    transaccion.onabort = () => rechazar(transaccion.error ?? new Error('Operación local interrumpida.'));
+  });
+}
+
+async function enAmbito(cuenta, rol, operar) {
+  if (!Number.isSafeInteger(cuenta) || cuenta < 1 || !['administrador', 'vendedor'].includes(rol)) throw new Error('Identidad local inválida.');
+  const base = await abrir();
+  try {
+    const instalacion = await ejecutar(base, 'instalacion', 'readonly', almacen => almacen.get('id'));
+    return await operar(base, instalacion + ':' + cuenta + ':' + rol);
+  } finally {
+    base.close();
+  }
+}
+
+const formatoUuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+const estados = new Set(['borrador', 'pendiente', 'sincronizando', 'sincronizado', 'error', 'conflicto']);
+
+export function guardarBorrador(cuenta, borrador) {
+  const { operationId, tipo, estado, contenido, ventaId, dependeDe, resultado } = borrador;
+  if (!formatoUuid.test(operationId) || !estados.has(estado) || !['venta', 'abono'].includes(tipo)) throw new Error('Borrador inválido.');
+  if ((ventaId && !formatoUuid.test(ventaId)) || (dependeDe && !formatoUuid.test(dependeDe)) ||
+      (resultado && !formatoUuid.test(resultado))) throw new Error('Referencia comercial inválida.');
+  const campos = tipo === 'venta' ? ['registro_id', 'paquete_id', 'revision_paquete'] : ['importe_cop', 'serie', 'referencia_fisica', 'medio'];
+  const minimo = Object.fromEntries(campos.map(campo => {
+    const valor = contenido?.[campo];
+    if (typeof valor !== 'string' || valor.length > 64) throw new Error('Campo comercial inválido.');
+    return [campo, valor];
+  }));
+  return enAmbito(cuenta, 'vendedor', (base, ambito) => ejecutar(base, 'borradores', 'readwrite', almacen =>
+    almacen.put({ ambito, operationId, tipo, estado, contenido: minimo, ventaId, dependeDe, resultado,
+      creadaEn: borrador.creadaEn ?? Date.now(), actualizadaEn: Date.now(), intentos: borrador.intentos ?? 0 })));
+}
+
+export function listarBorradores(cuenta) {
+  return enAmbito(cuenta, 'vendedor', (base, ambito) => ejecutar(base, 'borradores', 'readonly', almacen =>
+    almacen.index('ambito').getAll(ambito)));
+}
+
+export function eliminarBorrador(cuenta, id) {
+  return enAmbito(cuenta, 'vendedor', (base, ambito) => new Promise((resolver, rechazar) => {
+    const tx = base.transaction('borradores', 'readwrite');
+    const almacen = tx.objectStore('borradores');
+    const filas = almacen.index('ambito').getAll(ambito);
+    let dependencias = false;
+    filas.onsuccess = () => {
+      dependencias = filas.result.some(fila => fila.dependeDe === id && fila.estado !== 'sincronizado');
+      if (!dependencias) almacen.delete([ambito, id]);
+    };
+    tx.oncomplete = () => dependencias ? rechazar(new Error('Hay abonos pendientes vinculados a esta venta.')) : resolver();
+    tx.onabort = () => rechazar(tx.error);
+  }));
+}
+
+export function guardarConsultaAdministrativa(cuenta, resumen, agenda = [], catalogo = []) {
+  const campos = {
+    graduandos: resumen.graduandos?.total, colaboradores: resumen.colaboradores?.total, eventos: resumen.eventos?.total,
+    proximos: resumen.eventos?.proximos, ceremonias: resumen.eventos?.ceremonias, paquetes: resumen.paquetes,
+  };
+  const datos = Object.fromEntries(Object.entries(campos).filter(([, valor]) => Number.isSafeInteger(valor) && valor >= 0));
+  return enAmbito(cuenta, 'administrador', (base, ambito) => ejecutar(base, 'consultas', 'readwrite', almacen =>
+    almacen.put({ ambito, clave: 'operacion', datos, sincronizadaEn: Date.now(),
+      agenda: agenda.slice(0, 25).map(evento => ({ fecha: evento.fecha, institucion: evento.institucion.nombre,
+        sede: evento.sede?.nombre ?? '', ceremonias: evento.numero_ceremonias })),
+      catalogo: catalogo.slice(0, 25).map(paquete => ({ referencia: paquete.referencia, nombre: paquete.nombre, precio: paquete.precio })),
+    })));
+}
+
+export async function leerConsultaAdministrativa(cuenta) {
+  const copia = await enAmbito(cuenta, 'administrador', (base, ambito) => ejecutar(base, 'consultas', 'readonly', almacen =>
+    almacen.get([ambito, 'operacion'])));
+  if (!copia) return null;
+  return { ...copia, vencida: Date.now() - copia.sincronizadaEn >= VIGENCIA };
+}
+
+export function limpiarConsultas(cuenta) {
+  return enAmbito(cuenta, 'administrador', (base, ambito) => ejecutar(base, 'consultas', 'readwrite', almacen =>
+    almacen.delete([ambito, 'operacion'])));
+}

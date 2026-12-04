@@ -4,7 +4,6 @@ import { Send, Filter, X, Loader2, CheckCircle, AlertCircle, Users } from "lucid
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
-import { Badge } from "@/shared/ui/badge";
 import { Label } from "@/shared/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { buildEmailHTML, DEFAULT_SUBJECTS, EMAIL_LABELS, EMAIL_TYPES, sendEmail } from "@/integrations/emailjs/emailService";

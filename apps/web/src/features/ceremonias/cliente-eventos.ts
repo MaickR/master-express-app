@@ -12,6 +12,10 @@ const contratoCeremonia = z.object({
   orden: z.number().int(),
   graduandos_vinculados: z.number().int().optional(),
   programas: z.array(z.string()).optional(),
+  lugar: z.string().nullish(),
+  graduandos_previstos: z.number().int().nullish(),
+  responsable: z.string().nullish(),
+  observaciones: z.string().nullish(),
 });
 const contratoEvento = z.object({
   id: z.number().int(),
@@ -30,13 +34,16 @@ const contratoEventoConCeremonias = contratoEvento.extend({ ceremonias: z.array(
 const contratoProgramacionInstitucional = contratoListado.extend({ data: z.array(contratoEventoConCeremonias) });
 const contratoDetalle = contratoEventoConCeremonias.extend({
   revision: z.number().int(),
+  datos_ceremonias_habilitados: z.boolean().optional(),
+  total_inscripciones: z.number().int().optional(),
   graduandos_previstos: z.number().int().nullable(),
   responsable: z.string().nullable(),
   observaciones: z.string().nullable(),
   cancelado_en: z.string().nullable(),
 });
 const contratoListaOperativa = contratoListado.extend({
-  meta: z.object({ total: z.number().int() }),
+  meta: z.object({ total: z.number().int(), from: z.number().nullish(), to: z.number().nullish() }),
+  datos_ceremonias_habilitados: z.boolean().optional(),
   fecha_operativa: z.string(),
 });
 
@@ -54,6 +61,7 @@ export type AltaEvento = {
   fecha: string;
   lugar: string | null;
   numero_ceremonias: number;
+  ceremonias?: { nombre: string | null; hora: string | null }[];
   operation_id: string;
 };
 
@@ -71,10 +79,10 @@ export async function consultarInstituciones(signal: AbortSignal) {
 export async function consultarEventos(pagina: number, signal: AbortSignal, filtros: Record<string, string>) {
   const parametros = new URLSearchParams({ page: String(pagina) });
   for (const [clave, valor] of Object.entries(filtros)) if (valor.trim()) parametros.set(clave, valor.trim());
-  const { data, links, meta, fecha_operativa } = await leer(
+  const { data, links, meta, fecha_operativa, datos_ceremonias_habilitados } = await leer(
     await solicitar('/api/eventos?' + parametros, signal), contratoListaOperativa,
   );
-  return { eventos: data, hayMas: links.next !== null, total: meta.total, fechaOperativa: fecha_operativa };
+  return { eventos: data, hayMas: links.next !== null, total: meta.total, desde: meta.from, hasta: meta.to, fechaOperativa: fecha_operativa, datosCeremonias: datos_ceremonias_habilitados };
 }
 
 export async function consultarProgramacionInstitucional(vinculoId: number, pagina: number, signal: AbortSignal) {

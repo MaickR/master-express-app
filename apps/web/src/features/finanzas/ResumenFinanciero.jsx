@@ -1,37 +1,80 @@
-import { Card, CardContent } from '@/shared/ui/card';
+import { BarChart3, PiggyBank, Wallet } from 'lucide-react';
+import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
+import { useConciliacion } from './conciliacion';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/shared/ui/button';
+import { Input } from '@/shared/ui/input';
+import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
+import { usarResumen } from '@/features/paneles/cliente-resumen';
+import { usarFinanzas } from '@/features/ventas/cliente-comercial';
+import { Ventas } from '@/features/ventas/consulta-comercial';
+import IndicadorDetallado from '@/shared/components/indicador-detallado';
 import { estadoTotalGastos, formatoCOP, usarTotalGastos } from './cliente-gastos';
 
-export default function ResumenFinanciero({ actorId }) {
-  const total = usarTotalGastos(actorId);
-
-  return (
-    <div className="space-y-4">
-      <h2 className="font-heading text-2xl font-bold">Resumen financiero</h2>
-      <dl className="grid gap-3 sm:grid-cols-2">
-        {[
-          ['Gastos registrados vigentes', estadoTotalGastos(total)],
-          ['Importe de gastos anulados', total.data && !total.isError ? formatoCOP(total.data.anulados_cop) : 'Sin información disponible'],
-          ['Gastos pagados', 'Sin información disponible'],
-          ['Ventas registradas', 'Pendiente de gestión de ventas'],
-          ['Recaudos confirmados', 'Pendiente de gestión de recaudos'],
-          ['Pendiente por cobrar', 'Pendiente de gestión de ventas y recaudos'],
-          ['Resultado financiero', 'Pendiente de ventas, recaudos y confirmación de pagos'],
-        ].map(([etiqueta, valor]) => (
-          <Card key={etiqueta}>
-            <CardContent className="space-y-1 p-4">
-              <dt className="text-sm text-muted-foreground">{etiqueta}</dt>
-              <dd className="break-words font-semibold tabular-nums">{valor}</dd>
-            </CardContent>
-          </Card>
-        ))}
-      </dl>
-      {total.isError && (
-        <div role="alert" className="space-y-2">
-          <p>No se pudieron consultar los totales de gastos.</p>
-          <Button variant="outline" className="min-h-11" onClick={() => total.refetch()}>Volver a intentar</Button>
-        </div>
-      )}
-    </div>
-  );
+export default function ResumenFinanciero({ actorId, navegar, atencionInicial }) {
+  const [periodo, filtrar] = useState({});
+  const [atencion, filtrarAtencion] = useState(atencionInicial);
+  const tituloVentas = useRef(null);
+  useEffect(() => {
+    if (atencionInicial) tituloVentas.current?.focus();
+  }, [atencionInicial]);
+  const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(filtrar);
+  const gastos = usarTotalGastos(actorId, true, periodo);
+  const resumen = usarResumen(actorId);
+  const comercial = usarFinanzas(actorId, periodo);
+  const corte = useConciliacion(actorId, periodo);
+  const k = corte.isSuccess && corte.data.disponible ? corte.data : null;
+  const c = comercial.isSuccess ? comercial.data : null;
+  const pesos = n => n == null ? 'Sin información disponible' : formatoCOP(n);
+  const g = gastos.isSuccess ? gastos.data : null;
+  const personas = resumen.isSuccess && resumen.data.graduandos;
+  const grupos = [
+    ['Ingresos y cartera', [
+      ['Ventas registradas', pesos(c?.vendido_cop), 'Valor de los paquetes al momento de la venta.'],
+      ['Recaudos confirmados', pesos(k?.recaudado_cop), 'Abonos que ya tienen confirmación registrada.'],
+      ['Cartera · Pendiente por cobrar', pesos(k?.cartera_cop), 'Valor vendido menos recaudos confirmados.'],
+      ['Total abonado', pesos(k?.abonado_cop), 'Todos los abonos registrados, incluidos los que esperan verificación.'],
+      ['Abonos pendientes de confirmar', pesos(k?.por_confirmar_cop), 'Importe de abonos que requieren confirmación.'],
+      ['Pagos completos', c?.completas, 'Ventas cuyo saldo confirmado es cero.'],
+      ['Pagos pendientes', c?.pendientes, 'Ventas que conservan saldo después del recaudo confirmado.'],
+    ]],
+    ['Gastos de la operación', [
+      ['Gastos registrados vigentes', estadoTotalGastos(gastos), 'Gastos vigentes según la fecha de registro.', 'gastos'],
+      ['Gastos efectivamente pagados', pesos(k?.gastos_pagados_cop), 'Pagos según la fecha efectiva.', 'gastos'],
+      ['Gastos pendientes de pago', pesos(k?.gastos_pendientes_cop), 'Gastos vigentes del período sin pago al corte.', 'gastos'],
+      ['Importe de gastos anulados', pesos(g?.anulados_cop), 'Importe histórico excluido del total vigente.', 'gastos'],
+    ]],
+    ['Operación', [
+      ['Graduandos', personas?.total, 'Personas registradas, con independencia de sus ventas.', 'registros'],
+    ]],
+  ];
+  const caja = pesos(k?.resultado_caja_cop);
+  return <div className="space-y-5">
+    <EncabezadoOperativo titulo="Resumen financiero" icono={PiggyBank}
+      descripcion="Consulta recaudos, cartera y egresos durante el período seleccionado."
+      acciones={<><Button type="button" variant="outline" className="min-h-11" onClick={() => navegar('reportes', 'financiero')}>Conciliación</Button>
+      <Button type="button" variant="outline" className="min-h-11" onClick={() => navegar('reportes')}><BarChart3 aria-hidden="true" /> Reportes</Button></>} />
+    <form aria-label="Filtrar resumen financiero" className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3 text-sm sm:p-4" {...formulario}>
+      <label>Desde<Input name="desde" type="date" className="min-h-11" /></label>
+      <label>Hasta<Input name="hasta" type="date" className="min-h-11" aria-invalid={rangoInvalido} /></label>
+      {modificado && <Button type="reset" variant="outline">Limpiar filtros</Button>}
+      {rangoInvalido && <p role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
+    </form>
+    <p className="text-sm text-muted-foreground">{Object.keys(periodo).length
+      ? 'Ventas y abonos por fecha de registro. Recaudos por fecha de confirmación y pagos de gasto por fecha efectiva. Graduandos corresponde al total general.'
+      : 'Acumulado de toda la operación · COP'}</p>
+    <IndicadorDetallado titulo="Resultado de caja" valor={caja} icono={Wallet}
+      descripcion="Recaudos confirmados menos gastos pagados." filas={k ? [['Resultado de caja', caja]] : []} destacado />
+    {grupos.map(([grupo, tarjetas]) => <section key={grupo} className="space-y-2">
+      <h3 className="font-heading text-lg font-semibold">{grupo}</h3>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{tarjetas.map(([titulo, valor, descripcion, destino]) =>
+        <IndicadorDetallado key={titulo} titulo={titulo} valor={valor ?? 'Sin información disponible'} descripcion={descripcion}
+          filas={valor == null ? [] : [[titulo, valor]]} accion={destino === 'registros' ? 'Consultar graduandos' : 'Consultar gastos'}
+          alAbrir={destino ? () => navegar(destino) : undefined} />)}</div>
+    </section>)}
+    {[['gastos', gastos], ['finanzas', comercial], ['graduandos', resumen], ['conciliación', corte]].map(([nombre, consulta]) => consulta.isError &&
+      <button type="button" key={nombre} className="min-h-11 underline" onClick={() => consulta.refetch()}>Reintentar consulta de {nombre}</button>)}
+    <Ventas key={JSON.stringify(periodo)} actorId={actorId} periodo={periodo} atencion={atencion} alFiltrarAtencion={filtrarAtencion}
+      tituloRef={tituloVentas} />
+  </div>;
 }

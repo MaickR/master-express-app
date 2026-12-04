@@ -37,10 +37,26 @@ class User extends Authenticatable
         return $this->belongsToMany(Rol::class, 'rol_user')->withTimestamps();
     }
 
-    /** @return list<string> */
+    /**
+     * Roles que pueden abrir sesión operativa.
+     * El indicador comercial habilita únicamente el acceso al flujo mínimo de cada rol.
+     *
+     * @return list<string>
+     */
+    public static function rolesHabilitados(): array
+    {
+        return config('comercial.habilitado') ? [...self::ROLES_DE_ACCESO, 'vendedor', 'finanzas'] : self::ROLES_DE_ACCESO;
+    }
+
+    /** @return HasMany<EventoDeCuenta, $this> */
+    public function eventosDeCuenta(): HasMany
+    {
+        return $this->hasMany(EventoDeCuenta::class, 'cuenta_id');
+    }
+
     public function codigosDeAcceso(): array
     {
-        return $this->roles()->whereIn('codigo', self::ROLES_DE_ACCESO)
+        return $this->roles()->whereIn('codigo', self::rolesHabilitados())
             ->orderBy('codigo')->pluck('codigo')->all();
     }
 
@@ -67,7 +83,7 @@ class User extends Authenticatable
         $consulta->where('activa', true)
             ->whereNotNull('email_verified_at')
             ->whereHas('roles', fn (Builder $roles) => $roles->where('codigo', 'graduando'))
-            ->whereDoesntHave('roles', fn (Builder $roles) => $roles->whereIn('codigo', self::ROLES_DE_ACCESO));
+            ->whereDoesntHave('roles', fn (Builder $roles) => $roles->whereIn('codigo', self::rolesHabilitados()));
     }
 
     public function puedeRecuperarContrasena(): bool

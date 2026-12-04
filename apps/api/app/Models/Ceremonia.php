@@ -6,10 +6,18 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Schema;
 
-#[Fillable(['nombre', 'hora', 'orden'])]
+#[Fillable(['nombre', 'hora', 'orden', 'lugar', 'graduandos_previstos', 'responsable', 'observaciones'])]
 class Ceremonia extends Model
 {
+    public const array CAMPOS_PARTICULARES = ['lugar', 'graduandos_previstos', 'responsable', 'observaciones'];
+
+    public static function disponeDeDatosParticulares(): bool
+    {
+        return Schema::hasColumns('ceremonias', self::CAMPOS_PARTICULARES);
+    }
+
     protected $table = 'ceremonias';
 
     /** @return BelongsTo<Evento, $this> */

@@ -1,28 +1,32 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { base44 } from "@/integrations/base44/base44Client";
 import {
   Users, CalendarDays, DollarSign, GraduationCap,
   Shield,
   ClipboardList, BarChart3, Wallet, PiggyBank, Home, Mail, Trash2,
   ArrowUpRight, Building2, Link2
 } from "lucide-react";
+import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import PanelOperativo from "@/shared/components/PanelOperativo";
-import IndicadoresPanel from "@/shared/components/IndicadoresPanel";
 import GestionEventos from "@/features/ceremonias/GestionEventos";
-import { consultarEventos } from "@/features/ceremonias/cliente-eventos";
+import PapeleraPaquetes from "@/features/ventas/papelera-paquetes";
 import GestionPrecios from "@/features/ventas/GestionPrecios";
 import GestionGastos from "@/features/finanzas/GestionGastos";
-import { listarGraduandos } from "@/features/graduandos/cliente-graduandos";
 import GestionGraduandos from "@/features/graduandos/gestion-graduandos";
 import Reportes from "@/features/reportes/Reportes";
 import ResumenFinanciero from "@/features/finanzas/ResumenFinanciero";
-import { estadoTotalGastos, usarTotalGastos } from "@/features/finanzas/cliente-gastos";
+import IndicadorDetallado from "@/shared/components/indicador-detallado";
+import { usarFinanzas } from "@/features/ventas/cliente-comercial";
+import AsignacionesComerciales from '@/features/ventas/asignaciones-comerciales';
+import ConsultaAdministrativaLocal, { useCopiaAdministrativa } from './consulta-administrativa-local';
+import { useEstadoConexion } from '@/shared/components/indicador-conexion';
+import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import { useConciliacion } from '@/features/finanzas/conciliacion';
+import { usarResumen } from "./cliente-resumen";
+import { formatoCOP, estadoTotalGastos, usarTotalGastos } from "@/features/finanzas/cliente-gastos";
 import GestionCuentasInternas from "@/features/personal/GestionCuentasInternas";
-import ExportarExcel from "@/features/graduandos/ExportarExcel";
 import GestionCorreos from "@/features/correo/GestionCorreos";
-import PapeleraGraduandos from "@/features/graduandos/PapeleraGraduandos";
 import SolicitudesInstitucionales from "@/features/paneles/SolicitudesInstitucionales.jsx";
+import InstitucionesActivas from "./InstitucionesActivas";
 import VinculacionGraduandos from "@/features/paneles/VinculacionGraduandos.jsx";
 
 const TABS = [
@@ -36,8 +40,10 @@ const TABS = [
   { id: "exportar",      label: "Exportar a Excel",        icon: ClipboardList, group: "datos" },
   { id: "cuentas-internas", label: "Cuentas internas",       icon: Shield,        group: "gestion" },
   { id: "solicitudes-institucionales", label: "Solicitudes institucionales", icon: Building2, group: "gestion" },
-  { id: "vinculacion-graduandos", label: "Vinculación de graduandos", icon: Link2, group: "gestion" },
-  { id: "correos",         label: "Correos Electrónicos", icon: Mail,          group: "datos" },
+  { id: "instituciones-activas", label: "Instituciones activas", icon: Building2, group: "gestion" },
+  { id: "asignaciones", label: "Asignaciones de vendedores", icon: Link2, group: "gestion" },
+  { id: "vinculacion-graduandos", label: "Vinculación de cuentas de graduandos", icon: Link2, group: "gestion" },
+  { id: "correos",         label: "Comunicaciones", icon: Mail,          group: "datos" },
   { id: "papelera",        label: "Papelera",             icon: Trash2,        group: "datos" },
 ];
 
@@ -55,84 +61,134 @@ const gruposNavegacion = GROUPS.map(grupo => ({
 /** @param {{ identidad: import('@/features/acceso/cliente-sesion').Identidad }} props */
 export default function AdminDashboard({ identidad }) {
   const [activeTab, setActiveTab] = useState("panel");
-  const colaboradores = useQuery({
-    queryKey: ["colaboradores-activos", identidad.id],
-    queryFn: () => base44.entities.Colaborador.filter({ activo: true }),
-    enabled: activeTab === "panel", gcTime: 0, retry: false,
-  });
-  const gastos = usarTotalGastos(identidad.id, activeTab === "panel");
-  const graduandosOperativos = useQuery({
-    queryKey: ["gestion-graduandos", identidad.id, "resumen"],
-    queryFn: ({ signal }) => listarGraduandos(1, {}, signal),
-    enabled: activeTab === "panel", gcTime: 0, retry: false,
-    refetchOnWindowFocus: "always", refetchOnReconnect: "always",
-  });
-  const programacion = useQuery({
-    queryKey: ["programacion", identidad.id, "listado", "activa", 1, {}],
-    queryFn: ({ signal }) => consultarEventos(1, signal, { vista: "activa" }),
-    enabled: activeTab === "panel",
-    refetchOnWindowFocus: "always",
-    refetchOnReconnect: "always",
-    gcTime: 0,
-    retry: false,
-  });
+  const [filtroPendiente, fijarFiltroPendiente] = useState("");
+  const [etiquetasContexto, fijarEtiquetasContexto] = useState(undefined);
+  const [origenEvento, fijarOrigenEvento] = useState(null);
+  const [regresoEvento, fijarRegresoEvento] = useState(null);
+  const conexion = useEstadoConexion();
+  const resumen = usarResumen(identidad.id);
+  const sincronizacion = useCopiaAdministrativa(identidad.id, conexion.conectado, resumen.isSuccess ? resumen.data : null);
+  const contexto = typeof filtroPendiente === 'object' ? filtroPendiente : undefined;
   const activeTabDef = TABS.find(t => t.id === activeTab);
+  function navegar(destino, filtro = "", origen = null, etiquetas) {
+    fijarOrigenEvento(origen);
+    fijarEtiquetasContexto(etiquetas);
+    fijarRegresoEvento(null);
+    fijarFiltroPendiente(filtro);
+    setActiveTab(destino);
+    if (filtro && typeof filtro === 'object') {
+      requestAnimationFrame(() => document.querySelector('#contenido-panel [data-titulo-operativo]')?.focus());
+    }
+  }
 
   // Renderiza solo el tab activo — sin key animada para evitar re-mount
   const renderContent = () => {
     switch (activeTab) {
-      case "panel":           return <PanelHome graduandosOperativos={graduandosOperativos} colaboradores={colaboradores} programacion={programacion} gastos={gastos} onNavigate={setActiveTab} />;
-      case "eventos":         return <GestionEventos actorId={identidad.id} />;
-      case "precios":         return <GestionPrecios />;
-      case "gastos":          return <GestionGastos actorId={identidad.id} />;
-      case "resumen":         return <ResumenFinanciero actorId={identidad.id} />;
-      case "registros":       return <GestionGraduandos actorId={identidad.id} />;
-      case "reportes":        return <Reportes actorId={identidad.id} />;
-      case "exportar":        return <ExportarExcel />;
+      case "panel":           return <PanelHome actorId={identidad.id} onNavigate={navegar} />;
+      case "eventos":         return <GestionEventos actorId={identidad.id} estadoInicial={contexto ? "" : filtroPendiente} ambitoInicial={contexto} navegar={navegar} regreso={regresoEvento} />;
+      case "precios":         return <GestionPrecios actorId={identidad.id} />;
+      case "gastos":          return <GestionGastos actorId={identidad.id} contexto={contexto} />;
+      case "resumen":         return <ResumenFinanciero actorId={identidad.id} navegar={navegar} atencionInicial={filtroPendiente} />;
+      case "registros":       return <GestionGraduandos actorId={identidad.id} contexto={contexto} etiquetasContexto={etiquetasContexto} />;
+      case "reportes":        return <Reportes actorId={identidad.id} inicial={contexto ? "gastos" : filtroPendiente || undefined} contexto={contexto} />;
+      case "exportar":        return <Reportes actorId={identidad.id} exportar />;
       case "cuentas-internas": return <GestionCuentasInternas actorId={identidad.id} />;
       case "solicitudes-institucionales": return <SolicitudesInstitucionales />;
-      case "vinculacion-graduandos": return <VinculacionGraduandos actorId={identidad.id} />;
-      case "correos":         return <GestionCorreos />;
-      case "papelera":        return <PapeleraGraduandos />;
+      case "instituciones-activas": return <InstitucionesActivas actorId={identidad.id} navegar={navegar} />;
+      case "asignaciones": return <AsignacionesComerciales actorId={identidad.id} contexto={contexto} />;
+      case "vinculacion-graduandos": return <VinculacionGraduandos actorId={identidad.id} navegar={navegar} estadoInicial={filtroPendiente} />;
+      case "correos":         return <GestionCorreos actorId={identidad.id} />;
+      case "papelera":        return <PapeleraPaquetes actorId={identidad.id} />;
       default:                return null;
     }
   };
 
   return (
     <PanelOperativo grupos={gruposNavegacion} activo={activeTab} rol="Administrador" nombre={identidad.nombre}
-      alSeleccionar={setActiveTab}>
+      alSeleccionar={navegar} sincronizacion={sincronizacion}>
       <div className="panel-pagina">
+        {origenEvento && conexion.red && !conexion.apiInaccesible && <button type="button" className="panel-accion mb-4"
+          onClick={() => {
+            navegar('eventos');
+            fijarRegresoEvento(origenEvento);
+          }}>Volver al detalle del evento</button>}
         {activeTab !== "panel" && activeTab !== "cuentas-internas" && <h1 className="sr-only" tabIndex={-1}>{activeTabDef?.label}</h1>}
-        {renderContent()}
+        {conexion.red && !conexion.apiInaccesible ? renderContent() : <ConsultaAdministrativaLocal copia={sincronizacion.copia} />}
       </div>
     </PanelOperativo>
   );
 }
 
 // ─── Panel Home ───────────────────────────────────────────────────────────────
-function PanelHome({ graduandosOperativos, colaboradores, programacion, gastos, onNavigate }) {
-  /** @type {React.ComponentProps<typeof IndicadoresPanel>["indicadores"]} */
+function PanelHome({ actorId, onNavigate }) {
+  const resumen = usarResumen(actorId);
+  const gastos = usarTotalGastos(actorId);
+  const comercial = usarFinanzas(actorId);
+  const conciliacion = useConciliacion(actorId);
+  const corte = conciliacion.isSuccess && conciliacion.data.disponible ? conciliacion.data : null;
+  const cifras = comercial.isSuccess ? comercial.data : null;
+  const moneda = n => n == null ? 'Sin información disponible' : formatoCOP(n);
+  const datos = resumen.isError ? null : resumen.data;
+  const pendientes = [
+    ['Solicitudes institucionales por revisar', 'Revisa las solicitudes en espera de aprobación.', Building2, datos?.solicitudes_pendientes, 'solicitudes-institucionales'],
+    ['Graduandos sin vínculo de cuenta', 'Abre los registros que aún requieren vinculación.', Link2, datos?.graduandos?.sin_vinculo, 'vinculacion-graduandos', 'sin_vinculo'],
+    ['Ventas con saldo pendiente', 'Consulta las ventas con cobro pendiente.', Wallet, cifras?.pendientes, 'resumen', 'saldo-pendiente'],
+    ['Abonos por confirmar', 'Revisa los recibos pendientes de confirmación.', PiggyBank, corte?.abonos_pendientes, 'resumen', 'abonos-por-confirmar'],
+    ['Eventos próximos', 'Consulta la programación por realizar.', CalendarDays, datos?.eventos?.proximos, 'eventos', 'proximo'],
+  ];
+  const valor = dato => dato ?? (resumen.isPending ? 'Cargando…' : 'Sin información disponible');
+  const totales = gastos.isError ? null : gastos.data;
   const indicadores = [
-    { label: "Graduandos", value: graduandosOperativos.data?.total ?? (graduandosOperativos.isFetching ? "Cargando…" : "Sin consulta"), icon: GraduationCap },
-    { label: "Colaboradores", value: colaboradores.data?.length ?? (colaboradores.isFetching ? "Cargando…" : "Sin consulta"), icon: Users },
-    { label: "Eventos activos", value: programacion.data?.total ?? (programacion.isFetching ? "Cargando…" : "Sin consulta"), icon: CalendarDays },
-    { label: "Gastos registrados vigentes", value: estadoTotalGastos(gastos), icon: Wallet, tono: "neutro" },
+    ['Graduandos', valor(datos?.graduandos?.total), GraduationCap, 'Personas registradas en la operación.', [
+      ['Personas', datos?.graduandos?.total], ['Sin vínculo de cuenta', datos?.graduandos?.sin_vinculo],
+      ['Vinculados', datos?.graduandos && datos.graduandos.total - datos.graduandos.sin_vinculo],
+      ['Inscripciones', datos?.graduandos?.inscripciones]], 'registros', 'Ver graduandos'],
+    ['Colaboradores', valor(datos?.colaboradores?.total), Users, 'Cuentas con el rol Colaborador.', [
+      ['Activos', datos?.colaboradores?.activos], ['Suspendidos', datos?.colaboradores?.suspendidos]], 'cuentas-internas', 'Ver cuentas internas'],
+    ['Eventos', valor(datos?.eventos?.total), CalendarDays, 'Programación e historial según la fecha de Bogotá.', [
+      ['Próximos', datos?.eventos?.proximos], ['En ejecución', datos?.eventos?.en_ejecucion],
+      ['Finalizados', datos?.eventos?.finalizados], ['Cancelados', datos?.eventos?.cancelados],
+      ['Ceremonias', datos?.eventos?.ceremonias]], 'eventos', 'Ver eventos'],
+    ['Pagos', comercial.isSuccess ? cifras.operaciones : 'Sin información disponible', PiggyBank, 'Ventas clasificadas por el saldo que queda después de los abonos confirmados.', [['Ventas pagadas', cifras?.completas], ['Ventas con saldo', cifras?.pendientes], ['Abonos por confirmar', corte?.abonos_pendientes], ['Cartera', moneda(corte?.cartera_cop ?? cifras?.saldo_cop)]], 'resumen', 'Ver resumen financiero'],
+    ['Ingresos', moneda(cifras?.recaudado_cop), DollarSign, 'Recaudos con confirmación registrada. No incluye ventas que todavía no se han cobrado.', [['Recaudos confirmados', moneda(corte?.recaudado_cop ?? cifras?.recaudado_cop)], ['Abonos registrados', moneda(corte?.abonado_cop ?? cifras?.abonado_cop)], ['Fecha de corte', fechaColombiana(corte?.corte) || null], ...(corte?.recaudos_por_medio ?? []).map(fila => ['Medio · ' + fila.medio, moneda(fila.importe_cop)])], 'resumen', 'Ver resumen financiero'],
+    ['Gastos', estadoTotalGastos(gastos), Wallet, 'Gastos registrados durante toda la operación, en pesos colombianos.', [
+      ['Vigentes', totales && formatoCOP(totales.registrados_cop)], ['Anulados', totales && formatoCOP(totales.anulados_cop)], ['Pagados', moneda(corte?.gastos_pagados_cop)], ['Pendientes de pago', moneda(corte?.gastos_pendientes_cop)], ...(corte?.gastos_por_categoria ?? []).map(fila => ['Categoría · ' + fila.categoria, moneda(fila.importe_cop)])], 'gastos', 'Ver gastos'],
   ];
 
   return (
     <div className="space-y-7">
-      <div className="panel-portada">
-        <div>
-          <h1 tabIndex={-1}>Panel de administración</h1>
-          <p>Consulta los registros, las ceremonias y los resultados de la operación.</p>
-        </div>
-      </div>
+      <EncabezadoOperativo nivel={1} titulo="Panel de administración" icono={Home}
+        descripcion="Consulta el estado de la operación y abre los pendientes que requieren tu atención." />
 
       <section aria-labelledby="indicadores-admin" className="space-y-3">
         <h2 id="indicadores-admin" className="font-heading text-lg font-semibold">Indicadores de la operación</h2>
-        <IndicadoresPanel indicadores={indicadores} />
-        {programacion.isError && <p role="alert" className="text-sm text-error">No se pudo consultar el total de eventos activos. <button className="underline" type="button" onClick={() => programacion.refetch()}>Volver a intentar</button></p>}
+        <div className="panel-indicadores sm:grid-cols-3">{indicadores.map(([titulo, importe, icono, descripcion, filas, destino, accion]) =>
+          <IndicadorDetallado key={titulo} titulo={titulo} valor={importe} icono={icono} descripcion={descripcion} filas={filas}
+            accion={accion} alAbrir={() => onNavigate(destino)} />)}</div>
+        {resumen.isError && <p role="alert">No se pudo consultar la operación. <button type="button" className="underline" onClick={() => resumen.refetch()}>Volver a intentar</button></p>}
+        {comercial.isError && <p role="alert">No se pudo consultar pagos e ingresos. <button type="button" className="underline" onClick={() => comercial.refetch()}>Volver a intentar</button></p>}
         {gastos.isError && <p role="alert" className="text-sm text-error">No se pudo consultar el total de gastos. <button className="underline" type="button" onClick={() => gastos.refetch()}>Volver a intentar</button></p>}
+      </section>
+
+      <section className="min-w-0 space-y-3" aria-labelledby="pendientes-admin">
+        <h2 id="pendientes-admin" className="font-heading text-lg font-semibold">Pendientes de atención</h2>
+        <ul className="overflow-hidden rounded-xl border bg-card">
+          {pendientes.filter(([, , , cantidad]) => cantidad > 0).map(([etiqueta, descripcion, Icono, cantidad, destino, filtro]) =>
+            <li key={etiqueta} className="border-b last:border-b-0">
+              <button type="button" className="flex min-h-16 w-full items-center gap-3 p-3 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
+                onClick={() => onNavigate(destino, filtro)}>
+                <span className="panel-indicador__icono shrink-0"><Icono className="size-4" aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{etiqueta}</span>
+                  <span className="block text-xs text-muted-foreground sm:text-sm">{descripcion}</span>
+                </span>
+                <strong className="min-w-8 rounded-full bg-[hsl(var(--primary-suave))] px-2 py-1 text-center tabular-nums text-[hsl(var(--primary-suave-foreground))]">{cantidad}</strong>
+                <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            </li>)}
+          {pendientes.every(([, , , n]) => n === 0) && <li className="p-4 text-sm text-exito">Todo al día.</li>}
+          {pendientes.some(([, , , n]) => n == null) && <li className="p-4 text-sm text-muted-foreground" role="status">{resumen.isPending || comercial.isPending || conciliacion.isPending ? 'Consultando pendientes…' : 'Hay pendientes que no se pudieron consultar.'}</li>}
+        </ul>
       </section>
 
       <section aria-labelledby="accesos-admin" className="space-y-3">
@@ -144,7 +200,7 @@ function PanelHome({ graduandosOperativos, colaboradores, programacion, gastos, 
             { id: "registros", label: "Ver registros de graduandos", desc: "Consulta los registros de la operación.", icon: ClipboardList },
             { id: "vinculacion-graduandos", label: "Vincular graduandos", desc: "Relaciona una cuenta con su identidad operativa.", icon: Link2 },
           ].map(action => (
-            <button key={action.id} type="button" onClick={() => onNavigate(action.id)} className="panel-acceso">
+            <button key={action.id} type="button" onClick={() => onNavigate(action.id)} className="panel-acceso h-full">
               <span className="panel-indicador__icono shrink-0">
                 <action.icon aria-hidden="true" className="size-[18px]" />
               </span>

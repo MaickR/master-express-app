@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
+import { crearDirectorioQA, limpiarDirectorioQA } from "./directorio-qa.mjs";
 import { join } from "node:path";
 import { setTimeout as esperarMs } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -139,7 +139,7 @@ const servidor = createServer(async (peticion, respuesta) => {
   respuesta.setHeader("Content-Security-Policy", `default-src 'none'; script-src 'self' 'sha256-${hashTema}'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'`);
   respuesta.end(contenido);
 });
-const perfil = await mkdtemp(join(tmpdir(), "me-interfaz-"));
+const perfil = await crearDirectorioQA("me-interfaz-");
 const errores = [];
 let proceso, conexion;
 
@@ -617,5 +617,5 @@ try {
   }
   servidor.closeAllConnections();
   servidor.close();
-  await rm(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  await limpiarDirectorioQA(perfil);
 }

@@ -1,5 +1,15 @@
 # Sesión de MasterExpress Control
 
+## Perfil y correo de aceptación
+
+El titular solicita el cambio en `POST /api/mi-perfil/correo/codigo` con su contraseña actual y confirma en `POST /api/mi-perfil/correo/confirmacion`. El código se vincula a la cuenta, sesión y versión de sesión. El correo anterior sigue activo hasta confirmar. Laravel vuelve a validar unicidad en la transacción, consume el código, revoca sesiones, elimina el token de recuperación anterior y audita el cambio. La interfaz pide ingresar de nuevo y limpia las copias privadas conforme a ME-PWA.
+
+El cambio ordinario y el inicial mantienen el mínimo de 12 caracteres y el límite efectivo del algoritmo de hash. El usuario recibe mensajes breves por campo. La recuperación pública conserva la respuesta genérica y el perfil ofrece una solicitud contextual para el correo verificado.
+
+La aceptación usa SMTPS de Resend con verificación TLS, cuatro colas dedicadas y una lista explícita de destinatarios de QA. El arranque persistente comprueba el origen, el esquema, el transporte y el trabajador. El entorno automatizado conserva `array`.
+
+El arranque habitual exige el perfil privado `aceptacion-correo-verificado.dpapi`. Usa el remitente `MasterExpress Control <no-reply@notificaciones.masterexpress.com.co>` y Reply-To `gerencia@masterexpress.com.co`, excluido de los destinatarios de autenticación. Para una prueba explícita con el único destinatario de Sandbox, ejecute `npm.cmd run dev:local -- --aceptacion --correo-sandbox --reiniciar`. Vuelva al perfil habitual con `npm.cmd run dev:local -- --aceptacion --reiniciar`. Los enlaces de aceptación apuntan a `http://127.0.0.1:5188`. Compruebe la recepción con el titular del buzón y mantenga desactivado el seguimiento de clics para los enlaces de credenciales.
+
 Laravel autentica con el guard `web` y el usuario de ME-D0. Fortify aporta el controlador de sesión y su preparación posterior al ingreso. Las rutas se registran de forma explícita. Sanctum inicializa CSRF y aplica el middleware de sesión de la SPA a `/api/mi-sesion`. Recuperación usa el broker y la notificación nativos de Laravel. La aplicación define el contrato público de respuesta, el enlace de la SPA y la revocación de sesiones.
 
 ## Contrato HTTP
@@ -58,6 +68,8 @@ En local se usan únicamente destinatarios `@example.invalid`, el transporte `ar
 
 Para ME-SEC1 queda validar en preproducción el correo, la configuración real del proxy y la redacción de datos en telemetría, además de formalizar la verificación y custodia del correo de las cuentas internas.
 
+Si el Administrador principal de aceptación pierde su contraseña y el buzón registrado sigue sin estar disponible, el titular puede administrar la recuperación desde la sesión local de Windows con acceso al perfil DPAPI. Primero debe confirmar la instancia y la identidad con `scripts/aceptacion-local.ps1 -SoloComprobar`. Con autorización expresa para restablecerla, `scripts/aceptacion-local.ps1 -EstablecerClave` recibe la nueva contraseña y su confirmación por entrada oculta. Laravel comprueba la cuenta existente, el rol y la unicidad, aplica la contraseña, revoca las sesiones previas y registra la operación. Esta vía es exclusiva de la instancia QA local. En operación general se requiere disponer del buzón bajo control del titular y del procedimiento de custodia aprobado.
+
 El [alta de Graduandos](ME-REG1A.md) y el [portal](ME-REG1B.md) usan la misma sesión web, el correo de Laravel y la protección CSRF de Sanctum.
 
 ## Entorno local
@@ -112,6 +124,12 @@ Abra `%LOCALAPPDATA%\MasterExpressControl\ME-SEC-ADMIN1\Preparar-Ernesto.ps1` de
 4. Al confirmar, revoque las sesiones y tokens anteriores, avise al buzón anterior y audite el responsable y la fecha. Si la persona perdió acceso al buzón vigente, derive el caso a una recuperación aprobada y auditada con verificación de identidad.
 
 La aplicación carece de un flujo administrativo aprobado para alta productiva o cambio de correo. La verificación de correo nuevo, la activación y el cambio auditado descritos aquí son condiciones para implementar y validar antes del uso real. Mantenga las credenciales fuera de Git, telemetría y capturas.
+
+## Cambio de contraseña y renovación de activación
+
+El cambio voluntario de contraseña desde Mi perfil exige la credencial vigente y verifica la identidad dentro de la transacción que modifica el hash. Invalida la recuperación previa, elimina sesiones persistidas y revoca cookies recordadas mediante la versión nueva. Tras el commit, el guard genera un ID de sesión y un CSRF nuevos para la sesión que realizó la operación. La versión y la huella de la credencial de la nueva sesión corresponden al hash actualizado. La sesión actual permanece en Mi perfil. El cambio inicial de contraseña temporal, la recuperación pública y las actuaciones administrativas conservan la política de revocación completa.
+
+La solicitud institucional aprobada admite la renovación administrativa de un enlace cuyo vencimiento se comprueba con el registro de emisión. El endpoint exige autorización, vínculo pendiente, correo verificado y destinatario habilitado. El trabajo genera un nuevo enlace, conserva la aprobación original y audita la renovación. El perfil verificado de aceptación usa el origen http://127.0.0.1:5188 para que el titular active desde el mismo equipo. Producción exige un origen público HTTPS configurado. El operador verifica su DNS y certificado al preparar la publicación.
 
 ## Diagnóstico de acceso ME-ADMIN-QA2
 

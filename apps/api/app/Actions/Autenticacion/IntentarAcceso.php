@@ -38,7 +38,7 @@ class IntentarAcceso
             throw ValidationException::withMessages(['email' => 'Las credenciales no permiten iniciar sesión.']);
         }
 
-        $request->session()->put(VigenciaSesionRecordada::VERSION, $guard->user()->version_sesion);
+        VigenciaSesionRecordada::registrarVersion($request->session(), $guard->user());
 
         if ($recordar) {
             $vence = now()->addMinutes($duracion)->timestamp;

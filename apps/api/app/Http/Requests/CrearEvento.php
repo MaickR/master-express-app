@@ -23,12 +23,20 @@ class CrearEvento extends FormRequest
     public function rules(): array
     {
         return [
-            'evento' => ['required', 'array:institucion_id,sede_id,fecha,lugar,numero_ceremonias,operation_id'],
+            'evento' => ['required', 'array:institucion_id,sede_id,fecha,lugar,numero_ceremonias,ceremonias,operation_id'],
             'evento.institucion_id' => ['required', 'integer', 'min:1'],
             'evento.sede_id' => ['required', 'integer', 'min:1'],
             'evento.fecha' => ['required', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
             'evento.lugar' => ['nullable', 'string', 'max:255'],
             'evento.numero_ceremonias' => ['required', 'integer', 'between:1,6'],
+            'evento.ceremonias' => ['sometimes', 'array', 'list', 'size:'.((int) $this->input('numero_ceremonias'))],
+            'evento.ceremonias.*' => ['array:nombre,hora,lugar,graduandos_previstos,responsable,observaciones'],
+            'evento.ceremonias.*.nombre' => ['nullable', 'string', 'max:255'],
+            'evento.ceremonias.*.lugar' => ['nullable', 'string', 'max:255'],
+            'evento.ceremonias.*.graduandos_previstos' => ['nullable', 'integer', 'between:0,4294967295'],
+            'evento.ceremonias.*.responsable' => ['nullable', 'string', 'max:120'],
+            'evento.ceremonias.*.observaciones' => ['nullable', 'string', 'max:2000'],
+            'evento.ceremonias.*.hora' => ['nullable', 'date_format:H:i'],
             'evento.operation_id' => ['required', 'uuid'],
         ];
     }

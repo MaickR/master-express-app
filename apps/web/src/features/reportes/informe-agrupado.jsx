@@ -1,0 +1,72 @@
+import { Download } from 'lucide-react';
+import { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { solicitar } from '@/features/acceso/cliente-sesion';
+import { formatoCOP } from '@/features/finanzas/cliente-gastos';
+import { Paginador } from '@/shared/components/paginador';
+import { Button } from '@/shared/ui/button';
+import { Input } from '@/shared/ui/input';
+import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
+
+const ambito = [['institucion_id', 'Institución'], ['evento_id', 'Evento'], ['ceremonia_id', 'Ceremonia']];
+const porFecha = [['desde', 'Desde', 'date'], ['hasta', 'Hasta', 'date']];
+const informes = {
+  programacion: {
+    titulo: 'Programación por institución y sede', filtros: [...porFecha, ...ambito, ['sede_id', 'Sede']],
+    columnas: { institucion: 'Institución', sede: 'Sede', eventos: 'Eventos', ceremonias: 'Ceremonias', inscripciones: 'Inscripciones', graduandos: 'Graduandos distintos' },
+  },
+  recaudos: {
+    titulo: 'Recaudos confirmados por medio de pago', filtros: [...porFecha, ...ambito, ['paquete_id', 'Paquete'], ['medio', 'Medio de pago', 'text']],
+    columnas: { medio: 'Medio de pago', recibos: 'Recibos confirmados', recaudado_cop: 'Recaudado COP' },
+  },
+  gastos: {
+    titulo: 'Gastos por categoría', filtros: [...porFecha, ...ambito, ['categoria', 'Categoría', 'text']],
+    columnas: { categoria: 'Categoría', registros: 'Registros', vigentes_cop: 'Vigentes COP', anulados_cop: 'Anulados COP' },
+  },
+  paquetes: {
+    titulo: 'Paquetes por estado', filtros: [], columnas: { estado: 'Estado', paquetes: 'Paquetes' },
+  },
+};
+export default function InformeAgrupado({ actorId, tipo }) {
+  const [filtros, aplicar] = useState({});
+  const [pagina, cambiar] = useState(1);
+  const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(nuevos => { aplicar(nuevos); cambiar(1); });
+  const informe = informes[tipo];
+  const ruta = '/api/administracion/reportes/' + tipo;
+  const consulta = useQuery({
+    queryKey: ['informes', actorId, tipo, filtros, pagina], retry: false, gcTime: 0, enabled: !rangoInvalido,
+    queryFn: async ({ signal }) => (await solicitar(ruta + '?' + new URLSearchParams({ ...filtros, page: pagina }), signal)).json(),
+  });
+  const descarga = useMutation({ retry: false, mutationFn: async () => {
+    const respuesta = await solicitar(ruta + '?' + new URLSearchParams({ ...filtros, exportar: 1 }), AbortSignal.timeout(18000));
+    const libro = await respuesta.json();
+    const { crearLibro, descargarLibro, importeExcel } = await import('./libro-operativo');
+    descargarLibro(tipo + '-' + libro.generado_en.slice(0, 10) + '.xlsx', crearLibro({
+      titulo: informe.titulo, generado: libro.generado_en, filtros: libro.filtros, encabezados: Object.values(informe.columnas),
+      filas: libro.data.map(fila => Object.keys(informe.columnas).map(campo =>
+        campo.endsWith('_cop') ? importeExcel(fila[campo]) : fila[campo] ?? 'Sin sede')),
+      totales: [['Grupos exportados', libro.data.length]],
+    }));
+  } });
+  const datos = !rangoInvalido && consulta.isSuccess ? consulta.data : null;
+  return <section className="space-y-3">
+    <h3 className="font-semibold">{informe.titulo}</h3>
+    {informe.filtros.length > 0 && <form className="grid items-end gap-3 rounded-xl border bg-card p-3 text-sm sm:grid-cols-2 lg:grid-cols-3 [&_input]:min-h-11" aria-label="Filtrar informe" {...formulario}>
+      {informe.filtros.map(([nombre, etiqueta, clase = 'number']) => <label key={nombre}>{clase === 'number' ? 'ID de ' + etiqueta.toLowerCase() : etiqueta}<Input name={nombre} type={clase} min={clase === 'number' ? 1 : undefined} /></label>)}
+      {modificado && <Button type="reset" variant="outline" className="self-end">Limpiar filtros</Button>}
+      {rangoInvalido && <p className="text-sm text-error" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
+    </form>}
+    {!rangoInvalido && consulta.isPending && <p role="status">Consultando informe…</p>}
+    {consulta.isError && <p role="alert">No se pudo consultar el informe. <Button onClick={() => consulta.refetch()}>Reintentar</Button></p>}
+     {datos && <><div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/35 p-3">
+      <p className="text-sm">{datos.total} grupos · hasta 1000 por archivo</p>
+      <Button className="min-h-11" onClick={() => descarga.mutate()} disabled={descarga.isPending || datos.total > 1000}><Download aria-hidden="true" /> Exportar a Excel</Button></div>
+      {!datos.data.length && <p className="panel-estado">Sin resultados para estos filtros.</p>}
+      {descarga.isError && <p role="alert">No se pudo exportar. Revisa el período y los filtros.</p>}
+      {datos.data.map((fila, i) => <dl key={i} className="grid gap-2 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
+        {Object.entries(informe.columnas).map(([campo, etiqueta]) => <div key={campo}><dt className="text-sm text-muted-foreground">{etiqueta}</dt><dd className="break-words font-semibold tabular-nums">
+          {campo.endsWith('_cop') ? formatoCOP(fila[campo]) : fila[campo] ?? 'Sin sede'}
+        </dd></div>)}</dl>)}
+      <Paginador pagina={pagina} ultima={datos.last_page} total={datos.total} desde={datos.from} hasta={datos.to} cambiar={cambiar} /></>}
+  </section>;
+}

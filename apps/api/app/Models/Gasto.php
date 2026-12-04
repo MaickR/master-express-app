@@ -27,6 +27,11 @@ class Gasto extends Model
         return $this->belongsTo(Evento::class);
     }
 
+    public function responsable(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'responsable_id');
+    }
+
     public function ceremonia(): BelongsTo
     {
         return $this->belongsTo(Ceremonia::class);
