@@ -125,6 +125,12 @@ Abra `%LOCALAPPDATA%\MasterExpressControl\ME-SEC-ADMIN1\Preparar-Ernesto.ps1` de
 
 La aplicación carece de un flujo administrativo aprobado para alta productiva o cambio de correo. La verificación de correo nuevo, la activación y el cambio auditado descritos aquí son condiciones para implementar y validar antes del uso real. Mantenga las credenciales fuera de Git, telemetría y capturas.
 
+## Cambio de contraseña y renovación de activación
+
+El cambio voluntario de contraseña desde Mi perfil exige la credencial vigente y verifica la identidad dentro de la transacción que modifica el hash. Invalida la recuperación previa, elimina sesiones persistidas y revoca cookies recordadas mediante la versión nueva. Tras el commit, el guard genera un ID de sesión y un CSRF nuevos para la sesión que realizó la operación. La versión y la huella de la credencial de la nueva sesión corresponden al hash actualizado. La sesión actual permanece en Mi perfil. El cambio inicial de contraseña temporal, la recuperación pública y las actuaciones administrativas conservan la política de revocación completa.
+
+La solicitud institucional aprobada admite la renovación administrativa de un enlace cuyo vencimiento se comprueba con el registro de emisión. El endpoint exige autorización, vínculo pendiente, correo verificado y destinatario habilitado. El trabajo genera un nuevo enlace, conserva la aprobación original y audita la renovación. El perfil verificado de aceptación usa el origen http://127.0.0.1:5188 para que el titular active desde el mismo equipo. Producción exige un origen público HTTPS configurado. El operador verifica su DNS y certificado al preparar la publicación.
+
 ## Diagnóstico de acceso ME-ADMIN-QA2
 
 Chrome confirmó que el frontend de 5173 consulta 8000, mientras 5199 consulta 8039. El arranque CLI habitual resuelve masterexpress_control_dev en 3306. El entorno QA explícito resuelve masterexpress_control_test en 33342. La cuenta ernesto.demo@example.invalid existe en QA, activa, con rol administrador y hash bcrypt. El correo ficticio figura sin verificar. Los administradores internos actualmente pueden acceder en ese estado.

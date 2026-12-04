@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class SolicitudInstitucional extends Model
 {
@@ -21,9 +23,34 @@ class SolicitudInstitucional extends Model
 
     public const string AVISO_FALLIDA = 'fallida';
 
-    public const string FALLO_ENTREGA = 'No se pudo entregar la notificación institucional.';
+    public const string FALLO_ENTREGA = 'El servicio de correo no confirmó la aceptación de la notificación institucional.';
 
     public const string FALLO_ENTORNO = 'El correo de la solicitud no admite entrega en este entorno.';
+
+    public const string FALLO_PREPARACION = 'El aviso no se envió. Corrige la configuración antes de reintentar.';
+
+    public const string RECHAZO_SMTP = 'El servicio de correo rechazó el aviso.';
+
+    public function avisoReintentable(): bool
+    {
+        return $this->notificacion_estado === self::AVISO_PENDIENTE
+            || ($this->notificacion_estado === self::AVISO_FALLIDA
+                && in_array($this->notificacion_detalle, [self::FALLO_ENTORNO, self::FALLO_PREPARACION, self::RECHAZO_SMTP], true));
+    }
+
+    public function puedeRenovarActivacion(): bool
+    {
+        if ($this->estado !== self::APROBADA || ! $this->requiere_activacion || $this->activada_en !== null
+            || $this->notificacion_estado !== self::AVISO_ENVIADA) {
+            return false;
+        }
+
+        $configuracion = config('auth.passwords.'.config('auth.defaults.passwords'));
+        $emitido = DB::connection($configuracion['connection'] ?? null)->table($configuracion['table'])
+            ->where('email', $this->email)->value('created_at');
+
+        return $emitido !== null && Carbon::parse($emitido)->addMinutes($configuracion['expire'])->isPast();
+    }
 
     protected $table = 'solicitudes_institucionales';
 
@@ -90,17 +117,25 @@ class SolicitudInstitucional extends Model
             'correo_verificado_en' => $this->correo_verificado_en?->toIso8601String(),
             'requiere_activacion' => $this->requiere_activacion,
             'activada_en' => $this->activada_en?->toIso8601String(),
+            'puede_renovar_activacion' => $this->puedeRenovarActivacion(),
             'institucion_id' => $this->institucion_id,
             'sede_id' => $this->sede_id,
+            'acceso_habilitado' => $this->estado === self::APROBADA
+                && VinculoInstitucional::query()->where('solicitud_id', $this->id)
+                    ->where('estado', VinculoInstitucional::ACTIVO)
+                    ->whereHas('usuario', fn ($cuenta) => $cuenta->where('activa', true)->whereNotNull('email_verified_at')
+                        ->whereHas('roles', fn ($rol) => $rol->where('codigo', 'institucion')))->exists(),
             'decision' => $this->decidida_en === null ? null : [
                 'estado' => $this->estado,
                 'en' => $this->decidida_en->toIso8601String(),
                 'administrador_id' => $this->decidida_por,
+                'responsable' => $this->responsable?->name,
                 'motivo' => $this->motivo_rechazo,
             ],
             'notificacion' => $this->notificacion_estado === null ? null : [
                 'estado' => $this->notificacion_estado,
                 'detalle' => $this->notificacion_detalle,
+                'reintentable' => $this->avisoReintentable(),
             ],
         ];
     }

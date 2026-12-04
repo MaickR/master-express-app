@@ -18,6 +18,7 @@ class PaqueteResource extends JsonResource
             'moneda' => 'COP',
             'componentes' => $this->componentes ?? [],
             'activo' => $this->activo,
+            'retirado_en' => $this->retirado_en?->toISOString(),
             'revision' => $this->revision,
             'actualizado_en' => $this->updated_at?->toISOString(),
         ];

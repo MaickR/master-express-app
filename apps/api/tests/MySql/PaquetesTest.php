@@ -10,7 +10,7 @@ class PaquetesTest extends CasoMySql
 {
     private const string RUTA = '/api/administracion/paquetes';
 
-    protected array $tablas = ['users', 'roles', 'rol_user', 'paquetes'];
+    protected array $tablas = ['users', 'roles', 'rol_user', 'paquetes', 'auditoria_paquetes'];
 
     protected function setUp(): void
     {
@@ -45,9 +45,20 @@ class PaquetesTest extends CasoMySql
             'creado_por' => $actor->id, 'actualizado_por' => $actor->id, 'revision' => 4]);
         $this->postJson($ruta.'/retiro', ['revision' => 3])->assertConflict();
         $this->postJson($ruta.'/retiro', ['revision' => 4])->assertOk()->assertJsonPath('referenciado', false);
-        $this->getJson($ruta)->assertOk()->assertJsonPath('data.activo', false)->assertJsonPath('data.revision', 5)
-            ->assertJsonPath('data.precio', 4294967295);
-        $this->postJson($ruta.'/estado', ['revision' => 5, 'activo' => true])->assertOk()->assertJsonPath('data.activo', true);
+        $this->getJson($ruta)->assertNotFound();
+        $this->getJson(self::RUTA.'?estado=inactivo')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson(self::RUTA.'/papelera?buscar=0007')->assertOk()->assertJsonPath('data.0.id', $id)
+            ->assertJsonPath('data.0.activo', false)->assertJsonPath('data.0.revision', 5)
+            ->assertJsonPath('data.0.precio', 4294967295);
+        $this->postJson($ruta.'/estado', ['revision' => 5, 'activo' => true])->assertConflict();
+        $this->postJson($ruta.'/restauracion', ['revision' => 4])->assertConflict();
+        $this->postJson($ruta.'/restauracion', ['revision' => 5])->assertOk()->assertJsonPath('data.activo', false)
+            ->assertJsonPath('data.retirado_en', null);
+        $this->postJson($ruta.'/restauracion', ['revision' => 6])->assertConflict();
+        $this->getJson(self::RUTA.'/papelera')->assertOk()->assertJsonCount(0, 'data');
+        $this->assertDatabaseHas('auditoria_paquetes', ['paquete_id' => $id, 'actor_id' => $actor->id, 'accion' => 'retirar-paquete']);
+        $this->assertDatabaseHas('auditoria_paquetes', ['paquete_id' => $id, 'actor_id' => $actor->id, 'accion' => 'restaurar-paquete']);
+        $this->postJson($ruta.'/estado', ['revision' => 6, 'activo' => true])->assertOk()->assertJsonPath('data.activo', true);
     }
 
     public function test_api_rechaza_precios_invalidos_y_referencias_numericas_o_duplicadas(): void

@@ -3,7 +3,7 @@ import { EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { solicitar } from '@/features/acceso/cliente-sesion';
-import { Paginador } from '@/features/ventas/consulta-comercial';
+import { Paginador } from '@/shared/components/paginador';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
@@ -12,11 +12,14 @@ import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { etiquetasRoles } from './cliente-personal';
 
 const modulos = {
+  paquetes: 'Paquetes',
   cuentas: 'Cuentas internas', eventos: 'Eventos', vinculos: 'Vinculación de graduandos',
   asignaciones: 'Asignaciones comerciales', ventas: 'Ventas y recaudos', gastos: 'Gastos',
   instituciones: 'Solicitudes institucionales', comunicaciones: 'Comunicaciones',
 };
 const acciones = {
+  'renovar-activacion': 'Solicitó un nuevo enlace de activación',
+  'retirar-paquete': 'Retiró un paquete del catálogo', 'restaurar-paquete': 'Restauró un paquete inactivo',
   crear: 'Creó el registro', editar: 'Actualizó el registro', anular: 'Anuló el registro',
   'crear-cuenta': 'Creó la cuenta', 'solicitar-cambio-correo': 'Solicitó un cambio de correo',
   'restablecer-contrasena': 'Restableció su contraseña', 'preparar-principal-qa': 'Preparó la cuenta principal de pruebas',
@@ -43,6 +46,15 @@ function textoAccion(fila) {
   if (fila.modulo === 'cuentas' && fila.accion.startsWith('crear-')) return 'Creó la cuenta';
   if (fila.modulo === 'cuentas' && fila.accion.startsWith('rol-')) return 'Actualizó el rol';
   return acciones[fila.accion] ?? 'Registró una operación en ' + modulos[fila.modulo];
+}
+
+function etiquetaAfectada(fila) {
+  const etiquetas = {
+    cuentas: 'Cuenta afectada', evento: 'Evento programado', cancelacion: 'Evento cancelado',
+    paquetes: 'Paquete modificado', vinculos: 'Graduando', instituciones: 'Solicitud institucional', gastos: 'Gasto',
+    pagos: 'Gasto', asignaciones: 'Vendedor', ventas: 'Paquete',
+  };
+  return etiquetas[fila.fuente] ?? 'Registro afectado';
 }
 
 function rolActor(fila) {
@@ -86,8 +98,8 @@ export default function RegistroActividad({ actorId, cuenta }) {
   const selector = 'block min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-2';
   return <section className="space-y-4" aria-label="Registro de actividad">
     <form aria-label="Filtrar actividad" className="grid items-end gap-3 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-2 lg:grid-cols-3 [&_input]:min-h-11" {...formulario}>
-      <label>Actor<Input name="actor" maxLength={120} type="search" /></label>
-      <label>Rol del actor<select name="rol" className={selector}><option value="">Todos</option>
+      <label>Responsable<Input name="actor" maxLength={120} type="search" /></label>
+      <label>Rol del responsable<select name="rol" className={selector}><option value="">Todos</option>
         {etiquetasRoles.map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
       </select></label>
       <label>Módulo<select name="modulo" className={selector}><option value="">Todos</option>
@@ -96,7 +108,7 @@ export default function RegistroActividad({ actorId, cuenta }) {
       <label>Acción<select name="accion" className={selector}><option value="">Todas</option>
         {Object.entries(acciones).map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
       </select></label>
-      <label>Entidad o referencia<Input name="referencia" maxLength={120} type="search" /></label>
+      <label>Registro o referencia operativa<Input name="referencia" maxLength={120} type="search" /></label>
       <label>Desde<Input name="desde" type="date" /></label>
       <label>Hasta<Input name="hasta" type="date" aria-invalid={rangoInvalido} /></label>
       {modificado && <Button type="reset" variant="outline" className="self-end">Limpiar filtros</Button>}
@@ -116,9 +128,9 @@ export default function RegistroActividad({ actorId, cuenta }) {
               <span className="grid min-w-0 flex-1 gap-1.5 break-words sm:grid-cols-[1fr_auto] sm:gap-3">
                 <span>
                   <span className="block font-semibold">{textoAccion(fila)}</span>
-                  <span className="block text-sm">{fila.actor ?? 'Actor sin registrar'}</span>
+                  <span className="block text-sm">{fila.actor ?? 'Responsable sin registrar'}</span>
                   {rolActor(fila) && <span className="block text-xs text-muted-foreground">{rolActor(fila)}</span>}
-                  {fila.entidad && <span className="mt-1 block text-xs text-muted-foreground">{fila.entidad}</span>}
+                  {fila.entidad && <span className="mt-1 block text-xs text-muted-foreground">{etiquetaAfectada(fila)} · {fila.entidad}</span>}
                 </span>
                 <span className="flex flex-wrap items-start gap-1.5 sm:flex-col sm:items-end">
                   <time dateTime={fila.fecha ?? undefined} className="block text-xs text-muted-foreground">{fechaColombiana(fila.fecha)}</time>
@@ -130,7 +142,7 @@ export default function RegistroActividad({ actorId, cuenta }) {
           </li>;
         })}
       </ul>
-      <Paginador pagina={pagina} ultima={consulta.data.last_page} cambiar={cambiarPagina} />
+      <Paginador pagina={pagina} ultima={consulta.data.last_page} total={consulta.data.total} desde={consulta.data.from} hasta={consulta.data.to} cambiar={cambiarPagina} />
     </>}
     <Dialog open={Boolean(detalle)} onOpenChange={abierto => { if (!abierto) abrirDetalle(null); }}>
       {detalle && <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto break-words rounded-lg"
@@ -140,9 +152,9 @@ export default function RegistroActividad({ actorId, cuenta }) {
           <DialogDescription>{modulos[detalle.modulo]} · {fechaColombiana(detalle.fecha)}</DialogDescription>
         </DialogHeader>
         <dl className="space-y-2">
-          <div><dt className="font-medium">Actor</dt><dd>{detalle.actor ?? 'Actor sin registrar'}{rolActor(detalle) && <span className="block text-sm text-muted-foreground">{rolActor(detalle)}</span>}</dd></div>
-          {detalle.entidad && <div><dt className="font-medium">Entidad</dt><dd>{detalle.entidad}</dd></div>}
-          {detalle.referencia && <div><dt className="font-medium">Referencia</dt><dd>{detalle.referencia}</dd></div>}
+          <div><dt className="font-medium">Responsable</dt><dd>{detalle.actor ?? 'Responsable sin registrar'}{rolActor(detalle) && <span className="block text-sm text-muted-foreground">{rolActor(detalle)}</span>}</dd></div>
+          {detalle.entidad && <div><dt className="font-medium">{etiquetaAfectada(detalle)}</dt><dd>{detalle.entidad}</dd></div>}
+          {['ventas', 'paquetes'].includes(detalle.fuente) && detalle.referencia && <div><dt className="font-medium">Referencia</dt><dd>{detalle.referencia}</dd></div>}
           <div><dt className="font-medium">Resultado</dt><dd>{resultado(detalle)}</dd></div>
         </dl>
       </DialogContent>}

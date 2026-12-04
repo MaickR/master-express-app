@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { solicitar } from '@/features/acceso/cliente-sesion';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
-import { Paginador } from '@/features/ventas/consulta-comercial';
+import { Paginador } from '@/shared/components/paginador';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
@@ -67,6 +67,6 @@ export default function InformeAgrupado({ actorId, tipo }) {
         {Object.entries(informe.columnas).map(([campo, etiqueta]) => <div key={campo}><dt className="text-sm text-muted-foreground">{etiqueta}</dt><dd className="break-words font-semibold tabular-nums">
           {campo.endsWith('_cop') ? formatoCOP(fila[campo]) : fila[campo] ?? 'Sin sede'}
         </dd></div>)}</dl>)}
-      <Paginador pagina={pagina} ultima={datos.last_page} cambiar={cambiar} /></>}
+      <Paginador pagina={pagina} ultima={datos.last_page} total={datos.total} desde={datos.from} hasta={datos.to} cambiar={cambiar} /></>}
   </section>;
 }

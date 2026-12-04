@@ -127,7 +127,7 @@ El clon se apagó. La revisión automática del entorno rechazó eliminar el dir
 
 ### Matriz individual de aceptación
 
-La evidencia visual previa de pantallas conservadas corresponde al checkpoint Visual Local con respuestas ficticias. ME-REFINE-B refiere integración histórica de rutas que conservan sus contratos. La aceptación de credenciales en 3328 depende de una cuenta QA. N/A indica un nivel que no interviene en el requisito.
+La evidencia visual previa de pantallas conservadas corresponde al checkpoint Visual Local con respuestas ficticias. ME-REFINE-B refiere integración histórica de rutas que conservan sus contratos. La aceptación de credenciales en 3328 depende de una cuenta QA. La matriz conserva evidencia histórica y actualiza únicamente los requisitos de ME-ADMIN-OPERATIONAL-CLOSURE. N/A indica un nivel que no interviene en el requisito.
 
 | Requisito | Implementación | QA visual | QA backend | Integración real | Aceptación | Evidencia | Resultado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -137,16 +137,16 @@ La evidencia visual previa de pantallas conservadas corresponde al checkpoint Vi
 | Desafío persistido | Bifásico y ligado a la sesión | N/A | PASS | PASS | PASS | MySQL, estados sin secretos | PASS |
 | Trabajo institucional encolado | Cola dedicada y evidencia de emisión | N/A | PASS | PASS | PASS | MySQL; nueve trabajos heredados | PASS |
 | Procesamiento institucional | Trabajador registrado procesó las dos emisiones entregadas | N/A | PASS | PASS | PASS | Historial MySQL y Resend | PASS |
-| Fallo de una emisión intermedia | Excepción genérica protegida; posterior solicitud exitosa | N/A | PASS | FAIL | PASS | Trabajo fallido de 15:38:40 y posterior desafío consumido | FAIL |
+| Fallo de una emisión intermedia | Diagnóstico segmentado y sin secretos en las nuevas emisiones | N/A | PASS | FAIL (emisión histórica) | N/A | Resend entregó las emisiones separadas −518 s y +79 s. El trabajo fallido conservó una excepción genérica. | FAIL histórico. Causa exacta indeterminada |
 | Entrega institucional en proveedor | Dos coincidencias exactas con delivered | N/A | N/A | PASS | N/A | GET de metadatos Resend | PASS |
 | Recepción por titular | Titular confirmó el mensaje | N/A | N/A | PASS | PASS | Intervención humana | PASS |
 | Verificación institucional | Código de la sesión manual validado | PASS | PASS | PASS | PASS | Desafío consumido e historial completada | PASS |
-| Solicitud sin sede | Formulario manual y fila pendiente con sede vacía | PASS | PASS | PASS | PASS | Aceptación 3328 | PASS |
+| Solicitud sin sede | Formulario manual y fila aprobada con sede vacía | PASS | PASS | PASS | PASS | Titular y consulta de solo lectura en MySQL 3328 | PASS |
 | Solicitud con sede | Campos y validación existentes | PASS (visual previo) | PASS | NOT TESTED | BLOCKED | RegistroInstitucionTest | BLOCKED |
 | Lectura administrativa y otra sesión | Listado Laravel con actualización periódica | PASS (visual previo) | PASS | PASS (navegación y geometría) | BLOCKED | Solicitud persistida; sesión QA pendiente | BLOCKED |
-| Aprobar solicitud | Decisión y cola institucional | PASS (visual previo) | PASS | NOT TESTED | BLOCKED | RegistroInstitucionTest | BLOCKED |
-| Rechazar solicitud diferente | Motivo obligatorio y sin concesión de acceso | PASS (visual previo) | PASS | NOT TESTED | BLOCKED | RegistroInstitucionTest | BLOCKED |
-| Activar cuenta institucional | Token de activación y verificación | PASS (visual previo) | PASS | NOT TESTED | BLOCKED | RegistroInstitucionTest | BLOCKED |
+| Aprobar solicitud | Decisión y cola institucional | PASS (visual previo) | PASS | PASS | PASS | Titular, estado aprobado en Laravel y correo confirmado por el titular | PASS |
+| Rechazar solicitud diferente | Diálogo con institución, motivo obligatorio y aviso de rechazo | NOT TESTED (diálogo actualizado) | PASS (transporte array) | NOT TESTED con Resend | BLOCKED | RegistroInstitucionTest. Falta solicitud distinta y confirmación del motivo recibido | BLOCKED |
+| Activar cuenta institucional | Token privado de uso único y renovación limitada por vencimiento | PASS (visual previo) | PASS (activación inicial) | NOT TESTED con Resend | BLOCKED | El enlace recibido venció a las 16:33:50 de Bogotá. Solicitud aprobada y activación pendiente en 3328 | BLOCKED |
 | Ingresar como institución | Sesión Laravel según rol | PASS (visual previo) | PASS | NOT TESTED | BLOCKED | SesionTest, RegistroInstitucionTest | BLOCKED |
 | Registrar graduando | Alta y validación existentes | PASS (visual previo) | PASS | NOT TESTED | BLOCKED | RegistroGraduandoTest | BLOCKED |
 | Verificar graduando | Desafío y código en su propia sesión | PASS (visual previo) | PASS | NOT TESTED | BLOCKED | RegistroGraduandoTest | BLOCKED |
@@ -168,7 +168,7 @@ La evidencia visual previa de pantallas conservadas corresponde al checkpoint Vi
 | Mínimo y confirmación inmediata | Validaciones con mensajes específicos | PASS | PASS | PASS | BLOCKED | Chrome de perfil | PASS |
 | Identidad incorrecta | La credencial vigente incorrecta se rechaza | PASS | PASS | PASS | BLOCKED | Chrome y Laravel aislados | PASS |
 | Contraseña vigente repetida | Laravel la compara y la interfaz enfoca el campo | PASS | PASS | PASS | BLOCKED | Chrome y Laravel aislados | PASS |
-| Revocación y nuevo ingreso | Se revocan sesiones y se invalida el restablecimiento | PASS | PASS | PASS | BLOCKED | AdminCoreTest y Chrome | PASS |
+| Revocación y nuevo ingreso | Cambio desde Mi perfil revoca las demás sesiones, rota ID y CSRF y permanece en la vista. La recuperación pública revoca todas. | PASS (Chrome aislado) | PASS | PASS (dos contextos Chrome con Laravel) | BLOCKED | Chrome 5189, Laravel 8018, API mi-sesion y AdminCoreTest. La actualización previa del titular corresponde a otra versión | PASS aislado |
 | Seis indicadores | Datos y diálogo de cada indicador | PASS (visual previo) | PASS | PASS | NOT TESTED | Chrome Integrado y Panel previo | PASS |
 | Corte y fechas humanas | Conciliación y fecha de Colombia | PASS (visual previo) | PASS | NOT TESTED | NOT TESTED | OperacionComercialTest y UI previa | PASS |
 | Destinos filtrados | Pendientes muestran icono, cantidad y filtro | PASS (visual previo) | PASS | PASS (integración previa) | NOT TESTED | ME-REFINE-B y controlador | PASS (integración previa) |
@@ -179,7 +179,7 @@ La evidencia visual previa de pantallas conservadas corresponde al checkpoint Vi
 | Evento de dos ceremonias | Conversión y orden de dos horarios | PASS (visual previo) | PASS | PASS (integración previa) | NOT TESTED | EventosTest y ME-REFINE-B | PASS |
 | Evento de seis ceremonias | Límite vigente, respuesta y persistencia | PASS (visual previo) | PASS | PASS (integración previa) | NOT TESTED | EventosTest y ME-REFINE-B | PASS |
 | Selector de ceremonia | Panel a la derecha; opción única visible por vez | PASS (visual previo) | PASS | PASS (integración previa) | NOT TESTED | Detalle previo y contrato | PASS (integración previa) |
-| Edición individual de nombre y hora | Persiste en entidad Ceremonia | PASS (visual previo) | PASS | PASS (integración previa) | NOT TESTED | EventosTest y ME-REFINE-B | PASS |
+| Edición individual de nombre y hora | Edición de una ceremonia sin modificar la identidad ni los campos generales del evento | PASS (visual previo) | PASS | NOT TESTED para nuevo acceso contextual | NOT TESTED | EventosTest conserva ID y revisión, comprueba actualización y recarga | PASS backend |
 | Programas y graduandos derivados | Consultas autorizadas por inscripción | PASS (visual previo) | PASS | NOT TESTED | NOT TESTED | Laravel y contrato de inscripción | PASS |
 | Búsqueda de eventos | Debounce y restablecimiento de página | PASS (visual previo) | PASS | PASS (integración previa) | NOT TESTED | ME-REFINE-B y EventosTest | PASS (integración previa) |
 | Filtros e historial de eventos | Ámbito y estado en Laravel | PASS (visual previo) | PASS | PASS (integración previa) | NOT TESTED | EventosTest | PASS |
@@ -191,7 +191,7 @@ La evidencia visual previa de pantallas conservadas corresponde al checkpoint Vi
 | Cero inicial reemplazable | CampoImporte y valor entero | PASS (visual previo) | PASS | PASS (integración previa) | NOT TESTED | ME-REFINE-B | PASS (integración previa) |
 | Importe negativo rechazado | Reglas React y Laravel | PASS (visual previo) | PASS | PASS (integración previa) | NOT TESTED | PaquetesTest | PASS |
 | Retiro y reactivación | Estado activo conservando identidad e historial | PASS (visual previo) | PASS | PASS (integración previa) | NOT TESTED | OperacionComercialTest y ME-REFINE-B | PASS |
-| Eliminación diferenciada | Regla y estado comercial por decidir | N/A | BLOCKED | BLOCKED | BLOCKED | Decisión de esquema documentada | BLOCKED |
+| Eliminación diferenciada | Activos, inactivos y retirados mediante marca de fecha recuperable | NOT TESTED (Papelera) | PASS aislado | NOT TESTED desde la interfaz | BLOCKED | Migración 000019 aplicada en 3348. Referencias y ventas conservadas | BLOCKED en 3328 |
 | Tarjetas de cuentas | Identidad, estado, rol, acceso, alta y tres acciones | PASS (visual previo) | PASS | PASS | NOT TESTED | Captura, foco y contraste | PASS (visual previo) |
 | Alta de cuenta QA | API y entrega única de contraseña temporal | PASS (visual previo) | PASS | PASS | BLOCKED | Alta sintética, filtro y exclusión de duplicado en Chrome; AdminCoreTest | BLOCKED |
 | Editar cuenta | Nombre y solicitud de correo en diálogo | PASS (visual previo) | PASS | PASS (integración previa) | BLOCKED | AdminCoreTest y ME-REFINE-B | PASS |
@@ -200,11 +200,11 @@ La evidencia visual previa de pantallas conservadas corresponde al checkpoint Vi
 | Reactivar cuenta | Restablece acceso según permisos | PASS (visual previo) | PASS | NOT TESTED | BLOCKED | SesionTest | PASS |
 | Revocar sesiones desde cobertura administrativa | Usa la versión de sesión de Laravel | PASS (visual previo) | PASS | NOT TESTED | BLOCKED | SesionTest | PASS |
 | Proteger principal | Operaciones ajenas restringidas | N/A | PASS | PASS | PASS | Comprobación de identidad y pruebas aisladas | PASS |
-| Actividad con actor y roles | Rol histórico disponible y actual etiquetado | PASS (visual previo) | PASS | PASS (navegación y geometría) | NOT TESTED | Auditoría Laravel y render de actividad | PASS (visual previo) |
+| Actividad con actor y roles | Responsable, rol histórico o rol actual explícito | PASS (visual previo) | PASS | NOT TESTED para nuevas etiquetas | NOT TESTED | Auditoría Laravel y registro de actividad | PASS backend |
 | Actividad, entidad y resultado | Acciones comprensibles, fecha humana, resultado | PASS (visual previo) | PASS | PASS (navegación y geometría) | NOT TESTED | Actores y eventos registrados | PASS |
 | Detalle de actividad | Abre modal y devuelve foco | PASS (visual previo) | PASS | PASS | NOT TESTED | Chrome y Laravel | PASS |
 | Búsqueda, filtros y página de actividad | Consulta autoritativa | PASS (visual previo) | PASS | PASS | NOT TESTED | Chrome y Laravel | PASS |
-| Contexto de asignación | Institución, evento, ceremonia, inscripción y vendedor | PASS (visual previo) | PASS | PASS | NOT TESTED | Inscripción ficticia en Chrome real | PASS |
+| Contexto de asignación | Programación activa e historial, contexto en etiquetas, vendedores por inscripción y totales de Laravel | NOT TESTED (composición completa) | PASS | PASS (asignación y reconsulta sin vendedor seleccionado) | NOT TESTED | Chrome 5189 y OperacionComercialTest | PASS técnico |
 | Asignar vendedor existente | Operación de Administrador auditada | PASS (visual previo) | PASS | PASS | NOT TESTED | Contrato Laravel y Chrome | PASS |
 | Retirar asignación | Conserva ventas históricas | PASS (visual previo) | PASS | PASS | NOT TESTED | OperacionComercialTest | PASS |
 | Reasignar y revocar permiso | Revalida visibilidad por asignación | PASS (visual previo) | PASS | PASS | NOT TESTED | OperacionComercialTest y Chrome | PASS |
@@ -212,7 +212,7 @@ La evidencia visual previa de pantallas conservadas corresponde al checkpoint Vi
 | Coincidencias en vinculación | Sin inferencia automática por nombre | PASS (visual previo) | PASS | PASS (integración previa) | NOT TESTED | VinculacionGraduandosTest | PASS |
 | Confirmaciones y duplicados de vínculo | Confirmación y restricciones Laravel | PASS (visual previo) | PASS | PASS (integración previa) | NOT TESTED | VinculacionGraduandosTest | PASS |
 | Corrección autorizada de vínculo | Conserva identidad, inscripciones e historial | PASS (visual previo) | PASS | PASS (integración previa) | NOT TESTED | VinculacionGraduandosTest | PASS |
-| Gastos: importes, estado y contexto | Tarjetas y cifras exactas | PASS (visual previo) | PASS | PASS (navegación y geometría) | NOT TESTED | GastosTest y UI previa | PASS |
+| Gastos: importes, estado y contexto | Importe exacto, ámbito, evento, ceremonia y responsable autoritativos | PASS (visual previo) | PASS | NOT TESTED para todas las combinaciones de ámbito | NOT TESTED | GastoResource, GastosTest y consultas de conciliación | PASS backend |
 | Gastos: filtros y paginación | Resultados autoritativos de Laravel | PASS (visual previo) | PASS | NOT TESTED | NOT TESTED | GastosTest | PASS |
 | Gastos: alta | Registro autoritativo y auditado | PASS (visual previo) | PASS | PASS | NOT TESTED | GastosTest y alta HTTP 201 aislada | PASS |
 | Gastos: edición | Valida versión y permisos | PASS (visual previo) | PASS | NOT TESTED | NOT TESTED | GastosTest | PASS |
@@ -227,13 +227,22 @@ La evidencia visual previa de pantallas conservadas corresponde al checkpoint Vi
 | Once exportaciones | Excel analizado con parser y totales exactos | PASS (visual previo) | PASS | PASS | NOT TESTED | Archivos sintéticos 3338 | PASS |
 | Comunicaciones: aviso y detalle | El estado distingue aceptación SMTP de entrega | PASS (visual previo) | PASS | PASS | NOT TESTED | Trabajador y metadatos Resend | PASS |
 | Comunicaciones: filtro y paginación | Consulta Laravel del historial | PASS (visual previo) | PASS | PASS | NOT TESTED | RegistroInstitucionTest y Chrome | PASS |
-| Papelera básica: listado, búsqueda y filtros | Ruta informativa; contrato pendiente | N/A | BLOCKED | BLOCKED | BLOCKED | Decisión de baja lógica | BLOCKED |
-| Papelera básica: paginación | Endpoint Laravel pendiente | N/A | BLOCKED | BLOCKED | BLOCKED | Contrato de lista pendiente | BLOCKED |
-| Papelera básica: restauración | Validación de alcance, referencias y elegibilidad pendiente | N/A | BLOCKED | BLOCKED | BLOCKED | Decisión de esquema | BLOCKED |
-| Papelera básica: permisos y auditoría | Policy y evento de restauración pendientes | N/A | BLOCKED | BLOCKED | BLOCKED | Decisión de restauración | BLOCKED |
+| Papelera básica: listado, búsqueda y filtros | Listado de paquetes retirados por texto y fecha | NOT TESTED | PASS backend | NOT TESTED | BLOCKED | PaquetesTest. Búsqueda por referencia con ceros iniciales | BLOCKED en 3328 |
+| Papelera básica: paginación | Paginación MySQL y rango autoritativo | NOT TESTED | NOT TESTED (dos páginas) | NOT TESTED | BLOCKED | Contrato Resource paginado. Navegación entre páginas aún sin ensayo específico | BLOCKED en 3328 |
+| Papelera básica: restauración | Restauración a inactivo, con revisión y sin borrar referencias | NOT TESTED | PASS backend | NOT TESTED | BLOCKED | PaquetesTest y OperacionComercialTest | BLOCKED en 3328 |
+| Papelera básica: permisos y auditoría | Actualización restringida a Administrador y rastro de retiro/restauración | NOT TESTED | PASS backend | NOT TESTED | BLOCKED | PaquetesTest y auditoría en la misma transacción | BLOCKED en 3328 |
 | Papelera: funciones avanzadas | Retención, purga y restauración masiva aplazadas | N/A | N/A | N/A | N/A | Fuera del alcance básico | N/A |
 
-### Integración y controles de esta versión
+| Recepción del aviso de aprobación | Resend verificado y aviso del titular | N/A | PASS | PASS | PASS | Entrega en proveedor y confirmación del propietario | PASS |
+| Renovación de enlace vencido | Autorización y verificación de vigencia con auditoría | NOT TESTED con el titular | PASS (RegistroInstitucionTest) | NOT TESTED con Resend | BLOCKED | Enlace vencido detectado en 3328. QA aislado verificó reemplazo, rechazo del anterior, uso único y permisos | BLOCKED |
+| Datos particulares de ceremonia | Lugar/auditorio, previstos, responsable y observaciones anulables | NOT TESTED en 3328 | PASS aislado | NOT TESTED desde formulario | BLOCKED | EventosTest y migración 000018 en 3348 | BLOCKED en 3328 |
+| Destinos desde ceremonia | Graduandos, asignaciones, gastos e informe con el ámbito de la ceremonia | NOT TESTED para cada destino | PASS (consultas con ámbito) | NOT TESTED de extremo a extremo | NOT TESTED | AdminDashboard y consultas existentes | NOT TESTED |
+| Asignación masiva | Pendiente definir selección, permisos y reglas de conflictos | N/A | N/A | N/A | BLOCKED | Preguntas para Ernesto | BLOCKED |
+| Baja y restauración de graduandos | Elegibilidad y equivalencia de marcas Base44 por aprobar | N/A | BLOCKED | BLOCKED | BLOCKED | Sin traslado automático de marcas ni restauración financiera | BLOCKED |
+| Inventario de QA persistente | Tres instituciones, cinco eventos, once ceremonias, cinco inscripciones y ocho cuentas de fixtures identificados | N/A | N/A | PASS (lectura 3328) | N/A | Evidencia agregada y relaciones en aceptación-lectura.jsonl | PASS (inventario) |
+
+
+### Integración histórica de ME-ADMIN-ACCEPTANCE-FINAL
 
 - **PASS Perfil contra Laravel y MySQL 3338.** Dos campos visibles en la pestaña. Una credencial incorrecta y la reutilización de la vigente produjeron 422. El caso válido produjo 204, la consulta siguiente de sesión produjo 401 y el reingreso con la nueva contraseña funcionó. Se verificaron foco, cancelación y nueve combinaciones de ancho y tema. La inspección encontró texto de poco contraste en los botones secundarios de Perfil y se corrigió usando la variante outline del componente existente.
 - **PASS Integración operativa en 3338.** Chrome comprobó seis modales, IndexedDB acotado, conectividad, asignación, retirada, revocación y reasignación, histórico de ventas y detalle de auditoría. Verificó además 448 combinaciones de presencia y geometría. La evidencia estética sigue siendo independiente.
@@ -245,3 +254,19 @@ La evidencia visual previa de pantallas conservadas corresponde al checkpoint Vi
 - **PASS concurrencia aislada.** Cinco pruebas y 85 aserciones en MySQL 3338. Las pruebas de 3348 y 3338 usaron datadirs propios. La comprobación visual posterior de la variante secundaria reutilizó el componente real y los tokens de 5188 y midió 17,01 en Claro y 16,26 en Oscuro.
 - **Espacio libre.** C pasó de 15.077.228.544 a 15.599.710.208 bytes. E pasó de 252.795.269.120 a 251.062.587.392 bytes. El núcleo de evidencia del recorrido comercial conserva 18 archivos y 447.740 bytes. La limpieza del datadir sintético de un intento fue rechazada por la política de ejecución.
 - **Dictamen NO-GO del cierre del Administrador.** El 503 del buzón principal quedó corregido y la solicitud manual sin sede está pendiente en 5188. Quedan la aceptación autenticada con Administrador QA, los circuitos externos pendientes y las decisiones de Papelera y retiro diferenciado.
+
+
+## ME-ADMIN-OPERATIONAL-CLOSURE
+
+Preflight en el worktree master-express-gestion-gastos. Rama feat/admin-maestro-final, checkpoint local y remoto 5862b86ac8486f4250d694c6e9122488a6672235. Servicios en 5188 y 8008 con MySQL persistente en 3328. Antes de trabajar estaban libres 14.967.021.568 bytes en C y 251.062.587.392 bytes en E.
+
+- **Correo.** La excepción del trabajo de las 15:38:40 de Bogotá no conservó una fase SMTP, una respuesta ni un identificador de proveedor. Las dos emisiones correlacionadas por Resend ocurrieron antes y después. Los nuevos trabajos registran una etapa y, si existe, una respuesta SMTP numérica. La aceptación incierta de una notificación impide repetirla sin reconciliación con el proveedor. El OTP conserva un solo intento y una reserva por emisión en MySQL. Se mantuvieron las cuatro colas dedicadas y nueve trabajos anteriores. El titular confirmó el primer OTP y el correo de aprobación. La activación de la solicitud sin sede sigue pendiente porque el enlace venció. Se agregó una renovación individual que conserva el vínculo, la decisión y la fecha originales.
+- **Migración de ceremonias.** La 000018 añade columnas anulables. Los datos operativos del evento permanecen en su registro y no se trasladan a ceremonias. La matrícula real sigue siendo la fuente de inscritos y programas. La API valida pertenencia, horario, cantidad y revisión. El máximo sigue en seis.
+- **Migración de paquetes.** La 000019 añade un marcador de retiro y un historial de retiro/restauración. Conserva la identidad, referencias, ventas y recibos. Los paquetes inactivos históricos siguen inactivos. Los retirados con el contrato anterior carecen de un marcador confiable que los distinga de los desactivados. Se restauran como inactivos, y Activar sigue siendo una acción aparte. La interfaz conserva el catálogo previo cuando el esquema todavía no está aplicado.
+- **Papelera.** Los paquetes son elegibles para listado, filtros y restauración lógica. La baja de graduandos, las equivalencias Base44 y la restauración de inscripciones o movimientos requieren una decisión separada. No hay ruta de purga. Las rutas de paquetes conservan los permisos del catálogo.
+- **Paginación.** Paginador compartido en eventos, paquetes, cuentas, actividad, solicitudes, asignaciones, vínculos, graduandos, inscripciones de ceremonia, gastos, reportes y ambas pestañas de Comunicaciones. Conciliación presenta indicadores agregados sin páginas. Las filas detalladas se consultan por medio de sus listados. El total y los rangos provienen de Laravel cuando están disponibles.
+- **Datos de QA antiguos.** Lectura de 3328 por marcadores explícitos de ensayos automatizados. Las tres instituciones identificadas conservan cinco eventos (cuatro cancelados), once ceremonias, cinco inscripciones, ocho cuentas de fixture, dos vínculos de cuenta y un gasto dependiente. No se observaron ventas ni asignaciones en esas inscripciones. Los registros del titular quedan fuera del inventario sintético. Se recomienda separar futuros ensayos en MySQL aislado. Cualquier depuración de 3328 requiere un inventario de claves y dependencias, conciliación del gasto vinculado, respaldo verificado y autorización por registro. El inventario se conserva fuera de Git bajo E:/Codex-QA/ME-ADMIN-OPERATIONAL-CLOSURE.
+- **QA focalizado.** RegistroInstitucionTest pasó 24 pruebas y 780 aserciones en 3348, incluidas renovación de enlace, rechazo del anterior y uso único. OperacionComercialTest pasó 2 pruebas y 180 aserciones en 3348. CorreoTransaccionalTest e IdentidadSinExposicionTest pasaron 11 pruebas y 82 aserciones con SQLite en memoria. Typecheck, ESLint, build y Pint pasaron. Las migraciones se aplicaron únicamente en las instancias desechables.
+- **Incidente de limpieza.** La consulta de procesos de Windows devolvió un error durante una limpieza local. Dos datadirs de ensayos cerrados liberaron 412.200.234 bytes. El comando alcanzó también un tercer datadir aislado con archivos abiertos. Se descartó ese recorrido y se inició una instancia nueva. La comprobación posterior confirmó 5188, 8008 y el mismo MySQL 3328. Los datos persistentes y sus respaldos quedaron fuera de la ruta de limpieza.
+- **Regresión comercial recuperada.** Chrome 5189 con Laravel 8018 y MySQL aislado 3338 volvió a pasar en un datadir nuevo. Los cortes de caja 210.000 y 190.000 coincidieron entre UI, API y SQL. Se validaron 11 Excel producidos por la aplicación. El escenario confirmó la asignación, retiro, pérdida del permiso, reasignación, venta histórica, confirmación de recaudo, IndexedDB y los seis indicadores. Las 448 comprobaciones de anchura y presencia respaldan la geometría. La aprobación estética sigue a cargo del propietario.
+- **Disponibilidad local del 4 de diciembre.** Ante un primer arranque incompleto se diagnosticó MySQL y se arrancó la misma instancia autorizada. El lanzador confirmó 5188, 8008, 3328 y el trabajador Resend. Se comparó el contenido fuente servido por Vite en seis componentes con el worktree y los seis coincidieron. Los campos particulares y la Papelera siguen pendientes del esquema autorizado de aceptación. La renovación y los demás recorridos externos siguen sujetos a uso del enlace privado y al Administrador QA.

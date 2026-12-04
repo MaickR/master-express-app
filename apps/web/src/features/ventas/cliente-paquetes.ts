@@ -17,12 +17,14 @@ const contratoPaquete = z.object({
   moneda: z.literal('COP'),
   componentes: z.array(z.object({ tipo: z.enum(['producto', 'servicio']), nombre: z.string(), cantidad: z.number().int().positive() })),
   activo: z.boolean(),
+  retirado_en: z.string().datetime().nullish(),
   revision: z.number().int(),
   actualizado_en: z.string().datetime().nullable(),
 });
 const contratoListado = z.object({
   data: z.array(contratoPaquete),
-  meta: z.object({ total: z.number().int(), last_page: z.number().int() }),
+  meta: z.object({ total: z.number().int(), last_page: z.number().int(), from: z.number().nullish(), to: z.number().nullish() }),
+  papelera_disponible: z.boolean().optional(),
 });
 
 export type Paquete = z.infer<typeof contratoPaquete>;
@@ -34,10 +36,10 @@ async function leer<T>(respuesta: Response, contrato: z.ZodType<T>): Promise<T> 
   return resultado.data;
 }
 
-export async function listarPaquetes(pagina: number, filtros: Record<string, string>, signal: AbortSignal) {
+export async function listarPaquetes(pagina: number, filtros: Record<string, string>, signal: AbortSignal, papelera = false) {
   const parametros = new URLSearchParams({ page: String(pagina) });
   for (const [campo, valor] of Object.entries(filtros)) if (valor.trim()) parametros.set(campo, valor.trim());
-  return leer(await solicitar(`${ruta}?${parametros}`, signal), contratoListado);
+  return leer(await solicitar(`${ruta}${papelera ? '/papelera' : ''}?${parametros}`, signal), contratoListado);
 }
 
 async function guardar(destino: string, datos: object) {
@@ -65,7 +67,11 @@ export async function retirarPaquete(paquete: Paquete) {
   const signal = AbortSignal.timeout(15000);
   await solicitar('/sanctum/csrf-cookie', signal);
   return leer(await solicitar(`${ruta}/${paquete.id}/retiro`, signal, { revision: paquete.revision }),
-    z.object({ referenciado: z.boolean().nullable() }));
+    z.object({ referenciado: z.boolean().nullable(), en_papelera: z.boolean().optional() }));
+}
+
+export function restaurarPaquete(paquete: Paquete) {
+  return guardar(`${ruta}/${paquete.id}/restauracion`, { revision: paquete.revision });
 }
 
 export function mensajePaquetes(error: unknown): string {

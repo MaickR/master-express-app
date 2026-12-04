@@ -21,6 +21,7 @@ class VinculosGraduandosController extends Controller
         $consulta = Graduando::query()->with(['vinculos.cuenta:id,name,email',
             'registros' => fn ($filas) => $filas->latest('id')->limit(5),
             'registros.ceremonia.evento.institucion:id,nombre',
+            'registros.ceremonia.evento.sede:id,nombre',
         ])->withCount('registros');
         $conDocumento = Schema::hasColumn('graduandos', 'numero_documento');
         $buscar = trim((string) $request->validated('buscar', ''));
@@ -56,6 +57,8 @@ class VinculosGraduandosController extends Controller
                     'inscripciones' => $graduando->registros->map(fn ($registro): array => [
                         'id' => $registro->id,
                         'institucion' => $registro->ceremonia->evento->institucion->nombre,
+                        'evento' => $registro->ceremonia->evento->sede?->nombre ?? $registro->ceremonia->evento->lugar,
+                        'programa' => $registro->programa_academico,
                         'ceremonia' => $registro->ceremonia->nombre,
                         'fecha' => $registro->ceremonia->evento->fecha->toDateString(),
                     ])->values(),
@@ -70,6 +73,8 @@ class VinculosGraduandosController extends Controller
             })->values(),
             'hayMas' => $pagina->hasMorePages(),
             'total' => $pagina->total(),
+            'desde' => $pagina->firstItem(),
+            'hasta' => $pagina->lastItem(),
         ], headers: ['Cache-Control' => 'no-store']);
     }
 

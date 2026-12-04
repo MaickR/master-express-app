@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { usarResumen } from '@/features/paneles/cliente-resumen';
-import { Paginador } from '@/features/ventas/consulta-comercial';
+import { Paginador } from '@/shared/components/paginador';
 import { FiltrosGastos } from '@/features/finanzas/GestionGastos';
 import { formatoCOP, usarListaGastos, usarOpcionesGastos } from '@/features/finanzas/cliente-gastos';
 import { Button } from '@/shared/ui/button';
@@ -30,9 +30,9 @@ const opcionesVacias = { eventos: [], instituciones: [], categorias: [] };
 const filtrarParametros = filtros => Object.fromEntries(Object.entries(filtros).filter(([,v]) => v));
 const fechaBogota = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date());
 
-function InformeGastos({ actorId }) {
+function InformeGastos({ actorId, contexto }) {
   const [pagina, cambiar] = useState(1);
-  const [filtros, filtrar] = useState({});
+  const [filtros, filtrar] = useState(() => contexto ?? {});
   const consulta = usarListaGastos(actorId, pagina, filtros);
   const opciones = usarOpcionesGastos(actorId, true);
   const descarga = useMutation({ retry: false, networkMode: 'always', mutationFn: async () => {
@@ -47,7 +47,7 @@ function InformeGastos({ actorId }) {
     descargarLibro('gastos-' + datos.generado_en.slice(0,10) + '.xlsx', libro);
   } });
   const d = consulta.isSuccess ? consulta.data : null;
-  return <div className="space-y-3"><FiltrosGastos opciones={opciones.data ?? opcionesVacias}
+  return <div className="space-y-3"><FiltrosGastos opciones={opciones.data ?? opcionesVacias} contexto={contexto}
     cambiar={n => { filtrar(n); cambiar(1); descarga.reset(); }} />
     {consulta.isPending && <p>Consultando gastos…</p>}
     {consulta.isError && <p role="alert">No se pudo consultar el informe. <Button onClick={() => consulta.refetch()}>Reintentar</Button></p>}
@@ -62,7 +62,7 @@ function InformeGastos({ actorId }) {
         <div><h4 className="font-semibold">{f.concepto}</h4><p className="text-sm text-muted-foreground">{fechaColombiana(f.fecha)} · {f.categoria} · {f.estado}</p></div>
         <strong className="tabular-nums">{formatoCOP(f.importe_cop)}</strong>
       </article>)}
-      <Paginador pagina={pagina} ultima={d.ultima_pagina} cambiar={cambiar} /></>}
+      <Paginador pagina={pagina} ultima={d.ultima_pagina} total={d.total_registros} desde={d.desde} hasta={d.hasta} cambiar={cambiar} /></>}
   </div>;
 }
 
@@ -137,7 +137,7 @@ function InformeAutoritativo({ actorId, ruta, titulo, archivo, columnas, present
       {datos.data.length ? <ul className="grid gap-2 lg:grid-cols-2">
         {datos.data.map(fila => <li key={fila.id} className="rounded-lg border bg-card p-3">{mostrar(fila)}</li>)}
       </ul> : <p className="panel-estado">Sin registros para estos filtros.</p>}
-      <Paginador pagina={pagina} ultima={datos.last_page} hayMas={datos.hayMas} cambiar={cambiarPagina} />
+      <Paginador pagina={pagina} ultima={datos.last_page} total={datos.total} desde={datos.from ?? datos.desde} hasta={datos.to ?? datos.hasta} hayMas={datos.hayMas} cambiar={cambiarPagina} />
     </>}
   </section>;
 }
@@ -199,7 +199,7 @@ function InformeGraduandos({ actorId }) {
   </>;
 }
 
-export default function Reportes({ actorId, exportar = false, inicial = 'operativo' }) {
+export default function Reportes({ actorId, exportar = false, inicial = 'operativo', contexto }) {
   const [informe, elegir] = useState(inicial);
   return <section className="space-y-5">
     <EncabezadoOperativo titulo={exportar ? 'Exportar a Excel' : 'Reportes'} icono={exportar ? FileSpreadsheet : BarChart3}
@@ -209,7 +209,7 @@ export default function Reportes({ actorId, exportar = false, inicial = 'operati
         className="flex min-h-11 items-center gap-2 rounded-lg border border-transparent p-2 text-left text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary/40 aria-pressed:bg-[hsl(var(--primary-suave))] aria-pressed:text-[hsl(var(--primary-suave-foreground))]"
         onClick={() => elegir(codigo)}><Icono aria-hidden="true" className="size-4 shrink-0" /> <span className="min-w-0 break-words">{nombre}</span></button>)}
     </div>
-    {informe === 'gastos' && <InformeGastos actorId={actorId} />}
+    {informe === 'gastos' && <InformeGastos actorId={actorId} contexto={contexto} />}
     {informe === 'operativo' && <ResumenReporte actorId={actorId} />}
     {informe === 'financiero' && <Conciliacion actorId={actorId} />}
     {informe === 'graduandos' && <InformeGraduandos actorId={actorId} />}

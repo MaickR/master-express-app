@@ -200,15 +200,17 @@ class AdminCoreTest extends CasoMySql
             'password' => $nueva, 'password_confirmation' => $nueva])->assertUnprocessable();
     }
 
-    public function test_contrasena_voluntaria_exige_actual_y_revoca_todas_las_sesiones(): void
+    public function test_contrasena_voluntaria_exige_actual_y_renueva_solo_la_sesion_actual(): void
     {
         $nueva = bin2hex(random_bytes(18));
+        $recuperacion = Password::broker()->createToken($this->principal);
         $this->postJson('/api/mi-perfil/contrasena', ['current_password' => 'incorrecta', 'password' => $nueva,
             'password_confirmation' => $nueva])->assertUnprocessable();
         $this->postJson('/api/mi-perfil/contrasena', ['current_password' => $this->clave, 'password' => $nueva,
             'password_confirmation' => $nueva])->assertNoContent();
         $this->assertTrue(Hash::check($nueva, $this->principal->fresh()->password));
         $this->assertSame(1, $this->principal->fresh()->version_sesion);
+        $this->assertFalse(Password::broker()->tokenExists($this->principal, $recuperacion));
         $this->assertDatabaseHas('eventos_de_cuenta', ['cuenta_id' => $this->principal->id, 'accion' => 'cambiar-contrasena']);
     }
 

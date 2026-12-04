@@ -30,8 +30,12 @@ class CrearEvento extends FormRequest
             'evento.lugar' => ['nullable', 'string', 'max:255'],
             'evento.numero_ceremonias' => ['required', 'integer', 'between:1,6'],
             'evento.ceremonias' => ['sometimes', 'array', 'list', 'size:'.((int) $this->input('numero_ceremonias'))],
-            'evento.ceremonias.*' => ['array:nombre,hora'],
+            'evento.ceremonias.*' => ['array:nombre,hora,lugar,graduandos_previstos,responsable,observaciones'],
             'evento.ceremonias.*.nombre' => ['nullable', 'string', 'max:255'],
+            'evento.ceremonias.*.lugar' => ['nullable', 'string', 'max:255'],
+            'evento.ceremonias.*.graduandos_previstos' => ['nullable', 'integer', 'between:0,4294967295'],
+            'evento.ceremonias.*.responsable' => ['nullable', 'string', 'max:120'],
+            'evento.ceremonias.*.observaciones' => ['nullable', 'string', 'max:2000'],
             'evento.ceremonias.*.hora' => ['nullable', 'date_format:H:i'],
             'evento.operation_id' => ['required', 'uuid'],
         ];

@@ -2,9 +2,11 @@
 
 namespace App\Actions;
 
+use App\Models\Ceremonia;
 use App\Models\Evento;
 use App\Models\Institucion;
 use App\Models\User;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -22,10 +24,16 @@ class ProgramarEvento
         $ceremonias = [];
         foreach (range(1, $cantidad) as $orden) {
             $dato = $entrada['ceremonias'][$orden - 1] ?? [];
-            $ceremonias[] = ['nombre' => $dato['nombre'] ?? "Ceremonia {$orden}", 'hora' => $dato['hora'] ?? null, 'orden' => $orden];
+            $particulares = array_filter(Arr::only($dato, Ceremonia::CAMPOS_PARTICULARES), fn ($valor) => $valor !== null);
+            if (isset($particulares['graduandos_previstos'])) {
+                $particulares['graduandos_previstos'] = (int) $particulares['graduandos_previstos'];
+            }
+            $ceremonias[] = ['nombre' => $dato['nombre'] ?? "Ceremonia {$orden}", 'hora' => $dato['hora'] ?? null, 'orden' => $orden] + $particulares;
         }
         $huellaEntrada = [$institucionId, $sedeId, $programacion, $cantidad];
-        if (array_filter($ceremonias, fn ($fila) => $fila['hora'] !== null || $fila['nombre'] !== "Ceremonia {$fila['orden']}")) {
+        $conDatosParticulares = (bool) array_filter($ceremonias, fn ($fila) => count($fila) > 3);
+        abort_if($conDatosParticulares && ! Ceremonia::disponeDeDatosParticulares(), 503, 'Los datos particulares de ceremonia aún no están habilitados.');
+        if ($conDatosParticulares || array_filter($ceremonias, fn ($fila) => $fila['hora'] !== null || $fila['nombre'] !== "Ceremonia {$fila['orden']}")) {
             $huellaEntrada[] = $ceremonias;
         }
         $huella = hash('sha256', json_encode($huellaEntrada, JSON_THROW_ON_ERROR));

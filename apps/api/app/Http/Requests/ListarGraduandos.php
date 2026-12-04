@@ -18,6 +18,7 @@ class ListarGraduandos extends FormRequest
     public function rules(): array
     {
         return [
+            'graduando_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'buscar' => ['sometimes', 'nullable', 'string', 'max:150'],
             'vinculacion' => ['sometimes', 'required', 'in:activa,sin_vinculo'],
             'institucion_id' => ['sometimes', 'required', 'integer', 'min:1'],

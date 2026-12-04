@@ -125,6 +125,8 @@ Route::middleware('auth:web')->prefix('eventos')->group(function (): void {
 Route::middleware('auth:web')->prefix('administracion/paquetes')->name('paquetes.')
     ->controller(PaquetesController::class)->group(function (): void {
         Route::get('/', 'index')->name('index');
+        Route::get('/papelera', 'papelera')->name('papelera');
+        Route::post('/{paquete}/restauracion', 'restaurar')->whereNumber('paquete')->middleware('throttle:30,1')->name('restauracion');
         Route::post('/', 'store')->middleware('throttle:30,1')->name('store');
         Route::get('/{paquete}', 'show')->where('paquete', '[1-9][0-9]{0,19}')->name('show');
         Route::post('/{paquete}', 'update')->where('paquete', '[1-9][0-9]{0,19}')->middleware('throttle:30,1')->name('update');

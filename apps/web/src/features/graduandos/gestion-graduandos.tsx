@@ -1,3 +1,4 @@
+import { Paginador } from '@/shared/components/paginador';
 import { Eye, GraduationCap, Pencil } from 'lucide-react';
 import { AccionIcono, AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { useEffect, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
@@ -15,9 +16,9 @@ const ContenidoDialogo = DialogContent as ComponentType<ComponentProps<'div'> & 
 const estiloCampo = 'min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base';
 const vacio: DatosGraduando = { nombre_completo: '', tipo_documento: '', numero_documento: '', correo: '', telefono: '' };
 
-export default function GestionGraduandos({ actorId, lectura = false }: { actorId: number; lectura?: boolean }) {
+export default function GestionGraduandos({ actorId, lectura = false, contexto }: { actorId: number; lectura?: boolean; contexto?: Record<string, string> }) {
   const [pagina, cambiarPagina] = useState(1);
-  const [filtros, cambiarFiltros] = useState<Record<string, string>>({});
+  const [filtros, cambiarFiltros] = useState<Record<string, string>>(() => contexto ?? {});
   const [busqueda, escribirBusqueda] = useState('');
   useEffect(() => {
     const espera = setTimeout(() => {
@@ -118,6 +119,7 @@ export default function GestionGraduandos({ actorId, lectura = false }: { actorI
       }}>Limpiar filtros</button>}
     </div>
     {lista.isPending && <p role="status">Consultando graduandos…</p>}
+    {filtros.graduando_id && <p role="status" className="text-sm text-muted-foreground">Mostrando el perfil seleccionado en Vinculación.</p>}
     {lista.isError && <div role="alert"><p>{mensajeGraduandos(lista.error)}</p><button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" onClick={() => void lista.refetch()}>Volver a intentar</button></div>}
     {aviso && <p role="status">{aviso}</p>}
     {datosLista && <p className="text-sm text-muted-foreground">{datosLista.total} graduandos · Página {pagina}{lista.isFetching ? ' · Actualizando…' : ''}</p>}
@@ -140,7 +142,8 @@ export default function GestionGraduandos({ actorId, lectura = false }: { actorI
             aria-haspopup="dialog" disabled={!conectado} onClick={evento => abrir(fila, true, evento.currentTarget)} />}
         </footer>
       </li>)}</ul>
-    <div className="flex flex-wrap gap-2"><button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={pagina === 1 || lista.isFetching} onClick={() => cambiarPagina(pagina - 1)}>Anterior</button><button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={!datosLista?.hayMas || lista.isFetching} onClick={() => cambiarPagina(pagina + 1)}>Siguiente</button></div>
+    {datosLista && <Paginador pagina={pagina} hayMas={datosLista.hayMas} total={datosLista.total}
+      desde={datosLista.desde} hasta={datosLista.hasta} ocupado={lista.isFetching} cambiar={cambiarPagina} /> }
     <Dialog open={abierto} onOpenChange={(valor: boolean) => { if (!ocupado) cambiarAbierto(valor); }}>
       <ContenidoDialogo onCloseAutoFocus={evento => { evento.preventDefault(); (activador.current?.isConnected ? activador.current : document.getElementById('gestion-buscar-graduando'))?.focus(); }} aria-busy={ocupado} className="max-h-[90dvh] min-w-0 overflow-y-auto [overflow-wrap:anywhere] [&>*]:min-w-0 sm:max-w-2xl">
         <EncabezadoDialogo><TituloDialogo>{editar ? seleccion ? 'Editar perfil operativo' : 'Registrar graduando' : 'Detalle del graduando'}</TituloDialogo><DescripcionDialogo>Los históricos se conservan. Revisa la identidad antes de confirmar.</DescripcionDialogo></EncabezadoDialogo>

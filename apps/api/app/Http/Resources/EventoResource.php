@@ -23,6 +23,7 @@ class EventoResource extends JsonResource
             'numero_ceremonias' => $this->ceremonias_count,
             'ceremonias' => CeremoniaResource::collection($this->whenLoaded('ceremonias')),
             $this->mergeWhen($request->routeIs('eventos.show', 'eventos.store', 'eventos.update', 'eventos.cancelar'), fn (): array => [
+                'datos_ceremonias_habilitados' => $request->attributes->getBoolean('datos_ceremonias_habilitados'),
                 'revision' => $this->revision,
                 'graduandos_previstos' => $this->graduandos_previstos,
                 'responsable' => $this->responsable,

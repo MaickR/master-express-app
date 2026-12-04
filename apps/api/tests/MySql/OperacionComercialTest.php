@@ -21,7 +21,7 @@ class OperacionComercialTest extends CasoMySql
         $vendedor = $this->actor('vendedor');
         $finanzas = $this->actor('finanzas');
         $institucion = Institucion::create(['nombre' => 'Colegio ficticio', 'tipo' => 'colegio']);
-        $evento = new Evento(['fecha' => '2026-11-29']);
+        $evento = new Evento(['fecha' => now('America/Bogota')->subDay()->toDateString()]);
         $evento->forceFill(['institucion_id' => $institucion->id, 'actor_id' => $admin->id, 'operation_id' => Str::uuid(), 'huella_solicitud' => str_repeat('a', 64)])->saveOrFail();
         $ceremonia = $evento->ceremonias()->create(['nombre' => 'Ceremonia de ensayo', 'orden' => 1]);
         $registro = new Registro;
@@ -42,6 +42,12 @@ class OperacionComercialTest extends CasoMySql
         $this->getJson($asignaciones.'?institucion_id='.$institucion->id.'&vendedor_id='.$vendedor->id)
             ->assertOk()->assertJsonPath('inscripciones.data.0.vendedor_id', $vendedor->id)
             ->assertJsonPath('opciones.eventos.0.id', $evento->id)->assertJsonStructure(['inscripciones' => ['data' => [['asignada_en']]]]);
+        $this->getJson($asignaciones.'?programacion=historica&ceremonia_id='.$ceremonia->id)
+            ->assertOk()->assertJsonPath('inscripciones.data.0.vendedores.0.id', $vendedor->id)
+            ->assertJsonPath('totales.inscritos', 1)->assertJsonPath('totales.con_asignacion', 1)
+            ->assertJsonPath('totales.sin_asignacion', 0);
+        $this->getJson($asignaciones.'?programacion=activa&ceremonia_id='.$ceremonia->id)
+            ->assertOk()->assertJsonPath('totales.inscritos', 0);
         $this->assertDatabaseCount('auditoria_asignaciones_comerciales', 1);
         $this->actingAs($vendedor);
         $this->getJson('/api/comercial/inscripciones')->assertOk()->assertJsonPath('data.0.id', $registro->id);
@@ -84,7 +90,9 @@ class OperacionComercialTest extends CasoMySql
         $this->actingAs($admin)->getJson('/api/administracion/actividad?modulo=ventas&referencia=00001')
             ->assertOk()->assertJsonPath('total', 2)->assertJsonPath('data.0.referencia', '00001')
             ->assertJsonMissingPath('data.0.actor_id')->assertJsonMissingPath('data.0.huella');
-        $this->postJson('/api/administracion/paquetes/'.$paquete.'/estado', ['revision' => 3, 'activo' => true])
+        $this->postJson('/api/administracion/paquetes/'.$paquete.'/restauracion', ['revision' => 3])
+            ->assertOk()->assertJsonPath('data.activo', false);
+        $this->postJson('/api/administracion/paquetes/'.$paquete.'/estado', ['revision' => 4, 'activo' => true])
             ->assertOk()->assertJsonPath('data.activo', true);
         $paqueteB = DB::table('paquetes')->insertGetId(['nombre' => 'Paquete ficticio B', 'referencia' => '0008', 'precio' => 200000, 'componentes' => '[]']);
         $altaB = ['operation_id' => (string) Str::uuid(), 'registro_id' => $registro->id, 'paquete_id' => $paqueteB, 'revision_paquete' => 1];

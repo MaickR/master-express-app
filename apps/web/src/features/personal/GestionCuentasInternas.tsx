@@ -1,3 +1,4 @@
+import { Paginador } from '@/shared/components/paginador';
 import type { ComponentProps, ComponentType, HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes } from 'react';
 import { useState, useRef, type FormEvent } from 'react';
 import { History, Pencil, Shield, UserPlus, Users } from 'lucide-react';
@@ -296,17 +297,9 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
               </li>
             ))}
           </ul>
-          {(pagina > 1 || cuentas.data.hayMas) && (
-            <nav aria-label="Páginas de cuentas" className="flex flex-wrap items-center gap-3">
-              <button type="button" className={buttonVariants({ variant: 'outline' })}
-                disabled={pagina === 1 || ocupado}
-                onClick={() => establecerPagina(pagina - 1)}>Anterior</button>
-              <span>Página {pagina}</span>
-              <button type="button" className={buttonVariants({ variant: 'outline' })}
-                disabled={!cuentas.data.hayMas || ocupado}
-                onClick={() => establecerPagina(pagina + 1)}>Siguiente</button>
-            </nav>
-          )}
+          <Paginador pagina={pagina} hayMas={cuentas.data.hayMas} total={cuentas.data.total}
+            desde={cuentas.data.desde} hasta={cuentas.data.hasta} ocupado={ocupado || cuentas.isFetching}
+            cambiar={establecerPagina} etiqueta="Páginas de cuentas" />
         </>
       )}
       <Dialog open={Boolean(gestion)} onOpenChange={abierta => { if (!abierta) abrirGestion(undefined); }}>

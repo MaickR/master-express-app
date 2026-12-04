@@ -245,6 +245,34 @@ try {
   await clicSelector('button[role="tab"][id$="-trigger-seguridad"]');
   await hasta(() => leer(() => Boolean(document.querySelector('#perfil-password'))), 'No abrió Seguridad de acceso.');
   assert.equal(await leer(() => document.querySelector('#perfil-current_password')), null);
+  function medirControles(perfil) {
+    return leer(textos => {
+      const canales = css => (css.match(/[\d.]+/g) ?? []).map(Number);
+      const pintar = (base, frente) => {
+        const alfa = frente[3] ?? 1;
+        return base.map((canal, i) => frente[i] * alfa + canal * (1 - alfa));
+      };
+      const luminancia = color => color.slice(0, 3).reduce((suma, valor, i) => {
+        const normal = valor / 255;
+        return suma + [0.2126, 0.7152, 0.0722][i] * (normal <= 0.04045 ? normal / 12.92 : ((normal + 0.055) / 1.055) ** 2.4);
+      }, 0);
+      return Object.fromEntries(textos.map(texto => {
+        const control = [...document.querySelectorAll('button,a,[role=tab]')]
+          .find(el => el.getClientRects().length && el.textContent.trim() === texto);
+        if (!control) return [texto, null];
+        const capas = [];
+        for (let actual = control; actual; actual = actual.parentElement) {
+          capas.unshift(canales(getComputedStyle(actual).backgroundColor));
+        }
+        const fondo = capas.reduce(pintar, [255, 255, 255]);
+        const estilo = getComputedStyle(control);
+        const tinta = pintar(fondo, canales(estilo.color));
+        const [menor, mayor] = [luminancia(fondo), luminancia(tinta)].sort((a, b) => a - b);
+        return [texto, { contraste: (mayor + 0.05) / (menor + 0.05),
+          alto: control.getBoundingClientRect().height, foco: estilo.outlineWidth }];
+      }));
+    }, perfil);
+  }
   const vistasPerfil = [];
   for (const tema of ['light','dark','system']) {
     const resuelto = tema === 'light' ? 'light' : 'dark';
@@ -258,7 +286,35 @@ try {
     for (const ancho of [390, 768, 1440]) {
       await dimensiones(ancho);
       assert.ok(await leer(() => document.documentElement.scrollWidth <= innerWidth));
-      vistasPerfil.push({ tema, ancho, resuelto });
+      await clicSelector('button[role="tab"][id$="-trigger-personal"]');
+      const personal = await medirControles(['Cambiar correo', 'Información personal']);
+      if (ancho < 1024) {
+        await clicSelector('[aria-label="Abrir menú del panel"]');
+        await hasta(() => texto('Volver al panel'), 'El menú móvil no mostró el retorno al panel.');
+        await esperar(320);
+      }
+      const navegacion = await medirControles(['Volver al panel']);
+      if (ancho < 1024) {
+        await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+        await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+        await hasta(() => leer(() => !document.querySelector('[role="dialog"]')), 'El menú móvil no se cerró.');
+      }
+      await clicSelector('button[role="tab"][id$="-trigger-seguridad"]');
+      const seguridad = await medirControles(['Recuperar mi contraseña', 'Seguridad de acceso']);
+      await campo('#perfil-password', 'clave sintética exclusiva de contraste');
+      await campo('#perfil-password_confirmation', 'clave sintética exclusiva de contraste');
+      await enviar('form:has(#perfil-password)');
+      await hasta(() => texto('Confirma tu identidad'), 'No abrió el modal de perfil para medir contraste.');
+      await esperar(240);
+      const confirmacion = await medirControles(['Cancelar', 'Confirmar cambio']);
+      const controles = { ...personal, ...navegacion, ...seguridad, ...confirmacion };
+      for (const [etiqueta, medida] of Object.entries(controles)) {
+        assert.ok(medida?.contraste >= 4.5, etiqueta + ' en ' + tema + ' a ' + ancho + ': ' + medida?.contraste);
+      }
+      await clic('Cancelar');
+      await campo('#perfil-password', '');
+      await campo('#perfil-password_confirmation', '');
+      vistasPerfil.push({ tema, ancho, resuelto, controles });
     }
   }
   await dimensiones(390);
@@ -270,6 +326,7 @@ try {
   await enviar('form:has(#perfil-password)');
   await hasta(() => texto('Confirma tu identidad'), 'No abrió la reautenticación.');
   await hasta(() => leer(() => document.activeElement?.id === 'perfil-current_password'), 'El modal no enfocó la credencial.');
+  await esperar(240);
   await captura('perfil-confirmacion-sistema-390');
   await campo('#perfil-current_password', 'clave ficticia incorrecta');
   await enviar('[role="dialog"] form');
@@ -291,12 +348,48 @@ try {
   await enviar('form:has(#perfil-password)');
   await hasta(() => texto('Confirma tu identidad'), 'No abrió la reautenticación final.');
   assert.equal(await leer(() => document.querySelector('#perfil-current_password').value), '');
+  const sesionActual = sesion;
+  const { browserContextId } = await cdp('Target.createBrowserContext');
+  const { targetId } = await cdp('Target.createTarget', { url: 'about:blank', browserContextId });
+  sesion = (await cdp('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  const otraSesion = sesion;
+  await ingresar(correo, definitiva);
+  assert.equal((await solicitud('/api/mi-sesion')).datos.data.id, idCreada);
+
+  sesion = sesionActual;
+  const cookieCsrf = () => leer(() => document.cookie.split('; ').find(cookie => cookie.startsWith('XSRF-TOKEN=')));
+  const csrfAnterior = await cookieCsrf();
   await campo('#perfil-current_password', definitiva);
   await enviar('[role="dialog"] form');
-  await hasta(() => texto('Contraseña actualizada.'), 'No informó el cambio de contraseña.');
+  await hasta(() => texto('Contraseña actualizada correctamente. Tu sesión permanece activa.'), 'No informó el cambio de contraseña.');
+  assert.equal(await leer(() => location.pathname), '/MiPerfil');
+  const csrfNuevo = await cookieCsrf();
+  assert.ok(csrfAnterior && csrfNuevo && csrfNuevo !== csrfAnterior, 'Laravel debe renovar CSRF.');
+  const guardarConCsrf = token => leer(async ([servidor, cookie]) => {
+    const respuesta = await fetch(servidor + '/api/mi-perfil', {
+      method: 'POST', credentials: 'include', headers: {
+        Accept: 'application/json', 'Content-Type': 'application/json',
+        'X-XSRF-TOKEN': decodeURIComponent(cookie.slice('XSRF-TOKEN='.length)),
+      },
+      body: JSON.stringify({ nombre: 'Persona de aceptación' }),
+    });
+    return respuesta.status;
+  }, [api, token]);
+  assert.equal(await guardarConCsrf(csrfAnterior), 419);
+  assert.equal(await guardarConCsrf(csrfNuevo), 204);
+  assert.equal((await solicitud('/api/mi-sesion')).datos.data.id, idCreada);
+  await navegar('/MiPerfil');
+  await hasta(() => texto('Información personal'), 'La sesión actual no sobrevivió a una recarga.');
+
+  sesion = otraSesion;
   assert.equal((await solicitud('/api/mi-sesion')).estado, 401);
+  await navegar('/');
+  await hasta(() => leer(() => Boolean(document.querySelector('#correo'))), 'La segunda sesión no regresó al acceso.');
+  assert.equal((await solicitud('/login', { email: correo, password: definitiva })).estado, 422);
   await ingresar(correo, siguiente);
   assert.equal((await solicitud('/api/mi-sesion')).datos.data.id, idCreada);
+  sesion = sesionActual;
+  await cdp('Target.disposeBrowserContext', { browserContextId });
   assert.deepEqual(errores, []);
   await writeFile(join(capturas, 'resultado.json'), JSON.stringify({
     estado: 'PASS', navegador: (await cdp('Browser.getVersion')).product, vistas: contraste, vistasPerfil, reautenticacion: true, actualIncorrectaRechazada: true, igualdadRechazadaPorLaravel: true,

@@ -1,3 +1,4 @@
+import { Paginador } from '@/shared/components/paginador';
 import { AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Link2 } from 'lucide-react';
 import { useEffect, useRef, useState } from "react";
@@ -54,7 +55,7 @@ function mensajeError(error) {
   return mensajeSesion(error);
 }
 
-export default function VinculacionGraduandos({ actorId, estadoInicial = "" }) {
+export default function VinculacionGraduandos({ actorId, navegar, estadoInicial = "" }) {
   const [pagina, establecerPagina] = useState(1);
   const [paginaCuentas, establecerPaginaCuentas] = useState(1);
   const [busqueda, establecerBusqueda] = useState("");
@@ -182,9 +183,9 @@ export default function VinculacionGraduandos({ actorId, estadoInicial = "" }) {
   }
 
   return (
-    <section aria-label="Vinculación de graduandos" className="space-y-4">
-      <EncabezadoOperativo titulo="Vinculación de graduandos" icono={Link2}
-        descripcion="La inscripción registra la participación en una ceremonia. El vínculo habilita la consulta del registro desde una cuenta." />
+    <section aria-label="Vinculación de cuentas de graduandos" className="space-y-4">
+      <EncabezadoOperativo titulo="Vinculación de cuentas de graduandos" icono={Link2}
+        descripcion="Vincula una cuenta de acceso con la identidad del graduando. Las inscripciones y las asignaciones de vendedores se gestionan por separado." />
       <div className="grid items-end gap-3 rounded-xl border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)_auto]">
       <label className="grid max-w-md gap-1 text-sm font-medium" htmlFor="buscar-graduando-operativo">
         Buscar graduando
@@ -231,28 +232,42 @@ export default function VinculacionGraduandos({ actorId, estadoInicial = "" }) {
           <li key={item.id}>
             <Card className="h-full overflow-hidden shadow-none">
               <CardHeader className="space-y-2 border-b bg-muted/35 p-4 sm:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <AvatarIniciales nombre={item.nombre_completo} /><CardTitle className="min-w-0 flex-1 font-heading text-lg leading-snug [overflow-wrap:anywhere]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <AvatarIniciales nombre={item.nombre_completo} />
+                  <CardTitle className="min-w-0 flex-1 font-heading text-lg leading-snug [overflow-wrap:anywhere]">
                     {item.nombre_completo}
                   </CardTitle>
                   <EstadoOperativo tono={item.vinculo ? "exito" : "aviso"}>{item.vinculo ? "Vinculada" : "Sin vínculo"}</EstadoOperativo>
                 </div>
                 <CardDescription className="space-y-1 text-sm">
-                  <span className="block">Documento · {item.documento ?? "No registrado"}</span>
+                  <span className="block">Documento <strong className="font-medium text-foreground">{item.documento ?? "No registrado"}</strong></span>
                   {item.homonimo && <Badge variant="secondary">Nombre compartido</Badge>}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 p-4 sm:p-5">
                 <h3 className="text-sm font-semibold">Inscripciones en ceremonias</h3>
                 {item.inscripciones?.length > 0 ? <ul aria-label="Inscripciones" className="space-y-1 text-sm text-muted-foreground">
-                  {item.inscripciones.map(fila => <li key={fila.id}>{fila.institucion} · {fila.ceremonia} · {fecha(fila.fecha)}</li>)}
+                  {item.inscripciones.map(fila => <li key={fila.id} className="rounded-lg border p-3">
+                    <dl className="grid gap-x-3 gap-y-1 sm:grid-cols-2">
+                      {[['Institución', fila.institucion], ['Evento', fila.evento], ['Ceremonia', fila.ceremonia],
+                        ['Programa', fila.programa ?? 'Sin registrar'], ['Fecha del evento', fecha(fila.fecha)]]
+                        .filter(([, dato]) => dato).map(([etiqueta, dato]) => <div key={etiqueta} className="[overflow-wrap:anywhere]">
+                          <dt>{etiqueta}</dt><dd className="font-medium text-foreground">{dato}</dd>
+                        </div>)}
+                    </dl>
+                  </li>)}
                   {item.inscripciones_total > item.inscripciones.length && <li>{item.inscripciones_total - item.inscripciones.length} inscripciones anteriores</li>}
                 </ul> : <p className="text-sm text-muted-foreground">Sin inscripciones registradas</p>}
+                {navegar && <Button type="button" variant="outline" className="min-h-11 whitespace-normal"
+                  onClick={() => navegar('registros', { graduando_id: String(item.id) })}>Gestionar inscripciones</Button>}
                 {item.vinculo ? (
                   <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
-                    <p className="text-sm leading-relaxed [overflow-wrap:anywhere]">
-                      {`Cuenta vinculada · ${item.vinculo.cuenta_nombre ?? "No registrada"}${item.vinculo.cuenta_correo ? ` · ${item.vinculo.cuenta_correo}` : ""} · ${fecha(item.vinculo.decidida_en)}`}
-                    </p>
+                    <div className="text-sm leading-relaxed [overflow-wrap:anywhere]">
+                      <h4 className="font-semibold">Cuenta de acceso</h4>
+                      <p>{item.vinculo.cuenta_nombre ?? "Sin nombre registrado"}</p>
+                      {item.vinculo.cuenta_correo && <p>{item.vinculo.cuenta_correo}</p>}
+                      <p className="text-muted-foreground">Vinculada el {fecha(item.vinculo.decidida_en)}</p>
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" className="min-h-11 h-auto whitespace-normal" onClick={evento => preparar(item, "corregir", evento.currentTarget)}>
                         Corregir vínculo
@@ -265,11 +280,11 @@ export default function VinculacionGraduandos({ actorId, estadoInicial = "" }) {
                   </div>
                 ) : (
                   <Button type="button" className="min-h-11 h-auto whitespace-normal" onClick={evento => preparar(item, "vincular", evento.currentTarget)}>
-                    Vincular cuenta
+                    Vincular cuenta de acceso
                   </Button>
                 )}
                 {item.anteriores?.length > 0 && (
-                  <details><summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">Historial de vínculos</summary>
+                  <details><summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">Consultar historial de vínculos</summary>
                   <ul className="space-y-2 border-t border-border pt-3 text-sm text-muted-foreground">
                     {item.anteriores.map(anterior => (
                       <li key={anterior.id} className="[overflow-wrap:anywhere]">
@@ -284,12 +299,8 @@ export default function VinculacionGraduandos({ actorId, estadoInicial = "" }) {
         ))}
       </ul>
 
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" className="min-h-11" disabled={pagina === 1 || lista.isPending}
-          onClick={() => establecerPagina(actual => Math.max(1, actual - 1))}>Anterior</Button>
-        <Button type="button" variant="outline" className="min-h-11" disabled={!lista.data?.hayMas || lista.isPending}
-          onClick={() => establecerPagina(actual => actual + 1)}>Siguiente</Button>
-      </div>
+      {lista.data && <Paginador pagina={pagina} hayMas={lista.data.hayMas} total={lista.data.total}
+        desde={lista.data.desde} hasta={lista.data.hasta} ocupado={lista.isFetching} cambiar={establecerPagina} />}
 
       <Dialog open={graduando !== null} onOpenChange={abierto => { if (!abierto && !ocupado) establecerGraduando(null); }}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg" onCloseAutoFocus={evento => {

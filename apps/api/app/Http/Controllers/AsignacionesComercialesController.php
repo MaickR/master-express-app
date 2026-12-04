@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Evento;
 use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +22,7 @@ class AsignacionesComercialesController extends Controller
             'evento_id' => ['nullable', 'integer', 'min:1'],
             'ceremonia_id' => ['nullable', 'integer', 'min:1'],
             'vendedor_id' => ['nullable', 'integer', 'min:1'],
+            'programacion' => ['nullable', 'in:activa,historica'],
             'asignacion' => ['nullable', 'in:vigente'],
             'page' => ['nullable', 'integer', 'between:1,100000'],
         ]);
@@ -34,6 +37,7 @@ class AsignacionesComercialesController extends Controller
                 $consulta->where($columna, $filtros[$campo]);
             }
         }
+        $this->filtrarProgramacion($consulta, $filtros['programacion'] ?? null);
         if ($filtros['buscar'] ?? false) {
             $patron = '%'.strtr($filtros['buscar'], ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
             $consulta->where(fn ($q) => $q->whereRaw("g.nombre_completo LIKE ? ESCAPE '!'", [$patron])
@@ -50,21 +54,52 @@ class AsignacionesComercialesController extends Controller
             $consulta->whereNotNull('a.vendedor_id');
         }
         $eventos = DB::table('eventos as e')->leftJoin('sedes as s', 's.id', '=', 'e.sede_id')
-            ->where('e.institucion_id', $filtros['institucion_id'] ?? 0)
-            ->orderByDesc('e.fecha')->orderByDesc('e.id')->get(['e.id', 'e.fecha', 'e.lugar', 's.nombre as sede']);
+            ->where('e.institucion_id', $filtros['institucion_id'] ?? 0);
+        $this->filtrarProgramacion($eventos, $filtros['programacion'] ?? null);
+        $eventos = $eventos->orderByDesc('e.fecha')->orderByDesc('e.id')
+            ->get(['e.id', 'e.fecha', 'e.lugar', 'e.cancelado_en', 's.nombre as sede']);
         $ceremonias = DB::table('ceremonias')->where('evento_id', $filtros['evento_id'] ?? 0)
             ->whereIn('evento_id', $eventos->pluck('id'))->orderBy('orden')->get(['id', 'nombre', 'hora', 'orden']);
 
+        $totales = (clone $consulta)->select([])
+            ->selectRaw('COUNT(*) AS inscritos, COUNT(CASE WHEN EXISTS (
+               SELECT 1 FROM asignaciones_comerciales AS todas WHERE todas.registro_id = r.id
+            ) THEN 1 END) AS con_asignacion')->first();
+        $pagina = $consulta->addSelect([
+            'r.id', 'g.nombre_completo as graduando', 'i.nombre as institucion', 'e.fecha', 'e.lugar', 's.nombre as sede',
+            'e.id as evento_id', 'c.nombre as ceremonia', 'c.hora as hora_ceremonia', 'c.orden as orden_ceremonia',
+            'e.cancelado_en', 'a.vendedor_id',
+        ])->orderByDesc('r.id')->paginate(25);
+        $asignados = DB::table('asignaciones_comerciales as asignacion')
+            ->join('users as cuenta', 'cuenta.id', '=', 'asignacion.vendedor_id')
+            ->whereIn('asignacion.registro_id', $pagina->getCollection()->pluck('id'))
+            ->orderBy('cuenta.name')->orderBy('cuenta.id')
+            ->get(['asignacion.registro_id', 'cuenta.id', 'cuenta.name'])->groupBy('registro_id');
+        $pagina->through(function ($inscripcion) use ($asignados) {
+            $inscripcion->vendedores = $asignados->get($inscripcion->id, collect())->map(fn ($cuenta) => [
+                'id' => $cuenta->id, 'nombre' => $cuenta->name,
+            ])->values();
+
+            return $inscripcion;
+        });
+
         return response()->json(['editable' => $editable, 'opciones' => ['eventos' => $eventos, 'ceremonias' => $ceremonias],
-            'inscripciones' => $consulta->addSelect([
-                'r.id', 'g.nombre_completo as graduando', 'i.nombre as institucion', 'e.fecha', 'e.lugar', 's.nombre as sede',
-                'e.id as evento_id', 'c.nombre as ceremonia', 'c.hora as hora_ceremonia', 'c.orden as orden_ceremonia',
-                'e.cancelado_en', 'a.vendedor_id',
-            ])->orderByDesc('r.id')->paginate(25), 'vendedores' => User::query()->where(fn ($q) => $q->whereHas('roles', fn ($rol) => $rol->where('codigo', 'vendedor'))
+            'totales' => ['inscritos' => (int) $totales->inscritos, 'con_asignacion' => (int) $totales->con_asignacion,
+                'sin_asignacion' => (int) $totales->inscritos - (int) $totales->con_asignacion],
+            'inscripciones' => $pagina, 'vendedores' => User::query()->where(fn ($q) => $q->whereHas('roles', fn ($rol) => $rol->where('codigo', 'vendedor'))
                 ->orWhereIn('id', DB::table('asignaciones_comerciales')->select('vendedor_id')))
                 ->with('roles:id,codigo')->orderByDesc('activa')->orderBy('name')->orderBy('id')->get(['id', 'name', 'activa'])
                 ->map(fn (User $cuenta) => ['id' => $cuenta->id, 'name' => $cuenta->name,
                     'disponible' => $cuenta->activa && $cuenta->roles->contains('codigo', 'vendedor')])], headers: ['Cache-Control' => 'no-store, private']);
+    }
+
+    private function filtrarProgramacion(Builder $consulta, ?string $programacion): void
+    {
+        if ($programacion === 'activa') {
+            $consulta->whereNull('e.cancelado_en')->where('e.fecha', '>=', Evento::fechaOperativa());
+        } elseif ($programacion === 'historica') {
+            $consulta->where(fn ($eventos) => $eventos->whereNotNull('e.cancelado_en')->orWhere('e.fecha', '<', Evento::fechaOperativa()));
+        }
     }
 
     public function actualizar(Request $request): JsonResponse

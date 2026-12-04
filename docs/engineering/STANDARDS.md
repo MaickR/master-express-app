@@ -33,6 +33,12 @@ La base actual usa React/JSX, Vite y Base44. React con TypeScript estricto y Lar
 - Presente fechas con `fechaColombiana`. Aplique `America/Bogota` a instantes y conserve el día de las fechas civiles. Los contratos API y archivos de intercambio conservan sus formatos documentados.
 - Reutilice `CampoImporte` para pesos enteros y valide precisión, límite y formato en Laravel. Mantenga ceros iniciales en documentos, teléfonos, referencias y recibos.
 
+### Lenguaje operativo, navegación e integridad
+
+- **ME-REG-LENGUAJE-01.** Identifique personas, operaciones y estados con el vocabulario de trabajo. Por ejemplo, use «Responsable», «Cuenta afectada» y «Gasto». Muestre una referencia técnica solo cuando sirva para rastrear una operación y el usuario tenga permiso.
+- **ME-REG-NAVEGACION-01.** Desde un registro, abra los módulos relacionados en el ámbito exacto del registro mediante filtros visibles. Laravel vuelve a validar el ámbito y los permisos en el destino. Conserve una forma clara de limpiar los filtros.
+- **ME-REG-INTEGRIDAD-01.** Obtenga datos derivados de su relación autoritativa. El total de inscritos se calcula a partir de las inscripciones. Los agregados de un listado corresponden a toda la consulta autorizada. Los detalles, las fórmulas y el recorte de los archivos se mantienen coherentes con el contrato del servidor.
+
 ## React, TypeScript y formularios
 
 - Migre de JSX a TSX de forma incremental cuando se autorice. Avance hacia TypeScript estricto y justifique cualquier uso de `any`.

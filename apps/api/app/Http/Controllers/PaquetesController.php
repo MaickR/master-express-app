@@ -9,7 +9,9 @@ use App\Models\Paquete;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -20,7 +22,8 @@ class PaquetesController extends Controller
     public function index(ListarPaquetes $request): JsonResponse
     {
         $filtros = $request->validated();
-        $consulta = Paquete::query();
+        $papeleraDisponible = Paquete::papeleraDisponible();
+        $consulta = Paquete::query()->when($papeleraDisponible, fn ($filas) => $filas->whereNull('retirado_en'));
         if (! in_array('administrador', $request->user()->codigosDeAcceso(), true)) {
             $consulta->where('activo', true);
         }
@@ -33,7 +36,53 @@ class PaquetesController extends Controller
         }
 
         return PaqueteResource::collection($consulta->orderBy('id')->paginate(25)->appends($filtros))
+            ->additional(['papelera_disponible' => $papeleraDisponible])
             ->response()->header('Cache-Control', 'no-store');
+    }
+
+    public function papelera(Request $request): JsonResponse
+    {
+        Gate::authorize('update', Paquete::class);
+        abort_unless(Paquete::papeleraDisponible(), 503, 'La papelera aún no está habilitada.');
+        $filtros = $request->validate([
+            'buscar' => ['nullable', 'string', 'max:120'],
+            'page' => ['nullable', 'integer', 'between:1,100000'],
+            'desde' => ['nullable', 'date_format:Y-m-d'],
+            'hasta' => ['nullable', 'date_format:Y-m-d', ...($request->filled('desde') ? ['after_or_equal:desde'] : [])],
+        ]);
+        $consulta = Paquete::query()->whereNotNull('retirado_en');
+        if (filled($filtros['buscar'] ?? null)) {
+            $patron = '%'.strtr($filtros['buscar'], ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $consulta->whereRaw("(nombre LIKE ? ESCAPE '!' OR referencia LIKE ? ESCAPE '!')", [$patron, $patron]);
+        }
+
+        foreach (['desde' => '>=', 'hasta' => '<'] as $campo => $operador) {
+            if (isset($filtros[$campo])) {
+                $fecha = Carbon::parse($filtros[$campo], 'America/Bogota')->startOfDay();
+                $consulta->where('retirado_en', $operador, ($campo === 'hasta' ? $fecha->addDay() : $fecha)->utc());
+            }
+        }
+
+        return PaqueteResource::collection($consulta->orderByDesc('retirado_en')->orderByDesc('id')->paginate(25))
+            ->response()->header('Cache-Control', 'no-store, private');
+    }
+
+    public function restaurar(GuardarPaquete $request, string $paquete): JsonResponse
+    {
+        $registro = DB::transaction(function () use ($request, $paquete): Paquete {
+            $actor = $this->autorizarEscritura($request->user(), 'update');
+            abort_unless(Paquete::papeleraDisponible(), 503, 'La papelera aún no está habilitada.');
+            $vigente = $this->buscar($paquete, bloquear: true);
+            abort_if($vigente->retirado_en === null || $vigente->revision !== (int) $request->validated('revision'),
+                409, 'Actualiza la papelera para revisar el estado vigente.');
+            $vigente->forceFill(['retirado_en' => null, 'activo' => false, 'revision' => $vigente->revision + 1,
+                'actualizado_por' => $actor->id])->saveOrFail();
+            $this->auditar($vigente, $actor, 'restaurar-paquete');
+
+            return $vigente;
+        }, 3);
+
+        return $this->detalle($registro);
     }
 
     public function show(string $paquete): JsonResponse
@@ -41,6 +90,7 @@ class PaquetesController extends Controller
         Gate::authorize('viewAny', Paquete::class);
 
         $registro = $this->buscar($paquete);
+        abort_if($registro->retirado_en !== null, 404);
         abort_unless($registro->activo || in_array('administrador', request()->user()->codigosDeAcceso(), true), 404);
 
         return $this->detalle($registro);
@@ -71,6 +121,7 @@ class PaquetesController extends Controller
             $vigente = $this->buscar($paquete, bloquear: true);
             abort_if($vigente->revision !== (int) $datos['revision'], 409, 'El paquete cambió. Vuelve a abrirlo para revisar la versión vigente.');
 
+            abort_if($vigente->retirado_en !== null, 409, 'Restaura el paquete antes de modificarlo.');
             $vigente->fill(Arr::except($datos, ['revision']));
             if ($vigente->isDirty()) {
                 $vigente->revision++;
@@ -86,19 +137,33 @@ class PaquetesController extends Controller
 
     public function retirar(GuardarPaquete $request, string $paquete): JsonResponse
     {
-        $referenciado = DB::transaction(function () use ($request, $paquete): ?bool {
+        $papeleraDisponible = Paquete::papeleraDisponible();
+        $referenciado = DB::transaction(function () use ($request, $paquete, $papeleraDisponible): ?bool {
             $actor = $this->autorizarEscritura($request->user(), 'update');
             $vigente = $this->buscar($paquete, bloquear: true);
             abort_if($vigente->revision !== (int) $request->validated('revision'), 409, 'El paquete cambió. Revisa la versión vigente.');
             $referenciado = Schema::hasTable('ventas') ? DB::table('ventas')->where('paquete_id', $vigente->id)->exists() : null;
-            if ($vigente->activo) {
+            if ($papeleraDisponible) {
+                abort_if($vigente->retirado_en !== null, 409, 'El paquete ya está en la papelera.');
+                $vigente->forceFill(['retirado_en' => now()]);
+            }
+            if ($vigente->activo || $papeleraDisponible) {
                 $vigente->forceFill(['activo' => false, 'revision' => $vigente->revision + 1, 'actualizado_por' => $actor->id])->saveOrFail();
+            }
+            if ($papeleraDisponible) {
+                $this->auditar($vigente, $actor, 'retirar-paquete');
             }
 
             return $referenciado;
         }, 3);
 
-        return response()->json(['referenciado' => $referenciado], headers: ['Cache-Control' => 'no-store, private']);
+        return response()->json(['referenciado' => $referenciado, 'en_papelera' => $papeleraDisponible], headers: ['Cache-Control' => 'no-store, private']);
+    }
+
+    private function auditar(Paquete $paquete, User $actor, string $accion): void
+    {
+        DB::table('auditoria_paquetes')->insert(['paquete_id' => $paquete->id, 'actor_id' => $actor->id,
+            'accion' => $accion, 'created_at' => now()]);
     }
 
     private function buscar(string $id, bool $bloquear = false): Paquete

@@ -1,7 +1,9 @@
+import { Paginador } from '@/shared/components/paginador';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Building2, Eye } from 'lucide-react';
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { useFiltrosAutomaticos } from "@/shared/hooks/usar-filtros-automaticos";
 import { fechaColombiana } from "@/shared/utils/fecha-colombiana";
@@ -19,7 +21,13 @@ const filtros = [
   { id: "rechazada", etiqueta: "Rechazadas" },
 ];
 const decisionEstado = { pendiente: ['Pendiente', 'aviso'], aprobada: ['Aprobada', 'exito'], rechazada: ['Rechazada', 'error'] };
-const avisoEstado = { pendiente: 'Pendiente de envío', enviando: 'En proceso', enviada: 'Aceptado por el transporte', fallida: 'Envío fallido' };
+const avisoEstado = {
+  pendiente: ['Correo pendiente de envío', 'aviso'],
+  enviando: ['Correo en proceso', 'info'],
+  enviada: ['Correo aceptado por el transporte', 'exito'],
+  entregada: ['Correo entregado por el proveedor', 'exito'],
+  fallida: ['Envío fallido o sin confirmar', 'error'],
+};
 const tipos = { colegio: "Colegio", universidad: "Universidad" };
 
 function fecha(valor) {
@@ -56,6 +64,7 @@ export default function SolicitudesInstitucionales() {
   const [seleccion, establecerSeleccion] = useState(null);
   const [confirmar, establecerConfirmar] = useState(false);
   const [rechazo, establecerRechazo] = useState(false);
+  const [renovar, establecerRenovar] = useState(false);
   const [motivo, establecerMotivo] = useState("");
   const [errorMotivo, establecerErrorMotivo] = useState("");
   const [aviso, establecerAviso] = useState("");
@@ -87,7 +96,7 @@ export default function SolicitudesInstitucionales() {
   });
   const reintento = useMutation({
     networkMode: "always",
-    mutationFn: id => reintentarAvisoInstitucional(id),
+    mutationFn: ({ id, renovacion }) => reintentarAvisoInstitucional(id, renovacion),
     onSuccess: async () => {
       establecerAviso("Se solicitó de nuevo el aviso, sin repetir la decisión.");
       await cliente.invalidateQueries({ queryKey: ["solicitud-institucional", seleccion] });
@@ -156,7 +165,7 @@ export default function SolicitudesInstitucionales() {
               <div><dt className="text-muted-foreground">Representante</dt><dd className="break-words font-medium">{solicitud.representante}</dd></div>
               <div><dt className="text-muted-foreground">Correo</dt><dd className="[overflow-wrap:anywhere]">{solicitud.email}</dd></div>
               <div><dt className="text-muted-foreground">Solicitud recibida</dt><dd>{fecha(solicitud.creada_en)}</dd></div>
-              {avisoEstado[solicitud.notificacion_estado] && <div><dt className="text-muted-foreground">Aviso de decisión</dt><dd>{avisoEstado[solicitud.notificacion_estado]}</dd></div>}
+              {avisoEstado[solicitud.notificacion_estado] && <div><dt className="text-muted-foreground">Aviso de decisión</dt><dd>{avisoEstado[solicitud.notificacion_estado][0]}</dd></div>}
             </dl>
             <footer className="flex justify-end border-t px-3 py-2">
               <Button type="button" variant="ghost" className="min-h-11" aria-haspopup="dialog" aria-label={'Ver solicitud de ' + solicitud.razon_social}
@@ -167,12 +176,8 @@ export default function SolicitudesInstitucionales() {
           </li>;
         })}
       </ul>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={buttonVariants({ variant: "outline" })} disabled={pagina === 1 || lista.isPending}
-          onClick={() => establecerPagina(actual => Math.max(1, actual - 1))}>Anterior</button>
-        <button type="button" className={buttonVariants({ variant: "outline" })} disabled={!lista.data?.hayMas || lista.isPending}
-          onClick={() => establecerPagina(actual => actual + 1)}>Siguiente</button>
-      </div>
+      {lista.data && <Paginador pagina={pagina} ultima={lista.data.ultimaPagina} total={lista.data.total}
+        desde={lista.data.desde} hasta={lista.data.hasta} ocupado={lista.isFetching} cambiar={establecerPagina} />}
 
       <Dialog open={seleccion !== null} onOpenChange={abierto => { if (!abierto && !ocupado) { establecerSeleccion(null); establecerAviso(""); } }}>
         <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl sm:max-w-2xl" onCloseAutoFocus={evento => { evento.preventDefault(); activador.current?.focus(); }}>
@@ -189,16 +194,22 @@ export default function SolicitudesInstitucionales() {
                 <button type="button" className={buttonVariants()} disabled={ocupado}
                   onClick={() => { decision.reset(); establecerConfirmar(true); }}>Aprobar</button>
                 <button type="button" className={buttonVariants({ variant: "destructive" })} disabled={ocupado}
-                  onClick={() => { decision.reset(); establecerRechazo(true); establecerErrorMotivo(""); }}>Rechazar</button>
+                  onClick={() => { decision.reset(); establecerMotivo(""); establecerRechazo(true); establecerErrorMotivo(""); }}>Rechazar</button>
               </>
             )}
-            {ficha && ["pendiente", "fallida"].includes(ficha.notificacion?.estado) && (
+            {ficha?.puede_renovar_activacion && <Button type="button" variant="outline" disabled={ocupado}
+              onClick={() => establecerRenovar(true)}>Renovar enlace de activación</Button>}
+            {ficha && (ficha.notificacion?.reintentable ?? ficha.notificacion?.estado === "pendiente") && (
               <button type="button" className={buttonVariants({ variant: "outline" })} disabled={ocupado}
-                onClick={() => reintento.mutate(seleccion)}>Reintentar aviso</button>
+                onClick={() => reintento.mutate({ id: seleccion })}>Reintentar aviso</button>
             )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {renovar && <ConfirmacionAccion abierta cambiar={establecerRenovar}
+        titulo="Renovar enlace de activación" descripcion={'Se enviará un nuevo enlace al representante de ' + ficha?.razon_social + '.'}
+        accion="Solicitar nuevo enlace" confirmar={() => reintento.mutate({ id: seleccion, renovacion: true })} />}
 
       <Dialog open={confirmar} onOpenChange={establecerConfirmar}>
         <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl">
@@ -220,14 +231,15 @@ export default function SolicitudesInstitucionales() {
         <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl">
           <DialogHeader>
             <DialogTitle>Rechazar solicitud</DialogTitle>
-            <DialogDescription>El motivo es obligatorio y se envía en el aviso de rechazo.</DialogDescription>
+            <DialogDescription>Institución: {ficha?.razon_social}. El motivo se enviará por correo.</DialogDescription>
           </DialogHeader>
           <label className="grid gap-1 text-sm font-medium" htmlFor="motivo-rechazo">Motivo
-            <textarea id="motivo-rechazo" value={motivo} maxLength={500} rows={4}
+            <textarea id="motivo-rechazo" value={motivo} required minLength={12} maxLength={500} rows={4}
+              aria-invalid={Boolean(errorMotivo)} aria-describedby={errorMotivo ? 'error-motivo-rechazo' : undefined}
               className="min-h-24 rounded-md border bg-background px-3 py-2 text-base"
               onChange={evento => establecerMotivo(evento.target.value)} />
           </label>
-          {errorMotivo && <p role="alert" className="text-sm text-destructive">{errorMotivo}</p>}
+          {errorMotivo && <p id="error-motivo-rechazo" role="alert" className="text-sm text-destructive">{errorMotivo}</p>}
           {decision.isError && <p role="alert">{mensajeError(decision.error)}</p>}
           <DialogFooter className="gap-2">
             <button type="button" className={buttonVariants({ variant: "outline" })} disabled={ocupado}
@@ -245,12 +257,6 @@ function Ficha({ detalle }) {
   const grupos = [
     ['Institución', [['Razón social', detalle.razon_social], ['Tipo', tipos[detalle.tipo]], ['NIT', detalle.nit], ['Sede', detalle.sede]]],
     ['Representante', [['Nombre', detalle.representante], ['Correo', detalle.email], ['Teléfono', detalle.telefono]]],
-    ['Decisión y seguimiento', [
-      ['Estado', decisionEstado[detalle.estado]?.[0]], ['Recibida', fecha(detalle.creada_en)],
-      ['Activación de la cuenta', detalle.activada_en ? fecha(detalle.activada_en) : detalle.requiere_activacion ? 'Pendiente de contraseña' : 'No requerida'],
-      ['Comunicación', avisoEstado[detalle.notificacion?.estado] ?? 'Sin aviso'],
-      ['Fecha de decisión', detalle.decision?.en && fecha(detalle.decision.en)], ['Motivo', detalle.decision?.motivo],
-    ]],
   ];
   return <div className="grid gap-3">
     {grupos.map(([titulo, filas]) => <section key={titulo} className="space-y-2 rounded-lg border bg-muted/25 p-3 sm:p-4">
@@ -260,5 +266,39 @@ function Ficha({ detalle }) {
           <div key={etiqueta} className="min-w-0 [overflow-wrap:anywhere]"><dt className="text-muted-foreground">{etiqueta}</dt><dd className="font-medium">{valor}</dd></div>)}
       </dl>
     </section>)}
+    <SeguimientoSolicitud detalle={detalle} />
   </div>;
+}
+
+function SeguimientoSolicitud({ detalle }) {
+  const decision = detalle.decision;
+  const aviso = detalle.notificacion;
+  const [estadoAviso, tipoAviso] = avisoEstado[aviso?.estado] ?? ['Correo pendiente de decisión', 'neutro'];
+  const aprobada = detalle.estado === 'aprobada';
+  const pasos = [
+    ['Solicitud recibida', 'exito', fecha(detalle.creada_en)],
+    decision
+      ? [decisionEstado[detalle.estado][0], decisionEstado[detalle.estado][1], [
+        fecha(decision.en), decision.responsable, decision.motivo,
+      ].filter(Boolean).join(' · ')]
+      : ['Pendiente de decisión', 'aviso'],
+    [estadoAviso, tipoAviso, aviso?.detalle],
+    aprobada && (detalle.activada_en
+      ? ['Activación completada', 'exito', fecha(detalle.activada_en)]
+      : detalle.requiere_activacion
+        ? ['Activación pendiente', 'aviso', detalle.puede_renovar_activacion
+          ? 'El enlace anterior venció. Puedes solicitar uno nuevo.'
+          : 'El representante debe establecer su contraseña.']
+        : ['Activación con cuenta existente', 'neutro']),
+    aprobada && detalle.acceso_habilitado && ['Acceso habilitado', 'exito'],
+  ];
+  return <section className="space-y-3 rounded-lg border bg-card p-3 sm:p-4">
+    <h3 className="font-semibold">Estado de la solicitud</h3>
+    <ol className="space-y-3 border-l border-border pl-4">
+      {pasos.filter(Boolean).map(([titulo, variante, descripcion]) => <li key={titulo} className="space-y-1">
+        <EstadoOperativo tono={variante}>{titulo}</EstadoOperativo>
+        {descripcion && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{descripcion}</p>}
+      </li>)}
+    </ol>
+  </section>;
 }

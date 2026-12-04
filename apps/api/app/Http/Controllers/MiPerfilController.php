@@ -6,6 +6,7 @@ use App\Actions\Autenticacion\CorreoVigente;
 use App\Actions\Autenticacion\DesafioDeCorreo;
 use App\Actions\Autenticacion\RevocarSesiones;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
+use App\Http\Middleware\VigenciaSesionRecordada;
 use App\Http\Requests\CambiarContrasenaPropia;
 use App\Http\Requests\CambiarCorreoPropio;
 use App\Http\Requests\GuardarPerfil;
@@ -14,6 +15,7 @@ use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
@@ -52,24 +54,37 @@ class MiPerfilController extends Controller
 
     public function contrasena(CambiarContrasenaPropia $request, RevocarSesiones $revocar)
     {
-        DB::transaction(function () use ($request, $revocar): void {
+        [$cuenta, $cambioInicial] = DB::transaction(function () use ($request, $revocar): array {
             $cuenta = $this->bloquear($request);
             // * Revalidar dentro del bloqueo evita competir con un restablecimiento.
             abort_unless(Hash::check($request->validated('clave.current_password'), $cuenta->password), 409);
             $nueva = $request->validated('clave.password');
             if (Hash::check($nueva, $cuenta->password)) {
-                throw ValidationException::withMessages(['clave.password' => 'Elige una contraseña distinta de la actual.']);
+                throw ValidationException::withMessages(['clave.password' => 'Elige una contraseña diferente.']);
             }
             $cuenta->password = $nueva;
-            if ($cuenta->cambio_clave_pendiente) {
-                $cuenta->cambio_clave_pendiente = false;
-            }
+            $cambioInicial = $cuenta->cambio_clave_pendiente;
+            $cuenta->cambio_clave_pendiente = false;
             Password::broker()->deleteToken($cuenta);
             $revocar->ejecutar($cuenta);
             EventoDeCuenta::create(['actor_id' => $cuenta->id, 'cuenta_id' => $cuenta->id, 'accion' => 'cambiar-contrasena']);
+
+            return [$cuenta, $cambioInicial];
         }, 3);
 
-        return $this->terminarSesion($request);
+        if ($cambioInicial) {
+            return $this->terminarSesion($request);
+        }
+
+        $guard = Auth::guard('web');
+        $sesion = $request->session();
+        $sesion->flush();
+        Cookie::queue(Cookie::forget($guard->getRecallerName()));
+        // El guard destruye el ID previo y genera un token CSRF al iniciar la sesión renovada.
+        $guard->login($cuenta);
+        VigenciaSesionRecordada::registrarVersion($sesion, $cuenta);
+
+        return response()->noContent(headers: ['Cache-Control' => 'no-store']);
     }
 
     public function solicitarCorreoVigente(CambiarCorreoPropio $request, CorreoVigente $vigente)

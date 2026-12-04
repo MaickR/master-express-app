@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
-use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Symfony\Component\Mime\Email;
 
 class RegistroInstitucionTest extends CasoMySql
@@ -138,6 +138,23 @@ class RegistroInstitucionTest extends CasoMySql
         $usuario = User::query()->where('email', self::CORREO)->sole();
         $this->assertSame([], $usuario->roles()->pluck('codigo')->all());
         $this->enviar('login', ['email' => self::CORREO, 'password' => self::CLAVE], $sesion)->assertUnprocessable();
+
+        $renovar = self::ADMIN.'/'.$id.'/renovacion-activacion';
+        $this->llamar('POST', $renovar, [], $admin)->assertConflict();
+        $anterior = $parametros['token'];
+        DB::table('password_reset_tokens')->where('email', self::CORREO)->update(['created_at' => now()->subHour()]);
+        $this->llamar('GET', self::ADMIN.'/'.$id, [], $admin)->assertOk()->assertJsonPath('data.puede_renovar_activacion', true);
+        $this->llamar('POST', $renovar, [], $admin)->assertNoContent(202);
+        $this->llamar('POST', $renovar, [], $admin)->assertConflict();
+        $mensajeRenovado = $this->procesarDecision();
+        $this->assertSame(1, preg_match('/activar-institucion#([^\s]+)/', $mensajeRenovado->getTextBody(), $enlace));
+        parse_str(html_entity_decode($enlace[1]), $parametros);
+        $this->assertTrue(! hash_equals($anterior, $parametros['token']));
+        $this->enviar('activacion', [
+            'email' => self::CORREO, 'token' => $anterior,
+            'password' => self::CLAVE, 'password_confirmation' => self::CLAVE,
+        ], $sesion)->assertUnprocessable()->assertJsonValidationErrors('token');
+        $this->assertDatabaseHas('eventos_de_cuenta', ['cuenta_id' => $usuario->id, 'accion' => 'renovar-activacion']);
 
         $this->enviar('activacion', [
             'email' => self::CORREO, 'token' => $parametros['token'],
@@ -349,7 +366,7 @@ class RegistroInstitucionTest extends CasoMySql
         $mailer = Mail::mailer();
         Mail::partialMock()->shouldReceive('mailer')->andReturn($mailer);
         Mail::shouldReceive('send')->once()->andReturnUsing(function (): never {
-            throw new TransportException('SECRETO-QA token-privado fallo@example.invalid');
+            throw new UnexpectedResponseException('SECRETO-QA token-privado fallo@example.invalid', 451);
         });
         $this->llamar('POST', self::ADMIN.'/'.$id.'/aprobacion', [], $admin)->assertOk();
         $this->assertSame(0, Artisan::call('queue:work', [
@@ -358,13 +375,18 @@ class RegistroInstitucionTest extends CasoMySql
         $solicitud = SolicitudInstitucional::query()->find($id);
         $this->assertSame('aprobada', $solicitud->estado);
         $this->assertSame('fallida', $solicitud->notificacion_estado);
-        $this->assertSame(SolicitudInstitucional::FALLO_ENTREGA, $solicitud->notificacion_detalle);
+        $this->assertSame(SolicitudInstitucional::RECHAZO_SMTP, $solicitud->notificacion_detalle);
         $this->assertSame(1, Institucion::query()->where('nit', '901000111-2')->count());
         $fallo = DB::table('failed_jobs')->where('queue', 'registro-institucion')->sole();
-        $this->assertStringContainsString(SolicitudInstitucional::FALLO_ENTREGA, $fallo->exception);
+        $this->assertStringContainsString(SolicitudInstitucional::RECHAZO_SMTP, $fallo->exception);
         $this->assertStringNotContainsString('SECRETO-QA', $fallo->exception);
         $this->assertStringNotContainsString('fallo@example.invalid', $fallo->exception);
         $this->assertStringNotContainsString('fallo@example.invalid', $fallo->payload);
+
+        $solicitud->forceFill(['notificacion_detalle' => SolicitudInstitucional::FALLO_ENTREGA])->save();
+        $this->llamar('POST', self::ADMIN.'/'.$id.'/notificacion', [], $admin)->assertConflict();
+        $this->assertSame(0, DB::table('jobs')->count());
+        $solicitud->forceFill(['notificacion_detalle' => SolicitudInstitucional::RECHAZO_SMTP])->save();
 
         $this->app->forgetInstance('mail.manager');
         Mail::clearResolvedInstances();

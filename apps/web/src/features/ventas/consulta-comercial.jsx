@@ -1,3 +1,4 @@
+import { Paginador } from '@/shared/components/paginador';
 import { lazy, Suspense, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
@@ -180,14 +181,7 @@ export function Ventas({ actorId, rol, periodo = {}, atencion = '', alFiltrarAte
   </section>;
 }
 
-export function Paginador({ pagina, ultima, hayMas = pagina < ultima, cambiar }) {
-  if (pagina <= 1 && !hayMas) return null;
-  return <nav aria-label="Paginación de resultados" className="flex flex-wrap items-center gap-2">
-    <Button type="button" className="min-h-11" variant="outline" disabled={pagina <= 1} onClick={() => cambiar(pagina - 1)}>Anterior</Button>
-    <span aria-current="page">Página {pagina}{ultima !== undefined ? ' de ' + ultima : ''}</span>
-    <Button type="button" className="min-h-11" variant="outline" disabled={!hayMas} onClick={() => cambiar(pagina + 1)}>Siguiente</Button>
-  </nav>;
-}
+export { Paginador };
 
 export default function ConsultaComercial({ identidad }) {
   const { cerrar } = useSesion();

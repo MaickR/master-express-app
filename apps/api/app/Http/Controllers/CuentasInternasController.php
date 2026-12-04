@@ -81,6 +81,8 @@ class CuentasInternasController extends Controller
             ]),
             'hayMas' => $cuentas->hasMorePages(),
             'total' => $cuentas->total(),
+            'desde' => $cuentas->firstItem(),
+            'hasta' => $cuentas->lastItem(),
             'alta_disponible' => $altaDisponible,
         ], headers: ['Cache-Control' => 'no-store']);
     }

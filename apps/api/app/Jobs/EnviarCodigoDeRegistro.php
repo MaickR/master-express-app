@@ -11,8 +11,11 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Message;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
+use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Throwable;
 
 class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
@@ -30,10 +33,7 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
 
     public function handle(DesafioDeCorreo $desafios, TransporteDeCorreoSeguro $transporte): void
     {
-        if (! $transporte->permiteDestinatario($this->correo)) {
-            return;
-        }
-
+        $etapa = 'validacion';
         try {
             $cuenta = User::query()->where('email', $this->correo);
             $destinatarioValido = $this->proposito === CorreoVigente::PROPOSITO
@@ -43,11 +43,22 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
             if (! $destinatarioValido || ! $desafios->vigente($this->proposito, $this->correo, $this->emision)) {
                 return;
             }
+            $etapa = 'configuracion';
             if (! $transporte->habilitar($this->correo)) {
                 throw new RuntimeException;
             }
 
-            Mail::send(
+            $etapa = 'reserva';
+            // Una reejecución del mismo trabajo nunca vuelve a enviar su código.
+            if (! Cache::store('database')->add('envio-otp:'.$this->emision, true, now()->addMinutes(DesafioDeCorreo::VIGENCIA_MINUTOS))) {
+                return;
+            }
+            if (! $desafios->vigente($this->proposito, $this->correo, $this->emision)) {
+                return;
+            }
+
+            $etapa = 'envio';
+            $enviado = Mail::send(
                 ['html' => 'correo.verificacion', 'text' => 'correo.verificacion-texto'],
                 [
                     'codigo' => $this->codigo,
@@ -65,8 +76,21 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
                     default => 'Tu código de verificación | MasterExpress',
                 }),
             );
+            if ($enviado === null) {
+                $etapa = 'envio_cancelado';
+                throw new RuntimeException;
+            }
             HistorialCorreo::registrar('otp_'.$this->proposito, config('mail.default') === 'array' ? 'procesado_local' : 'aceptado', $this->emision);
-        } catch (Throwable) {
+        } catch (Throwable $error) {
+            $codigo = $error instanceof UnexpectedResponseException ? (int) $error->getCode() : 0;
+            Log::warning('No se procesó una emisión de verificación.', [
+                'emision' => $this->emision,
+                'tipo' => 'otp_'.$this->proposito,
+                'etapa' => $etapa,
+                'resultado' => $codigo >= 400 && $codigo <= 599 ? 'rechazo_smtp'
+                    : ($etapa === 'envio' ? 'envio_sin_confirmar' : $etapa),
+                'respuesta_smtp' => $codigo >= 400 && $codigo <= 599 ? $codigo : null,
+            ]);
             HistorialCorreo::registrar('otp_'.$this->proposito, 'fallido', $this->emision);
             // El transporte puede incluir el mensaje y las credenciales en sus excepciones.
             throw new RuntimeException('No se pudo procesar el correo de registro.');

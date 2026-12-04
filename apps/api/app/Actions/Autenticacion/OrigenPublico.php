@@ -25,8 +25,14 @@ class OrigenPublico
             return $origen;
         }
 
-        if ($real && ! preg_match('~\Ahttps://(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}(?::[0-9]{1,5})?\z~i', $origen)) {
-            throw new \LogicException('Configure un origen HTTPS para recuperar contraseñas por correo real.');
+        if ($real || app()->isProduction()) {
+            $host = (string) parse_url($origen, PHP_URL_HOST);
+            $publico = preg_match('~\Ahttps://(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}(?::[0-9]{1,5})?\z~i', $origen)
+                && filter_var($origen, FILTER_VALIDATE_URL)
+                && (! app()->isProduction() || ! preg_match('~\.(localhost|local|internal|test|invalid|example|onion)\z~i', $host));
+            if (! $publico) {
+                throw new \LogicException('Configure una URL pública HTTPS para los enlaces de acceso.');
+            }
         }
 
         return $origen;

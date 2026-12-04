@@ -22,7 +22,8 @@ class GraduandosController extends Controller
         $rolGestion = $politica->rolDeGestion($request->user());
 
         return response()->json(['data' => $pagina->getCollection()->map(fn ($fila) => $this->recurso($fila, $request, $politica->permiteEditar($request->user(), $fila, $rolGestion))),
-            'total' => $pagina->total(), 'hayMas' => $pagina->hasMorePages()], headers: ['Cache-Control' => 'no-store']);
+            'total' => $pagina->total(), 'hayMas' => $pagina->hasMorePages(),
+            'desde' => $pagina->firstItem(), 'hasta' => $pagina->lastItem()], headers: ['Cache-Control' => 'no-store']);
     }
 
     public function informe(ListarGraduandos $request, GraduandoPolicy $politica, RegistroPolicy $registros): JsonResponse
@@ -94,6 +95,9 @@ class GraduandosController extends Controller
     private function filtrar(ListarGraduandos $request, GraduandoPolicy $politica, RegistroPolicy $registros)
     {
         $consulta = $politica->consulta($request->user())->withExists(['vinculos as vinculado' => fn ($vinculos) => $vinculos->where('estado', 'activo')]);
+        if ($id = $request->validated('graduando_id')) {
+            $consulta->whereKey($id);
+        }
         $buscar = trim((string) $request->validated('buscar', ''));
         if ($buscar !== '') {
             $consulta->where(function ($filtro) use ($buscar): void {

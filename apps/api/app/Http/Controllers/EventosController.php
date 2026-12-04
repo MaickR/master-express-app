@@ -9,6 +9,7 @@ use App\Http\Requests\CrearEvento;
 use App\Http\Requests\ListarEventos;
 use App\Http\Resources\CeremoniaResource;
 use App\Http\Resources\EventoResource;
+use App\Models\Ceremonia;
 use App\Models\Evento;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -64,7 +65,7 @@ class EventosController extends Controller
         $orden = ($filtros['vista'] ?? null) === 'activa' ? 'asc' : 'desc';
 
         return EventoResource::collection($consulta->orderBy('fecha', $orden)->orderBy('id', $orden)->paginate(25)->appends($filtros))
-            ->additional(['fecha_operativa' => $hoy])->response()->header('Cache-Control', 'no-store');
+            ->additional(['fecha_operativa' => $hoy, 'datos_ceremonias_habilitados' => Ceremonia::disponeDeDatosParticulares()])->response()->header('Cache-Control', 'no-store');
     }
 
     public function store(CrearEvento $request, ProgramarEvento $programar): JsonResponse
@@ -91,6 +92,7 @@ class EventosController extends Controller
 
     private function detalle(Evento $evento): JsonResponse
     {
+        request()->attributes->set('datos_ceremonias_habilitados', Ceremonia::disponeDeDatosParticulares());
         $evento->load(['institucion', 'sede', 'ceremonias.registros:id,ceremonia_id,programa_academico'])
             ->loadCount('ceremonias');
 

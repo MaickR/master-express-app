@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Models\Ceremonia;
 use App\Models\Evento;
 use App\Models\User;
 use Closure;
@@ -23,12 +24,15 @@ class ModificarEvento
                 throw ValidationException::withMessages(['evento.fecha' => 'Selecciona hoy o una fecha futura en Colombia.']);
             }
 
+            $particularesHabilitados = Ceremonia::disponeDeDatosParticulares();
             foreach ($datos['ceremonias'] ?? [] as $indice => $cambio) {
+                $particulares = Arr::only($cambio, Ceremonia::CAMPOS_PARTICULARES);
+                abort_if($particulares !== [] && ! $particularesHabilitados, 503, 'Los datos particulares de ceremonia aún no están habilitados.');
                 $ceremonia = $evento->ceremonias()->find($cambio['id']);
                 if (! $ceremonia) {
                     throw ValidationException::withMessages(["evento.ceremonias.{$indice}.id" => 'La ceremonia no pertenece al evento.']);
                 }
-                $ceremonia->fill(Arr::only($cambio, ['nombre', 'hora']))->saveOrFail();
+                $ceremonia->fill(Arr::only($cambio, ['nombre', 'hora']) + $particulares)->saveOrFail();
             }
 
             $evento->fill(Arr::only($datos, ['fecha', 'lugar', 'graduandos_previstos', 'responsable', 'observaciones']));

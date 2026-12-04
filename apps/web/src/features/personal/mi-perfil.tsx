@@ -38,7 +38,7 @@ const camposClave = [
 
 export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   useEffect(() => { document.getElementById('titulo-mi-perfil')?.focus(); }, []);
-  const { comprobar, finalizarCambioDeCredencial } = useSesion();
+  const { comprobar } = useSesion();
   const cliente = useQueryClient();
   const [aviso, setAviso] = useState('');
   const [nombre, setNombre] = useState<string | null>(null);
@@ -57,6 +57,7 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   const [intentado, marcarIntento] = useState(false);
   const [confirmar, abrirConfirmacion] = useState(false);
   const [actual, escribirActual] = useState('');
+  const [avisoClave, setAvisoClave] = useState('');
   const [errorActual, avisarActual] = useState('');
   const [repetida, marcarRepetida] = useState(false);
   const [ocupado, ocupar] = useState(false);
@@ -80,6 +81,7 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   function cambiarClave(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     marcarIntento(true);
+    setAvisoClave('');
     if (ocupado || validarContrasenaNueva(clave.password) || clave.password !== clave.password_confirmation || repetida) return;
     destinoFoco.current = 'actualizar-contrasena';
     avisarActual('');
@@ -107,7 +109,8 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
         ['clave.current_password', 'clave.password', 'clave.password_confirmation']);
       escribirClave(inicial);
       abrirConfirmacion(false);
-      await finalizarCambioDeCredencial('Contraseña actualizada. Ingresa con tu nueva contraseña.');
+      marcarIntento(false);
+      setAvisoClave('Contraseña actualizada correctamente. Tu sesión permanece activa.');
     } catch (error) {
       if (error instanceof ErrorSesion && error.campos.includes('clave.password')) {
         marcarRepetida(true);
@@ -203,6 +206,7 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
                     </div>
                   </div>
                   <Button id="actualizar-contrasena" disabled={ocupado}>Actualizar contraseña</Button>
+                  {avisoClave && <p role="status" className="text-sm text-exito">{avisoClave}</p>}
                 </form>
                 <Dialog open={confirmar} onOpenChange={cerrarConfirmacion}>
                   <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl"
@@ -212,7 +216,7 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
                       if (destino) { evento.preventDefault(); destino.focus(); }
                     }}>
                     <DialogTitle className="pr-8">Confirma tu identidad</DialogTitle>
-                    <DialogDescription>Ingresa tu contraseña actual para actualizarla. Tendrás que volver a iniciar sesión.</DialogDescription>
+                    <DialogDescription>Ingresa tu contraseña actual para confirmar el cambio.</DialogDescription>
                     <form className="space-y-4" noValidate onSubmit={aplicarClave}>
                       <div className="space-y-2">
                         <Label htmlFor="perfil-current_password">Contraseña actual</Label>

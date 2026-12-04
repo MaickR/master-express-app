@@ -1,6 +1,6 @@
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { listarInscritosEnCeremonia, mensajeGraduandos } from '@/features/graduandos/cliente-graduandos';
-import { Paginador } from '@/features/ventas/consulta-comercial';
+import { Paginador } from '@/shared/components/paginador';
 import { useContext, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Eye, GraduationCap, Plus } from "lucide-react";
@@ -59,7 +59,7 @@ function EstadoConsulta({ consulta, alReintentar = consulta.refetch }) {
   return null;
 }
 
-export default function GestionEventos({ actorId, estadoInicial }) {
+export default function GestionEventos({ actorId, estadoInicial, navegar }) {
   const [vista, setVista] = useState("activa");
   const [pagina, setPagina] = useState(1);
   const [aviso, informar] = useState("");
@@ -112,7 +112,7 @@ export default function GestionEventos({ actorId, estadoInicial }) {
     <div className="space-y-6">
       <EncabezadoOperativo titulo="Eventos y ceremonias" icono={CalendarDays} referencia={encabezado}
         descripcion="Organiza la programación, consulta los horarios y revisa el historial de eventos."
-        acciones={<EditorEvento catalogo={catalogo} conectado={conectado} clave={clave} alGuardar={actualizar} alVencerSesion={revisarSesion}>
+        acciones={<EditorEvento datosCeremonias={listado?.datosCeremonias} catalogo={catalogo} conectado={conectado} clave={clave} alGuardar={actualizar} alVencerSesion={revisarSesion}>
           <Button type="button" className="min-h-11"><Plus aria-hidden="true" /> Crear evento</Button>
         </EditorEvento>} />
       <p role="status" className={aviso ? "text-sm text-exito" : "sr-only"}>{aviso}</p>
@@ -185,21 +185,16 @@ export default function GestionEventos({ actorId, estadoInicial }) {
       <ul className="grid min-w-0 gap-4 lg:grid-cols-2">
         {listado?.eventos.map(evento => (
           <li key={evento.id}><TarjetaEvento evento={evento} hoy={listado.fechaOperativa} clave={clave} catalogo={catalogo}
-            conectado={conectado} alGuardar={actualizar} alVencerSesion={revisarSesion} /></li>
+            conectado={conectado} navegar={navegar} alGuardar={actualizar} alVencerSesion={revisarSesion} /></li>
         ))}
       </ul>
-      {(pagina > 1 || listado?.hayMas) && (
-        <nav aria-label="Páginas de eventos" className="flex flex-wrap items-center justify-center gap-2">
-          <Button type="button" variant="outline" className="min-h-11" disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}>Anterior</Button>
-          <span aria-live="polite" className="px-2 text-sm">Página {pagina}</span>
-          <Button type="button" variant="outline" className="min-h-11" disabled={!listado?.hayMas} onClick={() => setPagina(pagina + 1)}>Siguiente</Button>
-        </nav>
-      )}
+      {listado && <Paginador pagina={pagina} hayMas={listado.hayMas} total={listado.total}
+        desde={listado.desde} hasta={listado.hasta} ocupado={consulta.isFetching} cambiar={setPagina} etiqueta="Páginas de eventos" />}
     </div>
   );
 }
 
-function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, alGuardar, alVencerSesion }) {
+function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, alGuardar, alVencerSesion }) {
   const [abierto, setAbierto] = useState(false);
   const [ceremoniaId, elegirCeremonia] = useState(null);
   const detalle = useQuery({
@@ -210,6 +205,12 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, alGuardar, alV
   });
   const datos = detalle.data;
   const ceremonia = datos?.ceremonias.find(fila => fila.id === ceremoniaId) ?? datos?.ceremonias[0];
+  const contexto = ceremonia && {
+    institucion_id: String(evento.institucion.id),
+    evento_id: String(evento.id),
+    ceremonia_id: String(ceremonia.id),
+  };
+  const editable = datos?.estado === 'proximo' || datos?.estado === 'en_ejecucion';
   const dias = Math.round((Date.parse(evento.fecha) - Date.parse(hoy)) / 86400000);
   const tipo = { colegio: "Colegio", universidad: "Universidad" }[evento.institucion.tipo] ?? evento.institucion.tipo;
   const estado = estados[evento.estado];
@@ -263,8 +264,14 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, alGuardar, alV
                     <h3 className="font-heading text-lg font-bold">{ceremonia.nombre}</h3>
                     <p>{ceremonia.hora ? <time dateTime={ceremonia.hora}>{horaColombiana(ceremonia.hora)}</time> : "Hora por definir"}</p>
                     <dl className="grid gap-2 border-t border-primary/25 pt-3 text-sm">
-                      <div><dt className="font-semibold">Graduandos vinculados</dt><dd>{ceremonia.graduandos_vinculados}</dd></div>
-                      <div><dt className="font-semibold">Programas</dt><dd>{ceremonia.programas?.length ? ceremonia.programas.join(", ") : "Sin programas registrados"}</dd></div>
+                      <div><dt className="font-semibold">Graduandos inscritos</dt><dd>{ceremonia.graduandos_vinculados}</dd></div>
+                      <div><dt className="font-semibold">Programas de las inscripciones</dt><dd>{ceremonia.programas?.length ? ceremonia.programas.join(", ") : "Sin programas registrados"}</dd></div>
+                      {datos.datos_ceremonias_habilitados && <>
+                        <div><dt className="font-semibold">Lugar o auditorio</dt><dd>{ceremonia.lugar ?? 'Sin registrar'}</dd></div>
+                        <div><dt className="font-semibold">Graduandos previstos</dt><dd>{ceremonia.graduandos_previstos ?? 'Sin registrar'}</dd></div>
+                        <div><dt className="font-semibold">Responsable de la ceremonia</dt><dd>{ceremonia.responsable ?? 'Sin registrar'}</dd></div>
+                        {ceremonia.observaciones && <div><dt className="font-semibold">Observaciones de la ceremonia</dt><dd className="whitespace-pre-wrap">{ceremonia.observaciones}</dd></div>}
+                      </>}
                     </dl>
                     <InscritosCeremonia key={ceremonia.id} ceremoniaId={ceremonia.id} clave={clave} />
                 </div>
@@ -275,7 +282,21 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, alGuardar, alV
                     onClick={() => elegirCeremonia(fila.id)}>{fila.nombre}</Button>)}
                 </div>
               </div>}
-              {(datos.estado === "proximo" || datos.estado === "en_ejecucion") && (
+              {ceremonia && <div className="flex flex-wrap gap-2" aria-label="Acciones de la ceremonia">
+                {editable && <EditorEvento evento={datos} ceremoniaId={ceremonia.id} catalogo={catalogo} conectado={conectado}
+                  clave={clave} alGuardar={alGuardar} alVencerSesion={alVencerSesion}>
+                  <Button type="button" variant="outline" className="min-h-11">Editar ceremonia</Button>
+                </EditorEvento>}
+                {navegar && <>
+                  <Button type="button" variant="outline" className="min-h-11" onClick={() => navegar('registros', contexto)}>Gestionar graduandos</Button>
+                  <Button type="button" variant="outline" className="min-h-11"
+                    onClick={() => navegar('asignaciones', { ...contexto, programacion: editable ? 'activa' : 'historica' })}>Consultar asignaciones</Button>
+                  <Button type="button" variant="outline" className="min-h-11" onClick={() => navegar('gastos', contexto)}>Consultar gastos de la ceremonia</Button>
+                  <Button type="button" variant="outline" className="min-h-11"
+                    onClick={() => navegar('reportes', contexto)}>Ver informe financiero de gastos</Button>
+                </>}
+              </div>}
+              {editable && (
                 <div className="flex flex-wrap gap-2">
                   <EditorEvento evento={datos} catalogo={catalogo} conectado={conectado} clave={clave} alGuardar={alGuardar} alVencerSesion={alVencerSesion}>
                     <Button type="button" variant="outline" className="min-h-11">Editar evento</Button>
@@ -309,7 +330,7 @@ function InscritosCeremonia({ ceremoniaId, clave }) {
         {consulta.data.data.map(fila => <li key={fila.id} className="break-words">{fila.graduando.nombre_completo}
           {fila.programa_academico && ' · ' + fila.programa_academico}</li>)}
       </ul> : <p>Sin inscripciones autorizadas en esta página.</p>}
-      <Paginador pagina={pagina} hayMas={consulta.data.links.next !== null} cambiar={cambiarPagina} />
+      <Paginador pagina={pagina} hayMas={consulta.data.links.next !== null} desde={consulta.data.meta?.from} hasta={consulta.data.meta?.to} cambiar={cambiarPagina} />
     </>}
   </div>;
 }

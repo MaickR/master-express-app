@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { solicitar } from '@/features/acceso/cliente-sesion';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
-import { Paginador } from '@/features/ventas/consulta-comercial';
+import { Paginador } from '@/shared/components/paginador';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 
 const estados = { encolado: 'Encolado', aceptado: 'Aceptado por el transporte', fallido: 'Fallido', procesado_local: 'Procesado en el entorno local', completada: 'Completada' };
@@ -38,6 +38,6 @@ export default function HistorialComunicaciones({ actorId }) {
         titulo={tipos[fila.tipo] ?? 'Verificación'} referencia={'Comunicación ' + fila.id} fecha={fila.created_at}
         estado={fila.estado === 'entregado' ? 'Entregado al buzón' : estados[fila.estado] ?? 'Estado sin registrar'} tono={tonos[fila.estado]}
         detalle={fila.estado === 'aceptado' ? 'El proveedor aceptó el mensaje. La entrega al buzón sigue sin verificar.' : undefined} />)}</div>
-      <Paginador pagina={pagina} ultima={consulta.data.last_page} cambiar={cambiar} /></>}
+      <Paginador pagina={pagina} ultima={consulta.data.last_page} total={consulta.data.total} desde={consulta.data.from} hasta={consulta.data.to} cambiar={cambiar} /></>}
   </section>;
 }

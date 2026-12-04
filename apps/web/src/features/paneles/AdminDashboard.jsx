@@ -8,6 +8,7 @@ import {
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import PanelOperativo from "@/shared/components/PanelOperativo";
 import GestionEventos from "@/features/ceremonias/GestionEventos";
+import PapeleraPaquetes from "@/features/ventas/papelera-paquetes";
 import GestionPrecios from "@/features/ventas/GestionPrecios";
 import GestionGastos from "@/features/finanzas/GestionGastos";
 import GestionGraduandos from "@/features/graduandos/gestion-graduandos";
@@ -38,8 +39,8 @@ const TABS = [
   { id: "exportar",      label: "Exportar a Excel",        icon: ClipboardList, group: "datos" },
   { id: "cuentas-internas", label: "Cuentas internas",       icon: Shield,        group: "gestion" },
   { id: "solicitudes-institucionales", label: "Solicitudes institucionales", icon: Building2, group: "gestion" },
-  { id: "asignaciones", label: "Asignaciones comerciales", icon: Link2, group: "gestion" },
-  { id: "vinculacion-graduandos", label: "Vinculación de graduandos", icon: Link2, group: "gestion" },
+  { id: "asignaciones", label: "Asignaciones de vendedores", icon: Link2, group: "gestion" },
+  { id: "vinculacion-graduandos", label: "Vinculación de cuentas de graduandos", icon: Link2, group: "gestion" },
   { id: "correos",         label: "Comunicaciones", icon: Mail,          group: "datos" },
   { id: "papelera",        label: "Papelera",             icon: Trash2,        group: "datos" },
 ];
@@ -62,29 +63,33 @@ export default function AdminDashboard({ identidad }) {
   const conexion = useEstadoConexion();
   const resumen = usarResumen(identidad.id);
   const sincronizacion = useCopiaAdministrativa(identidad.id, conexion.conectado, resumen.isSuccess ? resumen.data : null);
+  const contexto = typeof filtroPendiente === 'object' ? filtroPendiente : undefined;
   const activeTabDef = TABS.find(t => t.id === activeTab);
   function navegar(destino, filtro = "") {
     fijarFiltroPendiente(filtro);
     setActiveTab(destino);
+    if (filtro && typeof filtro === 'object') {
+      requestAnimationFrame(() => document.querySelector('#contenido-panel [data-titulo-operativo]')?.focus());
+    }
   }
 
   // Renderiza solo el tab activo — sin key animada para evitar re-mount
   const renderContent = () => {
     switch (activeTab) {
       case "panel":           return <PanelHome actorId={identidad.id} onNavigate={navegar} />;
-      case "eventos":         return <GestionEventos actorId={identidad.id} estadoInicial={filtroPendiente} />;
+      case "eventos":         return <GestionEventos actorId={identidad.id} estadoInicial={filtroPendiente} navegar={navegar} />;
       case "precios":         return <GestionPrecios actorId={identidad.id} />;
-      case "gastos":          return <GestionGastos actorId={identidad.id} />;
+      case "gastos":          return <GestionGastos actorId={identidad.id} contexto={contexto} />;
       case "resumen":         return <ResumenFinanciero actorId={identidad.id} navegar={navegar} atencionInicial={filtroPendiente} />;
-      case "registros":       return <GestionGraduandos actorId={identidad.id} />;
-      case "reportes":        return <Reportes actorId={identidad.id} inicial={filtroPendiente || undefined} />;
+      case "registros":       return <GestionGraduandos actorId={identidad.id} contexto={contexto} />;
+      case "reportes":        return <Reportes actorId={identidad.id} inicial={contexto ? "gastos" : filtroPendiente || undefined} contexto={contexto} />;
       case "exportar":        return <Reportes actorId={identidad.id} exportar />;
       case "cuentas-internas": return <GestionCuentasInternas actorId={identidad.id} />;
       case "solicitudes-institucionales": return <SolicitudesInstitucionales />;
-      case "asignaciones": return <AsignacionesComerciales actorId={identidad.id} />;
-      case "vinculacion-graduandos": return <VinculacionGraduandos actorId={identidad.id} estadoInicial={filtroPendiente} />;
+      case "asignaciones": return <AsignacionesComerciales actorId={identidad.id} contexto={contexto} />;
+      case "vinculacion-graduandos": return <VinculacionGraduandos actorId={identidad.id} navegar={navegar} estadoInicial={filtroPendiente} />;
       case "correos":         return <GestionCorreos actorId={identidad.id} />;
-      case "papelera":        return <section className="space-y-3"><h2 className="font-heading text-xl font-bold">Papelera de graduandos</h2><p>La restauración desde Papelera aún no está habilitada.</p></section>;
+      case "papelera":        return <PapeleraPaquetes actorId={identidad.id} />;
       default:                return null;
     }
   };

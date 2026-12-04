@@ -6,6 +6,15 @@ Toda propuesta visual presentada por ChatGPT que el propietario acepte explícit
 
 Conserve la composición, la jerarquía, la distribución, el estilo, los componentes, las acciones y el comportamiento adaptable de la referencia. Justifique por escrito cualquier desviación material y obtenga la aprobación del propietario antes de incorporarla.
 
+### Composiciones operativas del Administrador
+
+- **Mi perfil.** La pestaña Seguridad muestra dos campos de contraseña y abre un diálogo de reautenticación. El cambio voluntario conserva una sesión renovada y se confirma en la misma vista. Los botones outline y ghost usan el texto semántico del tema. Los botones link usan el acento interactivo. Los controles deshabilitados usan las superficies y los textos atenuados del tema.
+- **Solicitud institucional.** El detalle separa datos de la institución, representante y una secuencia de estados que identifica decisión, correo, activación y acceso. El rechazo presenta la institución y el motivo obligatorio. El aspecto de entrega requiere evidencia del proveedor.
+- **Ceremonia.** Una ceremonia visible por vez con selector compacto en teléfono y panel derecho desde tableta. El lugar y el responsable particulares aparecen en la ceremonia cuando el esquema los habilita. Las acciones abren los datos relacionados con su contexto aplicado.
+- **Vinculación de cuentas.** Alinee avatar, identidad y estado. Presente institución, evento, ceremonia, programa y fecha con etiquetas independientes. Distinga la gestión de inscripciones de los cambios de cuenta.
+- **Asignaciones de vendedores.** Comience en programación activa y conserve una consulta de historial. Muestre ámbito, totales de la consulta y vendedores por inscripción. Use una confirmación para asignar o retirar.
+- **Paginación.** Use el control compartido para listados operativos. Presente el rango que devuelve Laravel y conserve indicadores y totales agrupados en la misma pantalla.
+
 ## Identidad
 
 - Se usa el logotipo del sitio corporativo (`assets/img/logo.png`), ya incorporado como `apps/web/public/master-express.png`. Ambos archivos tienen el mismo SHA-256.

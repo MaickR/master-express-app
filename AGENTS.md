@@ -16,6 +16,7 @@
 
 - Aplique [ME-REG-DESIGN-01](docs/engineering/DESIGN.md#me-reg-design-01) en las vistas de todos los roles, incluidos los futuros.
 - Aplique [ME-REG-QA-01](docs/engineering/STANDARDS.md#me-reg-qa-01) y declare la evidencia y el resultado por requisito.
+- Aplique las [reglas de lenguaje operativo, navegación e integridad](docs/engineering/STANDARDS.md#lenguaje-operativo-navegación-e-integridad) en las vistas, los contratos y los informes de todos los roles.
 - Use español de Colombia para el dominio y aplique los principios y convenciones de [STANDARDS](docs/engineering/STANDARDS.md). Reutilice patrones existentes cuando resuelvan la tarea.
 - Registre puntos de control al cerrar el preflight, después de ejecutar las operaciones autorizadas y al verificar la entrega. Compare los cambios observados con el alcance permitido.
 - Registre comandos, resultados y limitaciones con PASS, FAIL, BLOCKED o NOT TESTED. Mantenga visibles los fallos y distinga funciones probadas de las pendientes.

@@ -7,7 +7,7 @@ import HistorialComunicaciones from './historial-comunicaciones';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { solicitar } from '@/features/acceso/cliente-sesion';
-import { Paginador } from '@/features/ventas/consulta-comercial';
+import { Paginador } from '@/shared/components/paginador';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
@@ -53,17 +53,17 @@ function AvisosInstitucionales({ actorId }) {
     </form>
     {!rangoInvalido && consulta.isPending && <p role="status">Consultando comunicaciones…</p>}
     {consulta.isError && <p role="alert">No se pudo consultar este período. <Button onClick={() => consulta.refetch()}>Reintentar</Button></p>}
-    {reintento.isError && <p role="alert">No se pudo reintentar el aviso. Si ya fue aceptado, no se envía de nuevo.</p>}
+    {reintento.isError && <p role="alert">No se pudo reintentar el aviso. Revisa el estado con el proveedor.</p>}
     {reintento.isSuccess && <p role="status" className="text-exito">Se solicitó el reintento del aviso.</p>}
     {!rangoInvalido && consulta.isSuccess && <>
       {!consulta.data.total && <p className="panel-estado">Sin comunicaciones para estos filtros.</p>}
       <div className="grid gap-3 lg:grid-cols-2">{consulta.data.data.map(fila => <FichaComunicacion key={fila.id}
-        titulo={fila.estado === 'aprobada' ? 'Aprobación institucional' : 'Rechazo institucional'} referencia={'Solicitud ' + fila.id}
+        titulo={fila.estado === 'aprobada' ? 'Aprobación institucional' : 'Rechazo institucional'} referencia={fila.razon_social ?? 'Solicitud ' + fila.id}
         correo={fila.email} fecha={fila.decidida_en} estado={estados[fila.notificacion_estado] ?? 'Estado sin registrar'} tono={tonos[fila.notificacion_estado]}
-        detalle={fila.notificacion_estado === 'enviada' ? 'El proveedor aceptó el mensaje. La entrega al buzón sigue sin verificar.' : undefined}
-        acciones={fila.notificacion_estado === 'fallida' && <Button type="button" variant="outline" className="min-h-11"
+        detalle={fila.notificacion_estado === 'enviada' ? 'El proveedor aceptó el mensaje. La entrega al buzón sigue sin verificar.' : fila.notificacion_detalle}
+        acciones={fila.reintentable && <Button type="button" variant="outline" className="min-h-11"
           disabled={reintento.isPending} onClick={() => abrirConfirmacion(fila.id)}>Reintentar aviso</Button>} />)}</div>
-      <Paginador pagina={pagina} ultima={consulta.data.last_page} cambiar={cambiar} />
+      <Paginador pagina={pagina} ultima={consulta.data.last_page} total={consulta.data.total} desde={consulta.data.from} hasta={consulta.data.to} cambiar={cambiar} />
     </>}
     {confirmar !== null && <ConfirmacionAccion abierta cambiar={valor => { if (!valor) abrirConfirmacion(null); }}
       titulo="Reintentar aviso" descripcion="Se volverá a solicitar el envío del aviso de la decisión registrada."

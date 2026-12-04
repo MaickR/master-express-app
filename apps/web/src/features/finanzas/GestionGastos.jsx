@@ -1,3 +1,4 @@
+import { Paginador } from '@/shared/components/paginador';
 import { AccionIcono, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { useConciliacion } from './conciliacion';
 import { cloneElement, useId, useRef, useState, useSyncExternalStore } from 'react';
@@ -41,8 +42,8 @@ function Selector({ etiqueta, valor, cambiar, opciones, inicial, error, nombre }
   );
 }
 
-export function FiltrosGastos({ cambiar, opciones }) {
-  const [ambito, elegirAmbito] = useState({});
+export function FiltrosGastos({ cambiar, opciones, contexto }) {
+  const [ambito, elegirAmbito] = useState(() => contexto ?? {});
   const eventos = opciones.eventos.filter(fila => !ambito.institucion_id || String(fila.institucion_id) === ambito.institucion_id);
   const evento = eventos.find(fila => String(fila.id) === ambito.evento_id);
   const ceremonias = evento?.ceremonias ?? eventos.flatMap(fila => fila.ceremonias.map(ceremonia => ({
@@ -55,7 +56,7 @@ export function FiltrosGastos({ cambiar, opciones }) {
     const campos = eventoCambio.currentTarget.elements;
     if (campo === 'institucion_id') campos.evento_id.value = '';
     if (campo === 'institucion_id' || campo === 'evento_id') campos.ceremonia_id.value = '';
-    elegirAmbito({ institucion_id: campos.institucion_id.value, evento_id: campos.evento_id.value });
+    elegirAmbito({ institucion_id: campos.institucion_id.value, evento_id: campos.evento_id.value, ceremonia_id: campos.ceremonia_id.value });
     formulario.onChange(eventoCambio);
   }
 
@@ -67,14 +68,14 @@ export function FiltrosGastos({ cambiar, opciones }) {
       </Campo>
       <Campo etiqueta="Desde"><Input className="min-h-11" type="date" name="desde" /></Campo>
       <Campo etiqueta="Hasta"><Input className="min-h-11" type="date" name="hasta" aria-invalid={rangoInvalido} /></Campo>
-      <Selector nombre="institucion_id" etiqueta="Institución" opciones={opciones.instituciones} inicial="Todas" />
-      <Selector nombre="evento_id" etiqueta="Evento" opciones={eventos} inicial="Todos" />
-      <Selector nombre="ceremonia_id" etiqueta="Ceremonia" opciones={ceremonias} inicial="Todas" />
+      <Selector cambiar={() => {}} valor={ambito.institucion_id ?? ""} nombre="institucion_id" etiqueta="Institución" opciones={opciones.instituciones} inicial="Todas" />
+      <Selector cambiar={() => {}} valor={ambito.evento_id ?? ""} nombre="evento_id" etiqueta="Evento" opciones={eventos} inicial="Todos" />
+      <Selector cambiar={() => {}} valor={ambito.ceremonia_id ?? ""} nombre="ceremonia_id" etiqueta="Ceremonia" opciones={ceremonias} inicial="Todas" />
       <Selector nombre="categoria" etiqueta="Categoría" inicial="Todas"
         opciones={opciones.categorias.map(nombre => ({ id: nombre, nombre }))} />
       <Selector nombre="estado" etiqueta="Estado" inicial="Todos"
         opciones={[{ id: 'registrado', nombre: 'Registrado' }, { id: 'anulado', nombre: 'Anulado' }]} />
-      {modificado && <Button type="reset" variant="outline" className="min-h-11 self-end">Limpiar filtros</Button>}
+      {(modificado || Object.values(ambito).some(Boolean)) && <Button type="reset" variant="outline" className="min-h-11 self-end">Limpiar filtros</Button>}
       {rangoInvalido && <p className="text-sm text-error sm:col-span-2" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>
   );
@@ -205,8 +206,8 @@ function EditorGasto({ actorId, operacion, cerrar, opciones, conectado }) {
   );
 }
 
-export default function GestionGastos({ actorId }) {
-  const [filtros, setFiltros] = useState({});
+export default function GestionGastos({ actorId, contexto }) {
+  const [filtros, setFiltros] = useState(() => contexto ?? {});
   const [pagina, setPagina] = useState(1);
   const [operacion, setOperacion] = useState(null);
   const [aviso, setAviso] = useState('');
@@ -255,7 +256,7 @@ export default function GestionGastos({ actorId }) {
       </section>}
       {!conectado && <p role="status">Sin conexión. La información visible puede estar desactualizada.</p>}
       {aviso && <p role="status" className="text-exito">{aviso}</p>}
-      {!indisponible && <FiltrosGastos opciones={opciones} cambiar={nuevos => { setFiltros(nuevos); setPagina(1); }} />}
+      {!indisponible && <FiltrosGastos opciones={opciones} contexto={contexto} cambiar={nuevos => { setFiltros(nuevos); setPagina(1); }} />}
       {consultaOpciones.isError && <p role="alert">No se pudieron consultar las opciones de gastos. <Button variant="link"
         className="min-h-11" onClick={() => consultaOpciones.refetch()}>Volver a intentar</Button></p>}
       {lista.isError && <div role="alert">
@@ -289,7 +290,13 @@ export default function GestionGastos({ actorId }) {
                 </EstadoOperativo>
                 <p className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays className="size-4 shrink-0" aria-hidden="true" />
                   <time dateTime={gasto.fecha}>{fechaColombiana(gasto.fecha)}</time></p>
-                <p className="break-words text-sm">{gasto.institucion ? [gasto.institucion.nombre, gasto.ceremonia].filter(Boolean).join(' · ') : 'Gasto general'}</p>
+                <dl className="grid gap-2 break-words text-sm sm:grid-cols-2">
+                  <div><dt className="text-muted-foreground">Ámbito del gasto</dt><dd>{{ general: 'General', evento: 'Evento', ceremonia: 'Ceremonia' }[gasto.ambito] ?? 'General'}</dd></div>
+                  {gasto.institucion && <div><dt className="text-muted-foreground">Institución</dt><dd>{gasto.institucion.nombre}</dd></div>}
+                  {gasto.evento && <div><dt className="text-muted-foreground">Evento</dt><dd>{fechaColombiana(gasto.evento.fecha)}{gasto.evento.lugar && ' · ' + gasto.evento.lugar}</dd></div>}
+                  {gasto.ceremonia && <div><dt className="text-muted-foreground">Ceremonia</dt><dd>{gasto.ceremonia}</dd></div>}
+                  {gasto.responsable && <div><dt className="text-muted-foreground">Responsable</dt><dd>{gasto.responsable}</dd></div>}
+                </dl>
                 <details className="text-sm">
                   <summary className="w-fit cursor-pointer py-3 font-medium">Detalles</summary>
                   {gasto.fecha_pago && <p>Fecha de pago · {fechaColombiana(gasto.fecha_pago)}</p>}
@@ -306,11 +313,8 @@ export default function GestionGastos({ actorId }) {
             </li>
           ))}
         </ul>
-        {Math.max(pagina, datos.ultima_pagina) > 1 && <nav aria-label="Paginación de gastos" className="flex flex-wrap items-center gap-3">
-          <Button className="min-h-11" variant="outline" disabled={pagina <= 1} onClick={() => setPagina(pagina - 1)}>Anterior</Button>
-          <span>Página {pagina} de {datos.ultima_pagina}</span>
-          <Button className="min-h-11" variant="outline" disabled={pagina >= datos.ultima_pagina} onClick={() => setPagina(pagina + 1)}>Siguiente</Button>
-        </nav>}
+        <Paginador pagina={pagina} ultima={datos.ultima_pagina} total={datos.total_registros} desde={datos.desde}
+          hasta={datos.hasta} cambiar={setPagina} ocupado={lista.isFetching} etiqueta="Paginación de gastos" />
       </>}
       {operacion && <EditorGasto actorId={actorId} operacion={operacion} cerrar={cerrar} opciones={opciones} conectado={conectado} />}
     </div>

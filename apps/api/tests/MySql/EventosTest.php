@@ -53,10 +53,12 @@ class EventosTest extends CasoMySql
         $sede = $institucion->sedes()->create(['nombre' => 'Sede de horarios']);
         foreach ([1, 2, 3, 6] as $cantidad) {
             $ceremonias = array_fill(0, $cantidad, ['nombre' => null, 'hora' => null]);
-            $ceremonias[0] = ['nombre' => 'Ceremonia temprana', 'hora' => '08:15'];
+            $ceremonias[0] = ['nombre' => 'Ceremonia temprana', 'hora' => '08:15', 'lugar' => 'Auditorio Norte',
+                'graduandos_previstos' => 0, 'responsable' => 'Equipo QA', 'observaciones' => 'Acceso lateral'];
             $entrada = $this->entrada($institucion, ['sede_id' => $sede->id, 'numero_ceremonias' => $cantidad, 'ceremonias' => $ceremonias]);
             $alta = $this->postJson(self::RUTA, $entrada)->assertCreated()
-                ->assertJsonCount($cantidad, 'data.ceremonias')->assertJsonPath('data.ceremonias.0.hora', '08:15:00');
+                ->assertJsonCount($cantidad, 'data.ceremonias')->assertJsonPath('data.ceremonias.0.hora', '08:15:00')
+                ->assertJsonPath('data.ceremonias.0.lugar', 'Auditorio Norte')->assertJsonPath('data.ceremonias.0.graduandos_previstos', 0);
             $this->postJson(self::RUTA, $entrada)->assertCreated()->assertJsonPath('data.id', $alta->json('data.id'));
             $entrada['ceremonias'][0]['hora'] = '09:15';
             $this->postJson(self::RUTA, $entrada)->assertConflict();
@@ -73,7 +75,8 @@ class EventosTest extends CasoMySql
         $evento = $this->postJson(self::RUTA, $entrada)->assertCreated()->json('data');
         $otro = $this->postJson(self::RUTA, array_replace($entrada, ['operation_id' => (string) Str::uuid()]))->assertCreated()->json('data');
         $ruta = self::RUTA.'/'.$evento['id'];
-        $ceremonia = ['id' => $evento['ceremonias'][0]['id'], 'nombre' => 'Ceremonia de diseño', 'hora' => '08:30'];
+        $ceremonia = ['id' => $evento['ceremonias'][0]['id'], 'nombre' => 'Ceremonia de diseño', 'hora' => '08:30',
+            'lugar' => 'Auditorio de la ceremonia', 'graduandos_previstos' => 37];
         $cambios = [
             'revision' => 1, 'lugar' => 'Auditorio QA', 'responsable' => 'Equipo QA',
             'graduandos_previstos' => 0, 'observaciones' => 'Ingresar por recepción.',
@@ -84,7 +87,9 @@ class EventosTest extends CasoMySql
         $this->assertDatabaseHas('ceremonias', ['id' => $ceremonia['id'], 'nombre' => 'Ceremonia 1', 'hora' => null]);
         $this->postJson($ruta, $cambios)->assertOk()->assertJsonPath('data.revision', 2)
             ->assertJsonPath('data.graduandos_previstos', 0)->assertJsonPath('data.ceremonias.0.nombre', $ceremonia['nombre']);
-        $this->getJson($ruta)->assertOk()->assertJsonPath('data.ceremonias.0.hora', '08:30:00');
+        $this->getJson($ruta)->assertOk()->assertJsonPath('data.ceremonias.0.id', $ceremonia['id'])
+            ->assertJsonPath('data.ceremonias.0.hora', '08:30:00')->assertJsonPath('data.ceremonias.0.lugar', 'Auditorio de la ceremonia')
+            ->assertJsonPath('data.ceremonias.0.graduandos_previstos', 37)->assertJsonPath('data.ceremonias.1.lugar', null);
         $this->postJson($ruta, $cambios)->assertConflict();
         $this->getJson(self::RUTA.'?vista=activa&buscar=dise%C3%B1o&estado=proximo&desde=2099-01-01&hasta=2099-03-01')
             ->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $evento['id']);

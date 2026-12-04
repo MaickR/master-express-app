@@ -11,9 +11,11 @@ use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use RuntimeException;
+use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Throwable;
 
 class NotificarDecisionInstitucional implements ShouldBeEncrypted, ShouldQueue
@@ -31,6 +33,7 @@ class NotificarDecisionInstitucional implements ShouldBeEncrypted, ShouldQueue
             return;
         }
 
+        $envioIniciado = false;
         try {
             if (! $transporte->permiteDestinatario($solicitud->email)) {
                 $this->cerrar(SolicitudInstitucional::AVISO_FALLIDA, SolicitudInstitucional::FALLO_ENTORNO);
@@ -56,7 +59,8 @@ class NotificarDecisionInstitucional implements ShouldBeEncrypted, ShouldQueue
             }
 
             $aprobada = $solicitud->estado === SolicitudInstitucional::APROBADA;
-            Mail::send(
+            $envioIniciado = true;
+            $enviado = Mail::send(
                 [
                     'html' => $aprobada ? 'correo.institucion-aprobada' : 'correo.institucion-rechazada',
                     'text' => $aprobada ? 'correo.institucion-aprobada-texto' : 'correo.institucion-rechazada-texto',
@@ -75,20 +79,35 @@ class NotificarDecisionInstitucional implements ShouldBeEncrypted, ShouldQueue
                         : 'Tu solicitud institucional no fue aprobada',
                 ),
             );
-            $this->cerrar(SolicitudInstitucional::AVISO_ENVIADA, null);
-        } catch (Throwable) {
-            $this->cerrar(SolicitudInstitucional::AVISO_FALLIDA, SolicitudInstitucional::FALLO_ENTREGA);
-            throw new RuntimeException(SolicitudInstitucional::FALLO_ENTREGA);
+            if ($enviado === null) {
+                $envioIniciado = false;
+                throw new RuntimeException;
+            }
+        } catch (Throwable $error) {
+            $codigo = $error instanceof UnexpectedResponseException ? (int) $error->getCode() : 0;
+            $rechazado = $codigo >= 400 && $codigo <= 599;
+            $detalle = match (true) {
+                $rechazado => SolicitudInstitucional::RECHAZO_SMTP,
+                ! $envioIniciado => SolicitudInstitucional::FALLO_PREPARACION,
+                default => SolicitudInstitucional::FALLO_ENTREGA,
+            };
+            Log::warning('Aviso institucional sin aceptación confirmada.', [
+                'solicitud' => $this->solicitudId,
+                'motivo' => $detalle,
+                'respuesta_smtp' => $rechazado ? $codigo : null,
+            ]);
+            $this->cerrar(SolicitudInstitucional::AVISO_FALLIDA, $detalle);
+            throw new RuntimeException($detalle);
         }
+
+        $this->cerrar(SolicitudInstitucional::AVISO_ENVIADA, null);
     }
 
     private function reclamar(): ?SolicitudInstitucional
     {
         return DB::transaction(function (): ?SolicitudInstitucional {
             $solicitud = SolicitudInstitucional::query()->lockForUpdate()->find($this->solicitudId);
-            if ($solicitud === null || ! in_array($solicitud->notificacion_estado, [
-                SolicitudInstitucional::AVISO_PENDIENTE, SolicitudInstitucional::AVISO_FALLIDA,
-            ], true)) {
+            if ($solicitud === null || $solicitud->notificacion_estado !== SolicitudInstitucional::AVISO_PENDIENTE) {
                 return null;
             }
             $solicitud->forceFill([

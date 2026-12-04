@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
 
 class GastosController extends Controller
 {
-    private const RELACIONES = ['evento.institucion', 'ceremonia.evento.institucion'];
+    private const RELACIONES = ['evento.institucion', 'ceremonia.evento.institucion', 'responsable:id,name'];
 
     public function index(ListarGastos $request): JsonResponse
     {
@@ -38,6 +38,8 @@ class GastosController extends Controller
                 'pagina' => $pagina->currentPage(),
                 'ultima_pagina' => $pagina->lastPage(),
                 'total_registros' => $pagina->total(),
+                'desde' => $pagina->firstItem(),
+                'hasta' => $pagina->lastItem(),
                 'general' => $this->sumar(Gasto::query()),
                 'filtrado' => $this->sumar($consulta),
             ]);

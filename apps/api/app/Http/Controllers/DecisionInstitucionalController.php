@@ -46,6 +46,8 @@ class DecisionInstitucionalController extends Controller
             'hayMas' => $pagina->hasMorePages(),
             'total' => $pagina->total(),
             'ultimaPagina' => $pagina->lastPage(),
+            'desde' => $pagina->firstItem(),
+            'hasta' => $pagina->lastItem(),
         ], headers: ['Cache-Control' => 'no-store']);
     }
 
@@ -73,7 +75,10 @@ class DecisionInstitucionalController extends Controller
             }
         }
         $filas = $consulta->orderByDesc('decidida_en')->orderByDesc('id')
-            ->paginate(25, ['id', 'estado', 'email', 'decidida_en', 'notificacion_estado']);
+            ->paginate(25, ['id', 'razon_social', 'estado', 'email', 'decidida_en', 'notificacion_estado', 'notificacion_detalle'])
+            ->through(fn (SolicitudInstitucional $fila) => [
+                ...$fila->toArray(), 'reintentable' => $fila->avisoReintentable(),
+            ]);
 
         return response()->json($filas, headers: ['Cache-Control' => 'no-store, private']);
     }
@@ -154,6 +159,13 @@ class DecisionInstitucionalController extends Controller
         $fila = $decision->rechazar($request->user(), $solicitud, $request->validated('motivo'));
 
         return response()->json(['data' => $fila->detalle()], headers: ['Cache-Control' => 'no-store']);
+    }
+
+    public function renovarActivacion(CuerpoVacio $request, int $solicitud, DecidirSolicitudInstitucional $decision): Response
+    {
+        $decision->renovarActivacion($request->user(), $solicitud);
+
+        return response()->noContent(202, ['Cache-Control' => 'no-store']);
     }
 
     public function notificar(CuerpoVacio $request, int $solicitud, DecidirSolicitudInstitucional $decision): Response

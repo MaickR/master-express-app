@@ -417,12 +417,23 @@ try {
       assert.equal(gasto.estado, 201);
     }
     gastoCierre = { fecha, casos };
-    await clic('Asignaciones comerciales');
+    await clic('Asignaciones de vendedores');
     await hasta(() => texto('Graduando comercial ficticio'), 'No apareció la inscripción de ensayo.');
     await campo('main select[name="vendedor_id"]', String(fixture.cuentas.vendedor.id));
     await clic('Asignar vendedor');
     await clic('Confirmar');
-    await hasta(() => texto('Asignada al vendedor seleccionado'), 'La asignación no quedó vigente.');
+    const asignacionEnPantalla = () => leer(() => [...document.querySelectorAll('article')].some(fila =>
+      fila.textContent.includes('Graduando comercial ficticio') && fila.textContent.includes('Retirar asignación')));
+    await hasta(asignacionEnPantalla, 'La asignación no quedó vigente.');
+    await campo('main select[name="vendedor_id"]', '');
+    await hasta(asignacionEnPantalla, 'El vendedor asignado depende del selector.');
+    const asignaciones = await solicitud('/api/comercial/asignaciones?programacion=activa');
+    assert.equal(asignaciones.estado, 200);
+    assert.ok(asignaciones.datos.totales.con_asignacion >= 1);
+    assert.equal(asignaciones.datos.totales.inscritos,
+      asignaciones.datos.totales.con_asignacion + asignaciones.datos.totales.sin_asignacion);
+    assert.ok(asignaciones.datos.inscripciones.data.find(fila => fila.id === fixture.comercial.inscripcion)
+      ?.vendedores.some(cuenta => cuenta.id === fixture.cuentas.vendedor.id));
     await salir();
   }
   if (soloComercio) assert.ok(fixture.comercial.inscripcion, 'Falta la inscripción comercial de ensayo.');
@@ -660,7 +671,7 @@ try {
       cierreFinanciero.conectividad = 'PASS';
 
       const pantallas = ['Panel Principal', 'Eventos', 'Paquetes', 'Cuentas internas', 'Solicitudes institucionales',
-        'Asignaciones comerciales', 'Vinculación de graduandos', 'Gastos', 'Resumen Financiero',
+        'Asignaciones de vendedores', 'Vinculación de cuentas de graduandos', 'Gastos', 'Resumen Financiero',
         'Registros de Graduandos', 'Reportes', 'Exportar a Excel', 'Comunicaciones', 'Papelera'];
       for (const [tema, preferencia, sistema] of apariencia) {
         await dimensiones(1440);

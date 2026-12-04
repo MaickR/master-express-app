@@ -10,7 +10,7 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { useFiltrosAutomaticos } from "@/shared/hooks/usar-filtros-automaticos";
 import { fechaColombiana } from "@/shared/utils/fecha-colombiana";
-import { Pagination, PaginationContent, PaginationItem } from "@/shared/ui/pagination";
+import { Paginador } from "@/shared/components/paginador";
 import { omitirTooltipAlRestaurarFoco } from "@/shared/ui/tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import {
@@ -40,13 +40,13 @@ function Accion({ icono: Icono, texto, nombre, alPulsar, inhabilitada }) {
     aria-haspopup="dialog" onClick={alPulsar} disabled={inhabilitada} />;
 }
 
-function ConfirmarEstado({ paquete, retiro, conectado, alCerrar, alRestaurarFoco, alGuardar, alFallar }) {
+function ConfirmarEstado({ paquete, retiro, papeleraDisponible, conectado, alCerrar, alRestaurarFoco, alGuardar, alFallar }) {
   const accion = retiro ? "Retirar" : paquete.activo ? "Desactivar" : "Activar";
   const cambio = useMutation({
     mutationFn: () => retiro ? retirarPaquete(paquete) : cambiarEstadoPaquete(paquete),
     retry: false,
     onSuccess: resultado => alGuardar(retiro
-      ? resultado.referenciado ? "Paquete retirado. Sus ventas y recibos se conservaron." : "Paquete retirado. Puedes reactivarlo desde Inactivos."
+      ? resultado.en_papelera ? "Paquete retirado. Puedes restaurarlo desde Papelera." : "Paquete inactivo. Puedes reactivarlo desde Inactivos."
       : paquete.activo ? "Paquete desactivado." : "Paquete activado."),
     onError: alFallar,
   });
@@ -57,7 +57,9 @@ function ConfirmarEstado({ paquete, retiro, conectado, alCerrar, alRestaurarFoco
         <AlertDialogHeader>
           <AlertDialogTitle>{accion} paquete</AlertDialogTitle>
           <AlertDialogDescription className="break-words">
-            {retiro ? `«${paquete.nombre}» quedará inactivo y se podrá reactivar. MasterExpress verifica si el paquete tiene ventas vinculadas y conserva toda su historia comercial.` : paquete.activo
+            {retiro ? papeleraDisponible
+              ? `«${paquete.nombre}» pasará a Papelera. Puedes restaurarlo como inactivo. Sus ventas y recibos se conservan.`
+              : `«${paquete.nombre}» quedará inactivo y se podrá reactivar. Se conserva su historia comercial.` : paquete.activo
               ? `«${paquete.nombre}» dejará de ofrecerse hasta que decidas activarlo de nuevo.`
               : `«${paquete.nombre}» volverá a estar disponible en el catálogo activo.`}
           </AlertDialogDescription>
@@ -123,7 +125,8 @@ export default function GestionPrecios({ actorId }) {
   }
 
   function alGuardar(mensaje) {
-    const cambiaListado = ["retiro", "estado"].includes(dialogo.tipo) && filtros.estado;
+    const cambiaListado = dialogo.tipo === "retiro" && listado?.papelera_disponible
+      || ["retiro", "estado"].includes(dialogo.tipo) && filtros.estado;
     if (cambiaListado) activador.current = null;
     if (cambiaListado && listado?.data.length === 1 && pagina > 1) setPagina(pagina - 1);
     setDialogo(null);
@@ -212,7 +215,7 @@ export default function GestionPrecios({ actorId }) {
                       alPulsar={evento => abrir(evento, "editor", paquete)} />
                     <Accion icono={Power} texto={paquete.activo ? "Desactivar" : "Activar"} nombre={paquete.nombre} inhabilitada={!conectado}
                       alPulsar={evento => abrir(evento, "estado", paquete)} />
-                    {paquete.activo && <Accion icono={Archive} texto="Retirar del catálogo" nombre={paquete.nombre} inhabilitada={!conectado}
+                    {(paquete.activo || listado.papelera_disponible) && <Accion icono={Archive} texto="Retirar del catálogo" nombre={paquete.nombre} inhabilitada={!conectado}
                       alPulsar={evento => abrir(evento, "retiro", paquete)} />}
                   </footer>
                 </CardContent>
@@ -221,19 +224,12 @@ export default function GestionPrecios({ actorId }) {
           ))}
         </ul>
       )}
-      {listado && (pagina > 1 || listado.meta.last_page > 1) && <Pagination aria-label="Páginas del catálogo">
-        <PaginationContent className="flex-wrap justify-center gap-2">
-          <PaginationItem><Button type="button" variant="outline" className="min-h-11" disabled={pagina === 1 || !conectado}
-            onClick={() => setPagina(pagina - 1)}>Anterior</Button></PaginationItem>
-          <PaginationItem aria-current="page" className="px-1 text-sm tabular-nums">Página {pagina}</PaginationItem>
-          <PaginationItem><Button type="button" variant="outline" className="min-h-11" disabled={pagina >= listado.meta.last_page || !conectado}
-            onClick={() => setPagina(pagina + 1)}>Siguiente</Button></PaginationItem>
-        </PaginationContent>
-      </Pagination>}
+      {listado && <Paginador pagina={pagina} ultima={listado.meta.last_page} total={listado.meta.total}
+        desde={listado.meta.from} hasta={listado.meta.to} ocupado={!conectado || consulta.isFetching} cambiar={setPagina} etiqueta="Páginas del catálogo" />}
 
       {!accesoDenegado && dialogo?.tipo === "editor" && <EditorPaquete paquete={dialogo.paquete} {...opcionesDialogo} />}
       {!accesoDenegado && ["estado", "retiro"].includes(dialogo?.tipo) &&
-        <ConfirmarEstado paquete={dialogo.paquete} retiro={dialogo.tipo === "retiro"} {...opcionesDialogo} />}
+        <ConfirmarEstado paquete={dialogo.paquete} retiro={dialogo.tipo === "retiro"} papeleraDisponible={listado?.papelera_disponible} {...opcionesDialogo} />}
       {!accesoDenegado && dialogo?.tipo === "detalle" && <Dialog open onOpenChange={opcionesDialogo.alCerrar}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-lg overflow-y-auto rounded-lg p-4 sm:p-6"
           onCloseAutoFocus={restaurarFoco}>

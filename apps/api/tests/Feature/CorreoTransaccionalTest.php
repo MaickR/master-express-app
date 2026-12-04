@@ -144,6 +144,19 @@ class CorreoTransaccionalTest extends TestCase
         $notificacion->toMail($usuario);
     }
 
+    public function test_origen_de_produccion_exige_https_y_descarta_nombres_de_uso_local(): void
+    {
+        $this->app->instance('env', 'production');
+        $origen = app(OrigenPublico::class);
+        $correo = 'persona@bandeja.test';
+        config(['auth.url_spa' => 'https://control.masterexpress.com.co']);
+        $this->assertSame('https://control.masterexpress.com.co', $origen->paraCorreo($correo));
+
+        config(['auth.url_spa' => 'https://control.localhost']);
+        $this->expectException(\LogicException::class);
+        $origen->paraCorreo($correo);
+    }
+
     public function test_recuperacion_sandbox_admite_solo_el_origen_loopback_y_destino_autorizados(): void
     {
         $this->app->instance('env', 'local');

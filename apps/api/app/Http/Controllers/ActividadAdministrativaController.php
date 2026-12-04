@@ -20,7 +20,7 @@ class ActividadAdministrativaController extends Controller
         $filtros = $request->validate([
             'actor' => ['nullable', 'string', 'max:120'],
             'rol' => ['nullable', 'string', 'max:32'],
-            'modulo' => ['nullable', 'in:cuentas,eventos,vinculos,asignaciones,ventas,gastos,instituciones,comunicaciones'],
+            'modulo' => ['nullable', 'in:cuentas,eventos,paquetes,vinculos,asignaciones,ventas,gastos,instituciones,comunicaciones'],
             'accion' => ['nullable', 'string', 'max:32'],
             'referencia' => ['nullable', 'string', 'max:120'],
             'cuenta' => ['nullable', 'integer', 'min:1'],
@@ -86,7 +86,7 @@ class ActividadAdministrativaController extends Controller
                 DB::table('eventos_de_cuenta as x')->join('users as cuenta', 'cuenta.id', '=', 'x.cuenta_id')
                     ->selectRaw("'cuentas' fuente, x.id id, x.actor_id, x.accion, CAST(x.cuenta_id AS CHAR) referencia, cuenta.name entidad, x.created_at fecha, NULL resultado,
                         CASE WHEN x.accion LIKE 'crear-%' OR x.accion LIKE 'rol-%'
-                            OR x.accion IN ('editar-cuenta', 'restablecer-clave', 'iniciar-recuperacion', 'suspender', 'reactivar', 'revocar-sesiones', 'solicitar-cambio-correo')
+                            OR x.accion IN ('editar-cuenta', 'restablecer-clave', 'iniciar-recuperacion', 'suspender', 'reactivar', 'revocar-sesiones', 'solicitar-cambio-correo', 'renovar-activacion')
                             THEN 'administrador' END rol_historico"),
             ],
             'eventos' => [
@@ -104,6 +104,10 @@ class ActividadAdministrativaController extends Controller
                     ->selectRaw("'instituciones' fuente, x.id id, x.decidida_por actor_id, x.estado accion, CAST(x.id AS CHAR) referencia, x.razon_social entidad, x.decidida_en fecha, x.estado resultado, CASE WHEN x.decidida_por IS NOT NULL THEN 'administrador' END rol_historico"),
             ],
         ];
+        if (Schema::hasTable('auditoria_paquetes')) {
+            $origenes['paquetes'][] = DB::table('auditoria_paquetes as x')->join('paquetes as p', 'p.id', '=', 'x.paquete_id')
+                ->selectRaw("'paquetes' fuente, x.id id, x.actor_id, x.accion, p.referencia referencia, p.nombre entidad, x.created_at fecha, NULL resultado, 'administrador' rol_historico");
+        }
         if (Schema::hasTable('auditoria_gastos')) {
             $origenes['gastos'][] = DB::table('auditoria_gastos as x')->join('gastos as g', 'g.id', '=', 'x.gasto_id')
                 ->when(Schema::hasTable('pagos_gastos'), fn (Builder $gastos) => $gastos->where('x.accion', '<>', 'pagar'))
