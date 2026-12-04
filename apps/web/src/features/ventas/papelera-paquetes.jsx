@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { useState } from 'react';
 import { ArchiveRestore } from 'lucide-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -26,6 +27,7 @@ export default function PapeleraPaquetes({ actorId }) {
   const restaurar = useMutation({
     mutationFn: restaurarPaquete,
     onSuccess: () => {
+      toast.success('Paquete restaurado como inactivo.');
       if (pagina > 1 && consulta.data?.data.length === 1) cambiarPagina(pagina - 1);
       else void consulta.refetch();
     },
@@ -44,7 +46,6 @@ export default function PapeleraPaquetes({ actorId }) {
     </form>}
     {consulta.isPending && <p role="status">Consultando paquetes retirados…</p>}
     {consulta.isError && !pendiente && <p role="alert">{mensajePaquetes(consulta.error)} <Button type="button" variant="outline" onClick={() => consulta.refetch()}>Reintentar</Button></p>}
-    {restaurar.isSuccess && <p role="status" className="text-exito">Paquete restaurado como inactivo.</p>}
     {restaurar.isError && <p role="alert" className="text-error">{mensajePaquetes(restaurar.error)}</p>}
     {consulta.data?.data.length === 0 && <p>No hay paquetes retirados para estos filtros.</p>}
     {consulta.data && <>

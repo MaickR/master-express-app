@@ -10,6 +10,10 @@ const Toaster = ({
   return (
     (<Sonner
       theme={theme}
+      duration={4000}
+      closeButton
+      position="bottom-right"
+      closeButtonAriaLabel="Cerrar aviso"
       className="toaster group"
       toastOptions={{
         classNames: {

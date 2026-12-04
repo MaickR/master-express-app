@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import type { ComponentType, HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes, ButtonHTMLAttributes } from 'react';
 import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -40,13 +41,12 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   useEffect(() => { document.getElementById('titulo-mi-perfil')?.focus(); }, []);
   const { comprobar } = useSesion();
   const cliente = useQueryClient();
-  const [aviso, setAviso] = useState('');
   const [nombre, setNombre] = useState<string | null>(null);
   const datos = useQuery({ queryKey: ['mi-perfil', identidad.id], queryFn: ({ signal }) => consultarPerfil(signal), retry: false });
   const guardar = useMutation({
     mutationFn: () => cambiarPersonal('/api/mi-perfil', { nombre: nombre ?? datos.data?.nombre }, ['perfil.nombre']),
     onSuccess: async () => {
-      setAviso('Tu perfil se guardó correctamente.');
+      toast.success('Tu perfil se guardó correctamente.');
       setNombre(null);
       await cliente.invalidateQueries({ queryKey: ['mi-perfil', identidad.id] });
       comprobar();
@@ -57,7 +57,6 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   const [intentado, marcarIntento] = useState(false);
   const [confirmar, abrirConfirmacion] = useState(false);
   const [actual, escribirActual] = useState('');
-  const [avisoClave, setAvisoClave] = useState('');
   const [errorActual, avisarActual] = useState('');
   const [repetida, marcarRepetida] = useState(false);
   const [ocupado, ocupar] = useState(false);
@@ -81,7 +80,6 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   function cambiarClave(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     marcarIntento(true);
-    setAvisoClave('');
     if (ocupado || validarContrasenaNueva(clave.password) || clave.password !== clave.password_confirmation || repetida) return;
     destinoFoco.current = 'actualizar-contrasena';
     avisarActual('');
@@ -110,7 +108,7 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
       escribirClave(inicial);
       abrirConfirmacion(false);
       marcarIntento(false);
-      setAvisoClave('Contraseña actualizada correctamente. Tu sesión permanece activa.');
+      toast.success('Contraseña actualizada correctamente. Tu sesión permanece activa.');
     } catch (error) {
       if (error instanceof ErrorSesion && error.campos.includes('clave.password')) {
         marcarRepetida(true);
@@ -160,7 +158,7 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
             </Tabs.List>
             <Tabs.Content value="personal" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <Card><CardHeader><CardTitle>Información personal</CardTitle></CardHeader><CardContent className="space-y-5">
-                <form className="space-y-4" onSubmit={evento => { evento.preventDefault(); setAviso(''); guardar.mutate(); }}>
+                <form className="space-y-4" onSubmit={evento => { evento.preventDefault(); guardar.mutate(); }}>
                   <div className="max-w-xl space-y-2"><Label htmlFor="nombre-perfil">Nombre completo</Label>
                     <Input id="nombre-perfil" name="nombre" autoComplete="name" required maxLength={255}
                       value={nombre ?? datos.data.nombre} onChange={evento => setNombre(evento.target.value)}
@@ -168,7 +166,6 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
                     {guardar.isError && <p id="error-nombre" role="alert" className="text-sm text-destructive">{guardar.error instanceof ErrorSesion && guardar.error.estado === 422 ? 'Ingresa un nombre entre 1 y 255 caracteres.' : errorPersonal(guardar.error)}</p>}
                   </div>
                   <Button disabled={guardar.isPending}>{guardar.isPending ? 'Guardando…' : 'Guardar cambios'}</Button>
-                  {aviso && <p role="status" className="text-sm text-exito">{aviso}</p>}
                 </form>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
                   <dl className="min-w-0 text-sm [overflow-wrap:anywhere]">
@@ -206,7 +203,6 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
                     </div>
                   </div>
                   <Button id="actualizar-contrasena" disabled={ocupado}>Actualizar contraseña</Button>
-                  {avisoClave && <p role="status" className="text-sm text-exito">{avisoClave}</p>}
                 </form>
                 <Dialog open={confirmar} onOpenChange={cerrarConfirmacion}>
                   <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl"

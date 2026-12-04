@@ -24,6 +24,7 @@ class ListarEventos extends FormRequest
     public function rules(): array
     {
         return [
+            'evento_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'institucion_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'sede_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'page' => ['sometimes', 'required', 'integer', 'between:1,2147483647'],

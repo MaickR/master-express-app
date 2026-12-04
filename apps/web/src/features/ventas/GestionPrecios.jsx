@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { AccionIcono, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { useContext, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -80,7 +81,6 @@ function ConfirmarEstado({ paquete, retiro, papeleraDisponible, conectado, alCer
 export default function GestionPrecios({ actorId }) {
   const [filtros, setFiltros] = useState({});
   const [pagina, setPagina] = useState(1);
-  const [aviso, informar] = useState("");
   const [dialogo, setDialogo] = useState(null);
   const encabezado = useRef(null);
   const activador = useRef(null);
@@ -106,7 +106,6 @@ export default function GestionPrecios({ actorId }) {
   });
 
   function abrir(evento, tipo, paquete) {
-    informar("");
     activador.current = evento.currentTarget;
     setDialogo({ tipo, paquete });
   }
@@ -131,7 +130,7 @@ export default function GestionPrecios({ actorId }) {
     if (cambiaListado && listado?.data.length === 1 && pagina > 1) setPagina(pagina - 1);
     setDialogo(null);
     void cliente.invalidateQueries({ queryKey: clave });
-    informar(mensaje);
+    toast.success(mensaje);
   }
 
   function alFallar(error) {
@@ -152,7 +151,6 @@ export default function GestionPrecios({ actorId }) {
           disabled={!conectado || !listado}><Plus aria-hidden="true" /> Nuevo paquete</Button>} />
       {listado && <p className="text-sm text-muted-foreground">{listado.meta.total} {listado.meta.total === 1 ? "paquete" : "paquetes"}</p>}
 
-      <p role="status" className={aviso ? "text-sm text-exito" : "sr-only"}>{aviso}</p>
       {!conectado && <p role="status" className="rounded-md bg-aviso-suave p-3 text-sm text-aviso">
         Sin conexión. La información que sigue abierta puede estar desactualizada.
         {fechaConsulta && ` Última consulta: ${fechaConsulta}.`}

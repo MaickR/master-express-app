@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { Mail } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
@@ -41,7 +42,10 @@ function AvisosInstitucionales({ actorId }) {
     const signal = AbortSignal.timeout(20000);
     await solicitar('/sanctum/csrf-cookie', signal);
     await solicitar('/api/administracion/solicitudes-institucionales/' + id + '/notificacion', signal, {});
-  }, onSuccess: () => cache.invalidateQueries({ queryKey: ['comunicaciones', actorId] }) });
+  }, onSuccess: () => {
+    toast.success('Se solicitó el reintento del aviso.');
+    return cache.invalidateQueries({ queryKey: ['comunicaciones', actorId] });
+  } });
   return <section className="space-y-4"><h3 className="font-heading text-xl font-semibold">Avisos de aprobación y rechazo</h3>
     <form className="grid items-end gap-3 rounded-lg border bg-card p-3 text-sm sm:grid-cols-3 [&_input]:min-h-11" aria-label="Filtrar avisos institucionales" {...formulario}>
       <label>Tipo de aviso<select className="block min-h-11 w-full rounded border bg-background" name="tipo"><option value="">Todos</option><option value="aprobada">Aprobación</option><option value="rechazada">Rechazo</option></select></label>
@@ -54,7 +58,6 @@ function AvisosInstitucionales({ actorId }) {
     {!rangoInvalido && consulta.isPending && <p role="status">Consultando comunicaciones…</p>}
     {consulta.isError && <p role="alert">No se pudo consultar este período. <Button onClick={() => consulta.refetch()}>Reintentar</Button></p>}
     {reintento.isError && <p role="alert">No se pudo reintentar el aviso. Revisa el estado con el proveedor.</p>}
-    {reintento.isSuccess && <p role="status" className="text-exito">Se solicitó el reintento del aviso.</p>}
     {!rangoInvalido && consulta.isSuccess && <>
       {!consulta.data.total && <p className="panel-estado">Sin comunicaciones para estos filtros.</p>}
       <div className="grid gap-3 lg:grid-cols-2">{consulta.data.data.map(fila => <FichaComunicacion key={fila.id}

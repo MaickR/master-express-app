@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { Paginador } from '@/shared/components/paginador';
 import { Eye, GraduationCap, Pencil } from 'lucide-react';
 import { AccionIcono, AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
@@ -16,7 +17,7 @@ const ContenidoDialogo = DialogContent as ComponentType<ComponentProps<'div'> & 
 const estiloCampo = 'min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base';
 const vacio: DatosGraduando = { nombre_completo: '', tipo_documento: '', numero_documento: '', correo: '', telefono: '' };
 
-export default function GestionGraduandos({ actorId, lectura = false, contexto }: { actorId: number; lectura?: boolean; contexto?: Record<string, string> }) {
+export default function GestionGraduandos({ actorId, lectura = false, contexto, etiquetasContexto }: { actorId: number; lectura?: boolean; contexto?: Record<string, string>; etiquetasContexto?: Record<string, string> }) {
   const [pagina, cambiarPagina] = useState(1);
   const [filtros, cambiarFiltros] = useState<Record<string, string>>(() => contexto ?? {});
   const [busqueda, escribirBusqueda] = useState('');
@@ -38,7 +39,6 @@ export default function GestionGraduandos({ actorId, lectura = false, contexto }
   const [evento, cambiarEvento] = useState('');
   const [ceremonia, cambiarCeremonia] = useState('');
   const [programa, cambiarPrograma] = useState('');
-  const [aviso, cambiarAviso] = useState('');
   const activador = useRef<HTMLElement | null>(null);
   const operacion = useRef('');
   const operacionInscripcion = useRef('');
@@ -65,10 +65,10 @@ export default function GestionGraduandos({ actorId, lectura = false, contexto }
       requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
     }
   }, onSuccess: async () => {
-    cambiarAbierto(false); cambiarAviso('El perfil quedó guardado.'); await invalidar();
+    cambiarAbierto(false); toast.success('El perfil quedó guardado.'); await invalidar();
   } });
   const inscribir = useMutation({ mutationFn: () => inscribirGraduando(seleccion!.id, Number(evento), Number(ceremonia), programa, operacionInscripcion.current),
-    onSuccess: async () => { cambiarAviso('La inscripción quedó confirmada.'); confirmar(false); await invalidar(); } });
+    onSuccess: async () => { toast.success('La inscripción quedó confirmada.'); confirmar(false); await invalidar(); } });
   const ocupado = guardar.isPending || inscribir.isPending;
   function abrir(fila: PerfilGraduando | null, edicion: boolean, origen?: HTMLElement) {
     activador.current = origen ?? document.activeElement as HTMLElement;
@@ -76,7 +76,7 @@ export default function GestionGraduandos({ actorId, lectura = false, contexto }
       tipo_documento: fila.tipo_documento ?? '', numero_documento: fila.numero_documento ?? '', correo: fila.correo ?? '', telefono: fila.telefono ?? '' } : vacio);
     operacion.current = crypto.randomUUID(); operacionInscripcion.current = crypto.randomUUID();
     cambiarEvento(''); cambiarCeremonia(''); cambiarPrograma(''); cambiarPaginaRegistros(1); cambiarPaginaEventos(1);
-    guardar.reset(); inscribir.reset(); confirmar(false); cambiarAviso(''); cambiarAbierto(true);
+    guardar.reset(); inscribir.reset(); confirmar(false); cambiarAbierto(true);
   }
   function filtrar(campo: string, valor: string) {
     cambiarFiltros(previo => {
@@ -113,7 +113,19 @@ export default function GestionGraduandos({ actorId, lectura = false, contexto }
     <div className="grid items-end gap-3 rounded-xl border bg-card p-3 sm:grid-cols-2 xl:grid-cols-3">
       <label className="grid gap-1 text-sm font-medium">Buscar graduando<input className={estiloCampo} value={busqueda} type="search" maxLength={150} id="gestion-buscar-graduando" placeholder="Nombre, documento o correo" onChange={e => escribirBusqueda(e.target.value)} /></label>
       <label className="grid gap-1 text-sm font-medium">Estado de vinculación<select className={estiloCampo} value={filtros.vinculacion ?? ''} onChange={e => filtrar('vinculacion', e.target.value)}><option value="">Todos</option><option value="activa">Con vínculo activo</option><option value="sin_vinculo">Sin vínculo activo</option></select></label>
-      {(['institucion_id', 'sede_id', 'evento_id', 'ceremonia_id'] as const).map((campo, indice) => <label className="grid gap-1 text-sm font-medium" key={campo}>{['Institución', 'Sede', 'Evento', 'Ceremonia'][indice]}<select className={estiloCampo} value={filtros[campo] ?? ''} onChange={e => filtrar(campo, e.target.value)}><option value="">Todas las opciones autorizadas</option>{opcionesFiltro[campo].map(fila => <option key={fila.id} value={fila.id}>{campo === 'evento_id' ? nombreEvento(fila.nombre) : fila.nombre}</option>)}</select></label>)}
+      {(['institucion_id', 'sede_id', 'evento_id', 'ceremonia_id'] as const).map((campo, indice) => {
+        const valor = filtros[campo] ?? '';
+        const opciones = opcionesFiltro[campo];
+        const etiqueta = etiquetasContexto?.[campo];
+        return <label className="grid gap-1 text-sm font-medium" key={campo}>{['Institución', 'Sede', 'Evento', 'Ceremonia'][indice]}
+          <select className={estiloCampo} value={valor} onChange={e => filtrar(campo, e.target.value)}>
+            <option value="">Todas las opciones autorizadas</option>
+            {valor && valor === contexto?.[campo] && etiqueta && !opciones.some(fila => String(fila.id) === valor) &&
+              <option value={valor}>{etiqueta}</option>}
+            {opciones.map(fila => <option key={fila.id} value={fila.id}>{campo === 'evento_id' ? nombreEvento(fila.nombre) : fila.nombre}</option>)}
+          </select>
+        </label>;
+      })}
       {(busqueda || Object.values(filtros).some(Boolean)) && <button type="button" className="panel-accion self-end" onClick={() => {
         escribirBusqueda(''); cambiarFiltros({}); cambiarPagina(1);
       }}>Limpiar filtros</button>}
@@ -121,7 +133,6 @@ export default function GestionGraduandos({ actorId, lectura = false, contexto }
     {lista.isPending && <p role="status">Consultando graduandos…</p>}
     {filtros.graduando_id && <p role="status" className="text-sm text-muted-foreground">Mostrando el perfil seleccionado en Vinculación.</p>}
     {lista.isError && <div role="alert"><p>{mensajeGraduandos(lista.error)}</p><button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" onClick={() => void lista.refetch()}>Volver a intentar</button></div>}
-    {aviso && <p role="status">{aviso}</p>}
     {datosLista && <p className="text-sm text-muted-foreground">{datosLista.total} graduandos · Página {pagina}{lista.isFetching ? ' · Actualizando…' : ''}</p>}
     {!lista.isFetching && datosLista?.data.length === 0 && <p>No hay graduandos para estos filtros.</p>}
     <ul className="grid gap-3 lg:grid-cols-2">{datosLista?.data.map(fila =>
@@ -185,7 +196,6 @@ export default function GestionGraduandos({ actorId, lectura = false, contexto }
             <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" required checked={confirmado} onChange={e => confirmar(e.target.checked)} />Confirmo el graduando y la ceremonia seleccionados.</label>
             {inscribir.isError && <p role="alert" className="text-destructive">{mensajeGraduandos(inscribir.error)}</p>}
             <button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={!conectado || ocupado || !confirmado || !evento || !ceremonia}>{inscribir.isPending ? 'Confirmando…' : 'Confirmar inscripción'}</button>
-            {aviso && <p role="status">{aviso}</p>}
           </form>}
         </div>}
       </ContenidoDialogo>

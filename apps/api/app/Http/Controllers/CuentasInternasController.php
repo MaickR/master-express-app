@@ -22,7 +22,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -94,7 +93,7 @@ class CuentasInternasController extends Controller
         $correo = $datos['correo'];
         $correos->validar($correo);
         $generada = ! isset($datos['password']);
-        $clave = $datos['password'] ?? Str::random(24);
+        $clave = $datos['password'] ?? $this->claveTemporal();
         try {
             $id = DB::transaction(function () use ($request, $datos, $correo, $clave): int {
                 Rol::query()->where('codigo', 'administrador')->lockForUpdate()->firstOrFail();
@@ -119,7 +118,9 @@ class CuentasInternasController extends Controller
             throw ValidationException::withMessages(['cuenta.correo' => 'Ese correo ya existe.']);
         }
 
-        return response()->json(['data' => ['id' => $id, 'correo' => $correo, ...($generada ? ['password_temporal' => $clave] : [])]], 201, ['Cache-Control' => 'no-store']);
+        return response()->json(['data' => ['id' => $id, 'correo' => $correo,
+            ...($generada ? ['password_temporal' => $clave, 'nombre' => trim($datos['nombre']), 'roles' => [$datos['rol']]] : []),
+        ]], 201, ['Cache-Control' => 'no-store']);
     }
 
     public function auditoria(): JsonResponse
@@ -140,8 +141,8 @@ class CuentasInternasController extends Controller
         $actor = $request->user();
         $accion = $request->validated('operacion.accion');
 
-        $temporal = $accion === 'restablecer-clave' ? Str::random(24) : null;
-        $cerrarSesion = DB::transaction(function () use ($actor, $cuentaId, $accion, $revocar, $request, $temporal, $vigente, $correos): bool {
+        $temporal = $accion === 'restablecer-clave' ? $this->claveTemporal() : null;
+        $resultado = DB::transaction(function () use ($actor, $cuentaId, $accion, $revocar, $request, $temporal, $vigente, $correos): array|bool {
             // Serializa el conteo y los cambios de estado entre administradores.
             $rol = Rol::query()->where('codigo', 'administrador')->lockForUpdate()->first();
             abort_unless($rol, 403, 'Tu cuenta no puede gestionar cuentas internas.');
@@ -188,7 +189,9 @@ class CuentasInternasController extends Controller
                 $revocar->ejecutar($objetivo);
                 EventoDeCuenta::create(['actor_id' => $actor->id, 'cuenta_id' => $objetivo->id, 'accion' => 'restablecer-clave']);
 
-                return false;
+                return ['password_temporal' => $temporal, 'nombre' => $objetivo->name, 'correo' => $objetivo->email,
+                    'roles' => $objetivo->roles()->orderBy('codigo')->pluck('codigo'),
+                ];
             }
 
             if ($accion === 'cambiar-rol') {
@@ -240,17 +243,28 @@ class CuentasInternasController extends Controller
             return $revocada && $actor->is($objetivo);
         }, 3);
 
-        if ($cerrarSesion) {
+        if (is_array($resultado)) {
+            return response()->json(['data' => $resultado], headers: ['Cache-Control' => 'no-store']);
+        }
+
+        if ($resultado) {
             Auth::guard('web')->logoutCurrentDevice();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
         }
 
-        if ($temporal !== null) {
-            return response()->json(['data' => ['password_temporal' => $temporal]], headers: ['Cache-Control' => 'no-store']);
+        return response()->noContent(headers: ['Cache-Control' => 'no-store']);
+    }
+
+    private function claveTemporal(): string
+    {
+        $alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+        $clave = '';
+        for ($posicion = 0; $posicion < 20; $posicion++) {
+            $clave .= $alfabeto[random_int(0, strlen($alfabeto) - 1)];
         }
 
-        return response()->noContent(headers: ['Cache-Control' => 'no-store']);
+        return implode('-', str_split($clave, 5));
     }
 
     private function exigirSoporteTemporal(): void

@@ -24,6 +24,9 @@ class EventosController extends Controller
         $hoy = Evento::fechaOperativa();
         request()->attributes->set('fecha_operativa', $hoy);
         $consulta = Evento::query()->with(['institucion', 'sede'])->withCount('ceremonias');
+        if (isset($filtros['evento_id'])) {
+            $consulta->whereKey($filtros['evento_id']);
+        }
         if (isset($filtros['institucion_id'])) {
             $consulta->where('institucion_id', $filtros['institucion_id']);
         }

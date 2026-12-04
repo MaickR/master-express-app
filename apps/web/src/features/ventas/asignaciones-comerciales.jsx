@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { GraduationCap, Link2, UserRound } from 'lucide-react';
 import { useState } from 'react';
@@ -39,7 +40,10 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
       await solicitar('/sanctum/csrf-cookie', signal);
       await solicitar(RUTA, signal, datos);
     },
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['asignaciones', actorId] }),
+    onSuccess: (_, cambio) => {
+      toast.success(cambio.asignar ? 'Vendedor asignado.' : 'Asignación retirada.');
+      return cache.invalidateQueries({ queryKey: ['asignaciones', actorId] });
+    },
   });
   const datos = consulta.isSuccess && !consulta.isPlaceholderData ? consulta.data : null;
   const { data: ultimoResultado } = consulta;
@@ -98,7 +102,6 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
       {vendedorElegido.disponible ? 'Acceso disponible' : 'Sin acceso'}
     </EstadoOperativo>}
     </section>
-    {mutacion.isSuccess && <p role="status" className="text-sm text-exito">Se guardó el cambio de asignación.</p>}
     {mutacion.isError && <p role="alert">El cambio no se confirmó. Actualiza la consulta y verifica la cuenta y la inscripción.</p>}
     {datos && !datos.editable && <p>La edición de asignaciones todavía no está disponible.</p>}
     {datos?.totales && <dl className="grid grid-cols-3 gap-2" aria-label="Resumen de inscripciones filtradas">

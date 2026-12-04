@@ -128,6 +128,14 @@ class RegistroInstitucionTest extends CasoMySql
         $this->assertSame($antes + 1, Institucion::query()->count());
         $this->assertSame('0900123456-7', Institucion::query()->find($institucionId)->nit);
         $this->assertSame(1, VinculoInstitucional::query()->where('estado', 'pendiente_activacion')->count());
+        $catalogo = '/api/administracion/instituciones';
+        $this->llamar('GET', $catalogo.'?buscar=Colegio', [], $admin)->assertOk()
+            ->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $institucionId);
+        $this->llamar('GET', $catalogo.'?buscar=%25', [], $admin)->assertOk()->assertJsonPath('total', 0);
+        $this->llamar('GET', $catalogo.'/'.$institucionId, [], $admin)->assertOk()
+            ->assertJsonPath('data.representantes.0.estado_acceso', 'pendiente_activacion')
+            ->assertJsonPath('data.eventos_activos', 0)->assertJsonPath('data.graduandos_inscritos', 0)
+            ->assertJsonMissingPath('data.representantes.0.password');
 
         $mensaje = $this->procesarDecision();
         $this->assertSame('Tu solicitud institucional fue aprobada', $mensaje->getSubject());
@@ -174,10 +182,12 @@ class RegistroInstitucionTest extends CasoMySql
         $this->assertTrue($usuario->operaEnInstitucion($institucionId));
         $this->assertFalse($usuario->operaEnInstitucion($institucionId + 1));
         $this->assertNotNull($usuario->email_verified_at);
+        $this->llamar('GET', $catalogo.'/'.$institucionId, [], $admin)->assertOk()
+            ->assertJsonPath('data.representantes.0.estado_acceso', 'habilitado');
         $ingreso = $this->enviar('login', ['email' => self::CORREO, 'password' => self::CLAVE], $this->sesionNueva())->assertNoContent();
         $this->llamar('GET', '/api/mi-sesion', [], $ingreso)->assertOk()->assertJsonPath('data.roles', ['institucion']);
         $this->llamar('GET', '/api/registros', [], $ingreso)->assertOk()->assertJsonCount(0, 'data');
-        foreach (['/api/instituciones', '/api/eventos', '/api/eventos/1/ceremonias', '/api/administracion/cuentas', self::ADMIN] as $ruta) {
+        foreach (['/api/instituciones', '/api/eventos', '/api/eventos/1/ceremonias', '/api/administracion/cuentas', self::ADMIN, $catalogo, $catalogo.'/'.$institucionId] as $ruta) {
             $this->llamar('GET', $ruta, [], $ingreso)->assertForbidden();
         }
         $this->llamar('POST', '/api/eventos', ['institucion_id' => $institucionId], $ingreso)->assertForbidden();

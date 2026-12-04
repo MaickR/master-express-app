@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { Paginador } from '@/shared/components/paginador';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Building2, Eye } from 'lucide-react';
@@ -34,14 +35,6 @@ function fecha(valor) {
   return fechaColombiana(valor) || "Sin fecha";
 }
 
-function textoAviso(estado) {
-  if (estado === "enviada") return "La decisión quedó guardada y el servicio de correo aceptó el aviso.";
-  if (estado === "enviando") return "La decisión quedó guardada. El aviso está en curso.";
-  if (estado === "fallida") return "La decisión quedó guardada. El envío del aviso sigue sin confirmación.";
-  if (estado === "pendiente") return "La decisión quedó guardada. El envío del aviso está pendiente.";
-  return "La decisión quedó guardada.";
-}
-
 function mensajeError(error) {
   if (error instanceof ErrorSesion) {
     if (error.estado === 409 && error.aviso) return error.aviso;
@@ -67,7 +60,6 @@ export default function SolicitudesInstitucionales() {
   const [renovar, establecerRenovar] = useState(false);
   const [motivo, establecerMotivo] = useState("");
   const [errorMotivo, establecerErrorMotivo] = useState("");
-  const [aviso, establecerAviso] = useState("");
   const cliente = useQueryClient();
   const lista = useQuery({
     queryKey: ["solicitudes-institucionales", estado, pagina, busqueda],
@@ -85,7 +77,7 @@ export default function SolicitudesInstitucionales() {
     networkMode: "always",
     mutationFn: accion => decidirSolicitudInstitucional(accion.id, accion.tipo, accion.motivo),
     onSuccess: async resultado => {
-      establecerAviso(textoAviso(resultado.data.notificacion?.estado));
+      toast.success(resultado.data.estado === "aprobada" ? "Solicitud aprobada." : "Solicitud rechazada.");
       establecerConfirmar(false);
       establecerRechazo(false);
       establecerMotivo("");
@@ -98,7 +90,7 @@ export default function SolicitudesInstitucionales() {
     networkMode: "always",
     mutationFn: ({ id, renovacion }) => reintentarAvisoInstitucional(id, renovacion),
     onSuccess: async () => {
-      establecerAviso("Se solicitó de nuevo el aviso, sin repetir la decisión.");
+      toast.success("Se solicitó un nuevo aviso.");
       await cliente.invalidateQueries({ queryKey: ["solicitud-institucional", seleccion] });
       await cliente.invalidateQueries({ queryKey: ["solicitudes-institucionales"] });
     },
@@ -106,10 +98,6 @@ export default function SolicitudesInstitucionales() {
   const ocupado = decision.isPending || reintento.isPending;
   const visibles = lista.data?.data ?? [];
   const ficha = detalle.data?.data;
-  const avisoVisible = ficha?.notificacion
-    ? textoAviso(ficha.notificacion.estado)
-    : aviso;
-
   const rechazar = () => {
     const limpio = motivo.trim();
     if (limpio.length < 12 || limpio.length > 500) {
@@ -130,7 +118,7 @@ export default function SolicitudesInstitucionales() {
         {filtros.map(filtro => (
           <button key={filtro.id} type="button" aria-pressed={estado === filtro.id}
             className={buttonVariants({ variant: estado === filtro.id ? "default" : "outline" })}
-            onClick={() => { establecerEstado(filtro.id); establecerPagina(1); establecerSeleccion(null); establecerAviso(""); }}>
+            onClick={() => { establecerEstado(filtro.id); establecerPagina(1); establecerSeleccion(null); }}>
             {filtro.etiqueta}
           </button>
         ))}
@@ -146,7 +134,6 @@ export default function SolicitudesInstitucionales() {
       </form>
       </div>
       {lista.isError && <p role="alert">{mensajeError(lista.error)} <Button variant="outline" onClick={() => lista.refetch()}>Reintentar</Button></p>}
-      <p role="status">{ocupado ? "Guardando la decisión…" : avisoVisible || (lista.isPending ? "Cargando solicitudes…" : "")}</p>
       {!lista.isFetching && lista.data && visibles.length === 0 && <p>No hay solicitudes para este filtro.</p>}
       {lista.data && <p className="text-sm text-muted-foreground">{lista.data.total} {lista.data.total === 1 ? "solicitud" : "solicitudes"}</p>}
       <ul className="grid gap-4 lg:grid-cols-2">
@@ -169,7 +156,7 @@ export default function SolicitudesInstitucionales() {
             </dl>
             <footer className="flex justify-end border-t px-3 py-2">
               <Button type="button" variant="ghost" className="min-h-11" aria-haspopup="dialog" aria-label={'Ver solicitud de ' + solicitud.razon_social}
-                onClick={evento => { activador.current = evento.currentTarget; reintento.reset(); establecerSeleccion(solicitud.id); establecerAviso(""); }}>
+                onClick={evento => { activador.current = evento.currentTarget; reintento.reset(); establecerSeleccion(solicitud.id); }}>
                 <Eye aria-hidden="true" /> Ver solicitud
               </Button>
             </footer>
@@ -179,7 +166,7 @@ export default function SolicitudesInstitucionales() {
       {lista.data && <Paginador pagina={pagina} ultima={lista.data.ultimaPagina} total={lista.data.total}
         desde={lista.data.desde} hasta={lista.data.hasta} ocupado={lista.isFetching} cambiar={establecerPagina} />}
 
-      <Dialog open={seleccion !== null} onOpenChange={abierto => { if (!abierto && !ocupado) { establecerSeleccion(null); establecerAviso(""); } }}>
+      <Dialog open={seleccion !== null} onOpenChange={abierto => { if (!abierto && !ocupado) { establecerSeleccion(null); } }}>
         <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl sm:max-w-2xl" onCloseAutoFocus={evento => { evento.preventDefault(); activador.current?.focus(); }}>
           <DialogHeader>
             <DialogTitle>Detalle de la solicitud</DialogTitle>

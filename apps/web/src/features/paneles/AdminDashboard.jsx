@@ -26,6 +26,7 @@ import { formatoCOP, estadoTotalGastos, usarTotalGastos } from "@/features/finan
 import GestionCuentasInternas from "@/features/personal/GestionCuentasInternas";
 import GestionCorreos from "@/features/correo/GestionCorreos";
 import SolicitudesInstitucionales from "@/features/paneles/SolicitudesInstitucionales.jsx";
+import InstitucionesActivas from "./InstitucionesActivas";
 import VinculacionGraduandos from "@/features/paneles/VinculacionGraduandos.jsx";
 
 const TABS = [
@@ -39,6 +40,7 @@ const TABS = [
   { id: "exportar",      label: "Exportar a Excel",        icon: ClipboardList, group: "datos" },
   { id: "cuentas-internas", label: "Cuentas internas",       icon: Shield,        group: "gestion" },
   { id: "solicitudes-institucionales", label: "Solicitudes institucionales", icon: Building2, group: "gestion" },
+  { id: "instituciones-activas", label: "Instituciones activas", icon: Building2, group: "gestion" },
   { id: "asignaciones", label: "Asignaciones de vendedores", icon: Link2, group: "gestion" },
   { id: "vinculacion-graduandos", label: "Vinculación de cuentas de graduandos", icon: Link2, group: "gestion" },
   { id: "correos",         label: "Comunicaciones", icon: Mail,          group: "datos" },
@@ -60,12 +62,18 @@ const gruposNavegacion = GROUPS.map(grupo => ({
 export default function AdminDashboard({ identidad }) {
   const [activeTab, setActiveTab] = useState("panel");
   const [filtroPendiente, fijarFiltroPendiente] = useState("");
+  const [etiquetasContexto, fijarEtiquetasContexto] = useState(undefined);
+  const [origenEvento, fijarOrigenEvento] = useState(null);
+  const [regresoEvento, fijarRegresoEvento] = useState(null);
   const conexion = useEstadoConexion();
   const resumen = usarResumen(identidad.id);
   const sincronizacion = useCopiaAdministrativa(identidad.id, conexion.conectado, resumen.isSuccess ? resumen.data : null);
   const contexto = typeof filtroPendiente === 'object' ? filtroPendiente : undefined;
   const activeTabDef = TABS.find(t => t.id === activeTab);
-  function navegar(destino, filtro = "") {
+  function navegar(destino, filtro = "", origen = null, etiquetas) {
+    fijarOrigenEvento(origen);
+    fijarEtiquetasContexto(etiquetas);
+    fijarRegresoEvento(null);
     fijarFiltroPendiente(filtro);
     setActiveTab(destino);
     if (filtro && typeof filtro === 'object') {
@@ -77,15 +85,16 @@ export default function AdminDashboard({ identidad }) {
   const renderContent = () => {
     switch (activeTab) {
       case "panel":           return <PanelHome actorId={identidad.id} onNavigate={navegar} />;
-      case "eventos":         return <GestionEventos actorId={identidad.id} estadoInicial={filtroPendiente} navegar={navegar} />;
+      case "eventos":         return <GestionEventos actorId={identidad.id} estadoInicial={contexto ? "" : filtroPendiente} ambitoInicial={contexto} navegar={navegar} regreso={regresoEvento} />;
       case "precios":         return <GestionPrecios actorId={identidad.id} />;
       case "gastos":          return <GestionGastos actorId={identidad.id} contexto={contexto} />;
       case "resumen":         return <ResumenFinanciero actorId={identidad.id} navegar={navegar} atencionInicial={filtroPendiente} />;
-      case "registros":       return <GestionGraduandos actorId={identidad.id} contexto={contexto} />;
+      case "registros":       return <GestionGraduandos actorId={identidad.id} contexto={contexto} etiquetasContexto={etiquetasContexto} />;
       case "reportes":        return <Reportes actorId={identidad.id} inicial={contexto ? "gastos" : filtroPendiente || undefined} contexto={contexto} />;
       case "exportar":        return <Reportes actorId={identidad.id} exportar />;
       case "cuentas-internas": return <GestionCuentasInternas actorId={identidad.id} />;
       case "solicitudes-institucionales": return <SolicitudesInstitucionales />;
+      case "instituciones-activas": return <InstitucionesActivas actorId={identidad.id} navegar={navegar} />;
       case "asignaciones": return <AsignacionesComerciales actorId={identidad.id} contexto={contexto} />;
       case "vinculacion-graduandos": return <VinculacionGraduandos actorId={identidad.id} navegar={navegar} estadoInicial={filtroPendiente} />;
       case "correos":         return <GestionCorreos actorId={identidad.id} />;
@@ -98,6 +107,11 @@ export default function AdminDashboard({ identidad }) {
     <PanelOperativo grupos={gruposNavegacion} activo={activeTab} rol="Administrador" nombre={identidad.nombre}
       alSeleccionar={navegar} sincronizacion={sincronizacion}>
       <div className="panel-pagina">
+        {origenEvento && conexion.red && !conexion.apiInaccesible && <button type="button" className="panel-accion mb-4"
+          onClick={() => {
+            navegar('eventos');
+            fijarRegresoEvento(origenEvento);
+          }}>Volver al detalle del evento</button>}
         {activeTab !== "panel" && activeTab !== "cuentas-internas" && <h1 className="sr-only" tabIndex={-1}>{activeTabDef?.label}</h1>}
         {conexion.red && !conexion.apiInaccesible ? renderContent() : <ConsultaAdministrativaLocal copia={sincronizacion.copia} />}
       </div>

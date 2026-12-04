@@ -89,6 +89,11 @@ Route::get('/administracion/reportes/{reporte}', ReportesOperativosController::c
 Route::get('/administracion/resumen', ResumenOperativoController::class)->middleware(['auth:web', 'throttle:60,1']);
 
 Route::get('/instituciones', [InstitucionesController::class, 'index'])->middleware('auth:web')->name('instituciones.index');
+Route::middleware(['auth:web', 'throttle:60,1'])->prefix('administracion/instituciones')
+    ->controller(InstitucionesController::class)->group(function (): void {
+        Route::get('/', 'aprobadas')->name('instituciones.aprobadas');
+        Route::get('/{institucion}', 'detalle')->whereNumber('institucion')->name('instituciones.detalle');
+    });
 
 Route::middleware(['auth:web', 'throttle:120,1'])->prefix('administracion/gastos')
     ->name('gastos.')->controller(GastosController::class)->group(function (): void {

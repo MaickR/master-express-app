@@ -5,6 +5,7 @@ import { ErrorSesion } from "@/features/acceso/cliente-sesion";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
 import { Textarea } from "@/shared/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { actualizarEvento, camposAlta, crearEvento, mensajeEventos } from "./cliente-eventos";
@@ -13,7 +14,7 @@ const formatoOperativo = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/B
 export const fechaOperativa = (ahora = new Date()) => formatoOperativo.format(ahora);
 const estiloSelector = "w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground min-h-11";
 
-export function EditorEvento({ evento, ceremoniaId, datosCeremonias, catalogo, conectado, clave, alGuardar, alVencerSesion, children }) {
+export function EditorEvento({ evento, ceremoniaId, ayuda, datosCeremonias, catalogo, conectado, clave, alGuardar, alVencerSesion, children }) {
   const [abierto, setAbierto] = useState(false);
   const [institucion, setInstitucion] = useState("");
   const [sede, setSede] = useState("");
@@ -77,19 +78,20 @@ export function EditorEvento({ evento, ceremoniaId, datosCeremonias, catalogo, c
     if (!e.currentTarget.reportValidity()) return;
     setErrores({});
     let entrada = { fecha, lugar: leer("lugar") || null };
-    if (evento) {
-      const ceremonias = edicion.ceremonias.filter(fila => !ceremoniaId || fila.id === ceremoniaId).map(({ id }) => ({
-        id, nombre: leer("nombre-" + id), hora: leer("hora-" + id) || null,
-        ...(edicion.datos_ceremonias_habilitados && leerParticulares(id)),
-      }));
-      const sinNombre = ceremonias.find(ceremonia => !ceremonia.nombre);
-      if (sinNombre) {
-        marcar({ ["nombre-" + sinNombre.id]: "Ingresa el nombre de la ceremonia." });
+    if (ceremoniaId) {
+      const nombre = leer("nombre-" + ceremoniaId);
+      if (!nombre) {
+        marcar({ ["nombre-" + ceremoniaId]: "Ingresa el nombre de la ceremonia." });
         return;
       }
+      entrada = { revision: edicion.revision, ceremonias: [{
+        id: ceremoniaId, nombre, hora: leer("hora-" + ceremoniaId) || null,
+        ...(edicion.datos_ceremonias_habilitados && leerParticulares(ceremoniaId)),
+      }] };
+    } else if (evento) {
       const previstos = leer("previstos");
-      entrada = ceremoniaId ? { revision: edicion.revision, ceremonias } : {
-        ...entrada, revision: edicion.revision, ceremonias,
+      entrada = {
+        ...entrada, revision: edicion.revision,
         graduandos_previstos: previstos === "" ? null : Number(previstos),
         responsable: leer("responsable") || null, observaciones: leer("observaciones") || null,
       };
@@ -137,7 +139,10 @@ export function EditorEvento({ evento, ceremoniaId, datosCeremonias, catalogo, c
 
   return (
     <Dialog open={abierto} onOpenChange={alternar}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      {ayuda ? <TooltipProvider delayDuration={300}><Tooltip>
+        <TooltipTrigger asChild><DialogTrigger asChild>{children}</DialogTrigger></TooltipTrigger>
+        <TooltipContent>{ayuda}</TooltipContent>
+      </Tooltip></TooltipProvider> : <DialogTrigger asChild>{children}</DialogTrigger>}
       <DialogContent className="max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader className="pr-10">
           <DialogTitle className="flex items-center gap-2"><CalendarDays aria-hidden="true" className="size-5 shrink-0 text-primary" />{ceremoniaId ? "Editar ceremonia" : evento ? "Editar evento" : "Nuevo evento de graduación"}</DialogTitle>
@@ -194,7 +199,7 @@ export function EditorEvento({ evento, ceremoniaId, datosCeremonias, catalogo, c
                     <Input id="previstos" name="previstos" type="number" min={0} max={4294967295} defaultValue={edicion.graduandos_previstos ?? ""} />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="responsable">Responsable</Label>
+                    <Label htmlFor="responsable">Responsable operativo del evento</Label>
                     <Input id="responsable" name="responsable" maxLength={120} defaultValue={edicion.responsable ?? ""} />
                   </div>
                   <div className="space-y-1">
@@ -202,7 +207,7 @@ export function EditorEvento({ evento, ceremoniaId, datosCeremonias, catalogo, c
                     <Textarea id="observaciones" name="observaciones" maxLength={2000} defaultValue={edicion.observaciones ?? ""} />
                   </div>
                 </>}
-                {edicion.ceremonias.filter(fila => !ceremoniaId || fila.id === ceremoniaId).map(ceremonia => (
+                {ceremoniaId && edicion.ceremonias.filter(fila => fila.id === ceremoniaId).map(ceremonia => (
                   <fieldset key={ceremonia.id} className="min-w-0 space-y-2 rounded-md border border-border p-3">
                     <legend className="px-1 text-sm font-semibold">Ceremonia {ceremonia.orden}</legend>
                     <Label htmlFor={"nombre-" + ceremonia.id}>Nombre</Label>
@@ -258,8 +263,10 @@ function DatosParticulares({ sufijo, datos }) {
     <Input id={campo('lugar')} name={campo('lugar')} maxLength={255} defaultValue={datos?.lugar ?? ''} />
     <Label htmlFor={campo('previstos')}>Graduandos previstos en esta ceremonia</Label>
     <Input id={campo('previstos')} name={campo('previstos')} type="number" min={0} max={4294967295} defaultValue={datos?.graduandos_previstos ?? ''} />
-    <Label htmlFor={campo('responsable')}>Responsable de la ceremonia</Label>
-    <Input id={campo('responsable')} name={campo('responsable')} maxLength={120} defaultValue={datos?.responsable ?? ''} />
+    <Label htmlFor={campo('responsable')}>Responsable operativo de la ceremonia</Label>
+    <Input id={campo('responsable')} name={campo('responsable')} maxLength={120} defaultValue={datos?.responsable ?? ''}
+      aria-describedby={campo('ayuda-responsable')} />
+    <p id={campo('ayuda-responsable')} className="text-xs text-muted-foreground">Nombre para coordinar la ceremonia. No concede acceso.</p>
     <Label htmlFor={campo('observaciones')}>Observaciones de la ceremonia</Label>
     <Textarea id={campo('observaciones')} name={campo('observaciones')} maxLength={2000} defaultValue={datos?.observaciones ?? ''} />
   </div>;

@@ -10,7 +10,7 @@ import { ErrorSesion } from "@/features/acceso/cliente-sesion";
 import { formatoCop, guardarPaquete, mensajePaquetes, precioValido, referenciaValida } from "./cliente-paquetes";
 
 const mensajes = {
-  referencia: "Usa hasta 40 letras sin tilde, números, guiones o guiones bajos. Empieza con una letra o un número.",
+  referencia: "Usa una referencia única. Ejemplo: PREMIUM001.",
   nombre: "Ingresa un nombre de hasta 120 caracteres.",
   descripcion: "Usa hasta 1.000 caracteres.",
   precio: "Ingresa un entero de 0 a 4.294.967.295, sin separadores.",
@@ -18,6 +18,7 @@ const mensajes = {
 
 export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaurarFoco, alGuardar, alFallar }) {
   const [errores, setErrores] = useState({});
+  const [referenciaVisible, cambiarReferencia] = useState(paquete?.referencia ?? "");
   const [precio, setPrecio] = useState(paquete ? String(paquete.precio) : "");
   const formulario = useRef(null);
   const [componentes, setComponentes] = useState(paquete?.componentes ?? []);
@@ -71,6 +72,11 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
     };
   }
 
+  function actualizarReferencia(valor) {
+    cambiarReferencia(valor);
+    if (errores.referencia) setErrores(anterior => ({ ...anterior, referencia: undefined }));
+  }
+
   const errorCampo = campo => errores[campo] && <p id={`paquete-error-${campo}`} className="text-sm text-error" role="alert">{errores[campo]}</p>;
 
   return (
@@ -91,8 +97,14 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
             <Label htmlFor="paquete-referencia">Referencia</Label>
             <Input {...atributos("referencia")} required maxLength={40} readOnly={Boolean(paquete)}
               aria-describedby={errores.referencia ? "paquete-error-referencia" : "paquete-ayuda-referencia"}
-              className="min-h-11" defaultValue={paquete?.referencia} />
-            <p id="paquete-ayuda-referencia" className="text-xs text-muted-foreground">La referencia identifica el paquete de forma permanente.</p>
+              className="min-h-11" value={referenciaVisible} onChange={evento => actualizarReferencia(evento.target.value)} />
+            <p id="paquete-ayuda-referencia" className="text-xs text-muted-foreground">Usa una referencia única. Ejemplo: PREMIUM001.</p>
+            {!paquete && <Button type="button" variant="outline" className="min-h-11" onClick={() => {
+              const base = String(new FormData(formulario.current).get('nombre') ?? '').normalize('NFD')
+                .replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || 'PAQ';
+              const sufijo = Array.from(crypto.getRandomValues(new Uint8Array(4)), byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+              actualizarReferencia(base + sufijo);
+            }}>Sugerir referencia</Button>}
             {errorCampo("referencia")}
           </div>
           <div className="space-y-1">

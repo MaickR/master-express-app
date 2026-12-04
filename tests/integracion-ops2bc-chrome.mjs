@@ -670,8 +670,87 @@ try {
       cierreFinanciero.actividad = 'PASS';
       cierreFinanciero.conectividad = 'PASS';
 
+
+      await clic('Eventos');
+      await campo('#eventos-buscar', String(fixture.evento_id));
+      await hasta(async () => {
+        const lista = await solicitud('/api/eventos?evento_id=' + fixture.evento_id);
+        return lista.estado === 200 && lista.datos.meta.total === 1 && await texto('Ver detalles');
+      }, 'La búsqueda de eventos no devolvió la programación esperada.');
+      await clic('Ver detalles', 'main button');
+      await hasta(() => texto('Datos generales del evento'), 'No se abrió el detalle del evento.');
+      const seleccionado = await leer(() => document.querySelector('[aria-label="Ceremonias"] [aria-pressed="true"]')?.textContent);
+      assert.ok(seleccionado, 'Falta la ceremonia seleccionada en escritorio.');
+      assert.equal(await leer(() => {
+        const detalle = document.querySelector('[role="dialog"] [aria-live="polite"]');
+        const selector = document.querySelector('[aria-label="Ceremonias"]');
+        return detalle.getBoundingClientRect().right < selector.getBoundingClientRect().left;
+      }), true, 'El selector de ceremonias no está a la derecha.');
+      for (const ancho of [390, 768, 1440]) {
+        await dimensiones(ancho);
+        const compacto = await leer(() => {
+          const modal = document.querySelector('[role="dialog"]');
+          return [...modal.querySelectorAll('select')].some(el => el.getClientRects().length);
+        });
+        assert.equal(compacto, ancho === 390, 'Selector de ceremonia incorrecto para ' + ancho);
+        if (ancho !== 768) await captura('detalle-ceremonia-' + ancho);
+      }
+      await clicSelector('button[aria-label="Editar ceremonia"]');
+      await hasta(() => leer(id => Boolean(document.querySelector('#lugar-ceremonia-' + id)), fixture.ceremonia_id),
+        'No aparecieron los campos particulares para edición individual.');
+      await campo('#lugar-ceremonia-' + fixture.ceremonia_id, 'Auditorio sintético de QA');
+      await campo('#previstos-ceremonia-' + fixture.ceremonia_id, '73');
+      await campo('#responsable-ceremonia-' + fixture.ceremonia_id, 'Responsable sintético de QA');
+      await clic('Guardar cambios', '[role="dialog"] button');
+      await hasta(() => texto('Ceremonia actualizada'), 'El guardado de la ceremonia no se confirmó.');
+      const actualizado = (await solicitud('/api/eventos/' + fixture.evento_id)).datos.data;
+      assert.equal(actualizado.ceremonias.find(fila => fila.id === fixture.ceremonia_id).graduandos_previstos, 73);
+      assert.equal(actualizado.ceremonias.find(fila => fila.id === fixture.ceremonia_id).lugar, 'Auditorio sintético de QA');
+      cierreFinanciero.edicionCeremonia = 'PASS';
+      for (const [accion, destino] of [['Gestionar graduandos', 'Graduandos e inscripciones'], ['Gestionar asignaciones', 'Asignaciones de vendedores']]) {
+        await clicSelector('button[aria-label="' + accion + '"]');
+        await hasta(() => leer(titulo => document.querySelector('main [data-titulo-operativo]')?.textContent === titulo, destino), 'No navegó a ' + destino);
+        await hasta(() => leer(ceremonia => [...document.querySelectorAll('main select')].some(el => el.value === String(ceremonia)), fixture.ceremonia_id), 'No conservó el filtro de ceremonia.');
+        await clic('Volver al detalle del evento');
+        await hasta(() => leer(nombre => document.querySelector('[role="dialog"] [aria-live="polite"] h3')?.textContent === nombre, seleccionado), 'No se restauró la selección de ceremonia.');
+      }
+      await clicSelector('button[aria-label="Más consultas de la ceremonia"]');
+      await clic('Consultar gastos', '[role="menuitem"]');
+      await hasta(() => texto('Volver al detalle del evento'), 'No se conservó el retorno desde Gastos.');
+      await clic('Volver al detalle del evento');
+      await hasta(() => texto('Datos generales del evento'), 'No se restauró el evento desde Gastos.');
+      await clicSelector('button[aria-label="Más consultas de la ceremonia"]');
+      await clic('Ver informe de gastos', '[role="menuitem"]');
+      await hasta(() => texto('Volver al detalle del evento'), 'No se conservó el retorno desde Reportes.');
+      await clic('Volver al detalle del evento');
+      await hasta(() => texto('Datos generales del evento'), 'No se restauró el evento desde Reportes.');
+      await clic('Cerrar diálogo');
+      cierreFinanciero.destinosCeremonia = 'PASS';
+
+      await clic('Paquetes');
+      const nombrePapelera = 'QA Papelera ' + sufijo;
+      const referenciaPapelera = 'PREM' + sufijo.slice(0, 6);
+      const altaPapelera = await solicitud('/api/administracion/paquetes', { referencia: referenciaPapelera,
+        nombre: nombrePapelera, precio: 1, descripcion: 'Prueba aislada', componentes: [] });
+      assert.equal(altaPapelera.estado, 201);
+      await campo('#catalogo-buscar', referenciaPapelera);
+      await hasta(() => texto(nombrePapelera), 'No apareció el paquete de QA.');
+      await clicSelector('button[aria-label="Retirar del catálogo: ' + nombrePapelera + '"]');
+      await clic('Retirar', '[role="alertdialog"] button');
+      await hasta(() => texto('Paquete retirado. Puedes restaurarlo desde Papelera.'), 'No se confirmó el retiro.');
+      await clic('Papelera');
+      await campo('main input[name="buscar"]', referenciaPapelera);
+      await hasta(() => texto(nombrePapelera), 'La búsqueda de Papelera omitió el paquete.');
+      await clic('Restaurar paquete', 'main button');
+      await clic('Confirmar restauración', '[role="alertdialog"] button');
+      await hasta(async () => {
+        const paquete = await solicitud('/api/administracion/paquetes/' + altaPapelera.datos.data.id);
+        return paquete.estado === 200 && paquete.datos.data.activo === false && paquete.datos.data.retirado_en === null;
+      }, 'El paquete no volvió como inactivo.');
+      cierreFinanciero.papelera = 'PASS';
+
       const pantallas = ['Panel Principal', 'Eventos', 'Paquetes', 'Cuentas internas', 'Solicitudes institucionales',
-        'Asignaciones de vendedores', 'Vinculación de cuentas de graduandos', 'Gastos', 'Resumen Financiero',
+        'Asignaciones de vendedores', 'Vinculación de cuentas de graduandos', 'Instituciones activas', 'Gastos', 'Resumen Financiero',
         'Registros de Graduandos', 'Reportes', 'Exportar a Excel', 'Comunicaciones', 'Papelera'];
       for (const [tema, preferencia, sistema] of apariencia) {
         await dimensiones(1440);

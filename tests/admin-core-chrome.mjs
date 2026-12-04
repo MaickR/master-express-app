@@ -148,10 +148,13 @@ try {
   await campo('#crear-correo', correo);
   await campo('#crear-rol', 'administrador');
   await enviar('[role="dialog"] form');
-  await hasta(() => leer(() => Boolean(document.querySelector('[role="dialog"] output'))), 'No apareció entrega única.');
-  const temporal = await leer(() => document.querySelector('[role="dialog"] output').textContent);
+  await hasta(() => leer(() => Boolean(document.querySelector('[aria-label="Mostrar contraseña temporal"]'))), 'No apareció entrega única.');
+  assert.equal(await leer(() => Boolean(document.querySelector('[role="dialog"] code'))), false);
+  await clicSelector('[aria-label="Mostrar contraseña temporal"]');
+  const temporal = await leer(() => document.querySelector('[role="dialog"] code').textContent);
+  await clicSelector('[aria-label="Ocultar contraseña temporal"]');
   assert(temporal.length >= 12, 'La entrega temporal no cumple el mínimo.');
-  await clic('Listo');
+  await clic('Finalizar');
   await campo('input[type="search"]', correo);
   await hasta(() => leer(valor => [...document.querySelectorAll('main li')].some(fila => fila.textContent.includes(valor)), correo), 'No apareció la cuenta filtrada.');
   await hasta(() => leer(() => !document.querySelector('main li')?.textContent.includes('Administrador automatizado')), 'La búsqueda no filtró.');
@@ -382,9 +385,10 @@ try {
     });
     return respuesta.status;
   }, [api, token]);
-  assert.equal(await guardarConCsrf(csrfAnterior), 419);
-  assert.equal(await guardarConCsrf(csrfNuevo), 204);
-  assert.equal((await solicitud('/api/mi-sesion')).datos.data.id, idCreada);
+  assert.equal((await solicitud('/api/mi-sesion')).datos.data.id, idCreada, 'La sesión renovada debe seguir autorizada.');
+  assert.equal(await guardarConCsrf(await cookieCsrf()), 204, 'El CSRF vigente debe autorizar la edición.');
+  assert.equal(await guardarConCsrf(csrfAnterior), 419, 'El CSRF de la sesión anterior debe ser rechazado.');
+  assert.equal(await guardarConCsrf(await cookieCsrf()), 204, 'El rechazo no debe afectar a la nueva sesión.');
   await navegar('/MiPerfil');
   await hasta(() => texto('Información personal'), 'La sesión actual no sobrevivió a una recarga.');
 

@@ -52,6 +52,12 @@ La base actual usa React/JSX, Vite y Base44. React con TypeScript estricto y Lar
 - Reutilice Tailwind y los componentes shadcn/ui existentes. Use tokens visuales semánticos para los modos claro y oscuro y evite sistemas de estilos duplicados. Use BEM en CSS o SCSS personalizado cuando ayude. Evite imponer `font-size: 62.5%` global.
 - Tome WCAG AA como objetivo. Use HTML semántico, nombres accesibles, orden de tabulación lógico, foco visible y tamaños táctiles adecuados. Compruebe teclado y foco en diálogos. Acompañe el color con texto o un indicador equivalente.
 
+### Avisos de operación y emisión de credenciales
+
+- Use Sonner para resultados satisfactorios ordinarios. El aviso dura aproximadamente cuatro segundos y ofrece cierre manual. Mantenga un solo mensaje de éxito por operación. Use AlertDialog antes de operaciones sensibles, alertas persistentes para fallos que exigen intervención y mensajes vinculados al campo cuando haya una corrección de formulario.
+- Emita credenciales temporales aleatorias con un generador criptográfico y longitud mínima vigente. Exija cambio al primer ingreso. Entregue la contraseña en la respuesta autorizada con no-store y muéstrela en el diálogo bajo acción explícita. Conserve únicamente el hash y el estado de cambio pendiente. Excluya credenciales de auditorías, logs, caché, capturas y reportes.
+- Identifique paquetes con referencias legibles y únicas. Valide su unicidad en Laravel y en la base de datos. Conserve las referencias históricas de paquetes inactivos y retirados.
+
 ## Laravel y PHP
 
 - Aplique PSR-12 y las convenciones oficiales de Laravel cuando se implemente el backend. Use Eloquent con relaciones explícitas y prevenga consultas N+1. Use Form Requests para validación y Policies o Gates para autorización.

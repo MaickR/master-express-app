@@ -77,7 +77,11 @@ class AdminCoreTest extends CasoMySql
         $this->autenticar($this->cuenta('administrador'), 'web');
         $entrada = ['nombre' => '  María José EnsayoPhp Pérez Gómez ', 'correo' => '  MARIA.PEREZ@GMAIL.COM  ', 'rol' => 'colaborador'];
         $alta = $this->postJson('/api/administracion/cuentas', $entrada)->assertCreated()
-            ->assertJsonPath('data.correo', 'maria.perez@gmail.com');
+            ->assertJsonPath('data.correo', 'maria.perez@gmail.com')
+            ->assertJsonPath('data.roles', ['colaborador'])
+            ->assertJsonPath('data.nombre', 'María José EnsayoPhp Pérez Gómez')
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertMatchesRegularExpression('/^[A-HJ-NP-Za-km-z2-9]{5}(?:-[A-HJ-NP-Za-km-z2-9]{5}){3}$/', $alta->json('data.password_temporal'));
         $cuenta = User::findOrFail($alta->json('data.id'));
         $this->assertSame(['colaborador'], $cuenta->codigosDeAcceso());
         $this->assertNull($cuenta->email_verified_at);

@@ -554,7 +554,7 @@ class SesionTest extends CasoMySql
         Mail::extend('smtp-qa', fn () => $transporte);
         config(['mail.default' => 'smtp', 'mail.mailers.smtp.transport' => 'smtp-qa']);
 
-        $diagnostico = $this->comprobarFalloDeCorreo($usuario->email, 'El transporte de correo de recuperación no confirmó la entrega.');
+        $diagnostico = $this->comprobarFalloDeCorreo($usuario->email, 'El transporte de correo de recuperación no confirmó la aceptación.');
 
         $this->assertSame(1, $transporte->intentos);
         $this->assertNotNull($transporte->token);

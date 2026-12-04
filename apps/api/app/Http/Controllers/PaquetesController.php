@@ -63,7 +63,7 @@ class PaquetesController extends Controller
             }
         }
 
-        return PaqueteResource::collection($consulta->orderByDesc('retirado_en')->orderByDesc('id')->paginate(25))
+        return PaqueteResource::collection($consulta->orderByDesc('retirado_en')->orderByDesc('id')->paginate(25)->appends($filtros))
             ->response()->header('Cache-Control', 'no-store, private');
     }
 

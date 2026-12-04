@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { Paginador } from '@/shared/components/paginador';
 import { AccionIcono, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { useConciliacion } from './conciliacion';
@@ -210,7 +211,6 @@ export default function GestionGastos({ actorId, contexto }) {
   const [filtros, setFiltros] = useState(() => contexto ?? {});
   const [pagina, setPagina] = useState(1);
   const [operacion, setOperacion] = useState(null);
-  const [aviso, setAviso] = useState('');
   const nuevo = useRef(null);
   const activador = useRef(null);
   const conectado = useSyncExternalStore(escucharConexion, leerConexion);
@@ -224,12 +224,11 @@ export default function GestionGastos({ actorId, contexto }) {
 
   const abrir = (e, tipo, gasto) => {
     activador.current = e.currentTarget;
-    setAviso('');
     setOperacion({ tipo, gasto });
   };
   const cerrar = mensaje => {
     setOperacion(null);
-    if (mensaje) setAviso(mensaje);
+    if (mensaje) toast.success(mensaje);
     requestAnimationFrame(() => {
       (activador.current?.isConnected ? activador.current : nuevo.current)?.focus();
     });
@@ -255,7 +254,6 @@ export default function GestionGastos({ actorId, contexto }) {
         </dl>
       </section>}
       {!conectado && <p role="status">Sin conexión. La información visible puede estar desactualizada.</p>}
-      {aviso && <p role="status" className="text-exito">{aviso}</p>}
       {!indisponible && <FiltrosGastos opciones={opciones} contexto={contexto} cambiar={nuevos => { setFiltros(nuevos); setPagina(1); }} />}
       {consultaOpciones.isError && <p role="alert">No se pudieron consultar las opciones de gastos. <Button variant="link"
         className="min-h-11" onClick={() => consultaOpciones.refetch()}>Volver a intentar</Button></p>}

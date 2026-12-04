@@ -132,6 +132,7 @@ class EventosTest extends CasoMySql
             ->assertJsonPath('data.sede.id', $entrada['sede_id'])
             ->assertJsonPath('data.fecha', $entrada['fecha'])
             ->assertJsonPath('data.numero_ceremonias', 3)
+            ->assertJsonPath('data.total_inscripciones', 0)
             ->assertJsonPath('data.ceremonias.2.nombre', 'Ceremonia 3')
             ->assertJsonPath('data.ceremonias.2.hora', null)
             ->assertJsonPath('data.ceremonias.2.orden', 3)
@@ -162,6 +163,8 @@ class EventosTest extends CasoMySql
                 ->assertCreated()->json('data.id');
         }
 
+        $this->getJson(self::RUTA.'?evento_id='.$primero)->assertOk()->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $primero);
         $ruta = self::RUTA.'?institucion_id='.$institucion->id;
         $pagina = $this->getJson($ruta)->assertOk()->assertJsonCount(25, 'data')->assertJsonPath('data.0.id', $ultimo);
         $this->getJson($pagina->json('links.next'))->assertOk()->assertJsonCount(1, 'data')

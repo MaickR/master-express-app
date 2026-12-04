@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import Button from '@/features/acceso/BotonAcceso';
 import { Toaster } from '@/shared/ui/toaster';
+import { Toaster as AvisosOperativos } from '@/shared/ui/sonner';
 import { queryClientInstance } from '@/shared/lib/query-client';
 import VisualEditAgent from '@/integrations/base44/VisualEditAgent';
 import Home, { MarcoAcceso } from '@/features/acceso/Home';
@@ -68,6 +69,7 @@ export default function App() {
         </ProveedorSesion>
       </BrowserRouter>
       <Toaster />
+      <AvisosOperativos />
       <VisualEditAgent />
     </QueryClientProvider>
   );

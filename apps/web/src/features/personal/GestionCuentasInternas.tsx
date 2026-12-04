@@ -1,7 +1,8 @@
+import { toast } from 'sonner';
 import { Paginador } from '@/shared/components/paginador';
 import type { ComponentProps, ComponentType, HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes } from 'react';
 import { useState, useRef, type FormEvent } from 'react';
-import { History, Pencil, Shield, UserPlus, Users } from 'lucide-react';
+import { Copy, Eye, EyeOff, History, Pencil, Shield, UserPlus, Users } from 'lucide-react';
 import { AccionIcono, AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Link } from 'react-router-dom';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,6 +19,7 @@ import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import RegistroActividadBase from './registro-actividad';
 const ConfirmacionAccion = ConfirmacionAccionBase as ComponentType<Omit<ComponentProps<typeof ConfirmacionAccionBase>, 'accion'> & { accion?: string }>;
+type CredencialEmitida = { password_temporal?: string; nombre: string; correo: string; roles: string[] };
 type Cuenta = Awaited<ReturnType<typeof consultarCuentas>>['data'][number];
 const RegistroActividad = RegistroActividadBase as ComponentType<{ actorId: number; cuenta?: Cuenta }>;
 const Input = InputBase as ComponentType<InputHTMLAttributes<HTMLInputElement>>;
@@ -58,7 +60,9 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
   const crearBoton = useRef<HTMLButtonElement>(null);
   const retornoFoco = useRef<HTMLElement | null>(null);
   const [formulario, setFormulario] = useState<{ cuenta: Cuenta } | 'crear'>();
-  const [temporal, setTemporal] = useState('');
+  const [temporal, setTemporal] = useState<CredencialEmitida>();
+  const [visibleTemporal, mostrarTemporal] = useState(false);
+  const [errorCopia, avisarCopia] = useState(false);
   const [manual, setManual] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [confirmacion, confirmarAccion] = useState<{ id: number; nombre: string; accion: string; descripcion: string; rol?: string }>();
@@ -71,7 +75,6 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
     setFiltros(nuevos);
     establecerPagina(1);
   });
-  const [aviso, establecerAviso] = useState('');
   const cliente = useQueryClient();
   const { comprobar } = useSesion();
   const clave = ['cuentas-internas', actorId];
@@ -88,16 +91,19 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
     if (ocupado) return;
     setOcupado(true);
     setError(undefined);
-    establecerAviso('');
     try {
       const ruta = '/api/administracion/cuentas' + (id === null ? '' : '/' + id);
       const respuesta = await cambiarPersonal(ruta, datos, ['cuenta.nombre', 'cuenta.correo', 'cuenta.rol', 'cuenta.password', 'operacion.nombre', 'operacion.rol', 'operacion.correo']);
       if (respuesta.status !== 204) {
-        const resultado = await respuesta.json() as { data: { password_temporal?: string } };
-        setTemporal(resultado.data.password_temporal ?? '');
+        const resultado = await respuesta.json() as { data: CredencialEmitida };
+        if (resultado.data.password_temporal) {
+          mostrarTemporal(false);
+          avisarCopia(false);
+          setTemporal(resultado.data);
+        }
       }
       setFormulario(undefined);
-      establecerAviso(id === null ? 'Cuenta creada. El titular debe cambiar la contraseña temporal al ingresar.' : mensajes[datos.accion]);
+      if (datos.accion !== 'restablecer-clave') toast.success(id === null ? 'Cuenta creada.' : mensajes[datos.accion]);
       if (id === actorId && ['suspender', 'revocar-sesiones', 'cambiar-rol'].includes(datos.accion)) comprobar();
       await Promise.all([
         cliente.invalidateQueries({ queryKey: clave }),
@@ -161,7 +167,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
       <Dialog open={Boolean(formulario)} onOpenChange={abierta => { if (!abierta && !ocupado) setFormulario(undefined); }}>
         <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto" onCloseAutoFocus={evento => {
           evento.preventDefault();
-          if (!document.querySelector('output')) retornoFoco.current?.focus();
+          if (!document.querySelector('[aria-label="Mostrar contraseña temporal"]')) retornoFoco.current?.focus();
         }}>
           <DialogHeader>
             <DialogTitle>{formulario === 'crear' ? 'Crear cuenta interna' : 'Editar cuenta'}</DialogTitle>
@@ -197,6 +203,8 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
             {Boolean(error) && !erroresCampo.includes('operacion.correo') && <p role="alert" className="text-sm text-destructive">{erroresCampo.includes('cuenta.password') ? 'Revisa los requisitos de la contraseña temporal.' : mensajeError(error)}</p>}
             <button className={buttonVariants()} disabled={ocupado}>{ocupado ? 'Guardando…' : formulario === 'crear' ? 'Crear cuenta' : 'Guardar nombre'}</button>
           </form>}
+          {cuentaEditada && !cuentaEditada.principal && <button type="button" className={buttonVariants({ variant: 'outline' })}
+            onClick={() => { setFormulario(undefined); abrirGestion({ cuenta: cuentaEditada, vista: 'acceso' }); }}>Gestionar rol y permisos</button>}
           {cuentaEditada && <section className="space-y-3 border-t pt-4" aria-labelledby="editar-correo-titulo">
             <h3 className="font-semibold" id="editar-correo-titulo">Correo electrónico</h3>
             <p className="break-words text-sm text-muted-foreground">Correo vigente · {cuentaEditada.correo}</p>
@@ -212,11 +220,41 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           </section>}
         </DialogContent>
       </Dialog>
-      <Dialog open={Boolean(temporal)} onOpenChange={abierta => { if (!abierta) setTemporal(''); }}>
-        <DialogContent className="w-[calc(100%-2rem)]" onCloseAutoFocus={evento => { evento.preventDefault(); crearBoton.current?.focus(); }}>
-          <DialogHeader><DialogTitle>Contraseña temporal</DialogTitle><DialogDescription>Compártela con el titular por un canal privado. Se muestra una sola vez.</DialogDescription></DialogHeader>
-          <output className="block break-all rounded-md border bg-muted p-3 font-mono text-foreground">{temporal}</output>
-          <button type="button" className={buttonVariants()} onClick={() => setTemporal('')}>Listo</button>
+      <Dialog open={Boolean(temporal)} onOpenChange={abierta => { if (!abierta) setTemporal(undefined); }}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto" onCloseAutoFocus={evento => {
+          evento.preventDefault();
+          (retornoFoco.current?.isConnected ? retornoFoco.current : crearBoton.current)?.focus();
+        }}>
+          <DialogHeader>
+            <DialogTitle>Contraseña temporal</DialogTitle>
+            <DialogDescription>Compártela por un canal privado. El titular deberá cambiarla al ingresar.</DialogDescription>
+          </DialogHeader>
+          {temporal && <dl className="space-y-2 break-words text-sm">
+            <div><dt className="text-muted-foreground">Titular</dt><dd className="font-medium">{temporal.nombre}</dd></div>
+            <div><dt className="text-muted-foreground">Rol</dt><dd>{temporal.roles.map(rol => rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol).join(', ')}</dd></div>
+            <div><dt className="text-muted-foreground">Correo de acceso</dt><dd>{temporal.correo}</dd></div>
+          </dl>}
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-1 rounded-md border bg-muted p-3 font-mono text-foreground">
+              {visibleTemporal ? <code className="block break-all" aria-label="Contraseña temporal emitida">{temporal?.password_temporal}</code>
+                : <span aria-label="Contraseña oculta" aria-live="off">••••••••••••••••</span>}
+            </div>
+            <AccionIcono etiqueta={visibleTemporal ? 'Ocultar contraseña temporal' : 'Mostrar contraseña temporal'}
+              icono={visibleTemporal ? EyeOff : Eye} onClick={() => mostrarTemporal(actual => !actual)} />
+            <AccionIcono etiqueta="Copiar contraseña temporal" icono={Copy} onClick={async () => {
+              try {
+                if (!temporal?.password_temporal) return;
+                await navigator.clipboard.writeText(temporal.password_temporal);
+                avisarCopia(false);
+                toast.success('Contraseña temporal copiada.');
+              } catch {
+                avisarCopia(true);
+              }
+            }} />
+          </div>
+          {errorCopia && <p role="alert" className="text-sm text-destructive">No fue posible copiarla. Puedes mostrarla y copiarla manualmente.</p>}
+          <p className="text-sm text-muted-foreground">Al cerrar, se descarta la contraseña mostrada. Si la pierdes, genera una nueva.</p>
+          <button type="button" className={buttonVariants()} onClick={() => setTemporal(undefined)}>Finalizar</button>
         </DialogContent>
       </Dialog>
       <form className="grid items-end gap-3 rounded-lg border bg-card p-3 sm:grid-cols-2 xl:grid-cols-4 xl:p-4"
@@ -259,10 +297,10 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
             onClick={() => void cuentas.refetch()}>Actualizar lista</button>
         </div>
       )}
-      <p role="status">{aviso || (ocupado ? 'Aplicando el cambio…' : '')}</p>
+      {ocupado && <p role="status">Aplicando el cambio…</p>}
       {!rangoInvalido && !cuentas.isError && cuentas.data && (
         <>
-          {modificado && cuentas.data.total !== undefined && <p className="text-sm text-muted-foreground">{cuentas.data.total} cuentas coinciden con los filtros</p>}
+          {modificado && cuentas.data.total !== undefined && <p className="text-sm text-muted-foreground">{cuentas.data.total === 1 ? '1 cuenta coincide con los filtros' : cuentas.data.total + ' cuentas coinciden con los filtros'}</p>}
           {!cuentas.isFetching && cuentas.data.data.length === 0 && <p>No hay cuentas en esta página.</p>}
           <ul className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
             {cuentas.data.data.map(cuenta => (
@@ -313,7 +351,8 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           <p className="break-words text-sm text-muted-foreground">{gestion.cuenta.correo}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <section className="space-y-2 rounded-lg border p-3">
-              <h3 className="font-semibold">Rol</h3>
+              <h3 className="font-semibold">Rol y permisos</h3>
+              <p className="text-sm text-muted-foreground">El rol determina qué módulos puede usar. Cambiarlo cierra sus sesiones.</p>
               <p className="text-sm text-muted-foreground">{gestion.cuenta.roles.map(rol => rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol).join(', ')}</p>
               {!gestion.cuenta.principal && <label className="block space-y-1 text-sm font-medium">Reemplazar rol actual
                 <select className={estiloCampo} value="" onChange={evento => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'cambiar-rol', evento.target.value)}>
@@ -324,7 +363,8 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
               </label>}
             </section>
             <section className="space-y-2 rounded-lg border p-3">
-              <h3 className="font-semibold">Estado</h3>
+              <h3 className="font-semibold">Estado de la cuenta</h3>
+              <p className="text-sm text-muted-foreground">Suspender impide el ingreso y cierra las sesiones.</p>
               <p><EstadoOperativo tono={gestion.cuenta.activa ? 'exito' : 'aviso'}>{gestion.cuenta.activa ? 'Activa' : 'Suspendida'}</EstadoOperativo></p>
               {!gestion.cuenta.principal && <button type="button" className={buttonVariants({ variant: 'outline' })}
                 onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, gestion.cuenta.activa ? 'suspender' : 'reactivar')}>
@@ -333,20 +373,26 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
             </section>
           </div>
           <section className="space-y-2 rounded-lg border p-3">
-            <h3 className="font-semibold">Sesiones</h3>
+            <h3 className="font-semibold">Sesiones iniciadas</h3>
+            <p className="text-sm text-muted-foreground">Revocar obliga al titular a iniciar sesión de nuevo.</p>
             {gestion.cuenta.activa ? <button type="button" className={buttonVariants({ variant: 'outline' })}
               onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'revocar-sesiones')}>Revocar sesiones</button>
               : <p className="text-sm text-muted-foreground">El acceso está suspendido.</p>}
           </section>
           <section className="space-y-2 rounded-lg border p-3">
-            <h3 className="font-semibold">Credenciales</h3>
-            <div className="flex flex-wrap gap-2">
-              {altaDisponible && !gestion.cuenta.principal && gestion.cuenta.id !== actorId &&
-                <button type="button" className={buttonVariants({ variant: 'outline' })}
-                  onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'restablecer-clave')}>Generar nueva temporal</button>}
+            <h3 className="font-semibold">Contraseña temporal</h3>
+            <p className="text-sm text-muted-foreground">{gestion.cuenta.cambio_clave_pendiente
+              ? 'El titular aún debe cambiar su contraseña temporal.'
+              : 'Generar una nueva cierra las sesiones y exige cambiarla al ingresar.'}</p>
+            {altaDisponible && !gestion.cuenta.principal && gestion.cuenta.id !== actorId &&
               <button type="button" className={buttonVariants({ variant: 'outline' })}
-                onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'recuperar')}>Recuperar por correo</button>
-            </div>
+                onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'restablecer-clave')}>Generar nueva temporal</button>}
+          </section>
+          <section className="space-y-2 rounded-lg border p-3">
+            <h3 className="font-semibold">Recuperación por correo</h3>
+            <p className="text-sm text-muted-foreground">Solicita un enlace al buzón registrado. El titular completa el cambio.</p>
+            <button type="button" className={buttonVariants({ variant: 'outline' })}
+              onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'recuperar')}>Recuperar por correo</button>
           </section>
         </DialogContent>}
       </Dialog>

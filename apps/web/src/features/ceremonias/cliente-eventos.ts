@@ -35,6 +35,7 @@ const contratoProgramacionInstitucional = contratoListado.extend({ data: z.array
 const contratoDetalle = contratoEventoConCeremonias.extend({
   revision: z.number().int(),
   datos_ceremonias_habilitados: z.boolean().optional(),
+  total_inscripciones: z.number().int().optional(),
   graduandos_previstos: z.number().int().nullable(),
   responsable: z.string().nullable(),
   observaciones: z.string().nullable(),

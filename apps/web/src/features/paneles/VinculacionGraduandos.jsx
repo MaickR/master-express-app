@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { Paginador } from '@/shared/components/paginador';
 import { AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Link2 } from 'lucide-react';
@@ -78,7 +79,6 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
   const [motivo, establecerMotivo] = useState("");
   const [errorMotivo, establecerErrorMotivo] = useState("");
   const [anular, establecerAnular] = useState(null);
-  const [resultado, establecerResultado] = useState(null);
   const activadorRevision = useRef(null);
   const filtroGraduandos = useRef(null);
   const cliente = useQueryClient();
@@ -113,31 +113,21 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
   const correccion = useMutation({
     mutationFn: () => corregirVinculoGraduando(graduando.vinculo.id, Number(cuentaId), motivo.trim()),
     onSuccess: async (respuesta) => {
-      establecerResultado({
-        id: respuesta.data.id,
-        cuenta: respuesta.data.cuenta,
-        graduando: respuesta.data.graduando,
-        decidida_en: respuesta.data.decidida_en,
-        anterior: respuesta.anterior,
-      });
+      toast.success('Vínculo corregido. El acceso se actualizó para ' + respuesta.data.cuenta.nombre + '.');
       await cerrarDialogos();
     },
   });
   const anulacion = useMutation({
     mutationFn: () => anularVinculoGraduando(anular.vinculo.id, motivo.trim()),
-    onSuccess: async (respuesta) => {
-      establecerResultado({
-        id: respuesta.data.id,
-        anulado: true,
-        cuenta: { id: respuesta.data.cuenta_id, nombre: respuesta.data.cuenta_nombre },
-      });
+    onSuccess: async () => {
+      toast.success('Se retiró el acceso al perfil operativo. Las inscripciones se conservan.');
       await cerrarDialogos();
     },
   });
-    const vinculacion = useMutation({
+  const vinculacion = useMutation({
     mutationFn: () => vincularGraduando(graduando.id, Number(cuentaId)),
     onSuccess: async (respuesta) => {
-      establecerResultado(respuesta.data);
+      toast.success(respuesta.data.cuenta.nombre + ' ya tiene acceso al perfil de ' + respuesta.data.graduando.nombre_completo + '.');
       await cerrarDialogos();
     },
   });
@@ -213,15 +203,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
       {(lista.isError || (errorActivo && !confirmar && !anular)) && (
         <p role="alert" className="text-sm text-destructive">{mensajeError(lista.error || errorActivo)}</p>
       )}
-      <p role="status" className="text-sm text-muted-foreground">
-        {lista.isPending ? "Cargando graduandos…" : ""}
-        {resultado?.anulado && !lista.isPending
-          ? 'La cuenta perdió el acceso al perfil operativo. Las inscripciones se conservan.'
-          : ""}
-        {resultado && !resultado.anulado && !lista.isPending
-          ? `${resultado.cuenta.nombre} ya tiene acceso al perfil de ${resultado.graduando.nombre_completo}.`
-          : ""}
-      </p>
+      {lista.isPending && <p role="status" className="text-sm text-muted-foreground">Cargando graduandos…</p>}
       {lista.data?.total > 0 && <p className="text-sm text-muted-foreground">{lista.data.total} graduandos</p>}
       {!lista.isFetching && lista.data && visibles.length === 0 && (
         <p className="text-sm text-muted-foreground">No hay graduandos operativos para este filtro.</p>

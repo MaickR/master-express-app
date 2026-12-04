@@ -12,7 +12,7 @@ const inscrito = inscripcion.extend({
   graduando: z.object({ id: z.number().int(), nombre_completo: z.string() }),
 });
 const enlaces = z.object({ next: z.string().nullable() });
-const rango = z.object({ from: z.number().nullable(), to: z.number().nullable() }).optional();
+const rango = z.object({ from: z.number().nullable(), to: z.number().nullable(), total: z.number().int().optional() }).optional();
 async function leer<T>(respuesta: Response, contrato: z.ZodType<T>) {
   const resultado = contrato.safeParse(await respuesta.json().catch(() => null));
   if (!resultado.success) throw new ErrorSesion(0);

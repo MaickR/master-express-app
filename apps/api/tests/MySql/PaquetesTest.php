@@ -61,6 +61,27 @@ class PaquetesTest extends CasoMySql
         $this->postJson($ruta.'/estado', ['revision' => 6, 'activo' => true])->assertOk()->assertJsonPath('data.activo', true);
     }
 
+    public function test_papelera_pagina_solo_el_conjunto_filtrado(): void
+    {
+        $this->autenticar('administrador');
+        $referencias = array_map(fn (int $indice) => 'PAPELERA'.$indice, range(1, 26));
+        foreach ([...$referencias, 'OTRA-REFERENCIA'] as $referencia) {
+            (new Paquete)->forceFill($this->entrada(['referencia' => $referencia]) + [
+                'activo' => false, 'retirado_en' => now(),
+            ])->saveOrFail();
+        }
+        Paquete::query()->create($this->entrada(['referencia' => 'PAPELERA-ACTIVO']));
+
+        $ruta = self::RUTA.'/papelera?buscar=PAPELERA';
+        $primera = $this->getJson($ruta)->assertOk()->assertJsonCount(25, 'data')
+            ->assertJsonPath('meta.from', 1)->assertJsonPath('meta.to', 25)->assertJsonPath('meta.total', 26);
+        $this->getJson($primera->json('links.next'))->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.from', 26)->assertJsonPath('meta.to', 26)->assertJsonPath('meta.total', 26)
+            ->assertJsonPath('links.next', null);
+        $this->getJson($ruta.'&desde='.now('America/Bogota')->addDay()->toDateString())
+            ->assertOk()->assertJsonPath('meta.total', 0);
+    }
+
     public function test_api_rechaza_precios_invalidos_y_referencias_numericas_o_duplicadas(): void
     {
         $this->autenticar('administrador');
