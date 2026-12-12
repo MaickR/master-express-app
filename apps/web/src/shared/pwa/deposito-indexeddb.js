@@ -22,7 +22,7 @@ function abrir() {
 
 function ejecutar(base, almacen, modo, operar) {
   return new Promise((resolver, rechazar) => {
-    const transaccion = base.transaction(almacen, modo);
+    const transaccion = base.transaction(almacen, modo, modo === 'readwrite' ? { durability: 'strict' } : {});
     const peticion = operar(transaccion.objectStore(almacen));
     transaccion.oncomplete = () => resolver(peticion.result);
     transaccion.onabort = () => rechazar(transaccion.error ?? new Error('Operación local interrumpida.'));
@@ -41,7 +41,7 @@ async function enAmbito(cuenta, rol, operar) {
 }
 
 const formatoUuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-const estados = new Set(['borrador', 'pendiente', 'sincronizando', 'sincronizado', 'error', 'conflicto']);
+const estados = new Set(['borrador', 'pendiente', 'sincronizando', 'sincronizado', 'error', 'conflicto', 'incierto']);
 
 export function guardarBorrador(cuenta, borrador) {
   const { operationId, tipo, estado, contenido, ventaId, dependeDe, resultado } = borrador;
@@ -56,6 +56,7 @@ export function guardarBorrador(cuenta, borrador) {
   }));
   return enAmbito(cuenta, 'vendedor', (base, ambito) => ejecutar(base, 'borradores', 'readwrite', almacen =>
     almacen.put({ ambito, operationId, tipo, estado, contenido: minimo, ventaId, dependeDe, resultado,
+      codigo: Number.isInteger(borrador.codigo) ? borrador.codigo : undefined,
       creadaEn: borrador.creadaEn ?? Date.now(), actualizadaEn: Date.now(), intentos: borrador.intentos ?? 0 })));
 }
 
@@ -72,6 +73,12 @@ export function eliminarBorrador(cuenta, id) {
     let dependencias = false;
     filas.onsuccess = () => {
       dependencias = filas.result.some(fila => fila.dependeDe === id && fila.estado !== 'sincronizado');
+      const actual = filas.result.find(fila => fila.operationId === id);
+      const sinEnviar = actual?.dependeDe && actual.estado === 'pendiente' && !actual.intentos;
+      if (actual && !sinEnviar && !['borrador', 'sincronizado', 'conflicto'].includes(actual.estado)) {
+        rechazar(new Error('Resuelve primero el envío pendiente.'));
+        return;
+      }
       if (!dependencias) almacen.delete([ambito, id]);
     };
     tx.oncomplete = () => dependencias ? rechazar(new Error('Hay abonos pendientes vinculados a esta venta.')) : resolver();

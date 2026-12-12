@@ -29,4 +29,4 @@ El precio de la venta se copia del paquete activo en la revisión enviada. Un ca
 
 ## Idempotencia
 
-`operation_id` es único por actor. El reintento con el mismo contenido devuelve el resultado guardado. Otro contenido con el mismo identificador responde conflicto. El reintento exige sesión y autorización vigentes. No debe revelar el resultado de un ámbito que ya fue revocado. La lectura posterior al retiro responde 404 en la prueba existente. No se declara aquí un defecto nuevo sobre el reintento después de la revocación: no se volvió a reproducir en ME-VEN-01 y el controlador no se modificó.
+`operation_id` es único por actor. El reintento con el mismo contenido devuelve el resultado guardado. Otro contenido con el mismo identificador responde conflicto. El reintento exige sesión y autorización vigentes. No debe revelar el resultado de un ámbito que ya fue revocado. En ME-VEN-03, la lectura y el reintento de una venta aceptada antes del retiro devuelven 404 al vendedor sin asignación. La fila y su operación se conservan.

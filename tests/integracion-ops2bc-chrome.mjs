@@ -440,7 +440,7 @@ try {
   if (fixture.comercial.inscripcion && !aceptacion) {
     if (!soloComercio) await salir();
     await ingresar(fixture.cuentas.vendedor.correo);
-    await hasta(() => texto('Panel del vendedor'), 'No abrió el panel del vendedor.');
+    await hasta(() => texto('Panel Principal'), 'No abrió el panel del vendedor.');
     assert.equal(await leer(() => document.querySelector('[data-rol="Vendedor"]') !== null), true, 'El panel no identifica al vendedor.');
     assert.equal(await leer(() => Boolean(document.querySelector('button[aria-label^="Conectividad"]'))), true, 'Falta el indicador de conexión.');
     for (const ancho of [390, 768, 1440]) {
@@ -460,15 +460,17 @@ try {
     await clic('Mi perfil');
     await hasta(() => texto('Volver al panel'), 'No abrió Mi perfil.');
     await clic('Volver al panel');
-    await hasta(() => texto('Panel del vendedor'), 'Mi perfil no regresó al panel del vendedor.');
-    await hasta(() => texto('Graduando comercial ficticio'), 'No aparecen inscripciones asignadas.');
-    await campo('[name="registro_id"]', String(fixture.comercial.inscripcion));
-    await campo('[name="paquete_id"]', String(fixture.comercial.paquete));
+    await hasta(() => texto('Panel Principal'), 'Mi perfil no regresó al panel del vendedor.');
+    await navegar('/comercial/ventas?' + new URLSearchParams({ seccion: 'ventas',
+      registro_id: fixture.comercial.inscripcion, paquete_id: fixture.comercial.paquete }));
+    await hasta(() => texto('Graduando comercial ficticio'), 'No aparece la inscripción asignada.');
+    await hasta(() => texto('Guardar borrador'), 'No se completó la revisión del paquete.');
+    assert.equal((await solicitud('/api/comercial/ventas')).datos.total, 0);
     const datosRecibo = { serie: 'QA', referencia_fisica: '00027', medio: 'Efectivo', importe_cop: '50000' };
     if (cierre) {
       await cdp('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
       await clic('Guardar borrador');
-      await hasta(() => texto('Venta provisional · Borrador'), 'No se guardó la venta provisional en IndexedDB.');
+      await hasta(() => texto('Venta · Borrador'), 'No se guardó la venta provisional en IndexedDB.');
       const prueba = await leer(async actor => {
         const { listarBorradores } = await import('/src/shared/pwa/deposito-indexeddb.js');
         const propias = await listarBorradores(actor);
@@ -479,19 +481,15 @@ try {
       await clic('Agregar abono provisional');
       for (const [nombre, valor] of Object.entries(datosRecibo)) await campo('[name="' + nombre + '"]', valor);
       await clic('Guardar abono provisional');
-      await hasta(() => texto('Abono provisional · Borrador'), 'No se guardó el recibo provisional en IndexedDB.');
-      for (const tipo of ['Abono provisional', 'Venta provisional']) {
-        await leer(titulo => {
-          const encabezado = [...document.querySelectorAll('article > h3')].find(el => el.textContent === titulo + ' · Borrador');
-          const boton = [...encabezado.parentElement.querySelectorAll('button')].find(el => el.textContent === 'Preparar envío');
-          boton.setAttribute('data-qa-preparar', '');
-        }, tipo);
-        await clicSelector('[data-qa-preparar]');
-        await hasta(() => texto(tipo + ' · Pendiente'), 'El borrador no quedó en la cola: ' + tipo);
-      }
+      await hasta(() => texto('Abono · Borrador'), 'No se guardó el recibo provisional en IndexedDB.');
+      await clic('Preparar envío');
+      await hasta(() => texto('Abono · Envío preparado'), 'El abono no quedó en la cola.');
       await cdp('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-      await hasta(() => texto('Venta provisional · Sincronizado'), 'No sincronizó la venta al reconectar.');
-      await hasta(() => texto('Abono provisional · Sincronizado'), 'No sincronizó el abono después de la venta.');
+      await clic('Revisar selección');
+      await clic('Registrar venta');
+      await clic('Confirmar venta', '[role="alertdialog"] button');
+      await hasta(() => texto('Venta registrada'), 'No se confirmó la venta.');
+      await hasta(() => texto('Por verificar'), 'No se sincronizó el abono vinculado.');
       const sincronizada = await leer(async actor => {
         const { listarBorradores } = await import('/src/shared/pwa/deposito-indexeddb.js');
         const filas = await listarBorradores(actor);
@@ -512,10 +510,12 @@ try {
       assert.equal(duplicada.datos.venta_id, sincronizada.ventaId);
     } else {
       await clic('Registrar venta');
-      await hasta(() => texto('Operación registrada.'), 'No se registró la venta en la interfaz.');
+      await clic('Confirmar venta', '[role="alertdialog"] button');
+      await hasta(() => texto('Venta registrada'), 'No se registró la venta en la interfaz.');
     }
     const { datos: ventas } = await solicitud('/api/comercial/ventas');
     assert.equal(ventas.total, 1);
+    await clic('Volver al listado');
     await hasta(() => texto('Saldo'), 'No apareció la venta.');
     await abrirVenta('Paquete comercial ficticio');
     await hasta(() => texto('Registrar abono'), 'No apareció el formulario del recibo.');

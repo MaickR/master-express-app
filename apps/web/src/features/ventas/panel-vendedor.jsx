@@ -77,6 +77,10 @@ function InicioVendedor({ identidad, ir }) {
 
 /** @param {{ identidad: import('@/features/acceso/cliente-sesion').Identidad }} props */
 export default function PanelVendedor({ identidad }) {
+  return <PanelCuenta key={identidad.id} identidad={identidad} />;
+}
+
+function PanelCuenta({ identidad }) {
   const { cerrar } = useSesion();
   const ubicacion = useLocation();
   const navegar = useNavigate();
@@ -99,7 +103,7 @@ export default function PanelVendedor({ identidad }) {
     if (id === 'salir') return void cerrar();
     if (id === seccion) return;
     const anterior = historial.current.get(id);
-    const seleccion = { registro_id: parametros.get('registro_id'), paquete_id: parametros.get('paquete_id') };
+    const seleccion = { borrador: parametros.get('borrador'), registro_id: parametros.get('registro_id'), paquete_id: parametros.get('paquete_id') };
     if (seccion === 'ventas' && id === 'catalogo') {
       const filtrosCatalogo = new URLSearchParams(anterior?.url.split('?')[1]);
       navegar(rutaVendedor(id, { buscar: filtrosCatalogo.get('buscar'), ...seleccion }), {
@@ -125,7 +129,7 @@ export default function PanelVendedor({ identidad }) {
         <EncabezadoOperativo nivel={1} titulo="Ventas y recibos" icono={Receipt}
           descripcion="Consulta tus ventas y recibos o atiende una inscripción asignada."
           acciones={<VolverAlOrigen origen={ubicacion.state?.origen} />} />
-        <Ventas actorId={identidad.id} rol="vendedor" encabezadoExterno />
+        <Ventas actorId={identidad.id} rol="vendedor" borradores={borradores} encabezadoExterno />
       </>}
       {seccion === 'pendientes' && <>
         <EncabezadoOperativo nivel={1} titulo="Operaciones pendientes" icono={RefreshCw}

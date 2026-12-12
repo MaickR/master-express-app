@@ -32,7 +32,7 @@ function useListado(seccion) {
   const parametros = new URLSearchParams(ubicacion.search);
   const filtros = Object.fromEntries(campos[seccion].filter(campo => parametros.get(campo)).map(campo => [campo, parametros.get(campo)]));
   const pagina = Number(parametros.get('page'));
-  const seleccion = seccion === 'catalogo' ? Object.fromEntries(['registro_id', 'paquete_id']
+  const seleccion = seccion !== 'ceremonias' ? Object.fromEntries(['registro_id', 'paquete_id', 'borrador']
     .filter(campo => parametros.get(campo)).map(campo => [campo, parametros.get(campo)])) : {};
   return {
     filtros, seleccion, estado: ubicacion.state, url: ubicacion.pathname + ubicacion.search,
@@ -106,6 +106,7 @@ function EstadoConsulta({ consulta, cargando, vacio }) {
   const mensajes = {
     'sin-red': 'Sin conexión. Esta consulta requiere conexión con el servicio.',
     'sin-servicio': 'El servicio no está disponible en este momento.',
+    401: 'Tu sesión venció. Vuelve a iniciar sesión.',
     403: 'Tu cuenta no tiene permiso para esta consulta.',
     404: 'El registro ya no está disponible en tu ámbito.',
     422: 'Revisa los filtros de la consulta.',
@@ -148,7 +149,7 @@ function DatosCeremonia({ ceremonia }) {
 
 function DatosInscripcion({ inscripcion }) {
   return <DatosEtiquetados campos={[
-    ['Institución', inscripcion.institucion],
+    ['Inscripción', inscripcion.id], ['Institución', inscripcion.institucion],
     ['Ceremonia', inscripcion.ceremonia],
     ['Fecha', fechaColombiana(inscripcion.fecha)],
     ['Hora', horaColombiana(inscripcion.hora) || 'Por definir'],
@@ -268,8 +269,8 @@ export function MisGraduandos({ actorId }) {
     signal => leerComercial('inscripciones', signal, { ...filtros, page: pagina, opciones: '1' }));
   const ficha = useInscripcionAsignada(actorId, detalle.id);
   function atender(inscripcion) {
-    navegar(rutaVendedor('ventas', { registro_id: inscripcion.id }),
-      { state: { origen: { seccion: 'graduandos', url: listado.url, estado: listado.estado } } });
+    navegar(rutaVendedor('ventas', { ...listado.seleccion, registro_id: inscripcion.id }),
+      { state: listado.estado?.origen?.seccion === 'ventas' ? listado.estado.origen.estado : { origen: { seccion: 'graduandos', url: listado.url, estado: listado.estado } } });
   }
   const accionAtender = inscripcion => <AccionIcono icono={ClipboardList} etiqueta="Atender inscripción"
     aria-label={'Atender inscripción de ' + inscripcion.nombre} onClick={() => atender(inscripcion)} />;

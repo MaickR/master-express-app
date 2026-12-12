@@ -304,7 +304,14 @@ class ComercialController extends Controller
             'page' => ['sometimes', 'integer', 'between:1,1000000'],
             'atencion' => ['sometimes', 'in:abonos-por-confirmar'],
         ]);
-        $fila = $this->ventasVisibles($request->user())->where('id', $venta)->firstOrFail();
+        $fila = $this->ventasVisibles($request->user())->where('ventas.id', $venta)
+            ->leftJoinSub($this->importesPorVenta(), 'pagos', 'pagos.venta_id', '=', 'ventas.id')
+            ->select('ventas.*')->selectRaw('CAST(COALESCE(confirmado,0) AS CHAR) recaudado_cop,
+                CAST(precio_cop - COALESCE(confirmado,0) AS CHAR) saldo_cop')->firstOrFail();
+        if ($request->user()->roles()->where('codigo', 'vendedor')->exists() && $fila->vendedor_id === $request->user()->id) {
+            $fila->inscripcion = $this->datosInscripcion($this->ambitoInscripciones($request->user()))
+                ->where('registro.id', $fila->registro_id)->first();
+        }
         $fila->componentes = json_decode($fila->componentes, true, flags: JSON_THROW_ON_ERROR);
         $fila->precio_cop = $this->textoEntero($fila->precio_cop);
         $fila->recibos = DB::table('abonos')->where('venta_id', $venta)
@@ -360,7 +367,7 @@ class ComercialController extends Controller
                 }
                 $previa = DB::table('operaciones_comerciales')->where('actor_id', $actor->id)->where('operation_id', $datos['operation_id'])->first();
                 if ($previa) {
-                    abort_unless(hash_equals($previa->huella, $huella), 409);
+                    abort_unless(hash_equals($previa->huella, $huella), 409, 'La operación tiene otro contenido.');
 
                     return $this->respuesta(json_decode($previa->resultado), $abono ? 200 : 201);
                 }
@@ -372,7 +379,8 @@ class ComercialController extends Controller
                         ->where('registros.id', $datos['registro_id'])->select('eventos.cancelado_en')->lockForUpdate()->firstOrFail();
                     abort_if($evento->cancelado_en !== null, 409, 'El evento de la inscripción fue cancelado.');
                     $paquete = Paquete::lockForUpdate()->findOrFail($datos['paquete_id']);
-                    abort_unless($paquete->activo && $paquete->revision === (int) $datos['revision_paquete'], 409);
+                    abort_unless($paquete->activo && $paquete->retirado_en === null, 409, 'Paquete no disponible.');
+                    abort_unless($paquete->revision === (int) $datos['revision_paquete'], 409, 'Cambió la revisión del paquete.');
                     $venta = (string) Str::uuid();
                     DB::table('ventas')->insert(['id' => $venta, 'vendedor_id' => $actor->id, 'registro_id' => $datos['registro_id'],
                         'paquete_id' => $paquete->id, 'revision_paquete' => $paquete->revision, 'referencia' => $paquete->referencia,
@@ -400,13 +408,7 @@ class ComercialController extends Controller
                 return $this->respuesta($resultado, $accion === 'confirmar' ? 200 : 201);
             }, 3);
         } catch (UniqueConstraintViolationException) {
-            $previa = DB::table('operaciones_comerciales')->where('actor_id', $request->user()->id)
-                ->where('operation_id', $datos['operation_id'])->first();
-            if ($previa && hash_equals($previa->huella, $huella)) {
-                $resultado = json_decode($previa->resultado, flags: JSON_THROW_ON_ERROR);
-
-                return $this->respuesta($resultado, ($resultado->accion ?? '') === 'confirmar' ? 200 : 201);
-            }
+            // El bloqueo del actor serializa reintentos. Nunca devolver resultados fuera de la autorización transaccional.
             abort(409, 'La referencia comercial ya está registrada.');
         }
     }

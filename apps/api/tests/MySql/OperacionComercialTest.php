@@ -14,6 +14,34 @@ use Illuminate\Support\Str;
 
 class OperacionComercialTest extends CasoMySql
 {
+    public function test_venta_solo_con_revision_activa_y_asignacion_vigente(): void
+    {
+        config(['catalogo.habilitado' => true, 'comercial.habilitado' => true]);
+        $qa = EscenarioConsultasVendedor::preparar(bin2hex(random_bytes(18)));
+        $this->actingAs($qa['cuentas']['a']);
+        $ruta = '/api/comercial/ventas';
+        $datos = ['operation_id' => (string) Str::uuid(), 'registro_id' => (string) $qa['asignada']->id,
+            'paquete_id' => (string) $qa['paquetes'][0], 'revision_paquete' => '2'];
+        $this->postJson($ruta, ['registro_id' => $qa['registroCancelado']->id] + $datos)->assertConflict();
+        foreach ([26, 27] as $indice) {
+            $this->postJson($ruta, ['paquete_id' => $qa['paquetes'][$indice]] + $datos)->assertConflict();
+        }
+        $this->assertDatabaseCount('ventas', 0);
+        $paquete = DB::table('paquetes')->where('id', $datos['paquete_id']);
+        $paquete->update(['precio' => 350000]);
+        $id = $this->postJson($ruta, $datos)->assertCreated()->json('venta_id');
+        $paquete->update(['precio' => 400000, 'revision' => 3, 'componentes' => '[]']);
+        $this->postJson($ruta, $datos)->assertCreated()->assertJsonPath('venta_id', $id);
+        $this->getJson($ruta.'/'.$id)->assertOk()->assertJsonPath('saldo_cop', '350000')
+            ->assertJsonPath('precio_cop', '350000')->assertJsonCount(2, 'componentes');
+        DB::table('asignaciones_comerciales')->where('registro_id', $datos['registro_id'])->delete();
+        $this->postJson($ruta, $datos)->assertNotFound();
+        $this->getJson($ruta.'/'.$id)->assertNotFound();
+        $this->assertDatabaseCount('ventas', 1);
+        $this->assertDatabaseCount('operaciones_comerciales', 1);
+        $this->assertDatabaseCount('abonos', 0);
+    }
+
     public function test_precio_historico_y_confirmacion_separada_del_registro(): void
     {
         config(['catalogo.habilitado' => true, 'comercial.habilitado' => true, 'app.key' => 'base64:'.base64_encode(random_bytes(32))]);
@@ -52,7 +80,13 @@ class OperacionComercialTest extends CasoMySql
         $this->actingAs($vendedor);
         $this->getJson('/api/comercial/inscripciones')->assertOk()->assertJsonPath('data.0.id', $registro->id);
         $this->getJson('/api/administracion/paquetes')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->postJson($ruta, $alta + ['precio_cop' => '1'])->assertUnprocessable();
         $venta = $this->postJson($ruta, $alta)->assertCreated()->json('venta_id');
+        $this->getJson($ruta.'/'.$venta)->assertOk()->assertJsonPath('inscripcion.nombre', 'Persona ficticia')
+            ->assertJsonPath('recaudado_cop', '0')->assertJsonPath('saldo_cop', '150000')->assertJsonPath('recibos.total', 0);
+        $this->postJson($ruta, ['revision_paquete' => 2] + $alta)->assertConflict();
+        $this->assertDatabaseCount('ventas', 1);
+        $this->assertDatabaseCount('operaciones_comerciales', 1);
         DB::table('paquetes')->where('id', $paquete)->update(['precio' => 180000, 'revision' => 2]);
         $this->postJson($ruta, $alta)->assertCreated()->assertJsonPath('venta_id', $venta);
         $this->postJson($ruta, ['operation_id' => (string) Str::uuid()] + $alta)->assertConflict();

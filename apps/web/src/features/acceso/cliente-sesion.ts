@@ -40,7 +40,7 @@ export class ErrorSesion extends Error {
   }
 }
 
-function leerCsrf(): string {
+export function leerCsrf(): string {
   const cookie = document.cookie.split('; ').find(valor => valor.startsWith('XSRF-TOKEN='));
   if (!cookie) throw new ErrorSesion(419);
   try {
@@ -53,7 +53,7 @@ function leerCsrf(): string {
 const camposSesion = ['email', 'password', 'password_confirmation', 'token'];
 
 export async function solicitar(
-  ruta: string, signal: AbortSignal, cuerpo?: object, camposValidacion: readonly string[] = camposSesion,
+  ruta: string, signal: AbortSignal, cuerpo?: object, camposValidacion: readonly string[] = camposSesion, csrfVerificado?: string,
 ): Promise<Response> {
   if (cuerpo && !navigator.onLine && (ruta.startsWith('/api/registro-institucion/') || ruta.startsWith(`${rutaSolicitudes}/`))) {
     throw new ErrorSesion(0);
@@ -69,7 +69,7 @@ export async function solicitar(
   const headers = new Headers({ Accept: 'application/json' });
   if (cuerpo) {
     headers.set('Content-Type', 'application/json');
-    headers.set('X-XSRF-TOKEN', leerCsrf());
+    headers.set('X-XSRF-TOKEN', csrfVerificado ?? leerCsrf());
   }
 
   let respuesta: Response;
