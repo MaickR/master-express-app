@@ -7,6 +7,7 @@ const filas = new Map();
 const solicitudes = [];
 let cuenta = 1;
 let codigo = 0;
+let motivo;
 let fallaLocal = false;
 
 export class ErrorSesion extends Error {
@@ -15,15 +16,18 @@ export class ErrorSesion extends Error {
 export const leerCsrf = () => '';
 export const consultarSesion = async () => ({ id: cuenta, roles: ['vendedor'] });
 export const listarBorradores = async () => [...filas.values()];
-export async function guardarBorrador(actor, fila) {
+export async function guardarBorrador(actor, fila, reemplaza) {
   if (fallaLocal) throw new Error('Transacción local abortada');
+  if (reemplaza) for (const local of filas.values()) {
+    if (local.dependeDe === reemplaza) filas.set(local.operationId, { ...local, dependeDe: fila.operationId });
+  }
   filas.set(fila.operationId, structuredClone(fila));
 }
 export async function solicitar(ruta, signal, contenido) {
   if (!contenido) return;
   solicitudes.push(contenido);
   assert.equal(filas.get(contenido.operation_id).estado, 'sincronizando');
-  if (codigo) throw new ErrorSesion(codigo);
+  if (codigo) throw Object.assign(new ErrorSesion(codigo), { aviso: motivo });
   return Response.json({ abono_id: crypto.randomUUID(), venta_id: crypto.randomUUID() });
 }
 
@@ -104,4 +108,38 @@ test('un recibo provisional espera su venta y conserva identidad al recuperar un
   await sincronizarBorradores(1, false, local.operationId);
   assert.deepEqual(solicitudes.slice(1), Array(2).fill({ ...recibo.contenido, operation_id: local.operationId }));
   assert.equal(filas.get(local.operationId).estado, 'sincronizado');
+});
+
+test('una revisión rechazada preserva el intento y vincula el abono editable al nuevo UUID', async () => {
+  filas.clear();
+  solicitudes.length = 0;
+  const original = await prepararOperacion(1, datos, false);
+  const abono = await prepararOperacion(1, {
+    tipo: 'abono', dependeDe: original.operationId,
+    contenido: { serie: '0002', referencia_fisica: '000148', medio: 'Efectivo', importe_cop: '25000' },
+  }, false);
+  codigo = 409;
+  motivo = 'Cambió la revisión del paquete.';
+  assert.equal((await prepararOperacion(1, { ...datos, operationId: original.operationId }, true)).estado, 'conflicto');
+  codigo = 0;
+  motivo = undefined;
+  const nueva = await prepararOperacion(1, { ...datos, operationId: original.operationId,
+    contenido: { ...datos.contenido, revision_paquete: '4' } }, true);
+  assert.notEqual(nueva.operationId, original.operationId);
+  assert.equal(filas.get(original.operationId).contenido.revision_paquete, '3');
+  assert.equal(filas.get(abono.operationId).dependeDe, nueva.operationId);
+  assert.equal(filas.get(abono.operationId).estado, 'borrador');
+  assert.deepEqual(solicitudes.map(fila => fila.revision_paquete), ['3', '4']);
+});
+
+test('sin Web Locks no se prepara el envío ni se envía la operación', async () => {
+  const antes = solicitudes.length;
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
+  try {
+    assert.throws(() => prepararOperacion(1, datos, true), /navegador compatible/);
+    await assert.rejects(sincronizarBorradores(1), /navegador compatible/);
+    assert.equal(solicitudes.length, antes);
+  } finally {
+    delete navigator.locks;
+  }
 });

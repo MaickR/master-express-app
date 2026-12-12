@@ -6,6 +6,42 @@ use Illuminate\Support\Facades\DB;
 
 class ConsultasVendedorTest extends CasoMySql
 {
+    public function test_copia_completa_minima_y_revalidada_por_cuenta(): void
+    {
+        config(['comercial.habilitado' => true, 'catalogo.habilitado' => true]);
+        $qa = EscenarioConsultasVendedor::preparar(bin2hex(random_bytes(18)), escalaPwa: true);
+        $ruta = '/api/comercial/copia-vendedor';
+        $this->getJson($ruta)->assertUnauthorized();
+        $this->actingAs($qa['cuentas']['admin'])->getJson($ruta)->assertForbidden();
+        $this->actingAs($qa['cuentas']['a'])->getJson($ruta.'?cuenta_consulta='.$qa['cuentas']['b']->id)->assertForbidden();
+        $this->getJson($ruta.'?cuenta_consulta[]='.$qa['cuentas']['a']->id)->assertForbidden();
+        $this->getJson($ruta.'?cuenta_consulta='.$qa['cuentas']['a']->id)
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('cuenta', $qa['cuentas']['a']->id)
+            ->assertJsonPath('ambito', 'programacion-activa')
+            ->assertJsonCount(27, 'ceremonias')->assertJsonCount(208, 'inscripciones')->assertJsonCount(26, 'paquetes')
+            ->assertJsonMissingPath('inscripciones.0.correo')->assertJsonMissingPath('inscripciones.0.telefono')
+            ->assertJsonMissingPath('inscripciones.0.numero_documento')->assertJsonMissingPath('paquetes.0.descripcion')
+            ->assertJsonMissing(['nombre' => 'Graduando exclusivo Altamira QA'])
+            ->assertJsonMissing(['nombre' => 'Graduando histórico QA'])
+            ->assertJsonMissing(['nombre' => 'Graduando cancelado QA']);
+        $this->actingAs($qa['cuentas']['b'])->getJson($ruta)->assertOk()
+            ->assertJsonCount(1, 'ceremonias')->assertJsonCount(14, 'inscripciones')
+            ->assertJsonPath('ceremonias.0.inscripciones_asignadas', 14);
+        $this->actingAs($qa['cuentas']['vacio'])->getJson($ruta)->assertOk()->assertJsonCount(13, 'inscripciones');
+        $this->actingAs($qa['cuentas']['d'])->getJson($ruta)->assertOk()->assertJsonCount(13, 'inscripciones');
+
+        $this->actingAs($qa['cuentas']['admin'])->postJson('/api/comercial/asignaciones', [
+            'registro_id' => $qa['mismaPersona']->id, 'vendedor_id' => $qa['cuentas']['a']->id, 'asignar' => false,
+        ])->assertOk();
+        DB::table('paquetes')->where('id', $qa['paquetes'][0])->update(['activo' => false]);
+        $this->actingAs($qa['cuentas']['a'])->getJson($ruta)->assertOk()
+            ->assertJsonCount(207, 'inscripciones')->assertJsonCount(25, 'paquetes')->assertJsonCount(26, 'ceremonias');
+        config(['catalogo.habilitado' => false]);
+        $this->getJson($ruta)->assertServiceUnavailable();
+        $this->assertDatabaseCount('ventas', 0);
+    }
+
     public function test_programacion_inscripciones_y_revocacion_solo_del_actor(): void
     {
         config(['comercial.habilitado' => true]);

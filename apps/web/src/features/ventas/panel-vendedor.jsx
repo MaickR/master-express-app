@@ -10,6 +10,7 @@ import VentasVendedor from './ventas-vendedor';
 import { listarPaquetes } from './cliente-paquetes';
 import { leerComercial, rutaVendedor, useConsultaVendedor } from './consultas-vendedor';
 import { CatalogoVendedor, EstadoConsulta, FichaCeremonia, MisCeremonias, MisGraduandos } from './vistas-vendedor';
+import { ContextoCopiaVendedor, useCopiaVendedor } from './copia-vendedor';
 
 const comerciales = [
   { id: 'ceremonias', label: 'Mis ceremonias', icon: CalendarDays },
@@ -32,12 +33,12 @@ const secciones = new Set(['panel', ...comerciales.map(destino => destino.id), p
 function InicioVendedor({ identidad, ir }) {
   const actorId = identidad.id;
   const inscripciones = useConsultaVendedor(actorId, ['inscripciones', 1],
-    signal => leerComercial('inscripciones', signal, { page: 1 }));
+    signal => leerComercial('inscripciones', signal, { page: 1, cuenta_consulta: actorId }));
   const proxima = useConsultaVendedor(actorId, ['proxima-ceremonia'],
-    signal => leerComercial('ceremonias', signal, { programacion: 'proxima' }));
+    signal => leerComercial('ceremonias', signal, { programacion: 'proxima', cuenta_consulta: actorId }));
   const puedeAtender = inscripciones.datos?.total > 0;
   const catalogo = useConsultaVendedor(actorId, ['catalogo', 1],
-    signal => listarPaquetes(1, { estado: 'activo' }, signal), puedeAtender);
+    signal => listarPaquetes(1, { estado: 'activo', cuenta_consulta: String(actorId) }, signal), puedeAtender);
   const ficha = proxima.datos?.data[0];
   return <>
     <EncabezadoOperativo nivel={1} titulo="Panel Principal" icono={Home}
@@ -89,6 +90,7 @@ function PanelCuenta({ identidad }) {
   const seccion = secciones.has(destino) ? destino : 'panel';
   const ultimaSeccion = useRef(seccion);
   const historial = useRef(new Map());
+  const copia = useCopiaVendedor(identidad.id);
   const borradores = useBorradoresComerciales(identidad.id);
 
   useEffect(() => {
@@ -119,18 +121,20 @@ function PanelCuenta({ identidad }) {
     navegar(anterior?.url ?? rutaVendedor(id), { state: anterior?.estado });
   }
 
-  return <PanelOperativo grupos={grupos} activo={seccion} rol="Vendedor" nombre={identidad.nombre} alSeleccionar={elegir}>
-    <div className="panel-pagina space-y-6">
-      {seccion === 'panel' && <InicioVendedor identidad={identidad} ir={elegir} />}
-      {seccion === 'ceremonias' && <MisCeremonias actorId={identidad.id} />}
-      {seccion === 'graduandos' && <MisGraduandos actorId={identidad.id} />}
-      {seccion === 'catalogo' && <CatalogoVendedor actorId={identidad.id} />}
-      {seccion === 'ventas' && <VentasVendedor actorId={identidad.id} borradores={borradores} />}
-      {seccion === 'pendientes' && <>
-        <EncabezadoOperativo nivel={1} titulo="Operaciones pendientes" icono={RefreshCw}
-          descripcion="Revisa y sincroniza los borradores de este dispositivo." />
-        <VistaBorradoresComerciales actorId={identidad.id} borradores={borradores} />
-      </>}
-    </div>
-  </PanelOperativo>;
+  return <ContextoCopiaVendedor.Provider value={copia}>
+    <PanelOperativo grupos={grupos} activo={seccion} rol="Vendedor" nombre={identidad.nombre} alSeleccionar={elegir} sincronizacion={copia}>
+      <div className="panel-pagina space-y-6">
+        {seccion === 'panel' && <InicioVendedor identidad={identidad} ir={elegir} />}
+        {seccion === 'ceremonias' && <MisCeremonias actorId={identidad.id} />}
+        {seccion === 'graduandos' && <MisGraduandos actorId={identidad.id} />}
+        {seccion === 'catalogo' && <CatalogoVendedor actorId={identidad.id} />}
+        {seccion === 'ventas' && <VentasVendedor actorId={identidad.id} borradores={borradores} />}
+        {seccion === 'pendientes' && <>
+          <EncabezadoOperativo nivel={1} titulo="Operaciones pendientes" icono={RefreshCw}
+            descripcion="Revisa borradores y recupera envíos de este dispositivo." />
+          <VistaBorradoresComerciales actorId={identidad.id} borradores={borradores} />
+        </>}
+      </div>
+    </PanelOperativo>
+  </ContextoCopiaVendedor.Provider>;
 }

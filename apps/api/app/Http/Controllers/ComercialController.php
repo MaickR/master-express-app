@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -121,6 +122,46 @@ class ComercialController extends Controller
         $ambito = $this->ambitoInscripciones($request->user());
 
         return $this->respuesta($this->datosInscripcion($ambito)->where('registro.id', $registro)->firstOrFail());
+    }
+
+    public function copiaVendedor(Request $request): JsonResponse
+    {
+        $actor = $request->user();
+        $this->autorizar($actor, ['vendedor']);
+        Gate::authorize('viewAny', Paquete::class);
+
+        return DB::transaction(function () use ($actor): JsonResponse {
+            $hoy = Evento::fechaOperativa();
+            $ceremonias = $this->datosCeremonia($actor)->whereNull('evento.cancelado_en')->where('evento.fecha', '>=', $hoy)
+                ->orderBy('evento.fecha')->orderByRaw('ceremonia.hora IS NULL')->orderBy('ceremonia.hora')
+                ->orderBy('ceremonia.orden')->orderBy('ceremonia.id')->limit(101)->get();
+            $inscripciones = $this->datosInscripcion($this->ambitoInscripciones($actor))
+                ->where('evento.fecha', '>=', $hoy)->orderByDesc('registro.id')->limit(1001)->get();
+            $paquetes = Paquete::query()->where('activo', true)
+                ->when(Paquete::papeleraDisponible(), fn ($filas) => $filas->whereNull('retirado_en'))
+                ->orderBy('id')->limit(251)->get(['id', 'referencia', 'nombre', 'precio', 'revision', 'componentes', 'activo']);
+
+            abort_if($ceremonias->count() > 100 || $inscripciones->count() > 1000 || $paquetes->count() > 250,
+                422, 'La programación o el catálogo exceden el límite de la copia local.');
+
+            return $this->respuesta([
+                'cuenta' => $actor->id,
+                'version' => 1,
+                'ambito' => 'programacion-activa',
+                'ceremonias' => $ceremonias->map(fn (object $fila) => $this->estadoCeremonia($fila, $hoy)),
+                'inscripciones' => $inscripciones,
+                'paquetes' => $paquetes->map(fn (Paquete $paquete) => [
+                    'id' => (string) $paquete->id,
+                    'referencia' => $paquete->referencia,
+                    'nombre' => $paquete->nombre,
+                    'precio' => $paquete->precio,
+                    'revision' => $paquete->revision,
+                    'componentes' => $paquete->componentes ?? [],
+                    'activo' => $paquete->activo,
+                    'moneda' => 'COP',
+                ]),
+            ]);
+        });
     }
 
     public function ceremonias(Request $request): JsonResponse

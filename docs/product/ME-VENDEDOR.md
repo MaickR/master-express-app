@@ -45,7 +45,7 @@ Programación activa incluye eventos desde el día operativo de Bogotá y excluy
 
 ### Conectividad
 
-Ceremonias, graduandos y catálogo requieren respuesta de Laravel. Sin conexión, las vistas informan la indisponibilidad y se puede abrir Operaciones pendientes. La cola existente mantiene sus borradores y su sincronización. La copia privada mínima autorizada sigue en ME-VEN-05.
+Laravel resuelve las consultas en línea. Durante una sesión autorizada, [ME-VEN-05](ME-PWA.md#consulta-y-recuperación-comercial-en-me-ven-05) permite consultar la programación activa guardada, buscar y filtrar inscripciones, abrir sus fichas y elegir un paquete.
 
 ## ME-VEN-03 · Registro y recuperación
 
@@ -79,15 +79,20 @@ Guardar borrador conserva el UUID y los datos mínimos en IndexedDB. Un abono pr
 
 Siguen pendientes de Ernesto las taloneras y medios definitivos, las correcciones y anulaciones, los descuentos y devoluciones, la cardinalidad de ventas y paquetes, el historial tras reasignación, los abonos después de cancelar el evento y los avisos al graduando. La aprobación estética y la aceptación humana siguen pendientes.
 
+## ME-VEN-05 · Operación sin conexión
+
+Revisar venta usa el último precio conocido y permite Guardar borrador al perder conectividad. Los abonos provisionales se conservan con la venta local de la que dependen. Si la conexión se pierde con el formulario de abono abierto, este conserva en memoria el último máximo conocido. Consultar el detalle histórico requiere volver a Laravel.
+
+Operaciones pendientes permite revisar, eliminar cuando corresponde y resolver envíos originales. Los abonos dependientes conservan su UUID y esperan revisión explícita tras el alta de la venta. Si Laravel rechaza una venta de forma concluyente por cambio de revisión del mismo paquete, confirmar el precio vigente crea una intención con UUID nuevo y conserva el intento previo. Los abonos editables se vinculan a la nueva intención en la misma transacción local. Un envío de resultado desconocido conserva su UUID, incluso si el ámbito revocado produce un 404.
+
 ## Fases siguientes
 
-- ME-VEN-05. Cola, conflictos, reinicio y copia mínima autorizada.
 - ME-VEN-06. Indicadores y historial ampliado, solo con fórmulas y regla de reasignación confirmadas.
 - ME-VEN-07. QA de cierre.
 
 ## Riesgos documentados
 
-- La consulta offline autorizada de ceremonias, graduandos y catálogo no está implementada. La cola no sustituye esa consulta.
+- La copia privada cubre la programación activa previamente autorizada. Los historiales y la consulta del detalle de ventas siguen en línea.
 - El saldo financiero resta abonos confirmados. El máximo para un abono nuevo resta todos los abonos registrados.
 - Un paquete inactivo o con otra revisión responde conflicto y no crea otra venta con el mismo `operation_id`.
 - Retirar la asignación oculta la venta al vendedor y la conserva en la base.

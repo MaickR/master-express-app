@@ -12,6 +12,8 @@ Estos aprendizajes quedan como reglas. El identificador vive en [STANDARDS](STAN
 | Persona, cuenta, inscripción, ceremonia, institución, vendedor y venta no se mezclan. Los totales salen de la relación autoritativa. El precio histórico no se reescribe. | ME-REG-INTEGRIDAD-01 y ME-REG-FINANCE-01 |
 | Mocks, backend, integración real, proveedor externo y aceptación humana se dictaminan por separado. | ME-REG-QA-01 y ME-REG-CLOSE-01 |
 | Worktree, SHA, puertos, esquema y migraciones aplicadas se verifican juntos. Un HTTP 200 no acredita toda la operación. | ME-REG-ENV-01 |
+| La respuesta de salud y la vigencia de la sesión son señales distintas. Las navegaciones con filtros deben caer en la pantalla pública al abrir en frío sin red. Las pruebas usan una compilación que registre el Service Worker. | ME-REG-OFFLINE-01 y ME-REG-QA-01 |
+| Una descarga parcial puede desplazar una copia útil y aparentar una actualización válida. Se valida la cardinalidad del ámbito y se reemplaza la copia completa solo tras confirmar la transacción local. | ME-REG-INTEGRIDAD-01 y ME-REG-OFFLINE-01 |
 | No se borran datadirs MySQL, respaldos, EFS, DPAPI ni worktrees. La evidencia cabe en un presupuesto corto y prefiere `E:\Codex-QA` cuando la raíz de aceptación está protegida. | ME-REG-STORAGE-01 |
 
 La evidencia histórica de Login, Institución, Graduando y Administrador permanece en sus checkpoints. No se vuelve a ejecutar por este registro.

@@ -42,8 +42,9 @@ export async function listarPaquetes(pagina: number, filtros: Record<string, str
   return leer(await solicitar(`${ruta}${papelera ? '/papelera' : ''}?${parametros}`, signal), contratoListado);
 }
 
-export async function consultarPaqueteActivo(id: string, signal: AbortSignal) {
-  const { data } = await leer(await solicitar(`${ruta}/${encodeURIComponent(id)}`, signal), z.object({ data: contratoPaquete }));
+export async function consultarPaqueteActivo(id: string, signal: AbortSignal, cuenta?: number) {
+  const consulta = cuenta ? '?cuenta_consulta=' + cuenta : '';
+  const { data } = await leer(await solicitar(`${ruta}/${encodeURIComponent(id)}${consulta}`, signal), z.object({ data: contratoPaquete }));
   if (!data.activo || data.retirado_en) throw new ErrorSesion(404);
   return data;
 }

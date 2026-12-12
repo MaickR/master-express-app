@@ -71,7 +71,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
   const valido = id => /^[1-9]\d{0,19}$/.test(id ?? '');
   const registro = useInscripcionAsignada(actorId, registroId);
   const paquete = useConsultaVendedor(actorId, ['paquete-activo', paqueteId],
-    signal => consultarPaqueteActivo(paqueteId, signal), valido(paqueteId));
+    signal => consultarPaqueteActivo(paqueteId, signal, actorId), valido(paqueteId));
   const [mensaje, avisar] = useState('');
   const [confirmacion, revisar] = useState(null);
   const [ocupado, ocupar] = useState(false);
@@ -81,8 +81,8 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
     vigente.current = true;
     return () => { vigente.current = false; };
   }, []);
-  const persona = registro.datos ?? (!registro.disponible && registro.isSuccess ? registro.data : null);
-  const producto = paquete.datos ?? (!paquete.disponible && paquete.isSuccess ? paquete.data : null);
+  const persona = registro.datos;
+  const producto = paquete.datos;
   const contenido = { registro_id: registroId, paquete_id: paqueteId, revision_paquete: String(producto?.revision) };
   const relacionadas = filas.filter(fila => mismaVenta(fila, contenido));
   const pendiente = relacionadas.find(porResolver);
@@ -94,7 +94,8 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
     <Link to={rutaVendedor(seccion, seleccion)} state={{ origen }}><Icono aria-hidden="true" />{texto}</Link>
   </Button>;
   async function guardar(confirmar) {
-    if (bloqueo.current) return;
+    if (bloqueo.current || !completa || (confirmar && (!disponible || !navigator.onLine)) ||
+      (!disponible && Date.now() >= (registro.local?.venceEn ?? 0))) return;
     bloqueo.current = true;
     ocupar(true);
     avisar('');
@@ -107,7 +108,9 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
       if (fila.resultado) {
         abrir(fila.resultado, true);
       } else if (fila.estado === 'borrador') {
-        toast.success('Borrador guardado en este dispositivo.');
+        toast.success('Borrador guardado en este dispositivo.', {
+          position: 'top-center', duration: 2200, style: { marginTop: '3rem', pointerEvents: 'none' },
+        });
         navegar(rutaVendedor('pendientes'));
       } else if ([401, 403, 419].includes(fila.codigo)) {
         comprobar();
@@ -151,22 +154,27 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
         </div>
       </div>
       <div className="min-w-0 space-y-3 self-start rounded-xl bg-[hsl(var(--primary-suave))] p-4 text-[hsl(var(--primary-suave-foreground))]">
-        <div><h2 className="text-sm font-medium">Total de la venta</h2>
+        <div><h2 className="text-sm font-medium">{disponible ? 'Total de la venta' : 'Último precio conocido'}</h2>
           <p className="break-words font-heading text-3xl font-bold tabular-nums">{producto ? formatoCOP(String(producto.precio)) : '—'}</p></div>
         {!completa && <p className="text-sm">Selecciona la inscripción y el paquete para revisar la venta.</p>}
-        {cambio && producto && <p role="status">El paquete cambió desde que guardaste el borrador.</p>}
+        {cambio && producto && !mensaje && <p role="status">El paquete cambió desde que guardaste el borrador.</p>}
         {mensaje && <p role="alert">{mensaje}</p>}
         {vencida && <Button className="min-h-11" onClick={comprobar}>Iniciar sesión</Button>}
         {anterior && <Button variant="link" className="min-h-11" onClick={() => abrir(anterior.resultado)}>Ver venta anterior</Button>}
-        {pendiente || mensaje ? <Button asChild className="min-h-11"><Link to={rutaVendedor('pendientes')}>Operaciones pendientes</Link></Button> : null}
+        {pendiente || mensaje ? <Button asChild className="min-h-11" variant={pendiente ? 'default' : 'outline'}>
+          <Link to={rutaVendedor('pendientes')}>Operaciones pendientes</Link>
+        </Button> : null}
         {pendiente && <p role="status">Hay un envío sin resolver para esta selección.</p>}
         {completa && !pendiente && <>
-          {!disponible && <p>Sin conexión. Puedes guardar un borrador en este dispositivo.</p>}
-          <Button className="min-h-11 w-full" disabled={ocupado || !disponible || registro.isFetching || paquete.isFetching}
+          {registro.local && <p className="text-sm">
+            <span className="block">Copia local · {fechaColombiana(registro.local.sincronizadaEn)}</span>
+            Laravel verificará la asignación y el precio al registrar.
+          </p>}
+          {disponible && <Button className="min-h-11 w-full" disabled={ocupado || registro.isFetching || paquete.isFetching}
             onClick={() => revisar({ revision: producto.revision, anterior: anterior?.operationId })}>
             {ocupado ? 'Procesando…' : anterior ? 'Registrar otra venta' : 'Registrar venta'}
-          </Button>
-          <Button className="min-h-11 w-full" variant="outline" disabled={ocupado} onClick={() => guardar(false)}>Guardar borrador</Button>
+          </Button>}
+          <Button className="min-h-11 w-full" variant={disponible ? 'outline' : 'default'} disabled={ocupado} onClick={() => guardar(false)}>Guardar borrador</Button>
         </>}
       </div>
     </div>

@@ -19,12 +19,13 @@ export default function VentasVendedor({ actorId, borradores }) {
   const nueva = ['nueva', 'registro_id', 'paquete_id'].some(campo => parametros.has(campo));
   const origen = ubicacion.state?.origen;
   const volver = rutaVendedor('ventas');
+  const titulo = venta || !nueva ? 'Ventas y recibos' : parametros.has('borrador') ? 'Revisar venta' : 'Nueva venta';
   const accion = venta || nueva ? (origen ? <VolverAlOrigen origen={origen} /> :
     <Button asChild variant="outline" className="min-h-11"><Link to={volver}>Volver al listado</Link></Button>) :
     <Button asChild className="min-h-11"><Link to={rutaVendedor('ventas', { nueva: 1 })}
       state={{ origen: { seccion: 'ventas', url: ubicacion.pathname + ubicacion.search } }}><Plus />Nueva venta</Link></Button>;
   return <>
-    <EncabezadoOperativo nivel={1} titulo={nueva && !venta ? 'Nueva venta' : 'Ventas y recibos'} icono={Receipt} acciones={accion} />
+    <EncabezadoOperativo nivel={1} titulo={titulo} icono={Receipt} acciones={accion} />
     {venta ? <Detalle key={venta} actorId={actorId} venta={venta} filas={borradores.filas}
       borradorId={parametros.get('abono')} nueva={ubicacion.state?.registrada} /> :
       nueva ? <RevisionVenta key={ubicacion.search} actorId={actorId} filas={borradores.filas}
@@ -36,7 +37,7 @@ export default function VentasVendedor({ actorId, borradores }) {
 
 function Listado({ actorId }) {
   const listado = useListado('ventas');
-  const filtros = { ...listado.filtros, page: listado.pagina, propias: 1, opciones: 1 };
+  const filtros = { ...listado.filtros, page: listado.pagina, propias: 1, opciones: 1, cuenta_consulta: actorId };
   const consulta = useConsultaVendedor(actorId, ['ventas', filtros], signal => leerComercial('ventas', signal, filtros), true, 20000);
   const datos = consulta.datos;
   return <section className="space-y-4">
@@ -73,8 +74,10 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
   const [abierto, abrir] = useState(!!borradorId);
   const activador = useRef(null);
   const consulta = useConsultaVendedor(actorId, ['venta-propia', venta, pagina],
-    signal => leerComercial('ventas/' + encodeURIComponent(venta), signal, { propias: 1, page: pagina }), true, 20000);
-  const ficha = consulta.datos ?? (abierto && consulta.isSuccess ? consulta.data : null);
+    signal => leerComercial('ventas/' + encodeURIComponent(venta), signal, { propias: 1, page: pagina, cuenta_consulta: actorId }), true, 20000);
+  const ficha = consulta.datos;
+  const contextoAbono = abierto && consulta.isSuccess && !navigator.onLine
+    ? { id: consulta.data.id, maximo_cop: consulta.data.maximo_cop } : null;
   const recibos = ficha?.recibos;
   const vinculadas = new Set(filas.filter(f => f.tipo === 'venta' && f.resultado === venta).map(f => f.operationId));
   const locales = filas.filter(f => f.tipo === 'abono' && (f.ventaId === venta || vinculadas.has(f.dependeDe)));
@@ -88,7 +91,12 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
     requestAnimationFrame(() => activador.current?.focus());
   }
   return <section aria-label="Detalle de venta" className="space-y-4 rounded-xl border bg-card p-4 [overflow-wrap:anywhere]">
-    {!ficha && <EstadoConsulta consulta={consulta} cargando="Consultando venta y recibos…" />}
+    {!ficha && !contextoAbono && <>
+      <EstadoConsulta consulta={consulta} cargando="Consultando venta y recibos…" />
+      {!consulta.disponible && <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Consultar operaciones locales</Link>}
+    </>}
+    {contextoAbono && <FormularioAbono actorId={actorId} ficha={contextoAbono} borrador={borrador} disponible={false}
+      actualizar={() => consulta.refetch()} cerrar={cerrar} />}
     {ficha && <>
       <ResultadoVenta ficha={ficha} nueva={nueva} />
       {locales.some(f => f.estado === 'borrador') && !abierto &&

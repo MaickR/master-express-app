@@ -69,7 +69,8 @@ export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, d
       }, enviar);
       if (!formulario.current) return;
       if (fila.estado === 'borrador' || fila.resultado) {
-        toast.success(fila.resultado ? 'Abono registrado y por verificar.' : 'Borrador guardado en este dispositivo.');
+        toast.success(fila.resultado ? 'Abono registrado y por verificar.' : 'Borrador guardado en este dispositivo.',
+          { position: 'top-center', duration: 2200, style: { marginTop: '3rem', pointerEvents: 'none' } });
         cerrar(Boolean(fila.resultado));
       } else if ([401, 403, 419].includes(fila.codigo)) comprobar();
       else if (fila.codigo === 409) indicar({ referencia_fisica: 'La serie y el número ya están registrados o la operación cambió.' });
@@ -85,10 +86,11 @@ export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, d
     }
   }
 
-  return <form ref={formulario} noValidate onSubmit={evento => { evento.preventDefault(); preparar(!dependeDe); }}
+  const revisarEnLinea = Boolean(ficha && disponible);
+  return <form ref={formulario} noValidate onSubmit={evento => { evento.preventDefault(); preparar(revisarEnLinea); }}
     className="space-y-3 rounded-xl border bg-card p-4 [&_input]:min-h-11 [&_button]:min-h-11">
-    <h3 className="font-heading text-lg font-semibold">{dependeDe ? 'Abono provisional' : 'Registrar abono'}</h3>
-    {ficha && <p aria-live="polite">Máximo disponible · <strong>{formatoCOP(maximo)}</strong></p>}
+    <h3 className="font-heading text-lg font-semibold">{revisarEnLinea && !borrador ? 'Registrar abono' : 'Abono provisional'}</h3>
+    {ficha && <p aria-live="polite">{disponible ? 'Máximo disponible' : 'Último máximo conocido'} · <strong>{formatoCOP(maximo)}</strong></p>}
     {!disponible && ficha && <p>Sin conexión. Puedes guardar un borrador. El máximo se verificará al enviar.</p>}
     <div className="grid gap-3 sm:grid-cols-2">{campos.map(([name, titulo, limite]) => {
       const props = { name, required: true, maxLength: limite, defaultValue: borrador?.contenido[name], 'aria-invalid': !!errores[name],
@@ -108,9 +110,9 @@ export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, d
     })}</div>
     {mensaje && <p role="alert">{mensaje} <Link className="underline" to={rutaVendedor('pendientes')}>Operaciones pendientes</Link></p>}
     <div className="flex flex-wrap gap-2">
-      <Button type="submit" disabled={ocupado || (!dependeDe && (!disponible || maximo === '0'))}>
-        {dependeDe ? 'Guardar abono provisional' : 'Revisar abono'}</Button>
-      {!dependeDe && <Button type="button" variant="outline" disabled={ocupado} onClick={() => preparar(false)}>Guardar borrador</Button>}
+      <Button type="submit" disabled={ocupado || (revisarEnLinea && maximo === '0')}>
+        {revisarEnLinea ? 'Revisar abono' : 'Guardar abono provisional'}</Button>
+      {revisarEnLinea && <Button type="button" variant="outline" disabled={ocupado} onClick={() => preparar(false)}>Guardar borrador</Button>}
       <Button type="button" variant="ghost" disabled={ocupado} onClick={() => cerrar(false)}>Cancelar</Button>
     </div>
     {datos && disponible && <ConfirmacionAccion abierta cambiar={valor => { if (!valor) revisar(null); }}

@@ -4,6 +4,15 @@ import { guardarBorrador, listarBorradores } from '@/shared/pwa/deposito-indexed
 export class ErrorOperacion extends Error {}
 
 export const porResolver = fila => ['pendiente', 'sincronizando', 'incierto', 'error'].includes(fila.estado);
+export const resultadoIncierto = fila => ['sincronizando', 'incierto'].includes(fila.estado);
+
+const motivos = new Map([
+  ['Cambió la revisión del paquete.', 'paquete-modificado'],
+  ['Paquete no disponible.', 'paquete-retirado'],
+  ['El evento de la inscripción fue cancelado.', 'ceremonia-cancelada'],
+  ['La referencia comercial ya está registrada.', 'referencia-duplicada'],
+  ['La operación tiene otro contenido.', 'contenido-distinto'],
+]);
 
 export function conCola(actorId, ejecutar) {
   if (!navigator.locks) throw new ErrorOperacion('La sincronización requiere un navegador compatible.');
@@ -20,24 +29,27 @@ async function enviar(actorId, fila, venta) {
     // Vincular el POST a la sesión comprobada aunque otra pestaña cambie la cookie.
     const csrf = leerCsrf();
     const sesion = await consultarSesion(signal);
-    if (sesion.id !== actorId || !sesion.roles.includes('vendedor') || sesion.cambio_clave_pendiente) throw new ErrorSesion(403);
+    if (sesion.id !== actorId) throw new ErrorSesion(403, undefined, [], 'Cuenta diferente.');
+    if (!sesion.roles.includes('vendedor') || sesion.cambio_clave_pendiente) throw new ErrorSesion(403);
     const ruta = fila.tipo === 'venta' ? '/api/comercial/ventas' : '/api/comercial/ventas/' + venta + '/abonos';
     enviado = true;
-    const respuesta = await solicitar(ruta, signal, { ...fila.contenido, operation_id: fila.operationId }, [], csrf);
+    const respuesta = await solicitar(ruta, signal, { ...fila.contenido, operation_id: fila.operationId }, ['importe_cop'], csrf);
     const datos = await respuesta.json();
     const resultado = fila.tipo === 'venta' ? datos.venta_id : datos.abono_id;
     if (!resultado) throw new ErrorOperacion('Falta el identificador confirmado por el servidor.');
-    const confirmada = { ...enviando, estado: 'sincronizado', resultado, codigo: undefined };
+    const confirmada = { ...enviando, estado: 'sincronizado', resultado, codigo: undefined, motivo: undefined };
     await guardarBorrador(actorId, confirmada);
     return confirmada;
   } catch (error) {
     const codigo = error.estado ?? 0;
     // Tras perder una respuesta, un 404 puede ser una asignación revocada después del commit.
-    const sinAmbito = codigo === 404 && ['incierto', 'sincronizando', 'error'].includes(fila.estado);
-    const conflicto = enviado && !sinAmbito && [404, 409, 422].includes(codigo);
+    const sinAmbito = codigo === 404 && (resultadoIncierto(fila) || fila.estado === 'error');
+    const conflicto = enviado && !sinAmbito && error.aviso !== 'La operación tiene otro contenido.' && [404, 409, 422].includes(codigo);
     const desconocido = enviado || ['sincronizando', 'incierto'].includes(fila.estado);
     const estado = conflicto ? 'conflicto' : desconocido ? 'incierto' : 'error';
-    const fallida = { ...enviando, estado, codigo };
+    const motivo = motivos.get(error.aviso) ?? (error.aviso === 'Cuenta diferente.' ? 'cuenta-diferente'
+      : error.campos?.includes('importe_cop') ? 'importe-rechazado' : undefined);
+    const fallida = { ...enviando, estado, codigo, motivo };
     await guardarBorrador(actorId, fallida);
     return { ...fallida, aviso: error.aviso };
   }
@@ -55,12 +67,16 @@ export function prepararOperacion(actorId, datos, confirmar, anterior) {
     const filas = await listarBorradores(actorId);
     const original = filas.find(fila => fila.operationId === datos.operationId);
     if (original?.estado === 'sincronizado' && mismaVenta(original, datos.contenido)) return original;
-    if (datos.operationId && (!original || original.tipo !== datos.tipo || original.estado !== 'borrador')) {
+    const revisarRevision = datos.tipo === 'venta' && original?.estado === 'conflicto' &&
+      original.motivo === 'paquete-modificado' && mismaVenta(original, datos.contenido) &&
+      original.contenido.revision_paquete !== datos.contenido.revision_paquete;
+    if (datos.operationId && !revisarRevision && (!original || original.tipo !== datos.tipo || original.estado !== 'borrador')) {
       throw new ErrorOperacion('La operación cambió. Revisa Operaciones pendientes.');
     }
     const ventaVinculada = fila => fila.ventaId ?? filas.find(v => v.operationId === fila.dependeDe)?.resultado;
     if (original?.tipo === 'abono') {
-      if (!datos.ventaId || ventaVinculada(original) !== datos.ventaId) {
+      if (ventaVinculada(original) !== datos.ventaId ||
+        (!datos.ventaId && (!original.dependeDe || datos.dependeDe !== original.dependeDe || confirmar))) {
         throw new ErrorOperacion('Revisa la venta vinculada al abono.');
       }
       datos = { ...datos, dependeDe: original.dependeDe };
@@ -83,13 +99,16 @@ export function prepararOperacion(actorId, datos, confirmar, anterior) {
     if (ultima && ultima.operationId !== anterior) return ultima;
     const borrador = iguales.find(fila => fila.estado === 'borrador');
     if (borrador && original && borrador.operationId !== original.operationId) throw new ErrorOperacion('Ya existe otro borrador para esta selección.');
-    const base = original ?? borrador;
+    if (revisarRevision && filas.some(fila => fila.dependeDe === original.operationId && (fila.estado !== 'borrador' || fila.intentos))) {
+      throw new ErrorOperacion('Revisa los abonos vinculados antes de cambiar a la revisión vigente.');
+    }
+    const base = revisarRevision ? borrador : original ?? borrador;
     if (base && filas.some(fila => fila.dependeDe === base.operationId) && !mismaVenta(base, datos.contenido)) {
       throw new ErrorOperacion('Resuelve los abonos vinculados antes de cambiar la inscripción o el paquete.');
     }
     const fila = { ...base, ...datos, creadaEn: base?.creadaEn ?? Date.now(), operationId: base?.operationId ?? crypto.randomUUID(),
       estado: confirmar ? 'pendiente' : 'borrador' };
-    await guardarBorrador(actorId, fila);
+    await guardarBorrador(actorId, fila, revisarRevision ? original.operationId : undefined);
     return confirmar && (!fila.dependeDe || fila.ventaId) ? enviar(actorId, fila, fila.ventaId) : fila;
   });
 }
@@ -103,15 +122,19 @@ export async function sincronizarBorradores(actorId, automatico = false, soloId)
     const pendientes = filas.filter(fila => porResolver(fila)
       && (!soloId || fila.operationId === soloId)
       && (!automatico || (fila.intentos < 3 && fila.estado !== 'incierto')));
-    pendientes.sort((a, b) => Number(a.tipo === 'abono') - Number(b.tipo === 'abono') || a.creadaEn - b.creadaEn);
+    pendientes.sort((a, b) => Number(resultadoIncierto(b)) - Number(resultadoIncierto(a)) ||
+      Number(a.tipo === 'abono') - Number(b.tipo === 'abono') || a.creadaEn - b.creadaEn);
+    let procesadas = 0;
     for (const fila of pendientes) {
       if (!navigator.onLine) break;
       const venta = fila.ventaId ?? ventas.get(fila.dependeDe);
       if (fila.tipo === 'abono' && !venta) continue;
       const resultado = await enviar(actorId, fila, venta);
+      procesadas++;
       if (soloId) return resultado;
       if ([401, 403, 419].includes(resultado.codigo)) throw new ErrorSesion(resultado.codigo);
       if (fila.tipo === 'venta' && resultado.resultado) ventas.set(fila.operationId, resultado.resultado);
     }
+    return procesadas;
   });
 }

@@ -2,9 +2,17 @@
 
 La primera entrega cubre instalación y trabajo desconectado acotado del rol Vendedor. La matriz de permisos y el vínculo comercial en servidor siguen sujetos al [alcance V1](ME-SCOPE-V1.md). Este contrato define requisitos de aceptación. Su publicación no habilita roles, operaciones ni almacenamiento local.
 
-## Diferencia observada entre copia y cola
+## Consulta y recuperación comercial en ME-VEN-05
 
-La copia de consulta en IndexedDB está implementada para el Administrador: eventos, paquetes activos e indicadores, con vigencia de 24 horas. La cola del Vendedor guarda borradores de venta y abono, con identificadores y datos mínimos del recibo. No guarda una consulta autorizada de ceremonias, graduandos ni catálogo. Esa consulta offline sigue siendo requisito P1 y todavía no está implementada. El almacenamiento local no confirma un recaudo.
+El Vendedor prepara una copia privada desde Conectividad con una sesión en línea y acceso a Comercial y Catálogo. La descarga incluye la programación activa asignada desde el día operativo de Bogotá, sus inscripciones y los paquetes activos. Excluye programación histórica y cancelada, documentos, correos, teléfonos, perfiles, galerías y ventas históricas. Los paquetes guardan referencia, nombre, componentes, precio COP y revisión. Los listados consultan la copia y paginan de 25 en 25.
+
+Laravel entrega el conjunto en una sola transacción de lectura con límites de 100 ceremonias, 1.000 inscripciones y 250 paquetes. Si se supera alguno, la actualización falla explícitamente y la copia se retira de la consulta. Una descarga interrumpida conserva la última copia completa que siga autorizada y vigente. El guardado reemplaza el conjunto en una transacción de IndexedDB. La clave de estructura v1 reutiliza el almacén de consultas y conserva los borradores existentes.
+
+La retención máxima provisional es de 24 horas, con preparación automática, renovación a las seis horas y revalidación al recuperar el servicio. También se puede actualizar manualmente. Conectividad informa el momento de actualización, el vencimiento y el tamaño del ámbito. La cantidad de datos y la retención definitiva siguen pendientes de Ernesto.
+
+Una sesión abierta puede consultar la copia al perder la red o el servicio. La apertura en frío sin red muestra la pantalla pública, incluso si la URL lleva parámetros. Una revocación remota solo puede conocerse al recuperar conectividad. En línea, Laravel vuelve a autorizar las consultas, la descarga y cada envío. Un rechazo de sesión, de ámbito o de habilitación impide usar la copia como respuesta a ese rechazo.
+
+El cierre de sesión limpia las copias, cancela consultas y retira la interfaz privada en las pestañas del mismo origen. Si ocurre sin conexión, queda una marca local sin datos de cuenta para completar el cierre en el servidor al reconectar. Los borradores y resultados permanecen aislados por instalación, cuenta y rol y se recuperan al ingresar con la cuenta original. La limpieza de los datos del sitio elimina las copias y el historial de la cola.
 
 ## Estado en ME-ADMIN-FINAL
 

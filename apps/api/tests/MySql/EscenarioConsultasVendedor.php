@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 
 class EscenarioConsultasVendedor
 {
-    public static function preparar(string $clave): array
+    public static function preparar(string $clave, bool $escalaPwa = false): array
     {
         $cuentas = [];
         foreach (['a' => 'vendedor', 'b' => 'vendedor', 'vacio' => 'vendedor', 'admin' => 'administrador', 'finanzas' => 'finanzas'] as $perfil => $rol) {
@@ -24,6 +24,12 @@ class EscenarioConsultasVendedor
             }, 'email' => "ven02-$perfil@example.invalid", 'password' => $clave]);
             $cuentas[$perfil]->roles()->attach(Rol::where('codigo', $rol)->firstOrFail()->id);
             $cuentas[$perfil]->refresh();
+        }
+        if ($escalaPwa) {
+            $cuentas['d'] = User::create(['name' => 'Mariana QA', 'email' => 'ven02-d@example.invalid', 'password' => $clave]);
+            $cuentas['d']->roles()->attach(Rol::where('codigo', 'vendedor')->firstOrFail()->id);
+            $cuentas['d']->refresh();
+            $cuentas['d']->refresh();
         }
 
         $institucionA = Institucion::create(['nombre' => 'Instituto Horizonte QA', 'tipo' => 'universidad']);
@@ -54,6 +60,17 @@ class EscenarioConsultasVendedor
         $sinAsignar = self::inscribir($principal, 'Graduando sin asignar QA', $admin);
         $registroHistorico = self::inscribir($historica, 'Graduando histórico QA', $admin, $vendedor);
         $registroCancelado = self::inscribir($suspendida, 'Graduando cancelado QA', $admin, $vendedor);
+        if ($escalaPwa) {
+            for ($i = 1; $i <= 194; $i++) {
+                [$ceremonia, $cuenta] = match (true) {
+                    $i <= 155 => [$principal, $cuentas['a']],
+                    $i <= 168 => [$exclusiva, $cuentas['b']],
+                    $i <= 181 => [$alterna, $cuentas['vacio']],
+                    default => [$exclusiva, $cuentas['d']],
+                };
+                self::inscribir($ceremonia, "Graduando de prueba PWA $i", $admin, $cuenta->id);
+            }
+        }
 
         $paquetes = [];
         for ($i = 1; $i <= 28; $i++) {

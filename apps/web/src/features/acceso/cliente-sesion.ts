@@ -106,7 +106,7 @@ export async function solicitar(
 export async function consultarSesion(signal: AbortSignal): Promise<Identidad> {
   const respuesta = await solicitar('/api/mi-sesion', signal);
   const resultado = contratoSesion.safeParse(await respuesta.json().catch(() => null));
-  if (!resultado.success) throw new ErrorSesion(0);
+  if (!resultado.success) throw new ErrorSesion(502);
   return resultado.data.data;
 }
 

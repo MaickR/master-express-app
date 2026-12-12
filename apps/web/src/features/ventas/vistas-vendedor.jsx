@@ -108,6 +108,11 @@ function FiltrosVendedor({ seccion, listado, opciones }) {
 
 function EstadoConsulta({ consulta, cargando, vacio }) {
   const mensajes = {
+    'sin-copia': 'Sin copia local. Conéctate para prepararla desde Conectividad.',
+    'copia-vencida': 'La copia venció. Conéctate para actualizarla desde Conectividad.',
+    'copia-restringida': 'Conéctate para verificar el acceso a esta consulta.',
+    'copia-inaccesible': 'El almacenamiento del dispositivo no está disponible.',
+    'fuera-copia': 'Este registro está fuera de la programación guardada.',
     'sin-red': 'Sin conexión. Esta consulta requiere conexión con el servicio.',
     'sin-servicio': 'El servicio no está disponible en este momento.',
     401: 'Tu sesión venció. Vuelve a iniciar sesión.',
@@ -116,6 +121,11 @@ function EstadoConsulta({ consulta, cargando, vacio }) {
     422: 'Revisa los filtros de la consulta.',
     503: 'Esta consulta todavía no está habilitada.',
   };
+  if (consulta.estado === 'local') return <>
+    {vacio && <p role="status" className="text-sm text-muted-foreground">Copia local · {fechaColombiana(consulta.local.sincronizadaEn)}</p>}
+    {vacio && consulta.datos?.data.length === 0 && <p className="rounded-xl border bg-card p-4">{vacio}</p>}
+  </>;
+  if (consulta.estado === 'comprobando') return <p role="status" className="text-sm text-muted-foreground">Comprobando sesión…</p>;
   if (!consulta.disponible || consulta.isError) return <div className="space-y-2 rounded-xl border bg-card p-4">
     <p role="status" className="text-sm text-foreground">{mensajes[consulta.estado] ?? 'No pudimos completar la consulta.'}</p>
     {consulta.disponible && ![403, 404, 422].includes(consulta.estado) &&
@@ -227,9 +237,9 @@ export function MisCeremonias({ actorId }) {
   const navegar = useNavigate();
   const detalle = useDetalle();
   const consulta = useConsultaVendedor(actorId, ['ceremonias', filtros, pagina],
-    signal => leerComercial('ceremonias', signal, { ...filtros, page: pagina, opciones: '1' }));
+    signal => leerComercial('ceremonias', signal, { ...filtros, page: pagina, opciones: '1', cuenta_consulta: actorId }));
   const ficha = useConsultaVendedor(actorId, ['ceremonia', detalle.id],
-    signal => leerComercial('ceremonias/' + detalle.id, signal), detalle.id !== null);
+    signal => leerComercial('ceremonias/' + detalle.id, signal, { cuenta_consulta: actorId }), detalle.id !== null);
   function abrirGraduandos(ceremonia) {
     navegar(rutaVendedor('graduandos', { institucion_id: ceremonia.institucion_id, ceremonia_id: ceremonia.id }),
       { state: { origen: { seccion: 'ceremonias', url: listado.url, estado: listado.estado } } });
@@ -241,7 +251,8 @@ export function MisCeremonias({ actorId }) {
   return <section className="space-y-5">
     <EncabezadoOperativo nivel={1} titulo="Mis ceremonias" descripcion="Consulta la programación y el historial de tus asignaciones vigentes." icono={CalendarDays} />
     <FiltrosVendedor seccion="ceremonias" listado={listado} opciones={consulta.datos?.opciones} />
-    <EstadoConsulta consulta={consulta} cargando="Consultando ceremonias…" vacio="No hay ceremonias asignadas para estos filtros." />
+    <EstadoConsulta consulta={consulta} cargando="Consultando ceremonias…" vacio={consulta.local && filtros.programacion === 'historica'
+      ? 'El historial requiere conexión. La copia cubre la programación activa.' : 'No hay ceremonias asignadas para estos filtros.'} />
     {consulta.datos?.data.length > 0 && <ul className="grid min-w-0 gap-4 md:grid-cols-2">
       {consulta.datos.data.map(ceremonia => <li key={ceremonia.id} className="min-w-0">
         <FichaCeremonia ceremonia={ceremonia} acciones={<>
@@ -270,7 +281,7 @@ export function MisGraduandos({ actorId }) {
   const navegar = useNavigate();
   const detalle = useDetalle();
   const consulta = useConsultaVendedor(actorId, ['graduandos', filtros, pagina],
-    signal => leerComercial('inscripciones', signal, { ...filtros, page: pagina, opciones: '1' }));
+    signal => leerComercial('inscripciones', signal, { ...filtros, page: pagina, opciones: '1', cuenta_consulta: actorId }));
   const ficha = useInscripcionAsignada(actorId, detalle.id);
   function atender(inscripcion) {
     navegar(rutaVendedor('ventas', { ...listado.seleccion, registro_id: inscripcion.id }),
@@ -319,9 +330,9 @@ export function CatalogoVendedor({ actorId }) {
   const { filtros, pagina, seleccion, estado } = listado;
   const detalle = useDetalle();
   const consulta = useConsultaVendedor(actorId, ['catalogo-vendedor', filtros, pagina],
-    signal => listarPaquetes(pagina, { ...filtros, estado: 'activo' }, signal));
+    signal => listarPaquetes(pagina, { ...filtros, estado: 'activo', cuenta_consulta: String(actorId) }, signal));
   const ficha = useConsultaVendedor(actorId, ['paquete-activo', detalle.id],
-    signal => consultarPaqueteActivo(detalle.id, signal), detalle.id !== null);
+    signal => consultarPaqueteActivo(detalle.id, signal, actorId), detalle.id !== null);
   const inscripcion = useInscripcionAsignada(actorId, seleccion.registro_id);
   const desdeVenta = estado?.origen?.seccion === 'ventas';
   function seleccionarPaquete(paquete) {
@@ -332,7 +343,7 @@ export function CatalogoVendedor({ actorId }) {
       </Link>
     </Button>;
   }
-  const permitirSeleccion = consulta.disponible && (!seleccion.registro_id || inscripcion.datos);
+  const permitirSeleccion = consulta.datos && (!seleccion.registro_id || inscripcion.datos);
 
   return <section className="space-y-5">
     <EncabezadoOperativo nivel={1} titulo="Catálogo de paquetes" descripcion="Consulta paquetes disponibles, precios en COP y componentes incluidos." icono={Package}

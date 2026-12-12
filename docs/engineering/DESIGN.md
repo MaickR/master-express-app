@@ -6,6 +6,8 @@ Toda propuesta visual presentada por ChatGPT que el propietario acepte explícit
 
 Conserve la composición, la jerarquía, la distribución, el estilo, los componentes, las acciones y el comportamiento adaptable de la referencia. Justifique por escrito cualquier desviación material y obtenga la aprobación del propietario antes de incorporarla.
 
+Use un encabezado por sección y una acción principal por contexto. Agrupe acciones secundarias relacionadas. Etiquete importes, cantidades, fechas y estados y alinee las cifras tabulares donde se comparen. Use iconos familiares, centrados en controles de altura equivalente. Reserve los controles de solo icono para acciones inequívocas con nombre accesible y ayuda contextual. Compruebe el retorno de foco, el ajuste con teclado móvil y la legibilidad sin hover.
+
 ### Composiciones operativas del Administrador
 
 - **Mi perfil.** La pestaña Seguridad muestra dos campos de contraseña y abre un diálogo de reautenticación. El cambio voluntario conserva una sesión renovada y se confirma en la misma vista. Los botones outline y ghost usan el texto semántico del tema. Los botones link usan el acento interactivo. Los controles deshabilitados usan las superficies y los textos atenuados del tema.

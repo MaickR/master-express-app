@@ -42,8 +42,10 @@ async function enAmbito(cuenta, rol, operar) {
 
 const formatoUuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const estados = new Set(['borrador', 'pendiente', 'sincronizando', 'sincronizado', 'error', 'conflicto', 'incierto']);
+const motivos = new Set(['paquete-modificado', 'paquete-retirado', 'ceremonia-cancelada', 'referencia-duplicada',
+  'contenido-distinto', 'cuenta-diferente', 'importe-rechazado']);
 
-export function guardarBorrador(cuenta, borrador) {
+export function guardarBorrador(cuenta, borrador, reemplaza) {
   const { operationId, tipo, estado, contenido, ventaId, dependeDe, resultado } = borrador;
   if (!formatoUuid.test(operationId) || !estados.has(estado) || !['venta', 'abono'].includes(tipo)) throw new Error('Borrador inválido.');
   if ((ventaId && !formatoUuid.test(ventaId)) || (dependeDe && !formatoUuid.test(dependeDe)) ||
@@ -54,10 +56,24 @@ export function guardarBorrador(cuenta, borrador) {
     if (typeof valor !== 'string' || valor.length > 64) throw new Error('Campo comercial inválido.');
     return [campo, valor];
   }));
-  return enAmbito(cuenta, 'vendedor', (base, ambito) => ejecutar(base, 'borradores', 'readwrite', almacen =>
-    almacen.put({ ambito, operationId, tipo, estado, contenido: minimo, ventaId, dependeDe, resultado,
+  return enAmbito(cuenta, 'vendedor', (base, ambito) => ejecutar(base, 'borradores', 'readwrite', almacen => {
+    const fila = { ambito, operationId, tipo, estado, contenido: minimo, ventaId, dependeDe, resultado,
       codigo: Number.isInteger(borrador.codigo) ? borrador.codigo : undefined,
-      creadaEn: borrador.creadaEn ?? Date.now(), actualizadaEn: Date.now(), intentos: borrador.intentos ?? 0 })));
+      motivo: motivos.has(borrador.motivo) ? borrador.motivo : undefined,
+      creadaEn: borrador.creadaEn ?? Date.now(), actualizadaEn: Date.now(), intentos: borrador.intentos ?? 0 };
+    if (!reemplaza) return almacen.put(fila);
+    const lectura = almacen.index('ambito').getAll(ambito);
+    lectura.onsuccess = () => {
+      const relacionadas = lectura.result.filter(local => local.dependeDe === reemplaza);
+      if (relacionadas.some(local => local.estado !== 'borrador' || local.intentos)) {
+        almacen.transaction.abort();
+        return;
+      }
+      for (const local of relacionadas) almacen.put({ ...local, dependeDe: operationId, actualizadaEn: fila.actualizadaEn });
+      almacen.put(fila);
+    };
+    return lectura;
+  }));
 }
 
 export function listarBorradores(cuenta) {
@@ -107,7 +123,24 @@ export async function leerConsultaAdministrativa(cuenta) {
   return { ...copia, vencida: Date.now() - copia.sincronizadaEn >= VIGENCIA };
 }
 
-export function limpiarConsultas(cuenta) {
-  return enAmbito(cuenta, 'administrador', (base, ambito) => ejecutar(base, 'consultas', 'readwrite', almacen =>
-    almacen.delete([ambito, 'operacion'])));
+const claveVendedor = 'programacion-activa-v1';
+
+export function guardarCopiaVendedor(cuenta, datos, signal) {
+  return enAmbito(cuenta, 'vendedor', (base, ambito) => ejecutar(base, 'consultas', 'readwrite', almacen => {
+    signal.throwIfAborted();
+    const sincronizadaEn = Date.now();
+    const copia = { ...datos, ambito, clave: claveVendedor, sincronizadaEn, venceEn: sincronizadaEn + VIGENCIA };
+    almacen.put(copia);
+    return { result: copia };
+  }));
+}
+
+export function leerCopiaVendedor(cuenta) {
+  return enAmbito(cuenta, 'vendedor', (base, ambito) => ejecutar(base, 'consultas', 'readonly', almacen =>
+    almacen.get([ambito, claveVendedor])));
+}
+
+export function limpiarConsultas(cuenta, rol = 'administrador') {
+  return enAmbito(cuenta, rol, (base, ambito) => ejecutar(base, 'consultas', 'readwrite', almacen =>
+    almacen.delete([ambito, rol === 'vendedor' ? claveVendedor : 'operacion'])));
 }

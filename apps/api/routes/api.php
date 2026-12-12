@@ -19,10 +19,11 @@ use App\Http\Controllers\RegistrosController;
 use App\Http\Controllers\ReportesOperativosController;
 use App\Http\Controllers\ResumenOperativoController;
 use App\Http\Controllers\VinculosGraduandosController;
+use App\Http\Middleware\VerificarCuentaDeConsulta;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth:web', 'throttle:100,1'])->prefix('comercial')->controller(ComercialController::class)->group(function (): void {
+Route::middleware(['auth:web', VerificarCuentaDeConsulta::class, 'throttle:100,1'])->prefix('comercial')->controller(ComercialController::class)->group(function (): void {
     Route::get('/conciliacion', ConciliacionController::class);
     Route::get('/asignaciones', [AsignacionesComercialesController::class, 'index']);
     Route::post('/asignaciones', [AsignacionesComercialesController::class, 'actualizar']);
@@ -30,6 +31,7 @@ Route::middleware(['auth:web', 'throttle:100,1'])->prefix('comercial')->controll
     Route::post('/gastos/{gasto}/pago', [PagosGastosController::class, 'confirmar'])->whereUuid('gasto');
     Route::get('/resumen', 'resumen');
     Route::get('/ceremonias', 'ceremonias');
+    Route::get('/copia-vendedor', 'copiaVendedor');
     Route::get('/ceremonias/{ceremonia}', 'ceremonia')->whereNumber('ceremonia');
     Route::get('/inscripciones', 'inscripciones');
     Route::get('/inscripciones/{registro}', 'inscripcion')->whereNumber('registro');
@@ -130,7 +132,7 @@ Route::middleware('auth:web')->prefix('eventos')->group(function (): void {
         ->whereNumber(['evento', 'ceremonia'])->name('eventos.ceremonias.show');
 });
 
-Route::middleware('auth:web')->prefix('administracion/paquetes')->name('paquetes.')
+Route::middleware(['auth:web', VerificarCuentaDeConsulta::class])->prefix('administracion/paquetes')->name('paquetes.')
     ->controller(PaquetesController::class)->group(function (): void {
         Route::get('/', 'index')->name('index');
         Route::get('/papelera', 'papelera')->name('papelera');
