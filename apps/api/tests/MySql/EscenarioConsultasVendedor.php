@@ -14,19 +14,19 @@ use Illuminate\Support\Str;
 
 class EscenarioConsultasVendedor
 {
-    public static function preparar(string $clave, bool $escalaPwa = false): array
+    public static function preparar(string $clave, bool $escalaPwa = false, string $prefijo = 'ven02'): array
     {
         $cuentas = [];
         foreach (['a' => 'vendedor', 'b' => 'vendedor', 'vacio' => 'vendedor', 'admin' => 'administrador', 'finanzas' => 'finanzas'] as $perfil => $rol) {
             $cuentas[$perfil] = User::create(['name' => match ($perfil) {
                 'a' => 'Valentina QA', 'b' => 'Samuel QA', 'vacio' => 'Camila QA',
                 'admin' => 'Administración QA Vendedor', 'finanzas' => 'Finanzas QA Vendedor',
-            }, 'email' => "ven02-$perfil@example.invalid", 'password' => $clave]);
+            }, 'email' => "$prefijo-$perfil@example.invalid", 'password' => $clave]);
             $cuentas[$perfil]->roles()->attach(Rol::where('codigo', $rol)->firstOrFail()->id);
             $cuentas[$perfil]->refresh();
         }
         if ($escalaPwa) {
-            $cuentas['d'] = User::create(['name' => 'Mariana QA', 'email' => 'ven02-d@example.invalid', 'password' => $clave]);
+            $cuentas['d'] = User::create(['name' => 'Mariana QA', 'email' => "$prefijo-d@example.invalid", 'password' => $clave]);
             $cuentas['d']->roles()->attach(Rol::where('codigo', 'vendedor')->firstOrFail()->id);
             $cuentas['d']->refresh();
             $cuentas['d']->refresh();
@@ -82,7 +82,7 @@ class EscenarioConsultasVendedor
                     28 => 'Paquete retirado QA',
                     default => "Paquete de graduación QA $i",
                 },
-                'referencia' => 'VEN02-'.str_pad((string) $i, 2, '0', STR_PAD_LEFT),
+                'referencia' => strtoupper($prefijo).'-'.str_pad((string) $i, 2, '0', STR_PAD_LEFT),
                 'descripcion' => 'Paquete de muestra para la atención de graduandos.',
                 'precio' => 100000 + $i * 15000,
                 'componentes' => json_encode([['tipo' => 'producto', 'nombre' => 'Retrato impreso', 'cantidad' => 2],

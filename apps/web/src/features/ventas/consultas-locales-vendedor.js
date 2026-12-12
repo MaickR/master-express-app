@@ -12,11 +12,31 @@ const opcionesInstitucion = filas => [...new Map(filas.map(fila => [fila.institu
   { id: fila.institucion_id, nombre: fila.institucion }])).values()]
   .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es-CO'));
 
-const recursos = new Set(['ceremonias', 'ceremonia', 'graduandos', 'inscripcion', 'catalogo-vendedor', 'paquete-activo']);
+const relojBogota = new Intl.DateTimeFormat('es-CO', {
+  timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+
+function programacionGuardada(copia, ahora) {
+  const partes = Object.fromEntries(relojBogota.formatToParts(ahora).map(({ type, value }) => [type, value]));
+  const fecha = `${partes.year}-${partes.month}-${partes.day}`;
+  const hora = `${partes.hour}:${partes.minute}:${partes.second}`;
+  // La descarga ya viene ordenada por fecha, hora, orden de ceremonia e identificador.
+  const proxima = copia.ceremonias.find(fila => fila.fecha > fecha ||
+    (fila.fecha === fecha && fila.hora && fila.hora.padEnd(8, ':00') >= hora));
+  return { programacion: {
+    ceremonias_activas: copia.ceremonias.length,
+    inscripciones_atendibles: copia.inscripciones.length,
+    proxima_ceremonia: proxima && proxima.fecha === fecha ? { ...proxima, estado: 'en_ejecucion' } : proxima ?? null,
+  } };
+}
+
+const recursos = new Set(['panel-vendedor', 'ceremonias', 'ceremonia', 'graduandos', 'inscripcion', 'catalogo-vendedor', 'paquete-activo']);
 export const tieneConsultaLocal = recurso => recursos.has(recurso);
 
-export function consultarCopiaVendedor(copia, [recurso, filtro, pagina]) {
+export function consultarCopiaVendedor(copia, [recurso, filtro, pagina], ahora = new Date()) {
   switch (recurso) {
+    case 'panel-vendedor': return programacionGuardada(copia, ahora);
     case 'ceremonia': return porId(copia.ceremonias, filtro);
     case 'inscripcion': return porId(copia.inscripciones, filtro);
     case 'paquete-activo': return porId(copia.paquetes, filtro);

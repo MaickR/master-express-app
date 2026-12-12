@@ -18,7 +18,7 @@ const campos = {
   ceremonias: ['buscar', 'institucion_id', 'programacion', 'desde', 'hasta'],
   graduandos: ['buscar', 'institucion_id', 'ceremonia_id'],
   catalogo: ['buscar'],
-  ventas: ['buscar', 'institucion_id', 'ceremonia_id', 'atencion'],
+  ventas: ['buscar', 'institucion_id', 'ceremonia_id', 'atencion', 'desde', 'hasta'],
 };
 const titulos = { panel: 'Panel Principal', ceremonias: 'Mis ceremonias', graduandos: 'Mis graduandos', catalogo: 'Catálogo de paquetes', ventas: 'Ventas y recibos' };
 const estadosCeremonia = {
@@ -91,13 +91,13 @@ function FiltrosVendedor({ seccion, listado, opciones }) {
         { id: 'pagada', nombre: 'Pagadas' }]} inicial="Todos los estados" editar={editar} />}
     {['graduandos', 'ventas'].includes(seccion) && <SelectorFiltro campo="ceremonia_id" valor={borrador.ceremonia_id ?? ''} texto="Ceremonia"
       opciones={ceremonias} inicial="Todas las ceremonias" editar={editar} />}
-    {ceremonia && <>
-      <SelectorFiltro campo="programacion" valor={borrador.programacion ?? ''} texto="Programación"
-        opciones={[{ id: 'historica', nombre: 'Historial' }]} inicial="Programación activa" editar={editar} />
-      <label className="grid min-w-0 gap-1 text-sm font-medium">Desde
+    {ceremonia && <SelectorFiltro campo="programacion" valor={borrador.programacion ?? ''} texto="Programación"
+      opciones={[{ id: 'historica', nombre: 'Historial' }]} inicial="Programación activa" editar={editar} />}
+    {(ceremonia || seccion === 'ventas') && <>
+      <label className="grid min-w-0 gap-1 text-sm font-medium">{ceremonia ? 'Desde' : 'Venta registrada desde'}
         <Input name="desde" type="date" value={borrador.desde ?? ''} onChange={editar} className="min-h-11" aria-invalid={rangoInvalido} />
       </label>
-      <label className="grid min-w-0 gap-1 text-sm font-medium">Hasta
+      <label className="grid min-w-0 gap-1 text-sm font-medium">{ceremonia ? 'Hasta' : 'Venta registrada hasta'}
         <Input name="hasta" type="date" value={borrador.hasta ?? ''} onChange={editar} className="min-h-11" aria-invalid={rangoInvalido} />
       </label>
     </>}
@@ -179,13 +179,13 @@ function EstadoCeremonia({ ceremonia }) {
 function FichaCeremonia({ ceremonia, acciones }) {
   return <Card className="h-full">
     <CardContent className="flex h-full flex-col gap-4 p-4 sm:p-5">
-      <header className="flex flex-wrap items-start gap-3">
+      <header className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 min-[380px]:grid-cols-[auto_minmax(0,1fr)_auto]">
         <span className="panel-indicador__icono shrink-0"><CalendarDays aria-hidden="true" className="size-5" /></span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0">
           <p className="break-words text-sm text-muted-foreground">{ceremonia.institucion}</p>
           <h3 className="break-words font-heading font-semibold">{ceremonia.nombre}</h3>
         </div>
-        <EstadoCeremonia ceremonia={ceremonia} />
+        <div className="col-start-2 min-[380px]:col-start-3"><EstadoCeremonia ceremonia={ceremonia} /></div>
       </header>
       <DatosCeremonia ceremonia={ceremonia} />
       {acciones && <footer className="mt-auto flex flex-wrap justify-end gap-1 border-t pt-2">{acciones}</footer>}
@@ -224,6 +224,20 @@ function useDetalle() {
   } };
 }
 
+function DetalleCeremonia({ actorId, detalle, accionGraduandos }) {
+  const ficha = useConsultaVendedor(actorId, ['ceremonia', detalle.id],
+    signal => leerComercial('ceremonias/' + detalle.id, signal, { cuenta_consulta: actorId }));
+  return <DetalleConsulta {...detalle} consulta={ficha} titulo={ficha.datos?.nombre ?? 'Detalle de ceremonia'}
+    descripcion={ficha.datos?.institucion ?? 'Programación asignada'}>
+    {ceremonia => <div className="space-y-4">
+      <EstadoCeremonia ceremonia={ceremonia} />
+      <DatosCeremonia ceremonia={ceremonia} />
+      {ceremonia.estado === 'cancelado' ? <p className="text-sm text-muted-foreground">Las inscripciones de esta ceremonia cancelada no están disponibles para atención.</p>
+        : accionGraduandos && <div className="flex justify-end">{accionGraduandos(ceremonia)}</div>}
+    </div>}
+  </DetalleConsulta>;
+}
+
 function VolverAlOrigen({ origen }) {
   if (!origen || !titulos[origen.seccion]) return null;
   return <Button variant="outline" className="min-h-11" asChild>
@@ -238,8 +252,6 @@ export function MisCeremonias({ actorId }) {
   const detalle = useDetalle();
   const consulta = useConsultaVendedor(actorId, ['ceremonias', filtros, pagina],
     signal => leerComercial('ceremonias', signal, { ...filtros, page: pagina, opciones: '1', cuenta_consulta: actorId }));
-  const ficha = useConsultaVendedor(actorId, ['ceremonia', detalle.id],
-    signal => leerComercial('ceremonias/' + detalle.id, signal, { cuenta_consulta: actorId }), detalle.id !== null);
   function abrirGraduandos(ceremonia) {
     navegar(rutaVendedor('graduandos', { institucion_id: ceremonia.institucion_id, ceremonia_id: ceremonia.id }),
       { state: { origen: { seccion: 'ceremonias', url: listado.url, estado: listado.estado } } });
@@ -249,7 +261,8 @@ export function MisCeremonias({ actorId }) {
       onClick={() => abrirGraduandos(ceremonia)} />;
 
   return <section className="space-y-5">
-    <EncabezadoOperativo nivel={1} titulo="Mis ceremonias" descripcion="Consulta la programación y el historial de tus asignaciones vigentes." icono={CalendarDays} />
+    <EncabezadoOperativo nivel={1} titulo="Mis ceremonias" descripcion="Consulta la programación y el historial de tus asignaciones vigentes."
+      icono={CalendarDays} acciones={<VolverAlOrigen origen={listado.estado?.origen} />} />
     <FiltrosVendedor seccion="ceremonias" listado={listado} opciones={consulta.datos?.opciones} />
     <EstadoConsulta consulta={consulta} cargando="Consultando ceremonias…" vacio={consulta.local && filtros.programacion === 'historica'
       ? 'El historial requiere conexión. La copia cubre la programación activa.' : 'No hay ceremonias asignadas para estos filtros.'} />
@@ -263,15 +276,7 @@ export function MisCeremonias({ actorId }) {
       </li>)}
     </ul>}
     <PaginasConsulta listado={listado} datos={consulta.datos} ocupado={consulta.isFetching} etiqueta="Páginas de ceremonias" />
-    {detalle.id !== null && <DetalleConsulta {...detalle} consulta={ficha} titulo={ficha.datos?.nombre ?? 'Detalle de ceremonia'}
-      descripcion={ficha.datos?.institucion ?? 'Programación asignada'}>
-      {ceremonia => <div className="space-y-4">
-        <EstadoCeremonia ceremonia={ceremonia} />
-        <DatosCeremonia ceremonia={ceremonia} />
-        {ceremonia.estado === 'cancelado' ? <p className="text-sm text-muted-foreground">Las inscripciones de esta ceremonia cancelada no están disponibles para atención.</p>
-          : <div className="flex justify-end">{accionGraduandos(ceremonia)}</div>}
-      </div>}
-    </DetalleConsulta>}
+    {detalle.id !== null && <DetalleCeremonia actorId={actorId} detalle={detalle} accionGraduandos={accionGraduandos} />}
   </section>;
 }
 
@@ -376,4 +381,4 @@ export function CatalogoVendedor({ actorId }) {
   </section>;
 }
 
-export { useListado, FiltrosVendedor, PaginasConsulta, EstadoConsulta, FichaCeremonia, VolverAlOrigen };
+export { useListado, useDetalle, FiltrosVendedor, PaginasConsulta, EstadoConsulta, FichaCeremonia, DetalleCeremonia, VolverAlOrigen };

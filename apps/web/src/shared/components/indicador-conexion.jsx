@@ -40,7 +40,7 @@ export function useEstadoConexion() {
   return {
     red, ciclo, conectado: red && salud.isSuccess, verificando: red && salud.isFetching,
     apiInaccesible: red && salud.isError,
-    servicioSinRespuesta: red && salud.isError && salud.error instanceof ErrorSesion && salud.error.estado === 0,
+    servicioSinRespuesta: red && salud.isError && salud.error instanceof ErrorSesion && [0, 502, 504].includes(salud.error.estado),
     identidad: salud.isSuccess ? salud.data : undefined, comprobar: salud.refetch,
   };
 }

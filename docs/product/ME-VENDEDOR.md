@@ -85,9 +85,39 @@ Revisar venta usa el último precio conocido y permite Guardar borrador al perde
 
 Operaciones pendientes permite revisar, eliminar cuando corresponde y resolver envíos originales. Los abonos dependientes conservan su UUID y esperan revisión explícita tras el alta de la venta. Si Laravel rechaza una venta de forma concluyente por cambio de revisión del mismo paquete, confirmar el precio vigente crea una intención con UUID nuevo y conserva el intento previo. Los abonos editables se vinculan a la nueva intención en la misma transacción local. Un envío de resultado desconocido conserva su UUID, incluso si el ámbito revocado produce un 404.
 
+## ME-VEN-06 · Panel Principal, cartera e historial
+
+El panel reúne seis indicadores, la próxima ceremonia, operaciones por atender y un detalle de cartera. Registrar venta abre la revisión existente cuando hay inscripciones atendibles y paquetes activos. Con una copia vigente sin servicio, Preparar venta abre el mismo flujo con la opción de guardar un borrador. El panel indica cuándo hacen falta asignaciones o paquetes.
+
+`GET /api/comercial/panel-vendedor` requiere el rol Vendedor y `comercial.habilitado`. Entrega `programacion` y `cartera` con `Cache-Control: no-store, private`. Laravel fuerza autoría y asignación vigente en la consulta comercial, incluso si la cuenta tiene otro rol. Se mantienen los contratos de `/api/comercial/resumen` y del listado global de Administración y Finanzas. El panel calcula todo el ámbito autorizado y se actualiza al volver a la vista, reenfocar o reconectar y cada 20 segundos con la vista abierta.
+
+| Indicador | Fuente y cálculo |
+| --- | --- |
+| Ceremonias activas asignadas | Una vez por ceremonia de un evento sin cancelar desde el día operativo de Bogotá, con al menos una inscripción asignada. |
+| Graduandos asignados | Personas únicas en inscripciones asignadas de eventos sin cancelar. El número de inscripciones atendibles se muestra aparte. |
+| Próxima ceremonia | Primera ceremonia asignada y sin cancelar desde el instante operativo, ordenada por fecha, hora, orden e identificador. Si es hoy y no tiene hora, queda fuera de Próxima ceremonia. |
+| Ventas registradas | Conteo de ventas propias con asignación vigente. |
+| Valor vendido | Total de precios históricos de esas ventas. |
+| Abonos registrados | Total de abonos que Laravel aceptó para esas ventas. |
+| Recaudo confirmado | Total de esos abonos confirmados por Finanzas. |
+| Abonos por verificar | Abonos registrados menos recaudo confirmado. |
+| Saldo por recaudar | Valor vendido menos recaudo confirmado. |
+| Máximo registrable | Valor vendido menos abonos registrados. Es capacidad para nuevos abonos. |
+
+Las sumas salen de MySQL en cadenas de pesos enteros, antes de paginar. Las ventas con abonos por verificar y las ventas con saldo pendiente son conteos independientes sobre filtros del historial y se pueden solapar. Borradores y envíos por resolver pertenecen a esta instalación y se consultan mediante filtros de la cola. El panel conserva las asignaciones retiradas fuera de la consulta y la base conserva sus ventas históricas. El tratamiento vigente de ventas y abonos de eventos ya cancelados se mantiene mientras Ernesto define la regla.
+
+Los indicadores de ventas, ceremonias y graduandos y las filas de atención abren los módulos existentes. Los accesos a Ventas y recibos aplican el estado financiero correspondiente. Los nuevos filtros de fecha del historial acotan **la fecha de registro de la venta en America/Bogota**. Los importes por venta siguen incluyendo sus abonos de cualquier fecha. El acceso conserva filtros, página y regreso al abrir el detalle. La próxima ceremonia abre su ficha y devuelve el foco al botón al cerrarla.
+
+Sin red o sin respuesta del servicio, una copia vigente aporta programación previamente sincronizada e inscripciones de la copia. El contrato local carece del identificador de persona requerido para deduplicar graduandos. El panel oculta las cifras oficiales y la cartera hasta revalidar el acceso. El historial, los recibos y los importes agregados siguen excluidos de la copia. Con copia vencida, sesión expirada o un rechazo de acceso se informa el estado correspondiente.
+
+### Evidencia técnica de ME-VEN-06
+
+`tests/MySql/PanelVendedorTest.php` verificó programación, cancelación, ámbito multirrol, idempotencia, retiro de asignación, copia, cifras y paginación real. El escenario de volumen distribuyó 250 asignaciones sintéticas entre cuatro vendedores. El escenario de paginación verificó 26 ventas en dos páginas y un total consolidado para el mismo ámbito. Las comprobaciones se ejecutaron en MySQL 8.4.9 aislado con el esquema existente y sin aplicar migraciones.
+
+Chrome con React, Laravel y MySQL verificó seis sesiones de QA y comparó UI, API y SQL para la venta de $350.000, con $150.000 registrados y $100.000 confirmados. Los otros tres importes fueron $50.000 por verificar, $250.000 por recaudar y $200.000 de máximo registrable. Un borrador local de $50.000 dejó las seis cifras iguales. Tras confirmar el abono pendiente, la UI, la API y SQL mostraron $150.000 confirmados, $0 por verificar, $200.000 por recaudar y $200.000 de máximo registrable. La aceptación humana, la aprobación estética y las pruebas de instalación en dispositivos reales siguen pendientes.
+
 ## Fases siguientes
 
-- ME-VEN-06. Indicadores y historial ampliado, solo con fórmulas y regla de reasignación confirmadas.
 - ME-VEN-07. QA de cierre.
 
 ## Riesgos documentados

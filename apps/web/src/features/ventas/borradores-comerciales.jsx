@@ -9,7 +9,7 @@ import { useEstadoConexion } from '@/shared/components/indicador-conexion';
 import FormularioAbono from './formulario-abono';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { rutaVendedor } from './consultas-vendedor';
 import { conCola, ErrorOperacion, porResolver, resultadoIncierto, sincronizarBorradores } from './sincronizar-borradores';
@@ -31,6 +31,7 @@ const motivos = {
 export function useBorradoresComerciales(actorId) {
   const [filas, mostrar] = useState([]);
   const [mensaje, avisar] = useState('');
+  const [lecturaDisponible, confirmarLectura] = useState(null);
   const [ocupado, ocupar] = useState(false);
   const numeroLectura = useRef(0);
   const cache = useQueryClient();
@@ -44,7 +45,10 @@ export function useBorradoresComerciales(actorId) {
     try {
       const procesadas = sincronizar && habilitado && navigator.onLine ? await sincronizarBorradores(actorId, automatico) : 0;
       const locales = await listarBorradores(actorId);
-      if (lectura === numeroLectura.current) mostrar(locales);
+      if (lectura === numeroLectura.current) {
+        mostrar(locales);
+        confirmarLectura(true);
+      }
       if (procesadas || (sincronizar && !automatico)) void cache.invalidateQueries({ queryKey: ['comercial', actorId] });
     } catch (error) {
       const locales = await listarBorradores(actorId).catch(() => null);
@@ -52,6 +56,7 @@ export function useBorradoresComerciales(actorId) {
       avisar(!locales ? 'El almacenamiento de este dispositivo no está disponible.' : error instanceof ErrorOperacion
         ? error.message : 'Revisa la conexión y vuelve a iniciar sesión si el envío no se pudo completar.');
       if (locales) mostrar(locales);
+      confirmarLectura(Boolean(locales));
     } finally { if (lectura === numeroLectura.current) ocupar(false); }
   }, [actorId, cache, habilitado]);
   useEffect(() => {
@@ -78,16 +83,19 @@ export function useBorradoresComerciales(actorId) {
     catch (error) { avisar(error instanceof DOMException ? 'No se pudo actualizar el almacenamiento local.' : error.message); }
     finally { ocupar(false); }
   };
-  return { filas, mensaje, ocupado, actualizar, ejecutar, puedeSincronizar: Boolean(habilitado && navigator.locks) };
+  return { filas, mensaje, ocupado, lecturaDisponible, actualizar, ejecutar, puedeSincronizar: Boolean(habilitado && navigator.locks) };
 }
 
 export function VistaBorradoresComerciales({ actorId, borradores }) {
   const { filas, mensaje, ocupado, actualizar, ejecutar, puedeSincronizar } = borradores;
   const copia = useCopiaDisponible();
   const navegar = useNavigate();
+  const ubicacion = useLocation();
+  const [parametros, cambiarParametros] = useSearchParams();
   const [abono, seleccionarAbono] = useState(null);
   const [retiro, seleccionarRetiro] = useState(null);
-  const [filtro, filtrar] = useState({ tipo: '', estado: '', pagina: 1 });
+  const [filtro, filtrar] = useState({ tipo: '', pagina: 1 });
+  const estado = parametros.get('estado') ?? '';
   const ventas = new Map(filas.filter(f => f.tipo === 'venta').map(f => [f.operationId, f]));
   const inscripciones = new Map(copia?.datos?.inscripciones.map(fila => [String(fila.id), fila.nombre]));
   const paquetes = new Map(copia?.datos?.paquetes.map(fila => [String(fila.id), fila]));
@@ -95,12 +103,22 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
   const borradoresEditables = filas.filter(fila => fila.estado === 'borrador').length;
   const resumenBorradores = borradoresEditables === 1 ? '1 borrador editable' : `${borradoresEditables} borradores editables`;
   const resumenEnvios = pendientes.length === 1 ? '1 envío pendiente de resolver' : `${pendientes.length} envíos pendientes de resolver`;
-  const filtradas = filas.filter(fila => (!filtro.tipo || fila.tipo === filtro.tipo) && (!filtro.estado || fila.estado === filtro.estado))
+  const filtradas = filas.filter(fila => (!filtro.tipo || fila.tipo === filtro.tipo) &&
+    (estado === 'por-resolver' ? porResolver(fila) : !estado || fila.estado === estado))
     .sort((a, b) => b.actualizadaEn - a.actualizadaEn);
   const ultima = Math.max(1, Math.ceil(filtradas.length / 10));
   const pagina = Math.min(filtro.pagina, ultima);
   const inicio = (pagina - 1) * 10;
-  const editarFiltro = evento => filtrar({ ...filtro, [evento.target.name]: evento.target.value, pagina: 1 });
+  function editarFiltro(evento) {
+    const { name, value } = evento.target;
+    if (name === 'estado') {
+      const nuevos = new URLSearchParams(parametros);
+      if (value) nuevos.set('estado', value);
+      else nuevos.delete('estado');
+      cambiarParametros(nuevos, { replace: true, state: ubicacion.state });
+    }
+    filtrar({ ...filtro, ...(name === 'tipo' ? { tipo: value } : {}), pagina: 1 });
+  }
   return <section aria-label="Cola comercial" className="space-y-4 [&_button]:min-h-11 [&_a]:min-h-11">
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
       <p role="status" className="text-sm">{ocupado ? 'Revisando operaciones…' : filas.length
@@ -112,15 +130,16 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
     </div>
     {!navigator.locks && <p role="status">Este navegador requiere Web Locks para preparar o sincronizar operaciones comerciales.</p>}
     {mensaje && <p role="alert">{mensaje}</p>}
-    {filas.length > 5 && <div className="grid gap-3 sm:grid-cols-2">
+    {(filas.length > 5 || estado) && <div className="grid gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm">Tipo de operación
         <select name="tipo" value={filtro.tipo} onChange={editarFiltro} className="min-h-11 rounded-md border bg-background px-3">
           <option value="">Todos los tipos</option><option value="venta">Venta</option><option value="abono">Abono</option>
         </select>
       </label>
       <label className="grid gap-1 text-sm">Estado
-        <select name="estado" value={filtro.estado} onChange={editarFiltro} className="min-h-11 rounded-md border bg-background px-3">
+        <select name="estado" value={estado} onChange={editarFiltro} className="min-h-11 rounded-md border bg-background px-3">
           <option value="">Todos los estados</option>
+          <option value="por-resolver">Envíos por resolver</option>
           {Object.entries(estados).map(([id, estado]) => <option key={id} value={id}>{estado}</option>)}
         </select>
       </label>

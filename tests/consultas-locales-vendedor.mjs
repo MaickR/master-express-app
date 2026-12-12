@@ -36,3 +36,16 @@ test('la copia filtra el catálogo y excluye consultas de ventas y recibos', () 
   assert.equal(consultarCopiaVendedor(copia, ['catalogo-vendedor', { buscar: 'COP-30' }, 1]).data[0].id, '31');
   assert.ok(!tieneConsultaLocal('ventas') && !tieneConsultaLocal('venta-propia'));
 });
+
+test('el panel local solo deriva programación de la copia y aplica la hora de Bogotá', () => {
+  const hoy = { ...ceremonia, hora: '10:00', estado: 'proximo' };
+  const sinHora = { ...ceremonia, id: 42, hora: null };
+  const guardada = { ...copia, ceremonias: [hoy, sinHora, otra] };
+  const consulta = instante => consultarCopiaVendedor(guardada, ['panel-vendedor'], new Date(instante));
+  assert.ok(tieneConsultaLocal('panel-vendedor'));
+  const antes = consulta('2026-12-14T14:59:59Z');
+  assert.deepEqual(antes, { programacion: { ceremonias_activas: 3, inscripciones_atendibles: 64,
+    proxima_ceremonia: { ...hoy, estado: 'en_ejecucion' } } });
+  assert.equal(consulta('2026-12-14T15:00:01Z').programacion.proxima_ceremonia, otra);
+  assert.equal(consulta('2026-12-16T05:00:00Z').programacion.proxima_ceremonia, null);
+});

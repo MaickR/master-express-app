@@ -57,7 +57,12 @@ class ComercialController extends Controller
 
     private function consultar(User $actor, array $filtros, bool $propias = false): Builder
     {
-        $consulta = $this->ventasVisibles($actor, $propias)->leftJoinSub($this->importesPorVenta(), 'pagos', 'pagos.venta_id', '=', 'ventas.id');
+        $consulta = $this->ventasVisibles($actor, $propias);
+        $pagos = $this->importesPorVenta();
+        if ($propias) {
+            $pagos->whereIn('venta_id', (clone $consulta)->select('ventas.id'));
+        }
+        $consulta->leftJoinSub($pagos, 'pagos', 'pagos.venta_id', '=', 'ventas.id');
         foreach (['desde' => '>=', 'hasta' => '<'] as $campo => $signo) {
             if (isset($filtros[$campo])) {
                 $fecha = Carbon::parse($filtros[$campo], 'America/Bogota')->startOfDay();
@@ -81,6 +86,31 @@ class ComercialController extends Controller
         $fila = $this->agregado($request->user(), $this->filtros($request));
 
         return $this->respuesta($fila);
+    }
+
+    public function panelVendedor(Request $request): JsonResponse
+    {
+        $actor = $request->user();
+        $ahora = now('America/Bogota');
+        $hoy = $ahora->toDateString();
+
+        return DB::transaction(function () use ($actor, $ahora, $hoy): JsonResponse {
+            $activas = $this->datosCeremonia($actor)->whereNull('evento.cancelado_en')->where('evento.fecha', '>=', $hoy);
+            $proxima = $this->ordenarCeremonias($this->proximas(clone $activas, $ahora))->first();
+            $asignadas = $this->ambitoInscripciones($actor)->selectRaw(
+                'COUNT(DISTINCT registro.id) as inscripciones, COUNT(DISTINCT registro.graduando_id) as graduandos'
+            )->first();
+
+            return $this->respuesta([
+                'programacion' => [
+                    'ceremonias_activas' => $activas->count(),
+                    'graduandos_asignados' => (int) $asignadas->graduandos,
+                    'inscripciones_atendibles' => (int) $asignadas->inscripciones,
+                    'proxima_ceremonia' => $proxima ? $this->estadoCeremonia($proxima, $hoy) : null,
+                ],
+                'cartera' => $this->agregado($actor, [], propias: true),
+            ]);
+        });
     }
 
     public function inscripciones(Request $request): JsonResponse
@@ -132,9 +162,8 @@ class ComercialController extends Controller
 
         return DB::transaction(function () use ($actor): JsonResponse {
             $hoy = Evento::fechaOperativa();
-            $ceremonias = $this->datosCeremonia($actor)->whereNull('evento.cancelado_en')->where('evento.fecha', '>=', $hoy)
-                ->orderBy('evento.fecha')->orderByRaw('ceremonia.hora IS NULL')->orderBy('ceremonia.hora')
-                ->orderBy('ceremonia.orden')->orderBy('ceremonia.id')->limit(101)->get();
+            $ceremonias = $this->ordenarCeremonias($this->datosCeremonia($actor)
+                ->whereNull('evento.cancelado_en')->where('evento.fecha', '>=', $hoy))->limit(101)->get();
             $inscripciones = $this->datosInscripcion($this->ambitoInscripciones($actor))
                 ->where('evento.fecha', '>=', $hoy)->orderByDesc('registro.id')->limit(1001)->get();
             $paquetes = Paquete::query()->where('activo', true)
@@ -182,8 +211,7 @@ class ComercialController extends Controller
         } else {
             $consulta->whereNull('evento.cancelado_en')->where('evento.fecha', '>=', $hoy);
             if ($programacion === 'proxima') {
-                $consulta->where(fn (Builder $eventos) => $eventos->where('evento.fecha', '>', $hoy)
-                    ->orWhere('ceremonia.hora', '>=', $ahora->toTimeString()));
+                $this->proximas($consulta, $ahora);
             }
         }
         $opciones = $request->boolean('opciones') ? $this->opcionesInstitucion($consulta) : null;
@@ -194,8 +222,7 @@ class ComercialController extends Controller
             }
         }
         $this->buscarEn($consulta, $datos, ['ceremonia.nombre', 'institucion.nombre', 'sede.nombre']);
-        $pagina = $consulta->orderBy('evento.fecha', $programacion === 'historica' ? 'desc' : 'asc')
-            ->orderByRaw('ceremonia.hora IS NULL')->orderBy('ceremonia.hora')->orderBy('ceremonia.orden')->orderBy('ceremonia.id')
+        $pagina = $this->ordenarCeremonias($consulta, $programacion === 'historica' ? 'desc' : 'asc')
             ->paginate(25)->through(fn (object $fila) => $this->estadoCeremonia($fila, $hoy))->toArray();
         if ($opciones !== null) {
             $pagina['opciones'] = ['instituciones' => $opciones];
@@ -262,6 +289,18 @@ class ComercialController extends Controller
         unset($fila->cancelado_en);
 
         return $fila;
+    }
+
+    private function proximas(Builder $consulta, Carbon $ahora): Builder
+    {
+        return $consulta->where(fn (Builder $eventos) => $eventos->where('evento.fecha', '>', $ahora->toDateString())
+            ->orWhere('ceremonia.hora', '>=', $ahora->toTimeString()));
+    }
+
+    private function ordenarCeremonias(Builder $consulta, string $direccion = 'asc'): Builder
+    {
+        return $consulta->orderBy('evento.fecha', $direccion)->orderByRaw('ceremonia.hora IS NULL')
+            ->orderBy('ceremonia.hora')->orderBy('ceremonia.orden')->orderBy('ceremonia.id');
     }
 
     private function filtrarInstitucion(Builder $consulta, array $datos): Builder
@@ -496,17 +535,23 @@ class ComercialController extends Controller
     }
 
     /** @return array<string, int|string> */
-    private function agregado(User $actor, array $filtros): array
+    private function agregado(User $actor, array $filtros, bool $propias = false): array
     {
-        $fila = $this->consultar($actor, $filtros)->selectRaw('COUNT(*) operaciones,
+        $consulta = $this->consultar($actor, $filtros, $propias)->selectRaw('COUNT(*) operaciones,
             COUNT(CASE WHEN precio_cop = COALESCE(confirmado,0) THEN 1 END) completas,
             COUNT(CASE WHEN precio_cop > COALESCE(confirmado,0) THEN 1 END) pendientes,
             CAST(COALESCE(SUM(precio_cop),0) AS CHAR) vendido_cop,
             CAST(COALESCE(SUM(abonado),0) AS CHAR) abonado_cop,
             CAST(COALESCE(SUM(confirmado),0) AS CHAR) recaudado_cop,
-            CAST(COALESCE(SUM(precio_cop - COALESCE(confirmado,0)),0) AS CHAR) saldo_cop')->first();
+            CAST(COALESCE(SUM(precio_cop - COALESCE(confirmado,0)),0) AS CHAR) saldo_cop');
+        if ($propias) {
+            $consulta->selectRaw('COUNT(CASE WHEN abonado > confirmado THEN 1 END) ventas_por_verificar,
+                CAST(COALESCE(SUM(abonado - confirmado),0) AS CHAR) por_verificar_cop,
+                CAST(COALESCE(SUM(precio_cop - COALESCE(abonado,0)),0) AS CHAR) maximo_cop');
+        }
+        $fila = $consulta->first();
 
-        return [
+        $totales = [
             'operaciones' => (int) $fila->operaciones,
             'completas' => (int) $fila->completas,
             'pendientes' => (int) $fila->pendientes,
@@ -515,6 +560,12 @@ class ComercialController extends Controller
             'recaudado_cop' => $this->textoEntero($fila->recaudado_cop),
             'saldo_cop' => $this->textoEntero($fila->saldo_cop),
         ];
+
+        return $propias ? $totales + [
+            'ventas_por_verificar' => (int) $fila->ventas_por_verificar,
+            'por_verificar_cop' => $this->textoEntero($fila->por_verificar_cop),
+            'maximo_cop' => $this->textoEntero($fila->maximo_cop),
+        ] : $totales;
     }
 
     private function exigirImporte(string $valor): void

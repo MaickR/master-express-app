@@ -137,3 +137,9 @@ Ventas y recibos abre con un encabezado operativo, Nueva venta, filtros y result
 El detalle agrupa identidad, paquete y seis cifras en una superficie compacta. El saldo por recaudar y el máximo para otro abono tienen etiquetas independientes. Registrar abono abre el formulario en contexto. La confirmación muestra a quién corresponde el recibo, el paquete y los datos del pago. Los recibos combinan importe, icono, texto, estado y fechas. Operaciones pendientes separa los borradores locales de los recibos registrados y permite recuperar el resultado de un envío.
 
 Estas composiciones están implementadas y pendientes de aprobación estética. La copia privada de consulta y los indicadores consolidados corresponden a fases posteriores.
+
+## Composición del Panel Principal en ME-VEN-06
+
+El encabezado operativo alinea el saludo y la acción de venta. La primera sección reúne tres métricas de actividad y tres cifras financieras. Las tarjetas enlazadas ofrecen un solo foco visible por indicador. La programación y las operaciones por atender forman dos columnas cuando hay ancho y se apilan en teléfono. La ficha compartida de ceremonia conserva sus datos etiquetados y devuelve el foco al botón que la abrió.
+
+Las filas de atención separan dispositivo y servidor. Enlazan a listados con filtro visible. La cartera agrupa los tres importes complementarios con ayuda breve. En la desconexión se muestra la hora de la copia y solo las métricas que la copia puede respaldar. La composición reutiliza Inter, los tokens semánticos, Lucide y los tres temas del panel. La aceptación visual corresponde al propietario.

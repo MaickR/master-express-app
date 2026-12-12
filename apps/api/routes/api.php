@@ -30,6 +30,7 @@ Route::middleware(['auth:web', VerificarCuentaDeConsulta::class, 'throttle:100,1
     Route::get('/gastos/pendientes', [PagosGastosController::class, 'index']);
     Route::post('/gastos/{gasto}/pago', [PagosGastosController::class, 'confirmar'])->whereUuid('gasto');
     Route::get('/resumen', 'resumen');
+    Route::get('/panel-vendedor', 'panelVendedor');
     Route::get('/ceremonias', 'ceremonias');
     Route::get('/copia-vendedor', 'copiaVendedor');
     Route::get('/ceremonias/{ceremonia}', 'ceremonia')->whereNumber('ceremonia');

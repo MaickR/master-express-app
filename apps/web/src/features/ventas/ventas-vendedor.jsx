@@ -22,8 +22,9 @@ export default function VentasVendedor({ actorId, borradores }) {
   const titulo = venta || !nueva ? 'Ventas y recibos' : parametros.has('borrador') ? 'Revisar venta' : 'Nueva venta';
   const accion = venta || nueva ? (origen ? <VolverAlOrigen origen={origen} /> :
     <Button asChild variant="outline" className="min-h-11"><Link to={volver}>Volver al listado</Link></Button>) :
-    <Button asChild className="min-h-11"><Link to={rutaVendedor('ventas', { nueva: 1 })}
-      state={{ origen: { seccion: 'ventas', url: ubicacion.pathname + ubicacion.search } }}><Plus />Nueva venta</Link></Button>;
+    <><VolverAlOrigen origen={origen} />
+      <Button asChild className="min-h-11"><Link to={rutaVendedor('ventas', { nueva: 1 })}
+        state={{ origen: { seccion: 'ventas', url: ubicacion.pathname + ubicacion.search, estado: ubicacion.state } }}><Plus />Nueva venta</Link></Button></>;
   return <>
     <EncabezadoOperativo nivel={1} titulo={titulo} icono={Receipt} acciones={accion} />
     {venta ? <Detalle key={venta} actorId={actorId} venta={venta} filas={borradores.filas}
@@ -61,7 +62,7 @@ function Listado({ actorId }) {
         </dl>
       </div>
       <Button asChild variant="outline" className="min-h-11"><Link to={rutaVendedor('ventas', { venta_id: fila.id })}
-        state={{ origen: { seccion: 'ventas', url: listado.url } }}>Consultar venta</Link></Button>
+        state={{ origen: { seccion: 'ventas', url: listado.url, estado: listado.estado } }}>Consultar venta</Link></Button>
     </article>)}
     <PaginasConsulta listado={listado} datos={datos} ocupado={consulta.isFetching} etiqueta="Páginas de ventas" />
   </section>;

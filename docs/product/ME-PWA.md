@@ -14,6 +14,10 @@ Una sesión abierta puede consultar la copia al perder la red o el servicio. La 
 
 El cierre de sesión limpia las copias, cancela consultas y retira la interfaz privada en las pestañas del mismo origen. Si ocurre sin conexión, queda una marca local sin datos de cuenta para completar el cierre en el servidor al reconectar. Los borradores y resultados permanecen aislados por instalación, cuenta y rol y se recuperan al ingresar con la cuenta original. La limpieza de los datos del sitio elimina las copias y el historial de la cola.
 
+### Panel Principal del Vendedor en ME-VEN-06
+
+La consulta desconectada deriva de la copia vigente la cantidad de ceremonias e inscripciones guardadas y la próxima ceremonia, con el reloj de Bogotá. La interfaz identifica el momento de sincronización. Los estados financieros, historiales y recibos requieren el servidor y quedan fuera de la copia. La cola informa sus cantidades locales por separado y los accesos aplican un filtro sin modificar los UUID de operaciones.
+
 ## Estado en ME-ADMIN-FINAL
 
 El manifest y el Service Worker instalan una interfaz pública de desconexión y conservan únicamente cuatro recursos públicos. Las respuestas API y las páginas autenticadas quedan fuera de Cache Storage.
