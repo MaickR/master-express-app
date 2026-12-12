@@ -126,17 +126,12 @@ Estos contratos aplican [ME-REG-DESIGN-01](#me-reg-design-01) en la aceptación 
 - En Cuentas internas, conservar tarjetas y contadores. Administrar acceso agrupa rol y permisos, estado, sesiones iniciadas, contraseña temporal y recuperación por correo. La credencial emitida muestra titular, rol, correo, acción mostrar u ocultar, copiar y Finalizar. La sección Contraseña temporal informa si el cambio sigue pendiente y la fecha de la última actualización auditada cuando existe.
 - Usar Sonner para confirmar operaciones ordinarias durante aproximadamente cuatro segundos con cierre manual. Las confirmaciones sensibles se presentan antes de ejecutar. Mantener errores críticos visibles y ubicar la validación junto al campo cuando el error corresponde a un dato editable.
 
-## Composición inicial del Vendedor
+## Composición del Vendedor hasta ME-VEN-04
 
-Esta composición queda definida para el acceso y la estructura. Las pantallas de ceremonias, catálogo, cartera e historial ampliado siguen como propuesta hasta su fase.
+El Vendedor comparte `PanelOperativo`, navegación adaptable, tema, conexión y Mi perfil con los demás roles. El Panel Principal incluye la próxima ceremonia y los accesos rápidos. Mis ceremonias, Mis graduandos y Catálogo de paquetes tienen listados filtrables y fichas. Atender una inscripción o seleccionar un paquete conserva el contexto de la venta.
 
-El Vendedor usa `PanelOperativo`, con una sola cabecera, un selector de tema y un indicador de conexión. El rol visible es Vendedor. En escritorio se usa la navegación lateral. En teléfono y tableta se usa el menú adaptable existente.
+Ventas y recibos abre con un encabezado operativo, Nueva venta, filtros y resultados paginados. Cada venta identifica al graduando con iniciales y nombre, muestra la programación, el paquete histórico, la fecha, el total, el saldo y el estado. La referencia breve queda en segundo plano.
 
-La navegación habilitada en esta fase es la que ya tiene función:
+El detalle agrupa identidad, paquete y seis cifras en una superficie compacta. El saldo por recaudar y el máximo para otro abono tienen etiquetas independientes. Registrar abono abre el formulario en contexto. La confirmación muestra a quién corresponde el recibo, el paquete y los datos del pago. Los recibos combinan importe, icono, texto, estado y fechas. Operaciones pendientes separa los borradores locales de los recibos registrados y permite recuperar el resultado de un envío.
 
-- Inicio: Panel Principal, con bienvenida, estado de las inscripciones asignadas y estado de conexión.
-- Gestión comercial: Ventas y recibos, que reutiliza el registro, el listado y el abono dentro del detalle.
-- Operación: Operaciones pendientes, que reutiliza la cola local.
-- Cuenta: Mi perfil compartido y cierre de sesión.
-
-No se muestran módulos vacíos de ceremonias, graduandos o catálogo como si ya fueran pantallas propias. Esas consultas entran hoy por la venta. No se muestran indicadores financieros nuevos. Los identificadores internos no encabezan el detalle de una venta.
+Estas composiciones están implementadas y pendientes de aprobación estética. La copia privada de consulta y los indicadores consolidados corresponden a fases posteriores.

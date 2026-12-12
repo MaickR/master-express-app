@@ -16,14 +16,14 @@ export async function leerComercial(recurso, signal, filtros = {}) {
   return (await solicitar('/api/comercial/' + recurso + (parametros.size ? '?' + parametros : ''), signal)).json();
 }
 
-export function useConsultaVendedor(actorId, clave, leer, habilitada = true) {
+export function useConsultaVendedor(actorId, clave, leer, habilitada = true, intervalo = false) {
   const conexion = useEstadoConexion();
   const disponible = conexion.red && !conexion.apiInaccesible;
   const consulta = useQuery({
     queryKey: ['comercial', actorId, ...clave],
     queryFn: ({ signal }) => leer(signal),
     enabled: habilitada && disponible,
-    retry: false,
+    retry: false, refetchInterval: intervalo,
     gcTime: 0,
     refetchOnReconnect: 'always',
     refetchOnWindowFocus: 'always',

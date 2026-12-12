@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
+import { useSesion } from '@/features/acceso/contexto-sesion';
+import { formatoCOP } from '@/features/finanzas/cliente-gastos';
+import { CampoImporte } from '@/shared/components/campo-importe';
+import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
+import { Button } from '@/shared/ui/button';
+import { Input } from '@/shared/ui/input';
+import { rutaVendedor } from './consultas-vendedor';
+import { ErrorOperacion, prepararOperacion } from './sincronizar-borradores';
+
+const campos = [
+  ['serie', 'Serie o talonera', 40], ['referencia_fisica', 'Número del recibo físico', 64],
+  ['medio', 'Medio de pago', 50], ['importe_cop', 'Importe COP', 10],
+];
+
+export function validarAbono(datos, maximo) {
+  const errores = {};
+  for (const [nombre, , limite] of campos) {
+    if (!datos[nombre]) errores[nombre] = 'Completa este campo.';
+    else if (datos[nombre].length > limite) errores[nombre] = 'Usa hasta ' + limite + ' caracteres.';
+  }
+  if (!/^[1-9][0-9]{0,9}$/.test(datos.importe_cop) || BigInt(datos.importe_cop) > 4294967295n) {
+    errores.importe_cop = 'Ingresa pesos enteros entre 1 y 4.294.967.295.';
+  } else if (maximo != null && BigInt(datos.importe_cop) > BigInt(maximo)) {
+    errores.importe_cop = 'El máximo disponible es ' + formatoCOP(maximo) + '.';
+  }
+  return errores;
+}
+
+export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, disponible, cerrar, actualizar }) {
+  const { comprobar } = useSesion();
+  const [errores, indicar] = useState({});
+  const [mensaje, avisar] = useState('');
+  const [datos, revisar] = useState(null);
+  const [ocupado, ocupar] = useState(false);
+  const bloqueo = useRef(false);
+  const formulario = useRef(null);
+  const maximo = ficha?.maximo_cop;
+  useEffect(() => {
+    formulario.current.elements.serie.focus();
+  }, []);
+  useEffect(() => {
+    if (datos && (!disponible || BigInt(datos.importe_cop) > BigInt(maximo))) {
+      revisar(null);
+      avisar('Cambió la conexión o el máximo disponible. Revisa el abono.');
+    }
+  }, [datos, disponible, maximo]);
+
+  function preparar(enviar) {
+    const contenido = Object.fromEntries(Array.from(new FormData(formulario.current), ([k, v]) => [k, v.trim()]));
+    const problemas = validarAbono(contenido, maximo);
+    indicar(problemas);
+    avisar('');
+    const primero = Object.keys(problemas)[0];
+    if (primero) return formulario.current.elements[primero].focus();
+    if (enviar) revisar(contenido);
+    else void guardar(contenido, false);
+  }
+
+  async function guardar(contenido, enviar) {
+    if (bloqueo.current || (enviar && (!disponible || !navigator.onLine))) return;
+    bloqueo.current = true;
+    ocupar(true);
+    try {
+      const fila = await prepararOperacion(actorId, {
+        tipo: 'abono', contenido, ventaId: ficha?.id, dependeDe, operationId: borrador?.operationId,
+      }, enviar);
+      if (!formulario.current) return;
+      if (fila.estado === 'borrador' || fila.resultado) {
+        toast.success(fila.resultado ? 'Abono registrado y por verificar.' : 'Borrador guardado en este dispositivo.');
+        cerrar(Boolean(fila.resultado));
+      } else if ([401, 403, 419].includes(fila.codigo)) comprobar();
+      else if (fila.codigo === 409) indicar({ referencia_fisica: 'La serie y el número ya están registrados o la operación cambió.' });
+      else if (fila.codigo === 422) indicar({ importe_cop: 'El servidor rechazó el importe. Revisa el máximo actualizado.' });
+      else avisar('Revisa el resultado en Operaciones pendientes antes de repetir el abono.');
+    } catch (error) {
+      avisar(error instanceof ErrorOperacion ? error.message : 'No se pudo verificar el almacenamiento de este dispositivo.');
+    } finally {
+      window.dispatchEvent(new Event('borrador-comercial'));
+      if (enviar) actualizar();
+      ocupar(false);
+      bloqueo.current = false;
+    }
+  }
+
+  return <form ref={formulario} noValidate onSubmit={evento => { evento.preventDefault(); preparar(!dependeDe); }}
+    className="space-y-3 rounded-xl border bg-card p-4 [&_input]:min-h-11 [&_button]:min-h-11">
+    <h3 className="font-heading text-lg font-semibold">{dependeDe ? 'Abono provisional' : 'Registrar abono'}</h3>
+    {ficha && <p aria-live="polite">Máximo disponible · <strong>{formatoCOP(maximo)}</strong></p>}
+    {!disponible && ficha && <p>Sin conexión. Puedes guardar un borrador. El máximo se verificará al enviar.</p>}
+    <div className="grid gap-3 sm:grid-cols-2">{campos.map(([name, titulo, limite]) => {
+      const props = { name, required: true, maxLength: limite, defaultValue: borrador?.contenido[name], 'aria-invalid': !!errores[name],
+        'aria-describedby': errores[name] ? 'error-' + name : undefined };
+      return <label key={name} className="grid min-w-0 content-start gap-1 text-sm font-medium">{titulo}
+        {name === 'importe_cop'
+          ? <CampoImporte {...props} onPaste={evento => {
+            if (evento.clipboardData.getData('text').length > limite) {
+              evento.preventDefault();
+              evento.currentTarget.value = '';
+              indicar({ importe_cop: 'El importe supera los 10 dígitos.' });
+            }
+          }} cambiar={(valor, campo) => { campo.value = valor; }} />
+          : <Input {...props} />}
+        {errores[name] && <span role="alert" id={'error-' + name} className="text-error">{errores[name]}</span>}
+      </label>;
+    })}</div>
+    {mensaje && <p role="alert">{mensaje} <Link className="underline" to={rutaVendedor('pendientes')}>Operaciones pendientes</Link></p>}
+    <div className="flex flex-wrap gap-2">
+      <Button type="submit" disabled={ocupado || (!dependeDe && (!disponible || maximo === '0'))}>
+        {dependeDe ? 'Guardar abono provisional' : 'Revisar abono'}</Button>
+      {!dependeDe && <Button type="button" variant="outline" disabled={ocupado} onClick={() => preparar(false)}>Guardar borrador</Button>}
+      <Button type="button" variant="ghost" disabled={ocupado} onClick={() => cerrar(false)}>Cancelar</Button>
+    </div>
+    {datos && disponible && <ConfirmacionAccion abierta cambiar={valor => { if (!valor) revisar(null); }}
+      titulo="Confirmar abono" accion="Confirmar abono" confirmar={() => guardar(datos, true)}
+      descripcion={<span className="block space-y-2 [overflow-wrap:anywhere]">
+        <span className="block">{ficha.inscripcion?.nombre ?? 'Inscripción ' + ficha.registro_id} · {ficha.nombre_paquete}</span>
+        <span className="block">Serie {datos.serie} · Recibo {datos.referencia_fisica}</span>
+        <strong className="block">{datos.medio} · {formatoCOP(datos.importe_cop)}</strong>
+      </span>} />}
+  </form>;
+}

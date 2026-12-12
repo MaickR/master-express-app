@@ -11,7 +11,7 @@ export function conCola(actorId, ejecutar) {
 }
 
 async function enviar(actorId, fila, venta) {
-  const enviando = { ...fila, estado: 'sincronizando', intentos: (fila.intentos ?? 0) + 1 };
+  const enviando = { ...fila, ventaId: venta, estado: 'sincronizando', intentos: (fila.intentos ?? 0) + 1 };
   await guardarBorrador(actorId, enviando);
   let enviado = false;
   try {
@@ -58,13 +58,28 @@ export function prepararOperacion(actorId, datos, confirmar, anterior) {
     if (datos.operationId && (!original || original.tipo !== datos.tipo || original.estado !== 'borrador')) {
       throw new ErrorOperacion('La operación cambió. Revisa Operaciones pendientes.');
     }
+    const ventaVinculada = fila => fila.ventaId ?? filas.find(v => v.operationId === fila.dependeDe)?.resultado;
+    if (original?.tipo === 'abono') {
+      if (!datos.ventaId || ventaVinculada(original) !== datos.ventaId) {
+        throw new ErrorOperacion('Revisa la venta vinculada al abono.');
+      }
+      datos = { ...datos, dependeDe: original.dependeDe };
+    }
+    if (datos.dependeDe && !datos.ventaId && !filas.some(f => f.operationId === datos.dependeDe && f.tipo === 'venta' && f.estado === 'borrador')) {
+      throw new ErrorOperacion('La venta cambió. Revisa su estado.');
+    }
     const iguales = filas.filter(fila => datos.tipo === 'venta' ? mismaVenta(fila, datos.contenido)
-      : fila.tipo === 'abono' && fila.ventaId === datos.ventaId && fila.contenido.serie === datos.contenido.serie
-        && fila.contenido.referencia_fisica === datos.contenido.referencia_fisica);
+      : fila.tipo === 'abono' && ['serie', 'referencia_fisica'].every(campo =>
+        fila.contenido[campo].trim().toUpperCase() === datos.contenido[campo].trim().toUpperCase()));
+    if (datos.tipo === 'abono' && iguales.some(fila => fila.estado !== 'conflicto' &&
+      (ventaVinculada(fila) !== datos.ventaId || fila.dependeDe !== datos.dependeDe ||
+        (fila !== original && Object.keys(datos.contenido).some(campo => fila.contenido[campo] !== datos.contenido[campo]))))) {
+      throw new ErrorOperacion('Este recibo ya tiene otros datos en el dispositivo. Revisa Operaciones pendientes.');
+    }
     const pendiente = iguales.find(porResolver);
     if (pendiente) return pendiente;
     const ultima = iguales.filter(fila => fila.estado === 'sincronizado').sort((a, b) => b.actualizadaEn - a.actualizadaEn)[0];
-    if (ultima && datos.tipo === 'abono') throw new ErrorSesion(409);
+    if (ultima && datos.tipo === 'abono') throw new ErrorOperacion('El recibo ya fue registrado. Consulta la venta.');
     if (ultima && ultima.operationId !== anterior) return ultima;
     const borrador = iguales.find(fila => fila.estado === 'borrador');
     if (borrador && original && borrador.operationId !== original.operationId) throw new ErrorOperacion('Ya existe otro borrador para esta selección.');
@@ -75,7 +90,7 @@ export function prepararOperacion(actorId, datos, confirmar, anterior) {
     const fila = { ...base, ...datos, creadaEn: base?.creadaEn ?? Date.now(), operationId: base?.operationId ?? crypto.randomUUID(),
       estado: confirmar ? 'pendiente' : 'borrador' };
     await guardarBorrador(actorId, fila);
-    return confirmar ? enviar(actorId, fila, fila.ventaId) : fila;
+    return confirmar && (!fila.dependeDe || fila.ventaId) ? enviar(actorId, fila, fila.ventaId) : fila;
   });
 }
 

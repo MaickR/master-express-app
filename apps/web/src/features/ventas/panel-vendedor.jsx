@@ -6,10 +6,10 @@ import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { Button } from '@/shared/ui/button';
 import { useSesion } from '@/features/acceso/contexto-sesion';
 import { useBorradoresComerciales, VistaBorradoresComerciales } from './borradores-comerciales';
-import { Ventas } from './consulta-comercial';
+import VentasVendedor from './ventas-vendedor';
 import { listarPaquetes } from './cliente-paquetes';
 import { leerComercial, rutaVendedor, useConsultaVendedor } from './consultas-vendedor';
-import { CatalogoVendedor, EstadoConsulta, FichaCeremonia, MisCeremonias, MisGraduandos, VolverAlOrigen } from './vistas-vendedor';
+import { CatalogoVendedor, EstadoConsulta, FichaCeremonia, MisCeremonias, MisGraduandos } from './vistas-vendedor';
 
 const comerciales = [
   { id: 'ceremonias', label: 'Mis ceremonias', icon: CalendarDays },
@@ -42,8 +42,8 @@ function InicioVendedor({ identidad, ir }) {
   return <>
     <EncabezadoOperativo nivel={1} titulo="Panel Principal" icono={Home}
       descripcion={'Hola, ' + identidad.nombre + '. Consulta tu programación y atiende tus inscripciones asignadas.'}
-      acciones={puedeAtender && catalogo.datos?.meta.total > 0 && <Button type="button" className="min-h-11" onClick={() => ir('ventas')}>
-        <Receipt aria-hidden="true" /> Registrar venta
+      acciones={puedeAtender && catalogo.datos?.meta.total > 0 && <Button type="button" className="min-h-11" asChild>
+        <Link to={rutaVendedor('ventas', { nueva: 1 })}><Receipt aria-hidden="true" /> Registrar venta</Link>
       </Button>} />
     <section aria-labelledby="operacion-vendedor" className="space-y-2">
       <h2 id="operacion-vendedor" className="font-heading text-lg font-semibold">Estado de operación</h2>
@@ -125,12 +125,7 @@ function PanelCuenta({ identidad }) {
       {seccion === 'ceremonias' && <MisCeremonias actorId={identidad.id} />}
       {seccion === 'graduandos' && <MisGraduandos actorId={identidad.id} />}
       {seccion === 'catalogo' && <CatalogoVendedor actorId={identidad.id} />}
-      {seccion === 'ventas' && <>
-        <EncabezadoOperativo nivel={1} titulo="Ventas y recibos" icono={Receipt}
-          descripcion="Consulta tus ventas y recibos o atiende una inscripción asignada."
-          acciones={<VolverAlOrigen origen={ubicacion.state?.origen} />} />
-        <Ventas actorId={identidad.id} rol="vendedor" borradores={borradores} encabezadoExterno />
-      </>}
+      {seccion === 'ventas' && <VentasVendedor actorId={identidad.id} borradores={borradores} />}
       {seccion === 'pendientes' && <>
         <EncabezadoOperativo nivel={1} titulo="Operaciones pendientes" icono={RefreshCw}
           descripcion="Revisa y sincroniza los borradores de este dispositivo." />

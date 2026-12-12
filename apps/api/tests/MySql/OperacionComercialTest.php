@@ -42,6 +42,55 @@ class OperacionComercialTest extends CasoMySql
         $this->assertDatabaseCount('abonos', 0);
     }
 
+    public function test_cartera_por_venta_incluye_recibos_fuera_de_pagina_y_protege_el_ambito(): void
+    {
+        config(['catalogo.habilitado' => true, 'comercial.habilitado' => true]);
+        $qa = EscenarioConsultasVendedor::preparar(bin2hex(random_bytes(18)));
+        $actor = $qa['cuentas']['a'];
+        $this->actingAs($actor);
+        $ruta = '/api/comercial/ventas';
+        $uuid = fn () => ['operation_id' => (string) Str::uuid()];
+        DB::table('paquetes')->where('id', $qa['paquetes'][0])->update(['precio' => 350000]);
+        for ($i = 0; $i < 26; $i++) {
+            $ventas[] = $this->postJson($ruta, $uuid() + ['registro_id' => $qa['asignada']->id,
+                'paquete_id' => $qa['paquetes'][0], 'revision_paquete' => 2])->assertCreated()->json('venta_id');
+        }
+        $filtro = '?propias=1&buscar=Morales&institucion_id='.$qa['institucionA']->id.'&ceremonia_id='.$qa['principal']->id;
+        $this->getJson($ruta.$filtro.'&page=2&opciones=1')->assertOk()->assertJsonPath('total', 26)
+            ->assertJsonPath('data.0.nombre', 'Ana Morales QA')->assertJsonCount(1, 'opciones.instituciones');
+        $this->getJson($ruta.'?propias=1&buscar=Altamira')->assertJsonPath('total', 0);
+        $detalle = $ruta.'/'.$ventas[0];
+        $abonos = $detalle.'/abonos';
+        $recibo = ['serie' => '0001', 'referencia_fisica' => '000147', 'medio' => 'Efectivo'];
+        foreach (['0', '-1', '1.5', '4294967296', '350001'] as $importe) {
+            $this->postJson($abonos, $uuid() + $recibo + ['importe_cop' => $importe])->assertUnprocessable();
+        }
+        $primero = $uuid() + $recibo + ['importe_cop' => '100000'];
+        $id = $this->postJson($abonos, $primero)->assertCreated()->json('abono_id');
+        $this->postJson($ruta.'/'.$ventas[1].'/abonos', $uuid() + $primero)->assertConflict();
+        $confirmar = $abonos.'/'.$id.'/confirmacion';
+        $actor->roles()->attach(Rol::where('codigo', 'finanzas')->sole()->id);
+        $this->postJson($confirmar, $uuid())->assertForbidden();
+        $this->actingAs($qa['cuentas']['finanzas'])->postJson($confirmar, $uuid())->assertOk();
+        $this->actingAs($actor);
+        for ($i = 0; $i < 25; $i++) {
+            $this->postJson($abonos, $uuid() + ['importe_cop' => '10000', 'referencia_fisica' => '00'.$i] + $recibo)->assertCreated();
+        }
+        $this->getJson($detalle.'?propias=1&page=2')->assertOk()->assertJsonPath('recibos.total', 26)
+            ->assertJsonPath('recibos.from', 26)->assertJsonPath('abonado_cop', '350000')
+            ->assertJsonPath('por_verificar_cop', '250000')->assertJsonPath('recaudado_cop', '100000')
+            ->assertJsonPath('saldo_cop', '250000')->assertJsonPath('maximo_cop', '0');
+        $this->getJson($ruta.$filtro.'&atencion=abonos-por-confirmar')->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.maximo_cop', '0');
+        $this->postJson($abonos, $uuid() + ['importe_cop' => '1'] + $recibo)->assertUnprocessable();
+        $this->actingAs($qa['cuentas']['b'])->getJson($detalle.'?propias=1')->assertNotFound();
+        $this->getJson($ruta.$filtro)->assertJsonPath('total', 0);
+        DB::table('asignaciones_comerciales')->where('registro_id', $qa['asignada']->id)->delete();
+        $this->actingAs($actor)->getJson($detalle.'?propias=1')->assertNotFound();
+        $this->postJson($abonos, $primero)->assertNotFound();
+        $this->assertDatabaseCount('abonos', 26);
+    }
+
     public function test_precio_historico_y_confirmacion_separada_del_registro(): void
     {
         config(['catalogo.habilitado' => true, 'comercial.habilitado' => true, 'app.key' => 'base64:'.base64_encode(random_bytes(32))]);

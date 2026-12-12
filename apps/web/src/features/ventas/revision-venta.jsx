@@ -37,23 +37,24 @@ export function PaqueteVenta({ nombre, referencia, componentes }) {
   </div>;
 }
 
-export function ResultadoVenta({ ficha }) {
+export function ResultadoVenta({ ficha, nueva }) {
   const titulo = useRef(null);
   useEffect(() => { titulo.current?.focus(); }, [ficha.id]);
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center gap-2">
-      <CheckCircle2 className="size-5" aria-hidden="true" />
-      <h2 tabIndex={-1} ref={titulo} className="scroll-mt-24 font-heading text-lg font-semibold">Venta registrada</h2>
-      <span className="text-sm text-muted-foreground">{fechaColombiana(ficha.created_at)}</span>
+      {nueva && <CheckCircle2 className="size-5" aria-hidden="true" />}
+      <h2 tabIndex={-1} ref={titulo} className="scroll-mt-24 font-heading text-lg font-semibold">{nueva ? 'Venta registrada' : 'Detalle de venta'}</h2>
+      <span className="text-sm text-muted-foreground">{fechaColombiana(ficha.created_at)} · Venta {ficha.id.slice(0, 8)}</span>
     </div>
     <div className="grid gap-4 md:grid-cols-2">
       {ficha.inscripcion && <IdentidadVenta registro={ficha.inscripcion} />}
       <PaqueteVenta nombre={ficha.nombre_paquete} referencia={ficha.referencia} componentes={ficha.componentes} />
     </div>
-    <dl className="grid gap-3 rounded-xl bg-[hsl(var(--primary-suave))] p-4 text-[hsl(var(--primary-suave-foreground))] sm:grid-cols-3">
+    <dl className="grid min-[380px]:grid-cols-2 gap-3 rounded-xl bg-[hsl(var(--primary-suave))] p-4 text-[hsl(var(--primary-suave-foreground))] sm:grid-cols-3">
       {[['Total de la venta', ficha.precio_cop], ['Recaudo confirmado', ficha.recaudado_cop],
-        [ficha.saldo_cop === '0' ? 'Pagada' : 'Saldo pendiente', ficha.saldo_cop]].map(([texto, valor]) =>
-        <div key={texto}><dt className="text-sm">{texto}</dt><dd className="text-xl font-bold tabular-nums">{formatoCOP(valor)}</dd></div>)}
+        ['Saldo por recaudar', ficha.saldo_cop], ['Abonos registrados', ficha.abonado_cop],
+        ['Abonos por verificar', ficha.por_verificar_cop], ['Máximo para otro abono', ficha.maximo_cop]].map(([texto, valor]) =>
+        <div key={texto}><dt className="text-xs sm:text-sm">{texto}</dt><dd className="break-words text-base font-bold tabular-nums sm:text-lg">{formatoCOP(valor)}</dd></div>)}
     </dl>
   </div>;
 }
@@ -104,7 +105,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
       sincronizar = Boolean(fila.resultado);
       if (!vigente.current) return;
       if (fila.resultado) {
-        abrir(fila.resultado);
+        abrir(fila.resultado, true);
       } else if (fila.estado === 'borrador') {
         toast.success('Borrador guardado en este dispositivo.');
         navegar(rutaVendedor('pendientes'));

@@ -18,6 +18,7 @@ const campos = {
   ceremonias: ['buscar', 'institucion_id', 'programacion', 'desde', 'hasta'],
   graduandos: ['buscar', 'institucion_id', 'ceremonia_id'],
   catalogo: ['buscar'],
+  ventas: ['buscar', 'institucion_id', 'ceremonia_id', 'atencion'],
 };
 const titulos = { panel: 'Panel Principal', ceremonias: 'Mis ceremonias', graduandos: 'Mis graduandos', catalogo: 'Catálogo de paquetes', ventas: 'Ventas y recibos' };
 const estadosCeremonia = {
@@ -85,7 +86,10 @@ function FiltrosVendedor({ seccion, listado, opciones }) {
     </label>
     {!catalogo && <SelectorFiltro campo="institucion_id" valor={borrador.institucion_id ?? ''} texto="Institución"
       opciones={instituciones} inicial="Todas las instituciones" editar={editar} />}
-    {seccion === 'graduandos' && <SelectorFiltro campo="ceremonia_id" valor={borrador.ceremonia_id ?? ''} texto="Ceremonia"
+    {seccion === 'ventas' && <SelectorFiltro campo="atencion" valor={borrador.atencion ?? ''} texto="Estado financiero"
+      opciones={[{ id: 'saldo-pendiente', nombre: 'Con saldo pendiente' }, { id: 'abonos-por-confirmar', nombre: 'Con abonos por verificar' },
+        { id: 'pagada', nombre: 'Pagadas' }]} inicial="Todos los estados" editar={editar} />}
+    {['graduandos', 'ventas'].includes(seccion) && <SelectorFiltro campo="ceremonia_id" valor={borrador.ceremonia_id ?? ''} texto="Ceremonia"
       opciones={ceremonias} inicial="Todas las ceremonias" editar={editar} />}
     {ceremonia && <>
       <SelectorFiltro campo="programacion" valor={borrador.programacion ?? ''} texto="Programación"
@@ -361,4 +365,4 @@ export function CatalogoVendedor({ actorId }) {
   </section>;
 }
 
-export { EstadoConsulta, FichaCeremonia, VolverAlOrigen };
+export { useListado, FiltrosVendedor, PaginasConsulta, EstadoConsulta, FichaCeremonia, VolverAlOrigen };

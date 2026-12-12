@@ -24,7 +24,7 @@ export async function solicitar(ruta, signal, contenido) {
   solicitudes.push(contenido);
   assert.equal(filas.get(contenido.operation_id).estado, 'sincronizando');
   if (codigo) throw new ErrorSesion(codigo);
-  return Response.json({ venta_id: crypto.randomUUID() });
+  return Response.json({ abono_id: crypto.randomUUID(), venta_id: crypto.randomUUID() });
 }
 
 const dobles = new Set(['@/features/acceso/cliente-sesion', '@/shared/pwa/deposito-indexeddb']);
@@ -80,4 +80,28 @@ test('dos confirmaciones simultáneas comparten resultado y otra venta exige rec
   const otra = await prepararOperacion(1, datos, true, a.operationId);
   assert.notEqual(a.operationId, otra.operationId);
   assert.equal(solicitudes.length, 2);
+});
+
+test('un recibo provisional espera su venta y conserva identidad al recuperar una respuesta', async () => {
+  filas.clear();
+  solicitudes.length = 0;
+  const venta = await prepararOperacion(1, datos, false);
+  const recibo = { tipo: 'abono', dependeDe: venta.operationId,
+    contenido: { serie: '0001', referencia_fisica: '000147', medio: 'Efectivo', importe_cop: '100000' } };
+  const local = await prepararOperacion(1, recibo, false);
+  assert.equal((await prepararOperacion(1, recibo, false)).operationId, local.operationId);
+  await sincronizarBorradores(1);
+  assert.equal(solicitudes.length, 0);
+  const alta = await prepararOperacion(1, { ...datos, operationId: venta.operationId }, true);
+  codigo = 503;
+  const envio = await prepararOperacion(1, { tipo: 'abono', ventaId: alta.resultado,
+    operationId: local.operationId, contenido: recibo.contenido }, true);
+  assert.equal(envio.estado, 'incierto');
+  await assert.rejects(prepararOperacion(1, { ...recibo, dependeDe: undefined, ventaId: crypto.randomUUID() }, true), /otros datos/);
+  codigo = 0;
+  await sincronizarBorradores(1, true);
+  assert.equal(solicitudes.length, 2);
+  await sincronizarBorradores(1, false, local.operationId);
+  assert.deepEqual(solicitudes.slice(1), Array(2).fill({ ...recibo.contenido, operation_id: local.operationId }));
+  assert.equal(filas.get(local.operationId).estado, 'sincronizado');
 });

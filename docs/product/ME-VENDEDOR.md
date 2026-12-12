@@ -20,7 +20,7 @@ El destino sigue siendo `/comercial/ventas`. El panel reutiliza `PanelOperativo`
 | Mis ceremonias | Tarjetas de programación activa e historial de asignaciones vigentes. Cada tarjeta muestra institución, sede o ámbito institucional, fecha, hora, lugar, estado y total de inscripciones asignadas al vendedor. Abre el detalle o el listado de sus graduandos. |
 | Mis graduandos | Tarjetas por inscripción con avatar de iniciales, nombre, programa, institución y ceremonia. Atender inscripción abre el formulario existente con la inscripción seleccionada. |
 | Catálogo de paquetes | Tarjetas de paquetes activos con referencia, descripción, precio COP, componentes y cantidades. El detalle consulta el paquete vigente. Seleccionar paquete abre Ventas y recibos y conserva la inscripción cuando viene seleccionada. |
-| Ventas y recibos | Revisión y confirmación de la inscripción asignada, el paquete activo y el total. Listado de ventas propias del ámbito vigente. Abono y recibos en el detalle. |
+| Ventas y recibos | Listado filtrable de ventas propias del ámbito vigente. Nueva venta abre la revisión. El detalle reúne cartera, abonos y recibos. |
 | Operaciones pendientes | Cola local existente. |
 | Mi perfil | Pantalla compartida. El regreso usa `/comercial/ventas`. |
 | Cerrar sesión | Acción del panel. |
@@ -49,16 +49,38 @@ Ceremonias, graduandos y catálogo requieren respuesta de Laravel. Sin conexión
 
 ## ME-VEN-03 · Registro y recuperación
 
-Desde Ventas y recibos se elige el graduando o el paquete en los listados filtrables. Atender conserva la inscripción, incluso si se llegó desde Mis ceremonias. El catálogo conserva el contexto al cambiar de paquete. La selección por sí sola no registra ventas. El detalle recupera el paquete histórico, los recibos, el recaudo confirmado y el saldo. La identificación del graduando se consulta solo en el ámbito vigente del vendedor.
+Desde Nueva venta se elige el graduando o el paquete en los listados filtrables. Atender conserva la inscripción, incluso si se llegó desde Mis ceremonias. El catálogo conserva el contexto al cambiar de paquete. La selección por sí sola no registra ventas. El detalle recupera el paquete histórico, los recibos, el recaudo confirmado y el saldo. La identificación del graduando se consulta solo en el ámbito vigente del vendedor.
 
 - Guardar borrador conserva en IndexedDB el UUID, la inscripción, el paquete y su revisión. Si se pierde la conexión con la revisión abierta se puede guardar esa selección. Desde Operaciones pendientes se revisa y confirma el borrador. Cambiar de inscripción o paquete exige resolver antes los abonos vinculados.
 - Confirmar venta prepara el envío y espera el cierre de la transacción local. El bloqueo por cuenta coordina pestañas de la misma instalación. Las operaciones preparadas, en curso o con error recuperable admiten hasta tres intentos automáticos en total. La respuesta desconocida se recupera manualmente con el contenido original. Una operación sin resolver bloquea otra equivalente.
 - Un conflicto de revisión exige consultar otra vez el paquete y confirmar el nuevo total. Ante retiro de asignación, Laravel oculta el resultado. Si ya se perdió una respuesta, el 404 no demuestra que la venta no se registró.
 - El detalle se vuelve a consultar en Laravel. Registrar otra venta es una decisión explícita. El aviso de venta anterior usa los resultados de este dispositivo y no impone cardinalidad global. Borrar los datos del sitio elimina esa protección local.
 
+## ME-VEN-04 · Abonos, recibos y cartera básica
+
+El listado abre sin formulario. Nueva venta y los accesos desde graduandos, catálogo y panel conservan la revisión de ME-VEN-03. Consultar venta abre el detalle con el origen del listado. El regreso y Atrás conservan la búsqueda, los filtros y la página. La confirmación de alta y la consulta histórica tienen títulos distintos.
+
+El Vendedor solicita `GET /api/comercial/ventas` con `propias=1` para aplicar su ámbito incluso si tiene otro rol. Acepta `buscar` por graduando, `institucion_id`, `ceremonia_id`, `opciones=1`, `page` y `atencion` con `saldo-pendiente`, `abonos-por-confirmar` o `pagada`. Los dos primeros estados pueden coincidir. El nombre y la programación usan la inscripción autorizada. Si el evento fue cancelado, la ficha de inscripción puede faltar. La venta conserva la regla vigente.
+
+El listado y `GET /api/comercial/ventas/{venta}?propias=1` devuelven cadenas de pesos enteros. El listado y los recibos se paginan de 25 en 25. Los importes incluyen todos los recibos de la venta.
+
+| Campo | Valor |
+| --- | --- |
+| `precio_cop` | Precio histórico del paquete |
+| `abonado_cop` | Suma de abonos registrados por Laravel |
+| `recaudado_cop` | Suma de abonos confirmados por Finanzas |
+| `por_verificar_cop` | Registrado menos confirmado |
+| `saldo_cop` | Precio menos confirmado |
+| `maximo_cop` | Precio menos registrado |
+
+Registrar abono admite serie de hasta 40 caracteres, número físico de hasta 64, medio libre de hasta 50 e importe de 1 a 4.294.967.295 COP dentro del máximo. Serie y número conservan ceros iniciales. El vendedor revisa los datos antes del envío. Laravel vuelve a validar la asignación, la referencia y el disponible bajo bloqueo. Con máximo cero se conserva la consulta de recibos. Solo otra persona con permiso de Finanzas puede confirmar.
+
+Guardar borrador conserva el UUID y los datos mínimos en IndexedDB. Un abono provisional se guarda con la operación de venta de la que depende. Se registra primero la venta y luego se usa Revisar abono en Operaciones pendientes para confirmar con el contexto autorizado. Los envíos ya preparados conservan su dependencia. Una respuesta desconocida se recupera con el UUID y contenido originales. Los borradores no suman dinero. La cola local no acredita la confirmación de Finanzas.
+
+Siguen pendientes de Ernesto las taloneras y medios definitivos, las correcciones y anulaciones, los descuentos y devoluciones, la cardinalidad de ventas y paquetes, el historial tras reasignación, los abonos después de cancelar el evento y los avisos al graduando. La aprobación estética y la aceptación humana siguen pendientes.
+
 ## Fases siguientes
 
-- ME-VEN-04. Abonos, saldo financiero y máximo para registrar, con nombres distintos.
 - ME-VEN-05. Cola, conflictos, reinicio y copia mínima autorizada.
 - ME-VEN-06. Indicadores y historial ampliado, solo con fórmulas y regla de reasignación confirmadas.
 - ME-VEN-07. QA de cierre.
