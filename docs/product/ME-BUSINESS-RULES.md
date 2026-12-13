@@ -1,6 +1,12 @@
 # Reglas de negocio
 
-Las reglas aprobadas están en el [alcance V1](ME-SCOPE-V1.md): siete roles y ausencia de MFA. Lo demás de esta página es comportamiento observado o regla provisional. Una propuesta no queda aprobada por estar escrita aquí.
+El [alcance V1](ME-SCOPE-V1.md) aprueba siete roles y la ausencia de MFA. ME-VEN-07 incorpora la decisión de Ernesto sobre rotación.
+
+## Rotación de vendedores aprobada
+
+Administración puede suspender o reactivar la misma cuenta y sustituir o restituir el rol Vendedor. Suspender bloquea la cuenta. Cambiar el rol sustituye los permisos internos. Revocar sesiones exige un nuevo ingreso. Retirar una asignación cambia la atención de esa inscripción. Ninguna de estas acciones elimina la identidad, traslada ventas o modifica el precio histórico, las fechas, los recibos o las confirmaciones.
+
+Administración y quien tenga permiso de consulta comercial deben poder localizar los movimientos por su autor original, incluso después de retirar la última asignación. El registro del abono y la confirmación del recaudo conservan responsables independientes. Los cambios de acceso, rol y asignación quedan en la auditoría administrativa. El alcance de cada consulta consta en [Permisos](ME-PERMISOS.md).
 
 ## Cadena
 

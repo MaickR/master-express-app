@@ -19,7 +19,7 @@ Estas decisiones siguen abiertas. El sistema mantiene las reglas vigentes mientr
 15. ¿Habrá descuentos, devoluciones o anulaciones en V1 y quién las autoriza?
 16. ¿Qué medios de pago se capturan y cuáles exigen referencia?
 17. ¿Cómo se entrega y concilia el efectivo con Finanzas?
-18. Si una inscripción con ventas cambia de vendedor, ¿quién conserva el historial y quién puede seguir abonando?
+18. La conservación de la autoría y la consulta administrativa están [confirmadas](ME-BUSINESS-RULES.md#rotación-de-vendedores-aprobada). Tras una reasignación, ¿qué puede consultar cada vendedor y quién puede seguir registrando abonos en las ventas anteriores?
 19. ¿El vendedor puede dar de alta un graduando durante la ceremonia o solo atiende inscripciones ya asignadas?
 20. Sin conexión, ¿qué datos autorizados debe consultar y durante cuántas horas?
 21. ¿Qué aviso de pago recibe el graduando y en qué momento: al registrar, al sincronizar o al confirmar Finanzas?

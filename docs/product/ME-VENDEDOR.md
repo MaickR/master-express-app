@@ -77,7 +77,7 @@ Registrar abono admite serie de hasta 40 caracteres, número físico de hasta 64
 
 Guardar borrador conserva el UUID y los datos mínimos en IndexedDB. Un abono provisional se guarda con la operación de venta de la que depende. Se registra primero la venta y luego se usa Revisar abono en Operaciones pendientes para confirmar con el contexto autorizado. Los envíos ya preparados conservan su dependencia. Una respuesta desconocida se recupera con el UUID y contenido originales. Los borradores no suman dinero. La cola local no acredita la confirmación de Finanzas.
 
-Siguen pendientes de Ernesto las taloneras y medios definitivos, las correcciones y anulaciones, los descuentos y devoluciones, la cardinalidad de ventas y paquetes, el historial tras reasignación, los abonos después de cancelar el evento y los avisos al graduando. La aprobación estética y la aceptación humana siguen pendientes.
+Siguen pendientes de Ernesto las taloneras y medios definitivos, las correcciones y anulaciones, los descuentos y devoluciones, la cardinalidad de ventas y paquetes, los permisos de ambos vendedores tras reasignación, los abonos después de cancelar el evento y los avisos al graduando. La aprobación estética y la aceptación humana siguen pendientes.
 
 ## ME-VEN-05 · Operación sin conexión
 
@@ -116,9 +116,11 @@ Sin red o sin respuesta del servicio, una copia vigente aporta programación pre
 
 Chrome con React, Laravel y MySQL verificó seis sesiones de QA y comparó UI, API y SQL para la venta de $350.000, con $150.000 registrados y $100.000 confirmados. Los otros tres importes fueron $50.000 por verificar, $250.000 por recaudar y $200.000 de máximo registrable. Un borrador local de $50.000 dejó las seis cifras iguales. Tras confirmar el abono pendiente, la UI, la API y SQL mostraron $150.000 confirmados, $0 por verificar, $200.000 por recaudar y $200.000 de máximo registrable. La aceptación humana, la aprobación estética y las pruebas de instalación en dispositivos reales siguen pendientes.
 
-## Fases siguientes
+## ME-VEN-07 · Consulta histórica autorizada
 
-- ME-VEN-07. QA de cierre.
+En Resumen Financiero o en Consulta comercial, busque por nombre actual o número de cuenta interna en Ventas y recibos. El filtro afecta solo el listado y conserva la paginación del servidor. La ficha identifica a quien vendió, registró cada recibo y confirmó cada recaudo. En Cuentas internas, Registro de actividad incluye las asignaciones y los movimientos en los que la cuenta fue la afectada. El responsable de cada acción sigue siendo quien la ejecutó.
+
+Los contratos de listado y detalle de ventas admiten `historial=1` para Administración y Finanzas. El listado acepta `vendedor` y `vendedor_id`. El modo histórico es incompatible con `propias`. El número identifica la cuenta estable y permite distinguir homónimos. El nombre y el estado se consultan al momento de la lectura. No se reconstruyen nombres anteriores ni roles previos ausentes de la auditoría.
 
 ## Riesgos documentados
 
@@ -128,7 +130,7 @@ Chrome con React, Laravel y MySQL verificó seis sesiones de QA y comparó UI, A
 - Retirar la asignación oculta la venta al vendedor y la conserva en la base.
 - Una referencia física repetida en la misma serie responde conflicto.
 - Una venta nueva se rechaza si el evento fue cancelado. El efecto de un abono sobre una venta de un evento cancelado después no tiene regla aprobada.
-- El historial visible tras la reasignación espera la decisión de Ernesto.
+- La [rotación](ME-BUSINESS-RULES.md#rotación-de-vendedores-aprobada) conserva el historial administrativo. Los permisos posteriores de los vendedores siguen sujetos a la pregunta 18.
 - El reintento idempotente queda sujeto a la sesión y al ámbito vigentes. No debe devolver datos de un ámbito revocado.
 
 ## Contratos vigentes de escritura

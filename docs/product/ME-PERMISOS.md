@@ -18,3 +18,11 @@ El [contrato de dominio](ME-DOMINIO-V1.md) describió el acceso comercial de Ven
 | Confirmar dinero desde el dispositivo | Denegado | Denegado | Denegado |
 
 Graduando e Institución no reciben facultades nuevas. Inventario sigue sin destino operativo.
+
+## Historial y acceso vigente
+
+La [regla de rotación](ME-BUSINESS-RULES.md#rotación-de-vendedores-aprobada) confirma la consulta histórica autorizada. Administración consulta la actividad de cuentas y asignaciones. Administración y Finanzas pueden buscar ventas por autor y consultar sus recibos. Solo Finanzas confirma recaudos y debe ser una persona diferente de quien registró el abono.
+
+En Cuentas internas, suspender o reemplazar el rol revoca sesiones. Reactivar conserva la identidad y los roles existentes. Restituir el rol exige seleccionar Vendedor de nuevo. Las asignaciones permanecen hasta su retiro explícito. Antes de restituir el acceso, revise las asignaciones vigentes. El reemplazo sustituye todos los roles internos del destinatario y no admite cuentas con roles externos ni la principal.
+
+El vendedor conserva únicamente las ventas propias con asignación vigente. El reemplazo no hereda las ventas del anterior. La pregunta 18 identifica las posibles excepciones aún sin aprobar.
