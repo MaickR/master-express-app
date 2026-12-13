@@ -43,6 +43,7 @@ Route::middleware(['auth:web', VerificarCuentaDeConsulta::class, 'throttle:100,1
     Route::post('/inscripciones/alta-operativa', [AltasOperativasController::class, 'store'])->middleware('throttle:30,1');
     Route::get('/inscripciones/{registro}', 'inscripcion')->whereNumber('registro');
     Route::get('/ventas', 'index');
+    Route::get('/recibos', 'recibos');
     Route::get('/ventas/informe', 'informe');
     Route::post('/ventas', 'operar');
     Route::get('/ventas/{venta}', 'show')->whereUuid('venta');

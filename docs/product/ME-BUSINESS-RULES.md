@@ -40,11 +40,15 @@ Ernesto no ha cerrado las preguntas 9 y 19. Esta fase adopta una regla provision
 
 ## Comportamiento observado, no aprobado como cardinalidad
 
-`asignaciones_comerciales` admite varios vendedores por inscripción. `ventas` no impide otra venta de la misma inscripción. `OperacionComercialTest` crea una segunda venta del mismo registro con otro paquete. Eso no decide la pregunta de varios paquetes.
+`asignaciones_comerciales` admite varios vendedores por inscripción. `ventas` no impide otra venta de la misma inscripción. `OperacionComercialTest` crea una segunda venta del mismo registro con otro paquete. Eso no decide si una inscripción debería limitarse a una sola venta. Esa parte de la pregunta 12 sigue abierta.
+
+## Varios paquetes en una venta
+
+ME-VEN-08C autoriza una o varias líneas de paquetes distintos dentro de la misma venta. El tope de 20 líneas es técnico. No autoriza repetir el mismo paquete, descuentos, anulaciones, devoluciones ni redistribuir abonos. El precio de cada línea y el total de la venta se copian al registrar. Un cambio posterior del catálogo no los reescribe. El abono pertenece a la venta. Finanzas confirma el recaudo.
 
 ## Dinero
 
-El precio de la venta se copia del paquete activo en la revisión enviada. Un cambio posterior del catálogo no reescribe esa fila. El saldo financiero resta solo abonos confirmados. El máximo de un abono nuevo resta todos los abonos ya registrados. Los importes viajan como enteros en pesos, sin punto flotante.
+El total de la venta es la suma de sus líneas, en pesos enteros. En una venta de un solo paquete ese total coincide con el precio de la línea. El saldo financiero resta solo abonos confirmados. El máximo de un abono nuevo resta todos los abonos ya registrados. Los importes viajan como enteros, sin punto flotante. Una consulta no debe sumar el total de la venta después de cruzarla con sus líneas o sus recibos.
 
 ## Idempotencia
 

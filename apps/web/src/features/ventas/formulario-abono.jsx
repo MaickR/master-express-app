@@ -129,7 +129,7 @@ export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, e
     {datos && disponible && <ConfirmacionAccion abierta cambiar={valor => { if (!valor) revisar(null); }}
       titulo="Confirmar abono" accion="Confirmar abono" confirmar={() => guardar(datos, true)}
       descripcion={<span className="block space-y-2 [overflow-wrap:anywhere]">
-        <span className="block">{ficha.inscripcion?.nombre ?? 'Inscripción ' + ficha.registro_id} · {ficha.nombre_paquete}</span>
+        <span className="block">{ficha.inscripcion?.nombre ?? 'Inscripción ' + ficha.registro_id} · {(ficha.lineas ?? []).map(linea => linea.nombre_paquete).join(', ') || ficha.nombre_paquete}</span>
         <span className="block">Serie {datos.serie} · Recibo {datos.referencia_fisica}</span>
         <strong className="block">{datos.medio} · {formatoCOP(datos.importe_cop)}</strong>
       </span>} />}

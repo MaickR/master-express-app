@@ -41,6 +41,37 @@ async function enAmbito(cuenta, rol, operar) {
 }
 
 const formatoUuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+
+function contenidoLocal(tipo, contenido) {
+  if (tipo === 'abono') {
+    return Object.fromEntries(['importe_cop', 'serie', 'referencia_fisica', 'medio'].map(campo => {
+      const valor = contenido?.[campo];
+      if (typeof valor !== 'string' || valor.length > 64) throw new Error('Campo comercial inválido.');
+      return [campo, valor];
+    }));
+  }
+  const registro = contenido?.registro_id;
+  if (typeof registro !== 'string' || registro.length > 64) throw new Error('Campo comercial inválido.');
+  if (Array.isArray(contenido.lineas)) {
+    if (contenido.lineas.length < 1 || contenido.lineas.length > 20) throw new Error('Campo comercial inválido.');
+    const vistos = new Set();
+    const lineas = contenido.lineas.map(linea => {
+      const paquete = linea?.paquete_id;
+      const revision = linea?.revision_paquete;
+      if (typeof paquete !== 'string' || typeof revision !== 'string' || paquete.length > 64 || revision.length > 64 || vistos.has(paquete)) {
+        throw new Error('Campo comercial inválido.');
+      }
+      vistos.add(paquete);
+      return { paquete_id: paquete, revision_paquete: revision };
+    });
+    return { registro_id: registro, lineas };
+  }
+  return Object.fromEntries(['registro_id', 'paquete_id', 'revision_paquete'].map(campo => {
+    const valor = contenido?.[campo];
+    if (typeof valor !== 'string' || valor.length > 64) throw new Error('Campo comercial inválido.');
+    return [campo, valor];
+  }));
+}
 const estados = new Set(['borrador', 'pendiente', 'sincronizando', 'sincronizado', 'error', 'conflicto', 'incierto']);
 const motivos = new Set(['paquete-modificado', 'paquete-retirado', 'ceremonia-cancelada', 'referencia-duplicada',
   'contenido-distinto', 'cuenta-diferente', 'importe-rechazado']);
@@ -50,12 +81,7 @@ export function guardarBorrador(cuenta, borrador, reemplaza) {
   if (!formatoUuid.test(operationId) || !estados.has(estado) || !['venta', 'abono'].includes(tipo)) throw new Error('Borrador inválido.');
   if ((ventaId && !formatoUuid.test(ventaId)) || (dependeDe && !formatoUuid.test(dependeDe)) ||
       (resultado && !formatoUuid.test(resultado))) throw new Error('Referencia comercial inválida.');
-  const campos = tipo === 'venta' ? ['registro_id', 'paquete_id', 'revision_paquete'] : ['importe_cop', 'serie', 'referencia_fisica', 'medio'];
-  const minimo = Object.fromEntries(campos.map(campo => {
-    const valor = contenido?.[campo];
-    if (typeof valor !== 'string' || valor.length > 64) throw new Error('Campo comercial inválido.');
-    return [campo, valor];
-  }));
+  const minimo = contenidoLocal(tipo, contenido);
   return enAmbito(cuenta, 'vendedor', (base, ambito) => ejecutar(base, 'borradores', 'readwrite', almacen => {
     const fila = { ambito, operationId, tipo, estado, contenido: minimo, ventaId, dependeDe, resultado,
       codigo: Number.isInteger(borrador.codigo) ? borrador.codigo : undefined,

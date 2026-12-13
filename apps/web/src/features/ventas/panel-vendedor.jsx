@@ -58,7 +58,8 @@ function PanelCuenta({ identidad }) {
   function elegir(id) {
     if (id === seccion) return;
     const anterior = historial.current.get(id);
-    const seleccion = { borrador: parametros.get('borrador'), registro_id: parametros.get('registro_id'), paquete_id: parametros.get('paquete_id') };
+    const seleccion = Object.fromEntries(['borrador', 'registro_id', 'paquete_id', 'paquetes', 'nueva', 'contexto_ceremonia']
+      .filter(campo => parametros.get(campo)).map(campo => [campo, parametros.get(campo)]));
     if (seccion === 'ventas' && id === 'catalogo') {
       const filtrosCatalogo = new URLSearchParams(anterior?.url.split('?')[1]);
       navegar(rutaVendedor(id, { buscar: filtrosCatalogo.get('buscar'), ...seleccion }), {

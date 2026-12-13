@@ -13,7 +13,7 @@ Estas decisiones siguen abiertas. El sistema mantiene las reglas vigentes mientr
 9. ¿La asignación masiva debe tomar una ceremonia, un programa o una selección de inscripciones? Confirme quién puede ejecutarla, cómo resolver asignaciones parciales y si puede retirar o añadir varios vendedores en la misma operación. ME-VEN-08B implementó una autorización provisional por ceremonia, distinta de la asignación individual, mientras esta pregunta sigue abierta.
 10. ¿Qué tipo de baja se autoriza para graduandos que conservan inscripciones, cuentas vinculadas o movimientos? Confirme qué registros pueden volver a operación y cuál será el destino de los marcadores de Base44 que no tienen correspondencia demostrada en Laravel.
 11. ¿Cómo se organizan las taloneras y quién autoriza una serie y una referencia física?
-12. ¿Una inscripción puede tener una sola venta o varias, y cada venta uno o varios paquetes?
+12. ¿Una inscripción puede tener una sola venta o varias, y cada venta uno o varios paquetes? ME-VEN-08C solo autoriza varias líneas de paquetes distintos en una misma venta. Varias ventas por inscripción siguen siendo el comportamiento ya existente y esta pregunta no queda cerrada.
 13. ¿Se puede cambiar el paquete de una venta ya registrada y qué ocurre con los abonos ya hechos?
 14. ¿Quién corrige un recibo y cómo queda el recibo anterior?
 15. ¿Habrá descuentos, devoluciones o anulaciones en V1 y quién las autoriza?

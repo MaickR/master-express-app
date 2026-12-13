@@ -140,6 +140,8 @@ El detalle agrupa identidad, paquete y seis cifras en una superficie compacta. E
 
 Estas composiciones están implementadas y pendientes de aprobación estética. La copia privada de consulta y los indicadores consolidados corresponden a fases posteriores.
 
+En ME-VEN-08C, Nueva venta reúne graduando, paquetes y pago inicial en una pantalla. Catálogo usa dos acciones con texto, Ver detalle y Agregar paquete. Ventas y recibos conserva un solo destino y separa las pestañas Ventas y Recibos. El total de la venta y el subtotal de cada línea se muestran por separado. Un abono registrado no se presenta como recaudo confirmado.
+
 ## Composición del Panel Principal en ME-VEN-06
 
 El encabezado operativo alinea el saludo y la acción de venta. La primera sección reúne tres métricas de actividad y tres cifras financieras. Las tarjetas enlazadas ofrecen un solo foco visible por indicador. La programación y las operaciones por atender forman dos columnas cuando hay ancho y se apilan en teléfono. La ficha compartida de ceremonia conserva sus datos etiquetados y devuelve el foco al botón que la abrió.

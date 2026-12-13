@@ -38,7 +38,7 @@ export function TarjetaPaquete({ paquete, acciones, mostrarDescripcion = false }
           </ul> : <p className="mt-1 text-sm text-muted-foreground">Sin componentes registrados.</p>}
         </div>
       </div>
-      <footer className="flex flex-wrap justify-end gap-1 border-t px-2 py-1">{acciones}</footer>
+      <footer className="mt-auto flex flex-wrap gap-2 border-t p-3">{acciones}</footer>
     </CardContent>
   </Card>;
 }

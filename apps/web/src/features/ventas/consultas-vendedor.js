@@ -5,6 +5,14 @@ import { paneles } from '@/features/acceso/destinos';
 import { useCopiaDisponible } from './copia-vendedor';
 import { consultarCopiaVendedor, tieneConsultaLocal } from './consultas-locales-vendedor';
 
+export function idsCarrito(valores) {
+  const leer = campo => (typeof valores.get === 'function' ? valores.get(campo) : valores?.[campo]) ?? '';
+  const ids = String(leer('paquetes')).split(',').map(id => id.trim()).filter(id => /^[1-9]\d{0,19}$/.test(id));
+  const suelto = String(leer('paquete_id'));
+  if (/^[1-9]\d{0,19}$/.test(suelto) && !ids.includes(suelto)) ids.push(suelto);
+  return ids.filter((id, indice) => ids.indexOf(id) === indice);
+}
+
 export function rutaVendedor(seccion, valores = {}) {
   const parametros = new URLSearchParams(seccion === 'panel' ? {} : { seccion });
   for (const [campo, valor] of Object.entries(valores)) {

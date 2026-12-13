@@ -150,7 +150,7 @@ export function InformeVentas({ actorId }) {
   return <InformeAutoritativo actorId={actorId} ruta="/api/comercial/ventas/informe" titulo="Ventas y recaudos" archivo="ventas"
     columnas={['Venta', 'Paquete', 'Registro de la venta', 'Precio COP', 'Abonado COP', 'Recaudado COP', 'Saldo COP']}
     consultar={consultarVentasInforme} mostrar={fila => <>
-      <p className="break-words font-semibold">{fila.nombre_paquete}</p><p className="text-sm text-muted-foreground">{fechaColombiana(fila.created_at)}</p>
+      <p className="break-words font-semibold">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete}</p><p className="text-sm text-muted-foreground">{fechaColombiana(fila.created_at)}</p>
       <p className="mt-2 text-sm tabular-nums">Precio {formatoCOP(fila.precio_cop)} · Recaudado {formatoCOP(fila.recaudado_cop)} · Saldo {formatoCOP(fila.saldo_cop)}</p>
     </>}
     presentar={(datos, importeExcel) => datos.filas.map(fila => [fila.id, fila.paquete, fila.registrada_en,

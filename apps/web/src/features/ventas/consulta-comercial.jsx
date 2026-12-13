@@ -152,7 +152,7 @@ function ResultadosVentas({ actorId, rol, periodo, atencion, autor }) {
     {lista.isSuccess && <>{!lista.data.total && <p role="status">{atencion || Object.keys(autor).length || Object.keys(periodo).length ? 'Sin ventas para este filtro.' : 'Sin ventas registradas.'}</p>}
       {lista.data.data.map(fila => <button key={fila.id} className="panel-acceso w-full flex-wrap justify-between text-left [overflow-wrap:anywhere]"
         aria-expanded={venta === fila.id} onClick={evento => abrir(fila.id, evento.currentTarget)}>
-        <span className="min-w-0 space-y-1"><strong>{fila.nombre_paquete} · {formatoCOP(fila.precio_cop)}</strong>
+        <span className="min-w-0 space-y-1"><strong>{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete} · {formatoCOP(fila.precio_cop)}</strong>
           <Autoria fila={fila} />
           <span className="block text-sm">{fechaColombiana(fila.created_at)} · Venta {fila.id.slice(0, 8)}</span>
         </span>
@@ -166,10 +166,13 @@ function ResultadosVentas({ actorId, rol, periodo, atencion, autor }) {
       {detalle.isPending && <p>Consultando recibos…</p>}
       {detalle.error?.estado === 404 && <p role="alert">Esta venta ya no está disponible en tu ámbito.</p>}
       {detalle.isError && <Button onClick={() => detalle.refetch()}>Reintentar detalle</Button>}
-      {ficha && <><div><h3 className="font-heading text-lg font-semibold">{ficha.nombre_paquete} · {formatoCOP(ficha.precio_cop)}</h3>
+      {ficha && <><div><h3 className="font-heading text-lg font-semibold">{(ficha.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || ficha.nombre_paquete} · {formatoCOP(ficha.precio_cop)}</h3>
         <Autoria fila={ficha} />
         <p className="text-sm">{fechaColombiana(ficha.created_at)} · Venta {ficha.id.slice(0, 8)}</p></div>
-        {ficha.componentes.map((c,i) => <p key={i}>{c.nombre} × {c.cantidad}</p>)}
+        {(ficha.lineas?.length ? ficha.lineas : [{ nombre_paquete: ficha.nombre_paquete, precio_cop: ficha.precio_cop, componentes: ficha.componentes }]).map(linea => <div key={linea.posicion ?? linea.paquete_id ?? linea.nombre_paquete} className="text-sm">
+          <p className="font-medium">{linea.nombre_paquete}{linea.precio_cop ? ' · ' + formatoCOP(linea.precio_cop) : ''}</p>
+          {(linea.componentes ?? []).map((componente, indice) => <p key={indice}>{componente.nombre} × {componente.cantidad}</p>)}
+        </div>)}
         {!ficha.recibos.total && <p>{atencion === 'abonos-por-confirmar' ? 'Sin abonos por confirmar.' : 'Sin abonos registrados.'}</p>}
         {ficha.recibos.data.map(r => <div key={r.id} className="space-y-2 border-b pb-2">
           <p className="break-words">{r.serie} · {r.referencia_fisica} · {formatoCOP(r.importe_cop)} · {r.medio} · {r.confirmado_en ? 'Confirmado' : 'Por verificar'}</p>

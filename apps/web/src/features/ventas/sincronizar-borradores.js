@@ -55,9 +55,34 @@ async function enviar(actorId, fila, venta) {
   }
 }
 
+export function lineasDe(contenido) {
+  if (Array.isArray(contenido?.lineas) && contenido.lineas.length) {
+    return contenido.lineas.map(linea => ({ paquete_id: String(linea.paquete_id), revision_paquete: String(linea.revision_paquete) }));
+  }
+  if (contenido?.paquete_id) return [{ paquete_id: String(contenido.paquete_id), revision_paquete: String(contenido.revision_paquete ?? '') }];
+  return [];
+}
+
+export function contenidoVenta(registroId, paquetes) {
+  const lineas = paquetes.map(paquete => ({ paquete_id: String(paquete.id), revision_paquete: String(paquete.revision) }));
+  if (lineas.length === 1) {
+    return { registro_id: String(registroId), paquete_id: lineas[0].paquete_id, revision_paquete: lineas[0].revision_paquete };
+  }
+  return { registro_id: String(registroId), lineas };
+}
+
+function firmaPaquetes(contenido) {
+  return lineasDe(contenido).map(linea => linea.paquete_id).sort().join(',');
+}
+
+function firmaRevision(contenido) {
+  return lineasDe(contenido).map(linea => linea.paquete_id + '=' + linea.revision_paquete).sort().join('&');
+}
+
 export function mismaVenta(fila, contenido) {
+  const paquetes = firmaPaquetes(contenido);
   return fila.tipo === 'venta' && fila.contenido.registro_id === contenido.registro_id
-    && fila.contenido.paquete_id === contenido.paquete_id;
+    && paquetes !== '' && firmaPaquetes(fila.contenido) === paquetes;
 }
 
 // La lectura y la reserva ocurren bajo el mismo bloqueo que usa la sincronización.
@@ -69,7 +94,7 @@ export function prepararOperacion(actorId, datos, confirmar, anterior) {
     if (original?.estado === 'sincronizado' && mismaVenta(original, datos.contenido)) return original;
     const revisarRevision = datos.tipo === 'venta' && original?.estado === 'conflicto' &&
       original.motivo === 'paquete-modificado' && mismaVenta(original, datos.contenido) &&
-      original.contenido.revision_paquete !== datos.contenido.revision_paquete;
+      firmaRevision(original.contenido) !== firmaRevision(datos.contenido);
     if (datos.operationId && !revisarRevision && (!original || original.tipo !== datos.tipo || original.estado !== 'borrador')) {
       throw new ErrorOperacion('La operación cambió. Revisa Operaciones pendientes.');
     }

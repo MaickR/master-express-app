@@ -447,7 +447,7 @@ class ComercialController extends Controller
             }
             $consulta->leftJoinSub($this->datosInscripcion($ambito), 'persona', 'persona.id', '=', 'ventas.registro_id')
                 ->addSelect('persona.nombre', 'persona.institucion', 'persona.ceremonia', 'persona.fecha');
-            $this->buscarEn($consulta, $entrada, ['persona.nombre']);
+            $this->buscarVentas($consulta, $entrada);
             foreach (['institucion_id', 'ceremonia_id'] as $campo) {
                 if (isset($entrada[$campo])) {
                     $consulta->where('persona.'.$campo, $entrada[$campo]);
@@ -460,10 +460,65 @@ class ComercialController extends Controller
             'abonos-por-confirmar' => $consulta->whereRaw('pagos.abonado > pagos.confirmado'),
             default => null,
         };
-        $pagina = $this->conImportes($consulta)->orderByDesc('ventas.created_at')->orderByDesc('ventas.id')->paginate(25)->toArray();
+        $pagina = $this->conImportes($consulta)->orderByDesc('ventas.created_at')->orderByDesc('ventas.id')->paginate(25);
+        $this->adjuntarResumenLineas($pagina->getCollection());
+        $arreglo = $pagina->toArray();
         if ($opciones !== null) {
-            $pagina['opciones'] = $opciones;
+            $arreglo['opciones'] = $opciones;
         }
+
+        return $this->respuesta($arreglo);
+    }
+
+    public function recibos(Request $request): JsonResponse
+    {
+        $entrada = $request->validate([
+            'page' => ['sometimes', 'integer', 'between:1,1000000'],
+            'buscar' => ['sometimes', 'string', 'max:150'],
+            'estado' => ['sometimes', 'in:por-verificar,confirmado'],
+            'desde' => ['sometimes', 'date_format:Y-m-d'],
+            'hasta' => ['sometimes', 'date_format:Y-m-d', ...($request->filled('desde') ? ['after_or_equal:desde'] : [])],
+            'propias' => ['sometimes', 'boolean'],
+        ]);
+        $actor = $request->user();
+        $propias = $request->boolean('propias');
+        $consulta = DB::table('abonos')->join('ventas', 'ventas.id', '=', 'abonos.venta_id');
+        if ($propias || ! $actor->roles()->whereIn('codigo', ['administrador', 'finanzas'])->exists()) {
+            $this->limitarAlVendedor($consulta, $actor);
+        } else {
+            $this->autorizar($actor, ['administrador', 'finanzas']);
+        }
+        foreach (['desde' => '>=', 'hasta' => '<'] as $campo => $signo) {
+            if (isset($entrada[$campo])) {
+                $fecha = Carbon::parse($entrada[$campo], 'America/Bogota')->startOfDay();
+                $consulta->where('abonos.created_at', $signo, ($campo === 'hasta' ? $fecha->addDay() : $fecha)->utc());
+            }
+        }
+        match ($entrada['estado'] ?? null) {
+            'por-verificar' => $consulta->whereNull('abonos.confirmado_en'),
+            'confirmado' => $consulta->whereNotNull('abonos.confirmado_en'),
+            default => null,
+        };
+        $consulta->leftJoin('registros', 'registros.id', '=', 'ventas.registro_id')
+            ->leftJoin('graduandos', 'graduandos.id', '=', 'registros.graduando_id')
+            ->leftJoin('ceremonias', 'ceremonias.id', '=', 'registros.ceremonia_id');
+        $this->buscarEn($consulta, $entrada, ['graduandos.nombre_completo', 'abonos.referencia_fisica', 'abonos.serie']);
+        $consulta->select(
+            'abonos.id', 'abonos.venta_id', 'abonos.serie', 'abonos.referencia_fisica', 'abonos.medio',
+            'abonos.created_at', 'abonos.confirmado_en', 'graduandos.nombre_completo as nombre', 'ceremonias.nombre as ceremonia'
+        )->selectRaw('CAST(abonos.importe_cop AS CHAR) importe_cop');
+        if (Schema::hasTable('lineas_venta')) {
+            $consulta->selectSub(DB::table('lineas_venta')->selectRaw('COUNT(*)')->whereColumn('lineas_venta.venta_id', 'ventas.id'), 'lineas_total');
+        } else {
+            $consulta->selectRaw('1 as lineas_total');
+        }
+        $pagina = $consulta->orderByDesc('abonos.created_at')->orderByDesc('abonos.id')->paginate(25);
+        $pagina->setCollection($pagina->getCollection()->map(function (object $fila): object {
+            $fila->importe_cop = $this->textoEntero($fila->importe_cop);
+            $fila->lineas_total = (int) $fila->lineas_total;
+
+            return $fila;
+        }));
 
         return $this->respuesta($pagina);
     }
@@ -479,6 +534,7 @@ class ComercialController extends Controller
                 CAST(COALESCE(abonado,0) AS CHAR) abonado_cop, CAST(precio_cop - COALESCE(confirmado,0) AS CHAR) saldo_cop')
                 ->orderBy('ventas.created_at')->orderBy('ventas.id')->limit(1001)->get();
             abort_if($filas->count() > 1000, 422, 'Acota la consulta a un máximo de 1000 ventas por archivo.');
+            $nombres = $this->nombresPorVenta($filas->pluck('id'));
 
             return $this->respuesta([
                 'generado_en' => now('America/Bogota')->toIso8601String(),
@@ -486,7 +542,8 @@ class ComercialController extends Controller
                 'totales' => $this->agregado($request->user(), $filtros),
                 'filas' => $filas->map(fn (object $fila): array => [
                     'id' => $fila->id,
-                    'paquete' => $fila->nombre_paquete,
+                    'paquete' => ($nombres->get($fila->id) ?? null) ? implode(' · ', $nombres->get($fila->id)) : $fila->nombre_paquete,
+                    'lineas_total' => count($nombres->get($fila->id, [$fila->nombre_paquete])),
                     'precio_cop' => $this->textoEntero($fila->precio_cop),
                     'abonado_cop' => $this->textoEntero($fila->abonado_cop),
                     'recaudado_cop' => $this->textoEntero($fila->recaudado_cop),
@@ -525,6 +582,8 @@ class ComercialController extends Controller
         }
         $fila->componentes = json_decode($fila->componentes, true, flags: JSON_THROW_ON_ERROR);
         $fila->precio_cop = $this->textoEntero($fila->precio_cop);
+        $fila->lineas = $this->lineasDeVenta($venta, $fila);
+        $fila->lineas_total = count($fila->lineas);
         $recibos = DB::table('abonos')->where('venta_id', $venta)
             ->when(isset($entrada['atencion']), fn (Builder $recibos) => $recibos->whereNull('confirmado_en'))
             ->orderByDesc('created_at')->orderByDesc('id')
@@ -552,9 +611,15 @@ class ComercialController extends Controller
         $this->autorizar($request->user(), $roles);
         $reglas = ['operation_id' => ['required', 'uuid']];
         if ($accion === 'vender') {
-            foreach (['registro_id', 'paquete_id', 'revision_paquete'] as $campo) {
-                $reglas[$campo] = ['required', 'integer', 'min:1'];
-            }
+            $reglas += [
+                'registro_id' => ['required', 'integer', 'min:1'],
+                'lineas' => ['sometimes', 'array', 'min:1', 'max:20', 'prohibits:paquete_id,revision_paquete'],
+                'lineas.*' => ['array:paquete_id,revision_paquete'],
+                'lineas.*.paquete_id' => ['required', 'integer', 'min:1', 'distinct'],
+                'lineas.*.revision_paquete' => ['required', 'integer', 'min:1'],
+                'paquete_id' => ['required_without:lineas', 'integer', 'min:1'],
+                'revision_paquete' => ['required_without:lineas', 'integer', 'min:1'],
+            ];
         } elseif ($accion === 'abonar') {
             $reglas += [
                 'importe_cop' => ['required', 'string', 'regex:/\A[1-9][0-9]{0,9}\z/'],
@@ -593,14 +658,9 @@ class ComercialController extends Controller
 
                 if ($accion === 'vender') {
                     abort_unless(config('catalogo.habilitado'), 503);
-                    $paquete = Paquete::lockForUpdate()->findOrFail($datos['paquete_id']);
-                    abort_unless($paquete->activo && $paquete->retirado_en === null, 409, 'Paquete no disponible.');
-                    abort_unless($paquete->revision === (int) $datos['revision_paquete'], 409, 'Cambió la revisión del paquete.');
+                    abort_unless(Schema::hasTable('lineas_venta'), 503, 'La venta con líneas todavía no está disponible.');
                     $venta = (string) Str::uuid();
-                    DB::table('ventas')->insert(['id' => $venta, 'vendedor_id' => $actor->id, 'registro_id' => $datos['registro_id'],
-                        'paquete_id' => $paquete->id, 'revision_paquete' => $paquete->revision, 'referencia' => $paquete->referencia,
-                        'nombre_paquete' => $paquete->nombre, 'precio_cop' => $paquete->precio,
-                        'componentes' => json_encode($paquete->componentes ?? [], JSON_THROW_ON_ERROR), 'created_at' => now()]);
+                    $this->registrarVenta($venta, $actor->id, (int) $datos['registro_id'], $this->lineasPedidas($datos));
                 } elseif ($accion === 'abonar') {
                     $disponible = (int) $fila->precio_cop - (int) DB::table('abonos')->where('venta_id', $venta)->sum('importe_cop');
                     if ((int) $datos['importe_cop'] > $disponible) {
@@ -660,6 +720,142 @@ class ComercialController extends Controller
             'por_verificar_cop' => $this->textoEntero($fila->por_verificar_cop),
             'maximo_cop' => $this->textoEntero($fila->maximo_cop),
         ] : $totales;
+    }
+
+    private function buscarVentas(Builder $consulta, array $datos): void
+    {
+        if (! isset($datos['buscar'])) {
+            return;
+        }
+        $patron = '%'.strtr($datos['buscar'], ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+        $consulta->where(function (Builder $filas) use ($patron): void {
+            $filas->whereRaw("persona.nombre LIKE ? ESCAPE '!'", [$patron]);
+            if (Schema::hasTable('lineas_venta')) {
+                $filas->orWhereExists(function (Builder $lineas) use ($patron): void {
+                    $lineas->selectRaw('1')->from('lineas_venta')->whereColumn('lineas_venta.venta_id', 'ventas.id')
+                        ->where(function (Builder $nombres) use ($patron): void {
+                            $nombres->whereRaw("lineas_venta.nombre_paquete LIKE ? ESCAPE '!'", [$patron])
+                                ->orWhereRaw("lineas_venta.referencia LIKE ? ESCAPE '!'", [$patron]);
+                        });
+                });
+            }
+        });
+    }
+
+    private function adjuntarResumenLineas(Collection $filas): void
+    {
+        $grupos = $this->gruposDeLineas($filas->pluck('id'));
+        $filas->each(function (object $fila) use ($grupos): void {
+            $lineas = $grupos->get($fila->id);
+            $fila->lineas = $lineas ? $lineas->map(fn (object $linea): array => [
+                'paquete_id' => (int) $linea->paquete_id,
+                'referencia' => $linea->referencia,
+                'nombre_paquete' => $linea->nombre_paquete,
+                'precio_cop' => $this->textoEntero($linea->precio_cop),
+            ])->values()->all() : [[
+                'nombre_paquete' => $fila->nombre_paquete,
+                'precio_cop' => $this->textoEntero($fila->precio_cop),
+            ]];
+            $fila->lineas_total = count($fila->lineas);
+        });
+    }
+
+    /** @param  Collection<int, mixed>  $ids */
+    private function nombresPorVenta(Collection $ids): Collection
+    {
+        return $this->gruposDeLineas($ids)->map(fn (Collection $lineas) => $lineas->pluck('nombre_paquete')->all());
+    }
+
+    /** @param  Collection<int, mixed>  $ids */
+    private function gruposDeLineas(Collection $ids): Collection
+    {
+        if ($ids->isEmpty() || ! Schema::hasTable('lineas_venta')) {
+            return collect();
+        }
+
+        return DB::table('lineas_venta')->whereIn('venta_id', $ids->all())->orderBy('posicion')->orderBy('id')
+            ->get(['venta_id', 'paquete_id', 'referencia', 'nombre_paquete', 'precio_cop'])->groupBy('venta_id');
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function lineasDeVenta(string $venta, object $encabezado): array
+    {
+        $filas = Schema::hasTable('lineas_venta')
+            ? DB::table('lineas_venta')->where('venta_id', $venta)->orderBy('posicion')->orderBy('id')->get()
+            : collect();
+        if ($filas->isEmpty()) {
+            return [[
+                'posicion' => 1,
+                'paquete_id' => (int) $encabezado->paquete_id,
+                'revision_paquete' => (int) $encabezado->revision_paquete,
+                'referencia' => $encabezado->referencia,
+                'nombre_paquete' => $encabezado->nombre_paquete,
+                'precio_cop' => $encabezado->precio_cop,
+                'componentes' => $encabezado->componentes,
+            ]];
+        }
+
+        return $filas->map(fn (object $linea): array => [
+            'posicion' => (int) $linea->posicion,
+            'paquete_id' => (int) $linea->paquete_id,
+            'revision_paquete' => (int) $linea->revision_paquete,
+            'referencia' => $linea->referencia,
+            'nombre_paquete' => $linea->nombre_paquete,
+            'precio_cop' => $this->textoEntero($linea->precio_cop),
+            'componentes' => json_decode($linea->componentes, true, flags: JSON_THROW_ON_ERROR),
+        ])->all();
+    }
+
+    /** @return list<array{paquete_id: int, revision_paquete: int}> */
+    private function lineasPedidas(array $datos): array
+    {
+        if (! isset($datos['lineas'])) {
+            return [['paquete_id' => (int) $datos['paquete_id'], 'revision_paquete' => (int) $datos['revision_paquete']]];
+        }
+        $lineas = [];
+        foreach ($datos['lineas'] as $linea) {
+            $id = (int) $linea['paquete_id'];
+            if (isset($lineas[$id])) {
+                throw ValidationException::withMessages(['lineas' => 'Cada paquete se incluye una sola vez.']);
+            }
+            $lineas[$id] = ['paquete_id' => $id, 'revision_paquete' => (int) $linea['revision_paquete']];
+        }
+
+        return array_values($lineas);
+    }
+
+    /** @param  list<array{paquete_id: int, revision_paquete: int}>  $lineas */
+    private function registrarVenta(string $venta, int $vendedor, int $registro, array $lineas): void
+    {
+        $ids = array_column($lineas, 'paquete_id');
+        $ordenados = $ids;
+        sort($ordenados);
+        $paquetes = Paquete::query()->lockForUpdate()->whereIn('id', $ordenados)->orderBy('id')->get()->keyBy('id');
+        abort_unless($paquetes->count() === count($ordenados), 404);
+        $total = 0;
+        $filas = [];
+        foreach ($lineas as $indice => $pedida) {
+            $paquete = $paquetes->get($pedida['paquete_id']);
+            abort_unless($paquete && $paquete->activo && $paquete->retirado_en === null, 409, 'Paquete no disponible.');
+            abort_unless($paquete->revision === $pedida['revision_paquete'], 409, 'Cambió la revisión del paquete.');
+            $precio = (int) $paquete->precio;
+            abort_if($total > 4294967295 - $precio, 422, 'El total supera el límite del catálogo.');
+            $total += $precio;
+            $filas[] = [
+                'venta_id' => $venta, 'posicion' => $indice + 1, 'paquete_id' => $paquete->id,
+                'revision_paquete' => $paquete->revision, 'referencia' => $paquete->referencia,
+                'nombre_paquete' => $paquete->nombre, 'precio_cop' => $precio,
+                'componentes' => json_encode($paquete->componentes ?? [], JSON_THROW_ON_ERROR),
+            ];
+        }
+        $primera = $filas[0];
+        DB::table('ventas')->insert([
+            'id' => $venta, 'vendedor_id' => $vendedor, 'registro_id' => $registro,
+            'paquete_id' => $primera['paquete_id'], 'revision_paquete' => $primera['revision_paquete'],
+            'referencia' => $primera['referencia'], 'nombre_paquete' => $primera['nombre_paquete'],
+            'precio_cop' => $total, 'componentes' => $primera['componentes'], 'created_at' => now(),
+        ]);
+        DB::table('lineas_venta')->insert($filas);
     }
 
     private function exigirImporte(string $valor): void

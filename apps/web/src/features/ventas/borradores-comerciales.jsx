@@ -12,7 +12,7 @@ import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { rutaVendedor } from './consultas-vendedor';
-import { conCola, ErrorOperacion, porResolver, resultadoIncierto, sincronizarBorradores } from './sincronizar-borradores';
+import { conCola, ErrorOperacion, lineasDe, porResolver, resultadoIncierto, sincronizarBorradores } from './sincronizar-borradores';
 import { useCopiaDisponible } from './copia-vendedor';
 
 const estados = { borrador: 'Borrador', pendiente: 'Envío preparado', incierto: 'Respuesta desconocida', sincronizando: 'Envío en curso', sincronizado: 'Registrado en el servidor',
@@ -153,7 +153,7 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
       const registrada = fila.estado === 'sincronizado';
       const contenidoVenta = esVenta ? fila.contenido : padre?.contenido;
       const nombre = inscripciones.get(contenidoVenta?.registro_id);
-      const paquete = paquetes.get(contenidoVenta?.paquete_id);
+      const lineas = lineasDe(contenidoVenta);
       const creada = fechaColombiana(fila.creadaEn);
       const actualizada = fechaColombiana(fila.actualizadaEn);
       const sePuedeEliminar = (!porResolver(fila) || (fila.dependeDe && fila.estado === 'pendiente' && !fila.intentos)) &&
@@ -166,9 +166,14 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
         <dl className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
           {esVenta ? <>
             <div><dt className="text-muted-foreground">Inscripción</dt><dd>{fila.contenido.registro_id}</dd></div>
-            <div><dt className="text-muted-foreground">Paquete</dt><dd>{paquete ? paquete.nombre + ' · ' + paquete.referencia : fila.contenido.paquete_id}</dd></div>
-            {paquete && String(paquete.revision) === fila.contenido.revision_paquete &&
-              <div><dt className="text-muted-foreground">Último precio conocido</dt><dd className="font-semibold tabular-nums">{formatoCOP(String(paquete.precio))}</dd></div>}
+            <div><dt className="text-muted-foreground">{lineas.length > 1 ? 'Paquetes' : 'Paquete'}</dt><dd>{lineas.map(linea => {
+              const conocido = paquetes.get(linea.paquete_id);
+              return conocido ? conocido.nombre + ' · ' + conocido.referencia : linea.paquete_id;
+            }).join(', ') || 'Sin paquete'}</dd></div>
+            {lineas.length > 0 && lineas.every(linea => {
+              const conocido = paquetes.get(linea.paquete_id);
+              return conocido && String(conocido.revision) === linea.revision_paquete;
+            }) && <div><dt className="text-muted-foreground">Último total conocido</dt><dd className="font-semibold tabular-nums">{formatoCOP(lineas.reduce((total, linea) => total + BigInt(paquetes.get(linea.paquete_id).precio), 0n).toString())}</dd></div>}
           </> : <>
             <div><dt className="text-muted-foreground">Recibo físico</dt><dd>{fila.contenido.serie} · {fila.contenido.referencia_fisica}</dd></div>
             <div><dt className="text-muted-foreground">Importe del abono</dt><dd className="font-semibold tabular-nums">
@@ -186,7 +191,8 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
           {esVenta && fila.resultado && <Button asChild><Link to={rutaVendedor('ventas', { venta_id: fila.resultado })}>Consultar venta</Link></Button>}
           {esVenta && ['borrador', 'conflicto'].includes(fila.estado) && <Button asChild>
-            <Link to={rutaVendedor('ventas', { registro_id: fila.contenido.registro_id, paquete_id: fila.contenido.paquete_id,
+            <Link to={rutaVendedor('ventas', { nueva: 1, registro_id: fila.contenido.registro_id,
+              paquetes: lineas.map(linea => linea.paquete_id).join(','),
               borrador: editable || fila.motivo === 'paquete-modificado' ? fila.operationId : '' })}>Revisar venta</Link>
           </Button>}
           {porResolver(fila) && (esVenta || ventaId) &&

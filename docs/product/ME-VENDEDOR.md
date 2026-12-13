@@ -135,7 +135,9 @@ Los contratos de listado y detalle de ventas admiten `historial=1` para Administ
 
 ## Contratos vigentes de escritura
 
-Alta de venta: `operation_id`, `registro_id`, `paquete_id`, `revision_paquete`.
+Alta de venta de un paquete: `operation_id`, `registro_id`, `paquete_id`, `revision_paquete`.
+
+Alta de varios paquetes: `operation_id`, `registro_id` y `lineas` con `paquete_id` y `revision_paquete`. No se envían precios ni totales. El mismo identificador con otro contenido responde conflicto.
 
 Abono: `operation_id`, `serie`, `referencia_fisica`, `medio`, `importe_cop`.
 

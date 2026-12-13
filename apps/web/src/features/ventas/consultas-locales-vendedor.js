@@ -31,7 +31,7 @@ function programacionGuardada(copia, ahora) {
   } };
 }
 
-const recursos = new Set(['panel-vendedor', 'ceremonias', 'ceremonia', 'graduandos', 'inscripcion', 'catalogo-vendedor', 'paquete-activo']);
+const recursos = new Set(['panel-vendedor', 'ceremonias', 'ceremonia', 'graduandos', 'inscripcion', 'catalogo-vendedor', 'paquete-activo', 'paquetes-carrito']);
 export const tieneConsultaLocal = recurso => recursos.has(recurso);
 
 export function consultarCopiaVendedor(copia, [recurso, filtro, pagina], ahora = new Date()) {
@@ -40,6 +40,7 @@ export function consultarCopiaVendedor(copia, [recurso, filtro, pagina], ahora =
     case 'ceremonia': return porId(copia.ceremonias, filtro);
     case 'inscripcion': return porId(copia.inscripciones, filtro);
     case 'paquete-activo': return porId(copia.paquetes, filtro);
+    case 'paquetes-carrito': return String(filtro).split(',').filter(Boolean).map(id => porId(copia.paquetes, id) ?? null);
     default: break;
   }
   const { buscar, institucion_id, ceremonia_id, desde, hasta, programacion } = filtro;

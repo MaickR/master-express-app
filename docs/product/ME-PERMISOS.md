@@ -15,7 +15,7 @@ El [contrato de dominio](ME-DOMINIO-V1.md) describió el acceso comercial de Ven
 | Registrar un graduando en una ceremonia autorizada | Denegado en esa ruta | Provisional, solo con autorización de ceremonia. No edita datos oficiales ni crea cuenta de portal | Denegado |
 | Resolver una revisión de identidad operativa | Implementado. Confirmar habilita la venta si hay documento. Corresponder no fusiona ni borra | Denegado | Denegado |
 | Consultar inscripciones asignadas y catálogo activo | Catálogo de gestión | Implementado, solo su asignación y eventos no cancelados | No es su flujo de venta |
-| Registrar venta y abono | Denegado en el alta de venta | Provisional, dentro del ámbito vigente | Denegado |
+| Registrar venta de uno o varios paquetes, y su abono | Denegado en el alta de venta | Provisional, dentro del ámbito vigente. No fija precios ni confirma el recaudo | Denegado |
 | Confirmar recaudo | Denegado en esa ruta | Denegado | Provisional. Otra persona confirma |
 | Ver una venta fuera del ámbito vigente | Consulta global | Denegado | Consulta de Finanzas |
 | Exportar ventas y conciliar | Implementado | Denegado | Implementado |

@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 
 class ReportesOperativosController extends Controller
 {
@@ -79,10 +80,20 @@ class ReportesOperativosController extends Controller
             ->join('registros as r', 'r.id', '=', 'v.registro_id')->join('ceremonias as c', 'c.id', '=', 'r.ceremonia_id')
             ->join('eventos as e', 'e.id', '=', 'c.evento_id')->whereNotNull('a.confirmado_en');
         $this->ambito($consulta, $filtros);
-        foreach (['paquete_id' => 'v.paquete_id', 'medio' => 'a.medio'] as $campo => $columna) {
-            if (isset($filtros[$campo])) {
-                $consulta->where($columna, $filtros[$campo]);
-            }
+        if (isset($filtros['paquete_id'])) {
+            $paquete = $filtros['paquete_id'];
+            $consulta->where(function (Builder $filas) use ($paquete): void {
+                $filas->where('v.paquete_id', $paquete);
+                if (Schema::hasTable('lineas_venta')) {
+                    $filas->orWhereExists(function (Builder $lineas) use ($paquete): void {
+                        $lineas->selectRaw('1')->from('lineas_venta')
+                            ->whereColumn('lineas_venta.venta_id', 'v.id')->where('lineas_venta.paquete_id', $paquete);
+                    });
+                }
+            });
+        }
+        if (isset($filtros['medio'])) {
+            $consulta->where('a.medio', $filtros['medio']);
         }
         foreach (['desde' => '>=', 'hasta' => '<'] as $campo => $operador) {
             if (isset($filtros[$campo])) {

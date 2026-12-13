@@ -12,7 +12,7 @@ import { omitirTooltipAlRestaurarFoco } from '@/shared/ui/tooltip';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
 import { consultarPaqueteActivo, listarPaquetes } from './cliente-paquetes';
 import { RegistroOperativo } from './registro-operativo';
-import { leerComercial, rutaVendedor, useConsultaVendedor, useInscripcionAsignada } from './consultas-vendedor';
+import { idsCarrito, leerComercial, rutaVendedor, useConsultaVendedor, useInscripcionAsignada } from './consultas-vendedor';
 import { DatosPaquete, TarjetaPaquete } from './tarjeta-paquete';
 
 const campos = {
@@ -34,8 +34,9 @@ function useListado(seccion) {
   const parametros = new URLSearchParams(ubicacion.search);
   const filtros = Object.fromEntries(campos[seccion].filter(campo => parametros.get(campo)).map(campo => [campo, parametros.get(campo)]));
   const pagina = Number(parametros.get('page'));
-  const seleccion = seccion !== 'ceremonias' ? Object.fromEntries(['registro_id', 'paquete_id', 'borrador']
-    .filter(campo => parametros.get(campo)).map(campo => [campo, parametros.get(campo)])) : {};
+  const seleccion = seccion !== 'ceremonias' ? Object.fromEntries(
+    ['registro_id', 'paquete_id', 'paquetes', 'borrador', 'nueva', 'contexto_ceremonia', 'vista']
+      .filter(campo => parametros.get(campo)).map(campo => [campo, parametros.get(campo)])) : {};
   return {
     filtros, seleccion, estado: ubicacion.state, url: ubicacion.pathname + ubicacion.search,
     pagina: Number.isInteger(pagina) && pagina >= 1 && pagina <= 1000000 ? pagina : 1,
@@ -89,7 +90,7 @@ function FiltrosVendedor({ seccion, listado, opciones }) {
       opciones={instituciones} inicial="Todas las instituciones" editar={editar} />}
     {seccion === 'ventas' && <SelectorFiltro campo="atencion" valor={borrador.atencion ?? ''} texto="Estado financiero"
       opciones={[{ id: 'saldo-pendiente', nombre: 'Con saldo pendiente' }, { id: 'abonos-por-confirmar', nombre: 'Con abonos por verificar' },
-        { id: 'pagada', nombre: 'Pagadas' }]} inicial="Todos los estados" editar={editar} />}
+        { id: 'pagada', nombre: 'Recaudo confirmado' }]} inicial="Todos los estados" editar={editar} />}
     {['graduandos', 'ventas'].includes(seccion) && <SelectorFiltro campo="ceremonia_id" valor={borrador.ceremonia_id ?? ''} texto="Ceremonia"
       opciones={ceremonias} inicial="Todas las ceremonias" editar={editar} />}
     {ceremonia && <SelectorFiltro campo="programacion" valor={borrador.programacion ?? ''} texto="Programación"
@@ -300,7 +301,8 @@ export function MisGraduandos({ actorId }) {
   const ficha = useInscripcionAsignada(actorId, detalle.id);
   const [aviso, avisar] = useState('');
   function atender(inscripcion) {
-    navegar(rutaVendedor('ventas', { ...listado.seleccion, registro_id: inscripcion.id }),
+    navegar(rutaVendedor('ventas', { ...listado.seleccion, nueva: 1, registro_id: inscripcion.id,
+      contexto_ceremonia: listado.filtros.ceremonia_id || inscripcion.ceremonia_id || '' }),
       { state: listado.estado?.origen?.seccion === 'ventas' ? listado.estado.origen.estado : { origen: { seccion: 'graduandos', url: listado.url, estado: listado.estado } } });
   }
   function alRegistrar(resultado) {
@@ -362,13 +364,22 @@ export function CatalogoVendedor({ actorId }) {
     signal => consultarPaqueteActivo(detalle.id, signal, actorId), detalle.id !== null);
   const inscripcion = useInscripcionAsignada(actorId, seleccion.registro_id);
   const desdeVenta = estado?.origen?.seccion === 'ventas';
-  function seleccionarPaquete(paquete) {
-    return <Button variant="outline" className="min-h-11" asChild>
-      <Link to={rutaVendedor('ventas', { ...seleccion, paquete_id: paquete.id })}
+  function agregarPaquete(paquete) {
+    const ids = idsCarrito(seleccion);
+    const id = String(paquete.id);
+    const siguientes = ids.includes(id) ? ids : [...ids, id];
+    return <Button variant="outline" className="min-h-11 flex-1" asChild>
+      <Link to={rutaVendedor('ventas', { nueva: 1, registro_id: seleccion.registro_id, paquetes: siguientes.join(','),
+        borrador: seleccion.borrador, contexto_ceremonia: seleccion.contexto_ceremonia })}
         state={desdeVenta ? estado.origen.estado : { origen: { seccion: 'catalogo', url: listado.url, estado } }}>
-        Seleccionar paquete<span className="sr-only"> {paquete.nombre}</span>
+        <Package aria-hidden="true" />{ids.includes(id) ? 'Ver en la venta' : 'Agregar paquete'}
+        <span className="sr-only"> {paquete.nombre}</span>
       </Link>
     </Button>;
+  }
+  function consultarDetalle(paquete) {
+    return <Button variant="outline" className="min-h-11 flex-1" aria-haspopup="dialog" aria-label={'Ver detalle de ' + paquete.nombre}
+      onClick={evento => detalle.mostrar(evento, paquete.id)}><Eye aria-hidden="true" />Ver detalle</Button>;
   }
   const permitirSeleccion = consulta.datos && (!seleccion.registro_id || inscripcion.datos);
 
@@ -389,16 +400,16 @@ export function CatalogoVendedor({ actorId }) {
     {consulta.datos?.data.length > 0 && <ul className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {consulta.datos.data.map(paquete => <li key={paquete.id} className="min-w-0">
         <TarjetaPaquete paquete={paquete} mostrarDescripcion acciones={<>
-          <AccionIcono icono={Eye} etiqueta="Ver detalle" aria-label={'Ver detalle de ' + paquete.nombre} aria-haspopup="dialog"
-            onClick={evento => detalle.mostrar(evento, paquete.id)} />
-          {permitirSeleccion && seleccionarPaquete(paquete)}
+          {consultarDetalle(paquete)}
+          {permitirSeleccion && agregarPaquete(paquete)}
         </>} />
       </li>)}
     </ul>}
     <PaginasConsulta listado={listado} datos={consulta.datos?.meta} ocupado={consulta.isFetching} etiqueta="Páginas del catálogo" />
     {detalle.id !== null && <DetalleConsulta {...detalle} consulta={ficha} titulo={ficha.datos?.nombre ?? 'Detalle de paquete'}
       descripcion={ficha.datos ? 'Referencia ' + ficha.datos.referencia : 'Paquete del catálogo activo'}>
-      {paquete => <><DatosPaquete paquete={paquete} />{permitirSeleccion && seleccionarPaquete(paquete)}</>}
+      {paquete => <div className="space-y-4"><DatosPaquete paquete={paquete} />
+        {permitirSeleccion && <div className="flex flex-wrap gap-2">{agregarPaquete(paquete)}</div>}</div>}
     </DetalleConsulta>}
   </section>;
 }
