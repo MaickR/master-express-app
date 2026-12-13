@@ -25,7 +25,7 @@ const motivos = {
   'referencia-duplicada': 'La serie y la referencia ya están registradas. Consulta la venta y verifica el recibo.',
   'contenido-distinto': 'El servidor tiene otros datos para este identificador. Revisa el resultado antes de continuar.',
   'cuenta-diferente': 'Inicia sesión con la cuenta que preparó la operación.',
-  'importe-rechazado': 'Laravel rechazó el importe. Consulta el máximo vigente de la venta.',
+  'importe-rechazado': 'No se aceptó el importe. Consulta el máximo vigente de la venta.',
 };
 
 export function useBorradoresComerciales(actorId) {
@@ -182,7 +182,7 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
         {!fila.motivo && [401, 403, 419].includes(fila.codigo) && <p role="alert">Vuelve a iniciar sesión con la cuenta original para continuar.</p>}
         {fila.codigo === 404 && <p role="alert">La referencia ya no está disponible en tu ámbito. Consulta con Administración.</p>}
         {fila.estado === 'incierto' && <p role="status">Puede haberse registrado. Recupera el resultado antes de repetir la operación.</p>}
-        {fila.estado === 'conflicto' && !fila.motivo && fila.codigo !== 404 && <p>Laravel rechazó los datos. Revisa la operación antes de volver a prepararla.</p>}
+        {fila.estado === 'conflicto' && !fila.motivo && fila.codigo !== 404 && <p>No se aceptaron los datos. Revisa la operación antes de volver a prepararla.</p>}
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
           {esVenta && fila.resultado && <Button asChild><Link to={rutaVendedor('ventas', { venta_id: fila.resultado })}>Consultar venta</Link></Button>}
           {esVenta && ['borrador', 'conflicto'].includes(fila.estado) && <Button asChild>

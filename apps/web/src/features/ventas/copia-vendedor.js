@@ -107,7 +107,8 @@ export function useCopiaVendedor(cuenta) {
     void cliente.cancelQueries({ queryKey: ['copia-vendedor', cuenta] })
       .then(() => limpiarConsultas(cuenta, 'vendedor')).catch(() => {});
   }, [cliente, cuenta]);
-  const retirada = restringida || (identidad !== undefined && !autorizado) || accesoRetirado(remota.error);
+  const sesionRechazada = identidad !== undefined && !autorizado;
+  const retirada = restringida || sesionRechazada || accesoRetirado(remota.error);
   const copia = retirada ? null : remota.data ?? local.data;
   const venceEn = copia?.venceEn;
   useEffect(() => {
@@ -134,7 +135,7 @@ export function useCopiaVendedor(cuenta) {
   return {
     copia: copia && { ...copia, vencida },
     datos: sinServicio && !vencida ? copia : undefined,
-    sinServicio, venceEn, autorizacion: disponible,
+    sinServicio, venceEn, sesionRechazada, autorizacion: disponible,
     estado: retirada ? 'copia-restringida' : vencida ? 'copia-vencida' : local.isError && !copia ? 'copia-inaccesible' : 'sin-copia',
     disponible, guardando: remota.isFetching, guardar: remota.refetch, fallo, invalidar,
   };

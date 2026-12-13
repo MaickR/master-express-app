@@ -63,9 +63,10 @@ export default function IndicadorConexion({ sincronizacion, rol }) {
     <PopoverTrigger asChild><button type="button" className="panel-icono-boton" aria-label={'Conectividad · ' + estado}>
       <Icono className="size-5" aria-hidden="true" />
     </button></PopoverTrigger>
-    <PopoverContent align="end" collisionPadding={10} className="w-[min(19rem,calc(100vw-1.25rem))] space-y-2 text-sm">
+    <PopoverContent aria-label="Conectividad" align="end" collisionPadding={10}
+      className="max-h-[var(--radix-popover-content-available-height)] w-[min(19rem,calc(100vw-1.25rem))] space-y-2 overflow-y-auto text-sm">
       <p className="font-semibold" role="status">{estado}</p>
-      <p>Red del dispositivo {conexion.red ? 'disponible' : 'sin conexión'}. API {conexion.conectado ? 'disponible' : 'sin respuesta verificada'}.</p>
+      <p>Red del dispositivo {conexion.red ? 'disponible' : 'sin conexión'}. Servidor {conexion.conectado ? 'disponible' : 'sin respuesta verificada'}.</p>
       {!sincronizacion && rol && <p>{rol === 'vendedor'
         ? 'Los borradores comerciales de este dispositivo se sincronizan desde tu panel.'
         : 'La consulta de información y los cambios de cuenta requieren conexión.'}</p>}

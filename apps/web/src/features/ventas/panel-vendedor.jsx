@@ -35,7 +35,7 @@ export default function PanelVendedor({ identidad }) {
 }
 
 function PanelCuenta({ identidad }) {
-  const { cerrar } = useSesion();
+  const { cerrar, comprobar } = useSesion();
   const ubicacion = useLocation();
   const navegar = useNavigate();
   const parametros = new URLSearchParams(ubicacion.search);
@@ -45,6 +45,11 @@ function PanelCuenta({ identidad }) {
   const historial = useRef(new Map());
   const copia = useCopiaVendedor(identidad.id);
   const borradores = useBorradoresComerciales(identidad.id);
+
+  // Una pestaña oculta puede conocer el rechazo antes de recuperar el foco.
+  useEffect(() => {
+    if (copia.sesionRechazada) void comprobar();
+  }, [copia.sesionRechazada, comprobar]);
 
   useEffect(() => {
     historial.current.set(seccion, { url: ubicacion.pathname + ubicacion.search, estado: ubicacion.state });
@@ -74,6 +79,7 @@ function PanelCuenta({ identidad }) {
     navegar(anterior?.url ?? rutaVendedor(id), { state: anterior?.estado });
   }
 
+  if (copia.sesionRechazada) return <p role="status">Comprobando el acceso a tu cuenta…</p>;
   return <ContextoCopiaVendedor.Provider value={copia}>
     <PanelOperativo grupos={grupos} activo={seccion} rol="Vendedor" nombre={identidad.nombre} alSeleccionar={elegir} sincronizacion={copia}>
       <div className="panel-pagina space-y-6">

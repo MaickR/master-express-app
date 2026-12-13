@@ -57,9 +57,9 @@ export default function CambioInicial({ alTerminar, alCerrar }: { alTerminar: ()
           </div>
         ))}
         {aviso && <p role="alert" className="text-sm text-destructive">{aviso}</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar contraseña'}</Button>
-          <Button type="button" disabled={ocupado} onClick={alCerrar}>Cerrar sesión</Button>
+        <div className="grid gap-2 sm:flex sm:flex-wrap">
+          <Button className="min-h-11" type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar contraseña'}</Button>
+          <Button className="min-h-11" variant="ghost" type="button" disabled={ocupado} onClick={alCerrar}>Cerrar sesión</Button>
         </div>
       </form>
     </main>

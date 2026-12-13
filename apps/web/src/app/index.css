@@ -437,6 +437,24 @@
   .panel-estado { @apply grid min-h-48 place-content-center gap-3 rounded-xl border border-border bg-card p-5 text-center; }
 }
 
+.panel-operativo[data-rol="Vendedor"] {
+  container: vendedor / inline-size;
+}
+
+/* Al ampliar el texto, los controles conservan su superficie táctil y las etiquetas pueden ocupar varias líneas. */
+@container vendedor (width < 19rem) {
+  .panel-cabecera { @apply min-h-0 gap-1 px-2; }
+  .panel-cabecera .truncate { @apply sr-only; }
+  .panel-cabecera button { @apply size-[44px] min-h-[44px] min-w-[44px] p-0; }
+  .panel-cabecera .panel-avatar { @apply size-full; font-size: min(.75rem, 16px); }
+  .panel-pagina { @apply p-2; overflow-wrap: anywhere; }
+  .panel-pagina :is(button, a) { @apply h-auto min-h-11 max-w-full whitespace-normal; }
+  .panel-pagina > header > div { @apply min-w-0 flex-wrap; }
+  .panel-pagina :is(article, section, header, form, div, dl) { min-width: 0; }
+  .panel-pagina :is(.p-4, .p-5) { @apply p-2; }
+  .panel-pagina .panel-indicadores-vendedor { @apply grid-cols-1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;

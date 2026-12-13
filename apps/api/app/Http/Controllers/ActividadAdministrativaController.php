@@ -31,6 +31,10 @@ class ActividadAdministrativaController extends Controller
 
         $consulta = DB::query()->fromSub($this->fuentes($filtros['modulo'] ?? null), 'actividad')
             ->leftJoin('users as actores', 'actores.id', '=', 'actividad.actor_id');
+        if (isset($filtros['cuenta'])) {
+            $consulta->where(fn (Builder $filtro) => $filtro->where('actividad.actor_id', $filtros['cuenta'])
+                ->orWhere('actividad.cuenta_afectada', $filtros['cuenta']));
+        }
         if (isset($filtros['actor'])) {
             $consulta->whereRaw("actores.name LIKE ? ESCAPE '!'", [$this->patron($filtros['actor'])]);
         }
@@ -40,11 +44,6 @@ class ActividadAdministrativaController extends Controller
                     ->whereExists(fn (Builder $roles) => $roles->selectRaw('1')->from('rol_user')
                         ->join('roles', 'roles.id', '=', 'rol_user.rol_id')->whereColumn('rol_user.user_id', 'actividad.actor_id')
                         ->where('roles.codigo', $filtros['rol']))));
-        }
-        if (isset($filtros['cuenta'])) {
-            $consulta->where(fn (Builder $filtro) => $filtro->where('actividad.actor_id', $filtros['cuenta'])
-                ->orWhere(fn (Builder $destino) => $destino->where('actividad.modulo', 'cuentas')
-                    ->where('actividad.referencia', (string) $filtros['cuenta'])));
         }
         if (isset($filtros['accion'])) {
             match ($filtros['accion']) {
@@ -69,7 +68,7 @@ class ActividadAdministrativaController extends Controller
             ->with('roles:id,codigo')->get(['id'])->keyBy('id');
         $pagina->through(function ($registro) use ($cuentas) {
             $registro->roles_actuales = $cuentas->get($registro->actor_id)?->roles->pluck('codigo') ?? [];
-            unset($registro->actor_id);
+            unset($registro->actor_id, $registro->cuenta_afectada);
 
             return $registro;
         });
@@ -138,12 +137,19 @@ class ActividadAdministrativaController extends Controller
                 continue;
             }
             foreach ($fuentes as $fuente) {
-                $fuente->selectRaw('? modulo', [$clave]);
+                $destino = match ($clave) {
+                    'cuentas' => 'x.cuenta_id',
+                    'asignaciones' => 'x.vendedor_id',
+                    'ventas' => 'v.vendedor_id',
+                    default => null,
+                };
+                $fuente->selectRaw('? modulo', [$clave])
+                    ->selectRaw(($destino ?? 'NULL').' cuenta_afectada');
                 $union = $union ? $union->unionAll($fuente) : $fuente;
             }
         }
 
-        return $union ?? DB::query()->selectRaw('NULL fuente, NULL id, NULL actor_id, NULL accion, NULL referencia, NULL entidad, NULL fecha, NULL resultado, NULL rol_historico, NULL modulo')->whereRaw('1 = 0');
+        return $union ?? DB::query()->selectRaw('NULL fuente, NULL id, NULL actor_id, NULL accion, NULL referencia, NULL entidad, NULL fecha, NULL resultado, NULL rol_historico, NULL modulo, NULL cuenta_afectada')->whereRaw('1 = 0');
     }
 
     private function patron(string $texto): string

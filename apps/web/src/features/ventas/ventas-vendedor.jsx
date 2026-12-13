@@ -27,7 +27,7 @@ export default function VentasVendedor({ actorId, borradores }) {
         state={{ origen: { seccion: 'ventas', url: ubicacion.pathname + ubicacion.search, estado: ubicacion.state } }}><Plus />Nueva venta</Link></Button></>;
   return <>
     <EncabezadoOperativo nivel={1} titulo={titulo} icono={Receipt} acciones={accion} />
-    {venta ? <Detalle key={venta} actorId={actorId} venta={venta} filas={borradores.filas}
+    {venta ? <Detalle key={venta + ':' + (parametros.get('abono') ?? '')} actorId={actorId} venta={venta} filas={borradores.filas}
       borradorId={parametros.get('abono')} nueva={ubicacion.state?.registrada} /> :
       nueva ? <RevisionVenta key={ubicacion.search} actorId={actorId} filas={borradores.filas}
         abrir={(id, registrada) => navegar(rutaVendedor('ventas', { venta_id: id }), {
@@ -73,6 +73,8 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
   const ubicacion = useLocation();
   const [pagina, cambiar] = useState(1);
   const [abierto, abrir] = useState(!!borradorId);
+  // Cambiar entre la ficha en línea y la provisional remonta el formulario.
+  const entrada = useRef({});
   const activador = useRef(null);
   const consulta = useConsultaVendedor(actorId, ['venta-propia', venta, pagina],
     signal => leerComercial('ventas/' + encodeURIComponent(venta), signal, { propias: 1, page: pagina, cuenta_consulta: actorId }), true, 20000);
@@ -84,8 +86,14 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
   const locales = filas.filter(f => f.tipo === 'abono' && (f.ventaId === venta || vinculadas.has(f.dependeDe)));
   const borrador = locales.find(f => f.operationId === borradorId && f.estado === 'borrador');
   const pendiente = locales.some(porResolver);
-  useEffect(() => { if (consulta.isError) abrir(false); }, [consulta.isError]);
+  useEffect(() => {
+    if (consulta.isError) {
+      entrada.current = {};
+      abrir(false);
+    }
+  }, [consulta.isError]);
   function cerrar(registrado) {
+    entrada.current = {};
     abrir(false);
     if (borradorId) navegar(rutaVendedor('ventas', { venta_id: venta }), { replace: true, state: ubicacion.state });
     if (registrado) cambiar(1);
@@ -96,7 +104,7 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
       <EstadoConsulta consulta={consulta} cargando="Consultando venta y recibos…" />
       {!consulta.disponible && <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Consultar operaciones locales</Link>}
     </>}
-    {contextoAbono && <FormularioAbono actorId={actorId} ficha={contextoAbono} borrador={borrador} disponible={false}
+    {contextoAbono && <FormularioAbono actorId={actorId} ficha={contextoAbono} borrador={borrador} entrada={entrada} disponible={false}
       actualizar={() => consulta.refetch()} cerrar={cerrar} />}
     {ficha && <>
       <ResultadoVenta ficha={ficha} nueva={nueva} />
@@ -105,7 +113,7 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
       {pendiente ? <p role="status">Revisa el resultado del abono antes de continuar. <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Operaciones pendientes</Link></p> :
         ficha.maximo_cop === '0' ? <p role="status">{ficha.saldo_cop === '0' ? 'Venta pagada.' : 'Ya se registró el total. Finanzas debe verificar los abonos.'}</p> :
         abierto ? (borradorId && !borrador ? <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Revisar operación en el dispositivo</Link> :
-          <FormularioAbono actorId={actorId} ficha={ficha} borrador={borrador} disponible={consulta.disponible}
+          <FormularioAbono actorId={actorId} ficha={ficha} borrador={borrador} entrada={entrada} disponible={consulta.disponible}
             actualizar={() => consulta.refetch()} cerrar={cerrar} />) :
           <Button ref={activador} className="flex min-h-11" onClick={() => abrir(true)}><Plus />Registrar abono</Button>}
       <h2 className="font-heading text-lg font-semibold">Recibos registrados</h2>

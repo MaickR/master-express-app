@@ -115,7 +115,7 @@ class PanelVendedorTest extends CasoMySql
 
     public function test_paginacion_y_fecha_de_venta_no_recortan_el_total_del_panel(): void
     {
-        config(['comercial.habilitado' => true]);
+        config(['comercial.habilitado' => true, 'catalogo.habilitado' => true]);
         $qa = EscenarioConsultasVendedor::preparar(Str::random(24), prefijo: 'ven06-test');
         $this->actingAs($qa['cuentas']['a']);
         $this->travelTo(now('America/Bogota')->setTime(23, 59));

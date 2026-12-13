@@ -3,6 +3,7 @@
 namespace Tests\MySql;
 
 use App\Actions\ProgramarEvento;
+use App\Http\Middleware\VerificarSolicitudComercial;
 use App\Models\Graduando;
 use App\Models\Institucion;
 use App\Models\Rol;
@@ -56,7 +57,7 @@ class SesionTest extends CasoMySql
 
         $this->app->bind(PreventRequestForgery::class, function ($app) {
             // Ejecute la comprobación real de CSRF que Laravel omite bajo PHPUnit.
-            return new class($app, $app['encrypter']) extends PreventRequestForgery
+            return new class($app, $app['encrypter']) extends VerificarSolicitudComercial
             {
                 protected function runningUnitTests(): bool
                 {
@@ -64,6 +65,15 @@ class SesionTest extends CasoMySql
                 }
             };
         });
+    }
+
+    public function test_venta_del_mismo_origen_exige_el_token_de_la_sesion(): void
+    {
+        config(['comercial.habilitado' => true]);
+        $sesion = $this->ingresar($this->crearUsuario(['vendedor']));
+        $ruta = '/api/comercial/ventas';
+        $this->solicitar('POST', $ruta, [], $sesion, enviarCsrf: false, mismoOrigen: true)->assertStatus(419);
+        $this->solicitar('POST', $ruta, [], $sesion, mismoOrigen: true)->assertUnprocessable();
     }
 
     public function test_login_identidad_rol_exclusivo_del_servidor_y_logout_con_rotacion(): void
@@ -760,6 +770,7 @@ class SesionTest extends CasoMySql
         string $origen = self::ORIGEN_WEB,
         bool $enviarCsrf = true,
         array $cookiesExtra = [],
+        bool $mismoOrigen = false,
     ): TestResponse {
         Auth::forgetGuards();
         $this->app->forgetInstance('auth.driver');
@@ -772,6 +783,9 @@ class SesionTest extends CasoMySql
 
         $cookies = [];
         $cabeceras = ['HTTP_ORIGIN' => $origen, 'HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json'];
+        if ($mismoOrigen) {
+            $cabeceras['HTTP_SEC_FETCH_SITE'] = 'same-origin';
+        }
         if ($respuestaAnterior !== null) {
             $nombre = config('session.cookie');
             $cookies[$nombre] = $respuestaAnterior->getCookie($nombre, false)->getValue();

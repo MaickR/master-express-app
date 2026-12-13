@@ -335,6 +335,17 @@ class ComercialController extends Controller
             CAST(ventas.precio_cop - COALESCE(pagos.abonado,0) AS CHAR) maximo_cop');
     }
 
+    private function incluirAutoria(Builder $consulta, User $actor): void
+    {
+        $this->autorizar($actor, ['administrador', 'finanzas']);
+        // El rol de hoy describe el estado de la cuenta. Nunca determina la autoría.
+        $consulta->join('users as autor', 'autor.id', '=', 'ventas.vendedor_id')
+            ->addSelect('autor.name as vendedor', 'autor.activa as cuenta_activa')
+            ->selectSub(DB::table('rol_user')->join('roles', 'roles.id', '=', 'rol_user.rol_id')
+                ->whereColumn('rol_user.user_id', 'autor.id')->where('roles.codigo', 'vendedor')
+                ->selectRaw('COUNT(*)'), 'rol_vendedor');
+    }
+
     public function index(Request $request): JsonResponse
     {
         $entrada = $request->validate([
@@ -345,13 +356,23 @@ class ComercialController extends Controller
             'ceremonia_id' => ['sometimes', 'integer', 'min:1'],
             'opciones' => ['sometimes', 'boolean'],
             'propias' => ['sometimes', 'boolean'],
+            'historial' => ['sometimes', 'boolean', 'prohibits:propias'],
+            'vendedor' => ['sometimes', 'string', 'max:150'],
+            'vendedor_id' => ['sometimes', 'integer', 'min:1'],
         ]);
         $propias = $request->boolean('propias');
         $consulta = $this->consultar($request->user(), $this->filtros($request), $propias);
         $opciones = null;
         $consulta->select('ventas.id', 'ventas.registro_id', 'ventas.nombre_paquete', 'ventas.created_at')
             ->selectRaw('CAST(ventas.precio_cop AS CHAR) precio_cop');
-        if ($propias) {
+        if ($request->boolean('historial')) {
+            $this->incluirAutoria($consulta, $request->user());
+            $consulta->addSelect('ventas.vendedor_id');
+            $this->buscarEn($consulta, ['buscar' => $entrada['vendedor'] ?? null], ['autor.name']);
+            if (isset($entrada['vendedor_id'])) {
+                $consulta->where('ventas.vendedor_id', $entrada['vendedor_id']);
+            }
+        } elseif ($propias) {
             $ambito = $this->ambitoInscripciones($request->user());
             if ($request->boolean('opciones')) {
                 $opciones = $this->opcionesInscripcion(clone $ambito, $entrada);
@@ -414,6 +435,7 @@ class ComercialController extends Controller
             'page' => ['sometimes', 'integer', 'between:1,1000000'],
             'atencion' => ['sometimes', 'in:abonos-por-confirmar'],
             'propias' => ['sometimes', 'boolean'],
+            'historial' => ['sometimes', 'boolean', 'prohibits:propias'],
         ]);
 
         return DB::transaction(fn () => $this->detalle($request, $venta, $entrada));
@@ -424,6 +446,10 @@ class ComercialController extends Controller
         $consulta = $this->ventasVisibles($request->user(), $request->boolean('propias'))->where('ventas.id', $venta)
             ->leftJoinSub($this->importesPorVenta(), 'pagos', 'pagos.venta_id', '=', 'ventas.id')
             ->select('ventas.*');
+        $historial = $request->boolean('historial');
+        if ($historial) {
+            $this->incluirAutoria($consulta, $request->user());
+        }
         $fila = $this->conImportes($consulta)->firstOrFail();
         if ($request->user()->roles()->where('codigo', 'vendedor')->exists() && $fila->vendedor_id === $request->user()->id) {
             $fila->inscripcion = $this->datosInscripcion($this->ambitoInscripciones($request->user()))
@@ -431,11 +457,17 @@ class ComercialController extends Controller
         }
         $fila->componentes = json_decode($fila->componentes, true, flags: JSON_THROW_ON_ERROR);
         $fila->precio_cop = $this->textoEntero($fila->precio_cop);
-        $fila->recibos = DB::table('abonos')->where('venta_id', $venta)
+        $recibos = DB::table('abonos')->where('venta_id', $venta)
             ->when(isset($entrada['atencion']), fn (Builder $recibos) => $recibos->whereNull('confirmado_en'))
             ->orderByDesc('created_at')->orderByDesc('id')
             ->select('id', 'serie', 'referencia_fisica', 'medio', 'created_at', 'confirmado_en', 'confirmado_por', 'registrado_por')
-            ->selectRaw('CAST(importe_cop AS CHAR) importe_cop')->paginate(25);
+            ->selectRaw('CAST(importe_cop AS CHAR) importe_cop');
+        if ($historial) {
+            foreach (['registrado_por' => 'registrador', 'confirmado_por' => 'confirmador'] as $campo => $nombre) {
+                $recibos->selectSub(DB::table('users')->select('name')->whereColumn('users.id', 'abonos.'.$campo), $nombre);
+            }
+        }
+        $fila->recibos = $recibos->paginate(25);
         $fila->recibos->setCollection($fila->recibos->getCollection()->map(function (object $recibo): object {
             $recibo->importe_cop = $this->textoEntero($recibo->importe_cop);
 

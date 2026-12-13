@@ -44,7 +44,10 @@ const resultados = {
 
 function textoAccion(fila) {
   if (fila.modulo === 'cuentas' && fila.accion.startsWith('crear-')) return 'Creó la cuenta';
-  if (fila.modulo === 'cuentas' && fila.accion.startsWith('rol-')) return 'Actualizó el rol';
+  if (fila.modulo === 'cuentas' && fila.accion.startsWith('rol-')) {
+    const rol = etiquetasRoles.find(([codigo]) => codigo === fila.accion.slice(4));
+    return rol ? 'Cambió el rol a ' + rol[1] : 'Actualizó el rol';
+  }
   return acciones[fila.accion] ?? 'Registró una operación en ' + modulos[fila.modulo];
 }
 

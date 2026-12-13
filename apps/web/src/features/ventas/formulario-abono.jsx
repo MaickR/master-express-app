@@ -29,7 +29,7 @@ export function validarAbono(datos, maximo) {
   return errores;
 }
 
-export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, disponible, cerrar, actualizar }) {
+export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, entrada, disponible, cerrar, actualizar }) {
   const { comprobar } = useSesion();
   const [errores, indicar] = useState({});
   const [mensaje, avisar] = useState('');
@@ -48,8 +48,18 @@ export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, d
     }
   }, [datos, disponible, maximo]);
 
+  function leerCampos() {
+    return Object.fromEntries(Array.from(new FormData(formulario.current), ([k, v]) => [k, v.trim()]));
+  }
+
+  function editar(evento) {
+    const { name, value } = evento.target;
+    if (entrada) entrada.current[name] = value;
+    if (errores[name]) indicar({ ...errores, [name]: validarAbono(leerCampos(), maximo)[name] });
+  }
+
   function preparar(enviar) {
-    const contenido = Object.fromEntries(Array.from(new FormData(formulario.current), ([k, v]) => [k, v.trim()]));
+    const contenido = leerCampos();
     const problemas = validarAbono(contenido, maximo);
     indicar(problemas);
     avisar('');
@@ -87,13 +97,13 @@ export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, d
   }
 
   const revisarEnLinea = Boolean(ficha && disponible);
-  return <form ref={formulario} noValidate onSubmit={evento => { evento.preventDefault(); preparar(revisarEnLinea); }}
+  return <form ref={formulario} noValidate onChange={editar} onSubmit={evento => { evento.preventDefault(); preparar(revisarEnLinea); }}
     className="space-y-3 rounded-xl border bg-card p-4 [&_input]:min-h-11 [&_button]:min-h-11">
     <h3 className="font-heading text-lg font-semibold">{revisarEnLinea && !borrador ? 'Registrar abono' : 'Abono provisional'}</h3>
     {ficha && <p aria-live="polite">{disponible ? 'Máximo disponible' : 'Último máximo conocido'} · <strong>{formatoCOP(maximo)}</strong></p>}
     {!disponible && ficha && <p>Sin conexión. Puedes guardar un borrador. El máximo se verificará al enviar.</p>}
     <div className="grid gap-3 sm:grid-cols-2">{campos.map(([name, titulo, limite]) => {
-      const props = { name, required: true, maxLength: limite, defaultValue: borrador?.contenido[name], 'aria-invalid': !!errores[name],
+      const props = { name, required: true, maxLength: limite, defaultValue: entrada?.current[name] ?? borrador?.contenido[name], 'aria-invalid': !!errores[name],
         'aria-describedby': errores[name] ? 'error-' + name : undefined };
       return <label key={name} className="grid min-w-0 content-start gap-1 text-sm font-medium">{titulo}
         {name === 'importe_cop'
@@ -101,6 +111,7 @@ export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, d
             if (evento.clipboardData.getData('text').length > limite) {
               evento.preventDefault();
               evento.currentTarget.value = '';
+              if (entrada) entrada.current.importe_cop = '';
               indicar({ importe_cop: 'El importe supera los 10 dígitos.' });
             }
           }} cambiar={(valor, campo) => { campo.value = valor; }} />

@@ -1,8 +1,8 @@
 // Se precarga únicamente la pantalla pública de desconexión y sus iconos.
 const prefijo = 'masterexpress-publico-';
-const version = prefijo + '3';
+const version = prefijo + '4';
 const recursos = ['/sin-conexion.html', '/icono-192.png', '/icono-512.png', '/manifest.webmanifest'];
-const entradas = new Set(['/', '/Home', '/AdminDashboard', '/ColaboradorDashboard', '/comercial/ventas', '/comercial/finanzas', '/portal/graduando', '/portal/institucion']);
+const entradas = new Set(['/', '/Home', '/MiPerfil', '/AdminDashboard', '/ColaboradorDashboard', '/comercial/ventas', '/comercial/finanzas', '/portal/graduando', '/portal/institucion']);
 self.addEventListener('install', evento => {
   evento.waitUntil((async () => {
     const cache = await caches.open(version);
