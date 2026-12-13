@@ -24,3 +24,5 @@ Estas decisiones siguen abiertas. El sistema mantiene las reglas vigentes mientr
 20. Sin conexión, ¿qué datos autorizados debe consultar y durante cuántas horas?
 21. ¿Qué aviso de pago recibe el graduando y en qué momento: al registrar, al sincronizar o al confirmar Finanzas?
 22. ¿Qué dato de la venta pueden consumir después fotografía, producción e inventario?
+23. ¿Con qué finalidad se recogería la edad o la fecha de nacimiento del personal interno y quién necesitaría consultarla? La fase ME-VEN-08A omite ese dato.
+24. Decidido en ME-VEN-08A. Un administrador clasifica de forma explícita el identificador interno sin buzón. La cuenta no puede reclasificarse sola. Las cuentas existentes permanecen sin esa marca. El contrato está en [identidad](../engineering/IDENTIDAD.md#identidad-operativa-en-me-ven-08a).

@@ -6,11 +6,19 @@ El titular solicita el cambio en `POST /api/mi-perfil/correo/codigo` con su cont
 
 El cambio ordinario y el inicial mantienen el mínimo de 12 caracteres y el límite efectivo del algoritmo de hash. El usuario recibe mensajes breves por campo. La recuperación pública conserva la respuesta genérica y el perfil ofrece una solicitud contextual para el correo verificado.
 
+Una cuenta con `identificador_sin_buzon` no entra a ese recorrido. El perfil ofrece el cambio de identificador, protegido por la contraseña actual o por la prueba de identidad registrada al ingresar. La dirección nueva se normaliza, se valida y permanece única sin `email_verified_at`. La sesión que ejecuta el cambio se renueva y las otras se revocan. La recuperación de esa cuenta es la contraseña temporal administrativa. Instituciones, Graduandos y las cuentas sin esa marca conservan OTP y recuperación.
+
 La aceptación usa SMTPS de Resend con verificación TLS, cuatro colas dedicadas y una lista explícita de destinatarios de QA. El arranque persistente comprueba el origen, el esquema, el transporte y el trabajador. El entorno automatizado conserva `array`.
 
 El arranque habitual exige el perfil privado `aceptacion-correo-verificado.dpapi`. Usa el remitente `MasterExpress Control <no-reply@notificaciones.masterexpress.com.co>` y Reply-To `gerencia@masterexpress.com.co`, excluido de los destinatarios de autenticación. Para una prueba explícita con el único destinatario de Sandbox, ejecute `npm.cmd run dev:local -- --aceptacion --correo-sandbox --reiniciar`. Vuelva al perfil habitual con `npm.cmd run dev:local -- --aceptacion --reiniciar`. Los enlaces de aceptación apuntan a `http://127.0.0.1:5188`. Compruebe la recepción con el titular del buzón y mantenga desactivado el seguimiento de clics para los enlaces de credenciales.
 
 Laravel autentica con el guard `web` y el usuario de ME-D0. Fortify aporta el controlador de sesión y su preparación posterior al ingreso. Las rutas se registran de forma explícita. Sanctum inicializa CSRF y aplica el middleware de sesión de la SPA a `/api/mi-sesion`. Recuperación usa el broker y la notificación nativos de Laravel. La aplicación define el contrato público de respuesta, el enlace de la SPA y la revocación de sesiones.
+
+### Primer ingreso y cambios propios
+
+Tras validar la temporal, Fortify prepara una sesión restringida sin recuerdo persistente. La prueba de diez minutos vive en la sesión del servidor y vincula la cuenta, el identificador ya rotado y la versión de sesión. La SPA puede consultar el estado, cerrar sesión y enviar exclusivamente la nueva contraseña y su confirmación a `POST /api/mi-perfil/contrasena-inicial`. Una prueba vencida exige cerrar sesión y autenticar de nuevo. El cambio ordinario usa `POST /api/mi-perfil/contrasena` con la contraseña actual en el formulario.
+
+Ambas rutas exigen el token CSRF incluso en mismo origen y vuelven a comprobar la cuenta bajo bloqueo. El hash, el estado, la versión de sesión, el consumo efectivo de la prueba, la revocación de otras sesiones y el retiro del token de recuperación se coordinan con la transacción. Tras el commit, Laravel establece una sesión actual con otro identificador y token CSRF. La SPA vuelve a consultar los roles y otras pestañas de la misma sesión revalidan sin descartar los borradores. La prueba expirada devuelve `409`. La consulta de una sesión revocada devuelve `401` y un POST con token CSRF inválido u obsoleto devuelve `419`.
 
 ## Contrato HTTP
 

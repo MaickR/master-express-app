@@ -9,5 +9,7 @@ El detalle de niveles, resultados y almacenamiento está en [ME-REG-QA-01](STAND
 - La integración de una fase con interfaz se recorre en React, Laravel y MySQL aislados. MySQL 3328 de aceptación persistente no recibe fixtures, seeders ni resets de QA.
 - Antes de escribir en una base, se verifica que la instancia es la aislada prevista.
 - Las cuentas de prueba son ficticias. No se reutilizan cuentas reales ni se modifican credenciales del titular.
+- **ME-REG-QA-HANDOFF-01.** Deje un recorrido corto con resultados esperados, una cuenta nueva sin consumir y otra poblada con cifras o estados que se puedan cotejar. Entregue el acceso por un almacén local protegido verificado y documente origen, esquema, flags y reinicio. Anote la evidencia técnica y la aceptación humana por separado. Por ejemplo, compruebe alta, primer ingreso y cambio propio en Chrome y reserve otro primer ingreso para el propietario.
+- La matriz versionada de ME-VEN-08 está en [ME-VEN-08](ME-VEN-08.md). Documentar una observación no la implementa, y una función implementada no queda aprobada hasta su prueba.
 - Android e iOS reales quedan para la aceptación de la PWA. Chrome de escritorio no los sustituye.
 - La evidencia nueva es compacta: resultado, limitación y, si hace falta, una captura del fallo. No se generan vídeos ni series de capturas por tema y ancho.

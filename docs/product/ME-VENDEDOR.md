@@ -22,7 +22,7 @@ El destino sigue siendo `/comercial/ventas`. El panel reutiliza `PanelOperativo`
 | Catálogo de paquetes | Tarjetas de paquetes activos con referencia, descripción, precio COP, componentes y cantidades. El detalle consulta el paquete vigente. Seleccionar paquete abre Ventas y recibos y conserva la inscripción cuando viene seleccionada. |
 | Ventas y recibos | Listado filtrable de ventas propias del ámbito vigente. Nueva venta abre la revisión. El detalle reúne cartera, abonos y recibos. |
 | Operaciones pendientes | Cola local existente. |
-| Mi perfil | Pantalla compartida. El regreso usa `/comercial/ventas`. |
+| Mi perfil | Pantalla compartida. El regreso usa `/comercial/ventas`. Si la cuenta fue clasificada como identificador sin buzón, el cambio de acceso no pide un código de correo. |
 | Cerrar sesión | Acción del panel. |
 
 En escritorio se presentan dos tarjetas por fila para las ceremonias cuando hay espacio. En teléfono hay una tarjeta por fila. Se reutilizan el panel y el encabezado operativos, el avatar de iniciales, los controles de acción, el paginador y los formatos colombianos. Los listados aplican los filtros y la paginación en Laravel. La búsqueda espera 300 ms y los filtros reinician la página. React Router conserva la vista, los filtros, la página y los identificadores seleccionados. El regreso contextual recupera el listado de origen. Las fichas muestran los nombres y las referencias comerciales.

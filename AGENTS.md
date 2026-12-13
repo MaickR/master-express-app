@@ -17,6 +17,7 @@
 - Aplique [ME-REG-DESIGN-01](docs/engineering/DESIGN.md#me-reg-design-01) en las vistas de todos los roles, incluidos los futuros.
 - Aplique [ME-REG-QA-01](docs/engineering/STANDARDS.md#me-reg-qa-01) y declare la evidencia y el resultado por requisito.
 - Aplique las [reglas de lenguaje operativo, navegación e integridad](docs/engineering/STANDARDS.md#lenguaje-operativo-navegación-e-integridad) en las vistas, los contratos y los informes de todos los roles.
+- Consulte las [reglas de recorrido e identidad](docs/engineering/STANDARDS.md#lenguaje-operativo-navegación-e-integridad), el [contrato de identidad](docs/engineering/IDENTIDAD.md) y la [entrega de QA](docs/engineering/ME-QA-PROTOCOL.md) cuando cambien la interacción, los datos de cuenta o el acceso.
 - Use español de Colombia para el dominio y aplique los principios y convenciones de [STANDARDS](docs/engineering/STANDARDS.md). Reutilice patrones existentes cuando resuelvan la tarea.
 - Registre puntos de control al cerrar el preflight, después de ejecutar las operaciones autorizadas y al verificar la entrega. Compare los cambios observados con el alcance permitido.
 - Registre comandos, resultados y limitaciones con PASS, FAIL, BLOCKED o NOT TESTED. Mantenga visibles los fallos y distinga funciones probadas de las pendientes.
@@ -31,6 +32,7 @@ La instrucción vigente manda. Estas fuentes se consultan solo en la parte que a
 - Aprendizajes de acceso, correo, integridad y QA: [ME-LESSONS](docs/engineering/ME-LESSONS.md).
 - Cómo se acredita una prueba: [ME-QA-PROTOCOL](docs/engineering/ME-QA-PROTOCOL.md).
 - Reglas de negocio y permisos: [ME-BUSINESS-RULES](docs/product/ME-BUSINESS-RULES.md) y [ME-PERMISOS](docs/product/ME-PERMISOS.md).
+- Observaciones de ME-VEN-08: [ME-VEN-08](docs/engineering/ME-VEN-08.md).
 - Alcance del Vendedor: [ME-VENDEDOR](docs/product/ME-VENDEDOR.md).
 - PWA: [ME-PWA](docs/product/ME-PWA.md).
 - Decisiones abiertas: [ME-PREGUNTAS-ERNESTO](docs/product/ME-PREGUNTAS-ERNESTO.md).

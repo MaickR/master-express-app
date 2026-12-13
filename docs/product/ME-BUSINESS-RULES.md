@@ -2,6 +2,8 @@
 
 El [alcance V1](ME-SCOPE-V1.md) aprueba siete roles y la ausencia de MFA. ME-VEN-07 incorpora la decisión de Ernesto sobre rotación.
 
+La clasificación del identificador de acceso no modifica ventas, recibos, asignaciones ni autoría. El contrato está en [identidad](../engineering/IDENTIDAD.md#identidad-operativa-en-me-ven-08a).
+
 ## Rotación de vendedores aprobada
 
 Administración puede suspender o reactivar la misma cuenta y sustituir o restituir el rol Vendedor. Suspender bloquea la cuenta. Cambiar el rol sustituye los permisos internos. Revocar sesiones exige un nuevo ingreso. Retirar una asignación cambia la atención de esa inscripción. Ninguna de estas acciones elimina la identidad, traslada ventas o modifica el precio histórico, las fechas, los recibos o las confirmaciones.

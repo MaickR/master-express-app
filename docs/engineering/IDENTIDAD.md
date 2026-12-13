@@ -11,6 +11,12 @@
 
 - Administrador y Colaborador usan la identidad existente para ingresar por contraseña. La sesión autoriza los códigos vigentes de `rol_user` para el hito. Consulte el [contrato de autenticación](AUTENTICACION.md).
 
+## Identidad operativa en ME-VEN-08A
+
+- El alta interna en la interfaz y la edición autorizada capturan `nombres` y `apellidos` en las columnas existentes de `users`. Cada campo admite hasta 127 caracteres. La escritura deriva `name` en la misma operación para conservar búsquedas, informes y consumidores. La lectura de una cuenta previa conserva su valor completo hasta que la persona o Administración lo edite explícitamente. Los campos antiguos `nombre` se aceptan para clientes heredados mientras la cuenta carezca de partes registradas. La creación heredada conserva su contrato. Una edición posterior al registro de las partes debe enviar ambas para evitar divergencia.
+- El ID de cuenta sigue siendo la referencia de asignaciones, autoría, confirmaciones y auditoría. Los eventos de edición registran actor, cuenta, tipo de cambio y fecha. El nombre de sesión y el rol se presentan por separado. Los portales conservan sus propios contratos de identidad y verificación. La cuenta con roles externos no se edita como persona interna.
+- La columna nullable `users.identificador_sin_buzon` distingue el identificador interno sin buzón. `null` conserva las cuentas existentes y cualquier alta que no traiga la marca. Solo un administrador, al crear la cuenta o mediante `clasificar-identificador`, puede establecerla o retirarla. La cuenta no puede cambiar su propia clasificación. La principal queda protegida. Con la marca activa, el identificador no queda verificado, no recibe OTP ni enlace de recuperación, y el titular lo actualiza en `POST /api/mi-perfil/identificador` con la contraseña actual o una prueba de identidad de diez minutos. La operación conserva el ID, normaliza y exige unicidad, invalida desafíos y tokens anteriores, renueva la sesión actual y revoca las demás. Retirar la marca no verifica el correo. La edad y la fecha de nacimiento del personal siguen pendientes de finalidad. Consulte las [decisiones de Ernesto](../product/ME-PREGUNTAS-ERNESTO.md).
+
 ## Alta pública de Graduandos desde ME-REG1A
 
 - El [registro público](ME-REG1A.md) verifica la posesión del correo y concede exclusivamente el rol `graduando`. Conserva nombres, apellidos, teléfono y documento opcional en la cuenta. La cuenta queda sin un vínculo operativo con el catálogo de graduandos.
