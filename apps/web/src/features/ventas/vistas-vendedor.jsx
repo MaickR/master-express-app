@@ -11,6 +11,7 @@ import { Input } from '@/shared/ui/input';
 import { omitirTooltipAlRestaurarFoco } from '@/shared/ui/tooltip';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
 import { consultarPaqueteActivo, listarPaquetes } from './cliente-paquetes';
+import { RegistroOperativo } from './registro-operativo';
 import { leerComercial, rutaVendedor, useConsultaVendedor, useInscripcionAsignada } from './consultas-vendedor';
 import { DatosPaquete, TarjetaPaquete } from './tarjeta-paquete';
 
@@ -20,7 +21,7 @@ const campos = {
   catalogo: ['buscar'],
   ventas: ['buscar', 'institucion_id', 'ceremonia_id', 'atencion', 'desde', 'hasta'],
 };
-const titulos = { panel: 'Panel Principal', ceremonias: 'Mis ceremonias', graduandos: 'Mis graduandos', catalogo: 'Catálogo de paquetes', ventas: 'Ventas y recibos' };
+const titulos = { panel: 'Panel Principal', ceremonias: 'Ceremonias', graduandos: 'Graduandos', catalogo: 'Catálogo de paquetes', ventas: 'Ventas y recibos' };
 const estadosCeremonia = {
   proximo: ['Próxima', 'info'], en_ejecucion: ['En ejecución', 'exito'],
   finalizado: ['Finalizada', 'neutro'], cancelado: ['Cancelada', 'error'],
@@ -81,7 +82,7 @@ function FiltrosVendedor({ seccion, listado, opciones }) {
     onReset={evento => { evento.preventDefault(); cambiar({}); formulario.onReset(); }}
     className="grid min-w-0 items-end gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 xl:grid-cols-3">
     <label className="grid min-w-0 gap-1 text-sm font-medium">
-      {catalogo ? 'Buscar por nombre o referencia' : ceremonia ? 'Buscar ceremonia, institución o sede' : 'Buscar por nombre'}
+      {catalogo ? 'Buscar por nombre o referencia' : ceremonia ? 'Buscar ceremonia, institución o sede' : seccion === 'graduandos' ? 'Buscar por nombre o documento' : 'Buscar por nombre'}
       <Input name="buscar" type="search" value={borrador.buscar ?? ''} onChange={editar} maxLength={catalogo ? 120 : 150} className="min-h-11" />
     </label>
     {!catalogo && <SelectorFiltro campo="institucion_id" valor={borrador.institucion_id ?? ''} texto="Institución"
@@ -157,8 +158,17 @@ function DatosCeremonia({ ceremonia }) {
     ['Fecha', fechaColombiana(ceremonia.fecha)],
     ['Hora', horaColombiana(ceremonia.hora) || 'Por definir'],
     [ceremonia.lugar_particular ? 'Lugar de la ceremonia' : 'Lugar general del evento', ceremonia.lugar || 'Por definir'],
-    ['Inscripciones asignadas', ceremonia.inscripciones_asignadas],
+    ['Inscripciones elegibles', ceremonia.inscripciones_asignadas],
   ]} />;
+}
+
+function MarcasInscripcion({ inscripcion }) {
+  if (inscripcion.origen_operativo !== 'provisional' && inscripcion.comercializable !== false && inscripcion.revision_operativa !== 'pendiente') return null;
+  return <div className="flex flex-wrap gap-2">
+    {inscripcion.origen_operativo === 'provisional' && <EstadoOperativo tono="info">Alta operativa</EstadoOperativo>}
+    {inscripcion.revision_operativa === 'pendiente' && <EstadoOperativo tono="aviso">Pendiente de revisión</EstadoOperativo>}
+    {inscripcion.comercializable === false && <EstadoOperativo tono="neutro">Sin habilitación de venta</EstadoOperativo>}
+  </div>;
 }
 
 function DatosInscripcion({ inscripcion }) {
@@ -257,15 +267,15 @@ export function MisCeremonias({ actorId }) {
       { state: { origen: { seccion: 'ceremonias', url: listado.url, estado: listado.estado } } });
   }
   const accionGraduandos = ceremonia => ceremonia.estado !== 'cancelado' &&
-    <AccionIcono icono={UsersRound} etiqueta="Consultar mis graduandos" aria-label={'Consultar mis graduandos de ' + ceremonia.nombre}
+    <AccionIcono icono={UsersRound} etiqueta="Consultar graduandos" aria-label={'Consultar graduandos de ' + ceremonia.nombre}
       onClick={() => abrirGraduandos(ceremonia)} />;
 
   return <section className="space-y-5">
-    <EncabezadoOperativo nivel={1} titulo="Mis ceremonias" descripcion="Consulta la programación y el historial de tus asignaciones vigentes."
+    <EncabezadoOperativo nivel={1} titulo="Ceremonias" descripcion="Consulta la programación y el historial de tu ámbito vigente."
       icono={CalendarDays} acciones={<VolverAlOrigen origen={listado.estado?.origen} />} />
     <FiltrosVendedor seccion="ceremonias" listado={listado} opciones={consulta.datos?.opciones} />
     <EstadoConsulta consulta={consulta} cargando="Consultando ceremonias…" vacio={consulta.local && filtros.programacion === 'historica'
-      ? 'El historial requiere conexión. La copia cubre la programación activa.' : 'No hay ceremonias asignadas para estos filtros.'} />
+      ? 'El historial requiere conexión. La copia cubre la programación activa.' : 'No hay ceremonias en tu ámbito para estos filtros.'} />
     {consulta.datos?.data.length > 0 && <ul className="grid min-w-0 gap-4 md:grid-cols-2">
       {consulta.datos.data.map(ceremonia => <li key={ceremonia.id} className="min-w-0">
         <FichaCeremonia ceremonia={ceremonia} acciones={<>
@@ -288,18 +298,28 @@ export function MisGraduandos({ actorId }) {
   const consulta = useConsultaVendedor(actorId, ['graduandos', filtros, pagina],
     signal => leerComercial('inscripciones', signal, { ...filtros, page: pagina, opciones: '1', cuenta_consulta: actorId }));
   const ficha = useInscripcionAsignada(actorId, detalle.id);
+  const [aviso, avisar] = useState('');
   function atender(inscripcion) {
     navegar(rutaVendedor('ventas', { ...listado.seleccion, registro_id: inscripcion.id }),
       { state: listado.estado?.origen?.seccion === 'ventas' ? listado.estado.origen.estado : { origen: { seccion: 'graduandos', url: listado.url, estado: listado.estado } } });
   }
-  const accionAtender = inscripcion => <AccionIcono icono={ClipboardList} etiqueta="Atender inscripción"
+  function alRegistrar(resultado) {
+    avisar(resultado.mensaje);
+    if (resultado.registro_id && resultado.comercializable !== false && resultado.resultado !== 'pendiente') atender({ id: resultado.registro_id });
+  }
+  const accionAtender = inscripcion => inscripcion.comercializable === false ? null : <AccionIcono icono={ClipboardList} etiqueta="Atender inscripción"
     aria-label={'Atender inscripción de ' + inscripcion.nombre} onClick={() => atender(inscripcion)} />;
 
   return <section className="space-y-5">
-    <EncabezadoOperativo nivel={1} titulo="Mis graduandos" descripcion="Consulta cada inscripción asignada con su institución, ceremonia y programa." icono={UsersRound}
-      acciones={<VolverAlOrigen origen={listado.estado?.origen} />} />
+    <EncabezadoOperativo nivel={1} titulo="Graduandos" descripcion="Consulta las inscripciones de tu ámbito y continúa la atención comercial." icono={UsersRound}
+      acciones={<div className="flex flex-wrap gap-2">
+        <RegistroOperativo ceremonias={consulta.datos?.opciones?.ceremonias} ceremoniaId={filtros.ceremonia_id} enLinea={!consulta.local} alRegistrar={alRegistrar} />
+        <VolverAlOrigen origen={listado.estado?.origen} />
+      </div>} />
     <FiltrosVendedor seccion="graduandos" listado={listado} opciones={consulta.datos?.opciones} />
-    <EstadoConsulta consulta={consulta} cargando="Consultando inscripciones…" vacio="No hay inscripciones asignadas para estos filtros." />
+    {consulta.local && /^\d+$/.test(filtros.buscar ?? '') && <p role="status" className="text-sm">La búsqueda por documento requiere conexión. La copia no guarda documentos.</p>}
+    {aviso && <p role="status">{aviso}</p>}
+    <EstadoConsulta consulta={consulta} cargando="Consultando inscripciones…" vacio="No hay inscripciones en tu ámbito para estos filtros." />
     {consulta.datos?.data.length > 0 && <ul className="grid min-w-0 gap-4 md:grid-cols-2">
       {consulta.datos.data.map(inscripcion => <li key={inscripcion.id} className="min-w-0">
         <Card className="h-full"><CardContent className="flex h-full flex-col gap-4 p-4 sm:p-5">
@@ -310,6 +330,7 @@ export function MisGraduandos({ actorId }) {
               {inscripcion.programa && <p className="break-words text-sm text-muted-foreground">{inscripcion.programa}</p>}
             </div>
           </header>
+          <MarcasInscripcion inscripcion={inscripcion} />
           <DatosInscripcion inscripcion={inscripcion} />
           <footer className="mt-auto flex justify-end gap-1 border-t pt-2">
             <AccionIcono icono={Eye} etiqueta="Ver detalle" aria-label={'Ver detalle de la inscripción de ' + inscripcion.nombre}
@@ -321,8 +342,9 @@ export function MisGraduandos({ actorId }) {
     </ul>}
     <PaginasConsulta listado={listado} datos={consulta.datos} ocupado={consulta.isFetching} etiqueta="Páginas de inscripciones" />
     {detalle.id !== null && <DetalleConsulta {...detalle} consulta={ficha} titulo={ficha.datos?.nombre ?? 'Detalle de inscripción'}
-      descripcion={ficha.datos?.programa || 'Inscripción asignada'}>
+      descripcion={ficha.datos?.programa || 'Inscripción del ámbito'}>
       {inscripcion => <div className="space-y-4">
+        <MarcasInscripcion inscripcion={inscripcion} />
         <DatosInscripcion inscripcion={inscripcion} />
         <div className="flex justify-end">{accionAtender(inscripcion)}</div>
       </div>}

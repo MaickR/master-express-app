@@ -12,8 +12,8 @@ import { CatalogoVendedor, MisCeremonias, MisGraduandos, VolverAlOrigen } from '
 import { ContextoCopiaVendedor, useCopiaVendedor } from './copia-vendedor';
 
 const comerciales = [
-  { id: 'ceremonias', label: 'Mis ceremonias', icon: CalendarDays },
-  { id: 'graduandos', label: 'Mis graduandos', icon: UsersRound },
+  { id: 'ceremonias', label: 'Ceremonias', icon: CalendarDays },
+  { id: 'graduandos', label: 'Graduandos', icon: UsersRound },
   { id: 'catalogo', label: 'Catálogo de paquetes', icon: Package },
   { id: 'ventas', label: 'Ventas y recibos', icon: Receipt },
 ];

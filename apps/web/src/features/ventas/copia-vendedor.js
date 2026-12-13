@@ -14,10 +14,15 @@ const contexto = z.object({
 const contrato = z.object({
   cuenta: z.number().int(), version: z.literal(1), ambito: z.literal('programacion-activa'),
   ceremonias: z.array(contexto.extend({
-    lugar: z.string().nullable(), lugar_particular: z.boolean(), inscripciones_asignadas: z.number().int().positive(),
+    lugar: z.string().nullable(), lugar_particular: z.boolean(), inscripciones_asignadas: z.number().int().nonnegative(),
     estado: z.enum(['proximo', 'en_ejecucion']),
   })).max(100),
-  inscripciones: z.array(contexto.extend({ ceremonia_id: id, ceremonia: z.string(), programa: z.string().nullable() })).max(1000),
+  inscripciones: z.array(contexto.extend({
+    ceremonia_id: id, ceremonia: z.string(), programa: z.string().nullable(),
+    comercializable: z.boolean().default(true),
+    origen_operativo: z.enum(['institucional', 'provisional']).default('institucional'),
+    revision_operativa: z.enum(['pendiente', 'resuelta']).nullable().default(null),
+  })).max(1000),
   paquetes: z.array(z.object({
     id, referencia: z.string(), nombre: z.string(), precio: z.number().int().nonnegative(), revision: z.number().int(),
     activo: z.literal(true), moneda: z.literal('COP'),
@@ -44,7 +49,7 @@ async function descargar(cuenta, signal) {
       totales.set(ceremonia, totales.get(ceremonia) - 1);
       registros.add(String(fila.id));
     }
-    if ([...totales.values()].some(Boolean) || totales.size !== datos.ceremonias.length) throw new CopiaIncompleta();
+    if ([...totales.values()].some(valor => valor !== 0) || totales.size !== datos.ceremonias.length) throw new CopiaIncompleta();
     return await guardarCopiaVendedor(cuenta, { ...datos, alcance: ambito }, signal).catch(() => {
       signal.throwIfAborted();
       throw new AlmacenamientoInaccesible();

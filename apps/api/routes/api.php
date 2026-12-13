@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ActividadAdministrativaController;
+use App\Http\Controllers\AltasOperativasController;
 use App\Http\Controllers\AsignacionesComercialesController;
 use App\Http\Controllers\ComercialController;
 use App\Http\Controllers\ConciliacionController;
@@ -27,6 +28,10 @@ Route::middleware(['auth:web', VerificarCuentaDeConsulta::class, 'throttle:100,1
     Route::get('/conciliacion', ConciliacionController::class);
     Route::get('/asignaciones', [AsignacionesComercialesController::class, 'index']);
     Route::post('/asignaciones', [AsignacionesComercialesController::class, 'actualizar']);
+    Route::get('/asignaciones/ceremonias', [AsignacionesComercialesController::class, 'ceremonias']);
+    Route::post('/asignaciones/ceremonias', [AsignacionesComercialesController::class, 'actualizarCeremonia']);
+    Route::get('/asignaciones/revisiones', [AsignacionesComercialesController::class, 'revisiones']);
+    Route::post('/asignaciones/revisiones/{revision}', [AsignacionesComercialesController::class, 'resolverRevision'])->whereNumber('revision');
     Route::get('/gastos/pendientes', [PagosGastosController::class, 'index']);
     Route::post('/gastos/{gasto}/pago', [PagosGastosController::class, 'confirmar'])->whereUuid('gasto');
     Route::get('/resumen', 'resumen');
@@ -35,6 +40,7 @@ Route::middleware(['auth:web', VerificarCuentaDeConsulta::class, 'throttle:100,1
     Route::get('/copia-vendedor', 'copiaVendedor');
     Route::get('/ceremonias/{ceremonia}', 'ceremonia')->whereNumber('ceremonia');
     Route::get('/inscripciones', 'inscripciones');
+    Route::post('/inscripciones/alta-operativa', [AltasOperativasController::class, 'store'])->middleware('throttle:30,1');
     Route::get('/inscripciones/{registro}', 'inscripcion')->whereNumber('registro');
     Route::get('/ventas', 'index');
     Route::get('/ventas/informe', 'informe');

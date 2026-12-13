@@ -6,6 +6,7 @@ use App\Models\Ceremonia;
 use App\Models\Evento;
 use App\Models\Paquete;
 use App\Models\User;
+use App\Servicios\AmbitoComercial;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -14,6 +15,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -43,10 +45,13 @@ class ComercialController extends Controller
 
     private function limitarAlVendedor(Builder $consulta, User $actor): Builder
     {
-        return $consulta->where('ventas.vendedor_id', $actor->id)->whereExists(fn (Builder $asignacion) => $asignacion
-            ->selectRaw('1')->from('asignaciones_comerciales')
-            ->whereColumn('asignaciones_comerciales.registro_id', 'ventas.registro_id')
-            ->where('asignaciones_comerciales.vendedor_id', $actor->id));
+        return $consulta->where('ventas.vendedor_id', $actor->id)->whereExists(function (Builder $ambito) use ($actor): void {
+            $ambito->selectRaw('1')->from('registros')->whereColumn('registros.id', 'ventas.registro_id');
+            AmbitoComercial::restringir($ambito, $actor, 'registros.id', 'registros.ceremonia_id');
+            if (Schema::hasColumn('registros', 'comercializable')) {
+                $ambito->where('registros.comercializable', true);
+            }
+        });
     }
 
     private function importesPorVenta(): Builder
@@ -97,15 +102,18 @@ class ComercialController extends Controller
         return DB::transaction(function () use ($actor, $ahora, $hoy): JsonResponse {
             $activas = $this->datosCeremonia($actor)->whereNull('evento.cancelado_en')->where('evento.fecha', '>=', $hoy);
             $proxima = $this->ordenarCeremonias($this->proximas(clone $activas, $ahora))->first();
-            $asignadas = $this->ambitoInscripciones($actor)->selectRaw(
-                'COUNT(DISTINCT registro.id) as inscripciones, COUNT(DISTINCT registro.graduando_id) as graduandos'
-            )->first();
+            $ambito = $this->ambitoInscripciones($actor);
+            $graduandos = (clone $ambito)->selectRaw('COUNT(DISTINCT registro.graduando_id) as graduandos')->first()->graduandos;
+            if (Schema::hasColumn('registros', 'comercializable')) {
+                $ambito->where('registro.comercializable', true);
+            }
+            $inscripciones = (clone $ambito)->selectRaw('COUNT(DISTINCT registro.id) as inscripciones')->first()->inscripciones;
 
             return $this->respuesta([
                 'programacion' => [
                     'ceremonias_activas' => $activas->count(),
-                    'graduandos_asignados' => (int) $asignadas->graduandos,
-                    'inscripciones_atendibles' => (int) $asignadas->inscripciones,
+                    'graduandos_asignados' => (int) $graduandos,
+                    'inscripciones_atendibles' => (int) $inscripciones,
                     'proxima_ceremonia' => $proxima ? $this->estadoCeremonia($proxima, $hoy) : null,
                 ],
                 'cartera' => $this->agregado($actor, [], propias: true),
@@ -128,30 +136,48 @@ class ComercialController extends Controller
         if (isset($datos['ceremonia_id'])) {
             $consulta->where('ceremonia.id', $datos['ceremonia_id']);
         }
-        $this->buscarEn($consulta, $datos, ['graduando.nombre_completo']);
-        $pagina = $consulta->orderByDesc('registro.id')->paginate(25)->toArray();
+        $this->buscarInscripcion($consulta, $datos);
+        $pagina = $consulta->orderByDesc('registro.id')->paginate(25)
+            ->through(fn (object $fila) => $this->presentarInscripcion($fila))->toArray();
         if ($request->boolean('opciones')) {
-            $pagina['opciones'] = $this->opcionesInscripcion($ambito, $datos);
+            $pagina['opciones'] = $this->opcionesInscripcion($ambito, $datos, $request->user());
         }
 
         return $this->respuesta($pagina);
     }
 
-    private function opcionesInscripcion(Builder $ambito, array $datos): array
+    private function opcionesInscripcion(Builder $ambito, array $datos, User $actor): array
     {
         return [
             'instituciones' => $this->opcionesInstitucion($ambito),
-            'ceremonias' => $this->filtrarInstitucion($ambito, $datos)
-                ->distinct()->orderBy('evento.fecha')->orderBy('ceremonia.nombre')->orderBy('ceremonia.id')
-                ->get(['ceremonia.id', 'ceremonia.nombre', 'evento.fecha', 'institucion.nombre as institucion']),
+            'ceremonias' => $this->opcionesCeremonia($this->filtrarInstitucion($ambito, $datos), $actor, $datos),
         ];
+    }
+
+    private function opcionesCeremonia(Builder $consulta, User $actor, array $datos): Collection
+    {
+        if (! AmbitoComercial::porCeremoniaDisponible()) {
+            return $consulta->distinct()->orderBy('evento.fecha')->orderBy('ceremonia.nombre')->orderBy('ceremonia.id')
+                ->get(['ceremonia.id', 'ceremonia.nombre', 'evento.fecha', 'institucion.nombre as institucion']);
+        }
+        $ceremonias = $this->filtrarInstitucion($this->datosCeremonia($actor)->whereNull('evento.cancelado_en'), $datos);
+
+        return $ceremonias->get()->map(fn (object $fila): array => [
+            'id' => $fila->id,
+            'nombre' => $fila->nombre,
+            'fecha' => $fila->fecha,
+            'institucion' => $fila->institucion,
+            'autorizacion' => $fila->autorizacion,
+        ]);
     }
 
     public function inscripcion(Request $request, string $registro): JsonResponse
     {
         $ambito = $this->ambitoInscripciones($request->user());
 
-        return $this->respuesta($this->datosInscripcion($ambito)->where('registro.id', $registro)->firstOrFail());
+        return $this->respuesta($this->presentarInscripcion(
+            $this->datosInscripcion($ambito)->where('registro.id', $registro)->firstOrFail()
+        ));
     }
 
     public function copiaVendedor(Request $request): JsonResponse
@@ -178,7 +204,7 @@ class ComercialController extends Controller
                 'version' => 1,
                 'ambito' => 'programacion-activa',
                 'ceremonias' => $ceremonias->map(fn (object $fila) => $this->estadoCeremonia($fila, $hoy)),
-                'inscripciones' => $inscripciones,
+                'inscripciones' => $inscripciones->map(fn (object $fila) => $this->presentarInscripcion($fila)),
                 'paquetes' => $paquetes->map(fn (Paquete $paquete) => [
                     'id' => (string) $paquete->id,
                     'referencia' => $paquete->referencia,
@@ -238,54 +264,96 @@ class ComercialController extends Controller
         return $this->respuesta($this->estadoCeremonia($fila, Evento::fechaOperativa()));
     }
 
-    private function ambitoAsignado(User $actor): Builder
-    {
-        $this->autorizar($actor, ['vendedor']);
-
-        return DB::table('asignaciones_comerciales as asignacion')
-            ->join('registros as registro', 'asignacion.registro_id', '=', 'registro.id')
-            ->where('asignacion.vendedor_id', $actor->id);
-    }
-
     private function ambitoInscripciones(User $actor): Builder
     {
-        return $this->ambitoAsignado($actor)
+        $this->autorizar($actor, ['vendedor']);
+        $consulta = DB::table('registros as registro')
             ->join('ceremonias as ceremonia', 'registro.ceremonia_id', '=', 'ceremonia.id')
             ->join('eventos as evento', 'ceremonia.evento_id', '=', 'evento.id')
             ->join('instituciones as institucion', 'evento.institucion_id', '=', 'institucion.id')
             ->leftJoin('sedes as sede', 'evento.sede_id', '=', 'sede.id')
             ->whereNull('evento.cancelado_en');
+        AmbitoComercial::restringir($consulta, $actor);
+
+        return $consulta;
     }
 
     private function datosInscripcion(Builder $consulta): Builder
     {
-        return $consulta->join('graduandos as graduando', 'registro.graduando_id', '=', 'graduando.id')->select([
+        $consulta = $consulta->join('graduandos as graduando', 'registro.graduando_id', '=', 'graduando.id')->select([
             'registro.id', 'graduando.nombre_completo as nombre', 'ceremonia.nombre as ceremonia',
             'ceremonia.id as ceremonia_id', 'institucion.id as institucion_id', 'institucion.nombre as institucion',
             'sede.nombre as sede', 'evento.fecha', 'ceremonia.hora', 'registro.programa_academico as programa',
         ]);
+        if (Schema::hasColumn('registros', 'comercializable')) {
+            $consulta->addSelect('registro.origen_operativo', 'registro.revision_operativa', 'registro.comercializable');
+        }
+
+        return $consulta;
     }
 
     private function datosCeremonia(User $actor): Builder
     {
-        $asignadas = $this->ambitoAsignado($actor)->groupBy('registro.ceremonia_id')
-            ->selectRaw('registro.ceremonia_id, COUNT(*) as inscripciones_asignadas');
+        $this->autorizar($actor, ['vendedor']);
+        $individuales = DB::table('asignaciones_comerciales as asignacion')
+            ->join('registros as registro', 'asignacion.registro_id', '=', 'registro.id')
+            ->where('asignacion.vendedor_id', $actor->id)->select('registro.ceremonia_id')->distinct();
+        if (AmbitoComercial::porCeremoniaDisponible()) {
+            $individuales->union(DB::table('autorizaciones_ceremonia')->where('vendedor_id', $actor->id)->select('ceremonia_id'));
+        }
+        $conteo = DB::table('registros as cuenta')->whereColumn('cuenta.ceremonia_id', 'ceremonia.id')
+            ->where(fn (Builder $ambito) => AmbitoComercial::restringir($ambito, $actor, 'cuenta.id', 'cuenta.ceremonia_id'))
+            ->selectRaw('count(*)');
         $lugarParticular = Ceremonia::disponeDeDatosParticulares() ? "NULLIF(ceremonia.lugar, '')" : 'NULL';
+        $autorizacion = AmbitoComercial::porCeremoniaDisponible()
+            ? "case when exists (select 1 from autorizaciones_ceremonia where ceremonia_id = ceremonia.id and vendedor_id = ?) then 'ceremonia' else 'individual' end"
+            : "'individual'";
 
-        return DB::query()->fromSub($asignadas, 'asignadas')
-            ->join('ceremonias as ceremonia', 'asignadas.ceremonia_id', '=', 'ceremonia.id')
+        return DB::query()->fromSub($individuales, 'autorizadas')
+            ->join('ceremonias as ceremonia', 'autorizadas.ceremonia_id', '=', 'ceremonia.id')
             ->join('eventos as evento', 'ceremonia.evento_id', '=', 'evento.id')
             ->join('instituciones as institucion', 'evento.institucion_id', '=', 'institucion.id')
             ->leftJoin('sedes as sede', 'evento.sede_id', '=', 'sede.id')
             ->select('ceremonia.id', 'ceremonia.nombre', 'institucion.id as institucion_id', 'institucion.nombre as institucion',
-                'sede.nombre as sede', 'evento.fecha', 'ceremonia.hora', 'evento.cancelado_en', 'asignadas.inscripciones_asignadas')
-            ->selectRaw("COALESCE($lugarParticular, evento.lugar) as lugar, ($lugarParticular IS NOT NULL) as lugar_particular");
+                'sede.nombre as sede', 'evento.fecha', 'ceremonia.hora', 'evento.cancelado_en')
+            ->selectRaw("COALESCE($lugarParticular, evento.lugar) as lugar, ($lugarParticular IS NOT NULL) as lugar_particular")
+            ->selectSub($conteo, 'inscripciones_asignadas')
+            ->selectRaw($autorizacion.' as autorizacion', AmbitoComercial::porCeremoniaDisponible() ? [$actor->id] : []);
+    }
+
+    private function presentarInscripcion(object $fila): object
+    {
+        if (property_exists($fila, 'comercializable')) {
+            $fila->comercializable = (int) $fila->comercializable === 1;
+        }
+
+        return $fila;
+    }
+
+    private function buscarInscripcion(Builder $consulta, array $datos): void
+    {
+        if (! isset($datos['buscar'])) {
+            return;
+        }
+        $buscar = $datos['buscar'];
+        $patron = '%'.strtr($buscar, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+        $consulta->where(function (Builder $filas) use ($patron, $buscar): void {
+            $filas->whereRaw("graduando.nombre_completo LIKE ? ESCAPE '!'", [$patron]);
+            if (Schema::hasColumn('graduandos', 'nombres')) {
+                $filas->orWhereRaw("graduando.nombres LIKE ? ESCAPE '!'", [$patron])
+                    ->orWhereRaw("graduando.apellidos LIKE ? ESCAPE '!'", [$patron]);
+            }
+            if (preg_match('/\A[0-9]{1,30}\z/', $buscar) === 1) {
+                $filas->orWhere('graduando.numero_documento', $buscar);
+            }
+        });
     }
 
     private function estadoCeremonia(object $fila, string $hoy): object
     {
         $fila->estado = (new Evento)->forceFill(['fecha' => $fila->fecha, 'cancelado_en' => $fila->cancelado_en])->estado($hoy);
         $fila->lugar_particular = (bool) $fila->lugar_particular;
+        $fila->inscripciones_asignadas = (int) $fila->inscripciones_asignadas;
         unset($fila->cancelado_en);
 
         return $fila;
@@ -375,7 +443,7 @@ class ComercialController extends Controller
         } elseif ($propias) {
             $ambito = $this->ambitoInscripciones($request->user());
             if ($request->boolean('opciones')) {
-                $opciones = $this->opcionesInscripcion(clone $ambito, $entrada);
+                $opciones = $this->opcionesInscripcion(clone $ambito, $entrada, $request->user());
             }
             $consulta->leftJoinSub($this->datosInscripcion($ambito), 'persona', 'persona.id', '=', 'ventas.registro_id')
                 ->addSelect('persona.nombre', 'persona.institucion', 'persona.ceremonia', 'persona.fecha');
@@ -508,15 +576,13 @@ class ComercialController extends Controller
                 abort_unless($actor->version_sesion === $request->user()->version_sesion, 401);
                 $this->autorizar($actor, $roles);
                 if ($accion === 'vender') {
-                    abort_unless(DB::table('asignaciones_comerciales')->where('registro_id', $datos['registro_id'])
-                        ->where('vendedor_id', $actor->id)->lockForUpdate()->first(), 404);
+                    AmbitoComercial::bloquearVendible($actor, (int) $datos['registro_id']);
                 } else {
                     $fila = DB::table('ventas')->where('id', $venta)
                         ->when($accion === 'abonar', fn (Builder $consulta) => $this->limitarAlVendedor($consulta, $actor))->lockForUpdate()->firstOrFail();
-                }
-                if ($accion === 'abonar') {
-                    abort_unless(DB::table('asignaciones_comerciales')->where('registro_id', $fila->registro_id)
-                        ->where('vendedor_id', $actor->id)->lockForUpdate()->first(), 404);
+                    if ($accion === 'abonar') {
+                        AmbitoComercial::bloquearVendible($actor, (int) $fila->registro_id);
+                    }
                 }
                 $previa = DB::table('operaciones_comerciales')->where('actor_id', $actor->id)->where('operation_id', $datos['operation_id'])->first();
                 if ($previa) {
@@ -527,10 +593,6 @@ class ComercialController extends Controller
 
                 if ($accion === 'vender') {
                     abort_unless(config('catalogo.habilitado'), 503);
-                    $evento = DB::table('eventos')->join('ceremonias', 'eventos.id', '=', 'ceremonias.evento_id')
-                        ->join('registros', 'ceremonias.id', '=', 'registros.ceremonia_id')
-                        ->where('registros.id', $datos['registro_id'])->select('eventos.cancelado_en')->lockForUpdate()->firstOrFail();
-                    abort_if($evento->cancelado_en !== null, 409, 'El evento de la inscripción fue cancelado.');
                     $paquete = Paquete::lockForUpdate()->findOrFail($datos['paquete_id']);
                     abort_unless($paquete->activo && $paquete->retirado_en === null, 409, 'Paquete no disponible.');
                     abort_unless($paquete->revision === (int) $datos['revision_paquete'], 409, 'Cambió la revisión del paquete.');

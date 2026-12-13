@@ -11,6 +11,7 @@ import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
 import { Paginador } from '@/shared/components/paginador';
+import { AsignacionPorCeremonia } from '@/features/ventas/asignacion-por-ceremonia';
 
 const RUTA = '/api/comercial/asignaciones';
 
@@ -87,6 +88,8 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
       {(modificado || contexto) && <Button variant="outline" type="reset" className="self-end">Limpiar filtros</Button>}
     </form>
     </section>
+    <AsignacionPorCeremonia actorId={actorId} filtros={filtros} />
+    <h3 className="font-semibold">Asignación individual</h3>
     {instituciones.isError && <p role="alert">No se pudo consultar instituciones. <Button variant="outline" onClick={() => instituciones.refetch()}>Reintentar</Button></p>}
     <section className="space-y-2 rounded-xl border bg-card p-4">
       <h3 className="flex items-center gap-2 font-semibold"><UserRound aria-hidden="true" className="size-4" /> Atención comercial</h3>
@@ -126,7 +129,9 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
         {fila.cancelado_en && <EstadoOperativo tono="aviso">Evento cancelado</EstadoOperativo>}
         <div>
           <h4 className="font-medium">Vendedores asignados</h4>
-          {!fila.vendedores?.length && <p className="text-muted-foreground">Sin vendedores asignados</p>}
+          {!fila.vendedores?.length && <p className="text-muted-foreground">{fila.vendedores_de_ceremonia > 0
+            ? 'Sin asignación individual. La ceremonia tiene ' + fila.vendedores_de_ceremonia + (fila.vendedores_de_ceremonia === 1 ? ' vendedor autorizado.' : ' vendedores autorizados.')
+            : 'Sin vendedores asignados'}</p>}
           <ul className="divide-y">{fila.vendedores?.map(asignado => <li key={asignado.id} className="flex flex-wrap items-center justify-between gap-2 py-1">
             <span className="break-words">{asignado.nombre}</span>
             {datos.editable && <Button variant="ghost" className="min-h-11" disabled={mutacion.isPending}

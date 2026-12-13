@@ -26,7 +26,7 @@ function programacionGuardada(copia, ahora) {
     (fila.fecha === fecha && fila.hora && fila.hora.padEnd(8, ':00') >= hora));
   return { programacion: {
     ceremonias_activas: copia.ceremonias.length,
-    inscripciones_atendibles: copia.inscripciones.length,
+    inscripciones_atendibles: copia.inscripciones.filter(fila => fila.comercializable !== false).length,
     proxima_ceremonia: proxima && proxima.fecha === fecha ? { ...proxima, estado: 'en_ejecucion' } : proxima ?? null,
   } };
 }

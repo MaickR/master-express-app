@@ -1,0 +1,242 @@
+<?php
+
+namespace App\Actions;
+
+use App\Models\User;
+use App\Servicios\AmbitoComercial;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class RegistrarAltaOperativa
+{
+    /** @param array<string, mixed> $datos
+     * @return array<string, mixed>
+     */
+    public function ejecutar(User $actor, array $datos): array
+    {
+        $normalizados = $this->normalizar($datos);
+        $huella = hash('sha256', json_encode($normalizados, JSON_THROW_ON_ERROR));
+        $error = null;
+        for ($intento = 0; $intento < 2; $intento++) {
+            try {
+                return DB::transaction(fn (): array => $this->aplicar($actor, $normalizados, $huella), 3);
+            } catch (UniqueConstraintViolationException $excepcion) {
+                $error = $excepcion;
+            }
+        }
+        throw $error;
+    }
+
+    /** @param array<string, mixed> $datos
+     * @return array<string, mixed>
+     */
+    private function aplicar(User $actor, array $datos, string $huella): array
+    {
+        $vigente = User::query()->lockForUpdate()->find($actor->id);
+        abort_unless($vigente && $vigente->activa && $vigente->version_sesion === $actor->version_sesion, 401);
+        abort_if($vigente->cambio_clave_pendiente, 403);
+        abort_unless($vigente->roles()->where('codigo', 'vendedor')->exists(), 403);
+        abort_unless(config('comercial.habilitado') && AmbitoComercial::porCeremoniaDisponible(), 503);
+        $ceremonia = DB::table('ceremonias as c')->join('eventos as e', 'e.id', '=', 'c.evento_id')
+            ->where('c.id', $datos['ceremonia_id'])->lockForUpdate()
+            ->select('c.id', 'e.id as evento_id', 'e.cancelado_en')->first();
+        abort_unless($ceremonia, 404);
+        DB::table('eventos')->where('id', $ceremonia->evento_id)->lockForUpdate()->first();
+        abort_unless(AmbitoComercial::autorizaCeremonia($vigente->id, (int) $ceremonia->id, true), 404);
+        $previa = DB::table('operaciones_altas_operativas')->where('actor_id', $vigente->id)
+            ->where('operation_id', $datos['operation_id'])->lockForUpdate()->first();
+        if ($previa) {
+            abort_unless(hash_equals($previa->huella, $huella), 409, 'La operación tiene otro contenido.');
+            abort_if($ceremonia->cancelado_en !== null, 409, 'El evento está cancelado y no admite nuevas inscripciones.');
+
+            return json_decode($previa->resultado, true, flags: JSON_THROW_ON_ERROR);
+        }
+        abort_if($ceremonia->cancelado_en !== null, 409, 'El evento está cancelado y no admite nuevas inscripciones.');
+
+        if ($datos['numero_documento'] !== null) {
+            $graduando = DB::table('graduandos')->where('tipo_documento', $datos['tipo_documento'])
+                ->where('numero_documento', $datos['numero_documento'])->lockForUpdate()->first();
+            if ($graduando) {
+                return $this->resolverExistente($vigente, $datos, $huella, $graduando, (int) $ceremonia->id);
+            }
+
+            return $this->inscribirNuevo($vigente, $datos, $huella, (int) $ceremonia->id, true, 'alta_provisional');
+        }
+
+        return $this->inscribirNuevo($vigente, $datos, $huella, (int) $ceremonia->id, false, 'sin_identificacion');
+    }
+
+    /** @param array<string, mixed> $datos
+     * @return array<string, mixed>
+     */
+    private function resolverExistente(User $actor, array $datos, string $huella, object $graduando, int $ceremoniaId): array
+    {
+        $enCeremonia = DB::table('registros')->where('graduando_id', $graduando->id)
+            ->where('ceremonia_id', $ceremoniaId)->lockForUpdate()->first();
+        if ($enCeremonia) {
+            return $this->cerrar($actor, $datos, $huella, [
+                'resultado' => 'existente',
+                'registro_id' => (int) $enCeremonia->id,
+                'comercializable' => (int) $enCeremonia->comercializable === 1,
+                'mensaje' => 'Esa identificación ya tiene una inscripción en la ceremonia.',
+            ], (int) $enCeremonia->id, null);
+        }
+        $conocida = DB::table('registros')->join('ceremonias', 'ceremonias.id', '=', 'registros.ceremonia_id')
+            ->join('eventos', 'eventos.id', '=', 'ceremonias.evento_id')
+            ->where('registros.graduando_id', $graduando->id)->whereNull('eventos.cancelado_en')
+            ->where(fn (Builder $ambito) => AmbitoComercial::restringir($ambito, $actor, 'registros.id', 'registros.ceremonia_id'))
+            ->lockForUpdate()->exists();
+        if (! $conocida) {
+            $revision = $this->revision($actor, $datos, $huella, $ceremoniaId, 'fuera_ambito', (int) $graduando->id, null);
+
+            return $this->cerrar($actor, $datos, $huella, [
+                'resultado' => 'revision',
+                'mensaje' => 'La identificación requiere revisión administrativa. No se creó una inscripción ni una venta.',
+            ], null, $revision);
+        }
+        $registro = $this->crearRegistro($actor, $datos, $huella, $ceremoniaId, (int) $graduando->id, true);
+        $revision = $this->revision($actor, $datos, $huella, $ceremoniaId, 'alta_provisional', null, $registro);
+
+        return $this->cerrar($actor, $datos, $huella, [
+            'resultado' => 'inscrito',
+            'registro_id' => $registro,
+            'comercializable' => true,
+            'mensaje' => 'El graduando quedó inscrito en la ceremonia y pendiente de revisión administrativa. No se registró una venta.',
+        ], $registro, $revision);
+    }
+
+    /** @param array<string, mixed> $datos
+     * @return array<string, mixed>
+     */
+    private function inscribirNuevo(User $actor, array $datos, string $huella, int $ceremoniaId, bool $comercializable, string $motivo): array
+    {
+        $nombre = $datos['nombres'].' '.$datos['apellidos'];
+        if (mb_strlen($nombre) > 255) {
+            throw ValidationException::withMessages(['nombres' => 'El nombre completo supera 255 caracteres.']);
+        }
+        $graduando = DB::table('graduandos')->insertGetId([
+            'nombre_completo' => $nombre,
+            'nombres' => $datos['nombres'],
+            'apellidos' => $datos['apellidos'],
+            'tipo_documento' => $datos['tipo_documento'],
+            'numero_documento' => $datos['numero_documento'],
+            'correo' => $datos['correo'],
+            'creado_por' => $actor->id,
+            'operation_id' => $datos['operation_id'],
+            'huella_solicitud' => $huella,
+            'revision' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $registro = $this->crearRegistro($actor, $datos, $huella, $ceremoniaId, $graduando, $comercializable);
+        $revision = $this->revision($actor, $datos, $huella, $ceremoniaId, $motivo, null, $registro);
+        $pendiente = ! $comercializable;
+
+        return $this->cerrar($actor, $datos, $huella, [
+            'resultado' => $pendiente ? 'pendiente' : 'inscrito',
+            'registro_id' => $registro,
+            'comercializable' => $comercializable,
+            'mensaje' => $pendiente
+                ? 'Falta identificación suficiente. La inscripción quedó pendiente de revisión y no admite una venta.'
+                : 'El graduando quedó inscrito en la ceremonia y pendiente de revisión administrativa. No se registró una venta.',
+        ], $registro, $revision);
+    }
+
+    /** @param array<string, mixed> $datos */
+    private function crearRegistro(User $actor, array $datos, string $huella, int $ceremoniaId, int $graduandoId, bool $comercializable): int
+    {
+        return DB::table('registros')->insertGetId([
+            'graduando_id' => $graduandoId,
+            'ceremonia_id' => $ceremoniaId,
+            'actor_id' => $actor->id,
+            'operation_id' => $datos['operation_id'],
+            'huella_solicitud' => $huella,
+            'programa_academico' => null,
+            'origen_operativo' => 'provisional',
+            'revision_operativa' => 'pendiente',
+            'comercializable' => $comercializable,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /** @param array<string, mixed> $datos */
+    private function revision(User $actor, array $datos, string $huella, int $ceremoniaId, string $motivo, ?int $coincidente, ?int $registro): int
+    {
+        $pendiente = DB::table('revisiones_identidad')->where('vendedor_id', $actor->id)
+            ->where('ceremonia_id', $ceremoniaId)->where('motivo', $motivo)->where('estado', 'pendiente')
+            ->when($datos['numero_documento'] !== null, fn (Builder $consulta) => $consulta
+                ->where('tipo_documento', $datos['tipo_documento'])->where('numero_documento', $datos['numero_documento']))
+            ->when($datos['numero_documento'] === null, fn (Builder $consulta) => $consulta->where('operation_id', $datos['operation_id']))
+            ->lockForUpdate()->first();
+        if ($pendiente) {
+            return (int) $pendiente->id;
+        }
+
+        return DB::table('revisiones_identidad')->insertGetId([
+            'vendedor_id' => $actor->id,
+            'ceremonia_id' => $ceremoniaId,
+            'graduando_coincidente_id' => $coincidente,
+            'registro_id' => $registro,
+            'operation_id' => $datos['operation_id'],
+            'huella' => $huella,
+            'nombres' => $datos['nombres'],
+            'apellidos' => $datos['apellidos'],
+            'tipo_documento' => $datos['tipo_documento'],
+            'numero_documento' => $datos['numero_documento'],
+            'correo' => $datos['correo'],
+            'motivo' => $motivo,
+            'estado' => 'pendiente',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /** @param array<string, mixed> $datos
+     * @param  array<string, mixed>  $resultado
+     * @return array<string, mixed>
+     */
+    private function cerrar(User $actor, array $datos, string $huella, array $resultado, ?int $registro, ?int $revision): array
+    {
+        DB::table('operaciones_altas_operativas')->insert([
+            'actor_id' => $actor->id,
+            'operation_id' => $datos['operation_id'],
+            'huella' => $huella,
+            'registro_id' => $registro,
+            'revision_id' => $revision,
+            'resultado' => json_encode($resultado, JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+        ]);
+
+        return $resultado;
+    }
+
+    /** @param array<string, mixed> $datos
+     * @return array<string, mixed>
+     */
+    private function normalizar(array $datos): array
+    {
+        $nombres = $this->texto((string) $datos['nombres']);
+        $apellidos = $this->texto((string) $datos['apellidos']);
+        if ($nombres === '' || $apellidos === '') {
+            throw ValidationException::withMessages(['nombres' => 'Ingresa los nombres y los apellidos.']);
+        }
+
+        return [
+            'operation_id' => strtolower((string) $datos['operation_id']),
+            'ceremonia_id' => (int) $datos['ceremonia_id'],
+            'nombres' => $nombres,
+            'apellidos' => $apellidos,
+            'tipo_documento' => $datos['tipo_documento'] ?? null,
+            'numero_documento' => $datos['numero_documento'] ?? null,
+            'correo' => isset($datos['correo']) ? strtolower(trim((string) $datos['correo'])) : null,
+        ];
+    }
+
+    private function texto(string $valor): string
+    {
+        return trim(preg_replace('/\s+/u', ' ', $valor) ?? '');
+    }
+}

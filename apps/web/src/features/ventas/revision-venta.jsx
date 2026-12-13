@@ -21,6 +21,7 @@ export function IdentidadVenta({ registro }) {
       <p>{[registro.institucion, registro.sede].filter(Boolean).join(' · ')}</p>
       <p>{registro.ceremonia} · {fechaColombiana(registro.fecha)} {horaColombiana(registro.hora)}</p>
       <p className="text-muted-foreground">Inscripción {registro.id} {registro.programa && '· ' + registro.programa}</p>
+      {registro.origen_operativo === 'provisional' && <p>Alta operativa pendiente de revisión administrativa. No es una confirmación de la institución.</p>}
     </div>
   </div>;
 }
@@ -131,7 +132,8 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
       ocupar(false);
     }
   }
-  const completa = persona && producto;
+  const ventaBloqueada = persona?.comercializable === false;
+  const completa = persona && producto && !ventaBloqueada;
   const solicitudVigente = completa && confirmacion?.revision === producto.revision;
   const disponible = registro.disponible && paquete.disponible;
   useEffect(() => {
@@ -156,7 +158,8 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
       <div className="min-w-0 space-y-3 self-start rounded-xl bg-[hsl(var(--primary-suave))] p-4 text-[hsl(var(--primary-suave-foreground))]">
         <div className="[container-type:inline-size]"><h2 className="text-sm font-medium">{disponible ? 'Total de la venta' : 'Último precio conocido'}</h2>
           <p className="break-words font-heading text-[length:min(1.875rem,10cqi)] font-bold leading-tight tabular-nums">{producto ? formatoCOP(String(producto.precio)) : '—'}</p></div>
-        {!completa && <p className="text-sm">Selecciona la inscripción y el paquete para revisar la venta.</p>}
+        {ventaBloqueada && <p role="status" className="text-sm">Esta inscripción está pendiente de revisión administrativa. No se puede registrar una venta.</p>}
+        {!completa && !ventaBloqueada && <p className="text-sm">Selecciona la inscripción y el paquete para revisar la venta.</p>}
         {cambio && producto && !mensaje && <p role="status">El paquete cambió desde que guardaste el borrador.</p>}
         {mensaje && <p role="alert">{mensaje}</p>}
         {vencida && <Button className="min-h-11" onClick={comprobar}>Iniciar sesión</Button>}

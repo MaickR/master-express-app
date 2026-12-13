@@ -120,6 +120,16 @@ class ActividadAdministrativaController extends Controller
             $origenes['asignaciones'][] = DB::table('auditoria_asignaciones_comerciales as x')->join('users as v', 'v.id', '=', 'x.vendedor_id')
                 ->selectRaw("'asignaciones' fuente, x.id id, x.actor_id, x.accion, CAST(x.registro_id AS CHAR) referencia, v.name entidad, x.created_at fecha, NULL resultado, 'administrador' rol_historico");
         }
+        if (Schema::hasTable('auditoria_autorizaciones_ceremonia')) {
+            $origenes['asignaciones'][] = DB::table('auditoria_autorizaciones_ceremonia as x')
+                ->join('users as v', 'v.id', '=', 'x.vendedor_id')
+                ->join('ceremonias as c', 'c.id', '=', 'x.ceremonia_id')
+                ->selectRaw("'autorizaciones' fuente, x.id id, x.actor_id, x.accion, CAST(x.ceremonia_id AS CHAR) referencia, CONCAT(v.name, ' · ', c.nombre) entidad, x.created_at fecha, NULL resultado, 'administrador' rol_historico");
+        }
+        if (Schema::hasTable('revisiones_identidad')) {
+            $origenes['asignaciones'][] = DB::table('revisiones_identidad as x')
+                ->selectRaw("'revisiones' fuente, x.id id, COALESCE(x.resuelta_por, x.vendedor_id) actor_id, x.motivo accion, CAST(x.ceremonia_id AS CHAR) referencia, CONCAT(x.nombres, ' ', x.apellidos) entidad, COALESCE(x.resuelta_en, x.created_at) fecha, x.estado resultado, CASE WHEN x.resuelta_por IS NULL THEN 'vendedor' ELSE 'administrador' END rol_historico");
+        }
         if (Schema::hasTable('operaciones_comerciales')) {
             $origenes['ventas'][] = DB::table('operaciones_comerciales as x')->join('ventas as v', 'v.id', '=', 'x.venta_id')
                 ->leftJoin('abonos as a', 'a.id', '=', 'x.abono_id')
