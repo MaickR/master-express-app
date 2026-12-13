@@ -1,8 +1,8 @@
 # ME-VEN-08 · Matriz de observaciones
 
-Versión de cierre de la fase A. Las fases B, C y D permanecen planificadas y no tienen implementación en este checkpoint. El repositorio no contiene un desglose aprobado de observaciones para esas fases.
+La fase A quedó cerrada en el checkpoint técnico anterior. La fase B implementa la autorización por ceremonia y el alta operativa provisional. Las fases C y D siguen sin implementación. La aceptación humana de A y de B no está declarada en este documento.
 
-La guía de revisión local, con URL y cuentas ficticias, está en `qa.local/ven08a/revision.md`. Esa carpeta no entra en Git.
+La guía de la fase A está en `qa.local/ven08a/revision.md` y la de la fase B en `qa.local/ven08b/revision.md`. Esas carpetas no entran en Git.
 
 ## Reglas que cubre la fase A
 
@@ -59,13 +59,44 @@ La guía de revisión local, con URL y cuentas ficticias, está en `qa.local/ven
 | T24 | Portales y permisos | A | PASS reutilizado más denegación de clasificación | `SesionTest`, `IdentificadorSinBuzonTest` |
 | T25 | Esquema y cuentas previas | A | PASS. La migración `000020` es aditiva y no reescribe filas. | MySQL 3349 y 3348 |
 
+## Fase B
+
+La instrucción de ME-VEN-08B es el requisito. La regla provisional está en [negocio](../product/ME-BUSINESS-RULES.md#asignación-por-ceremonia-provisional-de-me-ven-08b). No sustituye una decisión de Ernesto.
+
+| ID | Requisito | Implementación | Prueba | Estado | Pendiente |
+| --- | --- | --- | --- | --- | --- |
+| B01 | Autorizar un vendedor sobre una ceremonia | `autorizaciones_ceremonia` y auditoría | `AsignacionCeremoniaTest` | PASS | Aceptación humana |
+| B02 | Varios vendedores y 250 inscripciones sin 250 asignaciones | Una fila por vendedor y ceremonia | Mismo archivo, volumen 250 | PASS | Aceptación humana |
+| B03 | Ceremonia sin inscripciones | La consulta incluye el conteo cero | API y vista Ceremonias | PASS | Aceptación humana |
+| B04 | Incorporación posterior | El ámbito lee las inscripciones vigentes | API y cinco altas posteriores en QA | PASS | Aceptación humana |
+| B05 | La asignación individual no amplía la ceremonia | Unión de ámbitos, sin conversión | `test_la_asignacion_individual_no_amplia_la_ceremonia` | PASS | Aceptación humana |
+| B06 | Dos vendedores consultan la misma ceremonia | Autorización compartida | Primer caso del archivo | PASS | Aceptación humana |
+| B07 | Rechazar ceremonia ajena | 404 o total cero | URL, filtro e identificador | PASS | Aceptación humana |
+| B08 | El vendedor no administra | 403 en asignación, revisión y alta ajena | Mismo caso | PASS | Aceptación humana |
+| B09 | Retiro parcial y auditoría | Conserva la individual y la venta | `test_el_retiro_conserva_la_asignacion_individual_y_la_auditoria` | PASS | Aceptación humana |
+| B10 | Suspensión, rol y cancelación | 403, restitución e historial | `test_suspension_rol_y_ceremonia_cancelada_conservan_el_historico` | PASS | Aceptación humana |
+| B11 | Doble envío sin duplicar | Transacción e igualdad de estado | `test_la_misma_asignacion_no_se_duplica` | PASS | Aceptación humana |
+| B12 | Listados con dos páginas | Paginación de 25 | API página 2 y navegador 26–50 de 259 | PASS | Aceptación humana |
+| B13 | Seleccionar no crea venta | La venta exige otra confirmación | API y pantalla con total pendiente | PASS | Aceptación humana |
+| B14 | Alta de quien no está en la lista | `RegistrarAltaOperativa` | Navegador, inscripción 548 | PASS | Aceptación humana |
+| B15 | No crea cuenta ni verificación institucional | `origen_operativo=provisional` | Conteo de usuarios y origen | PASS | Aceptación humana |
+| B16 | Documento, homónimos y dato inválido | Unicidad de documento y nombre distinto | `test_documento_homonimos_reintento_y_falta_de_identificacion` | PASS | Aceptación humana |
+| B17 | Dos vendedores a la vez | Bloqueo de ceremonia y documento único | `AltaOperativaConcurrenciaTest` | PASS | Aceptación humana |
+| B18 | Coincidencia fuera del ámbito | Revisión sin datos ajenos | Respuesta sin nombre, correo ni ceremonia ajena | PASS | Aceptación humana |
+| B19 | Sin identificación suficiente | `comercializable=false` y venta 409 | Mismo caso de documento | PASS | Aceptación humana |
+| B20 | Reintento sin duplicar | `operaciones_altas_operativas` | Mismo `operation_id` y conflicto si cambia el contenido | PASS | Aceptación humana |
+| B21 | Listado oficial posterior | No fusiona ni cambia el id | `test_la_revision_habilita_sin_cuenta_publica_y_conserva_la_referencia` | PASS | Aceptación humana |
+| B22 | Copia, retiro y suspensión | Copia con conteo cero; 403 al suspender | API. Android, iOS y copia vencida en dispositivo NOT TESTED | PASS parcial | Cola del alta en 08C/D |
+| B23 | Autoría e importes | Venta, abono y confirmación conservados | `test_la_venta_conserva_autor_importe_y_confirmacion` | PASS | Aceptación humana |
+| B24 | Regresión de ME-VEN-08A | Identidad, sesión y consultas | 60 pruebas de identidad y recorrido visual en Sistema, Oscuro y 390 px | PASS | Lectores de pantalla físicos |
+| B25 | Admin, Vendedor y datos reales | React en 5248 y MySQL 3348; Finanzas en la prueba HTTP | Recorrido de vendedor y administrador. La confirmación de Finanzas se ejecutó por API | PASS | Recorrido visual de Finanzas |
+
 ## Fases posteriores
 
 | Fase | Estado | Pendiente |
 | --- | --- | --- |
-| B | Planificada | Sin observaciones aprobadas en el repositorio. No implementada. |
-| C | Planificada | Sin observaciones aprobadas en el repositorio. No implementada. |
-| D | Planificada | Sin observaciones aprobadas en el repositorio. No implementada. |
+| C | Pendiente | Carrito multipaquete, pestañas nuevas y composición financiera. No iniciada. |
+| D | Pendiente | Refinamiento integral. No iniciado. |
 
 ## Cierre técnico de A07
 
@@ -76,3 +107,12 @@ En MySQL 8.4.9 aislado, puerto 3349, esquema `masterexpress_control_test`:
 - La carrera de dos identificadores iguales dejó una sola fila. La perdedora respondió 422.
 
 La aceptación humana de A01–A10 sigue pendiente. Este documento no la sustituye.
+
+## Cierre técnico de B
+
+MySQL 8.4 aislado, puerto 3349, esquema `masterexpress_control_test`, migración aditiva `000021`:
+
+- `AsignacionCeremoniaTest`: 13 pruebas, 272 aserciones, PASS.
+- `AltaOperativaConcurrenciaTest`: 1 prueba, 13 aserciones, PASS. Dos procesos dejaron una sola persona y una sola inscripción.
+- Regresión de consultas, panel y operación comercial, más `SesionTest`, `AdminCoreTest` e identificador sin buzón: PASS en el mismo esquema.
+- La revisión visual usó `http://127.0.0.1:5248` contra MySQL 3348. No se creó venta al seleccionar ni al registrar. Android, iOS y lector de pantalla físico quedan NOT TESTED.

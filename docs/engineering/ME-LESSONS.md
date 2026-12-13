@@ -16,5 +16,6 @@ Estos aprendizajes quedan como reglas. El identificador vive en [STANDARDS](STAN
 | Una descarga parcial puede desplazar una copia útil y aparentar una actualización válida. Se valida la cardinalidad del ámbito y se reemplaza la copia completa solo tras confirmar la transacción local. | ME-REG-INTEGRIDAD-01 y ME-REG-OFFLINE-01 |
 | No se borran datadirs MySQL, respaldos, EFS, DPAPI ni worktrees. La evidencia cabe en un presupuesto corto y prefiere `E:\Codex-QA` cuando la raíz de aceptación está protegida. | ME-REG-STORAGE-01 |
 | Un correo interno no se trata como buzón inexistente por el dominio, el rol o la ausencia de verificación. La salida del OTP exige una clasificación administrativa explícita. | ME-REG-PERSONA-01 |
+| Autorizar una ceremonia no copia la lista en la cuenta ni convierte una asignación individual en acceso a toda la ceremonia. El alta operativa no es cuenta de portal ni fusión por nombre. | ME-REG-INTEGRIDAD-01 |
 
 La evidencia histórica de Login, Institución, Graduando y Administrador permanece en sus checkpoints. No se vuelve a ejecutar por este registro.

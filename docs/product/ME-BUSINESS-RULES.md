@@ -27,6 +27,17 @@ Mientras Ernesto no cierre las preguntas abiertas:
 - La serie y la referencia física son únicas en pareja. La talonera oficial sigue pendiente.
 - Retirar una asignación conserva la venta en la base y quita el ámbito vigente del vendedor. No se inventa un historial visible para el vendedor después del retiro.
 
+## Asignación por ceremonia, provisional de ME-VEN-08B
+
+Ernesto no ha cerrado las preguntas 9 y 19. Esta fase adopta una regla provisional:
+
+- El ámbito vigente de un vendedor es la unión de sus asignaciones individuales y sus autorizaciones de ceremonia. Una asignación individual no autoriza el resto de la ceremonia ni se convierte sola en autorización de ceremonia.
+- Una ceremonia puede autorizar a varios vendedores antes de tener inscripciones. Las inscripciones que se incorporen después entran en ese ámbito sin crear una asignación individual por graduando.
+- Retirar la autorización de ceremonia no retira las asignaciones individuales que sigan vigentes, ni borra ventas, recibos ni confirmaciones. Si todavía queda otra asignación vigente, la retirada no se presenta como revocación total.
+- La autorización de ceremonia no concede administración, no transfiere ventas y no permite ver ni abonar ventas de otro vendedor. Finanzas sigue confirmando el recaudo.
+- El alta operativa crea identidad e inscripción provisionales. No crea cuenta de portal ni presenta la inscripción como verificación de la institución. Con documento válido y sin duplicado, la inscripción puede usarse en la venta y queda pendiente de revisión. Sin documento suficiente, o si el documento coincide con una persona fuera del ámbito, no se habilita la venta y no se revelan datos ajenos. No se fusionan registros por el nombre.
+- El reintento del alta usa un identificador de operación distinto del de una venta. El servidor conserva el resultado y no duplica la persona.
+
 ## Comportamiento observado, no aprobado como cardinalidad
 
 `asignaciones_comerciales` admite varios vendedores por inscripción. `ventas` no impide otra venta de la misma inscripción. `OperacionComercialTest` crea una segunda venta del mismo registro con otro paquete. Eso no decide la pregunta de varios paquetes.

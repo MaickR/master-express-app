@@ -78,7 +78,7 @@ La base actual usa React/JSX, Vite y Base44. React con TypeScript estricto y Lar
 
 - Use claves foráneas, restricciones de integridad, índices justificados y consultas parametrizadas. Proteja las operaciones concurrentes y separe los datos reales de los de pruebas.
 - Represente importes exactos. Comparta las reglas acordadas de cálculo y redondeo entre operaciones, vistas y reportes y compruébelas con resultados esperados. Preserve movimientos históricos sensibles y registre los ajustes como movimientos nuevos cuando la regla de negocio lo contemple.
-- Audite operaciones importantes con actor, fecha, acción y referencia mínima. Valide con el responsable qué eventos registrar, quién puede consultarlos y cuánto tiempo conservarlos.
+- Audite operaciones importantes con actor, fecha, acción y referencia mínima. Valide con el responsable qué eventos registrar, quién puede consultarlos y cuánto tiempo conservarlos. La autorización de ceremonia y el alta operativa provisional siguen la regla de [negocio](../product/ME-BUSINESS-RULES.md#asignación-por-ceremonia-provisional-de-me-ven-08b).
 
 ## Seguridad
 

@@ -10,7 +10,7 @@ Estas decisiones siguen abiertas. El sistema mantiene las reglas vigentes mientr
 6. ¿Cómo se asignan habitualmente vendedores y colaboradores?
 7. ¿Se conoce previamente la cantidad esperada de graduandos?
 8. ¿Qué información necesita Ernesto en el registro de actividad?
-9. ¿La asignación masiva debe tomar una ceremonia, un programa o una selección de inscripciones? Confirme quién puede ejecutarla, cómo resolver asignaciones parciales y si puede retirar o añadir varios vendedores en la misma operación.
+9. ¿La asignación masiva debe tomar una ceremonia, un programa o una selección de inscripciones? Confirme quién puede ejecutarla, cómo resolver asignaciones parciales y si puede retirar o añadir varios vendedores en la misma operación. ME-VEN-08B implementó una autorización provisional por ceremonia, distinta de la asignación individual, mientras esta pregunta sigue abierta.
 10. ¿Qué tipo de baja se autoriza para graduandos que conservan inscripciones, cuentas vinculadas o movimientos? Confirme qué registros pueden volver a operación y cuál será el destino de los marcadores de Base44 que no tienen correspondencia demostrada en Laravel.
 11. ¿Cómo se organizan las taloneras y quién autoriza una serie y una referencia física?
 12. ¿Una inscripción puede tener una sola venta o varias, y cada venta uno o varios paquetes?
@@ -20,7 +20,7 @@ Estas decisiones siguen abiertas. El sistema mantiene las reglas vigentes mientr
 16. ¿Qué medios de pago se capturan y cuáles exigen referencia?
 17. ¿Cómo se entrega y concilia el efectivo con Finanzas?
 18. La conservación de la autoría y la consulta administrativa están [confirmadas](ME-BUSINESS-RULES.md#rotación-de-vendedores-aprobada). Tras una reasignación, ¿qué puede consultar cada vendedor y quién puede seguir registrando abonos en las ventas anteriores?
-19. ¿El vendedor puede dar de alta un graduando durante la ceremonia o solo atiende inscripciones ya asignadas?
+19. ¿El vendedor puede dar de alta un graduando durante la ceremonia o solo atiende inscripciones ya asignadas? ME-VEN-08B permite un alta operativa provisional dentro de una ceremonia autorizada. No crea cuenta de portal ni confirma el dato ante la institución. La pregunta sigue abierta.
 20. Sin conexión, ¿qué datos autorizados debe consultar y durante cuántas horas?
 21. ¿Qué aviso de pago recibe el graduando y en qué momento: al registrar, al sincronizar o al confirmar Finanzas?
 22. ¿Qué dato de la venta pueden consumir después fotografía, producción e inventario?

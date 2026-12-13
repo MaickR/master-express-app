@@ -11,6 +11,9 @@ El [contrato de dominio](ME-DOMINIO-V1.md) describió el acceso comercial de Ven
 | Clasificar un identificador interno sin buzón | Implementado. Otro administrador, con auditoría y revocación de las sesiones del titular. No aplica a la propia cuenta ni a la principal | Denegado | Denegado |
 | Cambiar el identificador sin buzón de la propia cuenta | Solo si un administrador ya clasificó esa cuenta. Exige contraseña actual o prueba de identidad vigente | Implementado en la cuenta clasificada | Implementado en la cuenta clasificada |
 | Asignar o retirar una inscripción | Implementado, con flag comercial y tabla de auditoría | Denegado | Denegado |
+| Autorizar o retirar vendedores de una ceremonia | Implementado con el mismo permiso de cuentas y flag comercial. No crea asignaciones individuales | Denegado | Denegado |
+| Registrar un graduando en una ceremonia autorizada | Denegado en esa ruta | Provisional, solo con autorización de ceremonia. No edita datos oficiales ni crea cuenta de portal | Denegado |
+| Resolver una revisión de identidad operativa | Implementado. Confirmar habilita la venta si hay documento. Corresponder no fusiona ni borra | Denegado | Denegado |
 | Consultar inscripciones asignadas y catálogo activo | Catálogo de gestión | Implementado, solo su asignación y eventos no cancelados | No es su flujo de venta |
 | Registrar venta y abono | Denegado en el alta de venta | Provisional, dentro del ámbito vigente | Denegado |
 | Confirmar recaudo | Denegado en esa ruta | Denegado | Provisional. Otra persona confirma |

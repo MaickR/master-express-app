@@ -17,8 +17,8 @@ El destino sigue siendo `/comercial/ventas`. El panel reutiliza `PanelOperativo`
 | Destino | Función real |
 | --- | --- |
 | Panel Principal | Bienvenida, estado de operación, accesos rápidos y próxima ceremonia asignada. Ofrece Registrar venta cuando hay una inscripción para atención y un paquete activo. |
-| Mis ceremonias | Tarjetas de programación activa e historial de asignaciones vigentes. Cada tarjeta muestra institución, sede o ámbito institucional, fecha, hora, lugar, estado y total de inscripciones asignadas al vendedor. Abre el detalle o el listado de sus graduandos. |
-| Mis graduandos | Tarjetas por inscripción con avatar de iniciales, nombre, programa, institución y ceremonia. Atender inscripción abre el formulario existente con la inscripción seleccionada. |
+| Ceremonias | La ruta sigue siendo la de ceremonias. Muestra las ceremonias del ámbito vigente, incluidas las autorizadas sin inscripciones. Cada tarjeta indica institución, sede o ámbito, fecha, hora, lugar, estado e inscripciones elegibles. |
+| Graduandos | La ruta sigue siendo la de graduandos. Busca por nombre o documento exacto dentro del ámbito y no devuelve documento, teléfono ni correo. Atender abre la venta sin registrarla. Registrar graduando solo está disponible con autorización de ceremonia y exige conexión. |
 | Catálogo de paquetes | Tarjetas de paquetes activos con referencia, descripción, precio COP, componentes y cantidades. El detalle consulta el paquete vigente. Seleccionar paquete abre Ventas y recibos y conserva la inscripción cuando viene seleccionada. |
 | Ventas y recibos | Listado filtrable de ventas propias del ámbito vigente. Nueva venta abre la revisión. El detalle reúne cartera, abonos y recibos. |
 | Operaciones pendientes | Cola local existente. |
@@ -93,7 +93,7 @@ El panel reúne seis indicadores, la próxima ceremonia, operaciones por atender
 
 | Indicador | Fuente y cálculo |
 | --- | --- |
-| Ceremonias activas asignadas | Una vez por ceremonia de un evento sin cancelar desde el día operativo de Bogotá, con al menos una inscripción asignada. |
+| Ceremonias activas asignadas | Una vez por ceremonia autorizada de un evento sin cancelar desde el día operativo de Bogotá. Incluye la ceremonia autorizada que todavía no tiene inscripciones. Una asignación solo individual sigue contando la ceremonia de esa inscripción. |
 | Graduandos asignados | Personas únicas en inscripciones asignadas de eventos sin cancelar. El número de inscripciones atendibles se muestra aparte. |
 | Próxima ceremonia | Primera ceremonia asignada y sin cancelar desde el instante operativo, ordenada por fecha, hora, orden e identificador. Si es hoy y no tiene hora, queda fuera de Próxima ceremonia. |
 | Ventas registradas | Conteo de ventas propias con asignación vigente. |

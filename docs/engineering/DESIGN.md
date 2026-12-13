@@ -132,7 +132,7 @@ Estos contratos aplican [ME-REG-DESIGN-01](#me-reg-design-01) en la aceptación 
 
 ## Composición del Vendedor hasta ME-VEN-04
 
-El Vendedor comparte `PanelOperativo`, navegación adaptable, tema, conexión y Mi perfil con los demás roles. El Panel Principal incluye la próxima ceremonia y los accesos rápidos. Mis ceremonias, Mis graduandos y Catálogo de paquetes tienen listados filtrables y fichas. Atender una inscripción o seleccionar un paquete conserva el contexto de la venta.
+El Vendedor comparte `PanelOperativo`, navegación adaptable, tema, conexión y Mi perfil con los demás roles. El Panel Principal incluye la próxima ceremonia y los accesos rápidos. Ceremonias, Graduandos y Catálogo de paquetes tienen listados filtrables y fichas. Las rutas no cambian por el nombre visible. Atender una inscripción o seleccionar un paquete conserva el contexto de la venta. El registro rápido permanece en ese contexto y no registra la venta.
 
 Ventas y recibos abre con un encabezado operativo, Nueva venta, filtros y resultados paginados. Cada venta identifica al graduando con iniciales y nombre, muestra la programación, el paquete histórico, la fecha, el total, el saldo y el estado. La referencia breve queda en segundo plano.
 

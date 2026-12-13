@@ -10,6 +10,8 @@ Laravel entrega el conjunto en una sola transacción de lectura con límites de 
 
 La retención máxima provisional es de 24 horas, con preparación automática, renovación a las seis horas y revalidación al recuperar el servicio. También se puede actualizar manualmente. Conectividad informa el momento de actualización, el vencimiento y el tamaño del ámbito. La cantidad de datos y la retención definitiva siguen pendientes de Ernesto.
 
+En ME-VEN-08B la copia puede incluir una ceremonia autorizada con cero inscripciones. Sigue sin guardar documentos, correos ni teléfonos, así que la búsqueda por documento requiere conexión. El alta operativa no entra en la cola: si no hay respuesta del servidor, no queda registrada. Integrarla a la cola queda para ME-VEN-08C o ME-VEN-08D. Una revocación solo se conoce al revalidar con el servidor.
+
 Una sesión abierta puede consultar la copia al perder la red o el servicio. La apertura en frío sin red muestra la pantalla pública, incluso si la URL lleva parámetros. Una revocación remota solo puede conocerse al recuperar conectividad. En línea, Laravel vuelve a autorizar las consultas, la descarga y cada envío. Un rechazo de sesión, de ámbito o de habilitación impide usar la copia como respuesta a ese rechazo.
 
 El cierre de sesión limpia las copias, cancela consultas y retira la interfaz privada en las pestañas del mismo origen. Si ocurre sin conexión, queda una marca local sin datos de cuenta para completar el cierre en el servidor al reconectar. Los borradores y resultados permanecen aislados por instalación, cuenta y rol y se recuperan al ingresar con la cuenta original. La limpieza de los datos del sitio elimina las copias y el historial de la cola.

@@ -32,7 +32,7 @@ La instrucción vigente manda. Estas fuentes se consultan solo en la parte que a
 - Aprendizajes de acceso, correo, integridad y QA: [ME-LESSONS](docs/engineering/ME-LESSONS.md).
 - Cómo se acredita una prueba: [ME-QA-PROTOCOL](docs/engineering/ME-QA-PROTOCOL.md).
 - Reglas de negocio y permisos: [ME-BUSINESS-RULES](docs/product/ME-BUSINESS-RULES.md) y [ME-PERMISOS](docs/product/ME-PERMISOS.md).
-- Observaciones de ME-VEN-08: [ME-VEN-08](docs/engineering/ME-VEN-08.md).
+- Observaciones de ME-VEN-08: [ME-VEN-08](docs/engineering/ME-VEN-08.md). La asignación por ceremonia y el alta operativa provisional están en [reglas de negocio](docs/product/ME-BUSINESS-RULES.md#asignación-por-ceremonia-provisional-de-me-ven-08b).
 - Alcance del Vendedor: [ME-VENDEDOR](docs/product/ME-VENDEDOR.md).
 - PWA: [ME-PWA](docs/product/ME-PWA.md).
 - Decisiones abiertas: [ME-PREGUNTAS-ERNESTO](docs/product/ME-PREGUNTAS-ERNESTO.md).
