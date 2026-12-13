@@ -9,9 +9,9 @@ final class ReglasDeContacto
         return ['bail', 'required', 'string', 'email:rfc', 'max:254'];
     }
 
-    public static function nombre(): array
+    public static function nombre(int $maximo = 150, string $requisito = 'required'): array
     {
-        return ['bail', 'required', 'string', 'max:150', "regex:/\\A\\p{L}[\\p{L}\\p{M}\\p{Zs}\\p{Pd}.‘’']*\\z/u"];
+        return ['bail', $requisito, 'string', 'max:'.$maximo, "regex:/\\A\\p{L}[\\p{L}\\p{M}\\p{Zs}\\p{Pd}.‘’']*\\z/u"];
     }
 
     public static function telefono(): array

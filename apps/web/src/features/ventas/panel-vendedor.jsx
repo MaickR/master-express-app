@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CalendarDays, Home, LogOut, Package, Receipt, RefreshCw, UserRound, UsersRound } from 'lucide-react';
+import { CalendarDays, Home, Package, Receipt, RefreshCw, UsersRound } from 'lucide-react';
 import PanelOperativo from '@/shared/components/PanelOperativo';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { useSesion } from '@/features/acceso/contexto-sesion';
@@ -22,10 +22,6 @@ const grupos = [
   { id: 'inicio', label: 'Inicio', destinos: [{ id: 'panel', label: 'Panel Principal', icon: Home }] },
   { id: 'gestion', label: 'Gestión comercial', destinos: comerciales },
   { id: 'operacion', label: 'Operación', destinos: [pendientes] },
-  { id: 'cuenta', label: 'Cuenta', destinos: [
-    { id: 'perfil', label: 'Mi perfil', icon: UserRound, url: '/MiPerfil?panel=vendedor' },
-    { id: 'salir', label: 'Cerrar sesión', icon: LogOut },
-  ] },
 ];
 const secciones = new Set(['panel', ...comerciales.map(destino => destino.id), pendientes.id]);
 
@@ -35,7 +31,7 @@ export default function PanelVendedor({ identidad }) {
 }
 
 function PanelCuenta({ identidad }) {
-  const { cerrar, comprobar } = useSesion();
+  const { comprobar } = useSesion();
   const ubicacion = useLocation();
   const navegar = useNavigate();
   const parametros = new URLSearchParams(ubicacion.search);
@@ -60,7 +56,6 @@ function PanelCuenta({ identidad }) {
   }, [seccion, ubicacion]);
 
   function elegir(id) {
-    if (id === 'salir') return void cerrar();
     if (id === seccion) return;
     const anterior = historial.current.get(id);
     const seleccion = { borrador: parametros.get('borrador'), registro_id: parametros.get('registro_id'), paquete_id: parametros.get('paquete_id') };

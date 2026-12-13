@@ -11,7 +11,7 @@ class ExigirCambioInicial
     public function handle(Request $request, Closure $siguiente): Response
     {
         if ($request->user()?->cambio_clave_pendiente
-            && ! $request->routeIs('mi-sesion', 'perfil.contrasena', 'logout', 'sanctum.csrf-cookie')) {
+            && ! $request->routeIs('mi-sesion', 'perfil.contrasena-inicial', 'logout', 'sanctum.csrf-cookie')) {
             return response()->json(['message' => 'Cambia tu contraseña temporal para continuar.'], 403)
                 ->header('Cache-Control', 'no-store');
         }

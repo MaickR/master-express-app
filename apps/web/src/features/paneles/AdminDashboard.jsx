@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 import {
   Users, CalendarDays, DollarSign, GraduationCap,
   Shield,
@@ -60,11 +61,12 @@ const gruposNavegacion = GROUPS.map(grupo => ({
 
 /** @param {{ identidad: import('@/features/acceso/cliente-sesion').Identidad }} props */
 export default function AdminDashboard({ identidad }) {
-  const [activeTab, setActiveTab] = useState("panel");
-  const [filtroPendiente, fijarFiltroPendiente] = useState("");
-  const [etiquetasContexto, fijarEtiquetasContexto] = useState(undefined);
-  const [origenEvento, fijarOrigenEvento] = useState(null);
-  const [regresoEvento, fijarRegresoEvento] = useState(null);
+  const retorno = useLocation().state?.retornoPerfil;
+  const [activeTab, setActiveTab] = useState(TABS.some(tab => tab.id === retorno?.seccion) ? retorno.seccion : "panel");
+  const [filtroPendiente, fijarFiltroPendiente] = useState(retorno?.filtroPendiente ?? "");
+  const [etiquetasContexto, fijarEtiquetasContexto] = useState(retorno?.etiquetasContexto);
+  const [origenEvento, fijarOrigenEvento] = useState(retorno?.origenEvento ?? null);
+  const [regresoEvento, fijarRegresoEvento] = useState(retorno?.regresoEvento ?? null);
   const conexion = useEstadoConexion();
   const resumen = usarResumen(identidad.id);
   const sincronizacion = useCopiaAdministrativa(identidad.id, conexion.conectado, resumen.isSuccess ? resumen.data : null);
@@ -105,6 +107,7 @@ export default function AdminDashboard({ identidad }) {
 
   return (
     <PanelOperativo grupos={gruposNavegacion} activo={activeTab} rol="Administrador" nombre={identidad.nombre}
+      estadoRetornoPerfil={{ retornoPerfil: { seccion: activeTab, filtroPendiente, etiquetasContexto, origenEvento, regresoEvento } }}
       alSeleccionar={navegar} sincronizacion={sincronizacion}>
       <div className="panel-pagina">
         {origenEvento && conexion.red && !conexion.apiInaccesible && <button type="button" className="panel-accion mb-4"

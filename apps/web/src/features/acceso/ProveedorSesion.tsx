@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/shared/ui/use-toast';
 import { consultarSesion, ErrorSesion, iniciarSesion, mensajeSesion, terminarSesion, type Credenciales } from './cliente-sesion';
@@ -36,6 +36,7 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
   estadoActual.current = estado;
   const clienteConsultas = useQueryClient();
   const { pathname } = useLocation();
+  const navegar = useNavigate();
 
   const comprobar = useCallback(async () => {
     if (operacion.current || consulta.current) return;
@@ -56,7 +57,8 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
       if (!control.signal.aborted) {
         const anterior = estadoActual.current;
         if (anterior.tipo === 'autenticado' && (anterior.identidad.id !== identidad.id ||
-          anterior.identidad.roles.some(rol => !identidad.roles.includes(rol)) || identidad.cambio_clave_pendiente)) {
+          anterior.identidad.roles.some(rol => !identidad.roles.includes(rol)) ||
+          (!anterior.identidad.cambio_clave_pendiente && identidad.cambio_clave_pendiente))) {
           clienteConsultas.clear();
           void limpiarCopias(anterior.identidad.id);
         }
@@ -101,6 +103,10 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
       if (evento.key !== cambioSesion && !(evento.key === salidaPendiente && evento.newValue)) return;
       consulta.current?.abort();
       consulta.current = undefined;
+      if (evento.newValue?.startsWith('actualizar:') && evento.key === cambioSesion) {
+        if (estadoActual.current.tipo === 'autenticado') void comprobar();
+        return;
+      }
       operacion.current?.abort();
       operacion.current = undefined;
       const anterior = estadoActual.current;
@@ -200,9 +206,22 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
     if (estado.tipo === 'autenticado') await limpiarCopias(estado.identidad.id);
   };
 
-  return <ContextoSesion.Provider value={{ estado, iniciar, cerrar, comprobar, finalizarCambioDeCredencial }}>
+  const actualizarIdentidad = async () => {
+    consulta.current?.abort();
+    consulta.current = undefined;
+    marcar(cambioSesion, 'actualizar:' + crypto.randomUUID());
+    await comprobar();
+  };
+
+  const finalizarCambioInicial = async () => {
+    navegar('/', { replace: true });
+    await actualizarIdentidad();
+    toast({ title: 'Contraseña actualizada correctamente.', duration: 4000 });
+  };
+
+  return <ContextoSesion.Provider value={{ estado, iniciar, cerrar, comprobar, actualizarIdentidad, finalizarCambioDeCredencial }}>
     {estado.tipo === 'autenticado' && estado.identidad.cambio_clave_pendiente
-      ? <CambioInicial key={estado.identidad.id} alTerminar={() => void finalizarCambioDeCredencial('Contraseña actualizada. Ingresa con tu nueva contraseña.')} alCerrar={() => void cerrar()} />
+      ? <CambioInicial key={estado.identidad.id} alTerminar={finalizarCambioInicial} alCerrar={() => void cerrar()} alRevalidar={comprobar} />
       : children}
   </ContextoSesion.Provider>;
 }

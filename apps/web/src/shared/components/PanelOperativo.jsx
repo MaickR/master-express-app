@@ -7,6 +7,8 @@ import {
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
 import { paneles } from "@/features/acceso/destinos";
 import { useSesion } from "@/features/acceso/contexto-sesion";
+import { nombreHumano } from "@/features/acceso/nombre-humano";
+import { AvatarIniciales } from "@/shared/components/composicion-operativa";
 import SelectorTema from "@/shared/components/selector-tema";
 import IndicadorConexion from "@/shared/components/indicador-conexion";
 
@@ -67,12 +69,13 @@ function MarcaPanel() {
  * @param {{
  *   grupos: Grupo[], activo: string, rol: string, nombre: string,
  *   alSeleccionar?: (id: string) => void, avatar?: React.ReactNode, alAbrirPerfil?: () => void,
- *   children: React.ReactNode, sincronizacion?: any
+ *   children: React.ReactNode, sincronizacion?: any, estadoRetornoPerfil?: object
  * }} props
  */
-export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccionar, avatar, alAbrirPerfil, children, sincronizacion }) {
+export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccionar, avatar, alAbrirPerfil, children, sincronizacion, estadoRetornoPerfil }) {
   const navegar = useNavigate();
-  const { pathname } = useLocation();
+  const ubicacion = useLocation();
+  const { pathname } = ubicacion;
   const { estado, cerrar } = useSesion();
   const [menuAbierto, setMenuAbierto] = useState(false);
   const activadorMenu = useRef(null);
@@ -80,8 +83,9 @@ export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccio
   const enfocarAlCerrarMenu = useRef(false);
   const enfocarAlCerrarCuenta = useRef(false);
   const seccion = grupos.flatMap(grupo => grupo.destinos).find(destino => destino.id === activo)?.label || rol;
-  const nombreVisible = nombre?.trim() || rol;
-  const iniciales = nombreVisible.split(/\s+/).slice(0, 2).map(parte => parte.charAt(0)).join("").toUpperCase();
+  const identidad = estado.tipo === "autenticado" ? estado.identidad : null;
+  const persona = nombreHumano(nombre, identidad?.correo);
+  const nombreVisible = persona || "Mi cuenta";
   const variosRoles = estado.tipo === "autenticado" && new Set(estado.identidad.roles).size > 1;
 
   const rolPerfil = estado.tipo === "autenticado"
@@ -142,21 +146,23 @@ export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccio
                   }} />
               </SheetContent>
             </Sheet>
-            <div className="min-w-0">
+            <div className="hidden min-w-0 min-[400px]:block">
               <p className="truncate text-xs font-medium text-muted-foreground lg:hidden">MasterExpress Control</p>
               <p className="truncate text-sm font-semibold sm:text-base">{seccion}</p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <IndicadorConexion sincronizacion={sincronizacion} rol={rolPerfil} />
-            <SelectorTema />
+            <SelectorTema className="size-[44px]" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" className="panel-cuenta" aria-label="Menú de cuenta">
-                  {avatar || <span aria-hidden="true" className="panel-avatar">{iniciales}</span>}
+                  {avatar || (persona
+                    ? <AvatarIniciales nombre={persona} nombres={identidad?.nombres} apellidos={identidad?.apellidos} className="panel-avatar size-[36px] font-bold" />
+                    : <span aria-hidden="true" className="panel-avatar size-[36px]"><UserRound className="size-4" /></span>)}
                   <span className="panel-cuenta__identidad">
                     <span className="block truncate text-sm font-semibold leading-snug">{nombreVisible}</span>
-                    <span className="block text-xs text-muted-foreground">{rol}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{rol}</span>
                   </span>
                   <ChevronDown aria-hidden="true" className="hidden size-4 shrink-0 text-muted-foreground sm:block" />
                 </button>
@@ -178,9 +184,11 @@ export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccio
                   <DropdownMenuItem className="panel-cuenta-menu__accion" onSelect={() => {
                     enfocarAlCerrarCuenta.current = true;
                     if (alAbrirPerfil) alAbrirPerfil();
-                    else navegar(rolPerfil ? "/MiPerfil?panel=" + rolPerfil : "/MiPerfil");
+                    else navegar(rolPerfil ? "/MiPerfil?panel=" + rolPerfil : "/MiPerfil", {
+                      state: { origenPerfil: { ruta: pathname + ubicacion.search, estado: estadoRetornoPerfil ?? ubicacion.state } },
+                    });
                   }}>
-                    <UserRound aria-hidden="true" /> Ver perfil
+                    <UserRound aria-hidden="true" /> {persona ? "Mi perfil" : "Completar perfil"}
                   </DropdownMenuItem>
                 )}
                 {variosRoles && (

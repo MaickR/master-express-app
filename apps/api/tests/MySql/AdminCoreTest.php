@@ -98,15 +98,17 @@ class AdminCoreTest extends CasoMySql
         $this->assertDatabaseHas('eventos_de_cuenta', ['cuenta_id' => $cuenta->id, 'accion' => 'crear-colaborador']);
     }
 
-    public function test_temporal_bloquea_operaciones_y_exige_clave_distinta(): void
+    public function test_alta_manual_con_identidad_humana_y_sesion_pendiente_sin_prueba(): void
     {
         $clave = Str::random(24);
         $alta = $this->postJson('/api/administracion/cuentas', [
-            'nombre' => 'Persona Temporal', 'correo' => 'persona@outlook.com', 'rol' => 'administrador', 'password' => $clave,
+            'nombres' => '  María José  ', 'apellidos' => 'D’Ávila-Pérez', 'correo' => 'persona-temporal@example.invalid',
+            'rol' => 'administrador', 'password' => $clave,
         ])->assertCreated()->assertJsonMissingPath('data.password_temporal');
         $cuenta = User::findOrFail($alta->json('data.id'));
         $this->assertTrue($cuenta->cambio_clave_pendiente);
         $this->assertTrue(Hash::check($clave, $cuenta->password));
+        $this->assertSame(['María José', 'D’Ávila-Pérez', 'María José D’Ávila-Pérez'], [$cuenta->nombres, $cuenta->apellidos, $cuenta->name]);
 
         $this->autenticar($cuenta, 'web');
         $this->getJson('/api/mi-sesion')->assertOk()->assertJsonPath('data.cambio_clave_pendiente', true);
@@ -114,15 +116,36 @@ class AdminCoreTest extends CasoMySql
         $this->getJson('/api/mi-perfil')->assertForbidden();
         $this->postJson('/api/mi-perfil/contrasena', [
             'current_password' => $clave, 'password' => $clave, 'password_confirmation' => $clave,
-        ])->assertUnprocessable();
+        ])->assertForbidden();
         $definitiva = Str::random(24);
-        $this->postJson('/api/mi-perfil/contrasena', [
-            'current_password' => $clave, 'password' => $definitiva, 'password_confirmation' => $definitiva,
-        ])->assertNoContent();
-        $cuenta->refresh();
-        $this->assertFalse($cuenta->cambio_clave_pendiente);
-        $this->assertTrue(Hash::check($definitiva, $cuenta->password));
-        $this->assertFalse(Hash::check($clave, $cuenta->password));
+        $this->postJson('/api/mi-perfil/contrasena-inicial', [
+            'password' => $definitiva, 'password_confirmation' => $definitiva,
+        ])->assertConflict();
+        $this->assertTrue($cuenta->fresh()->cambio_clave_pendiente);
+    }
+
+    public function test_identidad_estructurada_preserva_la_cuenta_y_rechaza_una_edicion_incompleta(): void
+    {
+        $cuenta = $this->cuenta('colaborador');
+        $nombreLegado = $cuenta->name;
+        $this->getJson('/api/administracion/cuentas?q='.urlencode($cuenta->email))->assertOk()
+            ->assertJsonPath('data.0.nombre', $nombreLegado)->assertJsonPath('data.0.apellidos', null);
+        $this->postJson($this->ruta($cuenta), ['accion' => 'editar', 'nombres' => 'Ana'])->assertUnprocessable();
+        $this->postJson($this->ruta($cuenta), ['accion' => 'editar', 'nombres' => '', 'apellidos' => '  '])
+            ->assertUnprocessable();
+        $this->postJson($this->ruta($cuenta), ['accion' => 'editar', 'nombres' => "Ana\n", 'apellidos' => 'Cortés'])
+            ->assertUnprocessable();
+        $this->assertSame($nombreLegado, $cuenta->fresh()->name);
+        $this->postJson($this->ruta($cuenta), ['accion' => 'editar', 'nombres' => 'Ana Lucía', 'apellidos' => 'Cortés Prado'])
+            ->assertNoContent();
+        $this->assertDatabaseHas('eventos_de_cuenta', ['actor_id' => $this->principal->id, 'cuenta_id' => $cuenta->id, 'accion' => 'editar-cuenta']);
+        $this->autenticar($cuenta->fresh());
+        $this->postJson('/api/mi-perfil', ['nombre' => 'Nombre ambiguo'])->assertUnprocessable();
+        $this->postJson('/api/mi-perfil', ['nombres' => 'Ána Lucía', 'apellidos' => 'Cortés Prado'])->assertNoContent();
+        $this->autenticar($cuenta->fresh());
+        $this->getJson('/api/mi-sesion')->assertOk()->assertJsonPath('data.id', $cuenta->id)
+            ->assertJsonPath('data.nombre', 'Ána Lucía Cortés Prado')->assertJsonPath('data.nombres', 'Ána Lucía');
+        $this->assertSame($cuenta->email, $cuenta->fresh()->email);
     }
 
     public function test_filtros_paginados_edicion_y_restablecimiento_sin_exponer_claves(): void

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarDays, CircleCheck, Clock3, FilePenLine, HandCoins, Home, Receipt, RefreshCw, UsersRound, Wallet } from 'lucide-react';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
+import { nombreHumano } from '@/features/acceso/nombre-humano';
 import IndicadoresPanel from '@/shared/components/IndicadoresPanel';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
@@ -53,6 +54,7 @@ function Atencion({ cartera, borradores }) {
 
 export default function InicioVendedor({ identidad, borradores }) {
   const actorId = identidad.id;
+  const nombre = nombreHumano(identidad.nombre, identidad.correo);
   const consulta = useConsultaVendedor(actorId, ['panel-vendedor'],
     signal => leerComercial('panel-vendedor', signal, { cuenta_consulta: actorId }), true, 20000);
   const detalle = useDetalle();
@@ -80,7 +82,8 @@ export default function InicioVendedor({ identidad, borradores }) {
 
   return <>
     <EncabezadoOperativo nivel={1} titulo="Panel Principal" icono={Home}
-      descripcion={`Hola, ${identidad.nombre}. Consulta tus asignaciones y el estado de tus ventas.`}
+      descripcion={nombre ? `Hola, ${nombre}. Consulta tus asignaciones y el estado de tus ventas.`
+        : 'Consulta tus asignaciones y el estado de tus ventas.'}
       acciones={hayInscripciones && paquetes > 0 && <Button className="min-h-11" asChild>
         <Link to={rutaVendedor('ventas', { nueva: 1 })} state={estadoNavegacion}>
           <Receipt aria-hidden="true" /> {consulta.local ? 'Preparar venta' : 'Registrar venta'}

@@ -16,6 +16,7 @@ class IdentidadSinExposicionTest extends TestCase
         $this->assertFalse($usuario->isFillable('roles'));
         $this->assertFalse($usuario->isFillable('activa'));
         $this->assertFalse($usuario->isFillable('version_sesion'));
+        $this->assertFalse($usuario->isFillable('identificador_sin_buzon'));
         $this->assertArrayNotHasKey('roles', $usuario->getAttributes());
         $this->assertTrue(Hash::check($claveFicticia, $usuario->password));
         $this->assertArrayNotHasKey('password', $usuario->toArray());
@@ -78,6 +79,8 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/mi-perfil', ['GET', 'HEAD']],
             ['api/mi-perfil', ['POST']],
             ['api/mi-perfil/contrasena', ['POST']],
+            ['api/mi-perfil/contrasena-inicial', ['POST']],
+            ['api/mi-perfil/identificador', ['POST']],
             ['api/mi-perfil/correo/codigo', ['POST']],
             ['api/mi-perfil/correo/codigo-actual', ['POST']],
             ['api/mi-perfil/correo/confirmacion', ['POST']],

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -25,6 +26,8 @@ class MiSesionController
         return response()->json(['data' => [
             'id' => $usuario->getKey(),
             'nombre' => $usuario->name,
+            ...($usuario->nombres !== null && $usuario->apellidos !== null && array_intersect(User::ROLES_INTERNOS, $roles) !== []
+                ? ['nombres' => $usuario->nombres, 'apellidos' => $usuario->apellidos] : []),
             'correo' => $usuario->email,
             'roles' => $roles,
             ...($usuario->cambio_clave_pendiente ? ['cambio_clave_pendiente' => true] : []),

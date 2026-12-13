@@ -18,7 +18,7 @@ class CrearCuentaInterna extends FormRequest
 
     public function validationData(): array
     {
-        $entrada = $this->json()->all();
+        $entrada = NombreDeCuenta::entrada($this, $this->json()->all());
         if (is_string($entrada['correo'] ?? null)) {
             $entrada['correo'] = mb_strtolower(trim($entrada['correo']));
         }
@@ -29,11 +29,12 @@ class CrearCuentaInterna extends FormRequest
     public function rules(): array
     {
         return [
-            'cuenta' => ['required', 'array:nombre,correo,rol,password'],
-            'cuenta.nombre' => ['required', 'string', 'max:255'],
-            'cuenta.correo' => ['required', 'string', 'email:rfc', 'max:255'],
+            'cuenta' => ['required', 'array:nombre,nombres,apellidos,correo,rol,password,identificador_sin_buzon'],
+            ...NombreDeCuenta::reglas('cuenta'),
+            'cuenta.correo' => ['required', 'string', 'email:rfc', 'max:254'],
             'cuenta.password' => ['sometimes', ...ContrasenaDeCuenta::reglas()],
             'cuenta.rol' => ['required', Rule::in(User::ROLES_INTERNOS)],
+            'cuenta.identificador_sin_buzon' => ['sometimes', 'boolean'],
         ];
     }
 }

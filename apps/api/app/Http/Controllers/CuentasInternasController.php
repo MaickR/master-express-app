@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Autenticacion\CorreoVigente;
+use App\Actions\Autenticacion\DesafioDeCorreo;
 use App\Actions\Autenticacion\RevocarSesiones;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Actions\CorreoInterno;
@@ -20,6 +21,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
@@ -55,7 +57,7 @@ class CuentasInternasController extends Controller
         $busqueda = trim($filtros['q'] ?? '');
         $patron = '%'.strtr($busqueda, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
 
-        $columnas = ['id', 'name', 'email', 'activa', 'principal', 'created_at'];
+        $columnas = ['id', 'name', 'nombres', 'apellidos', 'email', 'activa', 'principal', 'identificador_sin_buzon', 'created_at'];
         $altaDisponible = Schema::hasColumn('users', 'cambio_clave_pendiente');
         if ($altaDisponible) {
             $columnas[] = 'cambio_clave_pendiente';
@@ -85,9 +87,12 @@ class CuentasInternasController extends Controller
             'data' => $cuentas->getCollection()->map(fn (User $cuenta): array => [
                 'id' => $cuenta->id,
                 'nombre' => $cuenta->name,
+                'nombres' => $cuenta->nombres,
+                'apellidos' => $cuenta->apellidos,
                 'correo' => $cuenta->email,
                 'activa' => $cuenta->activa,
                 'principal' => (bool) $cuenta->principal,
+                'identificador_sin_buzon' => $cuenta->identificadorSinBuzon(),
                 'creada_en' => $cuenta->created_at?->toDateString(),
                 'alta_en' => $cuenta->created_at?->toIso8601String(),
                 'cambio_clave_pendiente' => (bool) $cuenta->cambio_clave_pendiente,
@@ -111,8 +116,9 @@ class CuentasInternasController extends Controller
         $correos->validar($correo);
         $generada = ! isset($datos['password']);
         $clave = $datos['password'] ?? $this->claveTemporal($datos['rol']);
+        $hash = Hash::make($clave);
         try {
-            $id = DB::transaction(function () use ($request, $datos, $correo, $clave): int {
+            $cuenta = DB::transaction(function () use ($request, $datos, $correo, $hash): User {
                 Rol::query()->where('codigo', 'administrador')->lockForUpdate()->firstOrFail();
                 $actor = User::query()->lockForUpdate()->findOrFail($request->user()->id);
                 abort_if($actor->version_sesion !== $request->user()->version_sesion, 401);
@@ -121,22 +127,27 @@ class CuentasInternasController extends Controller
                     throw ValidationException::withMessages(['cuenta.correo' => 'Ese correo ya existe.']);
                 }
                 $rol = Rol::query()->where('codigo', $datos['rol'])->firstOrFail();
-                $cuenta = User::create([
-                    'name' => trim($datos['nombre']), 'email' => $correo,
-                    'password' => $clave,
-                ]);
-                $cuenta->forceFill(['cambio_clave_pendiente' => true])->saveOrFail();
+                $cuenta = new User(['email' => $correo, 'password' => $hash]);
+                $cuenta->asignarNombreInterno($datos, 'cuenta');
+                $sinBuzon = filter_var($datos['identificador_sin_buzon'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                $cuenta->forceFill([
+                    'cambio_clave_pendiente' => true,
+                    ...($sinBuzon ? ['identificador_sin_buzon' => true] : []),
+                ])->saveOrFail();
                 $cuenta->roles()->attach($rol->id);
                 EventoDeCuenta::create(['actor_id' => $actor->id, 'cuenta_id' => $cuenta->id, 'accion' => 'crear-'.$datos['rol']]);
+                if ($sinBuzon) {
+                    EventoDeCuenta::create(['actor_id' => $actor->id, 'cuenta_id' => $cuenta->id, 'accion' => 'clasificar-sin-buzon']);
+                }
 
-                return $cuenta->id;
+                return $cuenta;
             }, 3);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['cuenta.correo' => 'Ese correo ya existe.']);
         }
 
-        return response()->json(['data' => ['id' => $id, 'correo' => $correo,
-            ...($generada ? ['password_temporal' => $clave, 'nombre' => trim($datos['nombre']), 'roles' => [$datos['rol']]] : []),
+        return response()->json(['data' => ['id' => $cuenta->id, 'correo' => $correo,
+            ...($generada ? ['password_temporal' => $clave, 'nombre' => $cuenta->name, 'roles' => [$datos['rol']]] : []),
         ]], 201, ['Cache-Control' => 'no-store']);
     }
 
@@ -150,7 +161,7 @@ class CuentasInternasController extends Controller
             headers: ['Cache-Control' => 'no-store']);
     }
 
-    public function actualizar(OperacionDeCuenta $request, string $cuenta, RevocarSesiones $revocar, CorreoVigente $vigente, CorreoInterno $correos): Response|JsonResponse
+    public function actualizar(OperacionDeCuenta $request, string $cuenta, RevocarSesiones $revocar, CorreoVigente $vigente, CorreoInterno $correos, DesafioDeCorreo $desafios): Response|JsonResponse
     {
         $cuentaId = filter_var($cuenta, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         abort_unless($cuentaId, 404, 'La cuenta interna no existe.');
@@ -158,7 +169,7 @@ class CuentasInternasController extends Controller
         $actor = $request->user();
         $accion = $request->validated('operacion.accion');
 
-        $resultado = DB::transaction(function () use ($actor, $cuentaId, $accion, $revocar, $request, $vigente, $correos): array|bool {
+        $resultado = DB::transaction(function () use ($actor, $cuentaId, $accion, $revocar, $request, $vigente, $correos, $desafios): array|bool {
             // Serializa el conteo y los cambios de estado entre administradores.
             $rol = Rol::query()->where('codigo', 'administrador')->lockForUpdate()->first();
             abort_unless($rol, 403, 'Tu cuenta no puede gestionar cuentas internas.');
@@ -171,7 +182,31 @@ class CuentasInternasController extends Controller
             abort_unless($objetivo, 404, 'La cuenta interna no existe.');
             Gate::forUser($actorVigente)->authorize('operarCuenta', $objetivo);
 
+            if ($accion === 'clasificar-identificador') {
+                abort_if($objetivo->principal, 409, 'La cuenta principal conserva su clasificación.');
+                abort_if($actorVigente->is($objetivo), 409, 'No puedes cambiar la clasificación de tu propia cuenta.');
+                $marcar = filter_var($request->validated('operacion.identificador_sin_buzon'), FILTER_VALIDATE_BOOLEAN);
+                if ($marcar === $objetivo->identificadorSinBuzon()) {
+                    return false;
+                }
+                Password::broker()->deleteToken($objetivo);
+                $desafios->invalidar(DesafioDeCorreo::CAMBIO_CORREO, $objetivo->email);
+                $desafios->invalidar(CorreoVigente::PROPOSITO, $objetivo->email);
+                $objetivo->forceFill([
+                    'identificador_sin_buzon' => $marcar ? true : null,
+                    ...($marcar ? ['email_verified_at' => null] : []),
+                ]);
+                $revocar->ejecutar($objetivo);
+                EventoDeCuenta::create([
+                    'actor_id' => $actor->id, 'cuenta_id' => $objetivo->id,
+                    'accion' => $marcar ? 'clasificar-sin-buzon' : 'retirar-sin-buzon',
+                ]);
+
+                return false;
+            }
+
             if ($accion === 'solicitar-cambio-correo') {
+                abort_if($objetivo->identificadorSinBuzon(), 409, 'El titular cambia este identificador desde Mi perfil. No hay un buzón para enviar un código.');
                 abort_if($objetivo->principal || $actor->is($objetivo), 409, 'Cambia tu correo desde Mi perfil.');
                 abort_unless($objetivo->activa && $objetivo->codigosDeAcceso() !== [], 409, 'La cuenta debe tener acceso para confirmar el cambio.');
                 abort_if($objetivo->cambio_clave_pendiente, 409, 'El titular debe cambiar primero su contraseña temporal.');
@@ -188,8 +223,8 @@ class CuentasInternasController extends Controller
 
             if ($accion === 'editar') {
                 abort_if($objetivo->principal, 409, 'Edita el nombre de la cuenta principal desde Mi perfil.');
-                $objetivo->name = trim($request->validated('operacion.nombre'));
-                if ($objetivo->isDirty('name')) {
+                $objetivo->asignarNombreInterno($request->validated('operacion'), 'operacion');
+                if ($objetivo->isDirty(['name', 'nombres', 'apellidos'])) {
                     $objetivo->saveOrFail();
                     EventoDeCuenta::create(['actor_id' => $actor->id, 'cuenta_id' => $objetivo->id, 'accion' => 'editar-cuenta']);
                 }
@@ -232,6 +267,7 @@ class CuentasInternasController extends Controller
 
             abort_if($accion === 'suspender' && $objetivo->principal, 409, 'La cuenta principal no se puede suspender.');
             if ($accion === 'recuperar') {
+                abort_if($objetivo->identificadorSinBuzon(), 409, 'Esta cuenta no recupera la contraseña por correo. Genera una contraseña temporal.');
                 EventoDeCuenta::create(['actor_id' => $actor->id, 'cuenta_id' => $objetivo->id, 'accion' => 'iniciar-recuperacion']);
                 EnviarEnlaceDeRecuperacion::dispatch($objetivo->email)
                     ->onConnection(config('auth.cola_recuperacion'))

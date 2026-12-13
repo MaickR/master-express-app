@@ -105,6 +105,63 @@ export function CambiarCorreo({ correo, requiereCorreoActual }: { correo: string
   </Dialog>;
 }
 
+export function CambiarIdentificador({ correo, alActualizar }: { correo: string; alActualizar: () => Promise<void> }) {
+  const [abierto, abrir] = useState(false);
+  const [pendiente, esperar] = useState(false);
+  const [error, avisar] = useState('');
+  function cambiarVentana(siguiente: boolean) {
+    if (pendiente) return;
+    avisar('');
+    abrir(siguiente);
+  }
+  async function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (pendiente) return;
+    const campos = new FormData(evento.currentTarget);
+    esperar(true);
+    avisar('');
+    try {
+      await cambiarPersonal('/api/mi-perfil/identificador', {
+        email: String(campos.get('email') ?? '').trim(),
+        current_password: campos.get('current_password'),
+      }, ['email', 'current_password', 'identificador_sin_buzon']);
+      await alActualizar();
+      abrir(false);
+    } catch (fallo) {
+      if (fallo instanceof ErrorSesion && fallo.estado === 422) {
+        avisar(fallo.campos.includes('identificador_sin_buzon')
+          ? 'No puedes cambiar la clasificación de tu cuenta.'
+          : 'Revisa el identificador. Debe ser válido y estar disponible.');
+      } else if (fallo instanceof ErrorSesion && fallo.estado === 409 && fallo.aviso) {
+        avisar(fallo.aviso);
+      } else {
+        avisar(errorPersonal(fallo));
+      }
+    } finally {
+      esperar(false);
+    }
+  }
+  return <Dialog open={abierto} onOpenChange={cambiarVentana}>
+    <DialogTrigger asChild><Button type="button" variant="outline" className="min-h-11"><Pencil aria-hidden="true" /> Cambiar identificador</Button></DialogTrigger>
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>Cambiar identificador de acceso</DialogTitle>
+        <DialogDescription>Esta dirección identifica la cuenta y no tiene buzón. No enviaremos un código. La sesión actual continúa y las demás se cierran.</DialogDescription>
+      </DialogHeader>
+      <form onSubmit={enviar} className="space-y-4">
+        <label className="block space-y-2"><span>Nuevo identificador</span>
+          <Input name="email" type="email" autoComplete="username" maxLength={254} required defaultValue={correo} />
+        </label>
+        <label className="block space-y-2" htmlFor="identificador-clave-actual"><span>Contraseña actual</span>
+          <CampoContrasena id="identificador-clave-actual" name="current_password" required autoComplete="current-password" etiqueta="contraseña actual" />
+        </label>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <Button type="submit" disabled={pendiente}>{pendiente ? 'Actualizando…' : 'Actualizar identificador'}</Button>
+      </form>
+    </DialogContent>
+  </Dialog>;
+}
+
 export function RecuperarDesdePerfil({ correo, verificado }: { correo: string; verificado: boolean }) {
   const [estado, cambiar] = useState<'listo' | 'enviando' | 'recibido' | 'error'>('listo');
   async function solicitar() {
