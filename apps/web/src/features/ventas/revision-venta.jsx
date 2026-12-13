@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CheckCircle2, Package, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { useSesion } from '@/features/acceso/contexto-sesion';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { AvatarIniciales } from '@/shared/components/composicion-operativa';
@@ -84,13 +85,17 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
   const registroId = parametros.get('registro_id');
   const borrador = parametros.get('borrador');
   const ids = idsCarrito(parametros).join(',');
+  const paquetesCarrito = ids ? ids.split(',') : [];
   const contextoCeremonia = parametros.get('contexto_ceremonia') ?? '';
   const registro = useInscripcionAsignada(actorId, registroId);
   const cargados = useConsultaVendedor(actorId, ['paquetes-carrito', ids], async signal => {
     const filasPaquete = [];
-    for (const id of ids ? ids.split(',') : []) {
+    for (const id of paquetesCarrito) {
       try { filasPaquete.push(await consultarPaqueteActivo(id, signal, actorId)); }
-      catch { filasPaquete.push({ id, ausente: true }); }
+      catch (error) {
+        if (!(error instanceof ErrorSesion) || error.estado !== 404) throw error;
+        filasPaquete.push(null);
+      }
     }
     return filasPaquete;
   }, ids !== '');
@@ -114,14 +119,15 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
     signal => leerComercial('ceremonias', signal, { page: 1, cuenta_consulta: actorId }));
   const personas = useConsultaVendedor(actorId, ['graduandos', { buscar: aplicada, ceremonia_id: ceremoniaFiltro }, 1],
     signal => leerComercial('inscripciones', signal, {
-      buscar: aplicada, ceremonia_id: ceremoniaFiltro, page: 1, opciones: 1, cuenta_consulta: actorId,
+      buscar: aplicada, ...(ceremoniaFiltro && { ceremonia_id: ceremoniaFiltro }), page: 1, cuenta_consulta: actorId,
     }), aplicada.trim().length >= 2);
   const catalogo = useConsultaVendedor(actorId, ['catalogo-vendedor', { buscar: catalogoAplicado }, 1],
     signal => listarPaquetes(1, { buscar: catalogoAplicado, estado: 'activo', cuenta_consulta: String(actorId) }, signal));
   const persona = registro.datos;
   const lista = Array.isArray(cargados.datos) ? cargados.datos : [];
-  const productos = lista.filter(paquete => paquete && !paquete.ausente && paquete.precio != null);
-  const completos = ids !== '' && productos.length === ids.split(',').length;
+  const productos = lista.filter(paquete => paquete?.precio != null);
+  const ausentes = paquetesCarrito.filter((_, indice) => lista[indice] === null);
+  const completos = paquetesCarrito.length > 0 && productos.length === paquetesCarrito.length;
   const total = completos ? sumarPrecios(productos) : null;
   const contenido = registroId && completos ? contenidoVenta(registroId, productos) : null;
   const relacionadas = contenido ? filas.filter(fila => mismaVenta(fila, contenido)) : [];
@@ -145,6 +151,9 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
   function fijarPaquetes(listaIds) {
     actualizar({ paquetes: listaIds.join(','), paquete_id: '' });
   }
+  function quitarPaquete(id) {
+    fijarPaquetes(paquetesCarrito.filter(paquete => paquete !== String(id)));
+  }
   function leerRecibo() {
     if (pago === 'sin' || !formulario.current || total === null) return null;
     const datos = Object.fromEntries(Array.from(new FormData(formulario.current), ([clave, valor]) => [clave, String(valor).trim()]));
@@ -167,18 +176,8 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
     let sincronizar = false;
     try {
       const fila = await prepararOperacion(actorId, { tipo: 'venta', operationId: borrador || undefined, contenido },
-        confirmar, confirmar ? confirmacion.anterior : anterior?.operationId);
-      let abono;
-      if (fila.estado === 'borrador' && recibo) {
-        abono = await prepararOperacion(actorId, {
-          tipo: 'abono', contenido: recibo, dependeDe: fila.operationId,
-        }, false);
-      }
-      if (confirmar && fila.resultado && recibo) {
-        abono = await prepararOperacion(actorId, {
-          tipo: 'abono', contenido: recibo, ventaId: fila.resultado, dependeDe: fila.operationId,
-        }, true);
-      }
+        confirmar, confirmar ? confirmacion.anterior : anterior?.operationId, recibo);
+      const abono = fila.abono;
       sincronizar = Boolean(fila.resultado || abono?.resultado);
       if (!vigente.current) return;
       if (fila.resultado) {
@@ -270,13 +269,20 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
         <div className="space-y-3 border-t pt-4">
           <h2 className="font-heading text-lg font-semibold">Paquetes</h2>
           {ids !== '' && !completos && <EstadoConsulta consulta={cargados} cargando="Comprobando paquetes…" />}
-          {lista.some(paquete => !paquete || paquete.ausente) && <p role="alert">Hay un paquete que ya no está disponible. Quítalo para continuar.</p>}
+          {ausentes.length > 0 && <p role="alert">{cargados.disponible
+            ? 'Hay un paquete que ya no está disponible. Quítalo para continuar.'
+            : 'Hay paquetes fuera de la copia de este dispositivo.'}</p>}
+          {ausentes.map(id => <div key={id} className="rounded-xl border p-3">
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => quitarPaquete(id)}>
+              <Trash2 aria-hidden="true" />Quitar paquete no disponible
+            </Button>
+          </div>)}
           {productos.map(paquete => <article key={paquete.id} className="space-y-2 rounded-xl border p-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <PaqueteVenta {...paquete} />
               <p className="font-semibold tabular-nums">{formatoCOP(String(paquete.precio))}</p>
             </div>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => fijarPaquetes((ids ? ids.split(',') : []).filter(id => id !== String(paquete.id)))}>
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => quitarPaquete(paquete.id)}>
               <Trash2 aria-hidden="true" />Quitar
             </Button>
           </article>)}
@@ -297,7 +303,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
                 </details>
               </div>
               <Button type="button" variant="outline" className="min-h-11" disabled={enCarrito.has(String(paquete.id))}
-                onClick={() => fijarPaquetes([...(ids ? ids.split(',') : []), String(paquete.id)])}>
+                onClick={() => fijarPaquetes([...paquetesCarrito, String(paquete.id)])}>
                 <Package aria-hidden="true" />{enCarrito.has(String(paquete.id)) ? 'Agregado' : 'Agregar paquete'}
               </Button>
             </div>

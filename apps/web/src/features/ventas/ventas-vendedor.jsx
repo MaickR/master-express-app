@@ -175,7 +175,8 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
       <ResultadoVenta ficha={ficha} nueva={nueva} />
       {locales.some(f => f.estado === 'borrador') && !abierto &&
         <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Revisar borradores de abono</Link>}
-      {ubicacion.state?.abonoPendiente && <p role="alert">La venta quedó registrada. El abono no se registró. Puedes intentarlo de nuevo sin crear otra venta.</p>}
+      {ubicacion.state?.abonoPendiente && !pendiente && <p role="status">La venta quedó registrada.
+        {' '}<Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Revisar el estado del abono</Link></p>}
       {pendiente ? <p role="status">Revisa el resultado del abono antes de continuar. <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Operaciones pendientes</Link></p> :
         ficha.maximo_cop === '0' ? <p role="status">{ficha.saldo_cop === '0' ? 'El recaudo está confirmado.' : 'Ya se registró el total. Finanzas debe verificar los abonos.'}</p> :
         abierto ? (borradorId && !borrador ? <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Revisar operación en el dispositivo</Link> :

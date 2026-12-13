@@ -1,6 +1,6 @@
 # ME-VEN-08 · Matriz de observaciones
 
-La fase A quedó cerrada en el checkpoint técnico anterior. La fase B implementa la autorización por ceremonia y el alta operativa provisional. Las fases C y D siguen sin implementación. La aceptación humana de A y de B no está declarada en este documento.
+Las fases A y B tienen GO técnico reportado. La fase C implementa la venta multipaquete y el cierre de sus pendientes se registra abajo. La fase D está condicionada al checkpoint de C. La aceptación humana sigue pendiente.
 
 La guía de la fase A está en `qa.local/ven08a/revision.md` y la de la fase B en `qa.local/ven08b/revision.md`. Esas carpetas no entran en Git.
 
@@ -95,7 +95,7 @@ La instrucción de ME-VEN-08B es el requisito. La regla provisional está en [ne
 
 | Fase | Estado | Pendiente |
 | --- | --- | --- |
-| C | Implementado en código. Aceptación humana pendiente | Carrito multipaquete, pestañas Ventas y Recibos, y conciliación por venta. La matriz C está debajo. |
+| C | GO técnico | Carrito multipaquete, pestañas Ventas y Recibos, conciliación, concurrencia y recuperación. Aceptación humana pendiente. |
 | D | Pendiente | Refinamiento integral. No iniciado. |
 
 ## Cierre técnico de A07
@@ -129,40 +129,50 @@ El alta operativa sin conexión no entra en la cola. Sigue pendiente para ME-VEN
 | --- | --- | --- | --- |
 | C01 | Una línea conserva precio, componentes e identificador al reintentar el mismo UUID | `VentaMultipaqueteTest` y `OperacionComercialTest` | PASS API |
 | C02 | Dos paquetes de 350.000 y 150.000 quedan en una venta de 500.000 | Mismo archivo, MySQL 3349 | PASS API |
-| C03 | El carrito agrega y quita paquetes en la URL antes de registrar | Código de `revision-venta.jsx`. Recorrido de navegador NOT TESTED | PASS de contrato, UI NOT TESTED |
-| C04 | El servidor rechaza el mismo paquete dos veces y la interfaz no vuelve a agregarlo | API 422. Doble toque de navegador NOT TESTED | PASS API |
-| C05 | La búsqueda de graduando permanece en Nueva venta | Código. Navegador NOT TESTED | NOT TESTED en navegador |
-| C06 | El alta provisional existente vuelve a la venta si la inscripción es comercializable | Integración del componente ya probado en B. Recorrido nuevo NOT TESTED | NOT TESTED en este recorrido |
+| C03 | El carrito agrega y retira líneas y conserva las demás | Chrome, caso `carrito` y captura 01 | PASS UI |
+| C04 | La interfaz deshabilita el paquete agregado y el servidor rechaza líneas repetidas | Chrome, `carrito`, y MySQL, `VentaMultipaqueteTest` | PASS UI/API |
+| C05 | La búsqueda sin filtro de ceremonia selecciona al graduando dentro de Nueva venta | Chrome, `carrito`, tras omitir el valor vacío que provocaba 422 | PASS UI |
+| C06 | El alta provisional vuelve a la venta con las líneas existentes si la inscripción es comercializable | Chrome, `alta-movil` y capturas 02–03 | PASS UI/API en 390 px emulados |
 | C07 | Una inscripción no comercializable responde 409 y no crea la venta | `test_varias_lineas_conservan_el_total_y_los_historicos` | PASS API |
-| C08 | Agregar desde Catálogo solo navega al carrito | Enlace sin POST. Navegador NOT TESTED | PASS de contrato |
+| C08 | Consultar componentes y agregar desde Catálogo conserva la selección del carrito | Chrome, `carrito`, y alta solo después de la confirmación | PASS UI |
 | C09 | Paquete inactivo o revisión distinta responde 409 sin fila nueva | Misma prueba | PASS API |
 | C10 | `precio_cop` o `vendedor_id` enviados por el cliente responden 422 | Misma prueba | PASS API |
 | C11 | Una línea inválida no deja venta ni operación | Misma prueba, conteo anterior igual | PASS API |
-| C12 | La venta puede quedar sin abono | La venta de 500.000 se consultó antes de los abonos | PASS API |
-| C13 | Abono parcial de 80.000 queda por verificar | Misma prueba | PASS API |
-| C14 | El pago registrado no aparece como recaudo hasta la confirmación | 200.000 registrados y 120.000 confirmados | PASS API |
+| C12 | La venta puede quedar sin abono | Chrome, `carrito`, y consulta de la venta de 500.000 antes de registrar abonos | PASS UI/API |
+| C13 | Abono parcial de 80.000 queda por verificar | Chrome, `alta-movil`, y `VentaMultipaqueteTest` | PASS UI/API |
+| C14 | El pago registrado no aparece como recaudo hasta la confirmación | Chrome, `pago-completo`, y conciliación de 200.000 registrados y 120.000 confirmados | PASS UI/API |
 | C15 | El reintento del mismo abono devuelve el identificador original | Misma prueba | PASS API |
-| C16 | El mismo UUID de venta no duplica. La carrera de dos procesos no se ejecutó en esta cierre | Reintento en la prueba. Dos procesos NOT TESTED | PASS parcial |
-| C17 | La misma serie y referencia responden conflicto. Un importe sobre el máximo responde 422 | Misma prueba. Carrera de dos abonos simultáneos NOT TESTED | PASS parcial |
-| C18 | Repetir la venta persistida devuelve su id | Misma prueba | PASS API |
-| C19 | Repetir el abono persistido devuelve su id | Misma prueba | PASS API |
-| C20 | El mismo UUID con otras líneas responde 409 y conserva la venta original | Misma prueba | PASS API |
+| C16 | La misma intención recupera el resultado. Dos procesos con el mismo UUID devolvieron la misma venta de dos líneas | `operaciones-http.json`, procesos 8058 y 8059, y Chrome, `doble-activacion` en dos pestañas | PASS UI/API/concurrencia |
+| C17 | La referencia repetida da 409. Dos abonos que juntos exceden el máximo dejan uno aceptado y otro 422 | `operaciones-http.json` y Chrome, `abono-fallido` | PASS UI/API/concurrencia |
+| C18 | Se pierde la respuesta 201 de la venta persistida y se recupera el resultado con el mismo UUID | Chrome, `respuesta-perdida`, y `VentaMultipaqueteTest` | PASS UI/API |
+| C19 | El abono inicial espera a la venta, se conserva al perder la respuesta y el reintento de un abono persistido conserva el identificador | Chrome, `respuesta-perdida` y `abono-fallido`, MySQL y Node | PASS UI/API |
+| C20 | Dos sesiones envían el mismo UUID con otras líneas. Una solicitud queda aceptada y la otra recibe 409 | `operaciones-http.json` y `VentaMultipaqueteTest` | PASS API/concurrencia |
 | C21 | Una fila histórica sin línea se lee con sus datos y la copia a `lineas_venta` no cambia el total | Misma prueba y migración en 3349 y 3348 | PASS |
 | C22 | Cambiar el precio del catálogo no cambia la línea | Misma prueba | PASS API |
-| C23 | 500.000, 200.000, 120.000, 80.000, 380.000 y 300.000 coinciden en la API | Misma prueba. UI NOT TESTED | PASS API |
+| C23 | 500.000, 200.000, 120.000, 80.000, 380.000 y 300.000 coinciden en la ficha | Chrome, captura 04, `VentaMultipaqueteTest` y `conciliacion-mysql.json` | PASS UI/API/MySQL |
 | C24 | La suma de la venta no usa el cruce de líneas. Ese cruce sí infla el total y la prueba lo distingue | Misma prueba | PASS API |
-| C25 | 26 ventas de una línea ocupan dos páginas | `test_la_venta_de_una_linea_y_los_listados_siguen_paginados` | PASS API |
-| C26 | 26 recibos por verificar ocupan dos páginas y conservan el importe | Misma prueba. Pestaña en navegador NOT TESTED | PASS API |
-| C27 | Finanzas confirma por la ruta existente | `OperacionComercialTest`. Interfaz de Finanzas NOT TESTED en esta cierre | PASS API |
+| C25 | 26 ventas de una línea ocupan dos páginas | Chrome, `recibos`, y `test_la_venta_de_una_linea_y_los_listados_siguen_paginados` | PASS UI/API |
+| C26 | Recibos ocupa una pestaña independiente, con paginación, búsqueda, filtro y enlace a la venta | Chrome, `recibos`, captura 06 y la misma prueba MySQL | PASS UI/API |
+| C27 | Finanzas confirma el recibo, baja el saldo y detecta otra confirmación concurrente | Chrome, captura 05, comprobación de la venta y `operaciones-http.json` con 200 / 409 | PASS UI/API/concurrencia |
 | C28 | Otro vendedor recibe 404 al consultar o abonar | Prueba multipaquete | PASS API |
-| C29 | El borrador guarda líneas o el paquete histórico y no se envía solo por existir | Código de IndexedDB. Ejecución offline NOT TESTED | NOT TESTED |
-| C30 | Un borrador de un solo paquete sigue usando `paquete_id` | Contrato de `contenidoLocal` y `lineasDe`. Ejecución NOT TESTED | NOT TESTED |
-| C31 | El servidor sigue rechazando revisión, paquete o ámbito viejos | Pruebas de conflicto. Reconexión de navegador NOT TESTED | PASS API, UI NOT TESTED |
-| C32 | El depósito sigue separado por cuenta y rol | Código existente. Cambio de cuenta en dispositivo NOT TESTED | NOT TESTED |
+| C29 | El borrador de dos líneas sobrevive al corte, espera la confirmación explícita y se registra con su UUID | Chrome, `offline` y captura 07, con cuatro recursos públicos en Cache Storage | PASS UI/PWA emulada |
+| C30 | Un borrador histórico con `paquete_id` conserva su contenido y UUID al registrar la venta | Chrome, `historico`, con fila de formato histórico en IndexedDB | PASS UI/API |
+| C31 | Una revisión distinta exige confirmar el precio vigente. Un paquete inactivo puede retirarse. Un cambio de ámbito o cancelación bloquea el registro | Chrome, `revision-precio`, `paquete-inactivo`, `ambito-cuenta` y `ceremonia-cancelada` | PASS UI/API |
+| C32 | El depósito se aísla por instalación, cuenta y rol. La copia pierde el ámbito revocado | Chrome, `ambito-cuenta`. Inicio inmediato, cierre, cambio de cuenta y recuperación del borrador por el titular | PASS después de corregir el ingreso que se ignoraba mientras concluía el cierre |
 | C33 | Asignación por ceremonia y alta provisional no cambiaron de contrato | `AsignacionCeremoniaTest` en la regresión de 3349 | PASS |
-| C34 | Identidad y paquetes de la regresión automatizada | `IdentificadorSinBuzonTest` y `PaquetesTest` tras quitar los flags del entorno QA. Temas y anchos NOT TESTED | PASS parcial |
-| C35 | Recorrido de escritorio y móvil | No se inició sesión en el navegador durante esta cierre | NOT TESTED |
+| C34 | Identidad, catálogo compartido y ficha de venta en temas y tamaños representativos | `IdentificadorSinBuzonTest`, `PaquetesTest` y Chrome, `visual-compartido`, 320/390/768/1440 y capturas 03–05 y 08–09 | PASS backend y muestra visual. Aceptación visual humana pendiente |
+| C35 | Recorrido de escritorio y móvil emulado | Chrome, `carrito`, `alta-movil`, `pago-completo` y `recibos` | PASS UI escritorio y móvil emulado. Android/iOS físicos NOT TESTED |
 
 `VentaMultipaqueteTest`: 2 pruebas, 146 aserciones, PASS en MySQL 3349, esquema `masterexpress_control_test`, datadir `qa.local/ven08a/mysql-pruebas`. La regresión comercial, de paquetes y de identidad pasó en ese esquema. Dos pruebas fallaron primero porque el entorno tenía los flags de QA encendidos; al quitarlos pasaron. No es un defecto del carrito.
 
-La aceptación humana de A, B y C sigue pendiente. Android, iOS, lector de pantalla y los anchos de esta fase quedan NOT TESTED. ME-VEN-08D no está iniciado. El panel principal, la cartera consolidada y Operaciones pendientes no se rediseñaron.
+### Evidencia del cierre C
+
+- Preflight PASS. Rama `feat/vendedor-base`, HEAD y remoto en `29f6547`. Árbol limpio al inicio. Se usaron puertos y datadirs nuevos bajo `qa.local/ven08-integral`, fuera de Git. Laravel y Chrome se conectaron a MySQL 8.4.9 aislado en 3358. PHPUnit usó el mismo esquema en la instancia 3359. Ambos ejecutaron migraciones aditivas sobre datadirs nuevos.
+- Reglas aplicadas. C01–C28 siguen los contratos de [varios paquetes, dinero e idempotencia](../product/ME-BUSINESS-RULES.md#varios-paquetes-en-una-venta). C29–C32 siguen [PWA](../product/ME-PWA.md#borradores-cola-y-sincronización) y C33–C35, [QA](ME-QA-PROTOCOL.md) y [diseño](DESIGN.md#me-reg-design-01).
+- Hallazgos corregidos. La búsqueda omitió el filtro de ceremonia vacío. Las líneas indisponibles recibieron una acción de retiro. La venta y su abono inicial quedaron reservados en la misma transacción local antes del primer POST. El abono depende del resultado oficial, preserva su UUID y vuelve a borrador editable si se rechaza la venta. El ingreso espera el cierre y la limpieza de la cuenta anterior. El inventario de rutas incluyó Recibos y prueba que exige sesión.
+- Pruebas nuevas. PHPUnit Feature 18 pruebas y 144 aserciones, PASS tras corregir el inventario. PHPUnit MySQL sin las clases de concurrencia 188 pruebas y 5.354 aserciones, PASS. La corrida de todas las clases de concurrencia en 3359 tuvo tres fallos por aserciones de puerto fijo 3338 y una prueba omitida. Alta operativa e identificador sin buzón pasaron en una corrida acotada de dos pruebas y 24 aserciones. Las carreras comerciales de esta etapa pasaron por HTTP en dos procesos independientes.
+- Node 13/13, TypeScript, build y Pint PASS. ESLint de la aplicación PASS con `--ignore-pattern 'qa.local/**'`. La ejecución sin esa exclusión falla por tres directivas de herramientas externas en la caché histórica de Vite de QA. Se preservó esa carpeta.
+- Evidencia local. `navegador-*.json` separa corridas, `operaciones-http.json` registra las cinco carreras y las capturas 01–09 muestran el recorrido. La evidencia inicial conserva fallos de producto y del ejecutor.
+- Checkpoint C → D. GO técnico de C. Las pruebas críticas de interfaz, cartera, concurrencia, revocación y borradores fueron favorables tras las correcciones. El procesamiento en Finanzas requiere su rol y sigue siendo una operación independiente.
+
+Android, iOS y lector de pantalla físico quedan NOT TESTED. La aceptación humana de A, B y C sigue pendiente.

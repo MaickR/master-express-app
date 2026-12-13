@@ -31,6 +31,7 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
   const avisoSalida = useRef<ReturnType<typeof toast>>();
   const consulta = useRef<AbortController>();
   const operacion = useRef<AbortController>();
+  const cierreEnCurso = useRef<Promise<void>>();
   const salidaLocal = useRef(false);
   const estadoActual = useRef(estado);
   estadoActual.current = estado;
@@ -163,18 +164,21 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
     }
   };
 
-  const iniciar = (credenciales: Credenciales) => ejecutar(async signal => {
-    if (salidaLocal.current || leerMarca(salidaPendiente)) {
-      await terminarSesion(signal);
-      salidaLocal.current = false;
-      marcar(salidaPendiente, null);
-    }
-    const identidad = await iniciarSesion(credenciales, signal);
-    if (!signal.aborted) marcar(cambioSesion, 'entrada:' + crypto.randomUUID());
-    return { tipo: 'autenticado', identidad };
-  });
+  const iniciar = async (credenciales: Credenciales) => {
+    await cierreEnCurso.current;
+    return ejecutar(async signal => {
+      if (salidaLocal.current || leerMarca(salidaPendiente)) {
+        await terminarSesion(signal);
+        salidaLocal.current = false;
+        marcar(salidaPendiente, null);
+      }
+      const identidad = await iniciarSesion(credenciales, signal);
+      if (!signal.aborted) marcar(cambioSesion, 'entrada:' + crypto.randomUUID());
+      return { tipo: 'autenticado', identidad };
+    });
+  };
 
-  const cerrar = () => ejecutar(async signal => {
+  const cerrarSesion = () => ejecutar(async signal => {
     const cuenta = estado.tipo === 'autenticado' ? estado.identidad.id : null;
     salidaLocal.current = true;
     marcar(salidaPendiente, crypto.randomUUID());
@@ -197,6 +201,16 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
       await limpiar;
     }
   });
+
+  const cerrar = async () => {
+    if (cierreEnCurso.current) return cierreEnCurso.current;
+    cierreEnCurso.current = cerrarSesion();
+    try {
+      await cierreEnCurso.current;
+    } finally {
+      cierreEnCurso.current = undefined;
+    }
+  };
 
   const finalizarCambioDeCredencial = async (aviso: string) => {
     consulta.current?.abort();

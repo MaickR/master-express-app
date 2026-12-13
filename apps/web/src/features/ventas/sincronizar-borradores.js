@@ -79,6 +79,25 @@ function firmaRevision(contenido) {
   return lineasDe(contenido).map(linea => linea.paquete_id + '=' + linea.revision_paquete).sort().join('&');
 }
 
+function mismaReferencia(recibo, contenido) {
+  return ['serie', 'referencia_fisica'].every(campo =>
+    recibo[campo].trim().toUpperCase() === contenido[campo].trim().toUpperCase());
+}
+
+function prepararAbonoInicial(filas, venta, recibo, reemplaza) {
+  const mismo = filas.find(fila => fila.tipo === 'abono' && fila.estado !== 'conflicto' &&
+    mismaReferencia(fila.contenido, recibo));
+  const dependeDe = venta.operationId;
+  const vinculado = mismo?.dependeDe === dependeDe || (reemplaza && mismo?.dependeDe === reemplaza);
+  if (mismo && (mismo.estado !== 'borrador' || !vinculado)) {
+    throw new ErrorOperacion('Este recibo ya está asociado a otra operación. Revisa Operaciones pendientes.');
+  }
+  return {
+    ...mismo, tipo: 'abono', contenido: recibo, dependeDe, estado: venta.estado,
+    operationId: mismo?.operationId ?? crypto.randomUUID(),
+  };
+}
+
 export function mismaVenta(fila, contenido) {
   const paquetes = firmaPaquetes(contenido);
   return fila.tipo === 'venta' && fila.contenido.registro_id === contenido.registro_id
@@ -87,7 +106,7 @@ export function mismaVenta(fila, contenido) {
 
 // La lectura y la reserva ocurren bajo el mismo bloqueo que usa la sincronización.
 // Una segunda pestaña debe reconocer la última venta antes de iniciar otra igual.
-export function prepararOperacion(actorId, datos, confirmar, anterior) {
+export function prepararOperacion(actorId, datos, confirmar, anterior, abonoInicial) {
   return conCola(actorId, async () => {
     const filas = await listarBorradores(actorId);
     const original = filas.find(fila => fila.operationId === datos.operationId);
@@ -110,8 +129,7 @@ export function prepararOperacion(actorId, datos, confirmar, anterior) {
       throw new ErrorOperacion('La venta cambió. Revisa su estado.');
     }
     const iguales = filas.filter(fila => datos.tipo === 'venta' ? mismaVenta(fila, datos.contenido)
-      : fila.tipo === 'abono' && ['serie', 'referencia_fisica'].every(campo =>
-        fila.contenido[campo].trim().toUpperCase() === datos.contenido[campo].trim().toUpperCase()));
+      : fila.tipo === 'abono' && mismaReferencia(fila.contenido, datos.contenido));
     if (datos.tipo === 'abono' && iguales.some(fila => fila.estado !== 'conflicto' &&
       (ventaVinculada(fila) !== datos.ventaId || fila.dependeDe !== datos.dependeDe ||
         (fila !== original && Object.keys(datos.contenido).some(campo => fila.contenido[campo] !== datos.contenido[campo]))))) {
@@ -133,7 +151,16 @@ export function prepararOperacion(actorId, datos, confirmar, anterior) {
     }
     const fila = { ...base, ...datos, creadaEn: base?.creadaEn ?? Date.now(), operationId: base?.operationId ?? crypto.randomUUID(),
       estado: confirmar ? 'pendiente' : 'borrador' };
-    await guardarBorrador(actorId, fila, revisarRevision ? original.operationId : undefined);
+    const reemplaza = revisarRevision ? original.operationId : undefined;
+    const recibo = fila.tipo === 'venta' && abonoInicial ? prepararAbonoInicial(filas, fila, abonoInicial, reemplaza) : undefined;
+    await guardarBorrador(actorId, fila, reemplaza, recibo);
+    if (recibo) {
+      if (!confirmar) return { ...fila, abono: recibo };
+      const venta = await enviar(actorId, fila);
+      const abono = venta.resultado ? await enviar(actorId, recibo, venta.resultado)
+        : venta.estado === 'conflicto' ? { ...recibo, estado: 'borrador' } : recibo;
+      return { ...venta, abono };
+    }
     return confirmar && (!fila.dependeDe || fila.ventaId) ? enviar(actorId, fila, fila.ventaId) : fila;
   });
 }

@@ -71,6 +71,7 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/comercial/copia-vendedor', ['GET', 'HEAD']],
             ['api/comercial/panel-vendedor', ['GET', 'HEAD']],
             ['api/comercial/ventas', ['GET', 'HEAD']],
+            ['api/comercial/recibos', ['GET', 'HEAD']],
             ['api/comercial/ventas/informe', ['GET', 'HEAD']],
             ['api/comercial/ventas', ['POST']],
             ['api/comercial/ventas/{venta}', ['GET', 'HEAD']],
@@ -159,6 +160,7 @@ class IdentidadSinExposicionTest extends TestCase
             ['reset-password', ['POST']],
         ], $rutasApi);
 
+        $this->getJson('/api/comercial/recibos')->assertUnauthorized();
         $this->postJson('/register')->assertNotFound();
     }
 }

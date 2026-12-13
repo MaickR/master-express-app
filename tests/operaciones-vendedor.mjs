@@ -16,12 +16,18 @@ export class ErrorSesion extends Error {
 export const leerCsrf = () => '';
 export const consultarSesion = async () => ({ id: cuenta, roles: ['vendedor'] });
 export const listarBorradores = async () => [...filas.values()];
-export async function guardarBorrador(actor, fila, reemplaza) {
+export async function guardarBorrador(actor, fila, reemplaza, abonoInicial) {
   if (fallaLocal) throw new Error('Transacción local abortada');
   if (reemplaza) for (const local of filas.values()) {
     if (local.dependeDe === reemplaza) filas.set(local.operationId, { ...local, dependeDe: fila.operationId });
   }
+  if (fila.tipo === 'venta' && fila.estado === 'conflicto') for (const local of filas.values()) {
+    if (local.dependeDe === fila.operationId && local.estado === 'pendiente' && !local.intentos) {
+      filas.set(local.operationId, { ...local, estado: 'borrador' });
+    }
+  }
   filas.set(fila.operationId, structuredClone(fila));
+  if (abonoInicial) filas.set(abonoInicial.operationId, structuredClone(abonoInicial));
 }
 export async function solicitar(ruta, signal, contenido) {
   if (!contenido) return;
@@ -130,6 +136,43 @@ test('una revisión rechazada preserva el intento y vincula el abono editable al
   assert.equal(filas.get(abono.operationId).dependeDe, nueva.operationId);
   assert.equal(filas.get(abono.operationId).estado, 'borrador');
   assert.deepEqual(solicitudes.map(fila => fila.revision_paquete), ['3', '4']);
+});
+
+test('el abono inicial espera su venta si se pierde la respuesta y se recupera con el mismo UUID', async () => {
+  filas.clear();
+  solicitudes.length = 0;
+  const recibo = { serie: 'QA', referencia_fisica: '000149', medio: 'Efectivo', importe_cop: '25000' };
+  codigo = 503;
+  const incierta = await prepararOperacion(1, datos, true, undefined, recibo);
+  const pendiente = filas.get(incierta.abono.operationId);
+  assert.equal(incierta.estado, 'incierto');
+  assert.equal(pendiente.estado, 'pendiente');
+  assert.equal(pendiente.dependeDe, incierta.operationId);
+  assert.equal(solicitudes.length, 1);
+  codigo = 0;
+  await sincronizarBorradores(1, true);
+  assert.equal(solicitudes.length, 1);
+  await sincronizarBorradores(1);
+  assert.equal(filas.get(pendiente.operationId).estado, 'sincronizado');
+  assert.deepEqual(solicitudes.map(x => x.operation_id), [incierta.operationId, incierta.operationId, pendiente.operationId]);
+});
+
+test('el rechazo definitivo de una venta deja editable el abono inicial sin enviarlo', async () => {
+  filas.clear();
+  solicitudes.length = 0;
+  const recibo = { serie: 'QA', referencia_fisica: '000150', medio: 'Efectivo', importe_cop: '25000' };
+  codigo = 409;
+  motivo = 'Cambió la revisión del paquete.';
+  const rechazada = await prepararOperacion(1, datos, true, undefined, recibo);
+  assert.equal(rechazada.estado, 'conflicto');
+  assert.equal(filas.get(rechazada.abono.operationId).estado, 'borrador');
+  codigo = 0;
+  motivo = undefined;
+  const revisada = await prepararOperacion(1, { ...datos, operationId: rechazada.operationId,
+    contenido: { ...datos.contenido, revision_paquete: '4' } }, true, undefined, recibo);
+  assert.equal(revisada.abono.operationId, rechazada.abono.operationId);
+  assert.equal(filas.get(revisada.abono.operationId).estado, 'sincronizado');
+  assert.equal(solicitudes.length, 3);
 });
 
 test('sin Web Locks no se prepara el envío ni se envía la operación', async () => {

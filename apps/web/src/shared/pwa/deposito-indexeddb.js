@@ -76,27 +76,44 @@ const estados = new Set(['borrador', 'pendiente', 'sincronizando', 'sincronizado
 const motivos = new Set(['paquete-modificado', 'paquete-retirado', 'ceremonia-cancelada', 'referencia-duplicada',
   'contenido-distinto', 'cuenta-diferente', 'importe-rechazado']);
 
-export function guardarBorrador(cuenta, borrador, reemplaza) {
+function filaBorrador(ambito, borrador) {
   const { operationId, tipo, estado, contenido, ventaId, dependeDe, resultado } = borrador;
   if (!formatoUuid.test(operationId) || !estados.has(estado) || !['venta', 'abono'].includes(tipo)) throw new Error('Borrador inválido.');
   if ((ventaId && !formatoUuid.test(ventaId)) || (dependeDe && !formatoUuid.test(dependeDe)) ||
       (resultado && !formatoUuid.test(resultado))) throw new Error('Referencia comercial inválida.');
-  const minimo = contenidoLocal(tipo, contenido);
+  return { ambito, operationId, tipo, estado, contenido: contenidoLocal(tipo, contenido), ventaId, dependeDe, resultado,
+    codigo: Number.isInteger(borrador.codigo) ? borrador.codigo : undefined,
+    motivo: motivos.has(borrador.motivo) ? borrador.motivo : undefined,
+    creadaEn: borrador.creadaEn ?? Date.now(), actualizadaEn: Date.now(), intentos: borrador.intentos ?? 0 };
+}
+
+export function guardarBorrador(cuenta, borrador, reemplaza, abonoInicial) {
+  if (abonoInicial && (borrador.tipo !== 'venta' || abonoInicial.tipo !== 'abono' ||
+    abonoInicial.dependeDe !== borrador.operationId || abonoInicial.operationId === borrador.operationId)) {
+    throw new Error('El abono inicial no está vinculado a esta venta.');
+  }
   return enAmbito(cuenta, 'vendedor', (base, ambito) => ejecutar(base, 'borradores', 'readwrite', almacen => {
-    const fila = { ambito, operationId, tipo, estado, contenido: minimo, ventaId, dependeDe, resultado,
-      codigo: Number.isInteger(borrador.codigo) ? borrador.codigo : undefined,
-      motivo: motivos.has(borrador.motivo) ? borrador.motivo : undefined,
-      creadaEn: borrador.creadaEn ?? Date.now(), actualizadaEn: Date.now(), intentos: borrador.intentos ?? 0 };
-    if (!reemplaza) return almacen.put(fila);
+    const fila = filaBorrador(ambito, borrador);
+    const vinculada = abonoInicial && filaBorrador(ambito, abonoInicial);
+    const guardar = () => {
+      if (vinculada) almacen.put(vinculada);
+      return almacen.put(fila);
+    };
+    const rechazoVenta = fila.tipo === 'venta' && fila.estado === 'conflicto';
+    if (!reemplaza && !rechazoVenta) return guardar();
     const lectura = almacen.index('ambito').getAll(ambito);
     lectura.onsuccess = () => {
-      const relacionadas = lectura.result.filter(local => local.dependeDe === reemplaza);
-      if (relacionadas.some(local => local.estado !== 'borrador' || local.intentos)) {
+      const relacionadas = lectura.result.filter(local => local.dependeDe === (reemplaza ?? fila.operationId));
+      if (reemplaza && relacionadas.some(local => local.estado !== 'borrador' || local.intentos)) {
         almacen.transaction.abort();
         return;
       }
-      for (const local of relacionadas) almacen.put({ ...local, dependeDe: operationId, actualizadaEn: fila.actualizadaEn });
-      almacen.put(fila);
+      for (const local of relacionadas) {
+        if (reemplaza || (local.estado === 'pendiente' && !local.intentos)) {
+          almacen.put({ ...local, estado: 'borrador', dependeDe: fila.operationId, actualizadaEn: fila.actualizadaEn });
+        }
+      }
+      guardar();
     };
     return lectura;
   }));
