@@ -10,7 +10,13 @@ Laravel entrega el conjunto en una sola transacción de lectura con límites de 
 
 La retención máxima provisional es de 24 horas, con preparación automática, renovación a las seis horas y revalidación al recuperar el servicio. También se puede actualizar manualmente. Conectividad informa el momento de actualización, el vencimiento y el tamaño del ámbito. La cantidad de datos y la retención definitiva siguen pendientes de Ernesto.
 
-En ME-VEN-08B la copia puede incluir una ceremonia autorizada con cero inscripciones. Sigue sin guardar documentos, correos ni teléfonos, así que la búsqueda por documento requiere conexión. El alta operativa no entra en la cola: si no hay respuesta del servidor, no queda registrada. ME-VEN-08C dejó ese cierre para ME-VEN-08D. Una venta local puede guardar varias líneas o, si es anterior, un solo paquete. No se envía hasta que la persona la confirma y el servidor acepta precios, revisión, ceremonia y ámbito vigentes. Una revocación solo se conoce al revalidar con el servidor.
+La copia puede incluir una ceremonia autorizada con cero inscripciones. La búsqueda por documento requiere conexión. Una venta local guarda varias líneas o el paquete único del formato anterior. Su envío requiere confirmación explícita, autorización y revisión de los precios en Laravel.
+
+### Preparación de registros de graduandos en ME-VEN-08D
+
+Una copia vigente y autorizada por ceremonia permite preparar el registro en ese contexto. IndexedDB guarda el UUID, la ceremonia, los identificadores de los paquetes seleccionados y el vencimiento de la copia. La identificación, los nombres completos, los correos y los teléfonos se diligencian en línea. La preparación puede recuperarse tras reiniciar, y la vigencia vencida exige volver a comprobar el acceso en el servidor.
+
+Laravel comprueba la cuenta, la autorización de ceremonia, la vigencia del evento y los duplicados antes de registrar. La consulta de recuperación se limita al actor y a la ceremonia autorizada vinculada al UUID. El dispositivo conserva una respuesta incierta y permite recuperar el resultado antes de repetir la solicitud. La preparación espera confirmación explícita. Solo una inscripción comercializable recuperada en el servidor permite continuar el carrito.
 
 Una sesión abierta puede consultar la copia al perder la red o el servicio. La apertura en frío sin red muestra la pantalla pública, incluso si la URL lleva parámetros. Una revocación remota solo puede conocerse al recuperar conectividad. En línea, Laravel vuelve a autorizar las consultas, la descarga y cada envío. Un rechazo de sesión, de ámbito o de habilitación impide usar la copia como respuesta a ese rechazo.
 
@@ -18,7 +24,7 @@ El cierre de sesión limpia las copias, cancela consultas y retira la interfaz p
 
 ### Panel Principal del Vendedor en ME-VEN-06
 
-La consulta desconectada deriva de la copia vigente la cantidad de ceremonias e inscripciones guardadas y la próxima ceremonia, con el reloj de Bogotá. La interfaz identifica el momento de sincronización. Los estados financieros, historiales y recibos requieren el servidor y quedan fuera de la copia. La cola informa sus cantidades locales por separado y los accesos aplican un filtro sin modificar los UUID de operaciones.
+La consulta desconectada deriva de la copia vigente la cantidad de ceremonias e inscripciones guardadas y hasta tres próximas ceremonias por página, con el reloj de Bogotá. La interfaz identifica el momento de sincronización. Los estados financieros, historiales y recibos requieren el servidor. Los accesos a la cola aplican un filtro sin modificar los UUID.
 
 ## Estado en ME-ADMIN-FINAL
 

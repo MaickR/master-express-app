@@ -30,6 +30,11 @@ class PanelVendedorTest extends CasoMySql
             ->assertJsonPath('programacion.proxima_ceremonia.id', $qa['principal']->id)
             ->assertJsonPath('programacion.proxima_ceremonia.inscripciones_asignadas', 182)
             ->assertJsonPath('cartera.vendido_cop', '0');
+        $this->getJson('/api/comercial/ceremonias?programacion=proxima&por_pagina=3')
+            ->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('total', 27)
+            ->assertJsonPath('data.0.id', $qa['principal']->id);
+        $this->getJson('/api/comercial/ceremonias?programacion=proxima&por_pagina=3&page=2')
+            ->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('from', 4)->assertJsonPath('to', 6);
         $this->getJson('/api/comercial/copia-vendedor')->assertOk()->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonCount(27, 'ceremonias')->assertJsonCount(208, 'inscripciones')
             ->assertJsonMissingPath('cartera')->assertJsonMissingPath('ventas')
@@ -145,7 +150,8 @@ class PanelVendedorTest extends CasoMySql
         $this->assertSame($esperados, array_map(strval(...), [$fila->precio_cop, $registrado, $confirmado,
             $registrado - $confirmado, $fila->precio_cop - $confirmado, $fila->precio_cop - $registrado]));
         $panel = $this->getJson(self::PANEL)->assertOk()
-            ->assertJsonPath('cartera.operaciones', 1)->assertJsonPath('cartera.ventas_por_verificar', $porVerificar);
+            ->assertJsonPath('cartera.operaciones', 1)->assertJsonPath('cartera.ventas_por_verificar', $porVerificar)
+            ->assertJsonPath('cartera.abonos_por_verificar', $porVerificar);
         $campos = ['vendido_cop', 'abonado_cop', 'recaudado_cop', 'por_verificar_cop', 'saldo_cop', 'maximo_cop'];
         foreach (array_combine($campos, $esperados) as $campo => $valor) {
             $panel->assertJsonPath('cartera.'.$campo, $valor);

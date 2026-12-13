@@ -34,26 +34,17 @@ class RegistrarAltaOperativa
      */
     private function aplicar(User $actor, array $datos, string $huella): array
     {
-        $vigente = User::query()->lockForUpdate()->find($actor->id);
-        abort_unless($vigente && $vigente->activa && $vigente->version_sesion === $actor->version_sesion, 401);
-        abort_if($vigente->cambio_clave_pendiente, 403);
-        abort_unless($vigente->roles()->where('codigo', 'vendedor')->exists(), 403);
-        abort_unless(config('comercial.habilitado') && AmbitoComercial::porCeremoniaDisponible(), 503);
-        $ceremonia = DB::table('ceremonias as c')->join('eventos as e', 'e.id', '=', 'c.evento_id')
-            ->where('c.id', $datos['ceremonia_id'])->lockForUpdate()
-            ->select('c.id', 'e.id as evento_id', 'e.cancelado_en')->first();
-        abort_unless($ceremonia, 404);
-        DB::table('eventos')->where('id', $ceremonia->evento_id)->lockForUpdate()->first();
-        abort_unless(AmbitoComercial::autorizaCeremonia($vigente->id, (int) $ceremonia->id, true), 404);
+        $vigente = $this->usuarioVigente($actor);
+        $ceremonia = $this->ceremoniaAutorizada($vigente, (int) $datos['ceremonia_id']);
         $previa = DB::table('operaciones_altas_operativas')->where('actor_id', $vigente->id)
             ->where('operation_id', $datos['operation_id'])->lockForUpdate()->first();
         if ($previa) {
             abort_unless(hash_equals($previa->huella, $huella), 409, 'La operación tiene otro contenido.');
-            abort_if($ceremonia->cancelado_en !== null, 409, 'El evento está cancelado y no admite nuevas inscripciones.');
+            $this->exigirCeremoniaActiva($ceremonia);
 
             return json_decode($previa->resultado, true, flags: JSON_THROW_ON_ERROR);
         }
-        abort_if($ceremonia->cancelado_en !== null, 409, 'El evento está cancelado y no admite nuevas inscripciones.');
+        $this->exigirCeremoniaActiva($ceremonia);
 
         if ($datos['numero_documento'] !== null) {
             $graduando = DB::table('graduandos')->where('tipo_documento', $datos['tipo_documento'])
@@ -66,6 +57,58 @@ class RegistrarAltaOperativa
         }
 
         return $this->inscribirNuevo($vigente, $datos, $huella, (int) $ceremonia->id, false, 'sin_identificacion');
+    }
+
+    public function recuperar(User $actor, int $ceremoniaId, string $operacion): ?array
+    {
+        return DB::transaction(function () use ($actor, $ceremoniaId, $operacion): ?array {
+            $vigente = $this->usuarioVigente($actor);
+            $this->exigirCeremoniaActiva($this->ceremoniaAutorizada($vigente, $ceremoniaId));
+            $guardada = DB::table('operaciones_altas_operativas as operacion')
+                ->leftJoin('registros as registro', 'registro.id', '=', 'operacion.registro_id')
+                ->leftJoin('revisiones_identidad as revision', 'revision.id', '=', 'operacion.revision_id')
+                ->where('operacion.actor_id', $vigente->id)->where('operacion.operation_id', $operacion)
+                ->first(['operacion.resultado', 'registro.comercializable',
+                    DB::raw('COALESCE(registro.ceremonia_id, revision.ceremonia_id) as ceremonia_id')]);
+            if (! $guardada) {
+                return null;
+            }
+            abort_unless((int) $guardada->ceremonia_id === $ceremoniaId, 404);
+            $resultado = json_decode($guardada->resultado, true, flags: JSON_THROW_ON_ERROR);
+            if (isset($resultado['registro_id'])) {
+                $resultado['comercializable'] = (bool) $guardada->comercializable;
+            }
+
+            return $resultado;
+        }, 3);
+    }
+
+    private function usuarioVigente(User $actor): User
+    {
+        $vigente = User::query()->lockForUpdate()->find($actor->id);
+        abort_unless($vigente && $vigente->activa && $vigente->version_sesion === $actor->version_sesion, 401);
+        abort_if($vigente->cambio_clave_pendiente, 403);
+        abort_unless($vigente->roles()->where('codigo', 'vendedor')->exists(), 403);
+        abort_unless(config('comercial.habilitado') && AmbitoComercial::porCeremoniaDisponible(), 503);
+
+        return $vigente;
+    }
+
+    private function ceremoniaAutorizada(User $vigente, int $ceremoniaId): object
+    {
+        $ceremonia = DB::table('ceremonias as c')->join('eventos as e', 'e.id', '=', 'c.evento_id')
+            ->where('c.id', $ceremoniaId)->lockForUpdate()
+            ->select('c.id', 'e.id as evento_id', 'e.cancelado_en')->first();
+        abort_unless($ceremonia, 404);
+        DB::table('eventos')->where('id', $ceremonia->evento_id)->lockForUpdate()->first();
+        abort_unless(AmbitoComercial::autorizaCeremonia($vigente->id, (int) $ceremonia->id, true), 404);
+
+        return $ceremonia;
+    }
+
+    private function exigirCeremoniaActiva(object $ceremonia): void
+    {
+        abort_if($ceremonia->cancelado_en !== null, 409, 'El evento está cancelado y no admite nuevas inscripciones.');
     }
 
     /** @param array<string, mixed> $datos

@@ -8,6 +8,14 @@ use Illuminate\Http\Request;
 
 class AltasOperativasController extends Controller
 {
+    public function show(Request $request, RegistrarAltaOperativa $alta, string $operacion): JsonResponse
+    {
+        $datos = $request->validate(['ceremonia_id' => ['required', 'integer', 'min:1']]);
+        $resultado = $alta->recuperar($request->user(), (int) $datos['ceremonia_id'], $operacion);
+
+        return response()->json(['alta' => $resultado], headers: ['Cache-Control' => 'no-store, private']);
+    }
+
     public function store(Request $request, RegistrarAltaOperativa $alta): JsonResponse
     {
         $reglas = [

@@ -18,5 +18,7 @@ Estos aprendizajes quedan como reglas. El identificador vive en [STANDARDS](STAN
 | Un correo interno no se trata como buzón inexistente por el dominio, el rol o la ausencia de verificación. La salida del OTP exige una clasificación administrativa explícita. | ME-REG-PERSONA-01 |
 | Autorizar una ceremonia no copia la lista en la cuenta ni convierte una asignación individual en acceso a toda la ceremonia. El alta operativa no es cuenta de portal ni fusión por nombre. | ME-REG-INTEGRIDAD-01 |
 | Sumar el total de una venta después de unirla con sus líneas o sus recibos multiplica el dinero. El total vive en la venta y los abonos se agregan por venta. | ME-REG-FINANCE-01 |
+| Una venta y el abono inicial comparten la confirmación de la persona y conservan UUID independientes. Guarde ambos antes de enviar y recupere el resultado de la venta antes de procesar el abono. | ME-REG-INTEGRIDAD-01 y ME-REG-OFFLINE-01 |
+| La pantalla de acceso puede abrirse mientras el cierre sigue limpiando la copia anterior. La nueva sesión debe esperar ese cierre para preservar el aislamiento y aceptar el primer intento de ingreso. | ME-REG-PERSONA-01 y ME-REG-OFFLINE-01 |
 
 La evidencia histórica de Login, Institución, Graduando y Administrador permanece en sus checkpoints. No se vuelve a ejecutar por este registro.

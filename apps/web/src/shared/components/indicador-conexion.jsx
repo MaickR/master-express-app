@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { LoaderCircle, RefreshCw, Wifi, WifiOff } from 'lucide-react';
-import { consultarSesion, ErrorSesion } from '@/features/acceso/cliente-sesion';
+import { consultarSesion, ErrorSesion, esFalloDeServicio } from '@/features/acceso/cliente-sesion';
 import { Button } from '@/shared/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
@@ -40,7 +40,7 @@ export function useEstadoConexion() {
   return {
     red, ciclo, conectado: red && salud.isSuccess, verificando: red && salud.isFetching,
     apiInaccesible: red && salud.isError,
-    servicioSinRespuesta: red && salud.isError && salud.error instanceof ErrorSesion && [0, 502, 504].includes(salud.error.estado),
+    servicioSinRespuesta: red && salud.isError && esFalloDeServicio(salud.error),
     identidad: salud.isSuccess ? salud.data : undefined, comprobar: salud.refetch,
   };
 }

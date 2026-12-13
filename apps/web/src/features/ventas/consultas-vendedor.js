@@ -5,6 +5,8 @@ import { paneles } from '@/features/acceso/destinos';
 import { useCopiaDisponible } from './copia-vendedor';
 import { consultarCopiaVendedor, tieneConsultaLocal } from './consultas-locales-vendedor';
 
+export const maximoPaquetesVenta = 20;
+
 export function idsCarrito(valores) {
   const leer = campo => (typeof valores.get === 'function' ? valores.get(campo) : valores?.[campo]) ?? '';
   const ids = String(leer('paquetes')).split(',').map(id => id.trim()).filter(id => /^[1-9]\d{0,19}$/.test(id));

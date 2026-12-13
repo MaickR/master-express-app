@@ -21,7 +21,7 @@ Estas decisiones siguen abiertas. El sistema mantiene las reglas vigentes mientr
 17. ¿Cómo se entrega y concilia el efectivo con Finanzas?
 18. La conservación de la autoría y la consulta administrativa están [confirmadas](ME-BUSINESS-RULES.md#rotación-de-vendedores-aprobada). Tras una reasignación, ¿qué puede consultar cada vendedor y quién puede seguir registrando abonos en las ventas anteriores?
 19. ¿El vendedor puede dar de alta un graduando durante la ceremonia o solo atiende inscripciones ya asignadas? ME-VEN-08B permite un alta operativa provisional dentro de una ceremonia autorizada. No crea cuenta de portal ni confirma el dato ante la institución. La pregunta sigue abierta.
-20. Sin conexión, ¿qué datos autorizados debe consultar y durante cuántas horas?
+20. Sin conexión, ¿qué datos autorizados debe consultar y durante cuántas horas? Sigue vigente la preparación provisional con contexto mínimo y copia de hasta 24 horas descrita en [ME-PWA](ME-PWA.md#protección-de-datos-y-aceptación). La retención definitiva y cualquier ampliación de datos personales requieren decisión.
 21. ¿Qué aviso de pago recibe el graduando y en qué momento: al registrar, al sincronizar o al confirmar Finanzas?
 22. ¿Qué dato de la venta pueden consumir después fotografía, producción e inventario?
 23. ¿Con qué finalidad se recogería la edad o la fecha de nacimiento del personal interno y quién necesitaría consultarla? La fase ME-VEN-08A omite ese dato.

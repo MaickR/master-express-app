@@ -1,10 +1,10 @@
 const porId = (filas, id) => filas.find(fila => String(fila.id) === String(id));
 const texto = valor => (valor ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es-CO');
 
-const listar = (filas, pagina) => {
-  const inicio = (pagina - 1) * 25;
-  const data = filas.slice(inicio, inicio + 25);
-  return { data, total: filas.length, last_page: Math.max(1, Math.ceil(filas.length / 25)),
+const listar = (filas, pagina, tamano = 25) => {
+  const inicio = (pagina - 1) * tamano;
+  const data = filas.slice(inicio, inicio + tamano);
+  return { data, total: filas.length, last_page: Math.max(1, Math.ceil(filas.length / tamano)),
     from: data.length ? inicio + 1 : null, to: data.length ? inicio + data.length : null };
 };
 
@@ -17,17 +17,21 @@ const relojBogota = new Intl.DateTimeFormat('es-CO', {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 });
 
-function programacionGuardada(copia, ahora) {
+function proximasGuardadas(ceremonias, ahora) {
   const partes = Object.fromEntries(relojBogota.formatToParts(ahora).map(({ type, value }) => [type, value]));
   const fecha = `${partes.year}-${partes.month}-${partes.day}`;
   const hora = `${partes.hour}:${partes.minute}:${partes.second}`;
   // La descarga ya viene ordenada por fecha, hora, orden de ceremonia e identificador.
-  const proxima = copia.ceremonias.find(fila => fila.fecha > fecha ||
-    (fila.fecha === fecha && fila.hora && fila.hora.padEnd(8, ':00') >= hora));
+  return ceremonias.filter(fila => fila.fecha > fecha ||
+    (fila.fecha === fecha && fila.hora && fila.hora.padEnd(8, ':00') >= hora))
+    .map(fila => fila.fecha === fecha ? { ...fila, estado: 'en_ejecucion' } : fila);
+}
+
+function programacionGuardada(copia, ahora) {
   return { programacion: {
     ceremonias_activas: copia.ceremonias.length,
     inscripciones_atendibles: copia.inscripciones.filter(fila => fila.comercializable !== false).length,
-    proxima_ceremonia: proxima && proxima.fecha === fecha ? { ...proxima, estado: 'en_ejecucion' } : proxima ?? null,
+    proxima_ceremonia: proximasGuardadas(copia.ceremonias, ahora)[0] ?? null,
   } };
 }
 
@@ -47,9 +51,10 @@ export function consultarCopiaVendedor(copia, [recurso, filtro, pagina], ahora =
   const coincide = (...valores) => !buscar || valores.some(valor => texto(valor).includes(texto(buscar.trim())));
   const institucion = fila => !institucion_id || String(fila.institucion_id) === institucion_id;
   if (recurso === 'ceremonias') {
-    const filas = copia.ceremonias.filter(fila => programacion !== 'historica' && institucion(fila) &&
+    const base = programacion === 'proxima' ? proximasGuardadas(copia.ceremonias, ahora) : copia.ceremonias;
+    const filas = base.filter(fila => programacion !== 'historica' && institucion(fila) &&
       (!desde || fila.fecha >= desde) && (!hasta || fila.fecha <= hasta) && coincide(fila.nombre, fila.institucion, fila.sede));
-    return { ...listar(filas, pagina), opciones: { instituciones: opcionesInstitucion(copia.ceremonias) } };
+    return { ...listar(filas, pagina, filtro.por_pagina === 3 ? 3 : 25), opciones: { instituciones: opcionesInstitucion(copia.ceremonias) } };
   }
   if (recurso === 'graduandos') {
     const filas = copia.inscripciones.filter(fila => institucion(fila) &&

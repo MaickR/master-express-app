@@ -14,6 +14,7 @@ import { useSesion } from '@/features/acceso/contexto-sesion';
 import PagosGastos from '@/features/finanzas/pagos-gastos';
 import Conciliacion from '@/features/finanzas/conciliacion';
 import { Link } from 'react-router-dom';
+import ImportesVenta from './importes-venta';
 
 const InformeVentas = lazy(() => import('@/features/reportes/Reportes').then(modulo => ({ default: modulo.InformeVentas })));
 
@@ -166,13 +167,14 @@ function ResultadosVentas({ actorId, rol, periodo, atencion, autor }) {
       {detalle.isPending && <p>Consultando recibos…</p>}
       {detalle.error?.estado === 404 && <p role="alert">Esta venta ya no está disponible en tu ámbito.</p>}
       {detalle.isError && <Button onClick={() => detalle.refetch()}>Reintentar detalle</Button>}
-      {ficha && <><div><h3 className="font-heading text-lg font-semibold">{(ficha.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || ficha.nombre_paquete} · {formatoCOP(ficha.precio_cop)}</h3>
+      {ficha && <><div><h3 className="font-heading text-lg font-semibold">{(ficha.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || ficha.nombre_paquete}</h3>
         <Autoria fila={ficha} />
         <p className="text-sm">{fechaColombiana(ficha.created_at)} · Venta {ficha.id.slice(0, 8)}</p></div>
         {(ficha.lineas?.length ? ficha.lineas : [{ nombre_paquete: ficha.nombre_paquete, precio_cop: ficha.precio_cop, componentes: ficha.componentes }]).map(linea => <div key={linea.posicion ?? linea.paquete_id ?? linea.nombre_paquete} className="text-sm">
           <p className="font-medium">{linea.nombre_paquete}{linea.precio_cop ? ' · ' + formatoCOP(linea.precio_cop) : ''}</p>
           {(linea.componentes ?? []).map((componente, indice) => <p key={indice}>{componente.nombre} × {componente.cantidad}</p>)}
         </div>)}
+        <ImportesVenta venta={ficha} />
         {!ficha.recibos.total && <p>{atencion === 'abonos-por-confirmar' ? 'Sin abonos por confirmar.' : 'Sin abonos registrados.'}</p>}
         {ficha.recibos.data.map(r => <div key={r.id} className="space-y-2 border-b pb-2">
           <p className="break-words">{r.serie} · {r.referencia_fisica} · {formatoCOP(r.importe_cop)} · {r.medio} · {r.confirmado_en ? 'Confirmado' : 'Por verificar'}</p>

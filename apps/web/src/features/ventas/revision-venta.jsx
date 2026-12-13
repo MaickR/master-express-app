@@ -4,6 +4,7 @@ import { CheckCircle2, Package, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { useSesion } from '@/features/acceso/contexto-sesion';
+import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { AvatarIniciales } from '@/shared/components/composicion-operativa';
 import { CampoImporte } from '@/shared/components/campo-importe';
@@ -13,10 +14,11 @@ import { Input } from '@/shared/ui/input';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
 import { consultarPaqueteActivo, listarPaquetes } from './cliente-paquetes';
 import { RegistroOperativo } from './registro-operativo';
-import { idsCarrito, leerComercial, rutaVendedor, useConsultaVendedor, useInscripcionAsignada } from './consultas-vendedor';
+import { idsCarrito, leerComercial, maximoPaquetesVenta, rutaVendedor, useConsultaVendedor, useInscripcionAsignada } from './consultas-vendedor';
 import { contenidoVenta, ErrorOperacion, lineasDe, mismaVenta, porResolver, prepararOperacion } from './sincronizar-borradores';
 import { EstadoConsulta } from './vistas-vendedor';
 import { validarAbono } from './formulario-abono';
+import ImportesVenta from './importes-venta';
 
 export function IdentidadVenta({ registro }) {
   return <div className="flex min-w-0 items-start gap-3">
@@ -61,12 +63,7 @@ export function ResultadoVenta({ ficha, nueva }) {
         {ficha.lineas?.length > 1 && <p className="text-sm font-semibold tabular-nums">Subtotal {formatoCOP(linea.precio_cop)}</p>}
       </div>)}</div>
     </div>
-    <dl className="grid min-[380px]:grid-cols-2 gap-3 rounded-xl bg-[hsl(var(--primary-suave))] p-4 text-[hsl(var(--primary-suave-foreground))] sm:grid-cols-3">
-      {[['Total de la venta', ficha.precio_cop], ['Recaudo confirmado', ficha.recaudado_cop],
-        ['Saldo por recaudar', ficha.saldo_cop], ['Abonos registrados', ficha.abonado_cop],
-        ['Abonos por verificar', ficha.por_verificar_cop], ['Máximo para otro abono', ficha.maximo_cop]].map(([texto, valor]) =>
-        <div key={texto}><dt className="text-xs sm:text-sm">{texto}</dt><dd className="break-words text-base font-bold tabular-nums sm:text-lg">{formatoCOP(valor)}</dd></div>)}
-    </dl>
+    <ImportesVenta venta={ficha} />
   </div>;
 }
 
@@ -84,8 +81,10 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
   const parametros = new URLSearchParams(ubicacion.search);
   const registroId = parametros.get('registro_id');
   const borrador = parametros.get('borrador');
+  const alta = filas.find(fila => fila.tipo === 'alta-operativa' && fila.operationId === parametros.get('alta_operativa'));
   const ids = idsCarrito(parametros).join(',');
   const paquetesCarrito = ids ? ids.split(',') : [];
+  const alLimite = paquetesCarrito.length >= maximoPaquetesVenta;
   const contextoCeremonia = parametros.get('contexto_ceremonia') ?? '';
   const registro = useInscripcionAsignada(actorId, registroId);
   const cargados = useConsultaVendedor(actorId, ['paquetes-carrito', ids], async signal => {
@@ -113,6 +112,8 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
   const [ceremoniaFiltro, cambiarCeremonia] = useState(contextoCeremonia);
   const [textoCatalogo, cambiarTextoCatalogo] = useState('');
   const [catalogoAplicado, aplicarCatalogo] = useState('');
+  const { formulario: filtrosGraduando } = useFiltrosAutomaticos(filtros => aplicar(filtros.buscar ?? ''));
+  const { formulario: filtrosCatalogo } = useFiltrosAutomaticos(filtros => aplicarCatalogo(filtros.buscar ?? ''));
   const [pago, cambiarPago] = useState('sin');
   const formulario = useRef(null);
   const ceremonias = useConsultaVendedor(actorId, ['ceremonias', {}, 1],
@@ -214,7 +215,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
   }
   const ventaBloqueada = persona?.comercializable === false;
   const totalValido = total !== null && total <= topeCatalogo;
-  const completa = Boolean(persona && contenido && totalValido && !ventaBloqueada);
+  const completa = Boolean(persona && contenido && totalValido && !ventaBloqueada && paquetesCarrito.length <= maximoPaquetesVenta);
   const firma = productos.map(paquete => paquete.id + ':' + paquete.revision + ':' + paquete.precio).join();
   const solicitudVigente = Boolean(confirmacion && confirmacion.firma === firma && confirmacion.total === total?.toString());
   const disponible = registro.disponible && (ids === '' || cargados.disponible);
@@ -239,9 +240,12 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
           <h2 className="font-heading text-lg font-semibold">Graduando</h2>
           {persona ? <IdentidadVenta registro={persona} /> : registroId
             ? <EstadoConsulta consulta={registro} cargando="Comprobando inscripción…" />
-            : <form className="grid gap-3 sm:grid-cols-2" onSubmit={evento => { evento.preventDefault(); aplicar(busqueda.trim()); }}>
+            : <form className="grid gap-3 sm:grid-cols-2" onSubmit={filtrosGraduando.onSubmit}>
               <label className="grid gap-1 text-sm font-medium sm:col-span-2">Buscar por nombre, apellido o documento
-                <Input value={busqueda} onChange={evento => cambiarBusqueda(evento.target.value)} maxLength={150} className="min-h-11" />
+                <Input name="buscar" type="search" value={busqueda} onChange={evento => {
+                  cambiarBusqueda(evento.target.value);
+                  filtrosGraduando.onChange({ currentTarget: evento.target.form, target: evento.target });
+                }} maxLength={150} className="min-h-11" />
               </label>
               <label className="grid gap-1 text-sm font-medium">Ceremonia
                 <select className={estiloSelector} value={ceremoniaFiltro} onChange={evento => cambiarCeremonia(evento.target.value)}>
@@ -262,12 +266,18 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
                   {inscripcion.comercializable === false && <span className="block text-sm">Pendiente de revisión. No se puede vender.</span>}
                 </button>
               </li>)}</ul>
-              <RegistroOperativo ceremonias={opcionesCeremonia} ceremoniaId={ceremoniaFiltro} enLinea={ceremonias.disponible && navigator.onLine}
-                alRegistrar={resultado => { if (resultado.registro_id && resultado.comercializable !== false) actualizar({ registro_id: resultado.registro_id }); }} />
+              <RegistroOperativo key={alta?.operationId ?? 'registro'} actorId={actorId} alta={alta}
+                paquetes={paquetesCarrito} ceremonias={opcionesCeremonia} ceremoniaId={ceremoniaFiltro} enLinea={ceremonias.disponible}
+                alRegistrar={resultado => {
+                  if (resultado.registro_id && resultado.comercializable === true) {
+                    actualizar({ registro_id: resultado.registro_id, alta_operativa: '' });
+                  } else if (alta) actualizar({ alta_operativa: '' });
+                }} />
             </>}
         </div>
         <div className="space-y-3 border-t pt-4">
           <h2 className="font-heading text-lg font-semibold">Paquetes</h2>
+          {alLimite && <p role="status" className="text-sm">Puedes incluir hasta {maximoPaquetesVenta} paquetes en una venta.</p>}
           {ids !== '' && !completos && <EstadoConsulta consulta={cargados} cargando="Comprobando paquetes…" />}
           {ausentes.length > 0 && <p role="alert">{cargados.disponible
             ? 'Hay un paquete que ya no está disponible. Quítalo para continuar.'
@@ -286,9 +296,12 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
               <Trash2 aria-hidden="true" />Quitar
             </Button>
           </article>)}
-          <form className="flex flex-wrap gap-2" onSubmit={evento => { evento.preventDefault(); aplicarCatalogo(textoCatalogo.trim()); }}>
+          <form className="flex flex-wrap gap-2" onSubmit={filtrosCatalogo.onSubmit}>
             <label className="grid min-w-0 flex-1 gap-1 text-sm font-medium">Buscar paquete
-              <Input value={textoCatalogo} onChange={evento => cambiarTextoCatalogo(evento.target.value)} maxLength={120} className="min-h-11" />
+              <Input name="buscar" type="search" value={textoCatalogo} onChange={evento => {
+                cambiarTextoCatalogo(evento.target.value);
+                filtrosCatalogo.onChange({ currentTarget: evento.target.form, target: evento.target });
+              }} maxLength={120} className="min-h-11" />
             </label>
             <div className="flex items-end"><Button type="submit" variant="outline" className="min-h-11"><Search aria-hidden="true" />Buscar</Button></div>
           </form>
@@ -302,14 +315,14 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
                   <ul>{paquete.componentes.map((parte, indice) => <li key={indice}>{parte.cantidad} × {parte.nombre}</li>)}</ul>
                 </details>
               </div>
-              <Button type="button" variant="outline" className="min-h-11" disabled={enCarrito.has(String(paquete.id))}
+              <Button type="button" variant="outline" className="min-h-11" disabled={alLimite || enCarrito.has(String(paquete.id))}
                 onClick={() => fijarPaquetes([...paquetesCarrito, String(paquete.id)])}>
                 <Package aria-hidden="true" />{enCarrito.has(String(paquete.id)) ? 'Agregado' : 'Agregar paquete'}
               </Button>
             </div>
           </li>)}</ul>
           <Button asChild variant="outline" className="min-h-11"><Link to={rutaVendedor('catalogo', {
-            registro_id: registroId, paquetes: ids, borrador, nueva: 1, contexto_ceremonia: contextoCeremonia,
+            registro_id: registroId, paquetes: ids, borrador, nueva: 1, contexto_ceremonia: contextoCeremonia, alta_operativa: alta?.operationId,
           })} state={{ origen }}>Abrir catálogo</Link></Button>
         </div>
       </div>

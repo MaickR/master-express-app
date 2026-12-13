@@ -16,13 +16,13 @@ export function DatosPaquete({ paquete }) {
   </div>;
 }
 
-export function TarjetaPaquete({ paquete, acciones, mostrarDescripcion = false }) {
+export function TarjetaPaquete({ paquete, acciones, mostrarDescripcion = false, mostrarEstado = true }) {
   return <Card className="h-full">
     <CardContent className="flex h-full flex-col p-0">
       <header className="space-y-2 rounded-t-lg border-b bg-[hsl(var(--primary-suave))] p-4 text-[hsl(var(--primary-suave-foreground))]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="break-all text-xs font-medium">{paquete.referencia}</span>
-          <EstadoPaquete activo={paquete.activo} />
+          {mostrarEstado && <EstadoPaquete activo={paquete.activo} />}
         </div>
         <h3 className="break-words font-heading font-semibold">{paquete.nombre}</h3>
         <p className="break-words font-heading text-2xl font-bold tabular-nums">{formatoCop.format(paquete.precio)}</p>

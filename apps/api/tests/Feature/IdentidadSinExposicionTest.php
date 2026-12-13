@@ -62,6 +62,7 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/comercial/asignaciones/revisiones', ['GET', 'HEAD']],
             ['api/comercial/asignaciones/revisiones/{revision}', ['POST']],
             ['api/comercial/inscripciones/alta-operativa', ['POST']],
+            ['api/comercial/inscripciones/alta-operativa/{operacion}', ['GET', 'HEAD']],
             ['api/comercial/gastos/pendientes', ['GET', 'HEAD']],
             ['api/comercial/gastos/{gasto}/pago', ['POST']],
             ['api/comercial/inscripciones', ['GET', 'HEAD']],
@@ -161,6 +162,7 @@ class IdentidadSinExposicionTest extends TestCase
         ], $rutasApi);
 
         $this->getJson('/api/comercial/recibos')->assertUnauthorized();
+        $this->getJson('/api/comercial/inscripciones/alta-operativa/989e465e-ba70-4791-a6ea-4f3e5f307713')->assertUnauthorized();
         $this->postJson('/register')->assertNotFound();
     }
 }

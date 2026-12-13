@@ -8,6 +8,8 @@ Conserve la composición, la jerarquía, la distribución, el estilo, los compon
 
 Use un encabezado por sección y una acción principal por contexto. Agrupe acciones secundarias relacionadas. Etiquete importes, cantidades, fechas y estados y alinee las cifras tabulares donde se comparen. Use iconos familiares, centrados en controles de altura equivalente. Reserve los controles de solo icono para acciones inequívocas con nombre accesible y ayuda contextual. Compruebe el retorno de foco, el ajuste con teclado móvil y la legibilidad sin hover.
 
+Las métricas que abren una tarea llevan al listado o al filtro correspondiente. En el Panel Principal del Vendedor, las ceremonias y el trabajo por atender comparten jerarquía y se apilan en móvil. Las tarjetas de próximas ceremonias muestran hasta tres registros por página y usan altura natural. Ventas y Recibos conservan sus propios filtros y permiten cambiar de pestaña con las flechas del teclado.
+
 ### Composiciones operativas del Administrador
 
 - **Mi perfil.** La pestaña Información personal permite guardar nombres y apellidos. Si la cuenta tiene identificador sin buzón, la acción se llama Cambiar identificador y no pide un código. En los demás casos permanece Cambiar correo. Seguridad de acceso incorpora la contraseña actual a los campos de la nueva contraseña en el mismo formulario. El cambio voluntario de contraseña o de identificador conserva una sesión renovada y se confirma en la misma vista. Los botones outline y ghost usan el texto semántico del tema. Los botones link usan el acento interactivo. Los controles deshabilitados usan las superficies y los textos atenuados del tema.

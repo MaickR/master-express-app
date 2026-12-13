@@ -43,6 +43,10 @@ export class ErrorSesion extends Error {
   }
 }
 
+export function esFalloDeServicio(error: unknown): boolean {
+  return error instanceof ErrorSesion && [0, 502, 504].includes(error.estado);
+}
+
 export function leerCsrf(): string {
   const cookie = document.cookie.split('; ').find(valor => valor.startsWith('XSRF-TOKEN='));
   if (!cookie) throw new ErrorSesion(419);

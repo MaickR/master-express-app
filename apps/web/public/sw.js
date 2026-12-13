@@ -1,6 +1,6 @@
 // Se precarga únicamente la pantalla pública de desconexión y sus iconos.
 const prefijo = 'masterexpress-publico-';
-const version = prefijo + '4';
+const version = prefijo + '5';
 const recursos = ['/sin-conexion.html', '/icono-192.png', '/icono-512.png', '/manifest.webmanifest'];
 const entradas = new Set(['/', '/Home', '/MiPerfil', '/AdminDashboard', '/ColaboradorDashboard', '/comercial/ventas', '/comercial/finanzas', '/portal/graduando', '/portal/institucion']);
 self.addEventListener('install', evento => {
@@ -11,6 +11,8 @@ self.addEventListener('install', evento => {
       if (!respuesta.ok || /private|no-store/i.test(respuesta.headers.get('Cache-Control') || '')) throw new Error('Recurso público no disponible');
       await cache.put(ruta, respuesta);
     }));
+    // La actualización solo sustituye recursos públicos y no modifica la página abierta.
+    await self.skipWaiting();
   })());
 });
 self.addEventListener('activate', evento => {

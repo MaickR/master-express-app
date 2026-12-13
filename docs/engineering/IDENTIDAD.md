@@ -19,6 +19,8 @@
 
 ## Alta pública de Graduandos desde ME-REG1A
 
+La preparación operativa de Vendedor conserva el contexto de la ceremonia. La identidad e inscripción provisionales se crean al validar el alta en Laravel. El acceso a un portal requiere el contrato de cuenta correspondiente.
+
 - El [registro público](ME-REG1A.md) verifica la posesión del correo y concede exclusivamente el rol `graduando`. Conserva nombres, apellidos, teléfono y documento opcional en la cuenta. La cuenta queda sin un vínculo operativo con el catálogo de graduandos.
 - La vinculación posterior es una decisión aparte. Un administrador activo la confirma por los identificadores de la cuenta y del graduando operativo. Los criterios provisionales y las preguntas abiertas están en el [contrato de dominio](../product/ME-DOMINIO-V1.md#16-vinculación-provisional-de-la-cuenta-de-graduando).
 

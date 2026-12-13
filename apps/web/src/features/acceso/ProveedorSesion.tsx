@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/shared/ui/use-toast';
-import { consultarSesion, ErrorSesion, iniciarSesion, mensajeSesion, terminarSesion, type Credenciales } from './cliente-sesion';
+import { consultarSesion, ErrorSesion, esFalloDeServicio, iniciarSesion, mensajeSesion, terminarSesion, type Credenciales } from './cliente-sesion';
 import { limpiarConsultas } from '@/shared/pwa/deposito-indexeddb';
 import CambioInicial from './cambio-inicial';
 import { ContextoSesion, type EstadoSesion } from './contexto-sesion';
@@ -79,12 +79,16 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
             : anterior.tipo === 'anonimo' ? anterior.aviso : undefined,
         }));
       } else {
-        establecerEstado(anterior => {
-          if (error instanceof ErrorSesion && error.estado === 0 && anterior.tipo === 'autenticado') return anterior;
-          return anterior.tipo === 'anonimo' || anterior.tipo === 'comprobando'
-            ? { tipo: 'anonimo', aviso: mensajeSesion(error) }
-            : { tipo: 'error', mensaje: mensajeSesion(error) };
-        });
+        const abierta = estadoActual.current;
+        const perdidaDeRed = error instanceof ErrorSesion && error.estado === 0;
+        if (abierta.tipo === 'autenticado' &&
+          (perdidaDeRed || (esFalloDeServicio(error) && abierta.identidad.roles.includes('vendedor')))) {
+          void clienteConsultas.invalidateQueries({ queryKey: ['salud-laravel'] });
+          return;
+        }
+        establecerEstado(anterior => anterior.tipo === 'anonimo' || anterior.tipo === 'comprobando'
+          ? { tipo: 'anonimo', aviso: mensajeSesion(error) }
+          : { tipo: 'error', mensaje: mensajeSesion(error) });
       }
     } finally {
       if (consulta.current === control) consulta.current = undefined;

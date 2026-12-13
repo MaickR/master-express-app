@@ -12,7 +12,7 @@ import { omitirTooltipAlRestaurarFoco } from '@/shared/ui/tooltip';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
 import { consultarPaqueteActivo, listarPaquetes } from './cliente-paquetes';
 import { RegistroOperativo } from './registro-operativo';
-import { idsCarrito, leerComercial, rutaVendedor, useConsultaVendedor, useInscripcionAsignada } from './consultas-vendedor';
+import { idsCarrito, leerComercial, maximoPaquetesVenta, rutaVendedor, useConsultaVendedor, useInscripcionAsignada } from './consultas-vendedor';
 import { DatosPaquete, TarjetaPaquete } from './tarjeta-paquete';
 
 const campos = {
@@ -21,7 +21,8 @@ const campos = {
   catalogo: ['buscar'],
   ventas: ['buscar', 'institucion_id', 'ceremonia_id', 'atencion', 'desde', 'hasta'],
 };
-const titulos = { panel: 'Panel Principal', ceremonias: 'Ceremonias', graduandos: 'Graduandos', catalogo: 'Catálogo de paquetes', ventas: 'Ventas y recibos' };
+const titulos = { panel: 'Panel Principal', ceremonias: 'Ceremonias', graduandos: 'Graduandos',
+  catalogo: 'Catálogo de paquetes', ventas: 'Ventas y recibos', pendientes: 'Operaciones pendientes' };
 const estadosCeremonia = {
   proximo: ['Próxima', 'info'], en_ejecucion: ['En ejecución', 'exito'],
   finalizado: ['Finalizada', 'neutro'], cancelado: ['Cancelada', 'error'],
@@ -35,7 +36,8 @@ function useListado(seccion) {
   const filtros = Object.fromEntries(campos[seccion].filter(campo => parametros.get(campo)).map(campo => [campo, parametros.get(campo)]));
   const pagina = Number(parametros.get('page'));
   const seleccion = seccion !== 'ceremonias' ? Object.fromEntries(
-    ['registro_id', 'paquete_id', 'paquetes', 'borrador', 'nueva', 'contexto_ceremonia', 'vista']
+    ['registro_id', 'paquete_id', 'paquetes', 'borrador', 'nueva', 'contexto_ceremonia', 'alta_operativa',
+      'vista', 'rpage', 'rbuscar', 'restado', 'rdesde', 'rhasta']
       .filter(campo => parametros.get(campo)).map(campo => [campo, parametros.get(campo)])) : {};
   return {
     filtros, seleccion, estado: ubicacion.state, url: ubicacion.pathname + ubicacion.search,
@@ -251,8 +253,11 @@ function DetalleCeremonia({ actorId, detalle, accionGraduandos }) {
 
 function VolverAlOrigen({ origen }) {
   if (!origen || !titulos[origen.seccion]) return null;
+  const parametros = new URLSearchParams(origen.url.split('?')[1]);
+  const etiqueta = origen.seccion === 'ventas' && parametros.has('nueva') ? 'Nueva venta'
+    : origen.seccion === 'ventas' && parametros.get('vista') === 'recibos' ? 'Recibos' : titulos[origen.seccion];
   return <Button variant="outline" className="min-h-11" asChild>
-    <Link to={origen.url} state={origen.estado}><ArrowLeft aria-hidden="true" /> Volver a {titulos[origen.seccion]}</Link>
+    <Link to={origen.url} state={origen.estado}><ArrowLeft aria-hidden="true" /> Volver a {etiqueta}</Link>
   </Button>;
 }
 
@@ -315,7 +320,8 @@ export function MisGraduandos({ actorId }) {
   return <section className="space-y-5">
     <EncabezadoOperativo nivel={1} titulo="Graduandos" descripcion="Consulta las inscripciones de tu ámbito y continúa la atención comercial." icono={UsersRound}
       acciones={<div className="flex flex-wrap gap-2">
-        <RegistroOperativo ceremonias={consulta.datos?.opciones?.ceremonias} ceremoniaId={filtros.ceremonia_id} enLinea={!consulta.local} alRegistrar={alRegistrar} />
+        <RegistroOperativo actorId={actorId} ceremonias={consulta.datos?.opciones?.ceremonias} ceremoniaId={filtros.ceremonia_id}
+          enLinea={consulta.disponible} alRegistrar={alRegistrar} />
         <VolverAlOrigen origen={listado.estado?.origen} />
       </div>} />
     <FiltrosVendedor seccion="graduandos" listado={listado} opciones={consulta.datos?.opciones} />
@@ -364,13 +370,14 @@ export function CatalogoVendedor({ actorId }) {
     signal => consultarPaqueteActivo(detalle.id, signal, actorId), detalle.id !== null);
   const inscripcion = useInscripcionAsignada(actorId, seleccion.registro_id);
   const desdeVenta = estado?.origen?.seccion === 'ventas';
+  const ids = idsCarrito(seleccion);
   function agregarPaquete(paquete) {
-    const ids = idsCarrito(seleccion);
     const id = String(paquete.id);
+    if (!ids.includes(id) && ids.length >= maximoPaquetesVenta) return null;
     const siguientes = ids.includes(id) ? ids : [...ids, id];
-    return <Button variant="outline" className="min-h-11 flex-1" asChild>
+    return <Button variant={ids.includes(id) ? 'outline' : 'default'} className="min-h-11 flex-1" asChild>
       <Link to={rutaVendedor('ventas', { nueva: 1, registro_id: seleccion.registro_id, paquetes: siguientes.join(','),
-        borrador: seleccion.borrador, contexto_ceremonia: seleccion.contexto_ceremonia })}
+        borrador: seleccion.borrador, contexto_ceremonia: seleccion.contexto_ceremonia, alta_operativa: seleccion.alta_operativa })}
         state={desdeVenta ? estado.origen.estado : { origen: { seccion: 'catalogo', url: listado.url, estado } }}>
         <Package aria-hidden="true" />{ids.includes(id) ? 'Ver en la venta' : 'Agregar paquete'}
         <span className="sr-only"> {paquete.nombre}</span>
@@ -384,7 +391,7 @@ export function CatalogoVendedor({ actorId }) {
   const permitirSeleccion = consulta.datos && (!seleccion.registro_id || inscripcion.datos);
 
   return <section className="space-y-5">
-    <EncabezadoOperativo nivel={1} titulo="Catálogo de paquetes" descripcion="Consulta paquetes disponibles, precios en COP y componentes incluidos." icono={Package}
+    <EncabezadoOperativo nivel={1} titulo="Catálogo de paquetes" icono={Package}
       acciones={<VolverAlOrigen origen={estado?.origen} />} />
     {seleccion.registro_id && <aside aria-label="Inscripción seleccionada">
       {/^[1-9]\d{0,19}$/.test(seleccion.registro_id)
@@ -395,11 +402,14 @@ export function CatalogoVendedor({ actorId }) {
         <DatosInscripcion inscripcion={inscripcion.datos} />
       </div>}
     </aside>}
+    {ids.length >= maximoPaquetesVenta && <p role="status" className="text-sm">
+      El carrito admite hasta {maximoPaquetesVenta} paquetes. Retira uno para agregar otro.
+    </p>}
     <FiltrosVendedor seccion="catalogo" listado={listado} />
     <EstadoConsulta consulta={consulta} cargando="Consultando catálogo…" vacio="No hay paquetes activos para esta búsqueda." />
     {consulta.datos?.data.length > 0 && <ul className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {consulta.datos.data.map(paquete => <li key={paquete.id} className="min-w-0">
-        <TarjetaPaquete paquete={paquete} mostrarDescripcion acciones={<>
+        <TarjetaPaquete paquete={paquete} mostrarDescripcion mostrarEstado={false} acciones={<>
           {consultarDetalle(paquete)}
           {permitirSeleccion && agregarPaquete(paquete)}
         </>} />

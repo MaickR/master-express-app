@@ -1,6 +1,6 @@
 # ME-VEN-08 · Matriz de observaciones
 
-Las fases A y B tienen GO técnico reportado. La fase C implementa la venta multipaquete y el cierre de sus pendientes se registra abajo. La fase D está condicionada al checkpoint de C. La aceptación humana sigue pendiente.
+Las fases A y B tienen GO técnico reportado. La fase C cerró en `faf151efe39ead18cfac9dcc33ce35cd8509545b`. La fase D parte de ese checkpoint. La aceptación humana sigue pendiente.
 
 La guía de la fase A está en `qa.local/ven08a/revision.md` y la de la fase B en `qa.local/ven08b/revision.md`. Esas carpetas no entran en Git.
 
@@ -96,7 +96,7 @@ La instrucción de ME-VEN-08B es el requisito. La regla provisional está en [ne
 | Fase | Estado | Pendiente |
 | --- | --- | --- |
 | C | GO técnico | Carrito multipaquete, pestañas Ventas y Recibos, conciliación, concurrencia y recuperación. Aceptación humana pendiente. |
-| D | Pendiente | Refinamiento integral. No iniciado. |
+| D | GO técnico | Panel, cartera, navegación, operaciones pendientes y preparación de altas sin conexión. Aceptación humana pendiente. |
 
 ## Cierre técnico de A07
 
@@ -123,7 +123,7 @@ La venta puede incluir de 1 a 20 paquetes distintos. `ventas.precio_cop` sigue s
 
 El abono sigue siendo otra operación, con su propio `operation_id`, asociada a la venta y no a una línea. Registrarlo no confirma el recaudo. El saldo resta lo confirmado. El máximo de un abono nuevo resta todo lo registrado. Las consultas de dinero agrupan abonos por venta antes de mostrar líneas, para no multiplicar importes.
 
-El alta operativa sin conexión no entra en la cola. Sigue pendiente para ME-VEN-08D. Un borrador local tampoco crea la venta ni el recibo oficial.
+ME-VEN-08C dejó el alta operativa sin conexión para D. Los borradores comerciales requieren el servidor para registrar la venta y el recibo oficial.
 
 | ID | Resultado observado | Evidencia | Dictamen |
 | --- | --- | --- | --- |
@@ -176,3 +176,51 @@ El alta operativa sin conexión no entra en la cola. Sigue pendiente para ME-VEN
 - Checkpoint C → D. GO técnico de C. Las pruebas críticas de interfaz, cartera, concurrencia, revocación y borradores fueron favorables tras las correcciones. El procesamiento en Finanzas requiere su rol y sigue siendo una operación independiente.
 
 Android, iOS y lector de pantalla físico quedan NOT TESTED. La aceptación humana de A, B y C sigue pendiente.
+
+## Fase D
+
+| ID | Observación y requisito | Regla | Implementación | Prueba y evidencia | Resultado y límite |
+| --- | --- | --- | --- | --- | --- |
+| D01 | Saludo humano y textos breves en el Panel Principal | ME-REG-PERSONA-01, ME-REG-LENGUAJE-01 | `nombreHumano` y encabezado de `InicioVendedor` | Chrome `d-panel`; captura 10 | PASS UI |
+| D02 | Métricas claras con destinos y alcance | ME-REG-NAVEGACION-01, ME-REG-INTEGRIDAD-01 | Indicadores enlazan a Ceremonias, Graduandos, Ventas y recibos filtrados | Chrome `d-panel`; API `PanelVendedorTest` | PASS UI/API |
+| D03 | Hasta tres ceremonias ordenadas con paginación, lugar opcional y cantidad autorizada | ME-REG-DESIGN-01, ME-REG-INTEGRIDAD-01 | `ceremonias?programacion=proxima&por_pagina=3`, copia y `Paginador` | Chrome `d-panel`, 10–11 y `PanelVendedorTest` | PASS UI/API; Android/iOS físicos NOT TESTED |
+| D04 | Trabajo por atender distingue borradores, envíos, abonos y ventas con saldo | ME-REG-LENGUAJE-01 | Panel mezcla accesos a vistas sin mezclar importes. Cuenta real de abonos agregada en MySQL | Chrome `d-panel`; `PanelVendedorTest` | PASS UI/API |
+| D05 | Ventas y Recibos tienen navegación y filtros propios | ME-REG-NAVEGACION-01, ME-REG-DESIGN-01 | Pestañas con teclado, filtros automáticos y retorno a la consulta de origen | Chrome `d-panel` y `recibos`; captura 06 | PASS UI y teclado en las pestañas |
+| D06 | Distinguir vendido, registrado, confirmado, por verificar, saldo y máximo | ME-REG-FINANCE-01 | `ImportesVenta`, `conImportes`, importes por venta | `conciliacion-mysql.json`, capturas 04 y 16; Chrome `d-finanzas` | PASS UI de Vendedor y Finanzas, API y MySQL |
+| D07 | Cotejar 500.000/200.000/120.000/80.000/380.000/300.000 COP | ME-REG-FINANCE-01 | Ficha de control con dos líneas y dos abonos en QA | `d-finanzas` lee el mismo ID con tres roles. Conciliación y SQL | PASS |
+| D08 | Administración, Finanzas e informes conservan las mismas cifras | ME-REG-FINANCE-01, ME-REG-CROSSROLE-01 | Detalle compartido y dos columnas añadidas al final de Excel | Chrome `d-finanzas` y `d-administracion`; captura 20 y `ventas-integral.xlsx` | PASS UI/API y lectura de los seis importes del Excel generado desde la interfaz |
+| D09 | Actualización periódica y revalidación contextual | ME-REG-INTEGRIDAD-01, ME-REG-EFFICIENCY-01 | TanStack Query, invalidación tras mutación y consulta periódica de 20 s | Chrome `d-polling`: 19.805 ms tras la confirmación en otra sesión | PASS, una medición local en primer plano |
+| D10 | Ceremonias, Graduandos, Catálogo y Nueva venta conservan el contexto | ME-REG-UX-01, ME-REG-NAVEGACION-01 | Búsqueda automática, acción de catálogo explícita y retorno al carrito | Chrome `carrito`, `alta-movil`; capturas 01–03, 08–09 | PASS en la repetición D |
+| D11 | Estados locales comprensibles con acciones proporcionales y UUID estable | ME-REG-CONTRACT-01, ME-REG-OFFLINE-01 | `VistaBorradoresComerciales`, Web Locks, estados existentes y acciones de recuperación | Chrome `d-alta-offline`, `respuesta-perdida`, `abono-fallido`; captura 13 | PASS de las acciones probadas |
+| D12 | Preparar alta sin PII nueva en almacenamiento local | ME-REG-OFFLINE-01, ME-REG-PERSONA-01 | UUID, ceremonia, paquetes y vigencia en IndexedDB | Chrome `d-alta-offline`, inspección de campos; capturas 12–13 | PASS Chrome. Persistencia de identificación offline fuera de la capacidad aprobada |
+| D13 | Verificar el ámbito, duplicados e identidad antes de vender | ME-REG-CROSSROLE-01, ME-REG-CONTRACT-01 | Consulta de recuperación por actor y ceremonia, alta transaccional y verificación de comercialización | `AsignacionCeremoniaTest`, Chrome `d-alta-offline` y `ambito-cuenta` | PASS UI/API |
+| D14 | Recuperar un alta persistida y conservar el carrito | ME-REG-CONTRACT-01, ME-REG-UX-01 | Recuperación del UUID y retorno al carrito cuando la inscripción es comercializable | Chrome `d-alta-offline`, corte de respuesta 200, captura 14 | PASS UI/PWA emulada |
+| D15 | Reflujo, temas, navegación móvil y texto ampliado | ME-REG-DESIGN-01, ME-REG-QA-01 | Tokens de tema, composición adaptable, controles táctiles y foco | `d-widths` 320–1920, `d-texto-ampliado` al 200 %, `visual-compartido`, 08–11, 15 y 19 | PASS en la muestra. Lector físico y auditoría exhaustiva de contraste NOT TESTED |
+| D16 | Primer ingreso, perfil, sesión, suspensión y regreso | ME-REG-PERSONA-01, ME-REG-CROSSROLE-01 | Guard de sesión y menú compartido | `SesionTest`, `d-primer-ingreso`, `d-perfil` y `d-sesion`; capturas 17–18 | PASS primer ingreso, perfil, caducidad, revocación, suspensión y cierre. Cuenta de primer ingreso reservada |
+| D17 | Una copia vencida impide preparar un alta | ME-REG-OFFLINE-01 | Comprobación de vigencia y autorización de ceremonia | Chrome `d-vigencia` con reloj emulado y corte de red | PASS |
+| D18 | Worker público, actualización y recuperación después de reiniciar | ME-REG-OFFLINE-01, ME-REG-QA-01 | Service Worker 5 activa tras completar la nueva caché pública. Los borradores conservan su formato | Chrome `d-reinicio-worker` y `d-apertura-sin-red`, captura 21 | PASS actualización 4 → 5, retiro de caché anterior, reinicio real y apertura pública en frío. Instalaciones físicas NOT TESTED |
+| D19 | Las vistas compartidas conservan el acceso de Institución y Graduando | ME-REG-CROSSROLE-01, ME-REG-DESIGN-01 | Rutas vigentes y autorización por rol | Chrome `d-portales`, vistas reales a 390 px con intento de consultar panel de Vendedor | PASS en la muestra de acceso y ancho. Se usaron vínculos y correos ficticios válidos |
+| D20 | La caída del servicio permite consultar la copia autorizada y revalidar al recuperarlo | ME-REG-OFFLINE-01, ME-REG-CROSSROLE-01 | La sesión abierta de Vendedor conserva la copia ante 502/504. Se conserva el cierre ante rechazo de autorización | Chrome `d-falla-servicio`, respuesta de pasarela inducida | PASS tras reproducir y corregir la salida del panel ante un 502 |
+| D21 | Hacer visible el máximo vigente de paquetes del carrito | ME-REG-UX-01, ME-REG-CONTRACT-01 | Nueva venta y Catálogo impiden agregar un paquete número 21 y conservan el retiro | Chrome `d-limite` | PASS UI |
+
+### Hallazgos corregidos en el recorrido
+
+| Hallazgo | Gravedad | Causa y corrección | Repetición |
+| --- | --- | --- | --- |
+| C05 | Media | La búsqueda enviaba el filtro de ceremonia vacío y Laravel respondía 422. La consulta omite el filtro sin selección | `carrito` |
+| C18–C19 | Alta | Se preparaba el abono inicial después de recibir la venta. La preparación atómica de ambas filas preserva cada UUID aunque se pierda la respuesta | `respuesta-perdida`, `abono-fallido`, Node y MySQL |
+| C31 | Alta | El carrito mostraba un error para un paquete inactivo y omitía su acción de retiro. Se añadió retiro localizado | `paquete-inactivo` |
+| C32 | Media | La nueva sesión se ignoraba durante la limpieza de la anterior. El inicio espera a que termine el cierre | `ambito-cuenta`, `d-perfil` |
+| D18 | Media | La versión nueva del Worker esperaba a los clientes anteriores pese a renovar solo recursos públicos. La activación se inicia cuando termina la precarga | `d-reinicio-worker`, `d-apertura-sin-red` |
+| D20 | Alta | Un 502 desarmaba el panel abierto aunque la copia seguía vigente. Se conserva la sesión abierta de Vendedor y se revalida el servicio | `d-falla-servicio` |
+| D21 | Media | La interfaz permitía armar una venta fuera del máximo y fallaba al guardarla. El carrito y el catálogo aplican la misma política de 20 líneas del contrato | `d-limite` |
+
+### Revalidación y entrega QA
+
+- API y autorización. Se reutilizó la tabla de operaciones de alta con sus referencias a inscripción y revisión. GET `/api/comercial/inscripciones/alta-operativa/{operacion}` devuelve la resolución para la cuenta autora y la ceremonia autorizada. La consulta y el alta usan sesión vigente y comprueban el evento. El servidor mantiene la comercialización como condición de la venta.
+- Integridad monetaria. La confirmación sigue siendo de Finanzas. El panel suma las ventas autorizadas y cuenta sus recibos por verificar después de agrupar por venta. Los abonos iniciales mantienen el vínculo al UUID de venta en el depósito hasta que se obtiene su identificador oficial.
+- QA del código. PHP Feature 18 pruebas y 145 aserciones, MySQL integral 188 y 5.378, MySQL focal 23 y 978, Node 13/13, compilación, TypeScript, ESLint acotado a fuentes y Pint PASS en las corridas de D. MySQL corrió en 3359, separado de los datos de aceptación.
+- Regresiones A–D. Las pruebas vigentes de identidad, sesión, asignación, alta, cartera y contratos comerciales pasaron en MySQL. En Chrome se reejecutaron el primer ingreso, perfil, revocación, alta en carrito, navegación en Catálogo, paginación de Recibos, confirmación de Finanzas y acceso de Institución y Graduando. Se conservaron las evidencias anteriores de APIs y flujos ajenos al cambio con sus límites originales.
+- Entorno. `http://127.0.0.1:5258` sirve React compilado con Laravel en 8058 y 8059 y MySQL 8.4.9 en 3358. La guía local `qa.local/ven08-integral/revision.md` identifica las cuentas, DPAPI, inicio y recuperación. La versión servida se registra junto a la evidencia.
+- Checkpoint de verificación. La revisión de los casos críticos terminó en GO técnico. El entorno conserva un primer ingreso sin consumir y una venta de control para cotejar los importes. Las instalaciones en Android/iOS, el uso de lectores de pantalla físicos y la aprobación visual del propietario siguen pendientes.
+- Permanecen abiertas las decisiones sobre cantidad y repetición de ventas y paquetes, taloneras, devoluciones y anulaciones, comisiones, autoría después de rotación y política definitiva de retención offline. La revisión humana y cualquier decisión de producción se registran aparte. [Preguntas para Ernesto](../product/ME-PREGUNTAS-ERNESTO.md)

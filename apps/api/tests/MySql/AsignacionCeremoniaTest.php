@@ -209,8 +209,16 @@ class AsignacionCeremoniaTest extends CasoMySql
         ])->assertOk();
         $operacion = (string) Str::uuid();
         $alta = $this->alta($qa['principal']->id, 'Laura', 'Quintero', 'CC', '555010', $operacion);
+        $recuperar = '/api/comercial/inscripciones/alta-operativa/'.$operacion.'?ceremonia_id='.$qa['principal']->id;
+        $this->actingAs($qa['a'])->getJson($recuperar)->assertOk()->assertJsonPath('alta', null);
         $this->actingAs($qa['a'])->postJson('/api/comercial/inscripciones/alta-operativa', $alta)->assertOk()->assertJsonPath('resultado', 'inscrito');
         $primero = DB::table('registros')->where('ceremonia_id', $qa['principal']->id)->orderByDesc('id')->value('id');
+        $this->getJson($recuperar)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('alta.registro_id', $primero)->assertJsonPath('alta.comercializable', true)
+            ->assertJsonMissingPath('alta.numero_documento')->assertJsonMissingPath('alta.nombres')->assertJsonMissingPath('alta.correo');
+        $this->actingAs($qa['b'])->getJson($recuperar)->assertOk()->assertJsonPath('alta', null);
+        $this->actingAs($qa['admin'])->getJson($recuperar)->assertForbidden();
+        $this->actingAs($qa['a'])->getJson('/api/comercial/inscripciones/alta-operativa/'.$operacion.'?ceremonia_id='.$qa['ajena']->id)->assertNotFound();
         $this->postJson('/api/comercial/inscripciones/alta-operativa', $alta)->assertOk()
             ->assertJsonPath('resultado', 'inscrito')->assertJsonPath('registro_id', $primero);
         $this->assertSame(1, DB::table('graduandos')->where('numero_documento', '555010')->count());

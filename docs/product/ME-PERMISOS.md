@@ -26,6 +26,8 @@ Graduando e Institución no reciben facultades nuevas. Inventario sigue sin dest
 
 ## Historial y acceso vigente
 
+La recuperación de un alta operativa requiere el rol Vendedor, la cuenta autora y la autorización vigente de la misma ceremonia. Una preparación del dispositivo solo conserva el contexto para retomar la tarea.
+
 La [regla de rotación](ME-BUSINESS-RULES.md#rotación-de-vendedores-aprobada) confirma la consulta histórica autorizada. Administración consulta la actividad de cuentas y asignaciones. Administración y Finanzas pueden buscar ventas por autor y consultar sus recibos. Solo Finanzas confirma recaudos y debe ser una persona diferente de quien registró el abono.
 
 En Cuentas internas, suspender o reemplazar el rol revoca sesiones. Reactivar conserva la identidad y los roles existentes. Restituir el rol exige seleccionar Vendedor de nuevo. Las asignaciones permanecen hasta su retiro explícito. Antes de restituir el acceso, revise las asignaciones vigentes. El reemplazo sustituye todos los roles internos del destinatario y no admite cuentas con roles externos ni la principal.

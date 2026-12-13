@@ -171,7 +171,7 @@ export async function sincronizarBorradores(actorId, automatico = false, soloId)
     const filas = await listarBorradores(actorId);
     const ventas = new Map(filas.filter(fila => fila.tipo === 'venta' && fila.estado === 'sincronizado')
       .map(fila => [fila.operationId, fila.resultado]));
-    const pendientes = filas.filter(fila => porResolver(fila)
+    const pendientes = filas.filter(fila => fila.tipo !== 'alta-operativa' && porResolver(fila)
       && (!soloId || fila.operationId === soloId)
       && (!automatico || (fila.intentos < 3 && fila.estado !== 'incierto')));
     pendientes.sort((a, b) => Number(resultadoIncierto(b)) - Number(resultadoIncierto(a)) ||

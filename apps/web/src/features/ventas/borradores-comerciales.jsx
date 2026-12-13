@@ -15,8 +15,8 @@ import { rutaVendedor } from './consultas-vendedor';
 import { conCola, ErrorOperacion, lineasDe, porResolver, resultadoIncierto, sincronizarBorradores } from './sincronizar-borradores';
 import { useCopiaDisponible } from './copia-vendedor';
 
-const estados = { borrador: 'Borrador', pendiente: 'Envío preparado', incierto: 'Respuesta desconocida', sincronizando: 'Envío en curso', sincronizado: 'Registrado en el servidor',
-  error: 'Error recuperable', conflicto: 'Conflicto' };
+const estados = { borrador: 'Borrador editable', pendiente: 'Pendiente de envío', incierto: 'Resultado por verificar',
+  sincronizando: 'Enviando', sincronizado: 'Registrado', error: 'Se puede reintentar', conflicto: 'Requiere revisión' };
 const tonos = { borrador: 'neutro', pendiente: 'info', incierto: 'aviso', sincronizando: 'info', sincronizado: 'exito', error: 'aviso', conflicto: 'error' };
 const motivos = {
   'paquete-modificado': 'Cambió la revisión del paquete. Revisa el precio vigente antes de confirmar.',
@@ -97,14 +97,18 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
   const [filtro, filtrar] = useState({ tipo: '', pagina: 1 });
   const estado = parametros.get('estado') ?? '';
   const ventas = new Map(filas.filter(f => f.tipo === 'venta').map(f => [f.operationId, f]));
-  const inscripciones = new Map(copia?.datos?.inscripciones.map(fila => [String(fila.id), fila.nombre]));
-  const paquetes = new Map(copia?.datos?.paquetes.map(fila => [String(fila.id), fila]));
-  const pendientes = filas.filter(porResolver);
+  const vigente = copia?.copia?.vencida ? undefined : copia?.copia;
+  const inscripciones = new Map(vigente?.inscripciones.map(fila => [String(fila.id), fila.nombre]));
+  const paquetes = new Map(vigente?.paquetes.map(fila => [String(fila.id), fila]));
+  const ceremonias = new Map(vigente?.ceremonias.map(fila => [String(fila.id), fila]));
+  const pendientes = filas.filter(fila => fila.tipo !== 'alta-operativa' && porResolver(fila));
+  const requiereAtencion = fila => porResolver(fila) || fila.estado === 'conflicto';
+  const porRevisar = filas.filter(requiereAtencion).length;
   const borradoresEditables = filas.filter(fila => fila.estado === 'borrador').length;
   const resumenBorradores = borradoresEditables === 1 ? '1 borrador editable' : `${borradoresEditables} borradores editables`;
-  const resumenEnvios = pendientes.length === 1 ? '1 envío pendiente de resolver' : `${pendientes.length} envíos pendientes de resolver`;
+  const resumenEnvios = porRevisar === 1 ? '1 envío pendiente o por revisar' : `${porRevisar} envíos pendientes o por revisar`;
   const filtradas = filas.filter(fila => (!filtro.tipo || fila.tipo === filtro.tipo) &&
-    (estado === 'por-resolver' ? porResolver(fila) : !estado || fila.estado === estado))
+    (estado === 'requieren-atencion' ? requiereAtencion(fila) : estado === 'por-resolver' ? porResolver(fila) : !estado || fila.estado === estado))
     .sort((a, b) => b.actualizadaEn - a.actualizadaEn);
   const ultima = Math.max(1, Math.ceil(filtradas.length / 10));
   const pagina = Math.min(filtro.pagina, ultima);
@@ -119,7 +123,7 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
     }
     filtrar({ ...filtro, ...(name === 'tipo' ? { tipo: value } : {}), pagina: 1 });
   }
-  return <section aria-label="Cola comercial" className="space-y-4 [&_button]:min-h-11 [&_a]:min-h-11">
+  return <section aria-label="Operaciones de este dispositivo" className="space-y-4 [&_button]:min-h-11 [&_a]:min-h-11">
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
       <p role="status" className="text-sm">{ocupado ? 'Revisando operaciones…' : filas.length
         ? resumenBorradores + ' · ' + resumenEnvios
@@ -128,18 +132,20 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
         <RefreshCw aria-hidden="true" /> Sincronizar ahora
       </Button>}
     </div>
-    {!navigator.locks && <p role="status">Este navegador requiere Web Locks para preparar o sincronizar operaciones comerciales.</p>}
+    {!navigator.locks && <p role="status">Este navegador no permite guardar ni enviar operaciones de este dispositivo.</p>}
     {mensaje && <p role="alert">{mensaje}</p>}
     {(filas.length > 5 || estado) && <div className="grid gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm">Tipo de operación
         <select name="tipo" value={filtro.tipo} onChange={editarFiltro} className="min-h-11 rounded-md border bg-background px-3">
           <option value="">Todos los tipos</option><option value="venta">Venta</option><option value="abono">Abono</option>
+          <option value="alta-operativa">Registro de graduando</option>
         </select>
       </label>
       <label className="grid gap-1 text-sm">Estado
         <select name="estado" value={estado} onChange={editarFiltro} className="min-h-11 rounded-md border bg-background px-3">
           <option value="">Todos los estados</option>
           <option value="por-resolver">Envíos por resolver</option>
+          <option value="requieren-atencion">Pendientes o por revisar</option>
           {Object.entries(estados).map(([id, estado]) => <option key={id} value={id}>{estado}</option>)}
         </select>
       </label>
@@ -149,27 +155,33 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
       const padre = ventas.get(fila.dependeDe);
       const ventaId = fila.ventaId ?? padre?.resultado;
       const esVenta = fila.tipo === 'venta';
+      const esAlta = fila.tipo === 'alta-operativa';
       const editable = fila.estado === 'borrador';
       const registrada = fila.estado === 'sincronizado';
       const contenidoVenta = esVenta ? fila.contenido : padre?.contenido;
       const nombre = inscripciones.get(contenidoVenta?.registro_id);
       const lineas = lineasDe(contenidoVenta);
+      const ceremonia = esAlta ? ceremonias.get(fila.contenido.ceremonia_id) : undefined;
+      const estadoAlta = esAlta && editable && fila.contenido.venceEn <= Date.now() ? 'Requiere comprobar la ceremonia' : estados[fila.estado];
+      const nombrePaquetes = lineas.map(linea => paquetes.get(linea.paquete_id)?.nombre).filter(Boolean);
       const creada = fechaColombiana(fila.creadaEn);
       const actualizada = fechaColombiana(fila.actualizadaEn);
       const sePuedeEliminar = (!porResolver(fila) || (fila.dependeDe && fila.estado === 'pendiente' && !fila.intentos)) &&
         !filas.some(f => f.dependeDe === fila.operationId && f.estado !== 'sincronizado');
       return <article className="space-y-3 rounded-xl border bg-card p-4 text-sm [overflow-wrap:anywhere]" key={fila.operationId}>
         <header className="flex flex-wrap items-start justify-between gap-2">
-          <h3 className="font-heading text-base font-semibold">{esVenta ? 'Venta' : 'Abono'}{!registrada && ' local'}{nombre && ' · ' + nombre}</h3>
-          <EstadoOperativo tono={tonos[fila.estado]}>{estados[fila.estado]}</EstadoOperativo>
+          <h3 className="font-heading text-base font-semibold">{esAlta ? 'Registro de graduando' : esVenta ? 'Venta' : 'Abono'}
+            {nombre && ' · ' + nombre}{ceremonia && ' · ' + ceremonia.nombre}</h3>
+          <EstadoOperativo tono={tonos[fila.estado]}>{estadoAlta}</EstadoOperativo>
         </header>
         <dl className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
-          {esVenta ? <>
-            <div><dt className="text-muted-foreground">Inscripción</dt><dd>{fila.contenido.registro_id}</dd></div>
-            <div><dt className="text-muted-foreground">{lineas.length > 1 ? 'Paquetes' : 'Paquete'}</dt><dd>{lineas.map(linea => {
-              const conocido = paquetes.get(linea.paquete_id);
-              return conocido ? conocido.nombre + ' · ' + conocido.referencia : linea.paquete_id;
-            }).join(', ') || 'Sin paquete'}</dd></div>
+          {esAlta ? <div><dt className="text-muted-foreground">Ceremonia</dt>
+            <dd>{ceremonia ? [ceremonia.institucion, fechaColombiana(ceremonia.fecha)].join(' · ')
+              : 'Comprueba la ceremonia al conectar.'}</dd></div> : esVenta ? <>
+            {!nombre && <div><dt className="text-muted-foreground">Inscripción</dt><dd>{fila.contenido.registro_id}</dd></div>}
+            <div><dt className="text-muted-foreground">{lineas.length > 1 ? 'Paquetes' : 'Paquete'}</dt>
+              <dd>{nombrePaquetes.length === lineas.length && lineas.length > 0 ? nombrePaquetes.join(', ')
+                : lineas.length === 1 ? '1 paquete seleccionado' : `${lineas.length} paquetes seleccionados`}</dd></div>
             {lineas.length > 0 && lineas.every(linea => {
               const conocido = paquetes.get(linea.paquete_id);
               return conocido && String(conocido.revision) === linea.revision_paquete;
@@ -180,8 +192,8 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
               {/^[0-9]+$/.test(fila.contenido.importe_cop) ? formatoCOP(fila.contenido.importe_cop) : 'Revisa el importe'}
             </dd></div>
           </>}
-          <div><dt className="text-muted-foreground">Creación</dt><dd>{creada}</dd></div>
-          {actualizada !== creada && <div><dt className="text-muted-foreground">Última actualización</dt><dd>{actualizada}</dd></div>}
+          <div><dt className="text-muted-foreground">En este dispositivo desde</dt><dd>{creada}</dd></div>
+          {actualizada !== creada && porResolver(fila) && <div><dt className="text-muted-foreground">Último intento</dt><dd>{actualizada}</dd></div>}
         </dl>
         {motivos[fila.motivo] && <p role="status">{motivos[fila.motivo]}</p>}
         {!fila.motivo && [401, 403, 419].includes(fila.codigo) && <p role="alert">Vuelve a iniciar sesión con la cuenta original para continuar.</p>}
@@ -189,11 +201,17 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
         {fila.estado === 'incierto' && <p role="status">Puede haberse registrado. Recupera el resultado antes de repetir la operación.</p>}
         {fila.estado === 'conflicto' && !fila.motivo && fila.codigo !== 404 && <p>No se aceptaron los datos. Revisa la operación antes de volver a prepararla.</p>}
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+          {esAlta && <Button asChild><Link to={rutaVendedor('ventas', { nueva: 1, alta_operativa: fila.operationId,
+            contexto_ceremonia: fila.contenido.ceremonia_id, paquetes: fila.contenido.paquetes.join(',') })}
+            state={{ origen: { seccion: 'pendientes', url: ubicacion.pathname + ubicacion.search, estado: ubicacion.state } }}>
+            {resultadoIncierto(fila) ? 'Recuperar resultado' : registrada ? 'Consultar registro' : 'Completar registro'}
+          </Link></Button>}
           {esVenta && fila.resultado && <Button asChild><Link to={rutaVendedor('ventas', { venta_id: fila.resultado })}>Consultar venta</Link></Button>}
           {esVenta && ['borrador', 'conflicto'].includes(fila.estado) && <Button asChild>
             <Link to={rutaVendedor('ventas', { nueva: 1, registro_id: fila.contenido.registro_id,
               paquetes: lineas.map(linea => linea.paquete_id).join(','),
-              borrador: editable || fila.motivo === 'paquete-modificado' ? fila.operationId : '' })}>Revisar venta</Link>
+              borrador: editable || fila.motivo === 'paquete-modificado' ? fila.operationId : '' })}>
+              {editable ? 'Continuar borrador' : 'Revisar venta'}</Link>
           </Button>}
           {porResolver(fila) && (esVenta || ventaId) &&
             <Button disabled={ocupado || !puedeSincronizar} onClick={() => ejecutar(async () => {
@@ -203,11 +221,11 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
                 await actualizar(true, true);
               }
             })}>{resultadoIncierto(fila) ? 'Recuperar resultado' : fila.estado === 'error' ? 'Reintentar' : 'Enviar operación'}</Button>}
-          {!esVenta && ventaId && !porResolver(fila) && <Button asChild>
+          {!esVenta && !esAlta && ventaId && !porResolver(fila) && <Button asChild>
             <Link to={rutaVendedor('ventas', { venta_id: ventaId, abono: fila.estado === 'borrador' ? fila.operationId : '' })}>
               {fila.estado === 'borrador' ? 'Revisar abono' : 'Consultar venta'}</Link>
           </Button>}
-          {!esVenta && !ventaId && <p>Depende de una venta pendiente.</p>}
+          {!esVenta && !esAlta && !ventaId && <p>Este abono espera el registro de la venta.</p>}
           {!esVenta && !ventaId && editable && padre?.estado === 'borrador' && <Button variant="outline" disabled={ocupado}
             onClick={() => seleccionarAbono(fila.operationId)}>Revisar abono</Button>}
           {esVenta && editable && <Button variant="outline" disabled={ocupado} onClick={() => seleccionarAbono(fila.operationId)}>Agregar abono provisional</Button>}
@@ -221,9 +239,9 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
     {filtradas.length > 0 && <Paginador pagina={pagina} ultima={ultima} total={filtradas.length} desde={inicio + 1}
       hasta={Math.min(inicio + 10, filtradas.length)} cambiar={pagina => filtrar({ ...filtro, pagina })} etiqueta="Páginas de operaciones" />}
     {retiro && <ConfirmacionAccion abierta cambiar={abierta => { if (!abierta) seleccionarRetiro(null); }}
-      titulo="Eliminar borrador de este dispositivo"
-      descripcion="Se eliminará la copia local del borrador. Las operaciones registradas en el servidor se conservan."
-      accion="Eliminar borrador" confirmar={() => void ejecutar(() => conCola(actorId, () => eliminarBorrador(actorId, retiro)))} />}
+      titulo="Eliminar copia del dispositivo"
+      descripcion="Las operaciones registradas en el servidor se conservan."
+      accion="Eliminar copia" confirmar={() => void ejecutar(() => conCola(actorId, () => eliminarBorrador(actorId, retiro)))} />}
   </section>;
 }
 

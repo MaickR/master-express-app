@@ -4,6 +4,7 @@ import { CheckCircle2, Clock3, Plus, Receipt } from 'lucide-react';
 import { AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
+import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { leerComercial, rutaVendedor, useConsultaVendedor } from './consultas-vendedor';
@@ -47,15 +48,37 @@ function Listado({ actorId }) {
   const filtros = { ...listado.filtros, page: listado.pagina, propias: 1, opciones: 1, cuenta_consulta: actorId };
   const consulta = useConsultaVendedor(actorId, ['ventas', filtros], signal => leerComercial('ventas', signal, filtros), vista === 'ventas', 20000);
   const datos = consulta.datos;
+  function cambiarVista(id) {
+    const parametros = new URLSearchParams(ubicacion.search);
+    if (id === 'recibos') parametros.set('vista', id);
+    else parametros.delete('vista');
+    navegar(ubicacion.pathname + '?' + parametros, { replace: true, state: ubicacion.state });
+  }
+
+  function moverPestana(evento) {
+    const otra = vista === 'ventas' ? 'recibos' : 'ventas';
+    const destinos = { ArrowLeft: otra, ArrowRight: otra, Home: 'ventas', End: 'recibos' };
+    const destino = destinos[evento.key];
+    if (!destino) return;
+    evento.preventDefault();
+    evento.currentTarget.querySelector('#pestana-' + destino)?.focus();
+    cambiarVista(destino);
+  }
+
   return <section className="space-y-4">
-    <div role="tablist" aria-label="Ventas y recibos" className="flex flex-wrap gap-2">
+    <div role="tablist" aria-label="Ventas y recibos" className="flex flex-wrap gap-2" onKeyDown={moverPestana}>
       {[['ventas', 'Ventas'], ['recibos', 'Recibos']].map(([id, etiqueta]) => <button key={id} type="button" role="tab"
-        aria-selected={vista === id} className="min-h-11 rounded-full border px-4 text-sm font-semibold aria-selected:bg-primary aria-selected:text-primary-foreground"
-        onClick={() => navegar(rutaVendedor('ventas', { ...listado.seleccion, vista: id === 'recibos' ? 'recibos' : '', nueva: '', registro_id: '', paquete_id: '', paquetes: '' }), { replace: true })}>
+        id={'pestana-' + id} aria-controls={'panel-' + id} tabIndex={vista === id ? 0 : -1}
+        aria-selected={vista === id} className="min-h-11 rounded-full border px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-primary aria-selected:text-primary-foreground"
+        onClick={() => cambiarVista(id)}>
         {etiqueta}
       </button>)}
     </div>
-    {vista === 'recibos' ? <Recibos actorId={actorId} /> : <>
+    <div role="tabpanel" id="panel-recibos" aria-labelledby="pestana-recibos" hidden={vista !== 'recibos'}>
+      {vista === 'recibos' && <Recibos actorId={actorId} />}
+    </div>
+    <div role="tabpanel" id="panel-ventas" aria-labelledby="pestana-ventas" hidden={vista !== 'ventas'} className={vista === 'ventas' ? 'space-y-4' : ''}>
+    {vista === 'ventas' && <>
     <FiltrosVendedor seccion="ventas" listado={listado} opciones={datos?.opciones} />
     <EstadoConsulta consulta={consulta} cargando="Consultando ventas…" vacio="No hay ventas para esta consulta." />
     {datos?.data.map(fila => <article key={fila.id} className="grid min-w-0 items-center gap-4 rounded-xl border bg-card p-4 text-sm [overflow-wrap:anywhere] xl:grid-cols-[1fr_1fr_auto]">
@@ -79,7 +102,7 @@ function Listado({ actorId }) {
         state={{ origen: { seccion: 'ventas', url: listado.url, estado: listado.estado } }}>Consultar venta</Link></Button>
     </article>)}
     <PaginasConsulta listado={listado} datos={datos} ocupado={consulta.isFetching} etiqueta="Páginas de ventas" />
-    </>}
+    </>}</div>
   </section>;
 }
 
@@ -87,19 +110,26 @@ function Recibos({ actorId }) {
   const ubicacion = useLocation();
   const navegar = useNavigate();
   const parametros = new URLSearchParams(ubicacion.search);
-  const pagina = Number(parametros.get('rpage')) || 1;
+  const candidato = Number(parametros.get('rpage'));
+  const pagina = Number.isInteger(candidato) && candidato > 0 && candidato <= 1000000 ? candidato : 1;
   const filtros = { buscar: parametros.get('rbuscar') ?? '', estado: parametros.get('restado') ?? '', desde: parametros.get('rdesde') ?? '', hasta: parametros.get('rhasta') ?? '' };
-  function aplicar(evento) {
-    const datos = new FormData(evento.currentTarget);
-    const siguientes = Object.fromEntries(['buscar', 'estado', 'desde', 'hasta'].map(campo => ['r' + campo, String(datos.get(campo) ?? '').trim()]));
-    navegar(rutaVendedor('ventas', { vista: 'recibos', ...siguientes }), { replace: true });
+  function aplicar(nuevos, nuevaPagina = 1) {
+    const siguientes = new URLSearchParams(ubicacion.search);
+    for (const campo of ['buscar', 'estado', 'desde', 'hasta']) {
+      if (nuevos[campo]) siguientes.set('r' + campo, nuevos[campo]);
+      else siguientes.delete('r' + campo);
+    }
+    if (nuevaPagina > 1) siguientes.set('rpage', nuevaPagina);
+    else siguientes.delete('rpage');
+    navegar(ubicacion.pathname + '?' + siguientes, { replace: true, state: ubicacion.state });
   }
+  const { formulario, rangoInvalido } = useFiltrosAutomaticos(aplicar);
   const consulta = useConsultaVendedor(actorId, ['recibos', filtros, pagina], signal => leerComercial('recibos', signal, {
     ...Object.fromEntries(Object.entries(filtros).filter(([, valor]) => valor)), page: pagina, propias: 1, cuenta_consulta: actorId,
   }), true, 20000);
   const datos = consulta.datos;
   return <div className="space-y-4">
-    <form onSubmit={evento => { evento.preventDefault(); aplicar(evento); }} className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 xl:grid-cols-3">
+    <form {...formulario} className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 xl:grid-cols-3">
       <label className="grid gap-1 text-sm font-medium">Buscar graduando, serie o recibo
         <Input name="buscar" type="search" defaultValue={filtros.buscar} maxLength={150} className="min-h-11" />
       </label>
@@ -113,6 +143,7 @@ function Recibos({ actorId }) {
       <label className="grid gap-1 text-sm font-medium">Desde<Input name="desde" type="date" defaultValue={filtros.desde} className="min-h-11" /></label>
       <label className="grid gap-1 text-sm font-medium">Hasta<Input name="hasta" type="date" defaultValue={filtros.hasta} className="min-h-11" /></label>
       <div className="flex items-end"><Button type="submit" variant="outline" className="min-h-11">Aplicar filtros</Button></div>
+      {rangoInvalido && <p role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>
     <EstadoConsulta consulta={consulta} cargando="Consultando recibos…" vacio="No hay recibos para esta consulta." />
     {datos?.data.map(fila => <article key={fila.id} className="grid min-w-0 gap-3 rounded-xl border bg-card p-4 text-sm [overflow-wrap:anywhere] xl:grid-cols-[1fr_auto]">
@@ -124,12 +155,12 @@ function Recibos({ actorId }) {
       <div className="space-y-2">
         <strong className="block text-lg tabular-nums">{formatoCOP(fila.importe_cop)}</strong>
         <EstadoOperativo tono={fila.confirmado_en ? 'exito' : 'aviso'}>{fila.confirmado_en ? 'Confirmado' : 'Por verificar'}</EstadoOperativo>
-        <Button asChild variant="outline" className="min-h-11"><Link to={rutaVendedor('ventas', { venta_id: fila.venta_id })}>Consultar venta</Link></Button>
+        <Button asChild variant="outline" className="min-h-11"><Link to={rutaVendedor('ventas', { venta_id: fila.venta_id })}
+          state={{ origen: { seccion: 'ventas', url: ubicacion.pathname + ubicacion.search, estado: ubicacion.state } }}>Consultar venta</Link></Button>
       </div>
     </article>)}
-    <PaginasConsulta listado={{ pagina, filtros: {}, cambiar: (_, numero) => navegar(rutaVendedor('ventas', {
-      vista: 'recibos', rbuscar: filtros.buscar, restado: filtros.estado, rdesde: filtros.desde, rhasta: filtros.hasta, rpage: numero > 1 ? numero : '',
-    }), { replace: true }) }} datos={datos} ocupado={consulta.isFetching} etiqueta="Páginas de recibos" />
+    <PaginasConsulta listado={{ pagina, filtros: {}, cambiar: (_, numero) => aplicar(filtros, numero) }}
+      datos={datos} ocupado={consulta.isFetching} etiqueta="Páginas de recibos" />
   </div>;
 }
 

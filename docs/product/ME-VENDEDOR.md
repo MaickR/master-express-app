@@ -122,6 +122,14 @@ En Resumen Financiero o en Consulta comercial, busque por nombre actual o númer
 
 Los contratos de listado y detalle de ventas admiten `historial=1` para Administración y Finanzas. El listado acepta `vendedor` y `vendedor_id`. El modo histórico es incompatible con `propias`. El número identifica la cuenta estable y permite distinguir homónimos. El nombre y el estado se consultan al momento de la lectura. No se reconstruyen nombres anteriores ni roles previos ausentes de la auditoría.
 
+## Panel, cartera y operación local de ME-VEN-08D
+
+El panel saluda por el nombre de la persona y enlaza sus asignaciones, ventas y pagos con el filtro correspondiente. Las próximas ceremonias se ordenan por fecha y hora y muestran hasta tres por página. Cada tarjeta informa las inscripciones que ese vendedor tiene autorizadas. La métrica de graduandos cuenta personas únicas según el ámbito de la consulta.
+
+El panel distingue borradores, envíos pendientes o por revisar, abonos por verificar y ventas con saldo por recaudar. El detalle y los informes usan los importes del servidor. Las vistas comerciales se revalidan al volver al foco, al recuperar conexión y después de escrituras de la propia sesión. El panel consulta cada 20 segundos mientras está visible. Consulte el entorno y la medición de cierre en [ME-VEN-08](../engineering/ME-VEN-08.md).
+
+El registro provisional puede prepararse sin conexión conforme a [ME-PWA](ME-PWA.md#preparación-de-registros-de-graduandos-en-me-ven-08d). La inscripción comercializable se obtiene mediante una respuesta autorizada de Laravel.
+
 ## Riesgos documentados
 
 - La copia privada cubre la programación activa previamente autorizada. Los historiales y la consulta del detalle de ventas siguen en línea.

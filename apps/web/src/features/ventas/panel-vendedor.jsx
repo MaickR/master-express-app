@@ -58,7 +58,7 @@ function PanelCuenta({ identidad }) {
   function elegir(id) {
     if (id === seccion) return;
     const anterior = historial.current.get(id);
-    const seleccion = Object.fromEntries(['borrador', 'registro_id', 'paquete_id', 'paquetes', 'nueva', 'contexto_ceremonia']
+    const seleccion = Object.fromEntries(['borrador', 'registro_id', 'paquete_id', 'paquetes', 'nueva', 'contexto_ceremonia', 'alta_operativa']
       .filter(campo => parametros.get(campo)).map(campo => [campo, parametros.get(campo)]));
     if (seccion === 'ventas' && id === 'catalogo') {
       const filtrosCatalogo = new URLSearchParams(anterior?.url.split('?')[1]);
@@ -86,7 +86,6 @@ function PanelCuenta({ identidad }) {
         {seccion === 'ventas' && <VentasVendedor actorId={identidad.id} borradores={borradores} />}
         {seccion === 'pendientes' && <>
           <EncabezadoOperativo nivel={1} titulo="Operaciones pendientes" icono={RefreshCw}
-            descripcion="Revisa borradores y recupera envíos de este dispositivo."
             acciones={<VolverAlOrigen origen={ubicacion.state?.origen} />} />
           <VistaBorradoresComerciales actorId={identidad.id} borradores={borradores} />
         </>}

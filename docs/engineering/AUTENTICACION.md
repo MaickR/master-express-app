@@ -58,6 +58,8 @@ Las cuentas nuevas y las restablecidas con una temporal pueden iniciar sesión p
 - Las cookies de sesión y recuerdo son cifradas, `HttpOnly` y `SameSite=Lax`. En producción deben ser `Secure` y de host, bajo el mismo origen HTTPS. `XSRF-TOKEN` es legible por la SPA para enviarlo como `X-XSRF-TOKEN`. Las respuestas de sesión excluyen contraseñas, tokens y metadatos internos.
 - Cerrar sesión invalida la sesión actual, renueva CSRF y rota el token de recuerdo de Laravel para la cuenta. La rotación invalida otras cookies de recuerdo de la misma cuenta. Las sesiones ordinarias de otros equipos siguen su vigencia. El restablecimiento de contraseña revoca todas las sesiones y cookies de recuerdo de esa cuenta. Si se retiran todos los roles internos, la siguiente consulta de sesión corta el acceso.
 - En un equipo compartido, deja la opción desmarcada y usa «Cerrar sesión» antes de abandonar el equipo.
+- Si el ingreso se solicita mientras concluye un cierre, la SPA espera la invalidación y la limpieza de la copia de la cuenta anterior. Un cierre sin red conserva su marca y se completa antes de autenticar a otra cuenta.
+- La pérdida de transporte y las respuestas de pasarela 502 o 504 mantienen la sesión ya abierta de Vendedor para el alcance de copia autorizado. La SPA vuelve a comprobar el servicio y retira el contenido privado ante 401, 403 o 419.
 
 ## Recuperación y correo
 

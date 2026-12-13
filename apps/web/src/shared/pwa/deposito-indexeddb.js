@@ -41,8 +41,16 @@ async function enAmbito(cuenta, rol, operar) {
 }
 
 const formatoUuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+const idContexto = valor => typeof valor === 'string' && /^[1-9]\d{0,19}$/.test(valor);
 
 function contenidoLocal(tipo, contenido) {
+  if (tipo === 'alta-operativa') {
+    const { ceremonia_id, paquetes, venceEn } = contenido ?? {};
+    if (!idContexto(ceremonia_id) || !Number.isSafeInteger(venceEn) ||
+      !Array.isArray(paquetes) || paquetes.length > 20 || !paquetes.every(idContexto) ||
+      new Set(paquetes).size !== paquetes.length) throw new Error('Preparación local inválida.');
+    return { ceremonia_id, paquetes, venceEn };
+  }
   if (tipo === 'abono') {
     return Object.fromEntries(['importe_cop', 'serie', 'referencia_fisica', 'medio'].map(campo => {
       const valor = contenido?.[campo];
@@ -78,7 +86,7 @@ const motivos = new Set(['paquete-modificado', 'paquete-retirado', 'ceremonia-ca
 
 function filaBorrador(ambito, borrador) {
   const { operationId, tipo, estado, contenido, ventaId, dependeDe, resultado } = borrador;
-  if (!formatoUuid.test(operationId) || !estados.has(estado) || !['venta', 'abono'].includes(tipo)) throw new Error('Borrador inválido.');
+  if (!formatoUuid.test(operationId) || !estados.has(estado) || !['venta', 'abono', 'alta-operativa'].includes(tipo)) throw new Error('Borrador inválido.');
   if ((ventaId && !formatoUuid.test(ventaId)) || (dependeDe && !formatoUuid.test(dependeDe)) ||
       (resultado && !formatoUuid.test(resultado))) throw new Error('Referencia comercial inválida.');
   return { ambito, operationId, tipo, estado, contenido: contenidoLocal(tipo, contenido), ventaId, dependeDe, resultado,

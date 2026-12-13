@@ -37,6 +37,7 @@ Ernesto no ha cerrado las preguntas 9 y 19. Esta fase adopta una regla provision
 - La autorización de ceremonia no concede administración, no transfiere ventas y no permite ver ni abonar ventas de otro vendedor. Finanzas sigue confirmando el recaudo.
 - El alta operativa crea identidad e inscripción provisionales. No crea cuenta de portal ni presenta la inscripción como verificación de la institución. Con documento válido y sin duplicado, la inscripción puede usarse en la venta y queda pendiente de revisión. Sin documento suficiente, o si el documento coincide con una persona fuera del ámbito, no se habilita la venta y no se revelan datos ajenos. No se fusionan registros por el nombre.
 - El reintento del alta usa un identificador de operación distinto del de una venta. El servidor conserva el resultado y no duplica la persona.
+- La preparación del alta sin conexión conserva únicamente el contexto autorizado. Registrar o recuperar el alta exige conexión y vuelve a comprobar la ceremonia. La venta requiere una inscripción comercializable, incluso cuando el alta proviene de una preparación local.
 
 ## Comportamiento observado, no aprobado como cardinalidad
 
@@ -53,3 +54,5 @@ El total de la venta es la suma de sus líneas, en pesos enteros. En una venta d
 ## Idempotencia
 
 `operation_id` es único por actor. El reintento con el mismo contenido devuelve el resultado guardado. Otro contenido con el mismo identificador responde conflicto. El reintento exige sesión y autorización vigentes. No debe revelar el resultado de un ámbito que ya fue revocado. En ME-VEN-03, la lectura y el reintento de una venta aceptada antes del retiro devuelven 404 al vendedor sin asignación. La fila y su operación se conservan.
+
+La venta y su abono inicial expresamente confirmado se preparan juntos en el dispositivo antes del primer envío. Cada operación conserva su propio UUID. El abono espera a que el servidor confirme el identificador de la venta. Un rechazo definitivo de la venta devuelve el abono todavía sin enviar a borrador editable.

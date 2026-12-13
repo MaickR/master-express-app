@@ -57,7 +57,8 @@ class ComercialController extends Controller
     private function importesPorVenta(): Builder
     {
         return DB::table('abonos')->groupBy('venta_id')->selectRaw('venta_id, SUM(importe_cop) abonado,
-            SUM(CASE WHEN confirmado_en IS NOT NULL THEN importe_cop ELSE 0 END) confirmado');
+            SUM(CASE WHEN confirmado_en IS NOT NULL THEN importe_cop ELSE 0 END) confirmado,
+            COUNT(CASE WHEN confirmado_en IS NULL THEN 1 END) por_confirmar');
     }
 
     private function consultar(User $actor, array $filtros, bool $propias = false): Builder
@@ -227,6 +228,7 @@ class ComercialController extends Controller
             'institucion_id' => ['sometimes', 'integer', 'min:1'],
             'programacion' => ['sometimes', 'in:activa,historica,proxima'],
             'page' => ['sometimes', 'integer', 'between:1,1000000'],
+            'por_pagina' => ['sometimes', 'integer', 'in:3,25'],
             'opciones' => ['sometimes', 'boolean'],
         ]) + $this->filtros($request);
         $ahora = now('America/Bogota');
@@ -249,7 +251,7 @@ class ComercialController extends Controller
         }
         $this->buscarEn($consulta, $datos, ['ceremonia.nombre', 'institucion.nombre', 'sede.nombre']);
         $pagina = $this->ordenarCeremonias($consulta, $programacion === 'historica' ? 'desc' : 'asc')
-            ->paginate(25)->through(fn (object $fila) => $this->estadoCeremonia($fila, $hoy))->toArray();
+            ->paginate((int) ($datos['por_pagina'] ?? 25))->through(fn (object $fila) => $this->estadoCeremonia($fila, $hoy))->toArray();
         if ($opciones !== null) {
             $pagina['opciones'] = ['instituciones' => $opciones];
         }
@@ -529,9 +531,9 @@ class ComercialController extends Controller
         $filtros = $this->filtros($request);
 
         return DB::transaction(function () use ($request, $filtros): JsonResponse {
-            $filas = $this->consultar($request->user(), $filtros)->select('ventas.id', 'ventas.nombre_paquete', 'ventas.created_at')
-                ->selectRaw('CAST(precio_cop AS CHAR) precio_cop, CAST(COALESCE(confirmado,0) AS CHAR) recaudado_cop,
-                CAST(COALESCE(abonado,0) AS CHAR) abonado_cop, CAST(precio_cop - COALESCE(confirmado,0) AS CHAR) saldo_cop')
+            $consulta = $this->consultar($request->user(), $filtros)->select('ventas.id', 'ventas.nombre_paquete', 'ventas.created_at')
+                ->selectRaw('CAST(precio_cop AS CHAR) precio_cop');
+            $filas = $this->conImportes($consulta)
                 ->orderBy('ventas.created_at')->orderBy('ventas.id')->limit(1001)->get();
             abort_if($filas->count() > 1000, 422, 'Acota la consulta a un máximo de 1000 ventas por archivo.');
             $nombres = $this->nombresPorVenta($filas->pluck('id'));
@@ -547,7 +549,9 @@ class ComercialController extends Controller
                     'precio_cop' => $this->textoEntero($fila->precio_cop),
                     'abonado_cop' => $this->textoEntero($fila->abonado_cop),
                     'recaudado_cop' => $this->textoEntero($fila->recaudado_cop),
+                    'por_verificar_cop' => $this->textoEntero($fila->por_verificar_cop),
                     'saldo_cop' => $this->textoEntero($fila->saldo_cop),
+                    'maximo_cop' => $this->textoEntero($fila->maximo_cop),
                     'registrada_en' => $fila->created_at,
                 ])->values(),
             ]);
@@ -700,6 +704,7 @@ class ComercialController extends Controller
             CAST(COALESCE(SUM(precio_cop - COALESCE(confirmado,0)),0) AS CHAR) saldo_cop');
         if ($propias) {
             $consulta->selectRaw('COUNT(CASE WHEN abonado > confirmado THEN 1 END) ventas_por_verificar,
+                COALESCE(SUM(pagos.por_confirmar),0) abonos_por_verificar,
                 CAST(COALESCE(SUM(abonado - confirmado),0) AS CHAR) por_verificar_cop,
                 CAST(COALESCE(SUM(precio_cop - COALESCE(abonado,0)),0) AS CHAR) maximo_cop');
         }
@@ -717,6 +722,7 @@ class ComercialController extends Controller
 
         return $propias ? $totales + [
             'ventas_por_verificar' => (int) $fila->ventas_por_verificar,
+            'abonos_por_verificar' => (int) $fila->abonos_por_verificar,
             'por_verificar_cop' => $this->textoEntero($fila->por_verificar_cop),
             'maximo_cop' => $this->textoEntero($fila->maximo_cop),
         ] : $totales;

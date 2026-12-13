@@ -16,6 +16,7 @@ const contrato = z.object({
   ceremonias: z.array(contexto.extend({
     lugar: z.string().nullable(), lugar_particular: z.boolean(), inscripciones_asignadas: z.number().int().nonnegative(),
     estado: z.enum(['proximo', 'en_ejecucion']),
+    autorizacion: z.enum(['ceremonia', 'individual']).optional(),
   })).max(100),
   inscripciones: z.array(contexto.extend({
     ceremonia_id: id, ceremonia: z.string(), programa: z.string().nullable(),
