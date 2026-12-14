@@ -46,19 +46,24 @@ function validarRespuesta(recurso, filtros, datos) {
   return datos;
 }
 
+export function opcionesConsultaFinanciera(actorId, recurso, filtros, habilitada = true) {
+  return {
+    queryKey: ['comercial', actorId, 'finanzas', recurso, filtros, habilitada],
+    queryFn: async ({ signal }) => {
+      const parametros = new URLSearchParams({ ...filtros, cuenta_finanzas: actorId });
+      const respuesta = await solicitar('/api/comercial/' + recurso + '?' + parametros, signal);
+      return validarRespuesta(recurso, filtros, await respuesta.json());
+    },
+  };
+}
+
 export function useConsultaFinanciera(actorId, recurso, filtros, habilitada = true) {
   const { comprobar } = useSesion();
   const [esperando, esperar] = useState(false);
   const consulta = useQuery({
-    queryKey: ['comercial', actorId, 'finanzas', recurso, filtros, habilitada],
+    ...opcionesConsultaFinanciera(actorId, recurso, filtros, habilitada),
     enabled: habilitada && !esperando, retry: false, gcTime: 0, refetchInterval: 20000,
     refetchOnWindowFocus: 'always', refetchOnReconnect: 'always',
-    queryFn: async ({ signal }) => {
-      const parametros = new URLSearchParams({ ...filtros, cuenta_finanzas: actorId });
-      const respuesta = await solicitar('/api/comercial/' + recurso + '?' + parametros, signal);
-      const datos = await respuesta.json();
-      return validarRespuesta(recurso, filtros, datos);
-    },
   });
   const denegada = [401, 403, 419].includes(consulta.error?.estado);
   useEffect(() => {

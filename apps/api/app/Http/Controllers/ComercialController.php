@@ -690,8 +690,15 @@ class ComercialController extends Controller
                 'medio' => ['required', 'string', 'max:50'],
             ];
         }
-        $datos = $request->validate($reglas);
-        abort_if(array_diff_key($request->all(), $reglas) !== [], 422);
+        $entrada = $request->all();
+        if ($abono && $request->query->has('cuenta_finanzas')) {
+            // El middleware contrasta este parámetro con la sesión. El cuerpo sigue siendo solo operation_id.
+            $cuerpo = $request->isJson() ? $request->json() : $request->request;
+            abort_if($cuerpo->has('cuenta_finanzas'), 422);
+            unset($entrada['cuenta_finanzas']);
+        }
+        $datos = validator($entrada, $reglas)->validate();
+        abort_if(array_diff_key($entrada, $reglas) !== [], 422);
         if ($accion === 'abonar') {
             $this->exigirImporte((string) $datos['importe_cop']);
         }
@@ -718,6 +725,7 @@ class ComercialController extends Controller
                     return $this->respuesta(json_decode($previa->resultado), $abono ? 200 : 201);
                 }
 
+                $constancia = [];
                 if ($accion === 'vender') {
                     abort_unless(config('catalogo.habilitado'), 503);
                     abort_unless(Schema::hasTable('lineas_venta'), 503, 'La venta con líneas todavía no está disponible.');
@@ -736,13 +744,20 @@ class ComercialController extends Controller
                     $recibo = DB::table('abonos')->where('venta_id', $venta)->where('id', $abono)->lockForUpdate()->firstOrFail();
                     abort_if((int) $recibo->registrado_por === $actor->id, 403, 'Otra persona debe confirmar este recaudo.');
                     abort_if($recibo->confirmado_en !== null, 409);
-                    DB::table('abonos')->where('id', $abono)->update(['confirmado_por' => $actor->id, 'confirmado_en' => now()]);
+                    $instante = now()->utc()->startOfSecond();
+                    DB::table('abonos')->where('id', $abono)->update(['confirmado_por' => $actor->id, 'confirmado_en' => $instante]);
+                    $constancia = [
+                        'operation_id' => $datos['operation_id'],
+                        'importe_cop' => $this->textoEntero($recibo->importe_cop),
+                        'confirmado_por' => $actor->id,
+                        'confirmado_en' => $instante->toIso8601String(),
+                    ];
                 }
                 $resultado = ['venta_id' => $venta, 'abono_id' => $abono, 'accion' => $accion];
                 DB::table('operaciones_comerciales')->insert($resultado + ['actor_id' => $actor->id, 'operation_id' => $datos['operation_id'],
-                    'huella' => $huella, 'resultado' => json_encode($resultado, JSON_THROW_ON_ERROR), 'created_at' => now()]);
+                    'huella' => $huella, 'resultado' => json_encode($resultado + $constancia, JSON_THROW_ON_ERROR), 'created_at' => now()]);
 
-                return $this->respuesta($resultado, $accion === 'confirmar' ? 200 : 201);
+                return $this->respuesta($resultado + $constancia, $accion === 'confirmar' ? 200 : 201);
             }, 3);
         } catch (UniqueConstraintViolationException) {
             // El bloqueo del actor serializa reintentos. Nunca devolver resultados fuera de la autorización transaccional.

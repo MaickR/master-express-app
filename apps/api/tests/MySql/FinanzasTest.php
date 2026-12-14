@@ -3,6 +3,7 @@
 namespace Tests\MySql;
 
 use App\Models\Rol;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -126,6 +127,42 @@ class FinanzasTest extends CasoMySql
         foreach (['page=1', 'atencion=abonos-por-confirmar', 'propias=0', 'abono_id=invalido'] as $filtro) {
             $this->getJson($exacta.'&'.$filtro)->assertUnprocessable();
         }
+    }
+
+    public function test_confirmacion_auditada_y_repeticion_solo_con_autorizacion_actual(): void
+    {
+        ['venta' => $venta, 'abono' => $abono, 'finanzas' => $f, 'a' => $v, 'admin' => $a] = $this->escenario();
+        $otro = $this->abonar($venta, '80000', '000184');
+        $ruta = self::VENTAS.'/'.$venta.'/abonos/'.$abono.'/confirmacion';
+        $operacion = ['operation_id' => (string) Str::uuid()];
+        $v->roles()->attach(Rol::where('codigo', 'finanzas')->sole()->id);
+        $this->actingAs($v)->postJson($ruta, $operacion)->assertForbidden();
+        $this->actingAs($a)->postJson($ruta, $operacion)->assertForbidden();
+        $this->actingAs($f)->postJson($ruta.'?cuenta_finanzas='.$v->id, $operacion)->assertForbidden();
+        foreach (['importe_cop', 'confirmado_por', 'confirmado_en', 'actor_id', 'cuenta_finanzas'] as $campo) {
+            $this->postJson($ruta.'?cuenta_finanzas='.$f->id, $operacion + [$campo => '1'])->assertUnprocessable();
+        }
+        $ajeno = DB::table('ventas')->where('id', $venta)->first();
+        $ajeno->id = (string) Str::uuid();
+        DB::table('ventas')->insert((array) $ajeno);
+        $this->postJson(self::VENTAS.'/'.$ajeno->id.'/abonos/'.$abono.'/confirmacion', $operacion)->assertNotFound();
+        $this->assertDatabaseMissing('operaciones_comerciales', ['abono_id' => $abono, 'accion' => 'confirmar']);
+        $this->assertDatabaseHas('abonos', ['id' => $abono, 'confirmado_en' => null]);
+
+        $constancia = $this->postJson($ruta.'?cuenta_finanzas='.$f->id, $operacion)->assertOk()->assertJson([
+            'venta_id' => $venta, 'abono_id' => $abono, 'accion' => 'confirmar',
+            'importe_cop' => '120000', 'confirmado_por' => $f->id,
+        ] + $operacion)->json();
+        $this->assertDatabaseHas('abonos', ['id' => $abono, 'confirmado_por' => $f->id,
+            'confirmado_en' => Carbon::parse($constancia['confirmado_en'])->utc()->toDateTimeString()]);
+        $this->postJson($ruta, $operacion)->assertOk()->assertExactJson($constancia);
+        $this->postJson(self::VENTAS.'/'.$venta.'/abonos/'.$otro.'/confirmacion', $operacion)->assertConflict();
+        $this->postJson($ruta, ['operation_id' => (string) Str::uuid()])->assertConflict();
+        $this->assertSame(1, DB::table('operaciones_comerciales')->where('abono_id', $abono)->where('accion', 'confirmar')->count());
+
+        $f->forceFill(['activa' => false])->saveOrFail();
+        $this->actingAs($f->refresh())->postJson($ruta, $operacion)->assertForbidden();
+        $this->getJson(self::VENTAS.'/'.$venta.'?historial=1&abono_id='.$abono)->assertForbidden();
     }
 
     public function test_panel_acumula_pendientes_y_separa_fechas_de_venta_confirmacion_y_pago(): void

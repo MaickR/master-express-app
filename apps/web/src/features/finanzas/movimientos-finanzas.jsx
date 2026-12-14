@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CircleCheck, Clock, FileSpreadsheet, Receipt, Search, Wallet } from 'lucide-react';
-import { toast } from 'sonner';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
@@ -8,7 +7,7 @@ import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/compos
 import { Paginador } from '@/shared/components/paginador';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
-import { Operacion } from '@/features/ventas/consulta-comercial';
+import ConfirmacionRecaudo, { AvisoResultado } from './confirmacion-recaudo.jsx';
 import ImportesVenta from '@/features/ventas/importes-venta';
 import { formatoCOP } from './cliente-gastos';
 import { useConsultaFinanciera } from './consultas-finanzas';
@@ -202,15 +201,16 @@ function Autor({ nombre, id }) {
   return <>{nombre} <span className="text-xs font-normal text-muted-foreground">· Cuenta {id}</span></>;
 }
 
-function FichaRecibo({ venta, nav, volver }) {
+function FichaRecibo({ venta, nav, volver, flujo }) {
   const recibo = venta.recibos.data[0];
-  const propio = Number(recibo.registrado_por) === nav.actorId;
+  const aviso = useRef(null);
   const ref = recibo.serie + ' · ' + recibo.referencia_fisica;
   const registrado = fechaColombiana(recibo.created_at);
   const desdeVenta = nav.contexto.origen === 'ventas';
   return <>
     <EncabezadoOperativo nivel={1} icono={Receipt} titulo={'Recibo ' + ref}
       descripcion={[venta.nombre, venta.ceremonia].filter(Boolean).join(' · ') || 'Sin información del graduando'} acciones={volver} />
+    {!recibo.confirmado_en && <AvisoResultado referencia={aviso} estado={flujo.estado(venta, recibo)} />}
     <div className="grid items-start gap-3 sm:grid-cols-2 sm:gap-4">
       <section className={tarjeta}><h2 className={titulo}>Datos del recaudo</h2>
         <dl>
@@ -234,17 +234,7 @@ function FichaRecibo({ venta, nav, volver }) {
         <Lineas venta={venta} />
       </div>
     </div>
-    {!recibo.confirmado_en && (propio ?
-      <p role="status" className="rounded-xl bg-info-suave p-4 text-info">Registraste este abono. Otra persona de Finanzas debe confirmar el recaudo.</p> :
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-muted-foreground">Verifica la referencia, el medio y el importe completo.</p>
-        <Operacion actorId={nav.actorId} ruta={'/api/comercial/ventas/' + venta.id + '/abonos/' + recibo.id + '/confirmacion'}
-          campos={[]} etiqueta="Confirmar recaudo" confirmacion={'¿Confirmas el recaudo de ' + formatoCOP(recibo.importe_cop) + ' del recibo ' + ref + '?'}
-          alCompletar={() => {
-            toast.success('Recaudo confirmado · ' + ref);
-            document.querySelector('[data-titulo-operativo]')?.focus();
-          }} />
-      </div>)}
+    <ConfirmacionRecaudo flujo={flujo} venta={venta} recibo={recibo} actorId={nav.actorId} aviso={aviso} />
   </>;
 }
 
@@ -277,7 +267,7 @@ function FichaVenta({ venta, nav, volver }) {
   </>;
 }
 
-export function DetalleFinanciero({ nav }) {
+export function DetalleFinanciero({ nav, flujo }) {
   const { abono, venta } = nav.seleccion;
   const consulta = useConsultaFinanciera(nav.actorId, 'ventas/' + encodeURIComponent(venta),
     { historial: 1, ...(abono ? { abono_id: abono } : nav.filtros) });
@@ -290,5 +280,5 @@ export function DetalleFinanciero({ nav }) {
   const nombre = nav.contexto.origen === 'recibo' ? 'al recibo' : nav.contexto.origen === 'recaudos' ? (nav.contexto.confirmados ? 'a confirmados' : 'a recaudos') : abono ? 'a la venta' : 'a ventas';
   const volver = <Button variant="outline" onClick={nav.volver}><ArrowLeft aria-hidden />Volver {nombre}</Button>;
   if (!datos) return <>{volver}{consulta.isError ? <FalloConsulta consulta={consulta} /> : <p role="status">Consultando detalle…</p>}</>;
-  return abono ? <FichaRecibo nav={nav} venta={datos} volver={volver} /> : <FichaVenta nav={nav} venta={datos} volver={volver} />;
+  return abono ? <FichaRecibo nav={nav} venta={datos} volver={volver} flujo={flujo} /> : <FichaVenta nav={nav} venta={datos} volver={volver} />;
 }

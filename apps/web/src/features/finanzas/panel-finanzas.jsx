@@ -12,6 +12,7 @@ import { useSesion } from '@/features/acceso/contexto-sesion';
 import { formatoCOP } from './cliente-gastos';
 import { rutaFinanzas, useConsultaFinanciera, useNavegacionFinanciera } from './consultas-finanzas';
 import { BandejaFinanciera, DetalleFinanciero } from './movimientos-finanzas';
+import { useConfirmacionRecaudo } from './usar-confirmacion-recaudo';
 import PagosGastos from './pagos-gastos';
 import Conciliacion from './conciliacion';
 
@@ -117,6 +118,7 @@ export default function PanelFinanzas({ identidad }) {
   const sesionInvalida = conexion.identidad === null || (conexion.identidad && (
     conexion.identidad.id !== actorId || !conexion.identidad.roles.includes('finanzas') || conexion.identidad.cambio_clave_pendiente));
   const disponible = conexion.conectado && !sesionInvalida;
+  const flujo = useConfirmacionRecaudo(actorId, Boolean(sesionInvalida));
   const panel = useConsultaFinanciera(actorId, 'panel-finanzas', {}, vista === 'panel' && disponible);
   useEffect(() => {
     if (panel.data) habilitarGastos(panel.data.gastos.disponible);
@@ -147,7 +149,7 @@ export default function PanelFinanzas({ identidad }) {
   else if (informe) contenido = <><EncabezadoOperativo nivel={1} titulo="Informe de ventas" icono={Wallet} descripcion="Incluye todos los vendedores y estados del período. Máximo 1.000 ventas por archivo."
     acciones={<Button variant="outline" onClick={nav.volver}>Volver a ventas</Button>} />
     <Suspense fallback={<p role="status">Abriendo informe…</p>}><InformeVentas actorId={actorId} inicial={filtros} /></Suspense></>;
-  else if (seleccion) contenido = <DetalleFinanciero nav={nav} key={nav.clave} />;
+  else if (seleccion) contenido = <DetalleFinanciero nav={nav} flujo={flujo} key={nav.clave} />;
   else contenido = <BandejaFinanciera nav={nav} key={nav.clave} />;
   return <PanelOperativo grupos={grupos(gastos)} activo={vista} rol="Finanzas" nombre={identidad.nombre} alSeleccionar={nav.ir}>
     <div onClickCapture={evento => {

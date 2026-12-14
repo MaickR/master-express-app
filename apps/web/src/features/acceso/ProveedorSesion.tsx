@@ -81,8 +81,10 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
       } else {
         const abierta = estadoActual.current;
         const perdidaDeRed = error instanceof ErrorSesion && error.estado === 0;
-        if (abierta.tipo === 'autenticado' &&
-          (perdidaDeRed || (esFalloDeServicio(error) && abierta.identidad.roles.includes('vendedor')))) {
+        const servicioFinanzas = abierta.tipo === 'autenticado' && abierta.identidad.roles.includes('finanzas') &&
+          (esFalloDeServicio(error) || (error instanceof ErrorSesion && error.estado === 503));
+        const servicioVendedor = abierta.tipo === 'autenticado' && abierta.identidad.roles.includes('vendedor') && esFalloDeServicio(error);
+        if (abierta.tipo === 'autenticado' && (perdidaDeRed || servicioFinanzas || servicioVendedor)) {
           void clienteConsultas.invalidateQueries({ queryKey: ['salud-laravel'] });
           return;
         }
