@@ -10,11 +10,14 @@ class VerificarCuentaDeConsulta
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->query->has('cuenta_consulta')) {
-            $cuenta = $request->query->all()['cuenta_consulta'];
+        foreach (['cuenta_consulta' => 'vendedor', 'cuenta_finanzas' => 'finanzas'] as $campo => $rol) {
+            if (! $request->query->has($campo)) {
+                continue;
+            }
+            $cuenta = $request->query->all()[$campo];
             $actor = $request->user();
             abort_unless($actor && $cuenta === (string) $actor->getKey()
-                && in_array('vendedor', $actor->codigosDeSesion(), true), 403);
+                && in_array($rol, $actor->codigosDeSesion(), true), 403);
         }
 
         return $next($request);

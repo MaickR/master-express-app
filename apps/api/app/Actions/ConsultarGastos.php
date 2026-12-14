@@ -7,6 +7,12 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ConsultarGastos
 {
+    public static function pendientesDePago(): Builder
+    {
+        return self::filtrar(['estado' => 'registrado'])
+            ->whereNotExists(fn ($pago) => $pago->selectRaw('1')->from('pagos_gastos')->whereColumn('gasto_id', 'gastos.id'));
+    }
+
     public static function filtrar(array $filtros): Builder
     {
         $consulta = Gasto::query();

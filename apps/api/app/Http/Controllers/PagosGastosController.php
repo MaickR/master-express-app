@@ -20,8 +20,7 @@ class PagosGastosController extends Controller
             return response()->json(['disponible' => false], headers: ['Cache-Control' => 'no-store, private']);
         }
         $datos = $request->validate(['page' => ['nullable', 'integer', 'between:1,100000']]);
-        $filas = ConsultarGastos::filtrar(['estado' => 'registrado'])
-            ->whereNotExists(fn ($pago) => $pago->selectRaw('1')->from('pagos_gastos')->whereColumn('gasto_id', 'gastos.id'))
+        $filas = ConsultarGastos::pendientesDePago()
             ->orderByDesc('fecha')->orderBy('id')->paginate(25, ['id', 'concepto', 'categoria', 'fecha', 'importe_cop', 'revision'],
                 page: (int) ($datos['page'] ?? 1));
 

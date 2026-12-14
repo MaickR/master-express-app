@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ConsultarCaja;
+use App\Actions\ConsultarGastos;
 use App\Models\Ceremonia;
 use App\Models\Evento;
 use App\Models\Paquete;
@@ -92,6 +94,49 @@ class ComercialController extends Controller
         $fila = $this->agregado($request->user(), $this->filtros($request));
 
         return $this->respuesta($fila);
+    }
+
+    public function panelFinanzas(Request $request): JsonResponse
+    {
+        $actor = $request->user();
+        $this->autorizar($actor, ['finanzas']);
+
+        return DB::transaction(function () use ($actor): JsonResponse {
+            $ahora = now('America/Bogota');
+            $hoy = $ahora->toDateString();
+            $desde = $ahora->copy()->startOfDay()->utc();
+            $corte = $desde->copy()->addDay();
+            $acumulado = $this->agregado($actor, [], conPendientes: true);
+            $ventas = DB::table('ventas')->where('created_at', '<', $corte);
+            $abonos = DB::table('abonos')->whereIn('venta_id', (clone $ventas)->select('id'));
+            $confirmado = ConsultarCaja::total(ConsultarCaja::recaudos($abonos, $desde, $corte), 'importe_cop');
+            $gastos = ['disponible' => false];
+            if (config('gastos.habilitados') && Schema::hasTable('pagos_gastos')) {
+                $pendientes = ConsultarGastos::pendientesDePago()->toBase()
+                    ->selectRaw('COUNT(*) cantidad, CAST(COALESCE(SUM(importe_cop), 0) AS CHAR) importe')->first();
+                $pagado = ConsultarCaja::total(ConsultarCaja::pagos([], $hoy, $hoy), 'g.importe_cop');
+                $gastos = [
+                    'disponible' => true,
+                    'pendientes' => (int) $pendientes->cantidad,
+                    'pendiente_cop' => $pendientes->importe,
+                    'resultado_caja_cop' => ConsultarCaja::restar($confirmado, $pagado),
+                ];
+            }
+
+            return $this->respuesta([
+                'hoy' => $hoy, 'zona' => 'America/Bogota', 'generado_en' => $ahora->toIso8601String(),
+                'recibos' => [
+                    'cantidad' => $acumulado['abonos_por_verificar'],
+                    'por_verificar_cop' => $acumulado['por_verificar_cop'],
+                ],
+                'cartera' => ['pendientes' => $acumulado['pendientes'], 'saldo_cop' => $acumulado['saldo_cop']],
+                'hoy_actividad' => [
+                    'vendido_cop' => ConsultarCaja::total($ventas->where('created_at', '>=', $desde), 'precio_cop'),
+                    'recaudado_cop' => $confirmado,
+                ],
+                'gastos' => $gastos,
+            ]);
+        });
     }
 
     public function panelVendedor(Request $request): JsonResponse
@@ -484,12 +529,8 @@ class ComercialController extends Controller
         ]);
         $actor = $request->user();
         $propias = $request->boolean('propias');
-        $consulta = DB::table('abonos')->join('ventas', 'ventas.id', '=', 'abonos.venta_id');
-        if ($propias || ! $actor->roles()->whereIn('codigo', ['administrador', 'finanzas'])->exists()) {
-            $this->limitarAlVendedor($consulta, $actor);
-        } else {
-            $this->autorizar($actor, ['administrador', 'finanzas']);
-        }
+        $consulta = $this->ventasVisibles($actor, $propias)
+            ->join('abonos', 'ventas.id', '=', 'abonos.venta_id');
         foreach (['desde' => '>=', 'hasta' => '<'] as $campo => $signo) {
             if (isset($entrada[$campo])) {
                 $fecha = Carbon::parse($entrada[$campo], 'America/Bogota')->startOfDay();
@@ -563,9 +604,15 @@ class ComercialController extends Controller
         $entrada = $request->validate([
             'page' => ['sometimes', 'integer', 'between:1,1000000'],
             'atencion' => ['sometimes', 'in:abonos-por-confirmar'],
+            'abono_id' => ['sometimes', 'uuid', 'prohibits:page,atencion,propias'],
             'propias' => ['sometimes', 'boolean'],
             'historial' => ['sometimes', 'boolean', 'prohibits:propias'],
         ]);
+
+        if (isset($entrada['abono_id'])) {
+            $this->autorizar($request->user(), ['finanzas']);
+            abort_unless($request->boolean('historial'), 422);
+        }
 
         return DB::transaction(fn () => $this->detalle($request, $venta, $entrada));
     }
@@ -580,7 +627,7 @@ class ComercialController extends Controller
             $this->incluirAutoria($consulta, $request->user());
         }
         $fila = $this->conImportes($consulta)->firstOrFail();
-        if ($request->user()->roles()->where('codigo', 'vendedor')->exists() && $fila->vendedor_id === $request->user()->id) {
+        if (! isset($entrada['abono_id']) && $request->user()->roles()->where('codigo', 'vendedor')->exists() && $fila->vendedor_id === $request->user()->id) {
             $fila->inscripcion = $this->datosInscripcion($this->ambitoInscripciones($request->user()))
                 ->where('registro.id', $fila->registro_id)->first();
         }
@@ -598,7 +645,18 @@ class ComercialController extends Controller
                 $recibos->selectSub(DB::table('users')->select('name')->whereColumn('users.id', 'abonos.'.$campo), $nombre);
             }
         }
+        if (isset($entrada['abono_id'])) {
+            // La venta ya está autorizada. Proyectar solo el contexto visible en la bandeja.
+            $recibos->where('abonos.id', $entrada['abono_id']);
+            $persona = DB::table('registros')->where('registros.id', $fila->registro_id)
+                ->leftJoin('graduandos', 'graduandos.id', '=', 'registros.graduando_id')
+                ->leftJoin('ceremonias', 'ceremonias.id', '=', 'registros.ceremonia_id')
+                ->first(['graduandos.nombre_completo as nombre', 'ceremonias.nombre as ceremonia']);
+            $fila->nombre = $persona?->nombre;
+            $fila->ceremonia = $persona?->ceremonia;
+        }
         $fila->recibos = $recibos->paginate(25);
+        abort_if(isset($entrada['abono_id']) && $fila->recibos->isEmpty(), 404);
         $fila->recibos->setCollection($fila->recibos->getCollection()->map(function (object $recibo): object {
             $recibo->importe_cop = $this->textoEntero($recibo->importe_cop);
 
@@ -693,7 +751,7 @@ class ComercialController extends Controller
     }
 
     /** @return array<string, int|string> */
-    private function agregado(User $actor, array $filtros, bool $propias = false): array
+    private function agregado(User $actor, array $filtros, bool $propias = false, bool $conPendientes = false): array
     {
         $consulta = $this->consultar($actor, $filtros, $propias)->selectRaw('COUNT(*) operaciones,
             COUNT(CASE WHEN precio_cop = COALESCE(confirmado,0) THEN 1 END) completas,
@@ -702,7 +760,7 @@ class ComercialController extends Controller
             CAST(COALESCE(SUM(abonado),0) AS CHAR) abonado_cop,
             CAST(COALESCE(SUM(confirmado),0) AS CHAR) recaudado_cop,
             CAST(COALESCE(SUM(precio_cop - COALESCE(confirmado,0)),0) AS CHAR) saldo_cop');
-        if ($propias) {
+        if ($propias || $conPendientes) {
             $consulta->selectRaw('COUNT(CASE WHEN abonado > confirmado THEN 1 END) ventas_por_verificar,
                 COALESCE(SUM(pagos.por_confirmar),0) abonos_por_verificar,
                 CAST(COALESCE(SUM(abonado - confirmado),0) AS CHAR) por_verificar_cop,
@@ -720,7 +778,7 @@ class ComercialController extends Controller
             'saldo_cop' => $this->textoEntero($fila->saldo_cop),
         ];
 
-        return $propias ? $totales + [
+        return ($propias || $conPendientes) ? $totales + [
             'ventas_por_verificar' => (int) $fila->ventas_por_verificar,
             'abonos_por_verificar' => (int) $fila->abonos_por_verificar,
             'por_verificar_cop' => $this->textoEntero($fila->por_verificar_cop),
