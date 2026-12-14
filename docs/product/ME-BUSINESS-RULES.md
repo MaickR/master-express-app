@@ -49,7 +49,9 @@ ME-VEN-08C autoriza una o varias líneas de paquetes distintos dentro de la mism
 
 ## Dinero
 
-El total de la venta es la suma de sus líneas, en pesos enteros. En una venta de un solo paquete ese total coincide con el precio de la línea. El saldo financiero resta solo abonos confirmados. El máximo de un abono nuevo resta todos los abonos ya registrados. Los importes viajan como enteros, sin punto flotante. Una consulta no debe sumar el total de la venta después de cruzarla con sus líneas o sus recibos.
+El total histórico en pesos enteros es la suma de las líneas de la venta. En una venta de un solo paquete coincide con el precio de la línea. Los abonos por verificar son los registrados menos los confirmados. El saldo financiero resta solo abonos confirmados y el máximo de un abono nuevo resta todos los registrados. Mantenga la precisión entera en interfaz, API, SQL e informes. Agregue los abonos por venta antes de combinar importes con otras relaciones.
+
+El abono es una operación independiente de la confirmación de recaudo. La confirmación exige una persona distinta de quien registró el abono y el permiso vigente de Finanzas. Laravel valida saldo, referencia y concurrencia antes de aceptar movimientos. La confirmación de pago de un gasto exige también un actor de Finanzas distinto de quien registró el gasto. El flujo ordinario conserva el recibo confirmado y bloquea editar o anular un gasto ya pagado. La política de correcciones, reversión y cierre sigue abierta en [las preguntas de Ernesto](ME-PREGUNTAS-ERNESTO.md).
 
 ## Idempotencia
 

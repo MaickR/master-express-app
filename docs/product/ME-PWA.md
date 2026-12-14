@@ -38,10 +38,14 @@ IndexedDB usa un identificador de instalación y particiones por cuenta y rol. L
 
 La persistencia local no cifra el almacenamiento. Quien controla el perfil del navegador puede inspeccionar su IndexedDB, por lo que se restringen los campos y se recomienda una sesión de sistema separada por operador en equipos de uso compartido.
 
+## Restricciones vigentes de Finanzas
+
+Finanzas usa el indicador de conectividad y la pantalla pública de desconexión. Sus consultas y confirmaciones requieren una sesión de Finanzas autorizada y el servicio disponible. El rol carece de copia privada de cartera y cola de confirmaciones desconectadas. En ME-VEN-08D el Service Worker 5 activa la caché pública después de completar la descarga y preserva IndexedDB. La revalidación comercial sigue a cargo de Laravel.
+
 ## Instalación y consulta acotada
 
 - Entregar por HTTPS e incluir un manifest válido con identidad estable, URL de inicio, alcance, modo de presentación e iconos adecuados. Verificar instalación y apertura desde el sistema operativo en Android e iOS.
-- Vendedor podrá consultar únicamente el subconjunto que el servidor autorizó y que el dispositivo sincronizó previamente. Mostrar fecha de actualización, estado de conexión y aviso cuando falte una copia o esté vencida.
+- Vendedor consulta únicamente el subconjunto que el servidor autorizó y que el dispositivo sincronizó previamente. Mostrar fecha de actualización, estado de conexión y aviso cuando falte una copia o esté vencida.
 - Diseñar y revisar el Service Worker antes de activarlo. Cachear únicamente recursos públicos de la interfaz mediante una lista explícita y versionada. Excluir de Cache Storage todas las respuestas autenticadas. El uso offline se limita a los campos autorizados y borradores guardados en IndexedDB. Las galerías privadas requieren conexión.
 
 ## Borradores, cola y sincronización
@@ -49,9 +53,9 @@ La persistencia local no cifra el almacenamiento. Quien controla el perfil del n
 - Guardar borradores de venta y recibos provisionales en IndexedDB, con separación por identidad y dispositivo o instalación. Los borradores deben identificarse como pendientes y sobrevivir a un reinicio de la app dentro de la política de retención aprobada.
 - Cada envío genera un `operation_id` UUID estable para todos sus reintentos. Laravel valida la sesión y los permisos vigentes, aplica una restricción única en el ámbito de la operación y registra el resultado junto con el cambio dentro de una transacción. Un reintento con el mismo contenido recupera el resultado original. Si el identificador llega con datos distintos, la API devuelve un conflicto.
 - Validar en Laravel precios vigentes, permisos y pertenencia de los datos, importes, referencias y comprobantes del recibo. Los cambios de precio o permisos, duplicados y datos inconsistentes requieren resolución explícita.
-- Un pago capturado offline es provisional. El estado confirmado y el recibo definitivo requieren aceptación del servidor.
+- Un abono capturado offline es un borrador o envío local. El recibo oficial requiere registro en Laravel. Confirmar el recaudo es una acción posterior de Finanzas.
 - Mostrar estados visibles de **borrador**, **pendiente**, **sincronizando**, **sincronizado**, **error recuperable** y **conflicto**, con una acción clara para los estados que requieren intervención.
-- Reintentar al reconectar o al volver a abrir la aplicación con sesión válida. Ofrecer **Sincronizar ahora**, con reintentos acotados y sin enviar en paralelo la misma operación. Background Sync es una optimización cuando el navegador la ofrece. La sincronización manual y en primer plano cubre su ausencia.
+- Reintentar al reconectar o al volver a abrir la aplicación con sesión válida solo cuando la operación ya fue confirmada por el usuario y su estado admite reintento. La sincronización en primer plano coordina pestañas y limita los reintentos. El resultado incierto se recupera con el UUID original desde Operaciones pendientes. Background Sync queda como posibilidad sujeta al contrato y a pruebas propias.
 
 ## Protección de datos y aceptación
 

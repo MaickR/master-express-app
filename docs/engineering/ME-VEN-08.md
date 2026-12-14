@@ -1,6 +1,6 @@
 # ME-VEN-08 · Matriz de observaciones
 
-Las fases A y B tienen GO técnico reportado. La fase C cerró en `faf151efe39ead18cfac9dcc33ce35cd8509545b`. La fase D parte de ese checkpoint. La aceptación humana sigue pendiente.
+Las fases A y B tienen GO técnico reportado. C cerró en `faf151efe39ead18cfac9dcc33ce35cd8509545b` y D en `7c46e2e8d97d1fad59b31663b5d79c5961ac08fb`. [ME-CLOSE-VEN](ME-CLOSE-VEN.md) contrasta las 91 observaciones con la evidencia vigente. Los límites históricos de B22 y B25 se complementan con C27 y D13–D20 para confirmación en interfaz, revocación y copia vencida en Chrome. Android/iOS, lector físico y aceptación humana conservan sus dictámenes independientes.
 
 La guía de la fase A está en `qa.local/ven08a/revision.md` y la de la fase B en `qa.local/ven08b/revision.md`. Esas carpetas no entran en Git.
 
@@ -36,7 +36,7 @@ La guía de la fase A está en `qa.local/ven08a/revision.md` y la de la fase B e
 | T01 | Alta automática y temporal oculta | A | PASS reutilizado. El alta no cambió ese contrato. | `AdminCoreTest` |
 | T02 | Alta manual, formato y unicidad | A | PASS reutilizado | `AdminCoreTest` |
 | T03 | Permiso y cuenta principal | A | PASS reutilizado y ampliado: la propia cuenta no se clasifica | `AdminCoreTest`, `IdentificadorSinBuzonTest` |
-| T04 | Primer ingreso al panel del rol | A | PASS reutilizado. Esta cierre no modificó el destino. | `SesionTest` |
+| T04 | Primer ingreso al panel del rol | A | PASS reutilizado. Se conserva el destino del rol. | `SesionTest` |
 | T05 | Sesión pendiente sin panel ni perfil | A | PASS reutilizado | `SesionTest`, `AdminCoreTest` |
 | T06 | Temporal repetida, CSRF y prueba vencida | A | PASS reutilizado. El identificador también exige CSRF. | `SesionTest`, `IdentificadorSinBuzonSesionTest` |
 | T07 | Concurrencia del cambio inicial | A | PASS reutilizado. No se repitió la carrera del cambio inicial. | `SesionTest` |
@@ -224,3 +224,7 @@ Android, iOS y lector de pantalla físico quedan NOT TESTED. La aceptación huma
 - Entorno. `http://127.0.0.1:5258` sirve React compilado con Laravel en 8058 y 8059 y MySQL 8.4.9 en 3358. La guía local `qa.local/ven08-integral/revision.md` identifica las cuentas, DPAPI, inicio y recuperación. La versión servida se registra junto a la evidencia.
 - Checkpoint de verificación. La revisión de los casos críticos terminó en GO técnico. El entorno conserva un primer ingreso sin consumir y una venta de control para cotejar los importes. Las instalaciones en Android/iOS, el uso de lectores de pantalla físicos y la aprobación visual del propietario siguen pendientes.
 - Permanecen abiertas las decisiones sobre cantidad y repetición de ventas y paquetes, taloneras, devoluciones y anulaciones, comisiones, autoría después de rotación y política definitiva de retención offline. La revisión humana y cualquier decisión de producción se registran aparte. [Preguntas para Ernesto](../product/ME-PREGUNTAS-ERNESTO.md)
+
+### Repetición focalizada en ME-CLOSE-VEN
+
+Las tres pruebas de concurrencia que fallaron en C por el puerto fijo volvieron a reproducir ese fallo antes de la corrección. Después de usar el destino aislado efectivo y verificarlo también en los hijos, las tres pasaron en MySQL 3359 con 47 aserciones. El resultado histórico se conserva arriba. [Causa, comando y control negativo](ME-CLOSE-VEN.md#concurrencia-focalizada)

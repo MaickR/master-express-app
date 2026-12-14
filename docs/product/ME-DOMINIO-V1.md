@@ -71,7 +71,7 @@ El graduando participa. El comprador adquiere y puede ser el propio graduando o 
 | I8 | Cada mutación reintentable usa un `operation_id` UUID estable. Tras autenticar y autorizar de nuevo, el servidor verifica unicidad por actor, tipo de operación e ID, compara objetivo y contenido normalizado, y guarda el resultado junto con el cambio. La repetición idéntica recupera el resultado autorizado. Reusar la clave con otro objetivo o contenido devuelve `409`. Una sesión vencida o autorización revocada impide el envío y la consulta del resultado protegido. |
 | I9 | Efectos posteriores, como el correo, se identifican por registro y tipo de efecto. La intención de envío se registra junto con el alta. Se despacha después de confirmar la transacción y se reintenta sin crear otro registro. Si el proveedor pudo aceptar un envío sin confirmarlo, se verifica antes de repetirlo. El contrato comercial debe resolver el acceso a los adjuntos y las cargas parciales. |
 
-La idempotencia adopta el principio del [contrato PWA](ME-PWA.md#borradores-cola-y-sincronización). El trabajo desconectado de Vendedor y el pago provisional pertenecen a una fase posterior.
+La idempotencia sigue el [contrato PWA](ME-PWA.md#borradores-cola-y-sincronización). Vendedor puede consultar su copia autorizada y preparar borradores. El registro oficial de una venta o un abono y la confirmación de recaudo requieren sesión, servicio y autorización vigentes.
 
 ## 8. Estados y transiciones existentes
 

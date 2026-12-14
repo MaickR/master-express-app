@@ -1,6 +1,6 @@
 # Vendedor
 
-Especificación operativa. La base del panel se entregó en ME-VEN-01. ME-VEN-02 incorpora las consultas comerciales descritas aquí.
+Especificación vigente de la operación entregada en ME-VEN-01–07 y ME-VEN-08A–D. La [matriz de observaciones](../engineering/ME-VEN-08.md) registra su evidencia y el [cierre técnico](../engineering/ME-CLOSE-VEN.md) conserva la trazabilidad y los límites de aceptación.
 
 ## Prioridad
 
@@ -10,18 +10,18 @@ P2. Indicadores avanzados, reportes comerciales avanzados e historial ampliado c
 
 P3. Centro de notificaciones.
 
-## Panel y consultas de ME-VEN-02
+## Panel y consultas vigentes
 
 El destino sigue siendo `/comercial/ventas`. El panel reutiliza `PanelOperativo`, el menú de cuenta, el tema, la conexión y Mi perfil. No hay un segundo login ni otro formulario de perfil.
 
 | Destino | Función real |
 | --- | --- |
-| Panel Principal | Bienvenida, estado de operación, accesos rápidos y próxima ceremonia asignada. Ofrece Registrar venta cuando hay una inscripción para atención y un paquete activo. |
+| Panel Principal | Saludo por nombre, métricas con destino, Próximas ceremonias paginadas de tres en tres, trabajo por atender y detalle de cartera. Ofrece Registrar venta cuando hay inscripción atendible y catálogo activo. |
 | Ceremonias | La ruta sigue siendo la de ceremonias. Muestra las ceremonias del ámbito vigente, incluidas las autorizadas sin inscripciones. Cada tarjeta indica institución, sede o ámbito, fecha, hora, lugar, estado e inscripciones elegibles. |
-| Graduandos | La ruta sigue siendo la de graduandos. Busca por nombre o documento exacto dentro del ámbito y no devuelve documento, teléfono ni correo. Atender abre la venta sin registrarla. Registrar graduando solo está disponible con autorización de ceremonia y exige conexión. |
-| Catálogo de paquetes | Tarjetas de paquetes activos con referencia, descripción, precio COP, componentes y cantidades. El detalle consulta el paquete vigente. Seleccionar paquete abre Ventas y recibos y conserva la inscripción cuando viene seleccionada. |
-| Ventas y recibos | Listado filtrable de ventas propias del ámbito vigente. Nueva venta abre la revisión. El detalle reúne cartera, abonos y recibos. |
-| Operaciones pendientes | Cola local existente. |
+| Graduandos | Busca por nombre o documento exacto dentro del ámbito y excluye documento, teléfono y correo de la respuesta. Atender abre el carrito. Con autorización de ceremonia se puede registrar un alta provisional en línea o preparar su contexto con una copia vigente. |
+| Catálogo de paquetes | Tarjetas de paquetes activos con referencia, descripción y precio COP. Ver detalle consulta los componentes vigentes. Agregar paquete vuelve a Nueva venta y conserva la inscripción y las demás líneas. |
+| Ventas y recibos | Ventas y Recibos son pestañas independientes con filtros y paginación propios. Nueva venta abre un carrito con hasta 20 paquetes distintos, selección integrada de graduando y un abono inicial opcional. El detalle reúne cartera, abonos y recibos oficiales. |
+| Operaciones pendientes | Distingue borradores, envíos, resultados inciertos, errores recuperables y conflictos. Las acciones dependen del estado. La cola conserva los UUID de las operaciones y no altera las cifras oficiales. |
 | Mi perfil | Pantalla compartida. El regreso usa `/comercial/ventas`. Si la cuenta fue clasificada como identificador sin buzón, el cambio de acceso no pide un código de correo. |
 | Cerrar sesión | Acción del panel. |
 
@@ -33,25 +33,25 @@ El ámbito empieza en la asignación vigente del vendedor autenticado y sigue la
 
 | GET | Parámetros y respuesta |
 | --- | --- |
-| `/api/comercial/ceremonias` | `buscar` (hasta 150 caracteres), `institucion_id`, `programacion` (`activa` por defecto, `historica` o `proxima` para el inicio), `desde` y `hasta` inclusivos en `AAAA-MM-DD`, `page` y `opciones=1` para el selector de instituciones. Cada fila devuelve `id`, `nombre`, `institucion_id`, `institucion`, `sede`, `fecha`, `hora`, `lugar`, `lugar_particular`, `estado` e `inscripciones_asignadas`. |
+| `/api/comercial/ceremonias` | `buscar` (hasta 150 caracteres), `institucion_id`, `programacion` (`activa` por defecto, `historica` o `proxima` para el inicio), `desde` y `hasta` inclusivos en `AAAA-MM-DD`, `page`, `por_pagina` (3 o 25) y `opciones=1` para el selector de instituciones. Cada fila devuelve `id`, `nombre`, `institucion_id`, `institucion`, `sede`, `fecha`, `hora`, `lugar`, `lugar_particular`, `estado` e `inscripciones_asignadas`. |
 | `/api/comercial/ceremonias/{ceremonia}` | Devuelve la ficha con el mismo esquema de una fila. Devuelve 404 tras retirar la última asignación del vendedor a esa ceremonia. |
 | `/api/comercial/inscripciones` | Conserva `id`, `nombre` y `ceremonia`. Agrega `ceremonia_id`, `institucion_id`, `institucion`, `sede`, `fecha`, `hora` y `programa`. Acepta `buscar` por nombre (hasta 150 caracteres), `institucion_id`, `ceremonia_id`, `page` y `opciones=1` para los selectores autorizados. |
 | `/api/comercial/inscripciones/{registro}` | Devuelve la ficha con el mismo esquema de una fila. Devuelve 404 si corresponde a un evento cancelado, es ajena o se retiró la asignación. |
 | `/api/administracion/paquetes` y `/api/administracion/paquetes/{paquete}` | Contratos existentes de `PaquetePolicy`, `PaquetesController` y `PaqueteResource`. La vista solicita `estado=activo`, `buscar` por nombre o referencia y `page`. Conserva `id` y `revision` para el formulario existente. La cuenta ordinaria de Vendedor solo puede consultar paquetes activos y vigentes. |
 
-Los listados devuelven 25 registros por página. El total y el rango provienen de Laravel. En los contratos comerciales, `opciones` contiene instituciones con `id` y `nombre`. En inscripciones también devuelve las ceremonias autorizadas para la institución seleccionada con `id`, `nombre`, `fecha` e `institucion`. Las rutas comerciales de consulta requieren sesión de Vendedor, cuenta activa, cambio inicial de contraseña completado y `comercial.habilitado`. El catálogo conserva su flag y su Policy.
+Los listados devuelven por defecto 25 registros por página. El total y el rango provienen de Laravel. En los contratos comerciales, `opciones` contiene instituciones con `id` y `nombre`. En inscripciones también devuelve las ceremonias autorizadas para la institución seleccionada con `id`, `nombre`, `fecha` e `institucion`. Las rutas de consulta de Vendedor requieren cuenta activa, cambio inicial completado y `comercial.habilitado`. El catálogo conserva su flag y su Policy.
 
-Programación activa incluye eventos desde el día operativo de Bogotá y excluye cancelados. Historial incluye eventos anteriores o cancelados con asignaciones aún vigentes. La fecha no impide consultar inscripciones de eventos sin cancelación. La próxima ceremonia se ordena por fecha y hora. La consulta excluye las horas ya transcurridas del día operativo. Cuando hay un lugar particular se etiqueta como lugar de la ceremonia. En los demás casos se usa el lugar general del evento. Las fechas y horas son valores civiles. El esquema existente cubre estas consultas.
+Programación activa incluye eventos desde el día operativo de Bogotá y excluye cancelados. Historial incluye eventos anteriores o cancelados con asignaciones aún vigentes. La fecha no impide consultar inscripciones de eventos sin cancelación. Las próximas ceremonias se ordenan por fecha y hora. La consulta excluye las horas ya transcurridas del día operativo. Cuando hay un lugar particular se etiqueta como lugar de la ceremonia. En los demás casos se usa el lugar general del evento. Las fechas y horas son valores civiles.
 
 ### Conectividad
 
-Laravel resuelve las consultas en línea. Durante una sesión autorizada, [ME-VEN-05](ME-PWA.md#consulta-y-recuperación-comercial-en-me-ven-05) permite consultar la programación activa guardada, buscar y filtrar inscripciones, abrir sus fichas y elegir un paquete.
+Laravel resuelve las consultas en línea. Durante una sesión autorizada, [la copia vigente](ME-PWA.md#consulta-y-recuperación-comercial-en-me-ven-05) permite consultar programación, filtrar inscripciones, abrir sus fichas y seleccionar paquetes para un borrador.
 
 ## ME-VEN-03 · Registro y recuperación
 
-Desde Nueva venta se elige el graduando o el paquete en los listados filtrables. Atender conserva la inscripción, incluso si se llegó desde Mis ceremonias. El catálogo conserva el contexto al cambiar de paquete. La selección por sí sola no registra ventas. El detalle recupera el paquete histórico, los recibos, el recaudo confirmado y el saldo. La identificación del graduando se consulta solo en el ámbito vigente del vendedor.
+Desde Nueva venta se busca al graduando dentro del carrito. Si hace falta, el registro rápido en una ceremonia autorizada conserva las líneas al regresar. Atender conserva la inscripción, incluso si se llegó desde Ceremonias. El catálogo conserva el contexto al agregar o consultar paquetes. El detalle recupera las líneas históricas, los recibos, el recaudo confirmado y el saldo. La identificación del graduando se consulta solo en el ámbito vigente del vendedor.
 
-- Guardar borrador conserva en IndexedDB el UUID, la inscripción, el paquete y su revisión. Si se pierde la conexión con la revisión abierta se puede guardar esa selección. Desde Operaciones pendientes se revisa y confirma el borrador. Cambiar de inscripción o paquete exige resolver antes los abonos vinculados.
+- Guardar borrador conserva en IndexedDB el UUID, la inscripción y las líneas con su revisión. El lector admite el formato anterior de un paquete. Desde Operaciones pendientes se revisa y confirma el borrador. Cambiar de inscripción o paquete exige resolver antes los abonos vinculados.
 - Confirmar venta prepara el envío y espera el cierre de la transacción local. El bloqueo por cuenta coordina pestañas de la misma instalación. Las operaciones preparadas, en curso o con error recuperable admiten hasta tres intentos automáticos en total. La respuesta desconocida se recupera manualmente con el contenido original. Una operación sin resolver bloquea otra equivalente.
 - Un conflicto de revisión exige consultar otra vez el paquete y confirmar el nuevo total. Ante retiro de asignación, Laravel oculta el resultado. Si ya se perdió una respuesta, el 404 no demuestra que la venta no se registró.
 - El detalle se vuelve a consultar en Laravel. Registrar otra venta es una decisión explícita. El aviso de venta anterior usa los resultados de este dispositivo y no impone cardinalidad global. Borrar los datos del sitio elimina esa protección local.
@@ -64,9 +64,11 @@ El Vendedor solicita `GET /api/comercial/ventas` con `propias=1` para aplicar su
 
 El listado y `GET /api/comercial/ventas/{venta}?propias=1` devuelven cadenas de pesos enteros. El listado y los recibos se paginan de 25 en 25. Los importes incluyen todos los recibos de la venta.
 
+`GET /api/comercial/recibos?propias=1` busca por graduando, serie o referencia mediante `buscar`. Filtra por `estado=por-verificar|confirmado`, fecha de registro en Bogotá (`desde` y `hasta`) y `page`.
+
 | Campo | Valor |
 | --- | --- |
-| `precio_cop` | Precio histórico del paquete |
+| `precio_cop` | Total histórico de la venta |
 | `abonado_cop` | Suma de abonos registrados por Laravel |
 | `recaudado_cop` | Suma de abonos confirmados por Finanzas |
 | `por_verificar_cop` | Registrado menos confirmado |
@@ -75,7 +77,7 @@ El listado y `GET /api/comercial/ventas/{venta}?propias=1` devuelven cadenas de 
 
 Registrar abono admite serie de hasta 40 caracteres, número físico de hasta 64, medio libre de hasta 50 e importe de 1 a 4.294.967.295 COP dentro del máximo. Serie y número conservan ceros iniciales. El vendedor revisa los datos antes del envío. Laravel vuelve a validar la asignación, la referencia y el disponible bajo bloqueo. Con máximo cero se conserva la consulta de recibos. Solo otra persona con permiso de Finanzas puede confirmar.
 
-Guardar borrador conserva el UUID y los datos mínimos en IndexedDB. Un abono provisional se guarda con la operación de venta de la que depende. Se registra primero la venta y luego se usa Revisar abono en Operaciones pendientes para confirmar con el contexto autorizado. Los envíos ya preparados conservan su dependencia. Una respuesta desconocida se recupera con el UUID y contenido originales. Los borradores no suman dinero. La cola local no acredita la confirmación de Finanzas.
+Guardar borrador conserva el UUID y los datos mínimos en IndexedDB. Un abono inicial expresamente confirmado se prepara junto a la venta y espera su registro oficial para enviarse. Un abono guardado como borrador editable se confirma desde Operaciones pendientes. Una respuesta desconocida se recupera con el UUID y contenido originales. Las cifras oficiales solo cambian con operaciones aceptadas por Laravel.
 
 Siguen pendientes de Ernesto las taloneras y medios definitivos, las correcciones y anulaciones, los descuentos y devoluciones, la cardinalidad de ventas y paquetes, los permisos de ambos vendedores tras reasignación, los abonos después de cancelar el evento y los avisos al graduando. La aprobación estética y la aceptación humana siguen pendientes.
 
@@ -83,11 +85,11 @@ Siguen pendientes de Ernesto las taloneras y medios definitivos, las correccione
 
 Revisar venta usa el último precio conocido y permite Guardar borrador al perder conectividad. Los abonos provisionales se conservan con la venta local de la que dependen. Si la conexión se pierde con el formulario de abono abierto, este conserva en memoria el último máximo conocido. Consultar el detalle histórico requiere volver a Laravel.
 
-Operaciones pendientes permite revisar, eliminar cuando corresponde y resolver envíos originales. Los abonos dependientes conservan su UUID y esperan revisión explícita tras el alta de la venta. Si Laravel rechaza una venta de forma concluyente por cambio de revisión del mismo paquete, confirmar el precio vigente crea una intención con UUID nuevo y conserva el intento previo. Los abonos editables se vinculan a la nueva intención en la misma transacción local. Un envío de resultado desconocido conserva su UUID, incluso si el ámbito revocado produce un 404.
+Operaciones pendientes permite revisar, eliminar cuando corresponde y resolver envíos originales. Los abonos dependientes conservan su UUID y esperan el identificador oficial de la venta. Si Laravel rechaza una venta de forma concluyente por cambio de revisión del mismo paquete, confirmar el precio vigente crea una intención con UUID nuevo y conserva el intento previo. Los abonos editables se vinculan a la nueva intención en la misma transacción local. Un envío de resultado desconocido conserva su UUID, incluso si el ámbito revocado produce un 404.
 
 ## ME-VEN-06 · Panel Principal, cartera e historial
 
-El panel reúne seis indicadores, la próxima ceremonia, operaciones por atender y un detalle de cartera. Registrar venta abre la revisión existente cuando hay inscripciones atendibles y paquetes activos. Con una copia vigente sin servicio, Preparar venta abre el mismo flujo con la opción de guardar un borrador. El panel indica cuándo hacen falta asignaciones o paquetes.
+ME-VEN-06 estableció los indicadores, el contrato de cartera y el acceso a Preparar venta desde una copia vigente. [ME-VEN-08D](#panel-cartera-y-operación-local-de-me-ven-08d) define su presentación actual.
 
 `GET /api/comercial/panel-vendedor` requiere el rol Vendedor y `comercial.habilitado`. Entrega `programacion` y `cartera` con `Cache-Control: no-store, private`. Laravel fuerza autoría y asignación vigente en la consulta comercial, incluso si la cuenta tiene otro rol. Se mantienen los contratos de `/api/comercial/resumen` y del listado global de Administración y Finanzas. El panel calcula todo el ámbito autorizado y se actualiza al volver a la vista, reenfocar o reconectar y cada 20 segundos con la vista abierta.
 
@@ -95,7 +97,7 @@ El panel reúne seis indicadores, la próxima ceremonia, operaciones por atender
 | --- | --- |
 | Ceremonias activas asignadas | Una vez por ceremonia autorizada de un evento sin cancelar desde el día operativo de Bogotá. Incluye la ceremonia autorizada que todavía no tiene inscripciones. Una asignación solo individual sigue contando la ceremonia de esa inscripción. |
 | Graduandos asignados | Personas únicas en inscripciones asignadas de eventos sin cancelar. El número de inscripciones atendibles se muestra aparte. |
-| Próxima ceremonia | Primera ceremonia asignada y sin cancelar desde el instante operativo, ordenada por fecha, hora, orden e identificador. Si es hoy y no tiene hora, queda fuera de Próxima ceremonia. |
+| Próximas ceremonias | Ceremonias asignadas y sin cancelar desde el instante operativo, ordenadas por fecha, hora, orden e identificador. Una ceremonia de hoy sin hora queda fuera de Próximas ceremonias. El campo histórico `proxima_ceremonia` sigue disponible en el contrato del panel. |
 | Ventas registradas | Conteo de ventas propias con asignación vigente. |
 | Valor vendido | Total de precios históricos de esas ventas. |
 | Abonos registrados | Total de abonos que Laravel aceptó para esas ventas. |
@@ -106,7 +108,7 @@ El panel reúne seis indicadores, la próxima ceremonia, operaciones por atender
 
 Las sumas salen de MySQL en cadenas de pesos enteros, antes de paginar. Las ventas con abonos por verificar y las ventas con saldo pendiente son conteos independientes sobre filtros del historial y se pueden solapar. Borradores y envíos por resolver pertenecen a esta instalación y se consultan mediante filtros de la cola. El panel conserva las asignaciones retiradas fuera de la consulta y la base conserva sus ventas históricas. El tratamiento vigente de ventas y abonos de eventos ya cancelados se mantiene mientras Ernesto define la regla.
 
-Los indicadores de ventas, ceremonias y graduandos y las filas de atención abren los módulos existentes. Los accesos a Ventas y recibos aplican el estado financiero correspondiente. Los nuevos filtros de fecha del historial acotan **la fecha de registro de la venta en America/Bogota**. Los importes por venta siguen incluyendo sus abonos de cualquier fecha. El acceso conserva filtros, página y regreso al abrir el detalle. La próxima ceremonia abre su ficha y devuelve el foco al botón al cerrarla.
+Los indicadores de ventas, ceremonias y graduandos y las filas de atención abren sus módulos. Los accesos a Ventas y Recibos aplican el estado correspondiente. Los filtros de fecha de ventas acotan **la fecha de registro de la venta en America/Bogota**. Los importes por venta incluyen sus abonos de cualquier fecha. El acceso conserva filtros, página y regreso al abrir el detalle. Cada próxima ceremonia abre su ficha y devuelve el foco al botón al cerrarla.
 
 Sin red o sin respuesta del servicio, una copia vigente aporta programación previamente sincronizada e inscripciones de la copia. El contrato local carece del identificador de persona requerido para deduplicar graduandos. El panel oculta las cifras oficiales y la cartera hasta revalidar el acceso. El historial, los recibos y los importes agregados siguen excluidos de la copia. Con copia vencida, sesión expirada o un rechazo de acceso se informa el estado correspondiente.
 

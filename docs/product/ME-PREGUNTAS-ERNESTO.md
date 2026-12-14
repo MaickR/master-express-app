@@ -26,3 +26,7 @@ Estas decisiones siguen abiertas. El sistema mantiene las reglas vigentes mientr
 22. ¿Qué dato de la venta pueden consumir después fotografía, producción e inventario?
 23. ¿Con qué finalidad se recogería la edad o la fecha de nacimiento del personal interno y quién necesitaría consultarla? La fase ME-VEN-08A omite ese dato.
 24. Decidido en ME-VEN-08A. Un administrador clasifica de forma explícita el identificador interno sin buzón. La cuenta no puede reclasificarse sola. Las cuentas existentes permanecen sin esa marca. El contrato está en [identidad](../engineering/IDENTIDAD.md#identidad-operativa-en-me-ven-08a).
+25. ¿Qué ventas, recibos, gastos e informes puede ver cada operador de Finanzas? Defina el alcance por institución, sede, equipo o turno si aplica, los permisos de exportación y quién administra las excepciones.
+26. ¿Qué evidencia exige el pago de un gasto y quién decide una discrepancia o solicita una reversión? ¿Se permite un pago dividido o basta el pago único vigente?
+27. ¿Qué períodos, medios y cortes necesita la conciliación? ¿Quién revisa un desfase, una entrega parcial o una confirmación tardía y qué debe conservar el acta o informe resultante?
+28. ¿Cómo se calculan, acreditan y auditan las comisiones si llegan a formar parte del alcance? El núcleo actual carece de liquidación de comisiones.

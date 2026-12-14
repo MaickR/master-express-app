@@ -2,7 +2,7 @@
 
 ## Inicio y fuentes de verdad
 
-- Lea este archivo al inicio de cada tarea. La instrucción vigente del responsable define el alcance y la autorización. Consulte solo las fuentes pertinentes: [alcance V1](docs/product/ME-SCOPE-V1.md), [línea base técnica](docs/engineering/BASELINE.md) y [estándares de ingeniería](docs/engineering/STANDARDS.md). Verifique las afirmaciones sobre la aplicación actual con el código correspondiente.
+- Lea este archivo al inicio de cada tarea. La instrucción vigente del responsable define el alcance y la autorización. Antes de planificar o implementar, consulte y aplique las reglas pertinentes del [alcance V1](docs/product/ME-SCOPE-V1.md), la [línea base técnica](docs/engineering/BASELINE.md) y los [estándares de ingeniería](docs/engineering/STANDARDS.md). Verifique las afirmaciones sobre la aplicación actual con el código correspondiente. Para recorridos nuevos, complete [ME-REG-PLAN-01](docs/engineering/STANDARDS.md#lenguaje-operativo-navegación-e-integridad) antes de escribir código.
 - Si las fuentes difieren, documente la discrepancia y confirme la decisión con el responsable antes de implementar la parte afectada. Distinga capacidad implementada, habilitada, verificada y propuesta. Base44 sigue como legado donde el código todavía lo use. Laravel y React son la operación vigente de las capacidades ya migradas.
 
 ## Alcance, seguridad y Git
@@ -34,5 +34,6 @@ La instrucción vigente manda. Estas fuentes se consultan solo en la parte que a
 - Reglas de negocio y permisos: [ME-BUSINESS-RULES](docs/product/ME-BUSINESS-RULES.md) y [ME-PERMISOS](docs/product/ME-PERMISOS.md).
 - Observaciones, checkpoints y aceptación de Vendedor: [ME-VEN-08](docs/engineering/ME-VEN-08.md). Consulte la [autorización provisional por ceremonia](docs/product/ME-BUSINESS-RULES.md#asignación-por-ceremonia-provisional-de-me-ven-08b), la [venta de varios paquetes](docs/product/ME-BUSINESS-RULES.md#varios-paquetes-en-una-venta) y la [preparación acotada sin conexión](docs/product/ME-PWA.md#preparación-de-registros-de-graduandos-en-me-ven-08d).
 - Alcance del Vendedor: [ME-VENDEDOR](docs/product/ME-VENDEDOR.md).
+- Auditoría de Vendedor y preparación del PR: [ME-CLOSE-VEN](docs/engineering/ME-CLOSE-VEN.md). Diagnóstico y propuesta de Finanzas: [ME-FINANZAS](docs/product/ME-FINANZAS.md).
 - PWA: [ME-PWA](docs/product/ME-PWA.md).
 - Decisiones abiertas: [ME-PREGUNTAS-ERNESTO](docs/product/ME-PREGUNTAS-ERNESTO.md).

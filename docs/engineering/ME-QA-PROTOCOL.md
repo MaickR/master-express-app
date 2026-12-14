@@ -3,17 +3,17 @@
 El detalle de niveles, resultados y almacenamiento está en [ME-REG-QA-01](STANDARDS.md#me-reg-qa-01) y [ME-REG-STORAGE-01](STANDARDS.md#me-reg-storage-01). Este documento fija cómo se aplica.
 
 - Una comprobación acredita solo su nivel. PASS de PHPUnit no es aceptación humana ni fidelidad visual.
-- El cierre separa GO técnico, aceptación humana, fidelidad visual y preparación para PR.
+- Aplique los dictámenes independientes de [ME-REG-CLOSE-01](STANDARDS.md#lenguaje-operativo-navegación-e-integridad).
 - Se reutiliza la evidencia del código que no cambió. No se repiten matrices completas del Administrador, exportaciones masivas ni suites ajenas al cambio.
 - Un cambio solo documental no ejecuta suites funcionales.
 - La integración de una fase con interfaz se recorre en React, Laravel y MySQL aislados. MySQL 3328 de aceptación persistente no recibe fixtures, seeders ni resets de QA.
-- Antes de escribir en una base, se verifica que la instancia es la aislada prevista.
+- Antes de escribir, compruebe el puerto efectivo, el esquema y la cuenta restringida. En pruebas multiproceso, declare el puerto y el datadir de la instancia QA y revalide la instancia desde cada proceso. Estas pruebas pueden confirmar datos ficticios para compartirlos entre conexiones y requieren un esquema desechable o reservado a pruebas automatizadas. Un puerto fijo o el nombre del esquema por sí solos no identifican la base.
 - Las cuentas de prueba son ficticias. No se reutilizan cuentas reales ni se modifican credenciales del titular.
-- **ME-REG-QA-HANDOFF-01.** Deje un recorrido corto con resultados esperados, una cuenta nueva sin consumir y otra poblada con cifras o estados que se puedan cotejar. Entregue el acceso por un almacén local protegido verificado y documente origen, esquema, flags y reinicio. Anote la evidencia técnica y la aceptación humana por separado. Por ejemplo, compruebe alta, primer ingreso y cambio propio en Chrome y reserve otro primer ingreso para el propietario.
+- **ME-REG-QA-HANDOFF-01.** Deje un recorrido corto con resultados esperados, una cuenta de primer ingreso sin consumir y cuentas sintéticas pobladas con registros que se puedan cotejar entre roles. Entregue el acceso por el almacén local protegido y documente origen, SHA servido, esquema, flags, inicio y recuperación. Registre la disponibilidad al cierre y los límites de la evidencia. Por ejemplo, pruebe el cambio inicial con una cuenta distinta de la reservada para el titular.
 - La matriz versionada de ME-VEN-08 está en [ME-VEN-08](ME-VEN-08.md). Documentar una observación no la implementa, y una función implementada no queda aprobada hasta su prueba.
 - El total de una venta se coteja en la fila de la venta. No se acredita una suma calculada después de unir esa fila con sus líneas o sus recibos.
 - Registre por separado la operación que persistió y la respuesta que llegó al dispositivo. Para una respuesta perdida, coteje el UUID de cada operación, el resultado recuperado y la ausencia de duplicados en MySQL.
 - Al comprobar aislamiento local, use dos cuentas en el mismo perfil de navegador y observe la copia, la cola y la sesión después del cambio. Para comprobar actualización entre sesiones activas, mida el intervalo observado y registre cualquier foco, reconexión o recarga que lo haya provocado.
 - Android e iOS reales quedan para la aceptación de la PWA. Chrome de escritorio no los sustituye.
-- Identifique las cuentas ficticias consumidas en las pruebas de primer ingreso y reserve otra para el titular. La evidencia visual distingue resolución emulada, reflujo con texto ampliado, revisión por teclado y uso físico de lector de pantalla.
+- Identifique las cuentas ficticias consumidas. La evidencia visual distingue resolución emulada, reflujo con texto ampliado, revisión por teclado y uso físico de lector de pantalla. Revise la composición renderizada además de su geometría.
 - La evidencia nueva es compacta: resultado, limitación y, si hace falta, una captura del fallo. No se generan vídeos ni series de capturas por tema y ancho.

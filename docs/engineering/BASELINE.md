@@ -2,7 +2,9 @@
 
 ## Estado vigente
 
-`develop` incorpora el Administrador maestro. Laravel, en `apps/api`, atiende identidad, sesión, instituciones, ceremonias, graduandos, paquetes, gastos y el núcleo comercial. React, en `apps/web`, consume esa API en los paneles autenticados. Base44 permanece como legado y como adaptador de demostración en las rutas que todavía lo referencian. No es el escritor de las capacidades ya migradas.
+`develop` incorpora el Administrador maestro. `feat/vendedor-base` incorpora ME-VEN-01–07 y ME-VEN-08A–D, con último checkpoint funcional `7c46e2e`. Laravel, en `apps/api`, atiende identidad, sesión, instituciones, ceremonias, graduandos, paquetes, gastos y el núcleo comercial. React, en `apps/web`, consume esa API en los paneles autenticados. Base44 permanece como legado y adaptador de demostración en las rutas que todavía lo referencian. Laravel es el escritor de las capacidades migradas.
+
+En la rama de Vendedor están implementados el ámbito por ceremonia, el carrito multipaquete, la cartera, la consulta de recibos y la operación local acotada. La confirmación de recaudo y la consulta histórica ya existen para Finanzas. Su preparación como rol completo está en [ME-FINANZAS](../product/ME-FINANZAS.md). La verificación, la disponibilidad en QA y las decisiones de integración constan en [ME-CLOSE-VEN](ME-CLOSE-VEN.md).
 
 | Clase | Qué significa aquí |
 | --- | --- |

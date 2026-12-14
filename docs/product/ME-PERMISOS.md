@@ -2,7 +2,7 @@
 
 La interfaz no concede permisos. Laravel autoriza la acción, el recurso y el ámbito. Una cuenta con varios roles necesita una concesión completa para cada acción. Los filtros y los identificadores enviados por el cliente no amplían el alcance.
 
-El [contrato de dominio](ME-DOMINIO-V1.md) describió el acceso comercial de Vendedor como futuro. En el código vigente ese acceso existe y permanece apagado mientras `comercial.habilitado` sea falso. Esta página sustituye esa frase para la operación actual. La matriz de Ernesto sigue abierta en [ME-PREGUNTAS-ERNESTO](ME-PREGUNTAS-ERNESTO.md).
+El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habilitado`. Esta matriz describe el alcance del código vigente. La validación comercial de la matriz y del ámbito definitivo sigue abierta en [ME-PREGUNTAS-ERNESTO](ME-PREGUNTAS-ERNESTO.md).
 
 | Acción | Administrador | Vendedor | Finanzas |
 | --- | --- | --- | --- |
@@ -16,11 +16,15 @@ El [contrato de dominio](ME-DOMINIO-V1.md) describió el acceso comercial de Ven
 | Resolver una revisión de identidad operativa | Implementado. Confirmar habilita la venta si hay documento. Corresponder no fusiona ni borra | Denegado | Denegado |
 | Consultar inscripciones asignadas y catálogo activo | Catálogo de gestión | Implementado, solo su asignación y eventos no cancelados | No es su flujo de venta |
 | Registrar venta de uno o varios paquetes, y su abono | Denegado en el alta de venta | Provisional, dentro del ámbito vigente. No fija precios ni confirma el recaudo | Denegado |
-| Confirmar recaudo | Denegado en esa ruta | Denegado | Provisional. Otra persona confirma |
+| Confirmar recaudo en servidor | Denegado en esa ruta | Denegado | Provisional. Otra persona confirma |
 | Ver una venta fuera del ámbito vigente | Consulta global | Denegado | Consulta de Finanzas |
-| Exportar ventas y conciliar | Implementado | Denegado | Implementado |
+| Consultar recibos y autoría histórica | Consulta comercial global, con autoría en el detalle histórico de venta | Recibos propios del ámbito. Sin modo histórico administrativo | Consulta comercial global, con autoría en el detalle histórico de venta |
+| Exportar ventas y consultar conciliación | Implementado | Denegado | Implementado. Conciliación requiere además Gastos y la tabla de pagos |
+| Registrar, editar o anular un gasto | Según la política de Gastos. Un pago registrado bloquea editar o anular | Denegado | Denegado |
+| Consultar gastos pendientes y confirmar el pago en servidor | Denegado en el flujo de confirmación | Denegado | Implementado con Gastos habilitado. Confirma una persona distinta de quien registró |
+| Leer los reportes operativos de Administración | Según las políticas del informe | Denegado | Denegado sin la concesión de Administración |
 | Cambiar instituciones, ceremonias, precios, usuarios o asignaciones | Según su panel | Denegado | Denegado |
-| Confirmar dinero desde el dispositivo | Denegado | Denegado | Denegado |
+| Confirmar dinero únicamente en almacenamiento local | Denegado | Denegado | Denegado |
 
 Graduando e Institución no reciben facultades nuevas. Inventario sigue sin destino operativo.
 
