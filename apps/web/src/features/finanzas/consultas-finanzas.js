@@ -1,0 +1,136 @@
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { z } from 'zod';
+import { paneles } from '@/features/acceso/destinos';
+import { solicitar } from '@/features/acceso/cliente-sesion';
+import { useSesion } from '@/features/acceso/contexto-sesion';
+
+const pesos = z.string().regex(/^\d+$/);
+const cantidad = z.number().int().nonnegative();
+const esquemaPanel = z.object({
+  hoy: z.string().date(), zona: z.literal('America/Bogota'), generado_en: z.string().datetime({ offset: true }),
+  recibos: z.object({ cantidad, por_verificar_cop: pesos }),
+  cartera: z.object({ pendientes: cantidad, saldo_cop: pesos }),
+  hoy_actividad: z.object({ vendido_cop: pesos, recaudado_cop: pesos }),
+  gastos: z.discriminatedUnion('disponible', [
+    z.object({ disponible: z.literal(false) }),
+    z.object({ disponible: z.literal(true), pendientes: cantidad, pendiente_cop: pesos, resultado_caja_cop: z.string().regex(/^-?\d+$/) }),
+  ]),
+});
+
+const abono = z.object({
+  id: z.string().uuid(), importe_cop: pesos, serie: z.string(), referencia_fisica: z.string(),
+  confirmado_en: z.string().nullable(), created_at: z.string(), medio: z.string(),
+});
+const venta = z.object({
+  id: z.string().uuid(), precio_cop: pesos, saldo_cop: pesos, por_verificar_cop: pesos,
+  lineas: z.array(z.object({ nombre_paquete: z.string() })).nonempty(),
+});
+const pagina = fila => z.object({ current_page: cantidad, last_page: cantidad, total: cantidad, data: z.array(fila) });
+const detalle = venta.extend({
+  abonado_cop: pesos, recaudado_cop: pesos, maximo_cop: pesos,
+  recibos: pagina(abono.extend({ registrado_por: cantidad, registrador: z.string() })),
+});
+
+function validarRespuesta(recurso, filtros, datos) {
+  if (recurso === 'panel-finanzas') return esquemaPanel.parse(datos);
+  if (recurso === 'recibos') pagina(abono.extend({ venta_id: z.string().uuid() })).parse(datos);
+  else if (recurso === 'ventas') pagina(venta).parse(datos);
+  else {
+    detalle.parse(datos);
+    // Ante una respuesta incompatible nunca ofrecer la confirmación de otro movimiento.
+    if (recurso !== 'ventas/' + datos.id || (filtros.abono_id && (datos.recibos.data.length !== 1 ||
+        datos.recibos.data[0].id !== filtros.abono_id))) throw new Error('El detalle no corresponde a la selección.');
+  }
+  return datos;
+}
+
+export function useConsultaFinanciera(actorId, recurso, filtros, habilitada = true) {
+  const { comprobar } = useSesion();
+  const [esperando, esperar] = useState(false);
+  const consulta = useQuery({
+    queryKey: ['comercial', actorId, 'finanzas', recurso, filtros, habilitada],
+    enabled: habilitada && !esperando, retry: false, gcTime: 0, refetchInterval: 20000,
+    refetchOnWindowFocus: 'always', refetchOnReconnect: 'always',
+    queryFn: async ({ signal }) => {
+      const parametros = new URLSearchParams({ ...filtros, cuenta_finanzas: actorId });
+      const respuesta = await solicitar('/api/comercial/' + recurso + '?' + parametros, signal);
+      const datos = await respuesta.json();
+      return validarRespuesta(recurso, filtros, datos);
+    },
+  });
+  const denegada = [401, 403, 419].includes(consulta.error?.estado);
+  useEffect(() => {
+    if (denegada) void comprobar();
+  }, [denegada, comprobar]);
+  useEffect(() => {
+    if (consulta.error?.estado !== 429) return;
+    esperar(true);
+    const fin = setTimeout(() => esperar(false), (consulta.error.espera ?? 60) * 1000);
+    return () => { clearTimeout(fin); esperar(false); };
+  }, [consulta.error]);
+  return { ...consulta, esperando };
+}
+
+export function rutaFinanzas(vista, filtros = {}) {
+  const parametros = new URLSearchParams();
+  if (vista !== 'panel') parametros.set('vista', vista);
+  for (const nombre of ['estado', 'atencion', 'desde', 'hasta', 'page', 'informe', 'foco']) {
+    if (filtros[nombre]) parametros.set(nombre, filtros[nombre]);
+  }
+  return paneles.finanzas.ruta + (parametros.size ? '?' + parametros : '');
+}
+
+function filtrosPublicos(params, vista) {
+  const filtros = {};
+  for (const campo of ['desde', 'hasta']) {
+    if (z.string().date().safeParse(params.get(campo)).success) filtros[campo] = params.get(campo);
+  }
+  const pagina = Number(params.get('page'));
+  if (Number.isInteger(pagina) && pagina > 1 && pagina <= 1000000) filtros.page = pagina;
+  if (vista === 'recaudos') filtros.estado = params.get('estado') === 'confirmado' ? 'confirmado' : 'por-verificar';
+  const atencion = params.get('atencion');
+  if (vista === 'ventas' && ['saldo-pendiente', 'abonos-por-confirmar', 'pagada'].includes(atencion)) filtros.atencion = atencion;
+  return filtros;
+}
+
+// Solo el identificador opaco de la entrada llega al historial del navegador.
+// La sesión limpia el cliente de consultas al salir, perder roles o cambiar de cuenta.
+export function useNavegacionFinanciera(actorId) {
+  const ubicacion = useLocation();
+  const navegar = useNavigate();
+  const cliente = useQueryClient();
+  const params = new URLSearchParams(ubicacion.search);
+  const vista = ['ventas', 'recaudos', 'gastos', 'conciliacion'].includes(params.get('vista')) ? params.get('vista') : 'panel';
+  const clave = ubicacion.state?.finanzas ?? ubicacion.key;
+  const llave = id => ['contexto-finanzas', actorId, id];
+  const contexto = cliente.getQueryData(llave(clave));
+  const filtros = contexto?.filtros ?? filtrosPublicos(params, vista);
+  const perdido = !contexto && !!ubicacion.state?.finanzas;
+  if (perdido) delete filtros.page;
+  const seleccion = contexto?.seleccion;
+  const informe = vista === 'ventas' && params.get('informe') === '1';
+
+  function guardar(cambios) {
+    cliente.setQueryData(llave(clave), { ...contexto, filtros, ...cambios });
+  }
+  function cambiar(nuevos, cambios = {}) {
+    guardar({ filtros: nuevos, retorno: null, ...cambios });
+    navegar(rutaFinanzas(vista, nuevos), { replace: true, state: { finanzas: clave } });
+  }
+  function abrir(destino, detalle, activador, archivo = false) {
+    guardar({ retorno: { activador, y: window.scrollY } });
+    const id = crypto.randomUUID();
+    const fechas = archivo ? { desde: filtros.desde, hasta: filtros.hasta, informe: 1 } : {};
+    cliente.setQueryData(llave(id), { seleccion: detalle, confirmados: filtros.estado === 'confirmado', origen: seleccion?.abono ? 'recibo' : vista, filtros: fechas });
+    navegar(rutaFinanzas(destino, fechas), { state: { finanzas: id } });
+  }
+  function volver() {
+    if (contexto?.origen) navegar(-1);
+    else navegar(rutaFinanzas(vista), { replace: true });
+  }
+  const fechaCorte = params.get('foco');
+  return { actorId, vista, filtros, contexto, seleccion, informe, perdido, clave, fechaCorte,
+    cambiar, abrir, volver, ir: destino => navegar(rutaFinanzas(destino)), guardar };
+}

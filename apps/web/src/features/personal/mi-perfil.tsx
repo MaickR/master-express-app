@@ -75,7 +75,8 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   function volver() {
     const origen = ubicacion.state?.origenPerfil;
     if (panel && typeof origen?.ruta === 'string' && origen.ruta.split('?')[0] === panel.ruta) {
-      navegar(origen.ruta, { state: origen.estado });
+      if (rol === 'finanzas') navegar(-1);
+      else navegar(origen.ruta, { state: origen.estado });
     } else {
       navegar(panel?.ruta ?? '/');
     }

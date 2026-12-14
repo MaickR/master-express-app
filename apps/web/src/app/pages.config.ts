@@ -3,7 +3,7 @@ import type { Identidad, RolDeSesion } from '@/features/acceso/cliente-sesion';
 import { paneles } from '@/features/acceso/destinos';
 import PortalGraduando from '@/features/acceso/portal-graduando';
 import PortalInstitucion from '@/features/acceso/portal-institucion.jsx';
-import ConsultaComercial from '@/features/ventas/consulta-comercial';
+import PanelFinanzas from '@/features/finanzas/panel-finanzas';
 import PanelVendedor from '@/features/ventas/panel-vendedor';
 import MiPerfil from '@/features/personal/mi-perfil';
 import AdminDashboard from '@/features/paneles/AdminDashboard';
@@ -23,7 +23,7 @@ export const paginasPrivadas: Array<{ ruta: string; rol: RolDeSesion | null; Pan
     Pantalla: ({ identidad }) => createElement(Layout, { identidad }),
   },
   { ruta: paneles.vendedor.ruta, rol: 'vendedor', Pantalla: PanelVendedor },
-  { ruta: paneles.finanzas.ruta, rol: 'finanzas', Pantalla: ConsultaComercial },
+  { ruta: paneles.finanzas.ruta, rol: 'finanzas', Pantalla: PanelFinanzas },
   { ruta: paneles.graduando.ruta, rol: 'graduando', Pantalla: PortalGraduando },
   { ruta: paneles.institucion.ruta, rol: 'institucion', Pantalla: PortalInstitucion },
 ];

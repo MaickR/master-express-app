@@ -92,19 +92,20 @@ function ResumenReporte({ actorId }) {
   </section>;
 }
 
-function InformeAutoritativo({ actorId, ruta, titulo, archivo, columnas, presentar, consultar, mostrar, children, ajustarFiltros, reiniciar }) {
-  const [filtros, filtrar] = useState({});
+function InformeAutoritativo({ actorId, inicial, ruta, titulo, archivo, columnas, presentar, consultar, mostrar, children, ajustarFiltros, reiniciar }) {
+  const [filtros, filtrar] = useState(() => Object.fromEntries(Object.entries(inicial ?? {}).filter(([k, v]) => v && ['desde', 'hasta'].includes(k))));
+  const parametros = inicial ? { ...filtros, cuenta_finanzas: actorId } : filtros;
   const [pagina, cambiarPagina] = useState(1);
   const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(nuevos => {
     filtrar(nuevos);
     cambiarPagina(1);
   });
   const consulta = useQuery({ queryKey: ['informe-autoritativo', actorId, ruta, filtros, pagina], gcTime: 0, retry: false,
-    enabled: !rangoInvalido, queryFn: ({ signal }) => consultar(pagina, filtros, signal),
+    enabled: !rangoInvalido, queryFn: ({ signal }) => consultar(pagina, parametros, signal),
   });
-  const datos = rangoInvalido ? null : consulta.data;
+  const datos = rangoInvalido || !consulta.isSuccess ? null : consulta.data;
   const descarga = useMutation({ retry: false, mutationFn: async () => {
-    const respuesta = await solicitar(ruta + '?' + new URLSearchParams(filtros), AbortSignal.timeout(20000));
+    const respuesta = await solicitar(ruta + '?' + new URLSearchParams(parametros), AbortSignal.timeout(20000));
     const informe = await respuesta.json();
     const { crearLibro, descargarLibro, importeExcel } = await import('./libro-operativo');
     const filas = presentar(informe, importeExcel);
@@ -119,9 +120,15 @@ function InformeAutoritativo({ actorId, ruta, titulo, archivo, columnas, present
       aria-label={'Filtrar ' + titulo.toLowerCase()} {...formulario} onChange={evento => {
         ajustarFiltros?.(evento);
         formulario.onChange(evento);
-      }} onReset={() => { formulario.onReset(); reiniciar?.(); }}>
+      }} onReset={evento => {
+        if (inicial) {
+          evento.preventDefault();
+          for (const campo of evento.currentTarget.elements) if (campo.name) campo.value = '';
+        }
+        formulario.onReset(); reiniciar?.();
+      }}>
       {children}
-      {modificado && <Button type="reset" variant="outline" className="min-h-11">Limpiar filtros</Button>}
+      {(modificado || (inicial && Object.keys(filtros).length > 0)) && <Button type="reset" variant="outline" className="min-h-11">Limpiar filtros</Button>}
       {rangoInvalido && <p role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>
     {!rangoInvalido && consulta.isPending && <p role="status">Consultando el informe…</p>}
@@ -146,8 +153,8 @@ const consultarVentasInforme = async (pagina, filtros, signal) => (await solicit
   '/api/comercial/ventas?' + new URLSearchParams({ ...filtros, page: pagina }), signal,
 )).json();
 
-export function InformeVentas({ actorId }) {
-  return <InformeAutoritativo actorId={actorId} ruta="/api/comercial/ventas/informe" titulo="Ventas y recaudos" archivo="ventas"
+export function InformeVentas({ actorId, inicial }) {
+  return <InformeAutoritativo actorId={actorId} inicial={inicial} ruta="/api/comercial/ventas/informe" titulo="Ventas y recaudos" archivo="ventas"
     columnas={['Venta', 'Paquete', 'Registro de la venta', 'Precio COP', 'Abonado COP', 'Recaudado COP', 'Saldo COP',
       'Abonos por verificar COP', 'Máximo para nuevos abonos COP']}
     consultar={consultarVentasInforme} mostrar={fila => <>
@@ -158,8 +165,8 @@ export function InformeVentas({ actorId }) {
     presentar={(datos, importeExcel) => datos.filas.map(fila => [fila.id, fila.paquete, fila.registrada_en,
       importeExcel(fila.precio_cop), importeExcel(fila.abonado_cop), importeExcel(fila.recaudado_cop), importeExcel(fila.saldo_cop),
       importeExcel(fila.por_verificar_cop), importeExcel(fila.maximo_cop)])}>
-    <label>Venta desde<Input name="desde" type="date" /></label>
-    <label>Venta hasta<Input name="hasta" type="date" /></label>
+    <label>Venta desde<Input name="desde" defaultValue={inicial?.desde} type="date" /></label>
+    <label>Venta hasta<Input name="hasta" defaultValue={inicial?.hasta} type="date" /></label>
   </InformeAutoritativo>;
 }
 

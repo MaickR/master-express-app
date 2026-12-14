@@ -1,5 +1,6 @@
+import { CircleCheck } from 'lucide-react';
 import { Paginador } from '@/shared/components/paginador';
-import { lazy, Suspense, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { consultarSesion, ErrorSesion, leerCsrf, solicitar } from '@/features/acceso/cliente-sesion';
@@ -8,15 +9,7 @@ import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { Input } from '@/shared/ui/input';
 import { Button } from '@/shared/ui/button';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
-import IndicadorConexion from '@/shared/components/indicador-conexion';
-import SelectorTema from '@/shared/components/selector-tema';
-import { useSesion } from '@/features/acceso/contexto-sesion';
-import PagosGastos from '@/features/finanzas/pagos-gastos';
-import Conciliacion from '@/features/finanzas/conciliacion';
-import { Link } from 'react-router-dom';
 import ImportesVenta from './importes-venta';
-
-const InformeVentas = lazy(() => import('@/features/reportes/Reportes').then(modulo => ({ default: modulo.InformeVentas })));
 
 const RUTA = '/api/comercial/ventas';
 
@@ -68,12 +61,12 @@ export function Operacion({ actorId, ruta, campos, etiqueta, confirmacion, child
     identificar({ huella, id });
     envio.mutate({ ...contenido, operation_id: id }, opciones);
   }
-  return <form onSubmit={enviar} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-2 [&_input]:min-h-11 [&_button]:min-h-11">
+  return <form onSubmit={enviar} className={campos.length ? 'grid gap-2 rounded-xl border p-3 sm:grid-cols-2 [&_input]:min-h-11 [&_button]:min-h-11' : 'grid w-full gap-2 sm:w-auto'}>
     {children}
     {campos.map(([clave, titulo, propiedades]) => <label className="min-w-0" key={clave}>{titulo}
       <Input name={clave} required {...propiedades} />
     </label>)}
-    <Button type="submit" disabled={envio.isPending || bloqueada}>{envio.isPending ? 'Procesando…' : etiqueta}</Button>
+    <Button type="submit" disabled={envio.isPending || bloqueada}>{!campos.length && <CircleCheck aria-hidden />}{envio.isPending ? 'Procesando…' : etiqueta}</Button>
     {mensaje && <p role={envio.isError ? 'alert' : 'status'}>{mensaje}</p>}
     {solicitud && <ConfirmacionAccion abierta cambiar={abierta => { if (!abierta) revisar(null); }} titulo={etiqueta}
       descripcion={confirmacion} confirmar={() => registrar(solicitud.contenido, solicitud.formulario)} />}
@@ -87,7 +80,7 @@ function Autoria({ fila }) {
   </span>;
 }
 
-export function Ventas({ actorId, rol, periodo = {}, atencion = '', alFiltrarAtencion, tituloRef, encabezadoExterno = false }) {
+export function Ventas({ actorId, periodo = {}, atencion = '', alFiltrarAtencion, tituloRef, encabezadoExterno = false }) {
   const [autor, filtrar] = useState({});
   const [invalida, validar] = useState(false);
   const { formulario, modificado } = useFiltrosAutomaticos(filtrar);
@@ -120,11 +113,11 @@ export function Ventas({ actorId, rol, periodo = {}, atencion = '', alFiltrarAte
     <p className="text-sm text-muted-foreground">Incluye cuentas suspendidas o sin rol Vendedor. Estos filtros solo afectan el listado de ventas.</p>
     {invalida ? <p id="error-cuenta" role="alert" className="text-sm text-error">Escribe el número de cuenta sin letras ni ceros iniciales.</p> :
       <ResultadosVentas key={JSON.stringify([actorId, periodo, atencion, autor])}
-        actorId={actorId} rol={rol} periodo={periodo} atencion={atencion} autor={autor} />}
+        actorId={actorId} periodo={periodo} atencion={atencion} autor={autor} />}
   </section>;
 }
 
-function ResultadosVentas({ actorId, rol, periodo, atencion, autor }) {
+function ResultadosVentas({ actorId, periodo, atencion, autor }) {
   const [pagina, cambiar] = useState(1);
   const [venta, seleccionar] = useState(null);
   const activador = useRef(null);
@@ -180,8 +173,6 @@ function ResultadosVentas({ actorId, rol, periodo, atencion, autor }) {
           <p className="break-words">{r.serie} · {r.referencia_fisica} · {formatoCOP(r.importe_cop)} · {r.medio} · {r.confirmado_en ? 'Confirmado' : 'Por verificar'}</p>
           <p className="text-sm text-muted-foreground">Registró {r.registrador} · {fechaColombiana(r.created_at)}</p>
           {r.confirmado_en && <p className="text-sm text-muted-foreground">Confirmó {r.confirmador} · {fechaColombiana(r.confirmado_en)}</p>}
-          {rol === 'finanzas' && r.registrado_por !== actorId && !r.confirmado_en && <Operacion actorId={actorId} ruta={RUTA + '/' + venta + '/abonos/' + r.id + '/confirmacion'}
-            campos={[]} etiqueta="Confirmar recaudo" confirmacion={'¿Confirmas el recaudo de ' + formatoCOP(r.importe_cop) + ' del recibo ' + r.serie + ' · ' + r.referencia_fisica + '?'} />}
         </div>)}
         <Paginador pagina={paginaRecibos} ultima={ficha.recibos.last_page} cambiar={cambiarRecibos} /></>}
     </section>}
@@ -189,21 +180,3 @@ function ResultadosVentas({ actorId, rol, periodo, atencion, autor }) {
 }
 
 export { Paginador };
-
-export default function ConsultaComercial({ identidad }) {
-  const { cerrar } = useSesion();
-  return <main className="panel-pagina space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h1>Consulta comercial</h1>
-      <div className="flex flex-wrap items-center gap-2">
-        <IndicadorConexion rol="finanzas" />
-        <SelectorTema />
-        <Link className="inline-flex min-h-11 items-center px-2 underline" to="/MiPerfil?panel=finanzas">Mi perfil</Link>
-      </div>
-    </div>
-    <Ventas actorId={identidad.id} rol="finanzas" />
-    <PagosGastos actorId={identidad.id} /><Conciliacion actorId={identidad.id} />
-    <Suspense fallback={<p>Abriendo informe…</p>}><InformeVentas actorId={identidad.id} /></Suspense>
-    <Button className="min-h-11" onClick={() => cerrar()}>Cerrar sesión</Button>
-  </main>;
-}

@@ -11,7 +11,7 @@ export default function PagosGastos({ actorId }) {
   const [pagina, cambiar] = useState(1);
   const [seleccion, elegir] = useState(null);
   const consulta = useQuery({ queryKey: ['comercial', actorId, 'gastos-pendientes', pagina], retry: false, gcTime: 0,
-    queryFn: async ({ signal }) => (await solicitar('/api/comercial/gastos/pendientes?page=' + pagina, signal)).json() });
+    queryFn: async ({ signal }) => (await solicitar('/api/comercial/gastos/pendientes?page=' + pagina + '&cuenta_finanzas=' + actorId, signal)).json() });
   return <section className="space-y-3"><h2 className="font-heading text-xl font-semibold">Pagos de gastos</h2>
     {consulta.isError && <p role="status">La consulta de gastos pendientes no está disponible.</p>}
     {consulta.isSuccess && consulta.data.disponible === false && <p>Esta consulta todavía no está habilitada en el entorno.</p>}
