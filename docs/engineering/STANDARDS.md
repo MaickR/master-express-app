@@ -116,10 +116,10 @@ Las entregas deben diferenciar QA aislado de aceptación persistente. Mantenga c
 
 ### ME-REG-STORAGE-01
 
-- Registre el espacio libre en C y E antes y después. Use un presupuesto ordinario de 150 MB de evidencia por fase. Conserve JSON, un resumen y capturas representativas o de errores. Evite video y capturas de cada combinación responsive.
-- Prefiera E para evidencia, temporales y perfiles desechables. Use una carpeta física fuera de las raíces protegidas de aceptación. Cuando `E:\CodexQA` figure como protegida, use una ruta hermana como `E:\Codex-QA`. Verifique el mapa de rutas vigente antes de usar el ejecutor aislado.
-- Haga un inventario acotado de los artefactos anteriores en C. Elimine únicamente los archivos de QA desechables autorizados, como capturas prescindibles, logs duplicados y temporales innecesarios. Compruebe ruta canónica, propietario, ausencia de uso y exclusión de enlaces y puntos de unión. Preserve la evidencia necesaria y registre cada ruta eliminada y el espacio recuperado.
-- Excluya el datadir persistente, respaldos y restauraciones protegidos, el clon EFS cuya eliminación fue rechazada, configuración privada, credenciales, worktrees, datos del navegador del titular y archivos ajenos al QA. Evite vaciar globalmente la papelera o TEMP. Respete las restricciones de las herramientas.
+- Registre el espacio libre en C y en las unidades de trabajo disponibles antes y después. Use un presupuesto ordinario de 150 MB de evidencia por fase. Conserve resultados estructurados, un resumen y las capturas representativas o de defectos que sustenten un resultado. Evite grabaciones y series de capturas por tema y ancho.
+- Elija y registre una carpeta física de QA separada de las raíces de aceptación. Prefiera E si está disponible y es apropiada, y D como alternativa a C. Cuando `E:\CodexQA` figure como protegida, use una ruta hermana como `E:\Codex-QA`. Reutilice las dependencias y conserve una compilación por checkpoint que deba quedar disponible. Cree perfiles desechables solo para los escenarios que requieran aislar sesión o almacenamiento.
+- Planifique la limpieza al cierre de cada fase. Inventaríe solo las rutas atribuidas al proyecto y registre propósito, tamaño, regeneración y riesgo. Antes de borrar compruebe autorización, ruta canónica, composición, ausencia de uso y de enlaces o puntos de unión. Conserve el registro esencial y las pruebas únicas de una aceptación pendiente. Verifique la recuperación de lo regenerable y registre rutas retiradas, tamaño de los archivos y espacio libre observado por separado.
+- Excluya de la limpieza automatizada todos los datadirs, respaldos, restauraciones y clones protegidos, configuración privada, credenciales, worktrees, perfiles personales, dependencias activas y archivos ajenos al QA. Preserve manifiestos, scripts y datos necesarios para la aceptación. Cualquier limpieza se limita al inventario revisado de esa fase.
 
 ## Git y agentes
 
