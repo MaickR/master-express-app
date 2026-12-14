@@ -65,3 +65,12 @@ Finanzas usa el indicador de conectividad y la pantalla pública de desconexión
 - Probar en dispositivos reales con Chrome en Android y Safari en iOS. Cubrir instalación, apertura, red intermitente, reinicio, sincronización manual, reenvío idempotente, conflictos, cierre y cambio de cuenta, pagos provisionales y ausencia de galerías privadas offline.
 
 Referencias técnicas para la fase de implementación. [Web App Manifest](https://www.w3.org/TR/appmanifest/) · [Background Sync](https://wicg.github.io/background-sync/)
+
+## Recuperación de Finanzas en línea
+
+F0 mantiene las restricciones de Finanzas. La siguiente interacción se propone para F1–F3 y no autoriza copia, cola, almacenamiento local de intenciones ni sincronización financiera en segundo plano.
+
+- Distinguir falta de red, servicio inaccesible y pérdida de autorización. En frío sin conexión conservar apertura pública. Con sesión abierta, detener operaciones y descargas, señalar información desconocida o desactualizada y revalidar cuenta, rol y datos antes de reanudar. No usar la copia de Vendedor aunque la cuenta sea multirrol.
+- Conservar campos recuperables únicamente en memoria de la misma sesión. Antes del envío fijar una intención y UUID. Ante timeout o respuesta perdida, consultar el estado autorizado y ofrecer solo un reintento manual idéntico cuando aún se conserve la intención. No reenviar al recuperar red o foco.
+- Tras recarga o reinicio, buscar el recibo y comprobar confirmador y hora. Si un gasto desaparece de pendientes, solicitar verificación del registro a Administración. No deducir pago de su ausencia. Al revocar o cambiar cuenta, descartar resultados, entradas y selecciones, cancelar lecturas y no aceptar respuestas de la identidad anterior.
+- Los casos [FN16, FN19, FN24 y FN25](ME-FINANZAS.md#matriz-de-aceptación) documentan la prueba exigida. La consulta individual de pagos tras el reinicio permanece pendiente en la pregunta 30.

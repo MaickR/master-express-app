@@ -17,3 +17,9 @@ El detalle de niveles, resultados y almacenamiento está en [ME-REG-QA-01](STAND
 - Android e iOS reales quedan para la aceptación de la PWA. Chrome de escritorio no los sustituye.
 - Identifique las cuentas ficticias consumidas. La evidencia visual distingue resolución emulada, reflujo con texto ampliado, revisión por teclado y uso físico de lector de pantalla. Revise la composición renderizada además de su geometría.
 - Aplique el presupuesto y la limpieza de [ME-REG-STORAGE-01](STANDARDS.md#me-reg-storage-01). Entregue resultados estructurados por requisito, límites y una muestra visual vinculada a los casos. Antes de limpiar perfiles, cachés y compilaciones verifique qué pasos del handoff los usan y conserve la evidencia única de los defectos y de la aceptación pendiente.
+
+## Aceptación de Finanzas
+
+La [matriz FN01–FN32](../product/ME-FINANZAS.md#matriz-de-aceptación) separa requisitos, escenarios y niveles. Vincular cada prueba visual al ID de composición y su versión aprobada. La maqueta aislada acredita únicamente la referencia renderizada. Registrar por separado geometría, fidelidad tras construir, teclado, lector, equipos físicos y aceptación del propietario.
+
+Para dinero cotejar una venta por ID en UI, respuesta, SQL y Excel con el mismo criterio temporal. Probar persistencia sin respuesta, ausencia de persistencia, repetición idéntica, contenido cambiado, revocación entre intentos y dos actores concurrentes. Conservar evidencia de autor, hora, conteo y resultado sin divulgar datos privados. Revisar la paridad de operaciones previas en cada transición, incluso con Gastos no disponible. Reservar el primer ingreso del propietario en un entorno separado antes del handoff.

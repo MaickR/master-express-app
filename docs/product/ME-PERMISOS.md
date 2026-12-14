@@ -37,3 +37,26 @@ La [regla de rotación](ME-BUSINESS-RULES.md#rotación-de-vendedores-aprobada) c
 En Cuentas internas, suspender o reemplazar el rol revoca sesiones. Reactivar conserva la identidad y los roles existentes. Restituir el rol exige seleccionar Vendedor de nuevo. Las asignaciones permanecen hasta su retiro explícito. Antes de restituir el acceso, revise las asignaciones vigentes. El reemplazo sustituye todos los roles internos del destinatario y no admite cuentas con roles externos ni la principal.
 
 El vendedor conserva únicamente las ventas propias con asignación vigente. El reemplazo no hereda las ventas del anterior. La pregunta 18 identifica las posibles excepciones aún sin aprobar.
+
+## Control financiero por acción
+
+Complemento de la matriz vigente en `041a982`. A representa Administración, F Finanzas y V Vendedor, cada uno sin roles adicionales. El grupo Otras cuentas incluye Colaborador, Graduando, Institución e Inventario sin concesión financiera. Una cuenta suspendida, sesión revocada o cambio de clave pendiente no puede operar. Denegar ante falta de concesión es criterio exigido, con la salvedad de lectura indicada abajo.
+
+| Acción y recurso | Ámbito | A | F | V | Otras cuentas | Multirrol habilitado |
+| --- | --- | --- | --- | --- | --- | --- |
+| Entrar en `/comercial/finanzas` y abrir el futuro panel | Propia sesión, Comercial | No | Sí, panel futuro propuesto | No | No | Solo con F |
+| Consultar ventas y recibos | Global comercial para A/F, provisional para F | Sí | Sí | Solo autor y ámbito vigente | No | En modo propio exigir V y ámbito propio, en histórico A o F |
+| Consultar autores, incluso tras rotación | Historial de ventas y recibos | Sí | Sí | Sin historial administrativo | No | A o F, sin combinar historial con propias |
+| Registrar venta o abono | Asignación vigente, venta propia al abonar | No | No | Sí | No | Solo con V y su ámbito |
+| Confirmar recibo | Abono existente de esa venta, sin confirmar | No | Sí, otra cuenta | No | No | F y actor distinto de registrado_por, incluso con V |
+| Crear, editar o anular gasto | Gestión administrativa según Policy, pagado protegido | Sí | No | No | No | Solo con A |
+| Consultar pendientes comerciales y registrar pago | Global provisional, Gastos y tabla de pagos | No | Sí, pago solo por otra cuenta | No | No | F, para pago actor distinto de responsable_id incluso con A |
+| Consultar pagado individual | Gestión de gastos | Según Policy | Sin listado ni detalle propio de pagados | No | No | Solo por concesión A. La respuesta del pago realizado se entrega al actor autorizado |
+| Consultar y exportar corte o cartera | Global filtrable, con Gastos y pagos | Sí | Sí | No | No | A o F |
+| Descargar ventas | Global por fecha de venta, hasta 1.000 | Sí | Sí | No | No | A o F |
+| Reportes administrativos y registro de actividad | Gate y políticas administrativas | Según acción | No | No | No | Solo con concesión administrativa completa |
+| Confirmar sin servidor o revertir | Ninguno en el flujo ordinario | No | No | No | No | No |
+
+La separación se comprueba con la identidad estable de la cuenta. Cambiar de panel no cambia ese ID. No afirmar detección automática de dos cuentas distintas de una misma persona. Filtrar por institución, turno, sede o equipo no crea un permiso. La decisión 25 sigue abierta. El acceso global observado no autoriza ampliar datos, acciones o exportaciones.
+
+**Pendiente de verificación.** La rama no global de `ComercialController::recibos` aplica predicados de autor y ámbito sin la llamada explícita a autorización de Vendedor que hace la consulta de ventas. Comprobar FN03 antes de acreditar la denegación, incluso tras retirar el rol y conservar asignaciones. Véase [diagnóstico](ME-FINANZAS.md#diagnóstico-y-reutilización-en-041a982).

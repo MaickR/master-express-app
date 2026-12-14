@@ -58,3 +58,9 @@ El abono es una operación independiente de la confirmación de recaudo. La conf
 `operation_id` es único por actor. El reintento con el mismo contenido devuelve el resultado guardado. Otro contenido con el mismo identificador responde conflicto. El reintento exige sesión y autorización vigentes. No debe revelar el resultado de un ámbito que ya fue revocado. En ME-VEN-03, la lectura y el reintento de una venta aceptada antes del retiro devuelven 404 al vendedor sin asignación. La fila y su operación se conservan.
 
 La venta y su abono inicial expresamente confirmado se preparan juntos en el dispositivo antes del primer envío. Cada operación conserva su propio UUID. El abono espera a que el servidor confirme el identificador de la venta. Un rechazo definitivo de la venta devuelve el abono todavía sin enviar a borrador editable.
+
+## Criterios de corte y verificación financiera
+
+El informe de ventas selecciona por fecha de venta y muestra abonos actuales. La conciliación selecciona flujos por su propia fecha. Recaudo por confirmación, abono por registro y egreso por fecha efectiva de pago. La cartera al corte incluye saldo previo. La fecha civil del gasto determina su grupo de registrados. El resultado de caja resta gastos pagados a ingresos confirmados del período y admite signo negativo. El [contrato de Finanzas](ME-FINANZAS.md#arquitectura-y-contratos-de-construcción) fija campos, ejemplos y criterios de comparación.
+
+Un abono puede cubrir parte de una venta. La confirmación afecta el recibo completo. El pago de gasto deja constancia del importe completo registrado por Administración. Ante evidencia discrepante, la propuesta conservadora es dejar pendiente la acción y pedir cotejo sin alterar el registro. Las preguntas 11, 14–18 y 25–31 permanecen en el [registro acumulativo](ME-PREGUNTAS-ERNESTO.md#procedimiento-acumulativo). No se presume un soporte obligatorio, un cierre contable o una autorización de ajuste.

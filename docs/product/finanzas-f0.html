@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="es-CO">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self' file:; img-src 'self' file:">
+<title>ME-FIN-F0 · Referencias de Finanzas</title>
+<style>
+@font-face{font-family:Inter;src:url('../../apps/web/public/fuentes/inter-latin-v20.woff2') format('woff2');font-weight:100 900}
+/* Colores del panel en apps/web/src/app/index.css, base 041a982. */
+:root {
+    color-scheme: light;
+    --background: 45 33.3333% 97.6471%;
+    --foreground: 222.9 13.7% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.9 13.7% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.9 13.7% 10%;
+    --primary: 36.2903 52.5424% 46.2745%;
+    --primary-foreground: var(--foreground);
+    --interactivo: 33.0612 53.8462% 35.6863%;
+    --primary-suave: var(--accent);
+    --primary-suave-foreground: var(--foreground);
+    --insignia: var(--primary-suave);
+    --insignia-foreground: var(--primary-suave-foreground);
+    --secondary: 38.8 29.8% 88.8%;
+    --secondary-foreground: 30 27.3% 17.3%;
+    --muted: 45 20% 92.2%;
+    --muted-foreground: 216 8.1% 36.3%;
+    --accent: 35.7143 48.8372% 83.1373%;
+    --accent-foreground: 30 27.3% 17.3%;
+    --texto-acento: var(--accent-foreground);
+    --texto-secundario: var(--secondary-foreground);
+    --destructive: 354.6 61% 39.2%;
+    --destructive-foreground: 0 0% 100%;
+    --error: 350.6 60.9% 35.1%;
+    --error-suave: 350 64.3% 94.5%;
+    --exito: 155.1 49.6% 25.7%;
+    --exito-suave: 148.2 39.5% 91.6%;
+    --aviso: 32.7 83.3% 25.9%;
+    --aviso-suave: 39.5 79.2% 90.6%;
+    --info: 211 64% 29%;
+    --info-suave: 210 70% 94%;
+    --border: 38.8 20.5% 83.7%;
+    --input: 35 9.4% 49.8%;
+    --ring: var(--interactivo);
+    --sidebar-background: var(--card);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: var(--accent);
+    --sidebar-accent-foreground: var(--accent-foreground);
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--ring);
+    --sidebar-muted: var(--muted-foreground);
+    --sidebar-marca: var(--interactivo);
+    --marca-placa: 45 33.3% 97.6%;
+    --radius: 0.75rem;
+    --font-interfaz: Inter, Arial, sans-serif;
+  }
+  .dark {
+    color-scheme: dark;
+    --background: 216 12.2% 8%;
+    --foreground: 36.9 39.4% 93.5%;
+    --card: 217.5 12.9% 12.2%;
+    --card-foreground: 36.9 39.4% 93.5%;
+    --popover: 216 13.5% 14.5%;
+    --popover-foreground: 36.9 39.4% 93.5%;
+    --primary: 36 62.5% 74.9%;
+    --primary-foreground: 32.5 50% 9.4%;
+    --primary-suave: 31.4 25.9% 15.9%;
+    --interactivo: var(--primary);
+    --primary-suave-foreground: var(--primary);
+    --insignia: var(--primary);
+    --insignia-foreground: var(--primary-foreground);
+    --secondary: 30 8.3% 18.8%;
+    --secondary-foreground: 36.9 39.4% 93.5%;
+    --muted: 218.2 12.9% 16.7%;
+    --muted-foreground: 38.2 8.5% 74.7%;
+    --accent: 31.2 25.8% 19%;
+    --accent-foreground: 35.2 78.4% 92.7%;
+    --texto-acento: var(--accent-foreground);
+    --texto-secundario: var(--secondary-foreground);
+    --destructive: 351.9 55.1% 42%;
+    --destructive-foreground: 0 0% 100%;
+    --error: 351.8 100% 85.7%;
+    --error-suave: 343.6 30.8% 21%;
+    --exito: 150 47.1% 73.3%;
+    --exito-suave: 154.3 30.4% 18%;
+    --aviso: 39.6 81.5% 74.5%;
+    --aviso-suave: 34 31.9% 18.4%;
+    --info: 209 78% 82%;
+    --info-suave: 215 43% 21%;
+    --border: 221.5 10.7% 23.7%;
+    --input: 37.5 6.6% 47.8%;
+    --ring: 36 62.5% 74.9%;
+    --sidebar-background: 216 13.5% 7.3%;
+    --sidebar-foreground: 36.9 39.4% 93.5%;
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: 32 17.2% 17.1%;
+    --sidebar-accent-foreground: 45 33.3% 97.6%;
+    --sidebar-border: 25.7 6.3% 21.8%;
+    --sidebar-ring: var(--primary);
+    --sidebar-muted: 33.8 11.9% 73.7%;
+    --sidebar-marca: var(--primary);
+  }
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:14px/1.48 Inter,Arial,sans-serif;background:#30353d;color:#fff}
+nav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;padding:10px 12px;background:#24282e}
+nav small{color:#eee4d6}
+nav select{font:inherit;max-width:100%;min-height:44px;padding:6px 10px;background:#383e47;border:1px solid #92989e;border-radius:8px;color:white}
+nav select:focus-visible{outline:3px solid #e7c797;outline-offset:2px}
+#lienzo{container-type:inline-size;margin:auto;width:100%;max-width:100%;background:hsl(var(--background));color:hsl(var(--foreground));overflow-wrap:anywhere}
+#marco{display:flex;min-height:calc(100vh - 64px);position:relative}
+#obra{flex:1}
+svg{width:18px;height:18px;flex:none;vertical-align:middle;display:block}
+header,.fila,.marca,.opcion,.boton,.ico,.estado,.campo,.tarea,.pie,.dato,.detalle,.persona,.entre,.centro{display:flex;align-items:center;gap:10px}
+.fila,.entre,.pie{flex-wrap:wrap}
+.entre,header,.campo,.dato,.tarea{justify-content:space-between}
+header{padding:8px 12px;min-height:64px;border-bottom:1px solid hsl(var(--border));background:hsl(var(--card));gap:4px}
+header .fila{gap:2px;flex-wrap:nowrap}
+.centro,.ico,.boton{justify-content:center}
+.centro{width:44px;height:44px}
+.persona{gap:6px;min-height:44px;padding:0 4px}
+.avi,.ico{width:36px;height:36px;flex:none;border-radius:10px;background:hsl(var(--primary-suave));color:hsl(var(--primary-suave-foreground))}
+.avi{border-radius:100%;font-size:12px;font-weight:700;display:grid;place-items:center}
+.marca{padding:20px;border-bottom:1px solid hsl(var(--sidebar-border));font-weight:600;line-height:1.25}
+.marca img{flex:none;border-radius:8px;background:hsl(var(--marca-placa));padding:4px;width:40px;height:40px}
+aside{display:none;background:hsl(var(--sidebar-background));color:hsl(var(--sidebar-foreground));border-right:1px solid hsl(var(--sidebar-border));width:240px;flex:none}
+aside strong{display:block;color:hsl(var(--sidebar-marca))}
+.grupo{margin:20px 24px 6px;font-size:11px;letter-spacing:.055em;text-transform:uppercase;font-weight:600;color:hsl(var(--sidebar-muted))}
+.opcion{padding:9px 12px;margin:4px 12px;min-height:44px;border-radius:8px;gap:12px}
+.opcion svg{width:16px;height:16px}
+.actual{font-weight:600;background:hsl(var(--sidebar-accent));color:hsl(var(--sidebar-accent-foreground));box-shadow:inset 2px 0 hsl(var(--sidebar-marca))}
+.derecha{margin-left:auto}
+main{padding:16px;max-width:1600px;margin:auto;display:grid;gap:24px}
+.box,.hero,.tarjeta,.modal,.menu{background:hsl(var(--card));border:1px solid hsl(var(--border));padding:16px;border-radius:12px}
+.hero{border-left:4px solid hsl(var(--primary));gap:14px}
+.detalle{gap:12px}
+h1,h2,h3,p,dl,dd{margin:0}
+h1{font-size:24px;line-height:1.25;letter-spacing:-.03em}
+h2{font-size:18px;letter-spacing:-.02em;line-height:1.35}
+h3{font-size:15px}
+p,small,dt,.leve,.sello{color:hsl(var(--muted-foreground))}
+small{font-size:12px;display:block}
+p{margin-top:4px}
+.espacio{display:grid;gap:14px}
+.tres,.dos,.filtros,.montos{display:grid;gap:12px}
+.ico svg{width:19px;height:19px}
+.importe,dd,.num,.valor{font-variant-numeric:tabular-nums;font-weight:650}
+.importe{font-size:22px;letter-spacing:-.03em}
+.num{text-align:right}
+.tarjeta{display:grid;gap:12px;align-content:start}
+.tarjeta .importe{font-size:24px}
+.montos{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));background:hsl(var(--primary-suave));border-radius:12px;padding:16px;color:hsl(var(--primary-suave-foreground))}
+.montos dt{color:inherit;font-size:13px}
+.montos dd{font-size:18px}
+.tarea,.dato{padding:14px 0;gap:12px}
+.dato{align-items:baseline}
+.dato>*:last-child,.tarea .num{max-width:52%;text-align:right}
+.tarea+.tarea,.dato+.dato,.tarea+.dato,.dato+.tarea{border-top:1px solid hsl(var(--border))}
+.tarea:last-child,.dato:last-child{padding-bottom:0}
+.tarea .detalle{gap:10px;flex:1}
+.link{font-weight:600;color:hsl(var(--interactivo))}
+.boton{min-height:44px;padding:9px 14px;gap:8px;border-radius:8px;font-weight:600;border:1px solid hsl(var(--input));text-align:center}
+.boton.principal{background:hsl(var(--primary));color:hsl(var(--primary-foreground));border-color:transparent}
+.boton.libre{color:hsl(var(--interactivo));border-color:transparent;padding-inline:4px}
+.estado{gap:5px;font-weight:600;font-size:12px;border-radius:18px;padding:5px 10px;width:fit-content}
+.estado svg{width:15px;height:15px}
+.ok{background:hsl(var(--exito-suave));color:hsl(var(--exito))}
+.aviso{background:hsl(var(--aviso-suave));color:hsl(var(--aviso))}
+.info{background:hsl(var(--info-suave));color:hsl(var(--info))}
+.error{background:hsl(var(--error-suave));color:hsl(var(--error))}
+.exito{color:hsl(var(--exito))}
+.alerta{padding:16px;border-radius:10px;display:flex;align-items:flex-start;gap:10px}
+.alerta p{color:inherit}
+.alerta svg{margin-top:2px}
+.filtros{align-items:end;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr))}
+.campo{margin-top:6px;min-height:46px;border:1px solid hsl(var(--input));border-radius:6px;padding:9px 12px;font-weight:400;color:hsl(var(--muted-foreground));font-size:16px}
+.etiqueta{font-weight:500}
+.tabs{display:flex;gap:4px;border-radius:10px;background:hsl(var(--muted));padding:4px;width:fit-content}
+.tab{min-height:44px;padding:10px 14px;border-radius:7px;display:grid;place-items:center;font-weight:500;text-align:center}
+.tab.activa{background:hsl(var(--card));box-shadow:0 1px 3px #0002;font-weight:650}
+.lista{display:grid;gap:12px}
+.registro{display:grid;gap:10px;background:hsl(var(--card));padding:16px;border:1px solid hsl(var(--border));border-radius:12px}
+.registro .celda{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.registro .celda:before{content:attr(data-etiqueta);color:hsl(var(--muted-foreground));font-size:13px;text-align:left;font-weight:400}
+.col{display:none}
+.registro>div:first-child b{color:hsl(var(--interactivo))}
+@container(min-width:750px){.filtros.seis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pie{font-size:13px;color:hsl(var(--muted-foreground))}
+.fondo{position:absolute;inset:0;background:#0a10198c;display:flex;justify-content:center;align-items:flex-start;padding:clamp(20px,15cqw,170px) 16px 16px}
+.modal,.menu{background:hsl(var(--popover));color:hsl(var(--popover-foreground));width:min(100%,480px);box-shadow:0 22px 58px #0003}
+.modal{padding:24px;display:grid;gap:18px}
+.modal .fila{justify-content:flex-end}
+.menu{position:absolute;right:12px;top:60px;width:min(256px,92%);box-shadow:0 12px 26px #0002}
+.menu .fila{min-height:44px}
+.vacio{text-align:center;padding:40px 16px;display:grid;justify-items:center;gap:12px}
+.sombra{height:14px;background:hsl(var(--muted));border-radius:8px;margin-top:8px}
+.escritorio,.seccion,.extra{display:none}
+@container(max-width:479px){
+ .tarea{display:grid;grid-template-columns:1fr auto;gap:6px}
+ .tarea>svg{grid-area:1/2/3/3}
+ .tarea .num{grid-column:1}
+ .tarea .num{max-width:none;width:100%;text-align:left;padding-left:46px}
+ .modal .boton{width:100%}
+ .hero>.boton{width:100%}
+ .tarjeta{gap:8px}
+}
+@container(min-width:400px){.seccion{display:block}}
+@container(min-width:640px){
+ main{padding:24px;gap:28px}
+ header{padding-inline:24px}
+ .hero{padding:24px}
+ .detalle{gap:16px}
+ h1{font-size:30px}
+ .dos{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+ .tres,.montos{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+ .campo{font-size:14px}
+ .extra{display:block}
+ header .fila{gap:8px}
+ .box{padding:20px}
+}
+@container(min-width:1024px){
+ aside,.escritorio{display:block}
+ .movil{display:none}
+ header{padding-inline:32px}
+ main{padding:32px}
+}
+@container(min-width:922px){
+ .lista{gap:0;border:1px solid hsl(var(--border));border-radius:12px;overflow:hidden;align-content:start}
+ .registro,.col{display:grid;align-items:center;grid-template-columns:var(--cols);gap:16px;padding:16px;border:none;border-radius:0}
+ .registro{border-top:1px solid hsl(var(--border));min-height:75px}
+ .registro .celda{display:block}
+ .registro .celda:before{content:none}
+ .col{background:hsl(var(--muted));color:hsl(var(--muted-foreground));font-size:12px;font-weight:600;padding-block:12px}
+}
+</style>
+<nav aria-label="Controles de la lámina">
+<div><b>ME-FIN-F0</b><small>Maqueta · Datos ficticios</small></div>
+<select id="vista" aria-label="Referencia"></select>
+<select id="ancho" aria-label="Ancho"><option value="100%">Adaptable</option><option value="390px">Móvil · 390</option><option value="820px">Tableta · 820</option><option value="1440px">Escritorio · 1440</option></select>
+<select id="tema" aria-label="Tema"><option>Claro</option><option>Oscuro</option><option>Sistema</option></select>
+<small>Solo funcionan los selectores de esta barra.</small>
+</nav>
+<!-- ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ -->
+<svg style="display:none" aria-hidden="true"><symbol id="i-House" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></symbol>
+<symbol id="i-Receipt" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 17.5v-11"></path></symbol>
+<symbol id="i-Wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></symbol>
+<symbol id="i-Banknote" viewBox="0 0 24 24"><rect width="20" height="12" x="2" y="6" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></symbol>
+<symbol id="i-Scale" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"></path><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"></path><path d="M7 21h10"></path><path d="M12 3v18"></path><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"></path></symbol>
+<symbol id="i-CircleCheck" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></symbol>
+<symbol id="i-Clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></symbol>
+<symbol id="i-Info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></symbol>
+<symbol id="i-TriangleAlert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></symbol>
+<symbol id="i-CalendarDays" viewBox="0 0 24 24"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path><path d="M8 14h.01"></path><path d="M12 14h.01"></path><path d="M16 14h.01"></path><path d="M8 18h.01"></path><path d="M12 18h.01"></path><path d="M16 18h.01"></path></symbol>
+<symbol id="i-ChevronRight" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></symbol>
+<symbol id="i-RefreshCw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></symbol>
+<symbol id="i-ShoppingBag" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></symbol>
+<symbol id="i-Search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></symbol>
+<symbol id="i-ArrowLeft" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></symbol>
+<symbol id="i-ArrowRight" viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></symbol>
+<symbol id="i-FileSpreadsheet" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M8 13h2"></path><path d="M14 13h2"></path><path d="M8 17h2"></path><path d="M14 17h2"></path></symbol>
+<symbol id="i-ChevronDown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></symbol>
+<symbol id="i-Download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></symbol>
+<symbol id="i-SquareCheck" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="m9 12 2 2 4-4"></path></symbol>
+<symbol id="i-Square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"></rect></symbol>
+<symbol id="i-Menu" viewBox="0 0 24 24"><line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="18" y2="18"></line></symbol>
+<symbol id="i-WifiOff" viewBox="0 0 24 24"><path d="M12 20h.01"></path><path d="M8.5 16.429a5 5 0 0 1 7 0"></path><path d="M5 12.859a10 10 0 0 1 5.17-2.69"></path><path d="M19 12.859a10 10 0 0 0-2.007-1.523"></path><path d="M2 8.82a15 15 0 0 1 4.177-2.643"></path><path d="M22 8.82a15 15 0 0 0-11.288-3.764"></path><path d="m2 2 20 20"></path></symbol>
+<symbol id="i-Wifi" viewBox="0 0 24 24"><path d="M12 20h.01"></path><path d="M2 8.82a15 15 0 0 1 20 0"></path><path d="M5 12.859a10 10 0 0 1 14 0"></path><path d="M8.5 16.429a5 5 0 0 1 7 0"></path></symbol>
+<symbol id="i-Monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"></rect><line x1="8" x2="16" y1="21" y2="21"></line><line x1="12" x2="12" y1="17" y2="21"></line></symbol>
+<symbol id="i-Moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></symbol>
+<symbol id="i-Sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></symbol>
+<symbol id="i-UserRound" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></symbol>
+<symbol id="i-LogOut" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" x2="9" y1="12" y2="12"></line></symbol>
+<symbol id="i-Check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"></path></symbol>
+<symbol id="i-LockKeyhole" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"></circle><rect x="3" y="10" width="18" height="12" rx="2"></rect><path d="M7 10V7a5 5 0 0 1 10 0v3"></path></symbol></svg>
+<div id="lienzo"><div id="marco"></div></div>
+<script>
+// Láminas de lectura. Ningún control dibujado inicia una operación.
+const $=id=>document.getElementById(id)
+const vistas={
+ P01:'Panel Principal',R01:'Recaudos',R02:'Detalle de recibo',R03:'Confirmar recaudo',R04:'Confirmados',R05:'Recibo confirmado',
+ V01:'Ventas y cartera',V02:'Venta con dos paquetes',G01:'Gastos',G02:'Registrar pago',G03:'Confirmar pago',G04:'Pago registrado',
+ C01:'Conciliación',C02:'Solo cartera',I01:'Informe de ventas',I02:'Límite del archivo',
+ E01:'Sin coincidencias',E02:'Sin conexión',E03:'Servicio interrumpido',E04:'Resultado desconocido',
+ E05:'Gasto modificado',E06:'Sesión vencida',E07:'Cargando',E08:'Recaudo confirmado',E09:'Registro propio',E10:'Al día',E11:'Pago por comprobar',
+ M01:'Cuenta',M02:'Navegación móvil',M03:'Tema',M04:'Paginación'}
+const modulos={P01:'House',R01:'Receipt',V01:'Wallet',G01:'Banknote',C01:'Scale'}
+const icon=n=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-${n}"/></svg>`
+const ico=(n,t='')=>`<span class="ico ${t}">${icon(n)}</span>`
+const btn=(txt,n='',tipo='')=>`<span class="boton ${tipo}">${n?icon(n):''}${txt}</span>`
+const estado=(texto,ok=false)=>`<span class="estado ${ok?'ok':'aviso'}">${icon(ok?'CircleCheck':'Clock')}${texto}</span>`
+const aviso=(tit,txt,t='aviso')=>`<div class="alerta ${t}">${icon(t==='ok'?'CircleCheck':t==='info'?'Info':'TriangleAlert')}<div><b>${tit}</b><p>${txt}</p></div></div>`
+const dato=(t,v)=>`<div class="dato"><span>${t}</span><strong>${v}</strong></div>`
+const box=(tit,html)=>`<section class="box"><h2>${tit}</h2>${html}</section>`
+const hero=(tit,sub,n,accion='')=>`<div class="hero entre"><div class="detalle">${ico(n)}<div><h1>${tit}</h1><p>${sub}</p></div></div>${accion}</div>`
+const campo=(l,v,n='')=>`<div class="etiqueta">${l}<div class="campo">${v}${n?icon(n):''}</div></div>`
+const fechas=(s='',hoy=false)=>campo(s+'Desde',hoy?'13/12/2026':'dd/mm/aaaa','CalendarDays')+campo(s+'Hasta',hoy?'13/12/2026':'dd/mm/aaaa','CalendarDays')
+const pag=(n,mas=false)=>`<div class="pie">${mas?'26–28 de 28'+btn('Anterior')+'Página 2 de 2':'1–'+n+' de '+n}</div>`
+const tabla=(cols,cab,filas,mas=false)=>`<div class="espacio"><div class="lista" style="--cols:${cols}"><div class="col">${cab.map(l=>`<div class="${l.startsWith('$')?'num':''}">${l.replace('$','')}</div>`).join('')}</div>${filas.map(f=>`<div class="registro">${f.map((v,i)=>`<div class="${i?'celda':''} ${cab[i].startsWith('$')?'num':''}" data-etiqueta="${cab[i].replace('$','')}">${v}</div>`).join('')}</div>`).join('')}</div>${pag(filas.length,mas)}</div>`
+const titulo=(t,s)=>`<b>${t}</b><small>${s}</small>`
+const venta=titulo('Grado clásico · Álbum','Venta 72af3051 · 13 dic 2026')
+const venta2=titulo('Retrato familiar','Venta 82fd6213 · 13 dic 2026')
+const venta3=titulo('Grado digital','Venta 36be7324 · 13 dic 2026')
+const pendientes=[
+ [titulo('A · 000184','13 dic 2026 · 10:42'),titulo('Lina Prado','Ceremonia Norte'),'Transferencia','$80.000',estado('Por verificar')],
+ [titulo('B · 000092','13 dic 2026 · 10:18'),titulo('Tomás Lago','Ceremonia Centro'),'Efectivo','$60.000',estado('Por verificar')],
+ [titulo('A · 000182','13 dic 2026 · 09:54'),titulo('Elena Mora','Ceremonia Norte'),'Efectivo','$110.000',estado('Por verificar')]]
+const confirmado=[titulo('A · 000181','13 dic 2026 · 09:28'),titulo('Lina Prado','Ceremonia Norte'),'Efectivo','$120.000',estado('Confirmado',true)]
+const periodo='13 de diciembre de 2026 · Bogotá'
+const task=(i,t,s,v,c)=>`<div class="tarea"><div class="detalle">${ico(i,c)}<div><b class="link">${t}</b><small>${s}</small></div></div><div class="num">${v}</div>${icon('ChevronRight')}</div>`
+const metrica=(n,l,v,t='')=>`<div class="tarjeta">${ico(n,t)}<div><span class="link">${l}</span><div class="importe">${v}</div></div></div>`
+
+function panel(id){
+ const cab=hero('Panel Principal','Hola, Ana. '+periodo,'House',btn('Actualizar','RefreshCw'))
+ if(id==='E02'||id==='E03')return cab+aviso(id==='E02'?'Sin conexión':'El servicio no responde','Las cifras no están disponibles. '+(id==='E02'?'Revisa tu conexión.':'Intenta consultar de nuevo.'),'error')+box('Por atender',dato('Recibos por verificar','Sin información')+dato('Gastos por pagar','Sin información')+dato('Ventas con saldo','Sin información'))
+ if(id==='E10')return cab+aviso('Al día','No hay recibos por verificar, gastos por pagar ni ventas con saldo.','ok')+box('Actividad de hoy',dato('Valor vendido','$0')+dato('Recaudo confirmado','$0')+dato('Resultado de caja','$0'))
+ if(id==='E07')return cab+box('Consultando movimientos…','<div class="sombra"></div><div class="sombra" style="width:60%"></div>')
+ return cab+`<section class="espacio"><div class="entre"><h2>Por atender</h2><span class="leve">Todo el ámbito autorizado · Actualizado a las 11:05</span></div>
+ <div class="box" style="padding-top:4px">${task('Receipt','3 recibos por verificar','Sin límite de fecha · Incluye registros propios','$250.000','aviso')}
+ ${task('Banknote','2 gastos por pagar','Pagos pendientes de registro','$75.000','aviso')}
+ ${task('Wallet','3 ventas con saldo','Cartera actual','$900.000','info')}</div></section>
+ <section class="espacio"><div class="entre"><h2>Actividad de hoy</h2><span class="leve">Pesos colombianos · COP</span></div>
+ <div class="tres">${metrica('ShoppingBag','Valor vendido','$1.020.000')}${metrica('CircleCheck','Recaudo confirmado','$120.000','ok')}${metrica('Scale','Resultado de caja','$80.000')}</div>
+ <p>El resultado de caja descuenta los gastos pagados de los recaudos confirmados hoy.</p></section>`
+}
+function recaudos(id){
+ const ok=id==='R04'||id==='E08',vacio=id==='E01'
+ const filas=ok?[confirmado]:pendientes
+ if(id==='E08')filas.unshift([...pendientes[0].slice(0,4),estado('Confirmado',true)])
+ return hero('Recaudos','Busca el recibo y compara los datos con el pago recibido.','Receipt')+
+ (id==='E08'?aviso('Recaudo confirmado','A · 000184 por $80.000. Confirmó Ana Sol a las 11:06.','ok'):'')+
+ `<div class="espacio"><div class="tabs"><span class="tab ${ok?'':'activa'}">Por verificar</span><span class="tab ${ok?'activa':''}">Confirmados</span></div>
+ <div class="box filtros">${campo('Graduando, serie o número',vacio?'009999':'Buscar','Search')+fechas('Registro · ')+(vacio?btn('Limpiar filtros'):'')}</div></div>`+
+ (vacio?'<div class="box vacio">'+ico('Search')+'<h2>Sin coincidencias</h2><p>Revisa la serie o el número del recibo.</p></div>':
+ tabla('1fr 1.3fr 1fr .8fr 1fr',['Recibo','Graduando','Medio','$Importe','Estado'],filas,id==='M04'))
+}
+const cifras=valores=>`<dl class="montos">${['Total de la venta','Abonos registrados','Recaudo confirmado','Abonos por verificar','Saldo por recaudar','Máximo para otro abono'].map((l,i)=>`<div><dt>${l}</dt><dd>$${valores[i]}</dd></div>`).join('')}</dl>`
+const lineas=()=>box('Paquetes de la venta',dato('Grado clásico · Foto impresa × 2','$320.000')+dato('Álbum · Álbum de grado × 1','$180.000'))
+const seis=cifras(['500.000','200.000','120.000','80.000','380.000','300.000'])
+function recibo(id){
+ if(id==='R05')return hero('Recibo A · 000181','Lina Prado · Ceremonia Norte','Receipt',btn('Volver a confirmados','ArrowLeft'))+
+ '<div class="dos">'+box('Datos del recaudo',dato('Estado',estado('Confirmado',true))+dato('Importe del recibo','$120.000')+dato('Medio','Efectivo')+dato('Registró','Leo Río · Cuenta 25')+dato('Fecha de registro','13 dic 2026 · 09:28')+dato('Confirmó','Eva Luz · Cuenta 50')+dato('Confirmación','13 dic 2026 · 09:46'))+'<div class="espacio">'+box('Venta 72af3051',dato('Vendedor','Leo Río · Cuenta 25')+dato('Total vendido','$500.000')+btn('Ver venta','ArrowRight','libre'))+lineas()+'</div></div>'
+ const propio=id==='E09',duda=id==='E04'
+ return hero('Recibo A · 000184','Lina Prado · Ceremonia Norte','Receipt',btn('Volver a recaudos','ArrowLeft'))+
+ (duda?aviso('Resultado por comprobar','La respuesta no llegó. Consulta el recibo antes de intentar de nuevo.'):'')+
+ `<div class="dos">${box('Datos del recaudo',dato('Estado',duda?'Por comprobar':estado('Por verificar'))+dato('Importe del recibo','$80.000')+dato('Medio','Transferencia')+dato('Registró',propio?'Ana Sol · Cuenta 47':'Leo Río · Cuenta 25')+dato('Fecha de registro','13 dic 2026 · 10:42')+dato('Confirmó','Pendiente'))}
+ <div class="espacio">${box('Venta 72af3051',dato('Vendedor',propio?'Ana Sol · Cuenta 47':'Leo Río · Cuenta 25')+dato('Total vendido','$500.000')+btn('Ver venta','ArrowRight','libre'))}${lineas()}</div></div>`+
+ (propio?aviso('Debe confirmar otra persona','Registraste este abono. Otra cuenta de Finanzas debe revisarlo.','info'):
+ `<div class="entre"><span class="leve">${duda?'No vuelvas a registrar el pago.':'Verifica la referencia, el medio y el importe completo.'}</span>${duda?btn('Consultar estado','RefreshCw','principal'):btn('Confirmar recaudo','CircleCheck','principal')}</div>`)
+}
+function ventas(){
+ return hero('Ventas y cartera','Consulta el saldo y los abonos de cada venta.','Wallet',btn('Informe de ventas','FileSpreadsheet'))+
+ `<div class="box filtros seis">${campo('Vendedor','Buscar nombre','Search')+campo('Cuenta interna','Número')+campo('Estado','Con saldo','ChevronDown')+fechas('Venta · ')+btn('Limpiar filtros')}</div>`+
+ tabla('1.55fr 1fr .9fr .9fr .9fr',['Venta','Vendedor','$Vendido','$Por verificar','$Saldo'],[
+ [venta,titulo('Leo Río','Cuenta 25'),'$500.000','$80.000','$380.000'],[venta2,titulo('Inés Paz','Cuenta 31'),'$300.000','$60.000','$300.000'],[venta3,titulo('Leo Río','Cuenta 25'),'$220.000','$110.000','$220.000']])
+}
+function ficha(){
+ return hero('Venta 72af3051','13 dic 2026 · Leo Río · Cuenta 25 · Vendedor activo','Wallet',btn('Volver a ventas','ArrowLeft'))+
+ lineas()+seis+'<div class="espacio"><div class="entre"><h2>Recibos de la venta</h2>'+btn('Todos los recibos','ChevronDown')+'</div>'+
+ tabla('1fr 1fr .85fr 1fr 1fr',['Recibo','Medio','$Importe','Estado','Acción'],[pendientes[0],confirmado].map(f=>[f[0],...f.slice(2),btn('Ver recibo','ChevronRight','libre')]))+'</div>'
+}
+function gastos(id){
+ if(id==='G04')return hero('Pago registrado','Transporte de equipos · Operación','Banknote',btn('Volver a gastos','ArrowLeft'))+box('Pago total',dato('Importe','$55.000')+dato('Fecha de pago','13 dic 2026')+dato('Medio','Transferencia')+dato('Referencia','0000217')+dato('Confirmó','Ana Sol · Cuenta 47')+dato('Confirmación','13 dic 2026 · 11:12'))
+ if(id==='E11')return hero('Gastos','Transporte de equipos · Operación','Banknote')+aviso('Resultado por comprobar','El gasto ya no figura entre los pendientes. Solicita a Administración que verifique el pago antes de continuar.')+btn('Volver a gastos','ArrowLeft')
+ if(id==='G01')return hero('Gastos','Revisa los gastos pendientes de pago.','Banknote')+
+ tabla('1.4fr 1fr 1fr .8fr 1fr',['Concepto','Categoría','Fecha del gasto','$Importe','Acción'],
+ [['Transporte de equipos','Operación','13 dic 2026','$55.000'],['Material de empaque','Insumos','13 dic 2026','$20.000']].map(f=>[...f,btn('Registrar pago','','libre')]))
+ return hero('Registrar pago','Transporte de equipos · Operación','Banknote',btn('Volver a gastos','ArrowLeft'))+
+ (id==='E05'?aviso('El gasto cambió','Comprueba la nueva revisión y el importe antes de continuar. Conservamos los datos del formulario.'):'')+
+ box('Pago total',dato('Fecha del gasto','13 dic 2026')+dato('Importe del gasto',id==='E05'?'$58.000':'$55.000'))+
+ `<div class="box espacio"><h2>Datos del pago realizado</h2><div class="filtros">${campo('Fecha de pago','13/12/2026','CalendarDays')+campo('Medio (opcional)','Transferencia')+campo('Referencia (opcional)','0000217')}</div>
+ <div class="entre"><p>Esta acción deja constancia del pago realizado.</p>${id==='E05'?btn('Revisar gasto','RefreshCw'):btn('Revisar pago','ArrowRight','principal')}</div></div>`
+}
+function corte(id){
+ const solo=id==='C02'
+ return hero('Conciliación','Corte del 13 de diciembre de 2026 · Bogotá · 11:05','Scale',btn('Exportar a Excel','Download','principal'))+
+ `<div class="box filtros seis">${fechas('',true)+['institución','evento','ceremonia'].map(t=>campo('ID de '+t,'Opcional')).join('')+btn('Limpiar filtros')}</div>
+ <div class="entre"><h2>${solo?'Cartera al corte':'Movimientos del período'}</h2><div class="fila">${icon(solo?'SquareCheck':'Square')} Mostrar solo cartera</div></div>`+
+ (solo?'':`<div class="dos">${box('Resultado de caja',dato('Recaudo por confirmación','$120.000')+dato('Gastos por fecha de pago','$40.000')+dato('Resultado de caja','$80.000'))}
+ ${box('Ventas y abonos',dato('3 ventas registradas','$1.020.000')+dato('Abonos registrados','$370.000')+dato('3 abonos por verificar al corte','$250.000'))}</div>`)+
+ `<div class="dos">${box('Cartera al corte',dato('Saldo acumulado','$900.000')+'<p>Incluye las ventas anteriores al período que aún tenían saldo al cierre del día seleccionado.</p>')}
+ ${solo?'':box('Por fecha del gasto',dato('Gastos vigentes','$115.000')+dato('Gastos anulados','$0')+dato('Pendientes al corte','$75.000'))}</div>`
+}
+function informe(id){
+ const exceso=id==='I02'
+ return hero('Informe de ventas','Incluye todos los vendedores y estados del período. Máximo 1.000 ventas por archivo.','FileSpreadsheet',btn('Volver a ventas','ArrowLeft'))+
+ `<div class="box filtros">${fechas('Venta · ',!exceso)+(exceso?'':btn('Exportar a Excel','Download','principal'))}</div>`+
+ (exceso?aviso('La consulta tiene 1.001 ventas','Acota las fechas a 1.000 ventas o menos. No se generó un archivo parcial.'):'')+
+ box('Grado clásico · Álbum','<p>Venta 72af3051 · 13 dic 2026</p><br>'+seis)+
+ (exceso?'<div class="pie">Muestra de la página · 1–25 de 1.001 · Página 1 de 41'+btn('Siguiente')+'</div>':box('Retrato familiar','<p>Venta 82fd6213 · 13 dic 2026</p><br>'+cifras(['300.000','60.000','0','60.000','300.000','240.000']))+box('Grado digital','<p>Venta 36be7324 · 13 dic 2026</p><br>'+cifras(['220.000','110.000','0','110.000','220.000','110.000']))+pag(3))
+}
+
+function dialogo(pago){
+ const titulo=pago?'Confirmar pago':'Confirmar recaudo'
+ return `<div class="fondo"><section class="modal"><h2>${titulo}</h2><p>${pago?'¿Confirmas el pago total de $55.000 por transporte de equipos el 13 de diciembre de 2026?':'¿Confirmas que recibiste $80.000 de Lina Prado por transferencia para el recibo A · 000184?'}</p>
+ <b>${pago?'Transferencia · Referencia 0000217':'Venta 72af3051 · Ceremonia Norte'}</b>
+ <div class="fila">${btn('Cancelar')+btn(titulo,'','principal')}</div></section></div>`
+}
+function dibujar(){
+ const id=$('vista').value, oscuro=$('tema').value==='Oscuro'||($('tema').value==='Sistema'&&sistema.matches)
+ $('lienzo').classList.toggle('dark',oscuro)
+ $('lienzo').style.width=$('ancho').value
+ const activo=({E01:'R',E04:'R',E05:'G',E08:'R',E09:'R',E11:'G',I01:'V',I02:'V',M04:'R'})[id]||id[0]
+ const seccion=modulos[activo+'01']?activo+'01':'P01'
+ const lateral=`<div class="marca"><img alt="" src="../../apps/web/public/master-express.png"><div>MasterExpress<strong>Control</strong></div></div>`+
+ Object.entries(modulos).map(([k,n])=>(['P01','R01','C01'].includes(k)?`<div class="grupo">${k==='P01'?'Inicio':k==='R01'?'Gestión financiera':'Control financiero'}</div>`:'')+`<div class="opcion ${seccion===k?'actual':''}">${icon(n)}${vistas[k]}${seccion===k?'<span class="derecha">'+icon('ChevronRight')+'</span>':''}</div>`).join('')
+ const cab=`<header><div class="fila"><span class="movil"><span class="centro">${icon('Menu')}</span></span><b class="seccion">${vistas[seccion]}</b></div>
+ <div class="fila"><span class="centro ${['E02','E03'].includes(id)?'':'exito'}">${icon(['E02','E03'].includes(id)?'WifiOff':'Wifi')}</span><span class="centro">${icon($('tema').value==='Sistema'?'Monitor':oscuro?'Moon':'Sun')}</span>
+ <div class="persona"><span class="avi">AS</span><div>${titulo('Ana Sol','Finanzas')}</div><span class="extra">${icon('ChevronDown')}</span></div></div></header>`
+ const contenido=id[0]==='I'?informe(id):activo==='C'?corte(id):activo==='G'?gastos(id):activo==='V'?(id==='V02'?ficha():ventas()):activo==='R'?(['R02','R03','R05','E04','E09'].includes(id)?recibo(id):recaudos(id)):panel(id)
+ let capa=['G03','R03'].includes(id)?dialogo(id==='G03'):''
+ if(id==='M01'||id==='M03')capa='<section class="menu">'+(id==='M01'?titulo('Ana Sol','Finanzas'):'<b>Apariencia</b>')+(id==='M01'?[['UserRound','Mi perfil'],['LogOut','Cerrar sesión']]:[['Sun','Claro'],['Moon','Oscuro'],['Monitor','Sistema']]).map(([i,t])=>`<div class="fila">${icon(i)}${t}${t===$('tema').value?icon('Check'):''}</div>`).join('')+'</section>'
+ if(id==='M02')capa='<div class="fondo" style="padding:0;justify-content:start"><aside style="display:block;width:min(90%,320px);height:100%">'+lateral+'</aside></div>'
+ $('marco').innerHTML=id==='E06'?`<main><div class="box vacio">${ico('LockKeyhole')}<h1>Tu sesión terminó</h1><p>Vuelve a ingresar para consultar el estado de la operación.</p>${btn('Iniciar sesión','','principal')}</div></main>`:`<aside>${lateral}</aside><div id="obra">${cab}<main>${contenido}</main></div>${capa}`
+}
+const sistema=matchMedia('(prefers-color-scheme:dark)')
+sistema.addEventListener('change',dibujar)
+for(const [k,v] of Object.entries(vistas))$('vista').add(new Option(k+' · '+v,k))
+function abrir(){
+ const id=location.hash.slice(1)
+ $('vista').value=Object.hasOwn(vistas,id)?id:'P01'
+ dibujar()
+}
+$('vista').onchange=()=>location.hash=$('vista').value
+$('ancho').onchange=$('tema').onchange=dibujar
+window.onhashchange=abrir
+abrir()
+</script>
+</html>

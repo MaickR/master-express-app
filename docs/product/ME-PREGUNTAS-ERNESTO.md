@@ -30,3 +30,43 @@ Estas decisiones siguen abiertas. El sistema mantiene las reglas vigentes mientr
 26. ¿Qué evidencia exige el pago de un gasto y quién decide una discrepancia o solicita una reversión? ¿Se permite un pago dividido o basta el pago único vigente?
 27. ¿Qué períodos, medios y cortes necesita la conciliación? ¿Quién revisa un desfase, una entrega parcial o una confirmación tardía y qué debe conservar el acta o informe resultante?
 28. ¿Cómo se calculan, acreditan y auditan las comisiones si llegan a formar parte del alcance? El núcleo actual carece de liquidación de comisiones.
+
+## Procedimiento acumulativo
+
+Este es el registro canónico. Conservar los números 1–28, incluso las decisiones resueltas. Buscar primero por proceso y ampliar la entrada relacionada sin renumerar ni borrar la historia. Asignar el siguiente entero solo a una decisión distinta. Registrar ID, rol y proceso, contexto, pregunta concreta, regla vigente o alternativa provisional, motivo, riesgo, funcionalidad, momento de revisión y estado. Al resolver, anexar fecha, responsable, decisión y referencia verificable. Actualizar los documentos dependientes sin convertir una solución provisional en aprobación.
+
+Continuar con las reglas vigentes y el menor acceso compatible. Agrupar la revisión por hito. Si una respuesta es indispensable para mover dinero de forma segura, diferir y ocultar únicamente esa acción. Mantener las demás capacidades autorizadas. No pedir a Ernesto una nueva decisión por cada pantalla. Una discrepancia entre fuentes se documenta y se resuelve con el responsable antes de implementar la parte afectada.
+
+## Ampliación de Finanzas en ME-FIN-F0
+
+Las preguntas 11, 14–18, 25–28 conservan sus IDs. En particular, 25 cubre mantener alcance global o limitar por institución, sede, equipo o turno. Por ahora rige la lectura global comercial observada, con las excepciones de [permisos](ME-PERMISOS.md#control-financiero-por-acción). Los filtros no constituyen segmentación. Revisar antes de ampliar visibilidad o exportación. Mientras se resuelven 16, 17, 26 y 27, cotejar con evidencia disponible y abstenerse de confirmar diferencias. No se prescribe documento, aprobación o cierre contable.
+
+### 29. Contexto para localizar movimientos
+
+- **Rol y proceso.** Finanzas, búsqueda de ventas y verificación de gastos.
+- **Contexto.** Los recibos incluyen nombre y ceremonia. La consulta histórica de ventas de Finanzas no generaliza estos datos a ventas sin recibo. La lista de pendientes de gasto no entrega responsable ni programación.
+- **Pregunta.** ¿Qué identificación mínima del graduando, responsable y programación se puede mostrar o buscar en cada lista para diferenciar homónimos y gastos parecidos?
+- **Regla provisional.** Usar la referencia, autor y fecha ya autorizados. Para ventas con recibo consultar su contexto comercial existente. Para gastos ambiguos pedir cotejo a Administración sin pagar.
+- **Motivo y riesgo.** Evitar tanto un cruce incorrecto como divulgar datos de personas o de la agenda sin concesión.
+- **Funcionalidad y revisión.** V01, V02, G01, G02 y selectores de C01. Revisar antes de añadir campos o filtros P2 junto con 25.
+- **Estado.** Abierta.
+
+### 30. Resultado de un pago tras reiniciar
+
+- **Rol y proceso.** Finanzas y Administración, recuperación de pagos de gasto.
+- **Contexto.** Tras perder la respuesta y cerrar la sesión, el gasto puede salir de pendientes por pago o anulación. El corte solo acredita agregados.
+- **Pregunta.** ¿Puede Finanzas consultar después del reinicio el resultado de sus propios pagos por gasto y fecha, qué campos necesita y quién verifica una operación resuelta por otra cuenta?
+- **Regla provisional.** Mantener la misma intención mientras esté disponible en memoria. Sin ella, consultar el estado permitido y pedir verificación a Administración si resulta inconcluso. No repetir el pago a ciegas ni abrir el historial administrativo.
+- **Motivo y riesgo.** Evitar atribuir un pago a la cuenta equivocada, repetir un desembolso o revelar auditoría ajena.
+- **Funcionalidad y revisión.** G03, G04 y E11. Revisar con 25–27 antes de habilitar consulta individual de pagados o recuperación automática en F3.
+- **Estado.** Abierta.
+
+### 31. Informe de un día con más de mil ventas
+
+- **Rol y proceso.** Finanzas y Administración, entrega del informe de ventas.
+- **Contexto.** El archivo actual solo recorta por fechas civiles y admite 1.000 ventas.
+- **Pregunta.** ¿Se requiere entregar todas las ventas de un mismo día cuando exceden 1.000 y, de ser así, qué división y destinatarios son aceptables?
+- **Regla provisional.** Acotar por fechas cuando sea posible. Si el día solo excede el máximo, conservar la consulta y diferir ese archivo completo.
+- **Motivo y riesgo.** Evitar informes parciales presentados como totales y extracciones más amplias que las autorizadas.
+- **Funcionalidad y revisión.** I02, revisar con 1, 2 y 25 antes de ampliar exportaciones.
+- **Estado.** Abierta.

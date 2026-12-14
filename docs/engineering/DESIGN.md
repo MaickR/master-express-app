@@ -151,3 +151,9 @@ En ME-VEN-08C, Nueva venta reúne graduando, paquetes y pago inicial en una pant
 El encabezado operativo alinea el saludo y la acción de venta. La primera sección reúne tres métricas de actividad y tres cifras financieras. Las tarjetas enlazadas ofrecen un solo foco visible por indicador. La programación y las operaciones por atender forman dos columnas cuando hay ancho y se apilan en teléfono. La ficha compartida de ceremonia conserva sus datos etiquetados y devuelve el foco al botón que la abrió.
 
 Las filas de atención separan dispositivo y servidor. Enlazan a listados con filtro visible. La cartera agrupa los tres importes complementarios con ayuda breve. En la desconexión se muestra la hora de la copia y solo las métricas que la copia puede respaldar. La composición reutiliza Inter, los tokens semánticos, Lucide y los tres temas del panel. La aceptación visual corresponde al propietario.
+
+## Revisión de composición de Finanzas
+
+La [especificación visual y sus identificadores](../product/ME-FINANZAS.md#referencias-de-diseño) y el [visor F0](../product/finanzas-f0.html) son propuestas. Registrar versión y aprobación del propietario por vista, estado y composición compartida. Aplicar ME-REG-DESIGN-01 a cada referencia aprobada y obtener aprobación previa de desviaciones materiales justificadas, incluidas las de orden, navegación, acciones o comportamiento adaptable.
+
+Distinguir cantidad de tareas e importe con etiquetas y jerarquía. Una cifra enlazada conserva la misma población y criterio temporal en destino. Identificar el dato desconocido sin dibujar un cero. Mostrar el momento que explica cada valor y la hora de la última respuesta válida. Conservar el detalle y sus acciones vigentes hasta disponer de su reemplazo comprobado.
