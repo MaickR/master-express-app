@@ -49,3 +49,9 @@ Las referencias indican el registro histórico o el código contrastado. La prue
 - Una serie y una referencia localizan el movimiento para la persona. Al abrirlo, verificar la pareja venta y abono en servidor y comprobar la correspondencia de la respuesta en el cliente antes de presentar acciones. Incluir el recibo 26 en una venta con varias páginas.
 - El panel separa tres relojes. Aplicar la fecha local a cada hecho económico y dirigir el indicador de recaudo al corte por confirmación. La bandeja por registro puede contener otra población.
 - La prueba de 1.024 px con texto al 200 % detectó controles comprimidos. Comprobar el espacio real dentro del marco y las áreas interactivas. La ausencia de scroll horizontal por sí sola no acredita legibilidad.
+
+### Recaudo y sesión en ME-FIN-F2
+
+- Un cierre de diálogo o una respuesta perdida pueden ocurrir después de enviar la solicitud. El bloqueo inmediato, el recibo exacto y la identidad de sesión son controles distintos. El importe y autoría se verifican al consultar.
+- Hold de QA antes del envío y corte después de que responde Laravel son pruebas distintas. El segundo se acredita con una escritura MySQL y un único registro de auditoría. Con HTML aún disponible se puede comprobar la caída exclusiva del API.
+- Al ampliar texto, los botones del diálogo deben poder envolver su etiqueta y conservar las dimensiones táctiles. Medir después de que termine la animación y comprobar el foco con teclado.

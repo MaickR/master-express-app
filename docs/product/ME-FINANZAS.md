@@ -1,5 +1,7 @@
 # Finanzas · Especificación de V1
 
+**ME-FIN-F2 · 14 de diciembre de 2026.** El recorrido de confirmación y recuperación está en [Entrega de ME-FIN-F2](#entrega-de-me-fin-f2).
+
 **ME-FIN-F1 · 14 de diciembre de 2026 · Alcance y diseño F0 aprobados para construir F1.** Ver [implementación, evidencias y límites de F1](#entrega-de-me-fin-f1). La autorización de construcción no acredita aceptación humana del producto ni habilita F2.
 
 **Antecedente ME-FIN-F0 · 13 de diciembre de 2026.** Base `041a9826f9f70ae74c4353b0beeff75ba9aeb87a` de `develop`, squash del PR #31. Esta revisión actualiza el diagnóstico de ME-CLOSE-VEN. El diagnóstico, las propuestas y las evidencias F0 se conservan con su fecha y base. Los resultados de F1 prevalecen para el código actual.
@@ -309,3 +311,61 @@ Cada PASS corresponde únicamente a la comprobación descrita. La [matriz comple
 | FN32 | PASS de autorización de alcance y referencia F1 por instrucción del propietario | NOT TESTED aceptación estética y operativa del producto. Reservar primer ingreso |
 
 **Siguiente puerta.** FN12 tiene evidencia parcial de un POST 200 en el flujo anterior. FN12–FN23 y FN30–FN31 continúan abiertos. La coexistencia de pagos, confirmaciones, corte e informe no acredita los ciclos especializados. F2 deberá abordar intención, concurrencia, respuesta incierta, revocación y recuperación manual del recaudo según FN12–FN16. Mantener las decisiones comerciales abiertas, en particular 25, 29 y 30. No se añadieron preguntas ni se modificaron IDs. Sin PR, merge, despliegue ni inicio de F2.
+
+### Plan de ejecución ME-FIN-F2
+
+Finanzas coteja el recibo exacto y su venta con el dinero recibido. R03 muestra el contexto que ya existe y permite cancelar ante discrepancias. Laravel conserva la autorización, el bloqueo, la separación de actores y la auditoría comercial. El navegador mantiene la intención en memoria por cuenta y recibo mientras verifica la sesión. Si el POST queda sin resultado verificable, ofrece consultar primero. Un resultado confirmado muestra autor y fecha oficiales. Si sigue pendiente, solo un gesto explícito repite el mismo cuerpo. Después de un reinicio se localiza el recibo por referencia. La cuenta reservada y la venta de revisión se mantienen en la base de aceptación. F2-01 a F2-30 se verifican en una base separada, con dos procesos para concurrencia y una interrupción posterior al commit real para recuperación.
+
+### Entrega de ME-FIN-F2
+
+**14 de diciembre de 2026.** Base local y remota `d01447a23c5b685d1a49db87eb2ffcecc30ec31f` en `feat/finanzas-base`. Base común con develop `041a9826f9f70ae74c4353b0beeff75ba9aeb87a`. Preflight limpio. F2 se limita a recaudos y al comportamiento de sesión y consultas que necesitan. Continúan abiertas las preguntas 25, 29 y 30. El ámbito global provisional, las restricciones de Finanzas y los contratos de gastos conservan sus reglas.
+
+#### Implementación y evidencia
+
+- El flujo anterior retenía la intención en el componente, dependía del siguiente renderizado para bloquear una segunda activación y podía indicar que no se confirmó aunque el servidor ya hubiera escrito. Ahora la ficha, el diálogo y la consulta exacta usan una intención por cuenta y recibo en memoria del panel, con bloqueo síncrono y cancelación al abandonar la identidad. Si se pierde la intención tras salir o reiniciar, se localiza el movimiento por referencia.
+- R03 reutiliza `ConfirmacionAccion` con contexto de venta, graduando, referencia, importe y medio. El foco inicial queda en Cancelar. E04 muestra el estado por comprobar antes del detalle y ofrece una lectura manual. Un pendiente ya consultado admite reintento explícito con el mismo cuerpo. R05 muestra fecha y confirmador. E09 explica la separación con una sola indicación. Se conservan `PanelOperativo`, `EstadoOperativo`, campos, paginadores, formateadores y cliente de sesión. `Operacion` conserva el uso de gastos.
+- El POST existente recibe `operation_id` en el cuerpo. El cliente añade `cuenta_finanzas` como parámetro de concordancia, validado contra la sesión. La transacción bloquea cuenta, venta y recibo, revalida versión, flags y rol, aplica separación y persiste el resultado y la auditoría comercial. Las nuevas constancias añaden importe ya registrado, confirmador, instante persistido e identificador. Una repetición autorizada devuelve el resultado guardado. Las operaciones históricas conservan su respuesta original. En recuperación se lee el detalle exacto antes de presentar el resultado con la autoría oficial. TanStack Query invalida lecturas del actor tras comprobar la confirmación.
+- La evidencia de recuperación usó Chrome real y la base 3364. Se detuvo una petición antes de llegar a Laravel y otra respuesta después de recibir 200 de Laravel. En el segundo caso se verificaron el confirmador y el instante mediante GET y un único registro de auditoría MySQL. Consultar estado y reiniciar mantuvieron la ausencia de POST repetido. Con API apagada y HTML disponible se volvió a verificar la lectura y la necesidad de acción explícita.
+- Las sumas de la venta de control se contrastaron en este orden, vendido, registrado, confirmado, por verificar, saldo y máximo. Inicial `500000 / 200000 / 120000 / 80000 / 380000 / 300000`. Después de 80.000 `500000 / 200000 / 200000 / 0 / 300000 / 300000`. Último abono pendiente `500000 / 500000 / 200000 / 300000 / 300000 / 0`. Saldada `500000 / 500000 / 500000 / 0 / 0 / 0`. El saldo del panel bajó 300.000 COP al confirmar el último recibo. Se cotejaron UI, MySQL, API en F/A/V y filas del informe vigente.
+- PHPUnit de MySQL aislado, 22 pruebas y 1.171 aserciones, incluidas confirmación, idempotencia y carrera. La carrera bloqueó la venta hasta que llegaron dos procesos independientes, con 200 y 409 y un solo confirmador. Node focalizado de Vendedor y Excel, 13 pruebas. Pint, ESLint, TypeScript, build Vite y verificación de Git. Se aplicó el esquema existente a QA 3364, sin migraciones nuevas.
+- Hallazgos iniciales. El primer Typecheck detectó que agregar detalle al componente compartido hacía obligatoria la propiedad para Administración. Se hizo opcional. Pint detectó formato en las pruebas nuevas y se corrigió. Al medir un diálogo durante su animación se observó un tamaño transitorio inferior a 44 px. Pasada la animación, el defecto real a 320 px y texto 200 % era la etiqueta sin envoltura. Se ajustaron los controles y se repitió la matriz. Un contador del guion incluyó el POST de prueba CSRF y un clic de selección precedió a la espera del filtro. Los guiones se separaron por escenario y se repitieron con referencias distintas.
+- Entorno de titular en [5265](http://127.0.0.1:5265/comercial/finanzas), PHP 8065 y base revisada de F1 en 3361. Compilación F2 en D, servicio de origen aislado y cookie propia. Schema `masterexpress_control_test`, 26 migraciones, 0 pendientes, mismas flags de F1. La cuenta de primer ingreso sigue intacta. La referencia A 000184 y la venta de 500.000 conservan los valores iniciales. El acceso utiliza DPAPI de F1 y la guía local `qa.local/fin-f2/REVISION.md`.
+
+#### Matriz F2-01 a F2-30
+
+| Caso y FN | Resultado de la comprobación | Evidencia y alcance |
+| --- | --- | --- |
+| F2-01 · FN08/12 | PASS | Detalle exacto de 000184 y control de UUID con 26 recibos en pruebas focalizadas |
+| F2-02 · FN14/26 | PASS | Cancelar y Escape, cero POST, foco restaurado |
+| F2-03 · FN14 | PASS | Cotejo con cancelación y lectura pendiente, sin escritura |
+| F2-04 · FN12 | PASS | Confirmación en React, servidor con 200 y una sola escritura |
+| F2-05 · FN12 | PASS | Confirmador e instante en constancia y detalle cotejados con MySQL |
+| F2-06 · FN13 | PASS | Sin acción en E09 y 403 real de la cuenta registradora |
+| F2-07 · FN13 | PASS | Leo Río abre Vendedor, cambia a Finanzas y conserva la restricción |
+| F2-08 · FN13 | PASS | Importe, actor, fecha y cuenta en cuerpo rechazados, cuenta de sesión ajena 403 |
+| F2-09 · FN08/13 | PASS | Otro UUID de venta devuelve 404 para el recibo |
+| F2-10 · FN14 | PASS | Doble activación en el mismo ciclo, se emitió un solo POST. Interacción física simultánea pendiente |
+| F2-11 · FN15/25 | PASS | Dos pestañas del mismo usuario envían una vez cada una y ven el mismo resultado oficial |
+| F2-12 · FN15 | PASS | Dos procesos, 200 y 409, una auditoría MySQL. En Chrome el perdedor vio a Eva Luz como autora real |
+| F2-13 · FN15 | PASS | Repetición con mismo UUID, mismo actor y ruta devuelve el JSON guardado |
+| F2-14 · FN15 | PASS | Reusar UUID con otro recibo da 409 y conserva el movimiento |
+| F2-15 · FN16 | PASS | Interrupción controlada antes de enviar al servidor, GET real aún pendiente |
+| F2-16 · FN16 | PASS | Corte en respuesta 200 real, GET posterior confirmado y única auditoría MySQL |
+| F2-17 · FN16 | PASS | Lectura manual tras el corte con y sin commit. Solo el pendiente reenvía con el mismo UUID mediante gesto explícito |
+| F2-18 · FN16/24 | PASS | Recarga y nueva sesión de Chrome localizan por referencia sin POST de recuperación |
+| F2-19 · FN16/25 | PASS | Suspensión por Administración entre envío interrumpido y recuperación. Se retiró la ficha, sin escritura |
+| F2-20 · FN25 | PASS | Respuesta 200 retenida tras el commit. Salida en segunda pestaña e ingreso de otra cuenta, sin constancia cruzada |
+| F2-21 · FN25 | PASS | Retiro de cookies durante el detalle, página de ingreso y datos retirados. Prueba controlada de pérdida efectiva de sesión |
+| F2-22 · FN25 | PASS | 419 real sin CSRF y flujo vigente vuelve a solicitar la protección |
+| F2-23 · FN24 | PASS | Chrome emuló falta de red en la ficha y recuperó sesión y datos sin POST automático |
+| F2-24 · FN24 | PASS | PHP QA detenido y HTML 200. Recuperación posterior de intención y reintento manual idéntico |
+| F2-25 · FN24/31 | PASS F2 | IndexedDB vacío, sin intención en almacenamiento web y caché pública del Worker. Actualización integral de PWA corresponde a la fase prevista |
+| F2-26 · FN10/29 | PASS | Consistencia del panel y lectura por otra sesión sin recarga. La sesión observadora revalidó la cartera en 19,6 s |
+| F2-27 · FN10/12 | PASS | Registro real de 300.000 por Vendedor y confirmación en Finanzas hasta saldo y máximo cero. Lectura de ambos roles y Administración |
+| F2-28 · FN26 | PASS | Regreso conserva búsqueda y pestaña, estado revalidado. Reutiliza restauración de página de F1 |
+| F2-29 · FN27/28/32 | PASS técnico | Chrome a 320, 390, 820, 1.024 y 1.440 px con texto al 100 % y 200 %, Claro, Oscuro y Sistema. Diálogo inspeccionado, teclado, foco, Escape y reflujo. Texto mínimo medido 5,28:1. Cadena larga e importe de longitud extrema simulados sobre una ficha real. Lectores físicos y aceptación estética pendientes |
+| F2-30 · FN24/25/30/32 | PASS focalizado | Regresiones MySQL de Finanzas, Vendedor, histórico, multipaquete, gastos y Node de Excel/PWA. Sesiones reales de tres roles. Gasto, informes especializados y el recorrido integral de F3/F4 conservan sus propios criterios |
+
+**Dictámenes.** GO técnico para confirmación, concurrencia, exactitud monetaria, recuperación y seguridad en el alcance probado. GO de fidelidad técnica para las referencias ejercitadas. Aceptación humana y dispositivos físicos pendientes. Preparación para F3 acreditada sobre contratos vigentes. Preparación para revisión humana con la guía local.
+
+En QA, el servidor estático de pruebas se detuvo al solicitar archivos durante el reemplazo del build. Reinició con el build estable antes de repetir F2-26. La política de ejecución bloqueó la eliminación recursiva de los perfiles temporales de Chrome delimitados en `qa.local/fin-f2`. Permanecen fuera de Git. Se preservaron la evidencia, las bases, los scripts y los almacenes DPAPI.

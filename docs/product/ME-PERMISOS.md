@@ -61,3 +61,7 @@ Matriz de `041a982` actualizada en ME-FIN-F1. A representa Administración, F Fi
 La separación se comprueba con la identidad estable de la cuenta. Cambiar de panel no cambia ese ID. No afirmar detección automática de dos cuentas distintas de una misma persona. Filtrar por institución, turno, sede o equipo no crea un permiso. La decisión 25 sigue abierta. El acceso global observado no autoriza ampliar datos, acciones o exportaciones.
 
 **FN03 verificado en F1.** `recibos` parte de `ventasVisibles`. Sin Vendedor vigente, una asignación residual ya no basta. Comercial apagado impide la consulta. La comprobación opcional de `cuenta_finanzas` rechaza discordancia con la sesión o falta de rol F. Omitirla conserva las reglas propias del recurso. Véase [pruebas de F1](ME-FINANZAS.md#entrega-de-me-fin-f1).
+
+### Confirmación de recaudos en F2
+
+La cuenta con Finanzas activa puede confirmar un recibo de la venta indicada si otra cuenta lo registró y si sigue pendiente. El registro y la confirmación se asocian a IDs de cuenta, también en multirrol. Comprobar sesión y autorización otra vez dentro de la transacción. El cliente F2 adjunta `cuenta_finanzas` en la consulta de la solicitud para impedir que un cambio de cuenta entre comprobación y envío atribuya el POST a otro actor. El middleware valida ese dato contra la sesión. La consulta exacta tiene la misma concesión de Finanzas que en F1. Administración conserva lectura y auditoría y requiere Finanzas para confirmar. Véase [contrato y evidencias](ME-FINANZAS.md#entrega-de-me-fin-f2).

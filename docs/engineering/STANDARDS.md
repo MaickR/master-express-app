@@ -132,3 +132,7 @@ Las entregas deben diferenciar QA aislado de aceptación persistente. Mantenga c
 - Use versionado semántico y actualice el `CHANGELOG` en las publicaciones de versiones. Mantenga LF en archivos de texto y conserve los binarios mediante las reglas de `.gitattributes`.
 - Confirme por separado la autorización de commit, push, PR, merge y deploy, además de las demás operaciones enumeradas en la guía para agentes.
 - Cuando el cierre requiera PR, entregar título y descripción completos, listos para copiar y pegar, con alcance, cambios, pruebas y límites, migraciones, riesgos y pendientes. Preparar el texto no autoriza abrir el PR.
+
+### Confirmaciones en línea con resultado incierto
+
+Asegure la intención sin esperar un renderizado. Una escritura incierta exige revalidar identidad y recurso con una lectura antes de ofrecer otra escritura. Resuelva una operación confirmada con la autoría del servidor. Solo una acción explícita puede repetir la misma intención e identificador. Verifique el caso posterior al commit interrumpiendo una respuesta real y cotejando el registro y su auditoría en otra lectura. Compruebe además una interrupción previa a la escritura. Estos controles se ejercitan en [F2-10 a F2-25](../product/ME-FINANZAS.md#entrega-de-me-fin-f2).
