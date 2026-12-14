@@ -204,7 +204,7 @@ p{margin-top:4px}
  .tarea .num{grid-column:1}
  .tarea .num{max-width:none;width:100%;text-align:left;padding-left:46px}
  .modal .boton{width:100%}
- .hero>.boton{width:100%}
+ .hero>.boton,main>.entre>.boton.principal{width:100%}
  .tarjeta{gap:8px}
 }
 @container(min-width:400px){.seccion{display:block}}
@@ -333,7 +333,7 @@ function panel(id){
  if(id==='E10')return cab+aviso('Al día','No hay recibos por verificar, gastos por pagar ni ventas con saldo.','ok')+box('Actividad de hoy',dato('Valor vendido','$0')+dato('Recaudo confirmado','$0')+dato('Resultado de caja','$0'))
  if(id==='E07')return cab+box('Consultando movimientos…','<div class="sombra"></div><div class="sombra" style="width:60%"></div>')
  return cab+`<section class="espacio"><div class="entre"><h2>Por atender</h2><span class="leve">Todo el ámbito autorizado · Actualizado a las 11:05</span></div>
- <div class="box" style="padding-top:4px">${task('Receipt','3 recibos por verificar','Sin límite de fecha · Incluye registros propios','$250.000','aviso')}
+ <div class="box" style="padding-top:4px">${task('Receipt','3 recibos por verificar','Otra persona debe confirmar los recibos que registraste.','$250.000','aviso')}
  ${task('Banknote','2 gastos por pagar','Pagos pendientes de registro','$75.000','aviso')}
  ${task('Wallet','3 ventas con saldo','Cartera actual','$900.000','info')}</div></section>
  <section class="espacio"><div class="entre"><h2>Actividad de hoy</h2><span class="leve">Pesos colombianos · COP</span></div>
@@ -356,13 +356,13 @@ const lineas=()=>box('Paquetes de la venta',dato('Grado clásico · Foto impresa
 const seis=cifras(['500.000','200.000','120.000','80.000','380.000','300.000'])
 function recibo(id){
  if(id==='R05')return hero('Recibo A · 000181','Lina Prado · Ceremonia Norte','Receipt',btn('Volver a confirmados','ArrowLeft'))+
- '<div class="dos">'+box('Datos del recaudo',dato('Estado',estado('Confirmado',true))+dato('Importe del recibo','$120.000')+dato('Medio','Efectivo')+dato('Registró','Leo Río · Cuenta 25')+dato('Fecha de registro','13 dic 2026 · 09:28')+dato('Confirmó','Eva Luz · Cuenta 50')+dato('Confirmación','13 dic 2026 · 09:46'))+'<div class="espacio">'+box('Venta 72af3051',dato('Vendedor','Leo Río · Cuenta 25')+dato('Total vendido','$500.000')+btn('Ver venta','ArrowRight','libre'))+lineas()+'</div></div>'
+ '<div class="dos">'+box('Datos del recaudo',dato('Estado',estado('Confirmado',true))+dato('Importe del recibo','$120.000')+dato('Medio','Efectivo')+dato('Registró','Leo Río · Cuenta 25')+dato('Fecha de registro','13 dic 2026 · 09:28')+dato('Confirmó','Eva Luz · Cuenta 50')+dato('Confirmación','13 dic 2026 · 09:46'))+'<div class="espacio">'+box('Venta <span class="leve">72af3051</span>',dato('Vendedor','Leo Río · Cuenta 25')+dato('Total vendido','$500.000')+btn('Ver venta','ArrowRight','libre'))+lineas()+'</div></div>'
  const propio=id==='E09',duda=id==='E04'
  return hero('Recibo A · 000184','Lina Prado · Ceremonia Norte','Receipt',btn('Volver a recaudos','ArrowLeft'))+
  (duda?aviso('Resultado por comprobar','La respuesta no llegó. Consulta el recibo antes de intentar de nuevo.'):'')+
  `<div class="dos">${box('Datos del recaudo',dato('Estado',duda?'Por comprobar':estado('Por verificar'))+dato('Importe del recibo','$80.000')+dato('Medio','Transferencia')+dato('Registró',propio?'Ana Sol · Cuenta 47':'Leo Río · Cuenta 25')+dato('Fecha de registro','13 dic 2026 · 10:42')+dato('Confirmó','Pendiente'))}
- <div class="espacio">${box('Venta 72af3051',dato('Vendedor',propio?'Ana Sol · Cuenta 47':'Leo Río · Cuenta 25')+dato('Total vendido','$500.000')+btn('Ver venta','ArrowRight','libre'))}${lineas()}</div></div>`+
- (propio?aviso('Debe confirmar otra persona','Registraste este abono. Otra cuenta de Finanzas debe revisarlo.','info'):
+ <div class="espacio">${box('Venta <span class="leve">72af3051</span>',dato('Vendedor',propio?'Ana Sol · Cuenta 47':'Leo Río · Cuenta 25')+dato('Total vendido','$500.000')+btn('Ver venta','ArrowRight','libre'))}${lineas()}</div></div>`+
+ (propio?aviso('Debe confirmar otra persona','Registraste este abono. Otra persona de Finanzas debe confirmar el recaudo.','info'):
  `<div class="entre"><span class="leve">${duda?'No vuelvas a registrar el pago.':'Verifica la referencia, el medio y el importe completo.'}</span>${duda?btn('Consultar estado','RefreshCw','principal'):btn('Confirmar recaudo','CircleCheck','principal')}</div>`)
 }
 function ventas(){
@@ -372,7 +372,7 @@ function ventas(){
  [venta,titulo('Leo Río','Cuenta 25'),'$500.000','$80.000','$380.000'],[venta2,titulo('Inés Paz','Cuenta 31'),'$300.000','$60.000','$300.000'],[venta3,titulo('Leo Río','Cuenta 25'),'$220.000','$110.000','$220.000']])
 }
 function ficha(){
- return hero('Venta 72af3051','13 dic 2026 · Leo Río · Cuenta 25 · Vendedor activo','Wallet',btn('Volver a ventas','ArrowLeft'))+
+ return hero('Venta registrada por Leo Río','13 dic 2026 · Cuenta 25 · Vendedor activo · Venta 72af3051','Wallet',btn('Volver a ventas','ArrowLeft'))+
  lineas()+seis+'<div class="espacio"><div class="entre"><h2>Recibos de la venta</h2>'+btn('Todos los recibos','ChevronDown')+'</div>'+
  tabla('1fr 1fr .85fr 1fr 1fr',['Recibo','Medio','$Importe','Estado','Acción'],[pendientes[0],confirmado].map(f=>[f[0],...f.slice(2),btn('Ver recibo','ChevronRight','libre')]))+'</div>'
 }

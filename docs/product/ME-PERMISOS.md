@@ -40,12 +40,13 @@ El vendedor conserva únicamente las ventas propias con asignación vigente. El 
 
 ## Control financiero por acción
 
-Complemento de la matriz vigente en `041a982`. A representa Administración, F Finanzas y V Vendedor, cada uno sin roles adicionales. El grupo Otras cuentas incluye Colaborador, Graduando, Institución e Inventario sin concesión financiera. Una cuenta suspendida, sesión revocada o cambio de clave pendiente no puede operar. Denegar ante falta de concesión es criterio exigido, con la salvedad de lectura indicada abajo.
+Matriz de `041a982` actualizada en ME-FIN-F1. A representa Administración, F Finanzas y V Vendedor, cada uno sin roles adicionales. El grupo Otras cuentas incluye Colaborador, Graduando, Institución e Inventario sin concesión financiera. Una cuenta suspendida, sesión revocada o cambio de clave pendiente no puede operar. Cada lectura exige autorización vigente.
 
 | Acción y recurso | Ámbito | A | F | V | Otras cuentas | Multirrol habilitado |
 | --- | --- | --- | --- | --- | --- | --- |
-| Entrar en `/comercial/finanzas` y abrir el futuro panel | Propia sesión, Comercial | No | Sí, panel futuro propuesto | No | No | Solo con F |
+| Entrar en `/comercial/finanzas` y consultar `panel-finanzas` | Propia sesión, Comercial | No | Sí | No | No | Solo con F |
 | Consultar ventas y recibos | Global comercial para A/F, provisional para F | Sí | Sí | Solo autor y ámbito vigente | No | En modo propio exigir V y ámbito propio, en histórico A o F |
+| Seleccionar `abono_id` en el detalle histórico | Solo si coincide con la venta solicitada | No | Sí | No | No | Solo con F y sin modo propio ni página |
 | Consultar autores, incluso tras rotación | Historial de ventas y recibos | Sí | Sí | Sin historial administrativo | No | A o F, sin combinar historial con propias |
 | Registrar venta o abono | Asignación vigente, venta propia al abonar | No | No | Sí | No | Solo con V y su ámbito |
 | Confirmar recibo | Abono existente de esa venta, sin confirmar | No | Sí, otra cuenta | No | No | F y actor distinto de registrado_por, incluso con V |
@@ -59,4 +60,4 @@ Complemento de la matriz vigente en `041a982`. A representa Administración, F F
 
 La separación se comprueba con la identidad estable de la cuenta. Cambiar de panel no cambia ese ID. No afirmar detección automática de dos cuentas distintas de una misma persona. Filtrar por institución, turno, sede o equipo no crea un permiso. La decisión 25 sigue abierta. El acceso global observado no autoriza ampliar datos, acciones o exportaciones.
 
-**Pendiente de verificación.** La rama no global de `ComercialController::recibos` aplica predicados de autor y ámbito sin la llamada explícita a autorización de Vendedor que hace la consulta de ventas. Comprobar FN03 antes de acreditar la denegación, incluso tras retirar el rol y conservar asignaciones. Véase [diagnóstico](ME-FINANZAS.md#diagnóstico-y-reutilización-en-041a982).
+**FN03 verificado en F1.** `recibos` parte de `ventasVisibles`. Sin Vendedor vigente, una asignación residual ya no basta. Comercial apagado impide la consulta. La comprobación opcional de `cuenta_finanzas` rechaza discordancia con la sesión o falta de rol F. Omitirla conserva las reglas propias del recurso. Véase [pruebas de F1](ME-FINANZAS.md#entrega-de-me-fin-f1).

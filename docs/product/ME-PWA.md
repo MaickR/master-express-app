@@ -68,7 +68,7 @@ Referencias técnicas para la fase de implementación. [Web App Manifest](https:
 
 ## Recuperación de Finanzas en línea
 
-F0 mantiene las restricciones de Finanzas. La siguiente interacción se propone para F1–F3 y no autoriza copia, cola, almacenamiento local de intenciones ni sincronización financiera en segundo plano.
+En F1 el panel y las consultas revalidan la sesión y leen en línea. La búsqueda privada, selección y posición permanecen en memoria por cuenta y entrada. Tras recarga se recuperan solo criterios públicos. Las reglas de intención y recuperación especializada siguientes siguen como objetivos de F2–F3. No se autoriza copia, cola, almacenamiento local de intenciones ni sincronización financiera en segundo plano.
 
 - Distinguir falta de red, servicio inaccesible y pérdida de autorización. En frío sin conexión conservar apertura pública. Con sesión abierta, detener operaciones y descargas, señalar información desconocida o desactualizada y revalidar cuenta, rol y datos antes de reanudar. No usar la copia de Vendedor aunque la cuenta sea multirrol.
 - Conservar campos recuperables únicamente en memoria de la misma sesión. Antes del envío fijar una intención y UUID. Ante timeout o respuesta perdida, consultar el estado autorizado y ofrecer solo un reintento manual idéntico cuando aún se conserve la intención. No reenviar al recuperar red o foco.

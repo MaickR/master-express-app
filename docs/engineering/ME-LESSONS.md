@@ -42,3 +42,10 @@ Las referencias indican el registro histórico o el código contrastado. La prue
 - El resumen por fecha de venta, el recibo por registro y el recaudo por confirmación responden preguntas distintas. Un abono de ayer confirmado hoy sirve para probar el enlace correcto de cada cifra. La fecha civil del gasto también se distingue de la de pago.
 - Al salir un gasto de pendientes pudo haber pago o anulación. Un error de transporte no es un rechazo, y repetir un POST con el mismo UUID puede ejecutar la operación si no había llegado. Separar lectura, reintento autorizado y evidencia de persistencia.
 - La inspección de F0 identificó diferencias de autorización entre consultas y de protección entre rutas de escritura. Son hipótesis de riesgo a verificar en [FN03 y FN25](../product/ME-FINANZAS.md#matriz-de-aceptación), sin atribuir incidentes ni pruebas funcionales a esta fase.
+
+## ME-FIN-F1 · Autorización y consulta exacta
+
+- FN03 reprodujo dos lecturas indebidas en el escenario aislado. Una asignación residual puede satisfacer el filtro de ámbito. Comprobar rol y habilitación en la consulta de origen antes de restringir filas. Probar el modo implícito, `propias=0` y `propias=1` después de la rotación.
+- Una serie y una referencia localizan el movimiento para la persona. Al abrirlo, verificar la pareja venta y abono en servidor y comprobar la correspondencia de la respuesta en el cliente antes de presentar acciones. Incluir el recibo 26 en una venta con varias páginas.
+- El panel separa tres relojes. Aplicar la fecha local a cada hecho económico y dirigir el indicador de recaudo al corte por confirmación. La bandeja por registro puede contener otra población.
+- La prueba de 1.024 px con texto al 200 % detectó controles comprimidos. Comprobar el espacio real dentro del marco y las áreas interactivas. La ausencia de scroll horizontal por sí sola no acredita legibilidad.
