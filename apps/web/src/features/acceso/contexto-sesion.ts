@@ -12,6 +12,7 @@ export const ContextoSesion = createContext<{
   iniciar: (datos: Credenciales) => Promise<void>;
   cerrar: () => Promise<void>;
   comprobar: () => void;
+  actualizarIdentidad: () => Promise<void>;
   finalizarCambioDeCredencial: (aviso: string) => Promise<void>;
 } | null>(null);
 

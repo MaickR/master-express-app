@@ -1,0 +1,60 @@
+# Reglas de negocio
+
+El [alcance V1](ME-SCOPE-V1.md) aprueba siete roles y la ausencia de MFA. ME-VEN-07 incorpora la decisión de Ernesto sobre rotación.
+
+La clasificación del identificador de acceso no modifica ventas, recibos, asignaciones ni autoría. El contrato está en [identidad](../engineering/IDENTIDAD.md#identidad-operativa-en-me-ven-08a).
+
+## Rotación de vendedores aprobada
+
+Administración puede suspender o reactivar la misma cuenta y sustituir o restituir el rol Vendedor. Suspender bloquea la cuenta. Cambiar el rol sustituye los permisos internos. Revocar sesiones exige un nuevo ingreso. Retirar una asignación cambia la atención de esa inscripción. Ninguna de estas acciones elimina la identidad, traslada ventas o modifica el precio histórico, las fechas, los recibos o las confirmaciones.
+
+Administración y quien tenga permiso de consulta comercial deben poder localizar los movimientos por su autor original, incluso después de retirar la última asignación. El registro del abono y la confirmación del recaudo conservan responsables independientes. Los cambios de acceso, rol y asignación quedan en la auditoría administrativa. El alcance de cada consulta consta en [Permisos](ME-PERMISOS.md).
+
+## Cadena
+
+Institución, sede o ámbito, evento, ceremonia, identidad operativa del graduando, inscripción, asignación de vendedor, venta, paquete histórico, abono y confirmación de Finanzas.
+
+La cuenta pública de Graduando no es la identidad operativa. El vínculo lo confirma un administrador. Institución opera con rol y vínculo activo.
+
+## Regla provisional vigente
+
+Mientras Ernesto no cierre las preguntas abiertas:
+
+- El vendedor registra ventas y abonos de inscripciones que tiene asignadas.
+- Finanzas confirma el recaudo. Quien registró el abono no lo confirma.
+- Administrador consulta y exporta. El vendedor no exporta el informe de ventas.
+- Descuentos, devoluciones, anulaciones y corrección de recibos quedan fuera del flujo ordinario.
+- La serie y la referencia física son únicas en pareja. La talonera oficial sigue pendiente.
+- Retirar una asignación conserva la venta en la base y quita el ámbito vigente del vendedor. No se inventa un historial visible para el vendedor después del retiro.
+
+## Asignación por ceremonia, provisional de ME-VEN-08B
+
+Ernesto no ha cerrado las preguntas 9 y 19. Esta fase adopta una regla provisional:
+
+- El ámbito vigente de un vendedor es la unión de sus asignaciones individuales y sus autorizaciones de ceremonia. Una asignación individual no autoriza el resto de la ceremonia ni se convierte sola en autorización de ceremonia.
+- Una ceremonia puede autorizar a varios vendedores antes de tener inscripciones. Las inscripciones que se incorporen después entran en ese ámbito sin crear una asignación individual por graduando.
+- Retirar la autorización de ceremonia no retira las asignaciones individuales que sigan vigentes, ni borra ventas, recibos ni confirmaciones. Si todavía queda otra asignación vigente, la retirada no se presenta como revocación total.
+- La autorización de ceremonia no concede administración, no transfiere ventas y no permite ver ni abonar ventas de otro vendedor. Finanzas sigue confirmando el recaudo.
+- El alta operativa crea identidad e inscripción provisionales. No crea cuenta de portal ni presenta la inscripción como verificación de la institución. Con documento válido y sin duplicado, la inscripción puede usarse en la venta y queda pendiente de revisión. Sin documento suficiente, o si el documento coincide con una persona fuera del ámbito, no se habilita la venta y no se revelan datos ajenos. No se fusionan registros por el nombre.
+- El reintento del alta usa un identificador de operación distinto del de una venta. El servidor conserva el resultado y no duplica la persona.
+- La preparación del alta sin conexión conserva únicamente el contexto autorizado. Registrar o recuperar el alta exige conexión y vuelve a comprobar la ceremonia. La venta requiere una inscripción comercializable, incluso cuando el alta proviene de una preparación local.
+
+## Comportamiento observado, no aprobado como cardinalidad
+
+`asignaciones_comerciales` admite varios vendedores por inscripción. `ventas` no impide otra venta de la misma inscripción. `OperacionComercialTest` crea una segunda venta del mismo registro con otro paquete. Eso no decide si una inscripción debería limitarse a una sola venta. Esa parte de la pregunta 12 sigue abierta.
+
+## Varios paquetes en una venta
+
+ME-VEN-08C autoriza una o varias líneas de paquetes distintos dentro de la misma venta. El tope de 20 líneas es técnico. No autoriza repetir el mismo paquete, descuentos, anulaciones, devoluciones ni redistribuir abonos. El precio de cada línea y el total de la venta se copian al registrar. Un cambio posterior del catálogo no los reescribe. El abono pertenece a la venta. Finanzas confirma el recaudo.
+
+## Dinero
+
+El total histórico en pesos enteros es la suma de las líneas de la venta. En una venta de un solo paquete coincide con el precio de la línea. Los abonos por verificar son los registrados menos los confirmados. El saldo financiero resta solo abonos confirmados y el máximo de un abono nuevo resta todos los registrados. Mantenga la precisión entera en interfaz, API, SQL e informes. Agregue los abonos por venta antes de combinar importes con otras relaciones.
+
+El abono es una operación independiente de la confirmación de recaudo. La confirmación exige una persona distinta de quien registró el abono y el permiso vigente de Finanzas. Laravel valida saldo, referencia y concurrencia antes de aceptar movimientos. La confirmación de pago de un gasto exige también un actor de Finanzas distinto de quien registró el gasto. El flujo ordinario conserva el recibo confirmado y bloquea editar o anular un gasto ya pagado. La política de correcciones, reversión y cierre sigue abierta en [las preguntas de Ernesto](ME-PREGUNTAS-ERNESTO.md).
+
+## Idempotencia
+
+`operation_id` es único por actor. El reintento con el mismo contenido devuelve el resultado guardado. Otro contenido con el mismo identificador responde conflicto. El reintento exige sesión y autorización vigentes. No debe revelar el resultado de un ámbito que ya fue revocado. En ME-VEN-03, la lectura y el reintento de una venta aceptada antes del retiro devuelven 404 al vendedor sin asignación. La fila y su operación se conservan.
+
+La venta y su abono inicial expresamente confirmado se preparan juntos en el dispositivo antes del primer envío. Cada operación conserva su propio UUID. El abono espera a que el servidor confirme el identificador de la venta. Un rechazo definitivo de la venta devuelve el abono todavía sin enviar a borrador editable.

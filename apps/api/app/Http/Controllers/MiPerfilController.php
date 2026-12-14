@@ -2,13 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Autenticacion\CambiarIdentificadorInterno;
 use App\Actions\Autenticacion\CorreoVigente;
 use App\Actions\Autenticacion\DesafioDeCorreo;
+use App\Actions\Autenticacion\PruebaDeCambioInicial;
+use App\Actions\Autenticacion\PruebaDeIdentidad;
 use App\Actions\Autenticacion\RevocarSesiones;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
+use App\Actions\CorreoInterno;
 use App\Http\Middleware\VigenciaSesionRecordada;
 use App\Http\Requests\CambiarContrasenaPropia;
 use App\Http\Requests\CambiarCorreoPropio;
+use App\Http\Requests\CambiarIdentificadorPropio;
 use App\Http\Requests\GuardarPerfil;
 use App\Models\EventoDeCuenta;
 use App\Models\User;
@@ -31,10 +36,13 @@ class MiPerfilController extends Controller
 
         return response()->json(['data' => [
             'nombre' => $cuenta->name, 'correo' => $cuenta->email,
+            'nombres' => $cuenta->nombres, 'apellidos' => $cuenta->apellidos,
+            'puede_editar_nombre' => ! $cuenta->roles()->whereNotIn('codigo', User::ROLES_INTERNOS)->exists(),
             'roles' => $cuenta->roles()->orderBy('codigo')->pluck('codigo'),
             'activa' => $cuenta->activa, 'principal' => (bool) $cuenta->principal,
             'requiere_correo_actual' => $this->requiereCorreoActual($cuenta),
             'correo_verificado' => $cuenta->email_verified_at !== null,
+            'identificador_sin_buzon' => $cuenta->identificadorSinBuzon(),
         ]], headers: ['Cache-Control' => 'no-store']);
     }
 
@@ -42,8 +50,9 @@ class MiPerfilController extends Controller
     {
         DB::transaction(function () use ($request): void {
             $cuenta = $this->bloquear($request);
-            $cuenta->name = $request->validated('perfil.nombre');
-            if ($cuenta->isDirty('name')) {
+            abort_if($cuenta->roles()->whereNotIn('codigo', User::ROLES_INTERNOS)->exists(), 403);
+            $cuenta->asignarNombreInterno($request->validated('perfil'), 'perfil');
+            if ($cuenta->isDirty(['name', 'nombres', 'apellidos'])) {
                 $cuenta->saveOrFail();
                 EventoDeCuenta::create(['actor_id' => $cuenta->id, 'cuenta_id' => $cuenta->id, 'accion' => 'editar-perfil']);
             }
@@ -54,43 +63,58 @@ class MiPerfilController extends Controller
 
     public function contrasena(CambiarContrasenaPropia $request, RevocarSesiones $revocar)
     {
-        [$cuenta, $cambioInicial] = DB::transaction(function () use ($request, $revocar): array {
+        $inicial = $request->routeIs('perfil.contrasena-inicial');
+        $cuenta = DB::transaction(function () use ($request, $revocar, $inicial): User {
             $cuenta = $this->bloquear($request);
+            abort_unless($inicial === $cuenta->cambio_clave_pendiente, 409, 'El paso de actualización ya cambió. Recarga para continuar.');
             // * Revalidar dentro del bloqueo evita competir con un restablecimiento.
-            abort_unless(Hash::check($request->validated('clave.current_password'), $cuenta->password), 409);
+            if ($inicial) {
+                abort_unless(PruebaDeCambioInicial::vigente($request->session(), $cuenta), 409,
+                    'Venció la comprobación de tu contraseña temporal. Cierra sesión y vuelve a ingresar.');
+            } else {
+                abort_unless(Hash::check($request->validated('clave.current_password'), $cuenta->password), 409);
+            }
             $nueva = $request->validated('clave.password');
             if (Hash::check($nueva, $cuenta->password)) {
                 throw ValidationException::withMessages(['clave.password' => 'Elige una contraseña diferente.']);
             }
-            $cuenta->password = $nueva;
-            $cambioInicial = $cuenta->cambio_clave_pendiente;
+            $cuenta->password = Hash::make($nueva);
             $cuenta->cambio_clave_pendiente = false;
             Password::broker()->deleteToken($cuenta);
             $revocar->ejecutar($cuenta);
             EventoDeCuenta::create(['actor_id' => $cuenta->id, 'cuenta_id' => $cuenta->id, 'accion' => 'cambiar-contrasena']);
 
-            return [$cuenta, $cambioInicial];
+            return $cuenta;
         }, 3);
 
-        if ($cambioInicial) {
-            return $this->terminarSesion($request);
+        return $this->renovarSesionActual($request, $cuenta);
+    }
+
+    public function cambiarIdentificador(CambiarIdentificadorPropio $request, CambiarIdentificadorInterno $cambio, CorreoInterno $correos)
+    {
+        try {
+            $cuenta = DB::transaction(function () use ($request, $cambio, $correos): User {
+                $cuenta = $this->bloquear($request);
+                abort_if($cuenta->cambio_clave_pendiente, 403, 'Cambia tu contraseña temporal para continuar.');
+                $this->acreditarIdentidad($request, $cuenta);
+                $correo = $request->validated('email');
+                $correos->validar($correo, 'email');
+                $cambio->ejecutar($cuenta, $correo);
+
+                return $cuenta->fresh();
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['email' => 'Ese identificador ya está en uso.']);
         }
 
-        $guard = Auth::guard('web');
-        $sesion = $request->session();
-        $sesion->flush();
-        Cookie::queue(Cookie::forget($guard->getRecallerName()));
-        // El guard destruye el ID previo y genera un token CSRF al iniciar la sesión renovada.
-        $guard->login($cuenta);
-        VigenciaSesionRecordada::registrarVersion($sesion, $cuenta);
-
-        return response()->noContent(headers: ['Cache-Control' => 'no-store']);
+        return $this->renovarSesionActual($request, $cuenta);
     }
 
     public function solicitarCorreoVigente(CambiarCorreoPropio $request, CorreoVigente $vigente)
     {
         DB::transaction(function () use ($request, $vigente): void {
             $cuenta = $this->bloquear($request);
+            $this->exigirBuzon($cuenta);
             abort_unless($this->requiereCorreoActual($cuenta), 409);
             $this->reautenticarCorreo($request, $cuenta);
             $correo = $request->validated('email');
@@ -106,6 +130,7 @@ class MiPerfilController extends Controller
         $correo = $request->validated('email');
         $error = DB::transaction(function () use ($request, $desafios, $transporte, $vigente, $correo): ?ValidationException {
             $cuenta = $this->bloquear($request);
+            $this->exigirBuzon($cuenta);
             $this->reautenticarCorreo($request, $cuenta);
             $this->verificarDisponibilidad($correo);
             abort_unless($transporte->habilitar($correo), 503);
@@ -141,6 +166,7 @@ class MiPerfilController extends Controller
         try {
             $error = DB::transaction(function () use ($request, $desafios, $revocar, $correo): ?ValidationException {
                 $cuenta = $this->bloquear($request);
+                $this->exigirBuzon($cuenta);
                 abort_if($cuenta->cambio_clave_pendiente, 403);
                 $contexto = $this->contextoCorreo($request, $cuenta);
                 try {
@@ -167,6 +193,37 @@ class MiPerfilController extends Controller
         }
 
         return $this->terminarSesion($request);
+    }
+
+    private function renovarSesionActual(Request $request, User $cuenta)
+    {
+        $guard = Auth::guard('web');
+        $sesion = $request->session();
+        $sesion->flush();
+        Cookie::queue(Cookie::forget($guard->getRecallerName()));
+        // El guard destruye el ID previo y genera un token CSRF al iniciar la sesión renovada.
+        $guard->login($cuenta);
+        VigenciaSesionRecordada::registrarVersion($sesion, $cuenta);
+        PruebaDeIdentidad::registrar($sesion, $cuenta);
+
+        return response()->noContent(headers: ['Cache-Control' => 'no-store']);
+    }
+
+    private function acreditarIdentidad(Request $request, User $cuenta): void
+    {
+        $clave = $request->validated('current_password');
+        if (is_string($clave) && $clave !== '') {
+            abort_unless(Hash::check($clave, $cuenta->password), 409, 'Verifica tu contraseña actual.');
+
+            return;
+        }
+
+        abort_unless(PruebaDeIdentidad::vigente($request->session(), $cuenta), 409, 'Confirma tu identidad con la contraseña actual.');
+    }
+
+    private function exigirBuzon(User $cuenta): void
+    {
+        abort_if($cuenta->identificadorSinBuzon(), 409, 'Esta cuenta usa un identificador sin buzón. Cámbialo desde Mi perfil, sin código de correo.');
     }
 
     private function requiereCorreoActual(User $cuenta): bool

@@ -5,10 +5,13 @@ export type RolInterno = z.infer<typeof rolesInternos>;
 const rolesDeSesion = z.enum([...rolesInternos.options, 'vendedor', 'finanzas', 'graduando', 'institucion']);
 export type RolDeSesion = z.infer<typeof rolesDeSesion>;
 
+export const partesDelNombre = { nombres: z.string().nullish(), apellidos: z.string().nullish() };
+
 const contratoSesion = z.object({
   data: z.object({
     id: z.number().int(),
     nombre: z.string(),
+    ...partesDelNombre,
     correo: z.string(),
     roles: z.array(rolesDeSesion).nonempty(),
     cambio_clave_pendiente: z.boolean().optional(),
@@ -19,7 +22,7 @@ export type Credenciales = { email: string; password: string; remember?: boolean
 export type DatosRestablecimiento = { email: string; token: string; password: string; password_confirmation: string };
 
 const contratoCuentas = z.object({
-  data: z.array(z.object({ id: z.number().int(), nombre: z.string(), correo: z.string(), activa: z.boolean(), principal: z.boolean(), roles: z.array(z.string()), creada_en: z.string().nullable(), alta_en: z.string().nullable().optional(), acceso_disponible: z.boolean(), cambio_clave_pendiente: z.boolean(), ultima_credencial_en: z.string().nullish() })),
+  data: z.array(z.object({ id: z.number().int(), nombre: z.string(), ...partesDelNombre, correo: z.string(), activa: z.boolean(), principal: z.boolean(), identificador_sin_buzon: z.boolean(), roles: z.array(z.string()), creada_en: z.string().nullable(), alta_en: z.string().nullable().optional(), acceso_disponible: z.boolean(), cambio_clave_pendiente: z.boolean(), ultima_credencial_en: z.string().nullish() })),
   hayMas: z.boolean(),
   total: z.number().int().nonnegative().optional(),
   desde: z.number().nullish(),
@@ -40,7 +43,11 @@ export class ErrorSesion extends Error {
   }
 }
 
-function leerCsrf(): string {
+export function esFalloDeServicio(error: unknown): boolean {
+  return error instanceof ErrorSesion && [0, 502, 504].includes(error.estado);
+}
+
+export function leerCsrf(): string {
   const cookie = document.cookie.split('; ').find(valor => valor.startsWith('XSRF-TOKEN='));
   if (!cookie) throw new ErrorSesion(419);
   try {
@@ -53,7 +60,7 @@ function leerCsrf(): string {
 const camposSesion = ['email', 'password', 'password_confirmation', 'token'];
 
 export async function solicitar(
-  ruta: string, signal: AbortSignal, cuerpo?: object, camposValidacion: readonly string[] = camposSesion,
+  ruta: string, signal: AbortSignal, cuerpo?: object, camposValidacion: readonly string[] = camposSesion, csrfVerificado?: string,
 ): Promise<Response> {
   if (cuerpo && !navigator.onLine && (ruta.startsWith('/api/registro-institucion/') || ruta.startsWith(`${rutaSolicitudes}/`))) {
     throw new ErrorSesion(0);
@@ -69,7 +76,7 @@ export async function solicitar(
   const headers = new Headers({ Accept: 'application/json' });
   if (cuerpo) {
     headers.set('Content-Type', 'application/json');
-    headers.set('X-XSRF-TOKEN', leerCsrf());
+    headers.set('X-XSRF-TOKEN', csrfVerificado ?? leerCsrf());
   }
 
   let respuesta: Response;
@@ -106,8 +113,23 @@ export async function solicitar(
 export async function consultarSesion(signal: AbortSignal): Promise<Identidad> {
   const respuesta = await solicitar('/api/mi-sesion', signal);
   const resultado = contratoSesion.safeParse(await respuesta.json().catch(() => null));
-  if (!resultado.success) throw new ErrorSesion(0);
+  if (!resultado.success) throw new ErrorSesion(502);
   return resultado.data.data;
+}
+
+export function cambiarContrasenaPropia(ruta: 'contrasena' | 'contrasena-inicial', datos: {
+  password: FormDataEntryValue | null;
+  password_confirmation: FormDataEntryValue | null;
+  current_password?: string;
+}) {
+  const cambiar = () => solicitar('/api/mi-perfil/' + ruta, AbortSignal.timeout(15000), datos,
+    ['clave.current_password', 'clave.password', 'clave.password_confirmation']);
+  if (!navigator.locks) return cambiar();
+
+  return navigator.locks.request('masterexpress-cambio-contrasena', { ifAvailable: true }, bloqueo => {
+    if (!bloqueo) throw new ErrorSesion(409, undefined, [], 'Ya se está actualizando la contraseña en otra pestaña.');
+    return cambiar();
+  });
 }
 
 export async function consultarCuentas(pagina: number, signal: AbortSignal, filtros: Record<string, string> = {}) {

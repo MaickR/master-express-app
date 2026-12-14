@@ -128,6 +128,13 @@ class DesafioDeCorreo
         }, 3);
     }
 
+    public function invalidar(string $proposito, string $correo): void
+    {
+        $this->fila($this->huella($proposito, 'correo', $correo))->update([
+            'estado' => 'consumido', 'codigo_hmac' => null, 'vence_en' => now()->timestamp,
+        ]);
+    }
+
     public function exigirColaDeIdentidad(): void
     {
         $conexionCola = config('queue.connections.database.connection') ?? DB::getDefaultConnection();

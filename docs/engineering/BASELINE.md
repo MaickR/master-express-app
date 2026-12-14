@@ -1,5 +1,20 @@
 # Línea base técnica de MasterExpress Control
 
+## Estado vigente
+
+`develop` incorpora el Administrador maestro. `feat/vendedor-base` incorpora ME-VEN-01–07 y ME-VEN-08A–D, con último checkpoint funcional `7c46e2e`. Laravel, en `apps/api`, atiende identidad, sesión, instituciones, ceremonias, graduandos, paquetes, gastos y el núcleo comercial. React, en `apps/web`, consume esa API en los paneles autenticados. Base44 permanece como legado y adaptador de demostración en las rutas que todavía lo referencian. Laravel es el escritor de las capacidades migradas.
+
+En la rama de Vendedor están implementados el ámbito por ceremonia, el carrito multipaquete, la cartera, la consulta de recibos y la operación local acotada. La confirmación de recaudo y la consulta histórica ya existen para Finanzas. Su preparación como rol completo está en [ME-FINANZAS](../product/ME-FINANZAS.md). La verificación, la disponibilidad en QA y las decisiones de integración constan en [ME-CLOSE-VEN](ME-CLOSE-VEN.md).
+
+| Clase | Qué significa aquí |
+| --- | --- |
+| Implementado | El código y el esquema están en el repositorio. |
+| Habilitado | El flag efectivo permite usarlo. Comercio y catálogo nacen apagados salvo configuración explícita del entorno. |
+| Verificado | Una prueba anterior lo acreditó en el nivel que su informe declara. Esta línea no convierte esa prueba en aceptación humana. |
+| Propuesto | Está descrito para una fase posterior y no se presenta como disponible. |
+
+Las secciones históricas de este documento conservan el inventario de ME-G0, ME-A1, ME-TS1 y el arranque de Laravel. Sus conteos y la frase que presenta el frontend operativo como Base44 describen esa base antigua, no el árbol vigente.
+
 ## Acceso React desde ME-AUTH1B
 
 React usa una sesión Fortify y Sanctum para abrir las rutas de Administrador y Colaborador. La autorización de la navegación se deriva de `/api/mi-sesion`. El acceso anterior basado en cuentas Base44 y claves de rol en el navegador salió del flujo. Las operaciones heredadas aún necesitan migración de sus políticas y un vínculo de identidad en servidor para los perfiles de Colaborador. Consulte el [contrato de autenticación](AUTENTICACION.md).

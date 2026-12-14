@@ -24,6 +24,9 @@ const acciones = {
   'crear-cuenta': 'Creó la cuenta', 'solicitar-cambio-correo': 'Solicitó un cambio de correo',
   'restablecer-contrasena': 'Restableció su contraseña', 'preparar-principal-qa': 'Preparó la cuenta principal de pruebas',
   'editar-perfil': 'Actualizó su perfil', 'cambiar-correo': 'Cambió su correo de acceso',
+  'cambiar-identificador': 'Actualizó el identificador de acceso',
+  'clasificar-sin-buzon': 'Clasificó el identificador como acceso sin buzón',
+  'retirar-sin-buzon': 'Retiró la clasificación de identificador sin buzón',
   'cambiar-contrasena': 'Cambió su contraseña', 'restablecer-clave': 'Generó una contraseña temporal',
   'iniciar-recuperacion': 'Solicitó recuperación de contraseña', 'revocar-sesiones': 'Revocó sesiones',
   'cambiar-rol': 'Actualizó el rol', suspender: 'Suspendió la cuenta', reactivar: 'Reactivó la cuenta',
@@ -44,7 +47,10 @@ const resultados = {
 
 function textoAccion(fila) {
   if (fila.modulo === 'cuentas' && fila.accion.startsWith('crear-')) return 'Creó la cuenta';
-  if (fila.modulo === 'cuentas' && fila.accion.startsWith('rol-')) return 'Actualizó el rol';
+  if (fila.modulo === 'cuentas' && fila.accion.startsWith('rol-')) {
+    const rol = etiquetasRoles.find(([codigo]) => codigo === fila.accion.slice(4));
+    return rol ? 'Cambió el rol a ' + rol[1] : 'Actualizó el rol';
+  }
   return acciones[fila.accion] ?? 'Registró una operación en ' + modulos[fila.modulo];
 }
 

@@ -18,6 +18,7 @@ const Toaster = ({
       toastOptions={{
         closeButtonAriaLabel: "Cerrar aviso",
         classNames: {
+          closeButton: "after:absolute after:inset-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2",
           toast:
             "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
           description: "group-[.toast]:text-muted-foreground",

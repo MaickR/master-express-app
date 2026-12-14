@@ -16,6 +16,7 @@ class IdentidadSinExposicionTest extends TestCase
         $this->assertFalse($usuario->isFillable('roles'));
         $this->assertFalse($usuario->isFillable('activa'));
         $this->assertFalse($usuario->isFillable('version_sesion'));
+        $this->assertFalse($usuario->isFillable('identificador_sin_buzon'));
         $this->assertArrayNotHasKey('roles', $usuario->getAttributes());
         $this->assertTrue(Hash::check($claveFicticia, $usuario->password));
         $this->assertArrayNotHasKey('password', $usuario->toArray());
@@ -56,10 +57,22 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/comercial/conciliacion', ['GET', 'HEAD']],
             ['api/comercial/asignaciones', ['GET', 'HEAD']],
             ['api/comercial/asignaciones', ['POST']],
+            ['api/comercial/asignaciones/ceremonias', ['GET', 'HEAD']],
+            ['api/comercial/asignaciones/ceremonias', ['POST']],
+            ['api/comercial/asignaciones/revisiones', ['GET', 'HEAD']],
+            ['api/comercial/asignaciones/revisiones/{revision}', ['POST']],
+            ['api/comercial/inscripciones/alta-operativa', ['POST']],
+            ['api/comercial/inscripciones/alta-operativa/{operacion}', ['GET', 'HEAD']],
             ['api/comercial/gastos/pendientes', ['GET', 'HEAD']],
             ['api/comercial/gastos/{gasto}/pago', ['POST']],
             ['api/comercial/inscripciones', ['GET', 'HEAD']],
+            ['api/comercial/inscripciones/{registro}', ['GET', 'HEAD']],
+            ['api/comercial/ceremonias', ['GET', 'HEAD']],
+            ['api/comercial/ceremonias/{ceremonia}', ['GET', 'HEAD']],
+            ['api/comercial/copia-vendedor', ['GET', 'HEAD']],
+            ['api/comercial/panel-vendedor', ['GET', 'HEAD']],
             ['api/comercial/ventas', ['GET', 'HEAD']],
+            ['api/comercial/recibos', ['GET', 'HEAD']],
             ['api/comercial/ventas/informe', ['GET', 'HEAD']],
             ['api/comercial/ventas', ['POST']],
             ['api/comercial/ventas/{venta}', ['GET', 'HEAD']],
@@ -73,6 +86,8 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/mi-perfil', ['GET', 'HEAD']],
             ['api/mi-perfil', ['POST']],
             ['api/mi-perfil/contrasena', ['POST']],
+            ['api/mi-perfil/contrasena-inicial', ['POST']],
+            ['api/mi-perfil/identificador', ['POST']],
             ['api/mi-perfil/correo/codigo', ['POST']],
             ['api/mi-perfil/correo/codigo-actual', ['POST']],
             ['api/mi-perfil/correo/confirmacion', ['POST']],
@@ -146,6 +161,8 @@ class IdentidadSinExposicionTest extends TestCase
             ['reset-password', ['POST']],
         ], $rutasApi);
 
+        $this->getJson('/api/comercial/recibos')->assertUnauthorized();
+        $this->getJson('/api/comercial/inscripciones/alta-operativa/989e465e-ba70-4791-a6ea-4f3e5f307713')->assertUnauthorized();
         $this->postJson('/register')->assertNotFound();
     }
 }

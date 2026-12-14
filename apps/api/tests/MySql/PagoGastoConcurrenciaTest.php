@@ -5,7 +5,6 @@ namespace Tests\MySql;
 use App\Models\Gasto;
 use App\Models\Rol;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
@@ -14,14 +13,7 @@ class PagoGastoConcurrenciaTest extends TestCase
 {
     public function test_dos_confirmadores_compiten_por_un_solo_pago_auditado(): void
     {
-        $ruta = getenv('ME_REGISTRO_MYSQL_TEMPORAL');
-        $db = DB::connection('mysql_pruebas');
-        $identidad = $db->selectOne('SELECT @@port puerto, @@datadir datadir');
-        $this->assertTrue(app()->environment('testing'));
-        $this->assertSame(3338, (int) $identidad->puerto);
-        $this->assertNotFalse(realpath($ruta ?: ''));
-        $this->assertSame(realpath($ruta), realpath($identidad->datadir));
-        DB::setDefaultConnection('mysql_pruebas');
+        $db = MySqlConcurrente::verificar();
         $administrador = User::factory()->create();
         $rol = Rol::where('codigo', 'finanzas')->sole();
         $actores = User::factory()->count(2)->create();
@@ -35,18 +27,19 @@ class PagoGastoConcurrenciaTest extends TestCase
             require 'vendor/autoload.php';
             $app = require 'bootstrap/app.php';
             $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-            $db = Illuminate\Support\Facades\DB::connection('mysql_pruebas');
-            abort_unless(app()->environment('testing') && (int)$db->selectOne('SELECT @@port p')->p === 3338
-                && realpath($db->selectOne('SELECT @@datadir r')->r) === realpath(getenv('ME_REGISTRO_MYSQL_TEMPORAL')), 403);
-            Illuminate\Support\Facades\DB::setDefaultConnection('mysql_pruebas');
+            $db = Tests\MySql\MySqlConcurrente::verificar();
+            $db->beforeExecuting(static function (string $sql): void {
+                if (str_contains($sql, 'from `gastos`') && str_contains($sql, 'for update')) {
+                    fwrite(STDOUT, "listo\n");
+                    fflush(STDOUT);
+                }
+            });
             config(['comercial.habilitado' => true,'gastos.habilitados' => true]);
             [$cuenta,$gasto,$operacion] = array_slice($argv,1);
             $actor = App\Models\User::findOrFail($cuenta);
             $request = Illuminate\Http\Request::create('/','POST', ['operation_id'=>$operacion, 'revision'=>1,
                 'fecha_pago'=>now('America/Bogota')->toDateString()]);
             $request->setUserResolver(fn()=>$actor);
-            fwrite(STDOUT,"listo\n");
-            fflush(STDOUT);
             try {
                 $respuesta = app(App\Http\Controllers\PagosGastosController::class)->confirmar($request,$gasto);
                 echo $respuesta->getStatusCode();
@@ -59,7 +52,8 @@ class PagoGastoConcurrenciaTest extends TestCase
         try {
             $db->table('gastos')->where('id', $gasto->id)->lockForUpdate()->first();
             foreach ($actores as $actor) {
-                $proceso = new Process([PHP_BINARY, '-r', $programa, $actor->id, $gasto->id, (string) Str::uuid()], base_path());
+                $proceso = new Process([PHP_BINARY, '-r', $programa, $actor->id, $gasto->id, (string) Str::uuid()],
+                    base_path(), MySqlConcurrente::entornoHijo());
                 $proceso->setTimeout(35);
                 $procesos[] = $proceso;
                 $proceso->start();

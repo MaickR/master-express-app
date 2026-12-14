@@ -3,6 +3,7 @@
 namespace Tests\MySql;
 
 use App\Actions\ProgramarEvento;
+use App\Http\Middleware\VerificarSolicitudComercial;
 use App\Models\Graduando;
 use App\Models\Institucion;
 use App\Models\Rol;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Monolog\Handler\TestHandler;
@@ -56,7 +58,7 @@ class SesionTest extends CasoMySql
 
         $this->app->bind(PreventRequestForgery::class, function ($app) {
             // Ejecute la comprobación real de CSRF que Laravel omite bajo PHPUnit.
-            return new class($app, $app['encrypter']) extends PreventRequestForgery
+            return new class($app, $app['encrypter']) extends VerificarSolicitudComercial
             {
                 protected function runningUnitTests(): bool
                 {
@@ -64,6 +66,90 @@ class SesionTest extends CasoMySql
                 }
             };
         });
+    }
+
+    public function test_venta_del_mismo_origen_exige_el_token_de_la_sesion(): void
+    {
+        config(['comercial.habilitado' => true]);
+        $sesion = $this->ingresar($this->crearUsuario(['vendedor']));
+        $ruta = '/api/comercial/ventas';
+        $this->solicitar('POST', $ruta, [], $sesion, enviarCsrf: false, mismoOrigen: true)->assertStatus(419);
+        $this->solicitar('POST', $ruta, [], $sesion, mismoOrigen: true)->assertUnprocessable();
+    }
+
+    public function test_primer_ingreso_consume_la_prueba_y_renueva_solo_la_sesion_actual(): void
+    {
+        config(['comercial.habilitado' => true]);
+        $cuenta = $this->crearUsuario(['vendedor', 'finanzas']);
+        $cuenta->forceFill(['cambio_clave_pendiente' => true])->saveOrFail();
+        $recuperacion = Password::broker()->createToken($cuenta);
+        $segunda = $this->ingresar($cuenta);
+        $actual = $this->ingresar($cuenta, recordar: true);
+        $actual->assertCookieMissing(Auth::guard('web')->getRecallerName());
+        $ruta = '/api/mi-perfil/contrasena-inicial';
+        $nueva = bin2hex(random_bytes(16));
+        $cambio = ['password' => $nueva, 'password_confirmation' => $nueva];
+
+        $this->solicitar('GET', '/api/comercial/panel-vendedor', [], $actual)->assertForbidden();
+        $this->solicitar('POST', $ruta, $cambio, $actual, enviarCsrf: false, mismoOrigen: true)->assertStatus(419);
+        $this->solicitar('POST', $ruta, [...$cambio, 'password_confirmation' => 'otra'], $actual)->assertUnprocessable();
+        $this->solicitar('POST', $ruta, ['password' => $this->clave, 'password_confirmation' => $this->clave], $actual)
+            ->assertUnprocessable();
+        $renovada = $this->solicitar('POST', $ruta, $cambio, $actual)->assertNoContent();
+        foreach ([config('session.cookie'), 'XSRF-TOKEN'] as $cookie) {
+            $this->assertNotSame($actual->getCookie($cookie)->getValue(), $renovada->getCookie($cookie)->getValue());
+        }
+        $this->solicitar('GET', '/api/mi-sesion', [], $renovada)->assertOk()
+            ->assertJsonPath('data.roles', ['finanzas', 'vendedor'])->assertJsonMissingPath('data.cambio_clave_pendiente');
+        $this->solicitar('GET', '/api/mi-sesion', [], $segunda)->assertUnauthorized();
+        $this->solicitar('GET', '/api/mi-sesion', [], $actual)->assertUnauthorized();
+        $this->solicitar('POST', $ruta, $cambio, $renovada)->assertConflict();
+        $this->assertFalse(Password::broker()->tokenExists($cuenta, $recuperacion));
+        $this->assertTrue(Hash::check($nueva, $cuenta->fresh()->password));
+        $this->assertFalse(Hash::check($this->clave, $cuenta->fresh()->password));
+    }
+
+    public function test_prueba_inicial_vence_y_el_restablecimiento_administrativo_revoca_la_sesion(): void
+    {
+        $cuenta = $this->crearUsuario(['colaborador']);
+        $cuenta->forceFill(['cambio_clave_pendiente' => true])->saveOrFail();
+        $inicial = $this->ingresar($cuenta);
+        $nueva = bin2hex(random_bytes(16));
+        $cambio = ['password' => $nueva, 'password_confirmation' => $nueva];
+        $ruta = '/api/mi-perfil/contrasena-inicial';
+        $this->travel(10)->minutes();
+        $this->solicitar('POST', $ruta, $cambio, $inicial)->assertConflict();
+        $this->assertTrue($cuenta->fresh()->cambio_clave_pendiente);
+        $this->solicitar('POST', '/logout', [], $inicial)->assertNoContent();
+        $inicial = $this->ingresar($cuenta);
+        $admin = $this->ingresar($this->crearUsuario(['administrador']));
+        $this->solicitar('POST', self::CUENTAS.'/'.$cuenta->id, ['accion' => 'restablecer-clave'], $admin)->assertOk();
+        $this->solicitar('GET', '/api/mi-sesion', [], $inicial)->assertUnauthorized();
+        $this->assertTrue($cuenta->fresh()->cambio_clave_pendiente);
+    }
+
+    public function test_cambio_ordinario_revalida_y_limita_los_intentos_por_cuenta(): void
+    {
+        $cuenta = $this->crearUsuario(['colaborador']);
+        $segunda = $this->ingresar($cuenta);
+        $actual = $this->ingresar($cuenta);
+        $ruta = '/api/mi-perfil/contrasena';
+        $nueva = bin2hex(random_bytes(16));
+        $cambio = ['password' => $nueva, 'password_confirmation' => $nueva];
+
+        $this->solicitar('POST', $ruta, $cambio, $actual, enviarCsrf: false, mismoOrigen: true)->assertStatus(419);
+        $this->solicitar('POST', $ruta, $cambio, $actual)->assertUnprocessable();
+        for ($intento = 1; $intento < 8; $intento++) {
+            $this->solicitar('POST', $ruta, ['current_password' => 'incorrecta'] + $cambio, $actual)->assertUnprocessable();
+        }
+        $cambio['current_password'] = $this->clave;
+        $this->solicitar('POST', $ruta, $cambio, $actual)->assertTooManyRequests();
+        $this->assertTrue(Hash::check($this->clave, $cuenta->fresh()->password));
+        $this->travel(1)->minutes();
+        $renovada = $this->solicitar('POST', $ruta, $cambio, $actual)->assertNoContent();
+        $this->solicitar('GET', '/api/mi-sesion', [], $renovada)->assertOk();
+        $this->solicitar('GET', '/api/mi-sesion', [], $segunda)->assertUnauthorized();
+        $this->assertTrue(Hash::check($nueva, $cuenta->fresh()->password));
     }
 
     public function test_login_identidad_rol_exclusivo_del_servidor_y_logout_con_rotacion(): void
@@ -760,6 +846,7 @@ class SesionTest extends CasoMySql
         string $origen = self::ORIGEN_WEB,
         bool $enviarCsrf = true,
         array $cookiesExtra = [],
+        bool $mismoOrigen = false,
     ): TestResponse {
         Auth::forgetGuards();
         $this->app->forgetInstance('auth.driver');
@@ -772,6 +859,9 @@ class SesionTest extends CasoMySql
 
         $cookies = [];
         $cabeceras = ['HTTP_ORIGIN' => $origen, 'HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json'];
+        if ($mismoOrigen) {
+            $cabeceras['HTTP_SEC_FETCH_SITE'] = 'same-origin';
+        }
         if ($respuestaAnterior !== null) {
             $nombre = config('session.cookie');
             $cookies[$nombre] = $respuestaAnterior->getCookie($nombre, false)->getValue();

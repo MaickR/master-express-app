@@ -17,14 +17,14 @@ class GuardarPerfil extends FormRequest
 
     public function validationData(): array
     {
-        return ['perfil' => $this->json()->all()];
+        return ['perfil' => NombreDeCuenta::entrada($this, $this->json()->all())];
     }
 
     public function rules(): array
     {
         return [
-            'perfil' => ['required', 'array:nombre'],
-            'perfil.nombre' => ['required', 'string', 'max:255', 'not_regex:/[\x00-\x1F]/u'],
+            'perfil' => ['required', 'array:nombre,nombres,apellidos'],
+            ...NombreDeCuenta::reglas('perfil'),
         ];
     }
 }

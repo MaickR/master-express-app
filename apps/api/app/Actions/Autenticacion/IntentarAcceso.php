@@ -23,15 +23,19 @@ class IntentarAcceso
         $duracion = config('auth.duracion_recuerdo');
         $guard->setRememberDuration($duracion);
 
-        $autenticado = DB::transaction(function () use ($guard, $request, $recordar): bool {
+        [$autenticado, $recordar] = DB::transaction(function () use ($guard, $request, $recordar): array {
             // Serializa la emisión de credenciales de sesión con la revocación.
-            User::query()->where('email', $request->input('email'))->lockForUpdate()->first(['id']);
+            $cuenta = User::query()->where('email', $request->input('email'))->lockForUpdate()
+                ->first(['id', 'cambio_clave_pendiente']);
+            $recordar = $recordar && $cuenta !== null && ! $cuenta->cambio_clave_pendiente;
 
-            return $guard->attemptWhen(
+            $autenticado = $guard->attemptWhen(
                 $request->only('email', 'password'),
                 fn (User $usuario): bool => $usuario->activa && $usuario->codigosDeSesion() !== [],
                 $recordar,
             );
+
+            return [$autenticado, $recordar];
         });
 
         if (! $autenticado) {
@@ -48,6 +52,13 @@ class IntentarAcceso
             Cookie::queue($cookie->withValue($cookie->getValue().'|'.$vence));
         }
 
-        return $next($request);
+        $respuesta = $next($request);
+        // Fortify ya rotó el identificador. Un recuerdo de sesión no pasa por este paso.
+        PruebaDeIdentidad::registrar($request->session(), $guard->user());
+        if ($guard->user()->cambio_clave_pendiente) {
+            PruebaDeCambioInicial::registrar($request->session(), $guard->user());
+        }
+
+        return $respuesta;
     }
 }

@@ -148,13 +148,16 @@ const consultarVentasInforme = async (pagina, filtros, signal) => (await solicit
 
 export function InformeVentas({ actorId }) {
   return <InformeAutoritativo actorId={actorId} ruta="/api/comercial/ventas/informe" titulo="Ventas y recaudos" archivo="ventas"
-    columnas={['Venta', 'Paquete', 'Registro de la venta', 'Precio COP', 'Abonado COP', 'Recaudado COP', 'Saldo COP']}
+    columnas={['Venta', 'Paquete', 'Registro de la venta', 'Precio COP', 'Abonado COP', 'Recaudado COP', 'Saldo COP',
+      'Abonos por verificar COP', 'Máximo para nuevos abonos COP']}
     consultar={consultarVentasInforme} mostrar={fila => <>
-      <p className="break-words font-semibold">{fila.nombre_paquete}</p><p className="text-sm text-muted-foreground">{fechaColombiana(fila.created_at)}</p>
-      <p className="mt-2 text-sm tabular-nums">Precio {formatoCOP(fila.precio_cop)} · Recaudado {formatoCOP(fila.recaudado_cop)} · Saldo {formatoCOP(fila.saldo_cop)}</p>
+      <p className="break-words font-semibold">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete}</p><p className="text-sm text-muted-foreground">{fechaColombiana(fila.created_at)}</p>
+      <p className="mt-2 text-sm tabular-nums">Vendido {formatoCOP(fila.precio_cop)} · Abonos {formatoCOP(fila.abonado_cop)} · Recaudado {formatoCOP(fila.recaudado_cop)}</p>
+      <p className="text-sm tabular-nums">Por verificar {formatoCOP(fila.por_verificar_cop)} · Saldo {formatoCOP(fila.saldo_cop)} · Máximo para abonos {formatoCOP(fila.maximo_cop)}</p>
     </>}
     presentar={(datos, importeExcel) => datos.filas.map(fila => [fila.id, fila.paquete, fila.registrada_en,
-      importeExcel(fila.precio_cop), importeExcel(fila.abonado_cop), importeExcel(fila.recaudado_cop), importeExcel(fila.saldo_cop)])}>
+      importeExcel(fila.precio_cop), importeExcel(fila.abonado_cop), importeExcel(fila.recaudado_cop), importeExcel(fila.saldo_cop),
+      importeExcel(fila.por_verificar_cop), importeExcel(fila.maximo_cop)])}>
     <label>Venta desde<Input name="desde" type="date" /></label>
     <label>Venta hasta<Input name="hasta" type="date" /></label>
   </InformeAutoritativo>;

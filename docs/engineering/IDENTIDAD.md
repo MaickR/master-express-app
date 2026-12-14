@@ -11,7 +11,15 @@
 
 - Administrador y Colaborador usan la identidad existente para ingresar por contraseña. La sesión autoriza los códigos vigentes de `rol_user` para el hito. Consulte el [contrato de autenticación](AUTENTICACION.md).
 
+## Identidad operativa en ME-VEN-08A
+
+- El alta interna en la interfaz y la edición autorizada capturan `nombres` y `apellidos` en las columnas existentes de `users`. Cada campo admite hasta 127 caracteres. La escritura deriva `name` en la misma operación para conservar búsquedas, informes y consumidores. La lectura de una cuenta previa conserva su valor completo hasta que la persona o Administración lo edite explícitamente. Los campos antiguos `nombre` se aceptan para clientes heredados mientras la cuenta carezca de partes registradas. La creación heredada conserva su contrato. Una edición posterior al registro de las partes debe enviar ambas para evitar divergencia.
+- El ID de cuenta sigue siendo la referencia de asignaciones, autoría, confirmaciones y auditoría. Los eventos de edición registran actor, cuenta, tipo de cambio y fecha. El nombre de sesión y el rol se presentan por separado. Los portales conservan sus propios contratos de identidad y verificación. La cuenta con roles externos no se edita como persona interna.
+- La columna nullable `users.identificador_sin_buzon` distingue el identificador interno sin buzón. `null` conserva las cuentas existentes y cualquier alta que no traiga la marca. Solo un administrador, al crear la cuenta o mediante `clasificar-identificador`, puede establecerla o retirarla. La cuenta no puede cambiar su propia clasificación. La principal queda protegida. Con la marca activa, el identificador no queda verificado, no recibe OTP ni enlace de recuperación, y el titular lo actualiza en `POST /api/mi-perfil/identificador` con la contraseña actual o una prueba de identidad de diez minutos. La operación conserva el ID, normaliza y exige unicidad, invalida desafíos y tokens anteriores, renueva la sesión actual y revoca las demás. Retirar la marca no verifica el correo. La edad y la fecha de nacimiento del personal siguen pendientes de finalidad. Consulte las [decisiones de Ernesto](../product/ME-PREGUNTAS-ERNESTO.md).
+
 ## Alta pública de Graduandos desde ME-REG1A
+
+La preparación operativa de Vendedor conserva el contexto de la ceremonia. La identidad e inscripción provisionales se crean al validar el alta en Laravel. El acceso a un portal requiere el contrato de cuenta correspondiente.
 
 - El [registro público](ME-REG1A.md) verifica la posesión del correo y concede exclusivamente el rol `graduando`. Conserva nombres, apellidos, teléfono y documento opcional en la cuenta. La cuenta queda sin un vínculo operativo con el catálogo de graduandos.
 - La vinculación posterior es una decisión aparte. Un administrador activo la confirma por los identificadores de la cuenta y del graduando operativo. Los criterios provisionales y las preguntas abiertas están en el [contrato de dominio](../product/ME-DOMINIO-V1.md#16-vinculación-provisional-de-la-cuenta-de-graduando).
@@ -19,8 +27,8 @@
 ## Pendiente para etapas posteriores
 
 - Definir el alta productiva y la verificación de correo del personal interno.
-- Definir cómo se verifica a un representante institucional y cómo se vincula su identidad a las instituciones autorizadas. El alta y la aprobación provisionales están en [ME-REG2A](ME-REG2A.md): el rol `institucion` sigue sin alcance global y solo opera junto a un vínculo activo. El portal de ME-REG2B muestra los datos propios de la institución y la sede autorizadas.
+- El alta y la aprobación provisional de un representante requieren correo verificado y un vínculo activo con institución y sede. El rol `institucion` opera en ese ámbito. La evidencia adicional y la cardinalidad definitiva siguen abiertas. Véanse [ME-REG2A](ME-REG2A.md) y el [contrato del portal](../product/ME-DOMINIO-V1.md).
 - La anulación de un vínculo activo exige un administrador, un motivo y confirmación. Conserva la evidencia y no mueve inscripciones. La cardinalidad, la evidencia adicional y el traslado entre ceremonias siguen abiertos. El perfil de graduando y la relación con el comprador siguen separados.
 - Acordar la matriz de permisos, el actor que puede asignar o revocar roles y las relaciones que determinan acceso por institución y ceremonia. Las Policies deben validar la operación y el registro con esos vínculos, aunque la cuenta ya tenga un rol.
 
-Las tablas y relaciones comerciales se incorporarán cuando su contrato esté aprobado. Consulte el [alcance V1](../product/ME-SCOPE-V1.md) y los [entornos de QA](../../README.md#pruebas).
+La migración comercial `000016` contiene asignaciones, ventas, abonos y operaciones. La [rotación aprobada](../product/ME-BUSINESS-RULES.md#rotación-de-vendedores-aprobada) conserva la identidad y la consulta administrativa. La matriz completa, la cardinalidad de ventas por inscripción y los permisos de los vendedores tras la reasignación siguen abiertos. Consulte [permisos](../product/ME-PERMISOS.md) y el [alcance V1](../product/ME-SCOPE-V1.md).

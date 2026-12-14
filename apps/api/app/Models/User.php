@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Validation\ValidationException;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token', 'version_sesion', 'nombres', 'apellidos', 'telefono', 'tipo_documento', 'numero_documento'])]
@@ -25,6 +26,29 @@ class User extends Authenticatable
     public function esInterna(): bool
     {
         return $this->roles()->whereIn('codigo', self::ROLES_INTERNOS)->exists();
+    }
+
+    /** @param array{nombre?: string, nombres?: string, apellidos?: string} $datos */
+    public function asignarNombreInterno(array $datos, string $grupo): void
+    {
+        if (isset($datos['nombres'], $datos['apellidos'])) {
+            // name sigue disponible para búsquedas, informes y clientes anteriores.
+            $this->nombres = trim(preg_replace('/\p{Zs}+/u', ' ', $datos['nombres']));
+            $this->apellidos = trim(preg_replace('/\p{Zs}+/u', ' ', $datos['apellidos']));
+            $this->name = $this->nombres.' '.$this->apellidos;
+
+            return;
+        }
+
+        if ($this->nombres !== null || $this->apellidos !== null) {
+            if (trim($datos['nombre']) !== $this->name) {
+                throw ValidationException::withMessages([$grupo.'.nombre' => 'Actualiza los nombres y los apellidos por separado.']);
+            }
+
+            return;
+        }
+
+        $this->name = trim($datos['nombre']);
     }
 
     public const array ROLES_DE_ACCESO = ['administrador', 'colaborador'];
@@ -86,8 +110,19 @@ class User extends Authenticatable
             ->whereDoesntHave('roles', fn (Builder $roles) => $roles->whereIn('codigo', self::rolesHabilitados()));
     }
 
+    public function identificadorSinBuzon(): bool
+    {
+        $valor = $this->getAttributes()['identificador_sin_buzon'] ?? null;
+
+        return $valor === true || $valor === 1 || $valor === '1';
+    }
+
     public function puedeRecuperarContrasena(): bool
     {
+        if ($this->identificadorSinBuzon()) {
+            return false;
+        }
+
         return $this->esInterna() || $this->puedeAccederComoGraduando()
             || $this->puedeAccederComoInstitucion();
     }

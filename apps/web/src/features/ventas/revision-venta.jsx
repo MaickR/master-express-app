@@ -1,0 +1,372 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { CheckCircle2, Package, Search, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { ErrorSesion } from '@/features/acceso/cliente-sesion';
+import { useSesion } from '@/features/acceso/contexto-sesion';
+import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
+import { formatoCOP } from '@/features/finanzas/cliente-gastos';
+import { AvatarIniciales } from '@/shared/components/composicion-operativa';
+import { CampoImporte } from '@/shared/components/campo-importe';
+import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
+import { Button } from '@/shared/ui/button';
+import { Input } from '@/shared/ui/input';
+import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
+import { consultarPaqueteActivo, listarPaquetes } from './cliente-paquetes';
+import { RegistroOperativo } from './registro-operativo';
+import { idsCarrito, leerComercial, maximoPaquetesVenta, rutaVendedor, useConsultaVendedor, useInscripcionAsignada } from './consultas-vendedor';
+import { contenidoVenta, ErrorOperacion, lineasDe, mismaVenta, porResolver, prepararOperacion } from './sincronizar-borradores';
+import { EstadoConsulta } from './vistas-vendedor';
+import { validarAbono } from './formulario-abono';
+import ImportesVenta from './importes-venta';
+
+export function IdentidadVenta({ registro }) {
+  return <div className="flex min-w-0 items-start gap-3">
+    <AvatarIniciales nombre={registro.nombre} />
+    <div className="min-w-0 space-y-1 break-words text-sm">
+      <h3 className="font-heading text-lg font-semibold">{registro.nombre}</h3>
+      <p>{[registro.institucion, registro.sede].filter(Boolean).join(' · ')}</p>
+      <p>{registro.ceremonia} · {fechaColombiana(registro.fecha)} {horaColombiana(registro.hora)}</p>
+      <p className="text-muted-foreground">Inscripción {registro.id} {registro.programa && '· ' + registro.programa}</p>
+      {registro.origen_operativo === 'provisional' && <p>Alta operativa pendiente de revisión administrativa. No es una confirmación de la institución.</p>}
+    </div>
+  </div>;
+}
+
+export function PaqueteVenta({ nombre, referencia, componentes }) {
+  return <div className="min-w-0 space-y-2 break-words">
+    <div className="flex flex-wrap items-center gap-2">
+      <Package className="size-5" aria-hidden="true" />
+      <h3 className="font-heading font-semibold">{nombre}</h3>
+      <span className="text-sm text-muted-foreground">{referencia}</span>
+    </div>
+    <ul className="space-y-1 text-sm">{componentes.map((parte, i) =>
+      <li key={i}>{parte.cantidad} × {parte.nombre}</li>)}</ul>
+  </div>;
+}
+
+export function ResultadoVenta({ ficha, nueva }) {
+  const titulo = useRef(null);
+  useEffect(() => { titulo.current?.focus(); }, [ficha.id]);
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-center gap-2">
+      {nueva && <CheckCircle2 className="size-5" aria-hidden="true" />}
+      <h2 tabIndex={-1} ref={titulo} className="scroll-mt-24 font-heading text-lg font-semibold">{nueva ? 'Venta registrada' : 'Detalle de venta'}</h2>
+      <span className="text-sm text-muted-foreground">{fechaColombiana(ficha.created_at)} · Venta {ficha.id.slice(0, 8)}</span>
+    </div>
+    <div className="grid gap-4 md:grid-cols-2">
+      {ficha.inscripcion && <IdentidadVenta registro={ficha.inscripcion} />}
+      <div className="space-y-4">{(ficha.lineas?.length ? ficha.lineas : [{
+        nombre_paquete: ficha.nombre_paquete, referencia: ficha.referencia, componentes: ficha.componentes, precio_cop: ficha.precio_cop,
+      }]).map(linea => <div key={linea.posicion ?? linea.paquete_id ?? linea.nombre_paquete} className="space-y-1">
+        <PaqueteVenta nombre={linea.nombre_paquete} referencia={linea.referencia} componentes={linea.componentes ?? []} />
+        {ficha.lineas?.length > 1 && <p className="text-sm font-semibold tabular-nums">Subtotal {formatoCOP(linea.precio_cop)}</p>}
+      </div>)}</div>
+    </div>
+    <ImportesVenta venta={ficha} />
+  </div>;
+}
+
+const estiloSelector = 'min-h-11 w-full rounded-md border border-input bg-background px-2 text-sm';
+const topeCatalogo = 4294967295n;
+
+function sumarPrecios(paquetes) {
+  return paquetes.reduce((total, paquete) => total + BigInt(paquete.precio), 0n);
+}
+
+export default function RevisionVenta({ actorId, filas = [], abrir }) {
+  const ubicacion = useLocation();
+  const navegar = useNavigate();
+  const { comprobar } = useSesion();
+  const parametros = new URLSearchParams(ubicacion.search);
+  const registroId = parametros.get('registro_id');
+  const borrador = parametros.get('borrador');
+  const alta = filas.find(fila => fila.tipo === 'alta-operativa' && fila.operationId === parametros.get('alta_operativa'));
+  const ids = idsCarrito(parametros).join(',');
+  const paquetesCarrito = ids ? ids.split(',') : [];
+  const alLimite = paquetesCarrito.length >= maximoPaquetesVenta;
+  const contextoCeremonia = parametros.get('contexto_ceremonia') ?? '';
+  const registro = useInscripcionAsignada(actorId, registroId);
+  const cargados = useConsultaVendedor(actorId, ['paquetes-carrito', ids], async signal => {
+    const filasPaquete = [];
+    for (const id of paquetesCarrito) {
+      try { filasPaquete.push(await consultarPaqueteActivo(id, signal, actorId)); }
+      catch (error) {
+        if (!(error instanceof ErrorSesion) || error.estado !== 404) throw error;
+        filasPaquete.push(null);
+      }
+    }
+    return filasPaquete;
+  }, ids !== '');
+  const [mensaje, avisar] = useState('');
+  const [confirmacion, revisar] = useState(null);
+  const [ocupado, ocupar] = useState(false);
+  const bloqueo = useRef(false);
+  const vigente = useRef(true);
+  useEffect(() => {
+    vigente.current = true;
+    return () => { vigente.current = false; };
+  }, []);
+  const [busqueda, cambiarBusqueda] = useState('');
+  const [aplicada, aplicar] = useState('');
+  const [ceremoniaFiltro, cambiarCeremonia] = useState(contextoCeremonia);
+  const [textoCatalogo, cambiarTextoCatalogo] = useState('');
+  const [catalogoAplicado, aplicarCatalogo] = useState('');
+  const { formulario: filtrosGraduando } = useFiltrosAutomaticos(filtros => aplicar(filtros.buscar ?? ''));
+  const { formulario: filtrosCatalogo } = useFiltrosAutomaticos(filtros => aplicarCatalogo(filtros.buscar ?? ''));
+  const [pago, cambiarPago] = useState('sin');
+  const formulario = useRef(null);
+  const ceremonias = useConsultaVendedor(actorId, ['ceremonias', {}, 1],
+    signal => leerComercial('ceremonias', signal, { page: 1, cuenta_consulta: actorId }));
+  const personas = useConsultaVendedor(actorId, ['graduandos', { buscar: aplicada, ceremonia_id: ceremoniaFiltro }, 1],
+    signal => leerComercial('inscripciones', signal, {
+      buscar: aplicada, ...(ceremoniaFiltro && { ceremonia_id: ceremoniaFiltro }), page: 1, cuenta_consulta: actorId,
+    }), aplicada.trim().length >= 2);
+  const catalogo = useConsultaVendedor(actorId, ['catalogo-vendedor', { buscar: catalogoAplicado }, 1],
+    signal => listarPaquetes(1, { buscar: catalogoAplicado, estado: 'activo', cuenta_consulta: String(actorId) }, signal));
+  const persona = registro.datos;
+  const lista = Array.isArray(cargados.datos) ? cargados.datos : [];
+  const productos = lista.filter(paquete => paquete?.precio != null);
+  const ausentes = paquetesCarrito.filter((_, indice) => lista[indice] === null);
+  const completos = paquetesCarrito.length > 0 && productos.length === paquetesCarrito.length;
+  const total = completos ? sumarPrecios(productos) : null;
+  const contenido = registroId && completos ? contenidoVenta(registroId, productos) : null;
+  const relacionadas = contenido ? filas.filter(fila => mismaVenta(fila, contenido)) : [];
+  const pendiente = relacionadas.find(porResolver);
+  const anterior = relacionadas.filter(f => f.resultado).sort((a, b) => b.actualizadaEn - a.actualizadaEn)[0];
+  const local = filas.find(f => f.operationId === borrador);
+  const cambio = local && contenido && mismaVenta(local, contenido) && lineasDe(local.contenido).some(linea => {
+    const vigente = productos.find(paquete => String(paquete.id) === linea.paquete_id);
+    return vigente && String(vigente.revision) !== linea.revision_paquete;
+  });
+  const origen = { seccion: 'ventas', url: ubicacion.pathname + ubicacion.search, estado: ubicacion.state };
+  function actualizar(cambios) {
+    const siguientes = new URLSearchParams(ubicacion.search);
+    for (const [clave, valor] of Object.entries(cambios)) {
+      if (valor) siguientes.set(clave, String(valor));
+      else siguientes.delete(clave);
+    }
+    siguientes.set('seccion', 'ventas');
+    navegar(ubicacion.pathname + '?' + siguientes, { replace: true, state: ubicacion.state });
+  }
+  function fijarPaquetes(listaIds) {
+    actualizar({ paquetes: listaIds.join(','), paquete_id: '' });
+  }
+  function quitarPaquete(id) {
+    fijarPaquetes(paquetesCarrito.filter(paquete => paquete !== String(id)));
+  }
+  function leerRecibo() {
+    if (pago === 'sin' || !formulario.current || total === null) return null;
+    const datos = Object.fromEntries(Array.from(new FormData(formulario.current), ([clave, valor]) => [clave, String(valor).trim()]));
+    if (pago === 'completo') datos.importe_cop = total.toString();
+    const problemas = validarAbono(datos, total.toString());
+    if (Object.keys(problemas).length) {
+      avisar(Object.values(problemas)[0]);
+      return false;
+    }
+    return datos;
+  }
+  async function guardar(confirmar) {
+    if (bloqueo.current || !completa || (confirmar && (!disponible || !navigator.onLine)) ||
+      (!disponible && Date.now() >= (registro.local?.venceEn ?? 0))) return;
+    const recibo = confirmar ? confirmacion?.recibo ?? null : leerRecibo();
+    if (recibo === false) return;
+    bloqueo.current = true;
+    ocupar(true);
+    avisar('');
+    let sincronizar = false;
+    try {
+      const fila = await prepararOperacion(actorId, { tipo: 'venta', operationId: borrador || undefined, contenido },
+        confirmar, confirmar ? confirmacion.anterior : anterior?.operationId, recibo);
+      const abono = fila.abono;
+      sincronizar = Boolean(fila.resultado || abono?.resultado);
+      if (!vigente.current) return;
+      if (fila.resultado) {
+        abrir(fila.resultado, {
+          registrada: true,
+          abonoPendiente: Boolean(recibo) && !abono?.resultado,
+          abono: abono && !abono.resultado && abono.estado === 'borrador' ? abono.operationId : '',
+        });
+      } else if (fila.estado === 'borrador') {
+        toast.success('Borrador guardado en este dispositivo.', {
+          position: 'top-center', duration: 2200, style: { marginTop: '3rem', pointerEvents: 'none' },
+        });
+        navegar(rutaVendedor('pendientes'));
+      } else if ([401, 403, 419].includes(fila.codigo)) {
+        comprobar();
+      } else if (fila.estado === 'conflicto') {
+        revisar(null);
+        avisar(fila.aviso === 'Cambió la revisión del paquete.' ? 'El paquete cambió. Revisa el nuevo total antes de confirmar.'
+          : fila.aviso === 'El evento de la inscripción fue cancelado.' ? 'La ceremonia fue cancelada.'
+          : fila.aviso === 'Paquete no disponible.' ? 'El paquete ya no está disponible. Elige otro.'
+          : fila.aviso === 'La operación tiene otro contenido.' ? 'La operación ya está asociada a otros datos. Revisa las ventas antes de continuar.'
+          : 'La operación entró en conflicto. Verifica la asignación y el paquete en Operaciones pendientes.');
+        await Promise.all([registro.refetch(), cargados.refetch()]);
+      } else avisar('No se confirmó el resultado. Recupera la operación guardada en este dispositivo.');
+    } catch (error) {
+      if (vigente.current && error instanceof ErrorOperacion && error.message.includes('ya fue registrado') && confirmacion) {
+        avisar('La venta o el recibo ya estaban registrados. Revisa el resultado antes de continuar.');
+      } else if (vigente.current) avisar(error instanceof ErrorOperacion ? error.message : 'No se pudo verificar el almacenamiento local. Revisa Operaciones pendientes antes de continuar.');
+    } finally {
+      window.dispatchEvent(new CustomEvent('borrador-comercial', { detail: { sincronizar } }));
+      bloqueo.current = false;
+      ocupar(false);
+    }
+  }
+  const ventaBloqueada = persona?.comercializable === false;
+  const totalValido = total !== null && total <= topeCatalogo;
+  const completa = Boolean(persona && contenido && totalValido && !ventaBloqueada && paquetesCarrito.length <= maximoPaquetesVenta);
+  const firma = productos.map(paquete => paquete.id + ':' + paquete.revision + ':' + paquete.precio).join();
+  const solicitudVigente = Boolean(confirmacion && confirmacion.firma === firma && confirmacion.total === total?.toString());
+  const disponible = registro.disponible && (ids === '' || cargados.disponible);
+  useEffect(() => {
+    if (confirmacion && (!solicitudVigente || !disponible)) {
+      revisar(null);
+      avisar('La selección o la conexión cambió. Revisa los datos antes de confirmar.');
+    }
+  }, [confirmacion, solicitudVigente, disponible]);
+  const vencida = [registro.estado, cargados.estado, ceremonias.estado].some(estado => [401, 419].includes(estado));
+  function prepararConfirmacion() {
+    const recibo = leerRecibo();
+    if (recibo === false) return;
+    revisar({ firma, total: total.toString(), anterior: anterior?.operationId, recibo, pago });
+  }
+  const opcionesCeremonia = ceremonias.datos?.data ?? [];
+  const enCarrito = new Set(ids ? ids.split(',') : []);
+  return <section aria-label="Nueva venta" className="space-y-3">
+    <div className="grid min-w-0 gap-4 rounded-xl border bg-card p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.7fr)]">
+      <div className="min-w-0 space-y-4">
+        <div className="space-y-3">
+          <h2 className="font-heading text-lg font-semibold">Graduando</h2>
+          {persona ? <IdentidadVenta registro={persona} /> : registroId
+            ? <EstadoConsulta consulta={registro} cargando="Comprobando inscripción…" />
+            : <form className="grid gap-3 sm:grid-cols-2" onSubmit={filtrosGraduando.onSubmit}>
+              <label className="grid gap-1 text-sm font-medium sm:col-span-2">Buscar por nombre, apellido o documento
+                <Input name="buscar" type="search" value={busqueda} onChange={evento => {
+                  cambiarBusqueda(evento.target.value);
+                  filtrosGraduando.onChange({ currentTarget: evento.target.form, target: evento.target });
+                }} maxLength={150} className="min-h-11" />
+              </label>
+              <label className="grid gap-1 text-sm font-medium">Ceremonia
+                <select className={estiloSelector} value={ceremoniaFiltro} onChange={evento => cambiarCeremonia(evento.target.value)}>
+                  <option value="">Todas las ceremonias del ámbito</option>
+                  {opcionesCeremonia.map(ceremonia => <option key={ceremonia.id} value={ceremonia.id}>{ceremonia.nombre}</option>)}
+                </select>
+              </label>
+              <div className="flex items-end"><Button type="submit" className="min-h-11"><Search aria-hidden="true" />Buscar</Button></div>
+            </form>}
+          {persona ? <Button type="button" variant="outline" className="min-h-11" onClick={() => actualizar({ registro_id: '' })}>Cambiar graduando</Button>
+            : <>
+              {aplicada.trim().length >= 2 && <EstadoConsulta consulta={personas} cargando="Buscando graduandos…" vacio="No hay graduandos para esta búsqueda." />}
+              <ul className="space-y-2">{(personas.datos?.data ?? []).map(inscripcion => <li key={inscripcion.id}>
+                <button type="button" className="min-h-11 w-full rounded-xl border p-3 text-left" disabled={inscripcion.comercializable === false}
+                  onClick={() => actualizar({ registro_id: inscripcion.id, contexto_ceremonia: inscripcion.ceremonia_id || ceremoniaFiltro })}>
+                  <span className="block font-semibold">{inscripcion.nombre}</span>
+                  <span className="block text-sm text-muted-foreground">{inscripcion.ceremonia}{inscripcion.programa ? ' · ' + inscripcion.programa : ''}</span>
+                  {inscripcion.comercializable === false && <span className="block text-sm">Pendiente de revisión. No se puede vender.</span>}
+                </button>
+              </li>)}</ul>
+              <RegistroOperativo key={alta?.operationId ?? 'registro'} actorId={actorId} alta={alta}
+                paquetes={paquetesCarrito} ceremonias={opcionesCeremonia} ceremoniaId={ceremoniaFiltro} enLinea={ceremonias.disponible}
+                alRegistrar={resultado => {
+                  if (resultado.registro_id && resultado.comercializable === true) {
+                    actualizar({ registro_id: resultado.registro_id, alta_operativa: '' });
+                  } else if (alta) actualizar({ alta_operativa: '' });
+                }} />
+            </>}
+        </div>
+        <div className="space-y-3 border-t pt-4">
+          <h2 className="font-heading text-lg font-semibold">Paquetes</h2>
+          {alLimite && <p role="status" className="text-sm">Puedes incluir hasta {maximoPaquetesVenta} paquetes en una venta.</p>}
+          {ids !== '' && !completos && <EstadoConsulta consulta={cargados} cargando="Comprobando paquetes…" />}
+          {ausentes.length > 0 && <p role="alert">{cargados.disponible
+            ? 'Hay un paquete que ya no está disponible. Quítalo para continuar.'
+            : 'Hay paquetes fuera de la copia de este dispositivo.'}</p>}
+          {ausentes.map(id => <div key={id} className="rounded-xl border p-3">
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => quitarPaquete(id)}>
+              <Trash2 aria-hidden="true" />Quitar paquete no disponible
+            </Button>
+          </div>)}
+          {productos.map(paquete => <article key={paquete.id} className="space-y-2 rounded-xl border p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <PaqueteVenta {...paquete} />
+              <p className="font-semibold tabular-nums">{formatoCOP(String(paquete.precio))}</p>
+            </div>
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => quitarPaquete(paquete.id)}>
+              <Trash2 aria-hidden="true" />Quitar
+            </Button>
+          </article>)}
+          <form className="flex flex-wrap gap-2" onSubmit={filtrosCatalogo.onSubmit}>
+            <label className="grid min-w-0 flex-1 gap-1 text-sm font-medium">Buscar paquete
+              <Input name="buscar" type="search" value={textoCatalogo} onChange={evento => {
+                cambiarTextoCatalogo(evento.target.value);
+                filtrosCatalogo.onChange({ currentTarget: evento.target.form, target: evento.target });
+              }} maxLength={120} className="min-h-11" />
+            </label>
+            <div className="flex items-end"><Button type="submit" variant="outline" className="min-h-11"><Search aria-hidden="true" />Buscar</Button></div>
+          </form>
+          <EstadoConsulta consulta={catalogo} cargando="Consultando catálogo…" vacio="No hay paquetes activos para esta búsqueda." />
+          <ul className="space-y-2">{(catalogo.datos?.data ?? []).map(paquete => <li key={paquete.id} className="rounded-xl border p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-semibold">{paquete.nombre}</p>
+                <p className="text-sm text-muted-foreground">{paquete.referencia} · {formatoCOP(String(paquete.precio))}</p>
+                <details className="mt-1 text-sm"><summary className="min-h-11 cursor-pointer">Ver componentes</summary>
+                  <ul>{paquete.componentes.map((parte, indice) => <li key={indice}>{parte.cantidad} × {parte.nombre}</li>)}</ul>
+                </details>
+              </div>
+              <Button type="button" variant="outline" className="min-h-11" disabled={alLimite || enCarrito.has(String(paquete.id))}
+                onClick={() => fijarPaquetes([...paquetesCarrito, String(paquete.id)])}>
+                <Package aria-hidden="true" />{enCarrito.has(String(paquete.id)) ? 'Agregado' : 'Agregar paquete'}
+              </Button>
+            </div>
+          </li>)}</ul>
+          <Button asChild variant="outline" className="min-h-11"><Link to={rutaVendedor('catalogo', {
+            registro_id: registroId, paquetes: ids, borrador, nueva: 1, contexto_ceremonia: contextoCeremonia, alta_operativa: alta?.operationId,
+          })} state={{ origen }}>Abrir catálogo</Link></Button>
+        </div>
+      </div>
+      <div className="min-w-0 space-y-3 self-start rounded-xl bg-[hsl(var(--primary-suave))] p-4 text-[hsl(var(--primary-suave-foreground))]">
+        <div className="[container-type:inline-size]"><h2 className="text-sm font-medium">{disponible ? 'Total de la venta' : 'Último total conocido'}</h2>
+          <p className="break-words font-heading text-[length:min(1.875rem,10cqi)] font-bold leading-tight tabular-nums">{total !== null ? formatoCOP(total.toString()) : '—'}</p></div>
+        {ventaBloqueada && <p role="status" className="text-sm">Esta inscripción está pendiente de revisión administrativa. No se puede registrar una venta.</p>}
+        {total !== null && total > topeCatalogo && <p role="alert" className="text-sm">El total supera el límite del catálogo.</p>}
+        {!completa && !ventaBloqueada && <p className="text-sm">Selecciona el graduando y al menos un paquete.</p>}
+        {cambio && !mensaje && <p role="status">Un paquete cambió desde que guardaste el borrador. Revisa el total.</p>}
+        <fieldset className="space-y-2 text-sm" disabled={!completa || Boolean(pendiente)}>
+          <legend className="font-medium">Pago inicial</legend>
+          {[['sin', 'Sin abono inicial'], ['parcial', 'Abono parcial'], ['completo', 'Pago completo por verificar']].map(([valor, etiqueta]) =>
+            <label key={valor} className="flex min-h-11 items-center gap-2"><input type="radio" name="pago" value={valor} checked={pago === valor} onChange={() => cambiarPago(valor)} />{etiqueta}</label>)}
+        </fieldset>
+        {pago !== 'sin' && completa && <form ref={formulario} className="grid gap-2 text-sm" onSubmit={evento => evento.preventDefault()}>
+          {[['serie', 'Serie o talonera', 40], ['referencia_fisica', 'Número del recibo físico', 64], ['medio', 'Medio de pago', 50]].map(([nombre, etiqueta, limite]) =>
+            <label key={nombre} className="grid gap-1 font-medium">{etiqueta}<Input name={nombre} maxLength={limite} required className="min-h-11" /></label>)}
+          {pago === 'parcial' && <label className="grid gap-1 font-medium">Importe COP
+            <CampoImporte name="importe_cop" required maxLength={10} cambiar={(valor, campo) => { campo.value = valor; }} />
+          </label>}
+          {pago === 'completo' && <p>Se registrará {formatoCOP(total.toString())}. Finanzas debe confirmar el recaudo.</p>}
+        </form>}
+        {mensaje && <p role="alert">{mensaje}</p>}
+        {vencida && <Button className="min-h-11" onClick={comprobar}>Iniciar sesión</Button>}
+        {anterior && <Button variant="link" className="min-h-11" onClick={() => abrir(anterior.resultado)}>Ver venta anterior</Button>}
+        {pendiente || mensaje ? <Button asChild className="min-h-11" variant={pendiente ? 'default' : 'outline'}>
+          <Link to={rutaVendedor('pendientes')}>Operaciones pendientes</Link>
+        </Button> : null}
+        {pendiente && <p role="status">Hay un envío sin resolver para esta selección.</p>}
+        {completa && !pendiente && <>
+          {(registro.local || cargados.local) && <p className="text-sm">Al reconectarte se verificarán la asignación, la ceremonia y el precio antes de registrar.</p>}
+          {disponible && <Button className="min-h-11 w-full" disabled={ocupado || registro.isFetching || cargados.isFetching} onClick={prepararConfirmacion}>
+            {ocupado ? 'Procesando…' : anterior ? 'Registrar otra venta' : 'Registrar venta'}
+          </Button>}
+          <Button className="min-h-11 w-full" variant={disponible ? 'outline' : 'default'} disabled={ocupado} onClick={() => guardar(false)}>Guardar borrador</Button>
+        </>}
+      </div>
+    </div>
+    {solicitudVigente && disponible && <ConfirmacionAccion abierta cambiar={abierta => { if (!abierta) revisar(null); }}
+      titulo={confirmacion.recibo ? 'Confirmar venta y abono' : 'Confirmar venta'} accion="Confirmar"
+      descripcion={<span className="block space-y-2">
+        <span className="block">{(confirmacion.anterior ? 'Ya existe una venta con estos paquetes. Se registrará otra venta de ' : 'Se registrará la venta de ') + productos.map(paquete => paquete.nombre).join(', ') + ' para ' + persona.nombre + ' por ' + formatoCOP(confirmacion.total) + '.'}</span>
+        <span className="block">{confirmacion.recibo ? 'El abono de ' + formatoCOP(confirmacion.recibo.importe_cop) + ' queda por verificar. No es un recaudo confirmado.' : 'No se registrará un abono inicial.'}</span>
+      </span>} confirmar={() => guardar(true)} />}
+  </section>;
+}

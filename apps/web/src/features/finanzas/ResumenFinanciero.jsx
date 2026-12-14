@@ -74,7 +74,7 @@ export default function ResumenFinanciero({ actorId, navegar, atencionInicial })
     </section>)}
     {[['gastos', gastos], ['finanzas', comercial], ['graduandos', resumen], ['conciliación', corte]].map(([nombre, consulta]) => consulta.isError &&
       <button type="button" key={nombre} className="min-h-11 underline" onClick={() => consulta.refetch()}>Reintentar consulta de {nombre}</button>)}
-    <Ventas key={JSON.stringify(periodo)} actorId={actorId} periodo={periodo} atencion={atencion} alFiltrarAtencion={filtrarAtencion}
+    <Ventas actorId={actorId} periodo={periodo} atencion={atencion} alFiltrarAtencion={filtrarAtencion}
       tituloRef={tituloVentas} />
   </div>;
 }

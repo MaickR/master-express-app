@@ -22,7 +22,7 @@ function abrir() {
 
 function ejecutar(base, almacen, modo, operar) {
   return new Promise((resolver, rechazar) => {
-    const transaccion = base.transaction(almacen, modo);
+    const transaccion = base.transaction(almacen, modo, modo === 'readwrite' ? { durability: 'strict' } : {});
     const peticion = operar(transaccion.objectStore(almacen));
     transaccion.oncomplete = () => resolver(peticion.result);
     transaccion.onabort = () => rechazar(transaccion.error ?? new Error('Operación local interrumpida.'));
@@ -41,22 +41,90 @@ async function enAmbito(cuenta, rol, operar) {
 }
 
 const formatoUuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-const estados = new Set(['borrador', 'pendiente', 'sincronizando', 'sincronizado', 'error', 'conflicto']);
+const idContexto = valor => typeof valor === 'string' && /^[1-9]\d{0,19}$/.test(valor);
 
-export function guardarBorrador(cuenta, borrador) {
-  const { operationId, tipo, estado, contenido, ventaId, dependeDe, resultado } = borrador;
-  if (!formatoUuid.test(operationId) || !estados.has(estado) || !['venta', 'abono'].includes(tipo)) throw new Error('Borrador inválido.');
-  if ((ventaId && !formatoUuid.test(ventaId)) || (dependeDe && !formatoUuid.test(dependeDe)) ||
-      (resultado && !formatoUuid.test(resultado))) throw new Error('Referencia comercial inválida.');
-  const campos = tipo === 'venta' ? ['registro_id', 'paquete_id', 'revision_paquete'] : ['importe_cop', 'serie', 'referencia_fisica', 'medio'];
-  const minimo = Object.fromEntries(campos.map(campo => {
+function contenidoLocal(tipo, contenido) {
+  if (tipo === 'alta-operativa') {
+    const { ceremonia_id, paquetes, venceEn } = contenido ?? {};
+    if (!idContexto(ceremonia_id) || !Number.isSafeInteger(venceEn) ||
+      !Array.isArray(paquetes) || paquetes.length > 20 || !paquetes.every(idContexto) ||
+      new Set(paquetes).size !== paquetes.length) throw new Error('Preparación local inválida.');
+    return { ceremonia_id, paquetes, venceEn };
+  }
+  if (tipo === 'abono') {
+    return Object.fromEntries(['importe_cop', 'serie', 'referencia_fisica', 'medio'].map(campo => {
+      const valor = contenido?.[campo];
+      if (typeof valor !== 'string' || valor.length > 64) throw new Error('Campo comercial inválido.');
+      return [campo, valor];
+    }));
+  }
+  const registro = contenido?.registro_id;
+  if (typeof registro !== 'string' || registro.length > 64) throw new Error('Campo comercial inválido.');
+  if (Array.isArray(contenido.lineas)) {
+    if (contenido.lineas.length < 1 || contenido.lineas.length > 20) throw new Error('Campo comercial inválido.');
+    const vistos = new Set();
+    const lineas = contenido.lineas.map(linea => {
+      const paquete = linea?.paquete_id;
+      const revision = linea?.revision_paquete;
+      if (typeof paquete !== 'string' || typeof revision !== 'string' || paquete.length > 64 || revision.length > 64 || vistos.has(paquete)) {
+        throw new Error('Campo comercial inválido.');
+      }
+      vistos.add(paquete);
+      return { paquete_id: paquete, revision_paquete: revision };
+    });
+    return { registro_id: registro, lineas };
+  }
+  return Object.fromEntries(['registro_id', 'paquete_id', 'revision_paquete'].map(campo => {
     const valor = contenido?.[campo];
     if (typeof valor !== 'string' || valor.length > 64) throw new Error('Campo comercial inválido.');
     return [campo, valor];
   }));
-  return enAmbito(cuenta, 'vendedor', (base, ambito) => ejecutar(base, 'borradores', 'readwrite', almacen =>
-    almacen.put({ ambito, operationId, tipo, estado, contenido: minimo, ventaId, dependeDe, resultado,
-      creadaEn: borrador.creadaEn ?? Date.now(), actualizadaEn: Date.now(), intentos: borrador.intentos ?? 0 })));
+}
+const estados = new Set(['borrador', 'pendiente', 'sincronizando', 'sincronizado', 'error', 'conflicto', 'incierto']);
+const motivos = new Set(['paquete-modificado', 'paquete-retirado', 'ceremonia-cancelada', 'referencia-duplicada',
+  'contenido-distinto', 'cuenta-diferente', 'importe-rechazado']);
+
+function filaBorrador(ambito, borrador) {
+  const { operationId, tipo, estado, contenido, ventaId, dependeDe, resultado } = borrador;
+  if (!formatoUuid.test(operationId) || !estados.has(estado) || !['venta', 'abono', 'alta-operativa'].includes(tipo)) throw new Error('Borrador inválido.');
+  if ((ventaId && !formatoUuid.test(ventaId)) || (dependeDe && !formatoUuid.test(dependeDe)) ||
+      (resultado && !formatoUuid.test(resultado))) throw new Error('Referencia comercial inválida.');
+  return { ambito, operationId, tipo, estado, contenido: contenidoLocal(tipo, contenido), ventaId, dependeDe, resultado,
+    codigo: Number.isInteger(borrador.codigo) ? borrador.codigo : undefined,
+    motivo: motivos.has(borrador.motivo) ? borrador.motivo : undefined,
+    creadaEn: borrador.creadaEn ?? Date.now(), actualizadaEn: Date.now(), intentos: borrador.intentos ?? 0 };
+}
+
+export function guardarBorrador(cuenta, borrador, reemplaza, abonoInicial) {
+  if (abonoInicial && (borrador.tipo !== 'venta' || abonoInicial.tipo !== 'abono' ||
+    abonoInicial.dependeDe !== borrador.operationId || abonoInicial.operationId === borrador.operationId)) {
+    throw new Error('El abono inicial no está vinculado a esta venta.');
+  }
+  return enAmbito(cuenta, 'vendedor', (base, ambito) => ejecutar(base, 'borradores', 'readwrite', almacen => {
+    const fila = filaBorrador(ambito, borrador);
+    const vinculada = abonoInicial && filaBorrador(ambito, abonoInicial);
+    const guardar = () => {
+      if (vinculada) almacen.put(vinculada);
+      return almacen.put(fila);
+    };
+    const rechazoVenta = fila.tipo === 'venta' && fila.estado === 'conflicto';
+    if (!reemplaza && !rechazoVenta) return guardar();
+    const lectura = almacen.index('ambito').getAll(ambito);
+    lectura.onsuccess = () => {
+      const relacionadas = lectura.result.filter(local => local.dependeDe === (reemplaza ?? fila.operationId));
+      if (reemplaza && relacionadas.some(local => local.estado !== 'borrador' || local.intentos)) {
+        almacen.transaction.abort();
+        return;
+      }
+      for (const local of relacionadas) {
+        if (reemplaza || (local.estado === 'pendiente' && !local.intentos)) {
+          almacen.put({ ...local, estado: 'borrador', dependeDe: fila.operationId, actualizadaEn: fila.actualizadaEn });
+        }
+      }
+      guardar();
+    };
+    return lectura;
+  }));
 }
 
 export function listarBorradores(cuenta) {
@@ -72,6 +140,12 @@ export function eliminarBorrador(cuenta, id) {
     let dependencias = false;
     filas.onsuccess = () => {
       dependencias = filas.result.some(fila => fila.dependeDe === id && fila.estado !== 'sincronizado');
+      const actual = filas.result.find(fila => fila.operationId === id);
+      const sinEnviar = actual?.dependeDe && actual.estado === 'pendiente' && !actual.intentos;
+      if (actual && !sinEnviar && !['borrador', 'sincronizado', 'conflicto'].includes(actual.estado)) {
+        rechazar(new Error('Resuelve primero el envío pendiente.'));
+        return;
+      }
       if (!dependencias) almacen.delete([ambito, id]);
     };
     tx.oncomplete = () => dependencias ? rechazar(new Error('Hay abonos pendientes vinculados a esta venta.')) : resolver();
@@ -100,7 +174,24 @@ export async function leerConsultaAdministrativa(cuenta) {
   return { ...copia, vencida: Date.now() - copia.sincronizadaEn >= VIGENCIA };
 }
 
-export function limpiarConsultas(cuenta) {
-  return enAmbito(cuenta, 'administrador', (base, ambito) => ejecutar(base, 'consultas', 'readwrite', almacen =>
-    almacen.delete([ambito, 'operacion'])));
+const claveVendedor = 'programacion-activa-v1';
+
+export function guardarCopiaVendedor(cuenta, datos, signal) {
+  return enAmbito(cuenta, 'vendedor', (base, ambito) => ejecutar(base, 'consultas', 'readwrite', almacen => {
+    signal.throwIfAborted();
+    const sincronizadaEn = Date.now();
+    const copia = { ...datos, ambito, clave: claveVendedor, sincronizadaEn, venceEn: sincronizadaEn + VIGENCIA };
+    almacen.put(copia);
+    return { result: copia };
+  }));
+}
+
+export function leerCopiaVendedor(cuenta) {
+  return enAmbito(cuenta, 'vendedor', (base, ambito) => ejecutar(base, 'consultas', 'readonly', almacen =>
+    almacen.get([ambito, claveVendedor])));
+}
+
+export function limpiarConsultas(cuenta, rol = 'administrador') {
+  return enAmbito(cuenta, rol, (base, ambito) => ejecutar(base, 'consultas', 'readwrite', almacen =>
+    almacen.delete([ambito, rol === 'vendedor' ? claveVendedor : 'operacion'])));
 }

@@ -20,8 +20,11 @@ export function EncabezadoOperativo({ titulo, descripcion, icono: Icono, accione
   </header>;
 }
 
-export function AvatarIniciales({ nombre, className }: { nombre: string; className?: string }) {
-  const iniciales = nombre.trim().split(/\s+/u).slice(0, 2).map(parte => Array.from(parte)[0]).join('').toLocaleUpperCase('es-CO');
+export function AvatarIniciales({ nombre, nombres, apellidos, className }: {
+  nombre: string; nombres?: string | null; apellidos?: string | null; className?: string;
+}) {
+  const partes = nombres && apellidos ? [nombres, apellidos] : nombre.trim().split(/\s+/u).slice(0, 2);
+  const iniciales = partes.map(parte => Array.from(parte)[0]).join('').toLocaleUpperCase('es-CO');
   return <span aria-hidden="true" className={cn('grid size-11 shrink-0 place-items-center rounded-full bg-[hsl(var(--primary-suave))] font-semibold text-[hsl(var(--primary-suave-foreground))]', className)}>{iniciales || '—'}</span>;
 }
 

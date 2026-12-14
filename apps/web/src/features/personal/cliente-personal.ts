@@ -1,9 +1,11 @@
 import { z } from 'zod';
-import { solicitar, ErrorSesion } from '@/features/acceso/cliente-sesion';
+import { solicitar, ErrorSesion, partesDelNombre } from '@/features/acceso/cliente-sesion';
 
 const perfil = z.object({ data: z.object({
   nombre: z.string(), correo: z.string(), roles: z.array(z.string()), activa: z.boolean(),
-  principal: z.boolean(), correo_verificado: z.boolean(), requiere_correo_actual: z.boolean().default(false),
+  ...partesDelNombre, puede_editar_nombre: z.boolean().default(true),
+  principal: z.boolean(), correo_verificado: z.boolean(), identificador_sin_buzon: z.boolean(),
+  requiere_correo_actual: z.boolean().default(false),
 }) });
 const auditoria = z.object({ data: z.array(z.object({
   id: z.number(), actor_id: z.number(), cuenta_id: z.number(), accion: z.string(), created_at: z.string(),

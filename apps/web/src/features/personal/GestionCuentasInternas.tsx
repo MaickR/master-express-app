@@ -18,6 +18,7 @@ import ConfirmacionAccionBase from '@/shared/components/confirmacion-accion';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import RegistroActividadBase from './registro-actividad';
+import CamposNombre from './campos-nombre';
 const ConfirmacionAccion = ConfirmacionAccionBase as ComponentType<Omit<ComponentProps<typeof ConfirmacionAccionBase>, 'accion'> & { accion?: string }>;
 type CredencialEmitida = { password_temporal?: string; nombre: string; correo: string; roles: string[] };
 type Cuenta = Awaited<ReturnType<typeof consultarCuentas>>['data'][number];
@@ -39,6 +40,7 @@ const mensajes: Record<string, string> = {
   'cambiar-rol': 'Rol actualizado y sesiones revocadas.',
   'solicitar-cambio-correo': 'Código solicitado al correo vigente. El titular completa el cambio en Mi perfil.',
   'restablecer-clave': 'Contraseña temporal generada y sesiones revocadas.',
+  'clasificar-identificador': 'Clasificación del identificador actualizada.',
 };
 const contadores = [['Cuentas', {}], ['Activas', { estado: 'activa' }], ['Suspendidas', { estado: 'suspendida' }]] as const;
 const estiloCampo = 'min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground';
@@ -64,8 +66,10 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
   const [visibleTemporal, mostrarTemporal] = useState(false);
   const [errorCopia, avisarCopia] = useState(false);
   const [manual, setManual] = useState(false);
+  const [sinBuzon, setSinBuzon] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const [confirmacion, confirmarAccion] = useState<{ id: number; nombre: string; accion: string; descripcion: string; rol?: string }>();
+  const guardando = useRef(false);
+  const [confirmacion, confirmarAccion] = useState<{ id: number; nombre: string; accion: string; descripcion: string; rol?: string; identificador?: string }>();
   const [error, setError] = useState<unknown>();
   const [filtros, setFiltros] = useState<Parameters<typeof consultarCuentas>[2]>({});
   const [actividad, verActividad] = useState<Cuenta | true>();
@@ -88,12 +92,13 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
     queryKey: [...clave, 1, filtro], queryFn: ({ signal }: { signal: AbortSignal }) => consultarCuentas(1, signal, filtro), retry: false,
   })) });
   async function guardar(id: number | null, datos: Record<string, string>) {
-    if (ocupado) return;
+    if (guardando.current) return;
+    guardando.current = true;
     setOcupado(true);
     setError(undefined);
     try {
       const ruta = '/api/administracion/cuentas' + (id === null ? '' : '/' + id);
-      const respuesta = await cambiarPersonal(ruta, datos, ['cuenta.nombre', 'cuenta.correo', 'cuenta.rol', 'cuenta.password', 'operacion.nombre', 'operacion.rol', 'operacion.correo']);
+      const respuesta = await cambiarPersonal(ruta, datos, ['cuenta.nombres', 'cuenta.apellidos', 'cuenta.correo', 'cuenta.rol', 'cuenta.password', 'operacion.nombres', 'operacion.apellidos', 'operacion.rol', 'operacion.correo']);
       if (respuesta.status !== 204) {
         const resultado = await respuesta.json() as { data: CredencialEmitida };
         if (resultado.data.password_temporal) {
@@ -103,8 +108,12 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
         }
       }
       setFormulario(undefined);
-      if (datos.accion !== 'restablecer-clave') toast.success(id === null ? 'Cuenta creada.' : mensajes[datos.accion]);
-      if (id === actorId && ['suspender', 'revocar-sesiones', 'cambiar-rol'].includes(datos.accion)) comprobar();
+      if (datos.accion === 'clasificar-identificador') {
+        toast.success(datos.identificador_sin_buzon === '1'
+          ? 'La cuenta quedó clasificada como identificador sin buzón.'
+          : 'Se retiró la clasificación de identificador sin buzón.');
+      } else if (datos.accion !== 'restablecer-clave') toast.success(id === null ? 'Cuenta creada.' : mensajes[datos.accion]);
+      if (id === actorId && ['editar', 'suspender', 'revocar-sesiones', 'cambiar-rol'].includes(datos.accion)) comprobar();
       await Promise.all([
         cliente.invalidateQueries({ queryKey: clave }),
         cliente.invalidateQueries({ queryKey: ['registro-actividad'] }),
@@ -112,6 +121,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
     } catch (problema) {
       setError(problema);
     } finally {
+      guardando.current = false;
       setOcupado(false);
     }
   }
@@ -119,13 +129,15 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
     evento.preventDefault();
     const datos = leerFormulario(evento.currentTarget);
     if (formulario === 'crear') {
+      delete datos.modo;
       if (!manual) delete datos.password;
+      if (sinBuzon) datos.identificador_sin_buzon = '1';
       void guardar(null, datos);
     } else if (formulario) {
       const { cuenta } = formulario;
       const campo = evento.currentTarget.dataset.accion;
       void guardar(cuenta.id, campo === 'correo' ? { accion: 'solicitar-cambio-correo', correo: datos.correo }
-        : { accion: 'editar', nombre: datos.nombre });
+        : { accion: 'editar', nombres: datos.nombres, apellidos: datos.apellidos });
     }
   }
   function ejecutar(id: number, nombre: string, accion: string, rol?: string) {
@@ -136,6 +148,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
       recuperar: 'solicitar un enlace de recuperación por correo',
       'restablecer-clave': 'generar una contraseña temporal y cerrar todas las sesiones',
       'cambiar-rol': 'cambiar el rol y cerrar todas las sesiones',
+      'clasificar-identificador': 'actualizar la clasificación del identificador y cerrar sus sesiones',
     };
     confirmarAccion({ id, nombre, accion, descripcion: '¿Quieres ' + confirmaciones[accion] + ' de ' + nombre + '?', rol });
   }
@@ -149,7 +162,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
     <section aria-label="Gestión de cuentas internas" className="space-y-4 [&_button]:min-h-11">
       <EncabezadoOperativo nivel={1} titulo="Cuentas internas" icono={Users}
         descripcion="Consulta el personal, administra permisos y revisa la actividad de las cuentas." acciones={<>
-          <button ref={crearBoton} type="button" disabled={!altaDisponible} className={buttonVariants()} onClick={() => { retornoFoco.current = crearBoton.current; setError(undefined); setManual(false); setFormulario('crear'); }}>
+          <button ref={crearBoton} type="button" disabled={!altaDisponible} className={buttonVariants()} onClick={() => { retornoFoco.current = crearBoton.current; setError(undefined); setManual(false); setSinBuzon(false); setFormulario('crear'); }}>
             <UserPlus aria-hidden="true" /> Crear cuenta
           </button>
           <button type="button" className={buttonVariants({ variant: 'outline' })} aria-haspopup="dialog" onClick={evento => { retornoFoco.current = evento.currentTarget; verActividad(true); }}>
@@ -171,19 +184,22 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
         }}>
           <DialogHeader>
             <DialogTitle>{formulario === 'crear' ? 'Crear cuenta interna' : 'Editar cuenta'}</DialogTitle>
-            <DialogDescription>{formulario === 'crear' ? 'Usa el correo del titular. Podrá iniciar sesión con la contraseña temporal.' : cuentaEditada?.nombre}</DialogDescription>
+            <DialogDescription>{formulario === 'crear' ? 'Entrega la contraseña temporal a la persona titular por un canal privado.' : cuentaEditada?.nombre}</DialogDescription>
           </DialogHeader>
           {cuentaEditada?.principal ? <Link className={buttonVariants({ variant: 'outline' })} to="/MiPerfil?panel=administrador">Editar mi perfil</Link> :
           <form className="space-y-4 [&_input]:min-h-11" onSubmit={enviar}>
-            <div className="space-y-2">
-              <Label htmlFor="crear-nombre">Nombre completo</Label>
-              <Input id="crear-nombre" name="nombre" required maxLength={255} defaultValue={cuentaEditada?.nombre ?? ''} />
-              {erroresCampo.some(campo => campo.endsWith('.nombre')) && <p role="alert" className="text-sm text-destructive">Ingresa un nombre válido.</p>}
-            </div>
+            <CamposNombre id="cuenta" nombre={cuentaEditada} errores={erroresCampo} deshabilitado={ocupado} />
             {formulario === 'crear' && <>
+              <fieldset disabled={ocupado} className="space-y-2">
+                <legend className="text-sm font-medium">Clasificación del identificador</legend>
+                <label className="flex min-h-11 items-start gap-3 text-sm">
+                  <input className="!min-h-0 mt-1 size-4 accent-primary" type="checkbox" checked={sinBuzon} onChange={evento => setSinBuzon(evento.target.checked)} />
+                  <span>Identificador sin buzón. La dirección solo sirve para ingresar y no recibe códigos ni enlaces. Márcalo solo si la organización lo confirma; no se infiere del rol ni del dominio.</span>
+                </label>
+              </fieldset>
               <div className="space-y-1">
-                <Label htmlFor="crear-correo">Correo electrónico</Label>
-                <Input id="crear-correo" name="correo" type="email" required maxLength={255} aria-invalid={erroresCampo.includes('cuenta.correo')} aria-describedby={erroresCampo.includes('cuenta.correo') ? 'crear-correo-error' : undefined} />
+                <Label htmlFor="crear-correo">{sinBuzon ? 'Identificador de acceso' : 'Correo de acceso'}</Label>
+                <Input id="crear-correo" name="correo" type="email" required maxLength={254} aria-invalid={erroresCampo.includes('cuenta.correo')} aria-describedby={erroresCampo.includes('cuenta.correo') ? 'crear-correo-error' : undefined} />
                 {erroresCampo.includes('cuenta.correo') && <p id="crear-correo-error" role="alert" className="text-sm text-destructive">Usa un correo válido, disponible y sin identificadores reservados.</p>}
               </div>
               <div className="space-y-1">
@@ -192,13 +208,16 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
                   {rolesPersonal.map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
                 </select>
               </div>
-              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={manual} onChange={evento => setManual(evento.target.checked)} /> Establecer la contraseña temporal manualmente</label>
+              <fieldset disabled={ocupado}>
+                <legend className="text-sm font-medium">Contraseña temporal</legend>
+                <label className="flex min-h-11 items-center gap-3 text-sm"><input className="!min-h-0 size-4 accent-primary" type="radio" name="modo" value="automatica" checked={!manual} onChange={() => setManual(false)} /> Generar automáticamente</label>
+                <label className="flex min-h-11 items-center gap-3 text-sm"><input className="!min-h-0 size-4 accent-primary" type="radio" name="modo" value="manual" checked={manual} onChange={() => setManual(true)} /> Establecer manualmente</label>
+              </fieldset>
               {manual && <div className="space-y-1">
                 <Label htmlFor="crear-password">Contraseña temporal</Label>
                 <CampoContrasena id="crear-password" name="password" etiqueta="contraseña temporal" autoComplete="new-password" required minLength={12} aria-describedby="crear-password-ayuda" />
                 <p id="crear-password-ayuda" className="text-sm text-muted-foreground">Usa al menos 12 caracteres.</p>
               </div>}
-              {!manual && <p className="text-sm text-muted-foreground">La contraseña se genera al crear la cuenta.</p>}
             </>}
             {Boolean(error) && !erroresCampo.includes('operacion.correo') && <p role="alert" className="text-sm text-destructive">{erroresCampo.includes('cuenta.password') ? 'Revisa los requisitos de la contraseña temporal.' : mensajeError(error)}</p>}
             <button className={buttonVariants()} disabled={ocupado}>{ocupado ? 'Guardando…' : formulario === 'crear' ? 'Crear cuenta' : 'Guardar nombre'}</button>
@@ -208,7 +227,8 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           {cuentaEditada && <section className="space-y-3 border-t pt-4" aria-labelledby="editar-correo-titulo">
             <h3 className="font-semibold" id="editar-correo-titulo">Correo electrónico</h3>
             <p className="break-words text-sm text-muted-foreground">Correo vigente · {cuentaEditada.correo}</p>
-            {puedeSolicitarCorreo && <form className="space-y-2" data-accion="correo" onSubmit={enviar}>
+            {cuentaEditada.identificador_sin_buzon && <p className="text-sm text-muted-foreground">El titular cambia este identificador desde Mi perfil. No se envía un código porque la dirección no tiene buzón.</p>}
+            {puedeSolicitarCorreo && !cuentaEditada.identificador_sin_buzon && <form className="space-y-2" data-accion="correo" onSubmit={enviar}>
               <Label htmlFor="cuenta-correo-nuevo">Nuevo correo electrónico</Label>
               <Input id="cuenta-correo-nuevo" name="correo" type="email" maxLength={254} required className="min-h-11"
                 aria-invalid={erroresCampo.includes('operacion.correo')} aria-describedby="instruccion-editar-correo" />
@@ -310,6 +330,8 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
                   <div className="min-w-0 flex-1 basis-32">
                     <h2 className="break-words font-semibold">{cuenta.nombre}{cuenta.id === actorId && ' (tu cuenta)'}</h2>
                     <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{cuenta.correo}</p>
+                    {cuenta.identificador_sin_buzon && <p className="text-xs text-muted-foreground">Identificador sin buzón</p>}
+                    <p className="text-xs text-muted-foreground">Cuenta interna {cuenta.id}</p>
                   </div>
                   <EstadoOperativo tono={cuenta.activa ? 'exito' : 'aviso'}>{cuenta.activa ? 'Activa' : 'Suspendida'}</EstadoOperativo>
                 </header>
@@ -394,19 +416,38 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
               <button type="button" className={buttonVariants({ variant: 'outline' })}
                 onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'restablecer-clave')}>Generar nueva temporal</button>}
           </section>
+          {!gestion.cuenta.principal && gestion.cuenta.id !== actorId && <section className="space-y-2 rounded-lg border p-3">
+            <h3 className="font-semibold">Clasificación del identificador</h3>
+            <p className="text-sm text-muted-foreground">{gestion.cuenta.identificador_sin_buzon
+              ? 'El identificador no tiene buzón. El titular lo cambia desde Mi perfil y la recuperación es una contraseña temporal.'
+              : 'Sin clasificación explícita. El correo conserva la verificación y la recuperación vigentes.'}</p>
+            <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => {
+              const marcar = !gestion.cuenta.identificador_sin_buzon;
+              confirmarAccion({
+                id: gestion.cuenta.id, nombre: gestion.cuenta.nombre, accion: 'clasificar-identificador', identificador: marcar ? '1' : '0',
+                descripcion: marcar
+                  ? '¿Quieres clasificar el identificador de ' + gestion.cuenta.nombre + ' como acceso sin buzón? No se enviarán códigos ni enlaces a esa dirección y se cerrarán sus sesiones.'
+                  : '¿Quieres retirar la clasificación sin buzón de ' + gestion.cuenta.nombre + '? La verificación y la recuperación por correo vuelven a exigir un buzón real y se cerrarán sus sesiones.',
+              });
+            }}>{gestion.cuenta.identificador_sin_buzon ? 'Retirar clasificación sin buzón' : 'Clasificar como identificador sin buzón'}</button>
+          </section>}
           <section className="space-y-2 rounded-lg border p-3">
             <h3 className="font-semibold">Recuperación por correo</h3>
-            <p className="text-sm text-muted-foreground">Solicita un enlace al buzón registrado. El titular completa el cambio.</p>
-            <button type="button" className={buttonVariants({ variant: 'outline' })}
-              onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'recuperar')}>Recuperar por correo</button>
+            {gestion.cuenta.identificador_sin_buzon
+              ? <p className="text-sm text-muted-foreground">Esta cuenta no recupera la contraseña por correo. Genera una contraseña temporal.</p>
+              : <>
+                <p className="text-sm text-muted-foreground">Solicita un enlace al buzón registrado. El titular completa el cambio.</p>
+                <button type="button" className={buttonVariants({ variant: 'outline' })}
+                  onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'recuperar')}>Recuperar por correo</button>
+              </>}
           </section>
         </DialogContent>}
       </Dialog>
       {confirmacion && <ConfirmacionAccion abierta cambiar={(abierta: boolean) => { if (!abierta) confirmarAccion(undefined); }}
         titulo="Confirmar acción de cuenta" descripcion={confirmacion.descripcion} confirmar={() => {
-          const { id, accion, rol } = confirmacion;
+          const { id, accion, rol, identificador } = confirmacion;
           abrirGestion(undefined);
-          void guardar(id, { accion, ...(rol ? { rol } : {}) });
+          void guardar(id, { accion, ...(rol ? { rol } : {}), ...(identificador !== undefined ? { identificador_sin_buzon: identificador } : {}) });
         }} />}
     </section>
   );
