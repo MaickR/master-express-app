@@ -8,7 +8,6 @@ use App\Models\Institucion;
 use App\Models\Registro;
 use App\Models\Rol;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\InputStream;
 use Symfony\Component\Process\Process;
@@ -18,9 +17,7 @@ class GestionGraduandosConcurrenciaTest extends TestCase
 {
     public function test_altas_simultaneas_y_edicion_compiten_sin_duplicar_ni_perder_cambios(): void
     {
-        $conexion = DB::connection('mysql_pruebas');
-        $this->assertSame(3338, (int) $conexion->selectOne('SELECT @@port AS puerto')->puerto);
-        DB::setDefaultConnection('mysql_pruebas');
+        MySqlConcurrente::verificar();
         $primero = $this->cuenta();
         $segundo = $this->cuenta();
         $documento = (string) random_int(10000000, 99999999);
@@ -43,9 +40,7 @@ class GestionGraduandosConcurrenciaTest extends TestCase
 
     public function test_inscripciones_simultaneas_recuperan_resultado_y_conservan_unicidad(): void
     {
-        $conexion = DB::connection('mysql_pruebas');
-        $this->assertSame(3338, (int) $conexion->selectOne('SELECT @@port AS puerto')->puerto);
-        DB::setDefaultConnection('mysql_pruebas');
+        MySqlConcurrente::verificar();
         $primero = $this->cuenta();
         $segundo = $this->cuenta();
         $institucion = Institucion::create(['nombre' => 'Institución concurrente QA', 'tipo' => 'colegio']);
@@ -100,11 +95,11 @@ class GestionGraduandosConcurrenciaTest extends TestCase
             require 'vendor/autoload.php';
             $app = require 'bootstrap/app.php';
             $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-            $app['db']->setDefaultConnection('mysql_pruebas');
+            $db = Tests\MySql\MySqlConcurrente::verificar();
             [$datos, $turno] = json_decode(fgets(STDIN), true);
             [$actor, $entrada, $id] = $datos;
             $tipoOperacion = $datos[3] ?? 'perfil';
-            $app['db']->connection()->beforeExecuting(function (string $sql) use ($turno): void {
+            $db->beforeExecuting(function (string $sql) use ($turno): void {
                 if ($turno === 'segundo' && str_contains($sql, 'for update') && str_contains($sql, '`users`')) {
                     fwrite(STDOUT, "compitiendo\n"); fflush(STDOUT);
                 }
@@ -131,12 +126,7 @@ class GestionGraduandosConcurrenciaTest extends TestCase
         if ($turno === 'segundo') {
             $entrada->close();
         }
-        $config = config('database.connections.mysql_pruebas');
-        $proceso = new Process([PHP_BINARY, '-r', $programa], base_path(), [
-            'APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql_pruebas', 'APP_KEY' => config('app.key'),
-            'ME_MYSQL_TEST_PORT' => (string) $config['port'], 'ME_MYSQL_TEST_USERNAME' => $config['username'],
-            'ME_MYSQL_TEST_PASSWORD' => $config['password'], 'LOG_CHANNEL' => 'null',
-        ], $entrada, 120);
+        $proceso = new Process([PHP_BINARY, '-r', $programa], base_path(), MySqlConcurrente::entornoHijo(), $entrada, 120);
         $proceso->start();
 
         return [$proceso, $entrada];
