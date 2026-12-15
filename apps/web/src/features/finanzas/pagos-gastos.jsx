@@ -182,7 +182,7 @@ export function PagoGasto({ nav, pago }) {
   if (cambio) boton = <Button key="cotejar" ref={accion} type="button" variant="outline" onClick={pulsar(adoptar)}><RefreshCw aria-hidden />Revisar gasto</Button>;
   else if (ausente || fase === 'ausente') {
     boton = <Button key="recuperar" ref={accion} type="button" disabled={!conexion} onClick={pulsar(() => void pago.actuar(objetivo, 'recuperar'))}>
-      <RefreshCw aria-hidden />Recuperar constancia</Button>;
+      <RefreshCw aria-hidden />Repetir el mismo registro</Button>;
   } else if (fase === 'incierto') {
     boton = <Button key="consultar" ref={accion} type="button" disabled={!conexion || estado.hasta > Date.now()} onClick={pulsar(() => void pago.actuar(objetivo, 'consultar'))}>
       <RefreshCw aria-hidden />Consultar estado</Button>;
@@ -192,7 +192,7 @@ export function PagoGasto({ nav, pago }) {
     <ArrowRight aria-hidden />Revisar pago</Button>;
 
   const avisoEstado = cambio ? { titulo: 'El gasto cambió', texto: estado?.mensaje ?? 'Comprueba el importe vigente antes de continuar. Conservamos los datos del formulario.' }
-    : ausente || fase === 'ausente' ? { titulo: 'Resultado por comprobar', texto: 'El gasto ya no figura entre los pendientes. Recupera la constancia de tu intento o solicita a Administración que verifique el pago antes de continuar.' }
+    : ausente || fase === 'ausente' ? { titulo: 'Resultado por comprobar', texto: estado?.mensaje ?? 'El gasto ya no figura entre los pendientes. Repetir el mismo registro envía otra vez la operación: completa el pago si no había llegado, o devuelve la misma constancia si ya se guardó. No crea otro pago.' }
       : ['incierto', 'reintentar', 'interrumpido', 'rechazado'].includes(fase) ? { titulo: fase === 'rechazado' || fase === 'interrumpido' ? 'El pago no se registró' : 'Resultado por comprobar', texto: estado.mensaje }
         : sinGastos ? { titulo: 'Gastos no está disponible', texto: 'No se puede registrar el pago en este momento. Verifica el movimiento antes de intentarlo de nuevo.' } : null;
 

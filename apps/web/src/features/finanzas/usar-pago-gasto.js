@@ -18,7 +18,7 @@ const mensajes = {
   incierto: 'No pudimos comprobar el resultado del pago. Verifica el movimiento antes de intentar registrarlo nuevamente.',
   interrumpido: 'Se interrumpió la conexión antes del envío. El pago no se registró. Revisa los datos e intenta nuevamente.',
   reintentar: 'El gasto sigue pendiente con los mismos datos. Si coinciden con el pago realizado, puedes intentar el registro nuevamente. Si el primer intento llegó, no se registrará dos veces.',
-  recuperable: 'El gasto ya no figura entre los pendientes. Recupera la constancia de tu intento o solicita a Administración que verifique el pago antes de continuar.',
+  recuperable: 'El gasto ya no figura entre los pendientes. Repetir el mismo registro envía otra vez la operación: completa el pago si no había llegado, o devuelve la misma constancia si ya se guardó. No crea otro pago.',
   ajeno: 'El gasto ya no figura entre los pendientes. Pudo registrarse en otra sesión o anularse en Administración. Solicita a Administración que lo verifique antes de continuar.',
   cambio: 'Comprueba el importe vigente antes de continuar. Conservamos los datos del formulario.',
   sinGastos: 'Gastos no está disponible en este momento. Verifica el movimiento antes de intentar registrarlo nuevamente.',
