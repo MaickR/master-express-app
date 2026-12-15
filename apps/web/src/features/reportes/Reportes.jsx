@@ -1,11 +1,11 @@
-import { BarChart3, Building2, ChartPie, Download, FileSpreadsheet, GraduationCap, LayoutGrid, Package, Receipt, Wallet } from 'lucide-react';
+import { BarChart3, Building2, ChartPie, Download, FileSpreadsheet, GraduationCap, LayoutGrid, Package, Receipt, TriangleAlert, Wallet } from 'lucide-react';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { listarFiltrosGraduandos, listarGraduandos } from '@/features/graduandos/cliente-graduandos';
 import InformeAgrupado from './informe-agrupado';
 import Conciliacion from '@/features/finanzas/conciliacion';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
+import { consultarSesion, ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { usarResumen } from '@/features/paneles/cliente-resumen';
 import { Paginador } from '@/shared/components/paginador';
 import { FiltrosGastos } from '@/features/finanzas/GestionGastos';
@@ -13,6 +13,7 @@ import { formatoCOP, usarListaGastos, usarOpcionesGastos } from '@/features/fina
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import ImportesVenta from '@/features/ventas/importes-venta';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 
 const tiposInforme = [
@@ -92,30 +93,60 @@ function ResumenReporte({ actorId }) {
   </section>;
 }
 
-function InformeAutoritativo({ actorId, inicial, ruta, titulo, archivo, columnas, presentar, consultar, mostrar, children, ajustarFiltros, reiniciar }) {
+const LIMITE_ARCHIVO = 1000;
+const miles = new Intl.NumberFormat('es-CO');
+
+/**
+ * Vista previa paginada y archivo de la misma consulta autorizada.
+ * La descarga vuelve a consultar el servidor, que decide el límite, y descarta el archivo si cambió la cuenta o la consulta.
+ */
+function InformeAutoritativo({ actorId, inicial, ruta, titulo, archivo, columnas, presentar, consultar, mostrar, children, ajustarFiltros, reiniciar,
+  encabezado = true, unidad = 'registros', accionEnFiltros = false, alcance, legibles = {} }) {
   const [filtros, filtrar] = useState(() => Object.fromEntries(Object.entries(inicial ?? {}).filter(([k, v]) => v && ['desde', 'hasta'].includes(k))));
   const parametros = inicial ? { ...filtros, cuenta_finanzas: actorId } : filtros;
   const [pagina, cambiarPagina] = useState(1);
   const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(nuevos => {
     filtrar(nuevos);
     cambiarPagina(1);
+    descarga.reset();
   });
   const consulta = useQuery({ queryKey: ['informe-autoritativo', actorId, ruta, filtros, pagina], gcTime: 0, retry: false,
     enabled: !rangoInvalido, queryFn: ({ signal }) => consultar(pagina, parametros, signal),
   });
+  const vigente = useRef({});
+  vigente.current = { actorId, filtros: JSON.stringify(filtros), montado: true };
+  useEffect(() => () => { vigente.current.montado = false; }, []);
   const datos = rangoInvalido || !consulta.isSuccess ? null : consulta.data;
-  const descarga = useMutation({ retry: false, mutationFn: async () => {
-    const respuesta = await solicitar(ruta + '?' + new URLSearchParams(parametros), AbortSignal.timeout(20000));
+  const descarga = useMutation({ retry: false, networkMode: 'always', mutationFn: async () => {
+    if (!navigator.onLine) throw new ErrorSesion(0);
+    const contexto = { ...vigente.current };
+    const signal = AbortSignal.timeout(20000);
+    const respuesta = await solicitar(ruta + '?' + new URLSearchParams(parametros), signal);
     const informe = await respuesta.json();
+    const sesion = await consultarSesion(signal);
+    if (sesion.id !== actorId || sesion.cambio_clave_pendiente) throw new ErrorSesion(403);
+    const actual = vigente.current;
+    if (!actual.montado || actual.actorId !== contexto.actorId || actual.filtros !== contexto.filtros || !navigator.onLine) throw new Error('descartada');
     const { crearLibro, descargarLibro, importeExcel } = await import('./libro-operativo');
     const filas = presentar(informe, importeExcel);
+    const aplicados = Object.fromEntries(Object.entries(informe.filtros ?? {}).map(([clave, valor]) => [legibles[clave] ?? clave, valor]));
     descargarLibro(archivo + '-' + String(informe.generado_en).slice(0, 10) + '.xlsx', crearLibro({
-      titulo, generado: informe.generado_en, filtros: { Alcance: 'Consulta autorizada, máximo 1000 registros', ...informe.filtros },
-      encabezados: columnas, filas, totales: informe.totales ? Object.entries(informe.totales).map(([clave, valor]) => [clave, typeof valor === 'string' ? importeExcel(valor) : valor]) : [['Registros', informe.total]],
+      titulo, generado: informe.generado_en, filtros: { Alcance: alcance ?? 'Consulta autorizada, máximo 1000 registros', ...aplicados, 'Zona horaria': 'America/Bogota' },
+      encabezados: columnas, filas, totales: informe.totales ? Object.entries(informe.totales).map(([clave, valor]) => [legibles[clave] ?? clave, typeof valor === 'string' ? importeExcel(valor) : valor]) : [['Registros', informe.total]],
     }));
+  }, onError: error => {
+    if (error instanceof ErrorSesion && error.estado === 422) void consulta.refetch();
   } });
+  const excedido = (datos && datos.total > LIMITE_ARCHIVO) || (descarga.error instanceof ErrorSesion && descarga.error.estado === 422);
+  const conexion = typeof navigator === 'undefined' || navigator.onLine;
+  const boton = !excedido && <Button className="min-h-11" disabled={!datos || descarga.isPending || consulta.isFetching || !conexion}
+    onClick={() => descarga.mutate()}><Download aria-hidden="true" /> {descarga.isPending ? 'Preparando archivo…' : 'Exportar a Excel'}</Button>;
+  const falloDescarga = descarga.error?.message === 'descartada' ? 'La consulta cambió antes de generar el archivo. Revisa la vista previa y vuelve a exportar.'
+    : descarga.error?.estado === 0 ? 'Sin conexión. Vuelve a exportar cuando se restablezca.'
+      : [401, 403, 419].includes(descarga.error?.estado) ? 'Revisa tu sesión antes de exportar.'
+        : 'No se pudo generar el archivo. Revisa los filtros y vuelve a intentar.';
   return <section className="space-y-3">
-    <h3 className="font-heading text-xl font-semibold">{titulo}</h3>
+    {encabezado && <h3 className="font-heading text-xl font-semibold">{titulo}</h3>}
     <form className="grid items-end gap-3 rounded-lg border bg-card p-3 text-sm sm:grid-cols-2 xl:grid-cols-4 [&_input]:min-h-11"
       aria-label={'Filtrar ' + titulo.toLowerCase()} {...formulario} onChange={evento => {
         ajustarFiltros?.(evento);
@@ -129,22 +160,28 @@ function InformeAutoritativo({ actorId, inicial, ruta, titulo, archivo, columnas
       }}>
       {children}
       {(modificado || (inicial && Object.keys(filtros).length > 0)) && <Button type="reset" variant="outline" className="min-h-11">Limpiar filtros</Button>}
-      {rangoInvalido && <p role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
+      {accionEnFiltros && boton}
+      {rangoInvalido && <p role="alert" className="col-span-full text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>
     {!rangoInvalido && consulta.isPending && <p role="status">Consultando el informe…</p>}
     {consulta.isError && <p role="alert">El informe no está disponible. <Button variant="outline" onClick={() => consulta.refetch()}>Reintentar</Button></p>}
+    {excedido && <section className="flex gap-3 rounded-xl bg-aviso-suave p-4 text-aviso">
+      <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+      <div className="min-w-0 space-y-1"><h4 className="font-bold">{datos && datos.total > LIMITE_ARCHIVO ? 'La consulta tiene ' + miles.format(datos.total) + ' ' + unidad : 'La consulta supera ' + miles.format(LIMITE_ARCHIVO) + ' ' + unidad}</h4>
+        <p role="alert">Acota {unidad === 'ventas' ? 'las fechas' : 'los filtros'} a {miles.format(LIMITE_ARCHIVO)} {unidad} o menos para generar el archivo. No se generó un archivo parcial.</p></div>
+    </section>}
     {datos && <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/35 p-4">
-        <div><p className="font-semibold">{datos.total} registros coinciden</p>
-          <p className="text-sm text-muted-foreground">{datos.total > 1000 ? 'Acota los filtros a 1000 registros para exportar.' : 'El archivo incluye todos los resultados filtrados.'}</p></div>
-        <Button className="min-h-11" disabled={descarga.isPending || consulta.isFetching || datos.total > 1000}
-          onClick={() => descarga.mutate()}><Download aria-hidden="true" /> Exportar a Excel</Button>
+        <div><p className="font-semibold">{miles.format(datos.total)} {unidad} coinciden</p>
+          {!excedido && <p className="text-sm text-muted-foreground">El archivo incluye todos los resultados filtrados.</p>}</div>
+        {!accionEnFiltros && boton}
       </div>
-      {descarga.isError && <p role="alert">No se pudo generar el archivo. Revisa los filtros y vuelve a intentar.</p>}
+      {descarga.isError && !excedido && <p role="alert" className="rounded-xl bg-error-suave p-4 text-error">{falloDescarga}</p>}
       {datos.data.length ? <ul className="grid gap-2 lg:grid-cols-2">
-        {datos.data.map(fila => <li key={fila.id} className="rounded-lg border bg-card p-3">{mostrar(fila)}</li>)}
+        {datos.data.map(fila => <li key={fila.id} className="min-w-0 rounded-lg border bg-card p-3">{mostrar(fila)}</li>)}
       </ul> : <p className="panel-estado">Sin registros para estos filtros.</p>}
-      <Paginador pagina={pagina} ultima={datos.last_page} total={datos.total} desde={datos.from ?? datos.desde} hasta={datos.to ?? datos.hasta} hayMas={datos.hayMas} cambiar={cambiarPagina} />
+      <Paginador pagina={pagina} ultima={datos.last_page} total={datos.total} desde={datos.from ?? datos.desde} hasta={datos.to ?? datos.hasta} hayMas={datos.hayMas} cambiar={cambiarPagina}
+        etiqueta={excedido ? 'Muestra de la vista previa' : undefined} />
     </>}
   </section>;
 }
@@ -153,15 +190,22 @@ const consultarVentasInforme = async (pagina, filtros, signal) => (await solicit
   '/api/comercial/ventas?' + new URLSearchParams({ ...filtros, page: pagina }), signal,
 )).json();
 
-export function InformeVentas({ actorId, inicial }) {
+const legiblesVentas = {
+  desde: 'Venta desde', hasta: 'Venta hasta', operaciones: 'Ventas', completas: 'Ventas pagadas', pendientes: 'Ventas con saldo',
+  vendido_cop: 'Valor vendido COP', abonado_cop: 'Abonos registrados COP', recaudado_cop: 'Recaudo confirmado COP', saldo_cop: 'Saldo por recaudar COP',
+};
+
+export function InformeVentas({ actorId, inicial, finanzas = false }) {
   return <InformeAutoritativo actorId={actorId} inicial={inicial} ruta="/api/comercial/ventas/informe" titulo="Ventas y recaudos" archivo="ventas"
-    columnas={['Venta', 'Paquete', 'Registro de la venta', 'Precio COP', 'Abonado COP', 'Recaudado COP', 'Saldo COP',
+    encabezado={!finanzas} accionEnFiltros={finanzas} unidad="ventas" legibles={legiblesVentas}
+    alcance="Ventas por fecha de venta en Bogotá, de todos los vendedores y estados. Máximo 1.000 ventas por archivo."
+    columnas={['Venta', 'Paquete', 'Registro de la venta (UTC)', 'Precio COP', 'Abonado COP', 'Recaudado COP', 'Saldo COP',
       'Abonos por verificar COP', 'Máximo para nuevos abonos COP']}
-    consultar={consultarVentasInforme} mostrar={fila => <>
-      <p className="break-words font-semibold">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete}</p><p className="text-sm text-muted-foreground">{fechaColombiana(fila.created_at)}</p>
-      <p className="mt-2 text-sm tabular-nums">Vendido {formatoCOP(fila.precio_cop)} · Abonos {formatoCOP(fila.abonado_cop)} · Recaudado {formatoCOP(fila.recaudado_cop)}</p>
-      <p className="text-sm tabular-nums">Por verificar {formatoCOP(fila.por_verificar_cop)} · Saldo {formatoCOP(fila.saldo_cop)} · Máximo para abonos {formatoCOP(fila.maximo_cop)}</p>
-    </>}
+    consultar={consultarVentasInforme} mostrar={fila => <div className="space-y-3">
+      <div><p className="break-words font-semibold">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete}</p>
+        <p className="text-sm text-muted-foreground">Venta {fila.id.slice(0, 8)} · {fechaColombiana(fila.created_at)}</p></div>
+      <ImportesVenta venta={fila} />
+    </div>}
     presentar={(datos, importeExcel) => datos.filas.map(fila => [fila.id, fila.paquete, fila.registrada_en,
       importeExcel(fila.precio_cop), importeExcel(fila.abonado_cop), importeExcel(fila.recaudado_cop), importeExcel(fila.saldo_cop),
       importeExcel(fila.por_verificar_cop), importeExcel(fila.maximo_cop)])}>
