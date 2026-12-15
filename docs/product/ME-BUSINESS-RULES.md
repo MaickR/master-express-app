@@ -65,6 +65,10 @@ El informe de ventas selecciona por fecha de venta y muestra abonos actuales. La
 
 Un abono puede cubrir parte de una venta. La confirmación afecta el recibo completo. El pago de gasto deja constancia del importe completo registrado por Administración. Ante evidencia discrepante, la propuesta conservadora es dejar pendiente la acción y pedir cotejo sin alterar el registro. Las preguntas 11, 14–18 y 25–31 permanecen en el [registro acumulativo](ME-PREGUNTAS-ERNESTO.md#procedimiento-acumulativo). No se presume un soporte obligatorio, un cierre contable o una autorización de ajuste.
 
+### Constancia de pago de gasto
+
+Registrar el pago deja constancia de un desembolso ya realizado por el importe completo vigente. No transfiere dinero, no autoriza el gasto ni admite otro valor. Si el valor pagado difiere o el gasto cambió, no se registra y se coteja con Administración. La fecha efectiva del pago es civil de Bogotá, hasta hoy y sin exigir posterioridad frente a la fecha del gasto. El instante de confirmación es otro dato. La constancia procede de la transacción que inserta el pago, incrementa la revisión y audita. Pagar un gasto no modifica ventas, abonos, recaudo, saldo ni máximo registrable. Afecta los gastos pendientes, los gastos pagados por fecha efectiva y la caja del período de esa fecha. La desaparición de un gasto de pendientes no prueba el pago. [Recorrido F3](ME-FINANZAS.md#entrega-de-me-fin-f3).
+
 ### Constancia de confirmación de recaudo
 
 Confirmar el recibo completo conserva importe, referencia y registrador. La constancia usa el confirmador efectivo y la fecha persistida por el servidor en la misma transacción que su auditoría. El mismo actor e intención compatible recuperan su resultado bajo autorización vigente. Una lectura posterior identifica a la persona que realmente confirmó, incluso cuando otra cuenta inició un intento. Para comprobaciones históricas de operaciones anteriores prevalecen el recibo y sus datos existentes. [Recorrido F2](ME-FINANZAS.md#entrega-de-me-fin-f2).

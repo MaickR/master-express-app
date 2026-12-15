@@ -55,3 +55,16 @@ Las referencias indican el registro histórico o el código contrastado. La prue
 - Un cierre de diálogo o una respuesta perdida pueden ocurrir después de enviar la solicitud. El bloqueo inmediato, el recibo exacto y la identidad de sesión son controles distintos. El importe y autoría se verifican al consultar.
 - Hold de QA antes del envío y corte después de que responde Laravel son pruebas distintas. El segundo se acredita con una escritura MySQL y un único registro de auditoría. Con HTML aún disponible se puede comprobar la caída exclusiva del API.
 - Al ampliar texto, los botones del diálogo deben poder envolver su etiqueta y conservar las dimensiones táctiles. Medir después de que termine la animación y comprobar el foco con teclado.
+
+### Gastos, corte e informes en ME-FIN-F3
+
+| Hallazgo | Causa y prevención |
+| --- | --- |
+| Un POST de pago sin token CSRF del mismo origen se aceptaba | Laravel admite el mismo origen sin token y la lista forzada no incluía el pago. Enumerar cada escritura de dinero y probar 419 con la comprobación real de CSRF. Regla CSRF de STANDARDS y F3-32 |
+| «Revisar gasto» abría el diálogo y perdía el foco | React reutilizó el botón y lo convirtió en envío durante el mismo clic. Usar elementos distintos por acción y probar la reapertura con teclado. DESIGN de Finanzas |
+| Constancia tardía en un contexto ya ajeno | Mostrar la respuesta sin revalidar la sesión. Verificar la identidad antes de presentar el resultado. F3-31 y F3-72 |
+| Un gasto ya no figura entre pendientes | Puede haberse pagado o anulado. Solo la misma intención recupera la constancia propia y, sin ella, se coteja con Administración. ME-REG-BANDEJA-01 |
+| La fecha civil del gasto, la fecha efectiva del pago y el instante de confirmación responden preguntas distintas | El corte histórico cambia con un pago retroactivo y no es un acta. Probar el día anterior, el siguiente y el tramo. F3-37 a F3-40 |
+| La vista previa no garantiza el archivo | Reconsultar al exportar y aceptar el 422 tardío. ME-REG-EXPORT-01 |
+| La base de pruebas y los conteos globales se contaminan con escrituras multiproceso | Separar base transaccional limpia, base de integración y concurrencia, y base de revisión. Hacer repetibles los guiones con datos propios. ME-QA-PROTOCOL |
+| En Windows PowerShell 5 `Add-Content` escribe en ANSI | Editar documentos con herramientas que conserven UTF-8 y comprobar caracteres de reemplazo antes del commit |

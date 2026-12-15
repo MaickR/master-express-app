@@ -28,4 +28,6 @@ En F1 se observaron totales ajenos a las pruebas en un esquema sintético ya pob
 
 ### Evidencia de concurrencia y pérdida de respuesta
 
+En F3 la base transaccional limpia solo recibe pruebas que revierten. Las pruebas multiproceso y la integración en Chrome usan otra base, y la revisión del titular una tercera. Los guiones de integración crean sus propios registros para poder repetirse. Una respuesta controlada solo acredita la presentación del estado. Para exportaciones, abrir el archivo descargado y compararlo con la respuesta y una consulta SQL independiente. [Evidencia F3](../product/ME-FINANZAS.md#entrega-de-me-fin-f3).
+
 Para una confirmación en línea, arranque dos procesos que alcancen el bloqueo del mismo recurso. Verifique los estados, el único autor, el único asiento de auditoría y la repetición bajo autorización actual. Corte una segunda respuesta después del commit, compruebe la escritura con una lectura independiente y cuente el número de POST al comprobar el estado. Use un escenario separado para pérdida antes del envío. Reproduzca el cambio de cuenta con respuesta tardía en dos pestañas y distinga el cambio de tema y reflujo en Chrome de la revisión física. [Evidencia F2](../product/ME-FINANZAS.md#entrega-de-me-fin-f2).

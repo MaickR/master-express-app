@@ -1,5 +1,7 @@
 # Finanzas · Especificación de V1
 
+**ME-FIN-F3 · 14 de diciembre de 2026.** Gastos, pago seguro, conciliación, cartera e informes en [Entrega de ME-FIN-F3](#entrega-de-me-fin-f3).
+
 **ME-FIN-F2 · 14 de diciembre de 2026.** El recorrido de confirmación y recuperación está en [Entrega de ME-FIN-F2](#entrega-de-me-fin-f2).
 
 **ME-FIN-F1 · 14 de diciembre de 2026 · Alcance y diseño F0 aprobados para construir F1.** Ver [implementación, evidencias y límites de F1](#entrega-de-me-fin-f1). La autorización de construcción no acredita aceptación humana del producto ni habilita F2.
@@ -369,3 +371,102 @@ Finanzas coteja el recibo exacto y su venta con el dinero recibido. R03 muestra 
 **Dictámenes.** GO técnico para confirmación, concurrencia, exactitud monetaria, recuperación y seguridad en el alcance probado. GO de fidelidad técnica para las referencias ejercitadas. Aceptación humana y dispositivos físicos pendientes. Preparación para F3 acreditada sobre contratos vigentes. Preparación para revisión humana con la guía local.
 
 En QA, el servidor estático de pruebas se detuvo al solicitar archivos durante el reemplazo del build. Reinició con el build estable antes de repetir F2-26. La política de ejecución bloqueó la eliminación recursiva de los perfiles temporales de Chrome delimitados en `qa.local/fin-f2`. Permanecen fuera de Git. Se preservaron la evidencia, las bases, los scripts y los almacenes DPAPI.
+
+### Entrega de ME-FIN-F3
+
+**14 de diciembre de 2026.** Base local y remota `0ff22aacdfa3cebebaf64a75f1fb81fa607ee1aa` en `feat/finanzas-base`, árbol limpio. F3 cubre G01–G04, C01–C02, I01–I02 y E04/E05/E11 sobre los contratos vigentes. No hay migraciones, tablas, dependencias, destinos de menú ni historial individual de pagados. Siguen abiertas las preguntas 25, 26, 27, 29, 30 y 31.
+
+#### Recorrido y responsabilidades
+
+- **G01.** `GastosPendientes` reutiliza `Tabla`, `Paginas`, `useRestaurar`, `EstadoOperativo` y `useConsultaFinanciera`. La página vive en la URL (`page`), el regreso restaura página y foco, y si el último registro deja la página se retrocede a la última válida. Se distinguen consulta en curso, lista, vacío acreditado, Gastos no disponible y fallo con reintento. El gasto propio muestra «Debe registrarlo otra persona», sin acción.
+- **G02–G04.** `PagoGasto` lee el gasto exacto con `GET /gastos/pendientes?gasto={uuid}` y conserva la revisión cotejada oculta. Captura fecha efectiva (hoy de Bogotá por defecto y como máximo), medio y referencia opcionales, con validación local y errores asociados al campo. Un único `ConfirmacionAccion` con foco inicial en Cancelar muestra importe completo, concepto, fecha, medio y referencia, e indica que registra un pago ya realizado y no transfiere dinero. Si el valor pagado difiere, la vista pide no registrarlo y consultar a Administración. G04 presenta la constancia del servidor: importe, fecha de pago, medio, referencia, confirmador con cuenta, instante de confirmación e identificador corto del gasto, sin prometer consulta posterior.
+- **Intención.** `usePagoGasto` y la base común `useIntencionesFinancieras` (también usada ahora por recaudos) fijan cuenta, gasto, UUID y cuerpo normalizado antes del primer envío, bloquean de forma síncrona y descartan todo al cambiar o perder la identidad. Una intención que ya salió del navegador solo admite lectura o el mismo envío. Antes de mostrar una constancia se revalida la sesión.
+- **Resultados.** 409 o 404 con el mismo identificador prueban que esa intención no escribió. Se relee el gasto: con otra revisión aparece E05 con importe nuevo y anterior, campos conservados y bloqueados hasta «Revisar gasto», y la siguiente intención usa otro UUID. Si ya no figura, E11 indica que pudo registrarse en otra sesión o anularse en Administración. Red, 5xx, 419 y respuestas perdidas leen el gasto. Si sigue pendiente con la misma revisión se ofrece «Intentar nuevamente» con el mismo cuerpo. Si ya no figura y la intención sigue en memoria, «Recuperar constancia» repite la misma intención, que solo devuelve el resultado propio porque el gasto ya no admite otro pago. 422 y 403 sin envío previo dejan el formulario editable con «El pago no se registró». Una recarga descarta la intención y G01 avisa que, si el gasto ya no figura, Administración debe verificarlo.
+- **C01–C02.** `Conciliacion` sigue la composición aprobada: fecha de corte y hora en el encabezado, exportación principal, desde, hasta y corte, ID de institución, evento y ceremonia, «Mostrar solo cartera», resultado de caja con recaudo por confirmación y gastos por fecha de pago, ventas y abonos, cartera al corte con su criterio y gastos por fecha del gasto. La caja negativa conserva el signo y lo explica. Los filtros se guardan en la entrada de Finanzas y vuelven al regresar. Filtros inválidos retiran las cifras. Administración usa el mismo componente con encabezado de sección.
+- **Exportaciones.** Conciliación vuelve a consultar el corte, comprueba que filtros y corte de la respuesta coincidan, revalida la sesión y el contexto antes de generar el archivo y actualiza la pantalla con esa misma respuesta. `corte-financiero.js` define etiquetas, criterios y el libro de corte o solo cartera. I01 aplica solo fechas de venta, avisa cuando la lista tenía filtros de vendedor, cuenta o estado, muestra seis cifras con `ImportesVenta` y deja que Laravel decida el máximo. Un 422 tardío reemplaza la descarga por I02 y revalida la vista previa. Las hojas Resumen usan nombres legibles y la columna de registro de venta declara UTC.
+
+#### Contratos y servidor
+
+| Contrato | Cambio de F3 | Compatibilidad |
+| --- | --- | --- |
+| `GET /api/comercial/gastos/pendientes` | Cada fila añade `propio` booleano. Parámetro opcional `gasto` UUID, incompatible con `page`, con el mismo predicado y concesión | Sin responsable, programación ni pagados. Vacío solo significa que no figura entre los pendientes |
+| `POST /api/comercial/gastos/{gasto}/pago` | Rechaza con 422 (`cuerpo`) cualquier campo distinto de `operation_id`, `revision`, `fecha_pago`, `medio` y `referencia`. La constancia nueva añade `concepto`, `categoria`, `confirmador` y `operation_id`, e instante sin fracciones igual al persistido | Validaciones, huella, separación, bloqueo y respuestas históricas sin cambio |
+| `VerificarSolicitudComercial` | El POST de pago exige el token CSRF de la sesión aunque provenga del mismo origen, igual que ventas | Sin token responde 419. Los clientes autorizados ya lo enviaban |
+| `GET /conciliacion`, `/ventas/informe`, `/panel-finanzas` | Sin cambio de contrato | Probados con los escenarios de esta entrega |
+
+#### Matriz F3-01 a F3-72
+
+L = respuestas controladas en React, B = Laravel y MySQL aislado, I = Chrome real contra Laravel y MySQL, V = inspección visual. Base transaccional limpia 3369, base de integración y multiproceso 3366, revisión 3367.
+
+| Caso · FN | Resultado | Evidencia y alcance |
+| --- | --- | --- |
+| F3-01 · FN17 | PASS I | 25 de 32 pendientes, columnas G01 y acción por fila |
+| F3-02 · FN26 | PASS I | Página 2 en URL, detalle y regreso con página y foco |
+| F3-03 · FN06 | PASS L B | Vacío acreditado, 503 y respuesta incompleta sin «Sin gastos pendientes». Reintentar recupera la lectura real |
+| F3-04 · FN06 | PASS L B | `disponible:false` en Laravel y aviso sin acciones en React. Panel sin Gastos REUSED de F1 |
+| F3-05 · FN17 | PASS I | Dato fijo, tres campos, revisión oculta, sin UUID visible |
+| F3-06 · FN14/26 | PASS I | Escape y Cancelar sin POST, valores conservados y foco devuelto |
+| F3-07 · FN17 | PASS I B | Constancia oficial. MySQL con una fila de pago, una auditoría y revisión 2 |
+| F3-08 · FN17 | PASS I B | Medio vacío como `null` en cuerpo, respuesta y MySQL |
+| F3-09 · FN17/23 | PASS I B | Referencia `0000217` igual en UI, API y MySQL |
+| F3-10 · FN18 | PASS I B | Fecha vacía e inválida rechazadas con foco y mensaje asociado |
+| F3-11 · FN18 | PASS I B | 22:30 de Bogotá con fecha UTC siguiente: 422. El selector limita a hoy de Bogotá |
+| F3-12 · FN18 | PASS I B | 51 y 121 caracteres rechazados. 50 y 120 aceptados |
+| F3-13 · FN13/18 | PASS I B | Importe, confirmador, actor, estado, responsable y cuenta en el cuerpo: 422 sin escritura |
+| F3-14 · FN13 | PASS I B | Responsable con Administración y Finanzas sin acción, 403 directo y repetido |
+| F3-15 · FN13 | PASS I B | Vendedor y Finanzas paga un gasto ajeno en el panel Finanzas |
+| F3-16 · FN02/04 | PASS I B | Vendedor, Administración y otros roles sin bandeja ni pago |
+| F3-17 · FN18 | PASS I B | Edición administrativa durante el cotejo: 409, E05, nueva intención con revisión siguiente |
+| F3-18 · FN18 | PASS I B | Anulación durante el recorrido: 409 y E11 sin acción ni fila |
+| F3-19 · FN19 | PASS I B | Pagado por otra cuenta: E11, una fila y auditoría ajenas |
+| F3-20 · FN17 | PASS B | Administración recibe 409 al editar o anular un pagado. Importe y estado intactos |
+| F3-21 · FN14 | PASS I | Doble clic y Enter en el diálogo: un POST |
+| F3-22 · FN25 | PASS I | Dos pestañas: una constancia y E11 en la otra |
+| F3-23 · FN19 | PASS B | Dos procesos llegan al bloqueo antes de liberarlo: 200 y 409, un pago, auditoría del ganador, revisión 2 |
+| F3-24 · FN19 | PASS B I | Repetición idéntica devuelve el JSON guardado, sin otra fila |
+| F3-25 · FN19 | PASS B | Mismo UUID con otra fecha o sobre pagado: 409 |
+| F3-26 · FN16/19 | PASS I | Falla de CSRF previa: cero POST y campos editables. Corte durante el envío: reintento explícito idéntico |
+| F3-27 · FN19 | PASS I | Laravel respondió 200 y se cortó la respuesta. MySQL con un pago, una auditoría y revisión 2. Sin POST automático. «Recuperar constancia» repitió el mismo UUID |
+| F3-28 · FN19 | PASS I | Desaparición sin respuesta presentada como resultado por comprobar |
+| F3-29 · FN19 | PASS I | Recarga: intención descartada, sin POST y aviso E11. Consulta individual tras reinicio sujeta a 30 |
+| F3-30 · FN25 | PASS I | Suspensión entre la respuesta perdida y la recuperación: vista retirada y cero POST |
+| F3-31 · FN25 | PASS I | 200 retenido mientras otra pestaña cambia de cuenta: la aplicación canceló la solicitud y no mostró constancia |
+| F3-32 · FN25 | FAIL inicial, PASS B I | El POST sin token del mismo origen respondía 200. Tras la corrección, 419 real y reintento con protección renovada. Mutación sin la corrección: 422 |
+| F3-33 · FN24 | PASS I | Sin red se retira la operación y al volver se conserva la entrada sin reenviar. Corte con el servicio caído y HTML disponible: sin cifras anteriores ni exportación |
+| F3-34 · FN24 | PASS I | Sin IndexedDB, UUID, cuerpos ni importes en almacenamiento web |
+| F3-35 · FN10 | PASS B | Pagar un gasto no cambia las seis cifras de la venta de control ni recibos, cartera o actividad del panel |
+| F3-36 · FN20 | PASS B | 23:59:59 y 00:00:00 de Bogotá en ventas, abonos y confirmaciones |
+| F3-37 y F3-38 · FN20 | PASS B | Desfase del 12 al 13 con los valores del escenario 2 y caja 40.000 |
+| F3-39 · FN20 | PASS B I | Pago retroactivo con nueva consulta histórica y caja del día de hoy sin cambio |
+| F3-40 · FN20 | PASS B | Anulado después del corte vigente al día 12 y anulado al 13 |
+| F3-41 · FN20 | PASS B I | -55.000 en API, UI, SQL y Excel con signo |
+| F3-42 · FN20 | PASS B | Día sin ventas con cartera anterior de 180.000 |
+| F3-43 y F3-44 · FN21 | PASS B | Rango abierto con corte hoy. Corte futuro, desde futuro, invertidas, fecha inválida e ID no positivo: 422 |
+| F3-45 y F3-46 · FN21 | PASS B | Institución, evento, ceremonia, combinaciones compatibles e incompatibles. Gasto de evento sin reparto. Venta con dos líneas y dos abonos sin duplicar |
+| F3-47 · FN05/20 | PASS I B | Caja y recaudo de hoy iguales en Panel, Conciliación, API y SQL independiente |
+| F3-48 · FN21/23 | PASS I | Solo cartera conserva rango y valor |
+| F3-49 · FN22 | PASS I | Fechas aplicadas, aviso de filtros no incluidos y seis cifras |
+| F3-50 · FN22 | PASS B I | 1.000 ventas: archivo de 1.000 filas con totales de la misma consulta |
+| F3-51 · FN22 | PASS B I | 1.001 ventas: explicación en lugar de descarga |
+| F3-52 · FN22 | PASS I | Vista previa de 1.000 y alta posterior: 422 real, sin archivo y filtros conservados |
+| F3-53 · FN23 | PASS I | Excel real de corte frente a API y SQL |
+| F3-54 · FN23 | PASS I L | Excel de solo cartera con una fila y su criterio |
+| F3-55 y F3-56 · FN23 | PASS L | `=`, `+`, `-`, `@`, tabulación y retorno neutralizados. Negativos numéricos, más de 15 dígitos como texto exacto, ceros iniciales |
+| F3-57 · FN23 | PASS I | Pago retroactivo posterior a la vista previa presente en el archivo y en pantalla |
+| F3-58 · FN25 | PASS I | Exportación de corte retenida y cambio de cuenta: sin archivo. La variante del informe comparte la verificación, NOT TESTED por separado |
+| F3-59 · FN24 | PASS I | Sin conexión no hay exportación y al volver no descarga sola |
+| F3-60 · FN04/22 | PASS B I | Vendedor 403 en corte, informe y bandeja. Administración consulta el corte y no la bandeja |
+| F3-61 a F3-63 · FN27 | PASS V | G01–G04, E05, E11, C01, C02, I01 e I02 contrastados con el visor. Desviaciones abajo |
+| F3-64 · FN27 | PASS V I | 7 vistas, 320, 390, 820, 1.024 y 1.440, Claro, Oscuro y texto 200 %. Cambio en vivo de Sistema. Sin desborde, controles bajo 44 ni fechas sin calendario |
+| F3-65 · FN28 | PASS I | Orden de Tab y Shift+Tab, foco visible, Enter, trampa y Escape. Contraste mínimo 9,22:1 en G02. Lector y equipos físicos NOT TESTED |
+| F3-66 · FN26 | PASS I | Regreso desde Panel y desde el informe con filtros y modo |
+| F3-67 · FN29 | PASS B | Consultas constantes con 1 y 26 gastos: bandeja 4, corte 18, panel 10. Tiempos locales sin valor productivo |
+| F3-68 · FN12–16 | PASS I B | Recaudos tras la base común: Cancelar, respuesta perdida, consulta y seis cifras |
+| F3-69 · FN04/30 | PASS I B | Reportes de Administración, gastos, sesión, identidad y Vendedor |
+| F3-70 · FN30 | PASS I | Administración crea, Vendedor abona, Finanzas confirma, paga, concilia y exporta en la misma base |
+| F3-71 · FN25 | PASS I | Reutilizar el mismo botón al pasar de «Revisar gasto» a «Revisar pago» enviaba el formulario y perdía el foco. Corregido con elementos separados |
+| F3-72 · FN25 | PASS I | La constancia se muestra solo tras revalidar la sesión |
+
+**Desviaciones visuales.** La acción del diálogo dice «Registrar pago» en lugar de «Confirmar pago» para no sugerir una transferencia. El título conserva «Confirmar pago». El encabezado compartido permite pasar el icono arriba si el título no dispone de 10 rem. A 320 px con texto al 200 % una palabra larga del título aún puede dividirse.
+
+**Dictámenes.** GO técnico de gastos, pagos seguros, conciliación, cartera e informes en el alcance probado. GO de integridad y seguridad tras corregir F3-32. GO de fidelidad técnica a las referencias. Aceptación humana, aprobación estética y dispositivos físicos pendientes. PR, merge y producción sin autorización.

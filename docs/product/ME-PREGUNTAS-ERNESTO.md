@@ -59,6 +59,7 @@ Las preguntas 11, 14–18, 25–28 conservan sus IDs. En particular, 25 cubre ma
 - **Regla provisional.** Mantener la misma intención mientras esté disponible en memoria. Sin ella, consultar el estado permitido y pedir verificación a Administración si resulta inconcluso. No repetir el pago a ciegas ni abrir el historial administrativo.
 - **Motivo y riesgo.** Evitar atribuir un pago a la cuenta equivocada, repetir un desembolso o revelar auditoría ajena.
 - **Funcionalidad y revisión.** G03, G04 y E11. Revisar con 25–27 antes de habilitar consulta individual de pagados o recuperación automática en F3.
+- **Aplicación provisional en ME-FIN-F3.** Mientras la intención sigue en memoria, «Recuperar constancia» repite el mismo envío y solo devuelve el resultado propio. Tras recargar o reiniciar se muestra E11 y se pide verificar con Administración. No hay consulta individual de pagados ni recuperación automática.
 - **Estado.** Abierta.
 
 ### 31. Informe de un día con más de mil ventas
