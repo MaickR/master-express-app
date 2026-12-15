@@ -77,6 +77,15 @@ class SesionTest extends CasoMySql
         $this->solicitar('POST', $ruta, [], $sesion, mismoOrigen: true)->assertUnprocessable();
     }
 
+    public function test_pago_de_gasto_del_mismo_origen_exige_el_token_de_la_sesion(): void
+    {
+        config(['comercial.habilitado' => true, 'gastos.habilitados' => true]);
+        $sesion = $this->ingresar($this->crearUsuario(['finanzas']));
+        $ruta = '/api/comercial/gastos/'.Str::uuid().'/pago';
+        $this->solicitar('POST', $ruta, [], $sesion, enviarCsrf: false, mismoOrigen: true)->assertStatus(419);
+        $this->solicitar('POST', $ruta, [], $sesion, mismoOrigen: true)->assertUnprocessable();
+    }
+
     public function test_primer_ingreso_consume_la_prueba_y_renueva_solo_la_sesion_actual(): void
     {
         config(['comercial.habilitado' => true]);
