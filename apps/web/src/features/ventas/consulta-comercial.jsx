@@ -1,77 +1,15 @@
-import { CircleCheck } from 'lucide-react';
 import { Paginador } from '@/shared/components/paginador';
 import { useRef, useState } from 'react';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { consultarSesion, ErrorSesion, leerCsrf, solicitar } from '@/features/acceso/cliente-sesion';
+import { useQuery } from '@tanstack/react-query';
+import { solicitar } from '@/features/acceso/cliente-sesion';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { Input } from '@/shared/ui/input';
 import { Button } from '@/shared/ui/button';
-import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import ImportesVenta from './importes-venta';
 
 const RUTA = '/api/comercial/ventas';
-
-export function Operacion({ actorId, ruta, campos, etiqueta, confirmacion, children, alCompletar, bloqueada = false }) {
-  const [mensaje, informar] = useState('');
-  const cache = useQueryClient();
-  const [operacion, identificar] = useState(null);
-  const [solicitud, revisar] = useState(null);
-  const envio = useMutation({
-    networkMode: 'always',
-    retry: false,
-    mutationFn: async datos => {
-      if (!navigator.onLine) throw new ErrorSesion(0);
-      const signal = AbortSignal.timeout(18000);
-      await solicitar('/sanctum/csrf-cookie', signal);
-      const csrf = leerCsrf();
-      const sesion = await consultarSesion(signal);
-      if (sesion.id !== actorId || !sesion.roles.includes('finanzas')) throw new ErrorSesion(403);
-      await solicitar(ruta, signal, datos, campos.map(([clave]) => clave), csrf);
-    },
-    onSuccess: () => {
-      void cache.invalidateQueries({ queryKey: ['comercial', actorId] });
-      void cache.invalidateQueries({ queryKey: ['conciliacion', actorId] });
-      void cache.invalidateQueries({ queryKey: ['informe-autoritativo', actorId] });
-      identificar(null);
-      informar('Operación registrada.');
-      alCompletar?.();
-    },
-    onError: error => {
-      void cache.invalidateQueries({ queryKey: ['comercial', actorId] });
-      informar([401, 403, 419].includes(error.estado) ? 'Revisa la sesión y los permisos de Finanzas.' :
-        error.estado === 409 ? 'La referencia ya existe o el registro cambió. Revisa los datos vigentes.' :
-        error.estado === 404 ? 'La referencia no está disponible en tu ámbito.' :
-        error.estado === 422 ? 'Revisa las referencias y el importe.' : 'No se confirmó la operación. Revisa la conexión y vuelve a intentar.');
-    },
-  });
-  function enviar(evento) {
-    evento.preventDefault();
-    if (envio.isPending || bloqueada) return;
-    const contenido = Object.fromEntries(new FormData(evento.currentTarget));
-    if (confirmacion) { revisar({ contenido, formulario: evento.currentTarget }); return; }
-    registrar(contenido, evento.currentTarget);
-  }
-  function registrar(contenido, formulario) {
-    informar('');
-    const opciones = { onSuccess: () => formulario.reset() };
-    const huella = JSON.stringify(contenido);
-    const id = operacion?.huella === huella ? operacion.id : crypto.randomUUID();
-    identificar({ huella, id });
-    envio.mutate({ ...contenido, operation_id: id }, opciones);
-  }
-  return <form onSubmit={enviar} className={campos.length ? 'grid gap-2 rounded-xl border p-3 sm:grid-cols-2 [&_input]:min-h-11 [&_button]:min-h-11' : 'grid w-full gap-2 sm:w-auto'}>
-    {children}
-    {campos.map(([clave, titulo, propiedades]) => <label className="min-w-0" key={clave}>{titulo}
-      <Input name={clave} required {...propiedades} />
-    </label>)}
-    <Button type="submit" disabled={envio.isPending || bloqueada}>{!campos.length && <CircleCheck aria-hidden />}{envio.isPending ? 'Procesando…' : etiqueta}</Button>
-    {mensaje && <p role={envio.isError ? 'alert' : 'status'}>{mensaje}</p>}
-    {solicitud && <ConfirmacionAccion abierta cambiar={abierta => { if (!abierta) revisar(null); }} titulo={etiqueta}
-      descripcion={confirmacion} confirmar={() => registrar(solicitud.contenido, solicitud.formulario)} />}
-  </form>;
-}
 
 function Autoria({ fila }) {
   return <span className="block text-sm text-muted-foreground">
@@ -178,5 +116,3 @@ function ResultadosVentas({ actorId, periodo, atencion, autor }) {
     </section>}
   </>;
 }
-
-export { Paginador };

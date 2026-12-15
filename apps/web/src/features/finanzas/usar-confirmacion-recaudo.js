@@ -1,73 +1,27 @@
-import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { consultarSesion, ErrorSesion, leerCsrf, solicitar } from '@/features/acceso/cliente-sesion';
 import { useSesion } from '@/features/acceso/contexto-sesion';
 import { opcionesConsultaFinanciera } from './consultas-finanzas';
-
-const ocupadas = ['enviando', 'consultando'];
-
-function verificarCuenta(sesion, actorId) {
-  if (sesion.id !== actorId || sesion.cambio_clave_pendiente || !sesion.roles.includes('finanzas')) {
-    throw new ErrorSesion(403);
-  }
-}
+import { fasesOcupadas, invalidarFinanzas, useIntencionesFinancieras, verificarCuenta } from './intenciones-financieras';
 
 export function useConfirmacionRecaudo(actorId, revocada) {
-  const estados = useRef(new Map());
-  const alcance = useRef(null);
-  const [, actualizar] = useReducer(n => n + 1, 0);
+  const { estados, alcance, reservar } = useIntencionesFinancieras(actorId, revocada);
   const cache = useQueryClient();
   const { comprobar } = useSesion();
-  useLayoutEffect(() => {
-    alcance.current = revocada ? null : new AbortController();
-    return () => {
-      alcance.current?.abort();
-      alcance.current = null;
-      estados.current.clear();
-    };
-  }, [actorId, revocada]);
-
-  // El plazo solo habilita una lectura manual. Nunca programa un POST.
-  const espera = Math.min(...Array.from(estados.current.values(), e => e.hasta ?? Infinity)
-    .filter(hasta => hasta > Date.now()));
-  useEffect(() => {
-    if (espera === Infinity) return;
-    const timer = setTimeout(actualizar, Math.max(0, espera - Date.now()));
-    return () => clearTimeout(timer);
-  }, [espera]);
-
-  function invalidar() {
-    for (const recurso of ['comercial', 'conciliacion', 'informe-autoritativo']) {
-      void cache.invalidateQueries({ queryKey: [recurso, actorId] });
-    }
-  }
 
   async function actuar(venta, recibo, accion) {
-    const autorizacion = alcance.current;
-    if (!autorizacion || !navigator.onLine || recibo.confirmado_en || recibo.registrado_por === actorId) return;
+    if (!alcance.current || !navigator.onLine || recibo.confirmado_en || recibo.registrado_por === actorId) return;
     const clave = venta.id + '/' + recibo.id;
     const previa = estados.current.get(clave);
-    if (ocupadas.includes(previa?.fase) || previa?.hasta > Date.now()) return;
+    if (fasesOcupadas.includes(previa?.fase) || previa?.hasta > Date.now()) return;
     if ((accion === 'nueva' && previa?.fase !== undefined && previa.fase !== 'volver-a-cotejar') ||
         (accion === 'reintentar' && previa?.fase !== 'reintentar') ||
         (accion === 'consultar' && previa?.fase !== 'incierto')) return;
     const cuerpo = accion === 'nueva' ? { operation_id: crypto.randomUUID() } : previa.cuerpo;
-    const faseInicial = accion === 'consultar' ? 'consultando' : 'enviando';
-    const sigue = () => alcance.current === autorizacion && !autorizacion.signal.aborted;
-    function cambiar(fase, extra = {}) {
-      if (!sigue()) return;
-      estados.current.set(clave, { fase, cuerpo, ...extra });
-      actualizar();
-    }
-
-    // Se reserva antes del primer await, incluso si el diálogo todavía no se ha desmontado.
-    cambiar(faseInicial);
+    const { sigue, cambiar, senal } = reservar(clave, cuerpo, accion === 'consultar' ? 'consultando' : 'enviando');
     const recurso = 'ventas/' + venta.id;
     const filtros = { historial: 1, abono_id: recibo.id };
     const lectura = opcionesConsultaFinanciera(actorId, recurso, filtros);
-    function senal() {
-      return AbortSignal.any([autorizacion.signal, AbortSignal.timeout(15000)]);
-    }
     async function verificar() {
       verificarCuenta(await consultarSesion(senal()), actorId);
       if (!sigue() || !navigator.onLine) throw new ErrorSesion(0);
@@ -81,7 +35,7 @@ export function useConfirmacionRecaudo(actorId, revocada) {
       cache.setQueryData(lectura.queryKey, ficha);
       if (oficial.confirmado_en) {
         cambiar('confirmado');
-        invalidar();
+        invalidarFinanzas(cache, actorId);
       } else if (conflicto) {
         cambiar('volver-a-cotejar', { mensaje: 'El recibo sigue pendiente. Vuelve a cotejarlo antes de confirmar.' });
       } else {
@@ -138,7 +92,7 @@ export function useConfirmacionRecaudo(actorId, revocada) {
           hasta: codigo === 429 ? Date.now() + Math.min(error.espera ?? 60, 3600) * 1000 : undefined,
         });
       }
-      if (codigo === 404) invalidar();
+      if (codigo === 404) invalidarFinanzas(cache, actorId);
     }
   }
 

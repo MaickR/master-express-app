@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Banknote, ChevronRight, CircleCheck, Home, Receipt, RefreshCw, Scale, ShoppingBag, Wallet } from 'lucide-react';
+import { ArrowLeft, Banknote, ChevronRight, CircleCheck, FileSpreadsheet, Home, Receipt, RefreshCw, Scale, ShoppingBag, Wallet } from 'lucide-react';
 import PanelOperativo from '@/shared/components/PanelOperativo';
 import IndicadoresPanel from '@/shared/components/IndicadoresPanel';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
@@ -13,7 +13,8 @@ import { formatoCOP } from './cliente-gastos';
 import { rutaFinanzas, useConsultaFinanciera, useNavegacionFinanciera } from './consultas-finanzas';
 import { BandejaFinanciera, DetalleFinanciero } from './movimientos-finanzas';
 import { useConfirmacionRecaudo } from './usar-confirmacion-recaudo';
-import PagosGastos from './pagos-gastos';
+import { usePagoGasto } from './usar-pago-gasto';
+import { GastosPendientes, PagoGasto } from './pagos-gastos';
 import Conciliacion from './conciliacion';
 
 const InformeVentas = lazy(() => import('@/features/reportes/Reportes').then(m => ({ default: m.InformeVentas })));
@@ -119,6 +120,7 @@ export default function PanelFinanzas({ identidad }) {
     conexion.identidad.id !== actorId || !conexion.identidad.roles.includes('finanzas') || conexion.identidad.cambio_clave_pendiente));
   const disponible = conexion.conectado && !sesionInvalida;
   const flujo = useConfirmacionRecaudo(actorId, Boolean(sesionInvalida));
+  const pago = usePagoGasto(actorId, Boolean(sesionInvalida));
   const panel = useConsultaFinanciera(actorId, 'panel-finanzas', {}, vista === 'panel' && disponible);
   useEffect(() => {
     if (panel.data) habilitarGastos(panel.data.gastos.disponible);
@@ -143,12 +145,14 @@ export default function PanelFinanzas({ identidad }) {
       <p>Las cifras no están disponibles. Verifica la conexión y vuelve a consultar.</p>
       <Button variant="outline" onClick={reintentar}>Reintentar</Button>
     </div>;
-  } else if (vista === 'gastos') contenido = <><EncabezadoOperativo nivel={1} titulo="Gastos" icono={Banknote} descripcion="Revisa los gastos pendientes de pago." /><PagosGastos actorId={actorId} /></>;
-  else if (vista === 'conciliacion') contenido = <><EncabezadoOperativo nivel={1} titulo="Conciliación" icono={Scale} descripcion="Consulta los movimientos y la cartera al corte." />
-    <Conciliacion actorId={actorId} inicial={filtros} foco={nav.fechaCorte} /></>;
-  else if (informe) contenido = <><EncabezadoOperativo nivel={1} titulo="Informe de ventas" icono={Wallet} descripcion="Incluye todos los vendedores y estados del período. Máximo 1.000 ventas por archivo."
-    acciones={<Button variant="outline" onClick={nav.volver}>Volver a ventas</Button>} />
-    <Suspense fallback={<p role="status">Abriendo informe…</p>}><InformeVentas actorId={actorId} inicial={filtros} /></Suspense></>;
+  } else if (vista === 'gastos') {
+    contenido = seleccion?.gasto ? <PagoGasto nav={nav} pago={pago} key={nav.clave} /> : <GastosPendientes nav={nav} key={nav.clave} />;
+  } else if (vista === 'conciliacion') contenido = <Conciliacion actorId={actorId} nav={nav} foco={nav.fechaCorte} nivel={1} key={nav.clave} />;
+  else if (informe) contenido = <><EncabezadoOperativo nivel={1} titulo="Informe de ventas" icono={FileSpreadsheet} descripcion="Incluye todos los vendedores y estados del período. Máximo 1.000 ventas por archivo."
+    acciones={<Button variant="outline" onClick={nav.volver}><ArrowLeft aria-hidden />Volver a ventas</Button>} />
+    {nav.contexto?.omitidos?.length > 0 && <p role="status" className="rounded-xl bg-info-suave p-4 text-info">
+      El archivo solo aplica las fechas de venta. No incluye los filtros de vendedor, cuenta o estado de la lista, que se conservan al volver.</p>}
+    <Suspense fallback={<p role="status">Abriendo informe…</p>}><InformeVentas actorId={actorId} inicial={filtros} finanzas /></Suspense></>;
   else if (seleccion) contenido = <DetalleFinanciero nav={nav} flujo={flujo} key={nav.clave} />;
   else contenido = <BandejaFinanciera nav={nav} key={nav.clave} />;
   return <PanelOperativo grupos={grupos(gastos)} activo={vista} rol="Finanzas" nombre={identidad.nombre} alSeleccionar={nav.ir}>
@@ -156,7 +160,9 @@ export default function PanelFinanzas({ identidad }) {
       const enlace = evento.target.closest('a');
       if (vista === 'panel' && enlace) nav.guardar({ retorno: { ruta: enlace.getAttribute('href'), y: window.scrollY } });
     }} className="panel-pagina max-sm:space-y-6 text-sm [container-type:inline-size] max-[479px]:[&>header>div:last-child:has(button)]:w-full max-[479px]:[&>header_button]:w-full [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal [&_input]:min-h-11">
-      {nav.perdido && <p role="status">Se restableció la consulta. Vuelve a seleccionar el registro o a escribir la búsqueda.</p>}
+      {nav.perdido && <p role="status">{vista === 'gastos'
+        ? 'Se restableció la consulta. Si registrabas un pago y el gasto ya no figura entre los pendientes, solicita a Administración que lo verifique antes de registrarlo de nuevo.'
+        : 'Se restableció la consulta. Vuelve a seleccionar el registro o a escribir la búsqueda.'}</p>}
       {contenido}
     </div>
   </PanelOperativo>;

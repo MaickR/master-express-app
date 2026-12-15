@@ -12,11 +12,11 @@ import ImportesVenta from '@/features/ventas/importes-venta';
 import { formatoCOP } from './cliente-gastos';
 import { useConsultaFinanciera } from './consultas-finanzas';
 
-const tarjeta = 'min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5';
-const enlace = 'min-h-11 text-left font-semibold text-interactivo hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring';
+export const tarjeta = 'min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5';
+export const enlace = 'min-h-11 text-left font-semibold text-interactivo hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring';
 const selector = 'min-h-11 w-full rounded-md border border-input bg-background px-3 text-base font-normal md:text-sm';
-const titulo = 'text-lg font-bold';
-const apoyo = 'block text-xs font-normal text-muted-foreground';
+export const titulo = 'text-lg font-bold';
+export const apoyo = 'block text-xs font-normal text-muted-foreground';
 const totales = 'text-right font-semibold tabular-nums';
 
 export function FalloConsulta({ consulta }) {
@@ -77,7 +77,7 @@ function Filtros({ recibos, filtros, aplicar, invalidar }) {
   </form>;
 }
 
-function Tabla({ etiqueta, columnas, filas, presentar }) {
+export function Tabla({ etiqueta, columnas, filas, presentar }) {
   return <table className="block w-full min-[922px]:[@container(min-width:45rem)]:table min-[922px]:[@container(min-width:45rem)]:table-fixed min-[922px]:[@container(min-width:45rem)]:border-separate min-[922px]:[@container(min-width:45rem)]:border-spacing-0 min-[922px]:[@container(min-width:45rem)]:overflow-hidden min-[922px]:[@container(min-width:45rem)]:rounded-xl min-[922px]:[@container(min-width:45rem)]:border min-[922px]:[@container(min-width:45rem)]:bg-card" aria-label={etiqueta}>
     <thead className="sr-only bg-muted text-xs text-muted-foreground min-[922px]:[@container(min-width:45rem)]:not-sr-only">
       <tr>{columnas.map(([nombre, ancho, numero]) => <th key={nombre} scope="col" style={{ width: ancho }}
@@ -93,12 +93,12 @@ function Tabla({ etiqueta, columnas, filas, presentar }) {
   </table>;
 }
 
-function Paginas({ datos, cambiar, etiqueta }) {
+export function Paginas({ datos, cambiar, etiqueta }) {
   return <Paginador pagina={datos.current_page} ultima={datos.last_page} desde={datos.from} hasta={datos.to}
     total={datos.total} cambiar={cambiar} etiqueta={etiqueta} />;
 }
 
-function useRestaurar(nav, listo) {
+export function useRestaurar(nav, listo) {
   const retorno = nav.contexto?.retorno;
   const restaurado = useRef(false);
   useEffect(() => {
@@ -183,7 +183,7 @@ export function BandejaFinanciera({ nav }) {
   </>;
 }
 
-function Dato({ nombre, children }) {
+export function Dato({ nombre, children }) {
   return <div className="flex flex-wrap items-baseline justify-between gap-2 border-t py-3 first:border-0 last:pb-0">
     <dt>{nombre}</dt><dd className="ml-auto min-w-0 max-w-full text-right font-semibold tabular-nums">{children}</dd>
   </div>;

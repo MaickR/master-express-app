@@ -9,9 +9,9 @@ export function EncabezadoOperativo({ titulo, descripcion, icono: Icono, accione
 }) {
   const Titulo = nivel === 1 ? 'h1' : 'h2';
   return <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border border-l-4 border-l-primary bg-card p-4 sm:p-6">
-    <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+    <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
       {Icono && <span className="panel-indicador__icono shrink-0"><Icono aria-hidden="true" className="size-5" /></span>}
-      <div className="min-w-0">
+      <div className="min-w-[min(100%,10rem)] flex-1">
         <Titulo id={id} ref={referencia} data-titulo-operativo tabIndex={-1} className="break-words font-heading text-2xl font-bold tracking-tight sm:text-3xl">{titulo}</Titulo>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{descripcion}</p>
       </div>

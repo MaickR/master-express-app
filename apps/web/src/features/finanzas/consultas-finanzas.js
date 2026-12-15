@@ -33,8 +33,22 @@ const detalle = venta.extend({
   recibos: pagina(abono.extend({ registrado_por: cantidad, registrador: z.string() })),
 });
 
+const gastoPendiente = z.object({
+  id: z.string().uuid(), concepto: z.string(), categoria: z.string(), fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}/),
+  importe_cop: pesos, revision: z.number().int().positive(), propio: z.boolean(),
+});
+const pendientes = z.union([z.object({ disponible: z.literal(false) }),
+  pagina(gastoPendiente).extend({ from: cantidad.nullable(), to: cantidad.nullable() })]);
+
 function validarRespuesta(recurso, filtros, datos) {
   if (recurso === 'panel-finanzas') return esquemaPanel.parse(datos);
+  if (recurso === 'gastos/pendientes') {
+    pendientes.parse(datos);
+    if (filtros.gasto && datos.disponible !== false && (datos.data.length > 1 || (datos.data[0] && datos.data[0].id !== filtros.gasto))) {
+      throw new Error('El gasto no corresponde a la selección.');
+    }
+    return datos;
+  }
   if (recurso === 'recibos') pagina(abono.extend({ venta_id: z.string().uuid() })).parse(datos);
   else if (recurso === 'ventas') pagina(venta).parse(datos);
   else {
@@ -128,7 +142,8 @@ export function useNavegacionFinanciera(actorId) {
     guardar({ retorno: { activador, y: window.scrollY } });
     const id = crypto.randomUUID();
     const fechas = archivo ? { desde: filtros.desde, hasta: filtros.hasta, informe: 1 } : {};
-    cliente.setQueryData(llave(id), { seleccion: detalle, confirmados: filtros.estado === 'confirmado', origen: seleccion?.abono ? 'recibo' : vista, filtros: fechas });
+    const omitidos = archivo ? Object.keys(filtros).filter(campo => ['vendedor', 'vendedor_id', 'atencion'].includes(campo)) : [];
+    cliente.setQueryData(llave(id), { seleccion: detalle, confirmados: filtros.estado === 'confirmado', origen: seleccion?.abono ? 'recibo' : vista, filtros: fechas, omitidos });
     navegar(rutaFinanzas(destino, fechas), { state: { finanzas: id } });
   }
   function volver() {
