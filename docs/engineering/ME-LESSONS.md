@@ -68,3 +68,5 @@ Las referencias indican el registro histórico o el código contrastado. La prue
 | La vista previa no garantiza el archivo | Reconsultar al exportar y aceptar el 422 tardío. ME-REG-EXPORT-01 |
 | La base de pruebas y los conteos globales se contaminan con escrituras multiproceso | Separar base transaccional limpia, base de integración y concurrencia, y base de revisión. Hacer repetibles los guiones con datos propios. ME-QA-PROTOCOL |
 | En Windows PowerShell 5 `Add-Content` escribe en ANSI | Editar documentos con herramientas que conserven UTF-8 y comprobar caracteres de reemplazo antes del commit |
+| «Recuperar constancia» parecía una lectura y repetía el POST | El nombre de la acción debe decir que vuelve a enviar. Puede completar el pago o devolver la misma constancia, sin crear otro. F4-H1 |
+| `npm run lint` fallaba en bundles de qa.local | Ignorar solo esos artefactos. El código versionado sigue dentro del lint. F4-H2 |

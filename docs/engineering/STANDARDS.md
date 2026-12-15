@@ -108,6 +108,7 @@ Una ruta interceptada acredita la conducta con datos simulados y el HTML de Vite
 
 
 - Contraste cada vista afectada con la referencia de [ME-REG-DESIGN-01](DESIGN.md#me-reg-design-01) en teléfono, tableta y escritorio y en los temas aplicables. La ausencia de desbordamiento es una comprobación técnica. Registre por separado la fidelidad visual y la aprobación del propietario.
+- `npm run lint` ignora únicamente `qa.local/**`, que son artefactos de prueba fuera de Git. El código versionado permanece sujeto al lint.
 - Use pruebas unitarias, de integración y de navegador según el riesgo. Use datos sintéticos poblados y cubra permisos positivos y negativos, estados excepcionales y recuperación, teclado, temas y tamaños, e integridad de datos y consumidores compartidos cuando se vean afectados. Aplique el [handoff](ME-QA-PROTOCOL.md) antes del cierre.
 - Ejecute de forma autónoma las comprobaciones autorizadas. Reserve la intervención del titular para credenciales privadas y decisiones de aceptación.
 - Aísle las pruebas automatizadas del almacenamiento persistente de aceptación y use datos ficticios. No modifique datos reales durante QA ni altere pruebas para ocultar fallos. Genere artefactos de compilación o prueba solo en rutas autorizadas.

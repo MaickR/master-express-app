@@ -1,5 +1,7 @@
 # Finanzas · Especificación de V1
 
+**ME-FIN-F4 · 14 de diciembre de 2026.** Auditoría integral y cierre técnico en [Entrega de ME-FIN-F4](#entrega-de-me-fin-f4) y [ME-CLOSE-FIN](../engineering/ME-CLOSE-FIN.md).
+
 **ME-FIN-F3 · 14 de diciembre de 2026.** Gastos, pago seguro, conciliación, cartera e informes en [Entrega de ME-FIN-F3](#entrega-de-me-fin-f3).
 
 **ME-FIN-F2 · 14 de diciembre de 2026.** El recorrido de confirmación y recuperación está en [Entrega de ME-FIN-F2](#entrega-de-me-fin-f2).
@@ -470,3 +472,24 @@ L = respuestas controladas en React, B = Laravel y MySQL aislado, I = Chrome rea
 **Desviaciones visuales.** La acción del diálogo dice «Registrar pago» en lugar de «Confirmar pago» para no sugerir una transferencia. El título conserva «Confirmar pago». El encabezado compartido permite pasar el icono arriba si el título no dispone de 10 rem. A 320 px con texto al 200 % una palabra larga del título aún puede dividirse.
 
 **Dictámenes.** GO técnico de gastos, pagos seguros, conciliación, cartera e informes en el alcance probado. GO de integridad y seguridad tras corregir F3-32. GO de fidelidad técnica a las referencias. Aceptación humana, aprobación estética y dispositivos físicos pendientes. PR, merge y producción sin autorización.
+
+### Entrega de ME-FIN-F4
+
+**14 de diciembre de 2026.** Inicio `4adee6d`, código de interfaz `6f4d79e`. El detalle, la checklist y los dictámenes están en [ME-CLOSE-FIN](../engineering/ME-CLOSE-FIN.md).
+
+F4 no agregó destinos, migraciones ni permisos. Encontró dos defectos y los corrigió. «Recuperar constancia» repetía el POST y ahora lo dice: repetir el mismo registro completa el pago si no había llegado, o devuelve la misma constancia, sin crear otro. `npm run lint` fallaba en artefactos de `qa.local` y ahora los ignora sin sacar el código versionado del lint.
+
+Se volvió a probar, sobre el candidato, el cambio de cuenta durante la exportación del informe y del corte, el circuito Vendedor–Finanzas–Administración y la actualización del Service Worker de la versión 4 a la 5. El borrador de Vendedor permaneció y la caché nueva solo tiene recursos públicos. La venta de revisión sigue en 500.000 / 200.000 / 120.000 / 80.000 / 380.000 / 300.000. FN32, los equipos físicos y la producción siguen pendientes.
+
+#### Borrador del PR hacia develop
+
+Título: `feat(finanzas): integra recaudos, gastos, conciliación e informes`
+
+Resumen. Finanzas consulta recibos, ventas y gastos, confirma recaudos de otra persona, registra el pago efectivo de gastos ya creados y explica la caja y la cartera del período. No vende, no crea gastos y no transfiere dinero.
+
+- Panel, recaudos, ventas, gastos y conciliación en `/comercial/finanzas`, con el informe dentro de Ventas y cartera.
+- Confirmación y pago con intención en memoria, separación de responsables, CSRF de la sesión, constancia oficial y recuperación sin presentar un resultado que no se pudo comprobar.
+- Corte por fecha civil o instante según el concepto, cartera acumulada, caja con signo y archivos reconsultados. El informe de ventas se detiene en 1.000 filas sin generar un archivo parcial.
+- Sin migraciones ni dependencias nuevas. Las preguntas 25–27 y 29–31 siguen abiertas. La pregunta 30 mantiene el cotejo con Administración después de reiniciar.
+
+Pruebas. PHPUnit de MySQL, carreras en procesos independientes, Chrome contra Laravel, Excel abierto y comparado con API y SQL, lint, typecheck y build. La aceptación humana, la estética, Android, iOS y el lector físico no están hechos. No autoriza producción ni merge.

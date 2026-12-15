@@ -35,6 +35,6 @@ La instrucción vigente manda. Estas fuentes se consultan solo en la parte que a
 - Reglas de negocio y permisos: [ME-BUSINESS-RULES](docs/product/ME-BUSINESS-RULES.md) y [ME-PERMISOS](docs/product/ME-PERMISOS.md).
 - Observaciones, checkpoints y aceptación de Vendedor: [ME-VEN-08](docs/engineering/ME-VEN-08.md). Consulte la [autorización provisional por ceremonia](docs/product/ME-BUSINESS-RULES.md#asignación-por-ceremonia-provisional-de-me-ven-08b), la [venta de varios paquetes](docs/product/ME-BUSINESS-RULES.md#varios-paquetes-en-una-venta) y la [preparación acotada sin conexión](docs/product/ME-PWA.md#preparación-de-registros-de-graduandos-en-me-ven-08d).
 - Alcance del Vendedor: [ME-VENDEDOR](docs/product/ME-VENDEDOR.md).
-- Auditoría de Vendedor y preparación del PR: [ME-CLOSE-VEN](docs/engineering/ME-CLOSE-VEN.md). Especificación y referencias propuestas de Finanzas: [ME-FINANZAS](docs/product/ME-FINANZAS.md).
+- Auditoría de Vendedor y preparación del PR: [ME-CLOSE-VEN](docs/engineering/ME-CLOSE-VEN.md). Especificación de Finanzas: [ME-FINANZAS](docs/product/ME-FINANZAS.md). Cierre técnico de Finanzas: [ME-CLOSE-FIN](docs/engineering/ME-CLOSE-FIN.md).
 - PWA: [ME-PWA](docs/product/ME-PWA.md).
 - Decisiones abiertas: [ME-PREGUNTAS-ERNESTO](docs/product/ME-PREGUNTAS-ERNESTO.md).
