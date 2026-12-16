@@ -192,6 +192,7 @@ class SesionTest extends CasoMySql
                 'nombre' => $usuario->name,
                 'correo' => $usuario->email,
                 'roles' => ['colaborador'],
+                'guias_vistas' => [],
             ]]);
         $this->solicitar('POST', '/logout', [], $login, enviarCsrf: false)->assertStatus(419);
         $logout = $this->solicitar('POST', '/logout', [], $login)->assertNoContent();
@@ -261,7 +262,7 @@ class SesionTest extends CasoMySql
         $graduando->forceFill(['activa' => true])->save();
         $login = $this->ingresar($graduando);
         $this->solicitar('GET', '/api/mi-sesion', [], $login)->assertOk()->assertExactJson(['data' => [
-            'id' => $graduando->id, 'nombre' => $graduando->name, 'correo' => $graduando->email, 'roles' => ['graduando'],
+            'id' => $graduando->id, 'nombre' => $graduando->name, 'correo' => $graduando->email, 'roles' => ['graduando'], 'guias_vistas' => [],
         ]]);
         foreach ([self::CUENTAS, '/api/instituciones', '/api/eventos'] as $ruta) {
             $this->solicitar('GET', $ruta, [], $login)->assertForbidden();

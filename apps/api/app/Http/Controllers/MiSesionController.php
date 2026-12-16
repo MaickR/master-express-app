@@ -6,6 +6,8 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class MiSesionController
 {
@@ -30,6 +32,9 @@ class MiSesionController
                 ? ['nombres' => $usuario->nombres, 'apellidos' => $usuario->apellidos] : []),
             'correo' => $usuario->email,
             'roles' => $roles,
+            'guias_vistas' => Schema::hasTable('guias_rol')
+                ? DB::table('guias_rol')->where('user_id', $usuario->getKey())->whereIn('rol', $roles)->pluck('rol')->values()
+                : $roles,
             ...($usuario->cambio_clave_pendiente ? ['cambio_clave_pendiente' => true] : []),
         ]])->header('Cache-Control', 'no-store');
     }

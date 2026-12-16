@@ -9,6 +9,7 @@ use App\Models\Evento;
 use App\Models\Paquete;
 use App\Models\User;
 use App\Servicios\AmbitoComercial;
+use App\Servicios\FolioVenta;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -479,7 +480,8 @@ class ComercialController extends Controller
         $consulta = $this->consultar($request->user(), $this->filtros($request), $propias);
         $opciones = null;
         $consulta->select('ventas.id', 'ventas.registro_id', 'ventas.nombre_paquete', 'ventas.created_at')
-            ->selectRaw('CAST(ventas.precio_cop AS CHAR) precio_cop');
+            ->selectRaw('CAST(ventas.precio_cop AS CHAR) precio_cop')
+            ->selectRaw("CASE WHEN ventas.folio IS NULL THEN NULL ELSE CONCAT('V-', LPAD(ventas.folio, 6, '0')) END as folio");
         if ($request->boolean('historial')) {
             $this->incluirAutoria($consulta, $request->user());
             $consulta->addSelect('ventas.vendedor_id');
@@ -546,10 +548,13 @@ class ComercialController extends Controller
             ->leftJoin('graduandos', 'graduandos.id', '=', 'registros.graduando_id')
             ->leftJoin('ceremonias', 'ceremonias.id', '=', 'registros.ceremonia_id');
         $this->buscarEn($consulta, $entrada, ['graduandos.nombre_completo', 'abonos.referencia_fisica', 'abonos.serie']);
+        $consulta->leftJoin('users as vendedor_venta', 'vendedor_venta.id', '=', 'ventas.vendedor_id');
         $consulta->select(
             'abonos.id', 'abonos.venta_id', 'abonos.serie', 'abonos.referencia_fisica', 'abonos.medio',
-            'abonos.created_at', 'abonos.confirmado_en', 'graduandos.nombre_completo as nombre', 'ceremonias.nombre as ceremonia'
-        )->selectRaw('CAST(abonos.importe_cop AS CHAR) importe_cop');
+            'abonos.created_at', 'abonos.confirmado_en', 'graduandos.nombre_completo as nombre', 'ceremonias.nombre as ceremonia',
+            'vendedor_venta.name as vendedor'
+        )->selectRaw('CAST(abonos.importe_cop AS CHAR) importe_cop')
+            ->selectRaw("CASE WHEN ventas.folio IS NULL THEN NULL ELSE CONCAT('V-', LPAD(ventas.folio, 6, '0')) END as folio");
         if (Schema::hasTable('lineas_venta')) {
             $consulta->selectSub(DB::table('lineas_venta')->selectRaw('COUNT(*)')->whereColumn('lineas_venta.venta_id', 'ventas.id'), 'lineas_total');
         } else {
@@ -573,7 +578,8 @@ class ComercialController extends Controller
 
         return DB::transaction(function () use ($request, $filtros): JsonResponse {
             $consulta = $this->consultar($request->user(), $filtros)->select('ventas.id', 'ventas.nombre_paquete', 'ventas.created_at')
-                ->selectRaw('CAST(precio_cop AS CHAR) precio_cop');
+                ->selectRaw('CAST(precio_cop AS CHAR) precio_cop')
+                ->selectRaw("CASE WHEN ventas.folio IS NULL THEN NULL ELSE CONCAT('V-', LPAD(ventas.folio, 6, '0')) END as folio");
             $filas = $this->conImportes($consulta)
                 ->orderBy('ventas.created_at')->orderBy('ventas.id')->limit(1001)->get();
             abort_if($filas->count() > 1000, 422, 'Acota la consulta a un máximo de 1000 ventas por archivo.');
@@ -585,6 +591,7 @@ class ComercialController extends Controller
                 'totales' => $this->agregado($request->user(), $filtros),
                 'filas' => $filas->map(fn (object $fila): array => [
                     'id' => $fila->id,
+                    'folio' => $fila->folio,
                     'paquete' => ($nombres->get($fila->id) ?? null) ? implode(' · ', $nombres->get($fila->id)) : $fila->nombre_paquete,
                     'lineas_total' => count($nombres->get($fila->id, [$fila->nombre_paquete])),
                     'precio_cop' => $this->textoEntero($fila->precio_cop),
@@ -631,6 +638,7 @@ class ComercialController extends Controller
             $fila->inscripcion = $this->datosInscripcion($this->ambitoInscripciones($request->user()))
                 ->where('registro.id', $fila->registro_id)->first();
         }
+        $fila->folio = FolioVenta::legible(isset($fila->folio) ? (int) $fila->folio : null);
         $fila->componentes = json_decode($fila->componentes, true, flags: JSON_THROW_ON_ERROR);
         $fila->precio_cop = $this->textoEntero($fila->precio_cop);
         $fila->lineas = $this->lineasDeVenta($venta, $fila);
@@ -929,7 +937,7 @@ class ComercialController extends Controller
         }
         $primera = $filas[0];
         DB::table('ventas')->insert([
-            'id' => $venta, 'vendedor_id' => $vendedor, 'registro_id' => $registro,
+            'id' => $venta, 'folio' => FolioVenta::reservar(), 'vendedor_id' => $vendedor, 'registro_id' => $registro,
             'paquete_id' => $primera['paquete_id'], 'revision_paquete' => $primera['revision_paquete'],
             'referencia' => $primera['referencia'], 'nombre_paquete' => $primera['nombre_paquete'],
             'precio_cop' => $total, 'componentes' => $primera['componentes'], 'created_at' => now(),

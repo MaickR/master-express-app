@@ -209,6 +209,16 @@ class MiPerfilController extends Controller
         return response()->noContent(headers: ['Cache-Control' => 'no-store']);
     }
 
+    public function guia(Request $request)
+    {
+        $rol = $request->validate(['rol' => ['required', 'in:administrador,colaborador,vendedor,finanzas,graduando,institucion']])['rol'];
+        $cuenta = $request->user();
+        abort_unless(in_array($rol, $cuenta->codigosDeSesion(), true), 403);
+        DB::table('guias_rol')->insertOrIgnore(['user_id' => $cuenta->id, 'rol' => $rol, 'vista_en' => now()]);
+
+        return response()->noContent(headers: ['Cache-Control' => 'no-store']);
+    }
+
     private function acreditarIdentidad(Request $request, User $cuenta): void
     {
         $clave = $request->validated('current_password');

@@ -78,6 +78,7 @@ Route::middleware(['auth:web', 'throttle:30,1'])->prefix('mi-perfil')->controlle
     Route::post('/correo/codigo', 'solicitarCorreo')->middleware('throttle:solicitar-recuperacion')->name('perfil.correo.solicitar');
     Route::post('/correo/confirmacion', 'confirmarCorreo')->middleware('throttle:restablecer-contrasena')->name('perfil.correo.confirmar');
     Route::post('/identificador', 'cambiarIdentificador')->middleware('throttle:8,1')->name('perfil.identificador');
+    Route::post('/guia', 'guia')->name('perfil.guia');
 });
 
 Route::middleware(['auth:web', 'throttle:30,1'])->prefix('administracion/cuentas')->group(function (): void {
