@@ -93,6 +93,10 @@ La operación migrada usa React con JSX y TypeScript, Vite, Laravel y MySQL. Bas
 
 ## QA
 
+### ME-REG-QA-VERSION-01
+
+Antes de entregar una interfaz, demuestre que el navegador ejecuta la compilación publicada por el servidor de esa entrega. Obligación: contrastar el commit, el HTML servido, el bundle ejecutado y la URL. Alcance: todo rol y toda revisión humana. Excepción: una maqueta estática se identifica como maqueta y no acredita la aplicación. Ejemplo: el panel de Finanzas no puede mostrar «Actualizar» ni «Pesos colombianos» si el código vigente ya los retiró. Comprobación: solicitar el HTML con `no-store`, abrir el JavaScript que ese HTML referencia y recorrer la pantalla en un navegador. Un árbol Git limpio o una compilación exitosa no bastan. Un asset con hash que ya no está en el HTML vigente no puede seguir ejecutando la aplicación anterior. La actualización de una pestaña abierta recarga el documento y conserva IndexedDB.
+
 ### ME-REG-QA-01
 
 Registre cada requisito por separado y conserve el comando, entorno, evidencia, resultado y limitación por nivel.

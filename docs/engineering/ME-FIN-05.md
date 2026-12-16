@@ -210,3 +210,11 @@ Entorno de revisión: `http://127.0.0.1:5267/comercial/finanzas`. Las contraseñ
 5. Los pasos 2 y, si se registra una venta nueva, cualquier alta, consumen datos de prueba. La consulta del folio y de Conciliación no los modifica.
 
 La aceptación humana, los teléfonos físicos y la producción no se presumen.
+
+## Recuperación de la entrega
+
+El 16 de diciembre de 2026 el propietario abrió la revisión en Brave y vio el botón Actualizar y la etiqueta Pesos colombianos. Esos textos solo están en `index-Din3zPiE.js`, compilado el 14 de diciembre a las 20:35. Ese archivo seguía respondiendo HTTP 200 en el puerto 5267. El HTML vigente ya apuntaba a otro bundle y enviaba `Cache-Control: no-store`, pero las vistas `?vista=` no vuelven a pedir el documento. Brave tenía visitas a las 01:08 y a las 08:53 del mismo día. El código en Git no estaba desactualizado: la página abierta no lo ejecutaba.
+
+La corrección retira del directorio servido los `index-*.js` que el HTML ya no referencia. Si el navegador pide uno retirado, recibe un script que abre la compilación publicada sin borrar IndexedDB. El Service Worker 6 relee el documento en cada navegación y, cuando sustituye a un worker anterior, vuelve a abrir las pestañas del origen. La aplicación también compara, al recuperar el foco, el bundle ejecutado con el HTML publicado.
+
+Comprobación posterior en un contexto nuevo de Chrome: el documento ejecutó `/assets/index-yXpB88I8.js`. No había botón Actualizar ni etiqueta COP. Se vieron la ayuda, las tres pestañas de Recaudos, la columna Vendedor, el folio, Mis pagos registrados y el selector Institución con el nombre Colegio Altamira. `node tests/entrega-servida.mjs` contra `http://127.0.0.1:5267` quedó en PASS. La venta folio 3 no se modificó. Las sesiones de Graduando, Institución y Colaborador siguen sin ejecutarse.

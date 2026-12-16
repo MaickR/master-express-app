@@ -77,3 +77,4 @@ Las referencias indican el registro histórico o el código contrastado. La prue
 | La carrera de folios dejó ventas y un administrador en la base transaccional | Esa prueba confirma datos y corresponde a 3366. 3369 asume conteos globales vacíos |
 | `eventos` no tiene columna de nombre | El selector muestra fecha, lugar e institución. No se inventa un nombre de evento. ME-FIN-FINAL |
 | Consultar una constancia después de reiniciar no es repetir el POST | La lectura usa `confirmado_por` de la sesión. Un gasto ajeno responde vacío. ME-FIN-FINAL |
+| El código nuevo estaba en Git y el propietario vio la interfaz del 14 de diciembre | `index-Din3zPiE.js` seguía respondiendo 200 y la pestaña abierta no volvía a pedir el HTML. Hay que retirar los assets ajenos y recargar el documento sin borrar IndexedDB. ME-REG-QA-VERSION-01 |

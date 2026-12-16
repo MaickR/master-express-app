@@ -28,7 +28,7 @@ La consulta desconectada deriva de la copia vigente la cantidad de ceremonias e 
 
 ## Estado en ME-ADMIN-FINAL
 
-El manifest y el Service Worker instalan una interfaz pública de desconexión y conservan únicamente cuatro recursos públicos. Las respuestas API y las páginas autenticadas quedan fuera de Cache Storage.
+El manifest y el Service Worker instalan una interfaz pública de desconexión y conservan únicamente cuatro recursos públicos. Las respuestas API y las páginas autenticadas quedan fuera de Cache Storage. Desde la versión 6, una navegación relee el documento en la red. Al activarse, el worker vuelve a abrir las pestañas del origen para tomar la compilación publicada. Esa recarga no borra IndexedDB ni la cola. Un JavaScript que ya no está en el HTML vigente no debe ejecutar la aplicación anterior.
 
 El Administrador puede guardar una copia de hasta 25 eventos y 25 paquetes activos, y seis indicadores agregados, con fecha de sincronización y vigencia de 24 horas. La consulta se muestra únicamente en la sesión que la sincronizó. Al iniciar el navegador sin red se abre la pantalla pública. La consulta privada requiere restablecer la sesión en línea.
 

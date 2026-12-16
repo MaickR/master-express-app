@@ -31,7 +31,7 @@ La instrucción vigente manda. Estas fuentes se consultan solo en la parte que a
 - Planificación, reutilización, roles, contratos, entorno, finanzas, operación sin conexión, cierre, eficiencia y almacenamiento: [STANDARDS](docs/engineering/STANDARDS.md).
 - Composición visual: [DESIGN](docs/engineering/DESIGN.md).
 - Aprendizajes de acceso, correo, integridad y QA: [ME-LESSONS](docs/engineering/ME-LESSONS.md).
-- Cómo se acredita una prueba: [ME-QA-PROTOCOL](docs/engineering/ME-QA-PROTOCOL.md).
+- Cómo se acredita una prueba y la versión realmente servida: [ME-QA-PROTOCOL](docs/engineering/ME-QA-PROTOCOL.md) y [ME-REG-QA-VERSION-01](docs/engineering/STANDARDS.md#me-reg-qa-version-01).
 - Reglas de negocio y permisos: [ME-BUSINESS-RULES](docs/product/ME-BUSINESS-RULES.md) y [ME-PERMISOS](docs/product/ME-PERMISOS.md).
 - Observaciones, checkpoints y aceptación de Vendedor: [ME-VEN-08](docs/engineering/ME-VEN-08.md). Consulte la [autorización provisional por ceremonia](docs/product/ME-BUSINESS-RULES.md#asignación-por-ceremonia-provisional-de-me-ven-08b), la [venta de varios paquetes](docs/product/ME-BUSINESS-RULES.md#varios-paquetes-en-una-venta) y la [preparación acotada sin conexión](docs/product/ME-PWA.md#preparación-de-registros-de-graduandos-en-me-ven-08d).
 - Alcance del Vendedor: [ME-VENDEDOR](docs/product/ME-VENDEDOR.md).
