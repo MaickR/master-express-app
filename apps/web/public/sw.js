@@ -20,10 +20,10 @@ self.addEventListener('activate', evento => {
   evento.waitUntil((async () => {
     for (const clave of await caches.keys()) if (clave.startsWith(prefijo) && clave !== version) await caches.delete(clave);
     await self.clients.claim();
-    // Solo una actualización sustituye el documento abierto. La primera instalación no recarga.
+    // Avisa a la página. Ella recarga solo si no hay una operación en curso.
     if (!sustituye) return;
     const clientes = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    await Promise.all(clientes.map(cliente => cliente.navigate(cliente.url).catch(() => undefined)));
+    for (const cliente of clientes) cliente.postMessage({ tipo: 'compilacion-nueva' });
   })());
 });
 self.addEventListener('fetch', evento => {

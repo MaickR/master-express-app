@@ -2,7 +2,7 @@
 
 El detalle de niveles, resultados y almacenamiento está en [ME-REG-QA-01](STANDARDS.md#me-reg-qa-01) y [ME-REG-STORAGE-01](STANDARDS.md#me-reg-storage-01). Este documento fija cómo se aplica.
 
-- Una comprobación acredita solo su nivel. PASS de PHPUnit no es aceptación humana ni fidelidad visual. El código fuente tampoco acredita lo que el navegador ejecuta: aplique [ME-REG-QA-VERSION-01](STANDARDS.md#me-reg-qa-version-01) sobre la URL entregada. `node tests/entrega-servida.mjs` con `ME_WEB_QA` rechaza un bundle que todavía contenga la interfaz retirada.
+- Una comprobación acredita solo su nivel. PASS de PHPUnit no es aceptación humana ni fidelidad visual. El código fuente tampoco acredita lo que el navegador ejecuta: aplique [ME-REG-QA-VERSION-01](STANDARDS.md#me-reg-qa-version-01) sobre la URL entregada. `node tests/entrega-servida.mjs` con `ME_WEB_QA` rechaza un bundle que todavía contenga la interfaz retirada. La legibilidad de un estado se acredita midiendo que el texto queda en una línea, no solo comprobando que la página no desborda.
 - Aplique los dictámenes independientes de [ME-REG-CLOSE-01](STANDARDS.md#lenguaje-operativo-navegación-e-integridad).
 - Se reutiliza la evidencia del código que no cambió. No se repiten matrices completas del Administrador, exportaciones masivas ni suites ajenas al cambio.
 - Un cambio solo documental no ejecuta suites funcionales.

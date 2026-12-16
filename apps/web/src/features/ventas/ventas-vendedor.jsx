@@ -155,7 +155,7 @@ function Recibos({ actorId }) {
       </div>
       <div className="space-y-2">
         <strong className="block text-lg tabular-nums">{formatoCOP(fila.importe_cop)}</strong>
-        <EstadoOperativo tono={fila.confirmado_en ? 'exito' : 'aviso'}>{fila.confirmado_en ? 'Confirmado' : 'Por verificar'}</EstadoOperativo>
+        <EstadoOperativo tono={fila.confirmado_en ? 'exito' : 'aviso'} continuo>{fila.confirmado_en ? 'Confirmado' : 'Por verificar'}</EstadoOperativo>
         <Button asChild variant="outline" className="min-h-11"><Link to={rutaVendedor('ventas', { venta_id: fila.venta_id })}
           state={{ origen: { seccion: 'ventas', url: ubicacion.pathname + ubicacion.search, estado: ubicacion.state } }}>Consultar venta</Link></Button>
       </div>
@@ -225,8 +225,8 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
         </div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end">
           <strong className="text-lg tabular-nums">{formatoCOP(r.importe_cop)}</strong>
-          <EstadoOperativo tono={r.confirmado_en ? 'exito' : 'aviso'}>{r.confirmado_en
-            ? <><CheckCircle2 className="mr-1 size-4" />Confirmado</> : <><Clock3 className="mr-1 size-4" />Por verificar</>}</EstadoOperativo>
+          <EstadoOperativo tono={r.confirmado_en ? 'exito' : 'aviso'} continuo>{r.confirmado_en
+            ? <><CheckCircle2 className="size-4 shrink-0" />Confirmado</> : <><Clock3 className="size-4 shrink-0" />Por verificar</>}</EstadoOperativo>
         </div>
       </article>)}
       <PaginasConsulta listado={{ pagina, cambiar: (_, n) => cambiar(n) }} datos={recibos} ocupado={consulta.isFetching} etiqueta="Páginas de recibos" />

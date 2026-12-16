@@ -31,14 +31,14 @@ export function AvatarIniciales({ nombre, nombres, apellidos, className }: {
   return <span aria-hidden="true" className={cn('grid size-11 shrink-0 place-items-center rounded-full bg-[hsl(var(--primary-suave))] font-semibold text-[hsl(var(--primary-suave-foreground))]', className)}>{iniciales || '—'}</span>;
 }
 
-export function EstadoOperativo({ children, tono = 'neutro' }: {
-  children: ReactNode; tono?: 'neutro' | 'exito' | 'aviso' | 'error' | 'info';
+export function EstadoOperativo({ children, tono = 'neutro', continuo = false }: {
+  children: ReactNode; tono?: 'neutro' | 'exito' | 'aviso' | 'error' | 'info'; continuo?: boolean;
 }) {
   const colores = {
     neutro: 'bg-muted text-foreground', exito: 'bg-exito-suave text-exito', aviso: 'bg-aviso-suave text-aviso',
     error: 'bg-error-suave text-error', info: 'bg-info-suave text-info',
   };
-  return <span className={cn('inline-flex w-fit max-w-full items-center rounded-full px-2.5 py-1 text-xs font-semibold', colores[tono])}>{children}</span>;
+  return <span className={cn('inline-flex w-fit max-w-full items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold', continuo && 'shrink-0 whitespace-nowrap', colores[tono])}>{children}</span>;
 }
 
 export function AccionIcono({ etiqueta, icono: Icono, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {

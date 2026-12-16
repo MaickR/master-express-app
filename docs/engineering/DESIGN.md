@@ -1,5 +1,9 @@
 # Identidad y temas de MasterExpress Control
 
+## ME-REG-DESIGN-02
+
+Un estado operativo se lee completo, en una sola línea, con su icono a tamaño estable. Obligación: no partir palabras ni comprimir el indicador para caber en una columna. Alcance: tablas y fichas de todos los roles. Excepción: una frase larga, como una explicación, puede ocupar más de una línea; un estado corto como «Por verificar» o «Confirmado» no. Ejemplo: la columna de estado de Recaudos toma el ancho de su contenido y, si la ventana no alcanza, el listado pasa a la tarjeta ya existente. Comprobación: medir que el indicador tiene una sola línea, que el icono conserva su tamaño y que la página no desborda en escritorio y en móvil.
+
 ## ME-REG-DESIGN-01
 
 Toda propuesta visual presentada por ChatGPT que el propietario acepte explícita o implícitamente se convierte en una referencia obligatoria para la implementación y las revisiones posteriores de todos los roles, incluidos los futuros.

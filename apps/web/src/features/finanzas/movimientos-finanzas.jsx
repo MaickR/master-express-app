@@ -33,7 +33,7 @@ export function FalloConsulta({ consulta }) {
 function Estado({ recibo }) {
   const confirmado = !!recibo.confirmado_en;
   const Icono = confirmado ? CircleCheck : Clock;
-  return <EstadoOperativo tono={confirmado ? 'exito' : 'aviso'}><Icono aria-hidden className="mr-1 size-4 shrink-0" />
+  return <EstadoOperativo tono={confirmado ? 'exito' : 'aviso'} continuo><Icono aria-hidden className="size-4 shrink-0" />
     {confirmado ? 'Confirmado' : 'Por verificar'}</EstadoOperativo>;
 }
 
@@ -85,17 +85,18 @@ function Filtros({ recibos, filtros, aplicar, invalidar }) {
   </form>;
 }
 
-export function Tabla({ etiqueta, columnas, filas, presentar }) {
-  return <table className="block w-full min-[922px]:[@container(min-width:45rem)]:table min-[922px]:[@container(min-width:45rem)]:table-fixed min-[922px]:[@container(min-width:45rem)]:border-separate min-[922px]:[@container(min-width:45rem)]:border-spacing-0 min-[922px]:[@container(min-width:45rem)]:overflow-hidden min-[922px]:[@container(min-width:45rem)]:rounded-xl min-[922px]:[@container(min-width:45rem)]:border min-[922px]:[@container(min-width:45rem)]:bg-card" aria-label={etiqueta}>
+export function Tabla({ etiqueta, columnas, filas, presentar, ajuste = 'fijo' }) {
+  const fijo = ajuste !== 'contenido';
+  return <table className={'block w-full min-[922px]:[@container(min-width:45rem)]:table min-[922px]:[@container(min-width:45rem)]:border-separate min-[922px]:[@container(min-width:45rem)]:border-spacing-0 min-[922px]:[@container(min-width:45rem)]:overflow-hidden min-[922px]:[@container(min-width:45rem)]:rounded-xl min-[922px]:[@container(min-width:45rem)]:border min-[922px]:[@container(min-width:45rem)]:bg-card ' + (fijo ? 'min-[922px]:[@container(min-width:45rem)]:table-fixed' : 'min-[922px]:[@container(min-width:45rem)]:table-auto')} aria-label={etiqueta}>
     <thead className="sr-only bg-muted text-xs text-muted-foreground min-[922px]:[@container(min-width:45rem)]:not-sr-only">
       <tr>{columnas.map(([nombre, ancho, numero]) => <th key={nombre} scope="col" style={{ width: ancho }}
         className={'p-3 font-semibold ' + (numero ? 'text-right' : 'text-left')}>{nombre}</th>)}</tr>
     </thead>
     <tbody className="grid gap-3 min-[922px]:[@container(min-width:45rem)]:table-row-group">{filas.map(fila =>
       <tr key={fila.id} className="grid gap-3 rounded-xl border bg-card p-4 min-[922px]:[@container(min-width:45rem)]:table-row min-[922px]:[@container(min-width:45rem)]:border-0">
-        {presentar(fila).map((valor, i) => <td key={columnas[i][0]} className="flex items-center justify-between gap-2 min-[922px]:[@container(min-width:45rem)]:table-cell min-[922px]:[@container(min-width:45rem)]:border-t min-[922px]:[@container(min-width:45rem)]:px-3 min-[922px]:[@container(min-width:45rem)]:py-4">
+        {presentar(fila).map((valor, i) => <td key={columnas[i][0]} className="flex flex-wrap items-center justify-between gap-2 min-[922px]:[@container(min-width:45rem)]:table-cell min-[922px]:[@container(min-width:45rem)]:border-t min-[922px]:[@container(min-width:45rem)]:px-3 min-[922px]:[@container(min-width:45rem)]:py-4">
           {i > 0 && <span className="text-xs text-muted-foreground min-[922px]:[@container(min-width:45rem)]:hidden" aria-hidden>{columnas[i][0]}</span>}
-          <div className={'min-w-0 ' + (columnas[i][2] ? totales : '')}>{valor}</div>
+          <div className={(columnas[i][3] === 'linea' ? 'w-max whitespace-nowrap ' : 'min-w-0 ') + (columnas[i][2] ? totales : '')}>{valor}</div>
         </td>)}
       </tr>)}</tbody>
   </table>;
@@ -120,7 +121,7 @@ export function useRestaurar(nav, listo) {
   }, [retorno, listo]);
 }
 
-const columnasRecibos = [['Recibo', '16%'], ['Graduando', '20%'], ['Vendedor', '16%'], ['Medio', '14%'], ['Registro', '14%'], ['Valor', '10%', true], ['Estado', '10%']];
+const columnasRecibos = [['Recibo', '16%'], ['Graduando', '20%'], ['Vendedor', '16%'], ['Medio', '13%'], ['Registro', '14%'], ['Valor', '11%', true], ['Estado', '1%', false, 'linea']];
 const columnasVentas = [['Venta', '29%'], ['Vendedor', '23%'], ['Vendido', '16%', true], ['Por verificar', '16%', true], ['Saldo', '16%', true]];
 
 function Listado({ nav, recibos }) {
@@ -158,7 +159,7 @@ function Listado({ nav, recibos }) {
     {!invalido && consulta.isPending && <p role="status">Consultando movimientos…</p>}
     {!invalido && consulta.isError && <FalloConsulta consulta={consulta} />}
     {datos && (datos.data.length ? <>
-      <Tabla etiqueta={recibos ? 'Recibos' : 'Ventas'} columnas={recibos ? columnasRecibos : columnasVentas} filas={datos.data} presentar={presentar} />
+      <Tabla etiqueta={recibos ? 'Recibos' : 'Ventas'} columnas={recibos ? columnasRecibos : columnasVentas} filas={datos.data} presentar={presentar} ajuste={recibos ? 'contenido' : 'fijo'} />
       <Paginas datos={datos} cambiar={cambiarPagina} />
     </> : <div role="status" className="space-y-2 rounded-xl border bg-card p-8 text-center">
       {conFiltros ? <><Search className="mx-auto size-6 text-muted-foreground" aria-hidden /><h2 className={titulo}>Sin coincidencias</h2>

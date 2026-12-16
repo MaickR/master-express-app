@@ -78,3 +78,5 @@ Las referencias indican el registro histórico o el código contrastado. La prue
 | `eventos` no tiene columna de nombre | El selector muestra fecha, lugar e institución. No se inventa un nombre de evento. ME-FIN-FINAL |
 | Consultar una constancia después de reiniciar no es repetir el POST | La lectura usa `confirmado_por` de la sesión. Un gasto ajeno responde vacío. ME-FIN-FINAL |
 | El código nuevo estaba en Git y el propietario vio la interfaz del 14 de diciembre | `index-Din3zPiE.js` seguía respondiendo 200 y la pestaña abierta no volvía a pedir el HTML. Hay que retirar los assets ajenos y recargar el documento sin borrar IndexedDB. ME-REG-QA-VERSION-01 |
+| «Por verificar» se partía en la columna Estado al 10 % | El indicador corto va en una línea y la columna cede el ancho. Si no cabe, se usa la tarjeta. ME-REG-DESIGN-02 |
+| Recargar el documento al detectar otra compilación puede cortar un pago a medias | La página espera a que no haya diálogo ni campos modificados. El Service Worker avisa y no navega por su cuenta |
