@@ -33,9 +33,9 @@ Estas decisiones siguen abiertas. El sistema mantiene las reglas vigentes mientr
 
 ## Procedimiento acumulativo
 
-Este es el registro canónico. Conservar los números 1–28, incluso las decisiones resueltas. Buscar primero por proceso y ampliar la entrada relacionada sin renumerar ni borrar la historia. Asignar el siguiente entero solo a una decisión distinta. Registrar ID, rol y proceso, contexto, pregunta concreta, regla vigente o alternativa provisional, motivo, riesgo, funcionalidad, momento de revisión y estado. Al resolver, anexar fecha, responsable, decisión y referencia verificable. Actualizar los documentos dependientes sin convertir una solución provisional en aprobación.
+Este es el registro canónico. Conservar todos los números ya asignados, incluidos los históricos 1–32 y las decisiones resueltas. Buscar primero por proceso y ampliar la entrada relacionada sin renumerar ni borrar la historia. Asignar el siguiente entero solo a una decisión distinta. Registrar ID, rol y proceso, contexto, pregunta concreta, regla vigente o alternativa provisional, motivo, riesgo, funcionalidad, momento de revisión y estado. Al resolver, anexar fecha, responsable, decisión y referencia verificable. Actualizar los documentos dependientes sin convertir una solución provisional en aprobación.
 
-Continuar con las reglas vigentes y el menor acceso compatible. Agrupar la revisión por hito. Si una respuesta es indispensable para mover dinero de forma segura, diferir y ocultar únicamente esa acción. Mantener las demás capacidades autorizadas. No pedir a Ernesto una nueva decisión por cada pantalla. Una discrepancia entre fuentes se documenta y se resuelve con el responsable antes de implementar la parte afectada.
+Continuar con las reglas vigentes y el menor acceso compatible. Agrupar la revisión por hito. Si una respuesta es indispensable para operar de forma segura, diferir y ocultar únicamente esa acción. Mantener las demás capacidades autorizadas. No pedir a Ernesto una nueva decisión por cada pantalla. Una discrepancia entre fuentes se documenta y se resuelve con el responsable antes de implementar la parte afectada.
 
 ## Ampliación de Finanzas en ME-FIN-F0
 
@@ -83,3 +83,27 @@ Las preguntas 11, 14–18, 25–28 conservan sus IDs. En particular, 25 cubre ma
 - **Motivo y riesgo.** Una solicitud aprobada por quien paga reuniría el registro y el desembolso en la misma cuenta.
 - **Funcionalidad y revisión.** G01. Revisar con 26 antes de añadir un flujo de solicitud.
 - **Estado.** Abierta.
+
+## Inventario, Taller y Producción en ME-INV-F0
+
+[Especificación y matriz INV-01–17](ME-INVENTARIO.md). Las alternativas son provisionales y sujetas a revisión por hito. Las decisiones previas conservan su alcance y estado.
+
+| ID histórico | Ampliación para Inventario | Regla provisional, riesgo y revisión |
+| --- | --- | --- |
+| 1–2, 5 | ¿Cuántas ceremonias requieren preparación simultánea y cómo se identifica el lugar particular? | Conservar consulta por nombre, fecha, sede y lugar efectivos. Diferir capacidad por turno o traslado automático. Revisar F1/F3 por carga y cruces. Abiertas. |
+| 3, 4, 7 | ¿Quién informa y actualiza el estimado, desde cuándo es útil, y basta programa declarado por inscripción para preparar por grupo? | Consultar conteo real, mantener programa como texto y «Sin programa». Diferir captura persistente del estimado oficial, catálogo de programas y ratios automáticos. Riesgo de confundir total esperado y real. Revisar F1/F3. Abiertas. |
+| 6, 9 | ¿Qué puede preparar, contar o entregar un Colaborador, en qué ámbito y quién lo autoriza? | Conservar facultades vigentes. Diferir escrituras de almacén de Colaborador y cualquier concesión deducida de las asignaciones de Vendedor. Riesgo de acceso implícito. Revisar F1/F3. Abiertas. |
+| 8 | ¿Qué necesita ver Ernesto en ajuste, despacho, retorno y concesiones, con qué retención y quién más puede revisar? | Diseñar autoría y causa mínimas, con historial acotado. Diferir exportación, auditoría interáreas y política de purga hasta acordarlas. Riesgo de pérdida histórica o divulgación. Revisar F2/F4. Abierta. |
+| 10, 19 | ¿Cómo conciliar una inscripción tardía, trasladada o retirada que ya tiene material preparado o prestado? | Mostrar cambios y conservar la custodia y el histórico. Diferir el traslado automático de compromisos. Riesgo de entrega duplicada. Revisar F3. Abiertas. |
+| 12–13, 15 | ¿Qué se hace con necesidades ya aceptadas si hubo otra venta, cambio de paquete, devolución comercial o cancelación? | Conservar líneas históricas; señal de diferencia para revisión. Diferir propagación automática y reversión física por evento comercial. Riesgo de contar dos veces o perder inventario trazable. Revisar F3. Abiertas. |
+| 20 | ¿Existe una jornada de Inventario que requiera persistir captura sin red, cuál dato y durante cuánto tiempo? | F0 propone consultas en línea y formulario en memoria, sin copia privada persistente ni cola de confirmación. Diferir persistencia local hasta validar operación, riesgo y revocación. Revisar F4. Abierta. |
+| 22 | ¿Qué dato mínimo de la venta o señal de elegibilidad, incluida una eventual condición de pago, consume Inventario y para cuál acción? | Cotejo manual sin acceso financiero. Proponer solo proyección autorizada de línea/componente y asociación revisada. Diferir automatismo de entrega y fabricación por venta, recaudo o saldo. Riesgo de divulgar dinero o generar trabajo indebido. Revisar F3. Abierta. |
+
+| ID nuevo | Rol, contexto y pregunta | Avance provisional, acción diferida, motivo y riesgo | Revisión y estado |
+| --- | --- | --- | --- |
+| 33 | Administración e Inventario. ¿Quién asigna y revoca ceremonias y ubicaciones por operador, y quién supervisa o cubre una ausencia? | Proponer concesión explícita de alcance mínimo y denegar sin ámbito. Diferir acceso global, asignaciones por turno y supervisión excepcional hasta decisión. Evita exposición entre sedes. | F1, INV-01/02/14. Abierta. |
+| 34 | Inventario y Taller. ¿Qué referencias se prestan, se entregan o se consumen? ¿Cuáles necesitan talla, color, medidas o personalización, y quién provee y valida esos datos? | Empezar con modalidades y unidades de piezas confirmadas. Diferir mediciones corporales y especificaciones individuales. Evita capturar datos sensibles o confundir variantes. | F1/F3, INV-03/09. Abierta. |
+| 35 | Inventario y Administración. ¿En qué ubicaciones se guarda material, cómo se verifica el conteo inicial y en qué unidad se controla cada referencia? | Diseñar saldo por ubicación y condición sin cargar existencia inicial supuesta. Diferir alta inicial no verificada, traslados y conversiones. Riesgo de saldo ficticio y unidad inconsistente. | F2, INV-05/06. Abierta. |
+| 36 | Inventario y Taller. ¿Qué se selecciona, repara, confecciona, ensambla o personaliza, y quién valida la especificación y registra el resultado? | Proponer tarea manual de preparación a partir de necesidad validada. Diferir recetas, fabricación con consumo de insumos y cierres por lote. Riesgo de dobles entradas y órdenes indebidas. | F3, INV-09. Abierta. |
+| 37 | Inventario y responsable de ceremonia. ¿Cuándo se compromete, quién entrega/recibe, cuándo pasa a custodia o se consume, y cómo se manejan retornos parciales y sobrantes? | Usar comparación de necesidades y disponibilidad sin efecto, y proponer registro manual con enlace al original. Diferir compromiso, consumo o entrega definitivos que carezcan de política y reservas automáticas. Riesgo de descontar dos veces. | F2/F3, INV-05/12. Abierta. |
+| 38 | Inventario y Administración. ¿Quién decide una corrección, una baja por daño/pérdida o una liberación por cancelación, y qué evidencia y motivo exige? | Proponer incidencia sin efecto y cotejo del original. Diferir ajustes definitivos y cobros. Riesgo de alterar custodia o existencias sin autoridad. | F2/F3, INV-11/13. Abierta. |

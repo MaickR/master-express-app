@@ -37,4 +37,5 @@ La instrucción vigente manda. Estas fuentes se consultan solo en la parte que a
 - Alcance del Vendedor: [ME-VENDEDOR](docs/product/ME-VENDEDOR.md).
 - Auditoría de Vendedor y preparación del PR: [ME-CLOSE-VEN](docs/engineering/ME-CLOSE-VEN.md). Especificación de Finanzas: [ME-FINANZAS](docs/product/ME-FINANZAS.md). Cierre técnico de Finanzas: [ME-CLOSE-FIN](docs/engineering/ME-CLOSE-FIN.md). Auditoría del propietario y cierre operativo ME-FIN-FINAL: [ME-FIN-05](docs/engineering/ME-FIN-05.md).
 - PWA: [ME-PWA](docs/product/ME-PWA.md).
+- Inventario, Taller y Producción: [ME-INVENTARIO](docs/product/ME-INVENTARIO.md), [referencias F0](docs/product/inventario-f0.html) y [decisiones pendientes](docs/product/ME-PREGUNTAS-ERNESTO.md#inventario-taller-y-producción-en-me-inv-f0). Aplique la [entrega estructurada por fase](docs/engineering/STANDARDS.md#entrega-estructurada-por-fase).
 - Decisiones abiertas: [ME-PREGUNTAS-ERNESTO](docs/product/ME-PREGUNTAS-ERNESTO.md).

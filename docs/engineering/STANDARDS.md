@@ -123,9 +123,17 @@ Una ruta interceptada acredita la conducta con datos simulados y el HTML de Vite
 - Ejecute de forma autónoma las comprobaciones autorizadas. Reserve la intervención del titular para credenciales privadas y decisiones de aceptación.
 - Aísle las pruebas automatizadas del almacenamiento persistente de aceptación y use datos ficticios. No modifique datos reales durante QA ni altere pruebas para ocultar fallos. Genere artefactos de compilación o prueba solo en rutas autorizadas.
 - Registre comando, alcance, resultado y limitaciones. Use **PASS** para una comprobación satisfactoria, **FAIL** ante un resultado incorrecto, **BLOCKED** cuando una condición impide comprobar y **NOT TESTED** cuando la comprobación no se ejecutó. Declare verificadas únicamente las funciones probadas.
-- Cierre cada fase con exactamente dos secciones principales. En **Para el usuario**, use hasta tres párrafos breves para explicar el trabajo, lo comprobado, lo pendiente y el siguiente paso. En **Para ChatGPT**, incluya el informe técnico en la respuesta y marque **N/A** cuando un apartado no aplique. El informe debe cubrir implementación, estado inicial y causa, solución, archivos, contratos API, entidades y migraciones, validaciones y permisos, configuración sin secretos, PHPUnit y aserciones, Chrome, responsive y accesibilidad, PWA y conectividad, fallos, regresiones, aceptación, limitaciones, Git y worktrees, commit y publicación, evidencia y documentación, y dictamen con próxima acción.
 
 Las entregas deben diferenciar QA aislado de aceptación persistente. Mantenga compatibilidad obligatoria entre frontend, contratos API, esquema de base de datos, configuración efectiva y entorno persistente de aceptación hasta autorizar las migraciones necesarias. Verifique la disponibilidad de aceptación al cerrar la entrega y preserve operativos los módulos previamente disponibles durante la transición.
+
+### Entrega estructurada por fase
+
+Esta regla es obligatoria para todas las fases futuras de todos los roles, desde planificación hasta cierre. La respuesta de entrega contiene exactamente dos secciones principales. Respete los apartados adicionales exigidos por el hito.
+
+- **PARA EL PROPIETARIO.** Explique objetivo, alcance entregado o propuesto, recorrido humano, relación entre roles, acceso verificable a la evidencia, resultados, límites, decisiones y próxima revisión o aprobación. Incluya referencias revisables y ejemplos cuando la fase los requiera.
+- **PARA CHATGPT.** Incluya un informe técnico estructurado y completo en la propia entrega. Registre preflight y checkpoints, diagnóstico y causa, arquitectura y cambios, archivos, contratos, entidades y migraciones, permisos y validaciones, escenarios, requisitos y evidencia por nivel, configuración sin secretos, PHPUnit y aserciones si aplica, navegador, diseño adaptable, accesibilidad, PWA, integración entre roles, regresiones, fallos heredados, limitaciones, almacenamiento, estado Git, commit y publicación, riesgos y dictámenes. Use **N/A** para apartados ajenos a la fase. Las referencias canónicas complementan el informe. Conserve las tablas, casos y evidencia exigidos por el hito en el informe o en un artefacto canónico individualmente trazable.
+
+En ambos apartados identifique el checkpoint. Aplique ME-REG-QA-01 y ME-REG-CLOSE-01, con evidencia separada para planificación, funcionamiento comprobado, aceptación humana y autorización de producción según corresponda. Una fase con visor estático acredita el nivel de referencia visual verificado. Los informes de fases anteriores conservan el formato con el que fueron entregados.
 
 ### ME-REG-STORAGE-01
 

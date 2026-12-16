@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inventario · Referencias F0 · MasterExpress Control</title>
+  <style>
+    @font-face{font-family:Inter;src:url('../../apps/web/public/fuentes/inter-latin-v20.woff2') format('woff2');font-weight:100 900;font-display:optional}
+    :root{color-scheme:light;--fondo:#fbfaf7;--tinta:#16181d;--muted:#535b67;--card:#fff;--borde:#d9d5cf;--marca:#b48338;--acento:#8c602a;--seleccion:#f3e6d3;--lateral:#f6f3ee;--aviso:#fff0cf;--aviso-tinta:#694500;--exito:#e5f4eb;--exito-tinta:#175338;--error:#fcedeb;--error-tinta:#942d2a;--info:#eaf1fa;--info-tinta:#234e79}
+    :root[data-theme=dark]{color-scheme:dark;--fondo:#121417;--tinta:#f6f0e8;--muted:#bdc3ce;--card:#1b1e23;--borde:#4a4d53;--marca:#e7c797;--acento:#e7c797;--seleccion:#363029;--lateral:#181a1e;--aviso:#332913;--aviso-tinta:#f5d687;--exito:#20372c;--exito-tinta:#a1e4bf;--error:#412626;--error-tinta:#ffc0b7;--info:#233349;--info-tinta:#c5ddff}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--fondo);color:var(--tinta);font:1rem/1.55 Inter,Arial,sans-serif;overflow-wrap:anywhere}
+    h1,h2,h3,p,dl,dd{margin:0}
+    h1{font-size:1.6rem;line-height:1.25}
+    h2{font-size:1.4rem;line-height:1.25}
+    h3{font-size:1.02rem;line-height:1.38}
+    p,small{color:var(--muted)}
+    small{display:block;font-size:.82rem}
+    a{color:var(--acento);text-underline-offset:.18em}
+    button,input,select,textarea{font:inherit;color:inherit}
+    button,.boton,input,select,textarea{min-height:44px;border:1px solid var(--borde);border-radius:.55rem;background:var(--card);padding:.55rem .76rem}
+    button,.boton{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;line-height:1.3;cursor:pointer;text-decoration:none;color:var(--tinta);font-weight:600}
+    button[disabled]{opacity:.7;cursor:default}
+    :focus-visible{outline:3px solid var(--acento);outline-offset:3px}
+    .principal{background:var(--marca);border-color:var(--marca);color:#16181d}
+    .icono{min-width:44px;padding:.45rem}
+    .visor{max-width:1440px;margin:auto;padding:1rem clamp(.75rem,3vw,2.3rem) 2rem}
+    .referencia{display:grid;gap:1rem;margin-bottom:1rem;border:1px solid var(--borde);border-radius:.9rem;background:var(--card);padding:1rem 1.25rem}
+    .referencia-titulo{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 1.2rem;align-items:center}
+    .referencia-titulo p{margin-top:.22rem;font-size:.88rem}
+    .controles,.filtros,.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.75rem}
+    .controles label:first-child{grid-column:span 2}
+    label{display:grid;gap:.24rem;font-size:.85rem;font-weight:600;min-width:0}
+    label :is(input,select,textarea){width:100%;font-weight:400;min-width:0}
+    .marco{container-type:inline-size;margin:auto;border:1px solid var(--borde);border-radius:1rem;background:var(--fondo);width:100%;min-width:0}
+    .marco[data-width=tablet]{max-width:768px}
+    .marco[data-width=mobile]{max-width:390px}
+    .app{display:grid;grid-template-columns:14rem minmax(0,1fr);min-height:590px}
+    .lateral{background:var(--lateral);border-right:1px solid var(--borde);border-radius:1rem 0 0 1rem;padding:1rem .8rem}
+    .marca{display:flex;align-items:center;gap:.6rem;padding:.25rem .4rem .9rem;line-height:1.25;font-size:.88rem}
+    .marca img{width:40px;height:40px;object-fit:contain;background:#16181d;border-radius:.5rem}
+    nav{display:grid;gap:.28rem}
+    nav a{min-height:44px;border-radius:.5rem;display:flex;align-items:center;gap:.58rem;color:var(--tinta);padding:.48rem .65rem;text-decoration:none;font-size:.88rem;font-weight:550}
+    nav a[aria-current],nav a:hover{background:var(--seleccion);color:var(--acento)}
+    .barra{padding:.65rem 1.35rem;border-bottom:1px solid var(--borde);background:var(--card);border-radius:0 1rem 0 0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem}
+    .barra-grupo,.acciones,.referencia-meta{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+    .conectado{font-size:.8rem;color:var(--exito-tinta);background:var(--exito);border-radius:999px;padding:.24rem .55rem}
+    .avatar{display:grid;place-items:center;width:30px;height:30px;background:var(--seleccion);color:var(--acento);border-radius:50%;font-size:.75rem}
+    .menu{position:relative}
+    .menu summary{list-style:none}
+    .menu summary::-webkit-details-marker{display:none}
+    .menu-panel{z-index:2;position:absolute;right:0;top:calc(100% + .35rem);background:var(--card);border:1px solid var(--borde);box-shadow:0 6px 24px #0002;border-radius:.6rem;padding:.35rem;min-width:10.5rem}
+    .movil{display:none}
+    .contenido{padding:1.4rem;display:grid;gap:1rem;align-content:start;min-width:0}
+    .cabecera{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:.65rem 1rem}
+    .titulo{display:flex;align-items:center;gap:.6rem}
+    .subtitulo{margin-top:.22rem;max-width:63ch;font-size:.9rem}
+    .caja{padding:1rem;background:var(--card);border:1px solid var(--borde);border-radius:.75rem;min-width:0}
+    .pila,.grupo,.formulario{display:grid;gap:.8rem}
+    .columnas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+    .cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr));gap:.65rem}
+    .valor{display:block;font-weight:700;font-size:1.48rem;font-variant-numeric:tabular-nums}
+    .fila{display:flex;justify-content:space-between;align-items:center;gap:.55rem;flex-wrap:wrap}
+    .divisor{border-top:1px solid var(--borde);padding-top:.7rem}
+    .lista{list-style:none;padding:0;margin:0;display:grid;gap:.65rem}
+    .lista li+li{border-top:1px solid var(--borde);padding-top:.65rem}
+    .estado{display:inline-flex;align-items:center;white-space:nowrap;gap:.35rem;font-size:.77rem;font-weight:650;background:var(--lateral);border-radius:99px;padding:.2rem .5rem;width:max-content;max-width:100%;line-height:1.45}
+    .estado:before{content:'';width:.64rem;height:.64rem;flex:none;border:2px solid currentColor;border-radius:50%}
+    .exito{background:var(--exito);color:var(--exito-tinta)}
+    .aviso{background:var(--aviso);color:var(--aviso-tinta)}
+    .error{background:var(--error);color:var(--error-tinta)}
+    .info{background:var(--info);color:var(--info-tinta)}
+    .mensaje{padding:.8rem 1rem;border-radius:.62rem;border:1px solid var(--borde)}
+    .mensaje p{color:inherit}
+    .pestanas{display:flex;flex-wrap:wrap;gap:.35rem;border-bottom:1px solid var(--borde);padding-bottom:.42rem}
+    .pestanas button[aria-selected=true]{background:var(--seleccion);color:var(--acento)}
+    .tabla{width:100%;border-collapse:collapse;font-size:.87rem;text-align:left}
+    .tabla :is(td,th){padding:.58rem .48rem;vertical-align:middle;border-bottom:1px solid var(--borde)}
+    .tabla th{color:var(--muted);font-size:.8rem}
+    .tabla tr:last-child td{border-bottom:0}
+    .tarjetas{display:none}
+    .numero{font-variant-numeric:tabular-nums}
+    .paginador{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+    .datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.9rem}
+    dt{font-size:.82rem;color:var(--muted)} dd{font-weight:600}
+    dialog{width:min(30rem,calc(100% - 1.4rem));padding:1.2rem;border:1px solid var(--borde);border-radius:.8rem;background:var(--card);color:var(--tinta)}
+    dialog::backdrop{background:#1118}
+    dialog .acciones{justify-content:flex-end;margin-top:.85rem}
+    [hidden]{display:none!important}
+    @container (max-width:850px){.app{grid-template-columns:minmax(0,1fr)}.lateral{display:none}.movil{display:block}.movil .menu-panel{left:0;right:auto}.barra{border-radius:1rem 1rem 0 0}.contenido{padding:1rem}}
+    @container (max-width:650px){.columnas{grid-template-columns:minmax(0,1fr)}.tabla{display:none}.tarjetas{display:grid;gap:.6rem}.barra{padding:.55rem .75rem}.contenido{padding:.85rem}.caja{padding:.8rem}}
+    @media (max-width:650px){.controles{grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}.controles label:is(:first-child,:last-child){grid-column:1/-1}.visor{padding:.6rem}.referencia{padding:.8rem}}
+  </style>
+</head>
+<body>
+  <main class="visor">
+    <section class="referencia" aria-labelledby="visor-titulo">
+      <div class="referencia-titulo">
+        <div><h1 id="visor-titulo">Referencias de Inventario</h1><p>Propuesta F0 · Datos ficticios · Interacciones de demostración</p></div>
+        <a href="ME-INVENTARIO.md">Especificación y aceptación</a>
+      </div>
+      <div class="controles">
+        <label>Vista<select id="vista"></select></label>
+        <label>Composición<select id="ancho"><option value="desktop">Escritorio</option><option value="tablet">Tableta</option><option value="mobile">Móvil</option></select></label>
+        <label>Tema<select id="tema"><option value="system">Sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
+        <label>Estado de muestra<select id="caso">
+          <option value="datos">Con datos</option><option value="carga">Cargando</option><option value="vacio">Sin resultados</option>
+          <option value="error">Error de consulta</option><option value="permiso">Permiso insuficiente</option><option value="sesion">Sesión vencida</option>
+          <option value="cambio">Cambio de fecha</option><option value="cancelacion">Cancelación</option><option value="faltante">Faltante de material</option>
+          <option value="offline">Sin conexión</option><option value="conflicto">Cambio simultáneo</option><option value="incierto">Resultado por verificar</option>
+          <option value="validacion">Cantidad inválida</option><option value="exito">Confirmado</option><option value="bienvenida">Bienvenida al rol</option>
+        </select></label>
+      </div>
+      <div class="referencia-meta"><small id="traza"></small><a id="aceptacion" href="ME-INVENTARIO.md#matriz-de-aceptación--inv-f0-13">Matriz de requisitos</a></div>
+    </section>
+    <div class="marco" id="marco">
+      <div class="app">
+        <aside class="lateral" aria-label="Navegación de escritorio">
+          <div class="marca"><img src="../../apps/web/public/master-express.png" alt=""><strong>MasterExpress<br>Control</strong></div>
+          <nav id="lateral" aria-label="Inventario"></nav>
+        </aside>
+        <div>
+          <header class="barra">
+            <div class="barra-grupo">
+              <details class="menu movil"><summary class="boton icono" aria-label="Abrir navegación">☰</summary><nav class="menu-panel" id="movil" aria-label="Inventario móvil"></nav></details>
+              <strong id="rol">Inventario</strong>
+              <span id="conexion" class="conectado">En línea</span>
+            </div>
+            <div class="barra-grupo">
+              <details class="menu"><summary class="boton icono" aria-label="Tema de la interfaz" id="tema-icono">▣</summary><div class="menu-panel grupo">
+                <button data-theme-button="light">Claro</button><button data-theme-button="dark">Oscuro</button><button data-theme-button="system">Sistema</button>
+              </div></details>
+              <details class="menu"><summary class="boton"><span class="avatar" aria-hidden="true">LT</span> Lina Torres</summary><nav class="menu-panel" aria-label="Cuenta">
+                <a href="#INV-R14" data-perfil>Mi perfil</a><button data-demo="sesion">Cerrar sesión</button>
+              </nav></details>
+            </div>
+          </header>
+          <section id="contenido" class="contenido" aria-labelledby="titulo-vista"></section>
+        </div>
+      </div>
+    </div>
+  </main>
+  <dialog id="dialogo" aria-labelledby="dialogo-titulo">
+    <form method="dialog">
+      <div class="pila"><h2 id="dialogo-titulo"></h2><p id="dialogo-texto"></p></div>
+      <div class="acciones"><button value="cancelar" autofocus>Volver</button><button value="aceptar" id="dialogo-aceptar" class="principal">Confirmar muestra</button></div>
+    </form>
+  </dialog>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const vista = $('vista'), caso = $('caso'), tema = $('tema'), ancho = $('ancho'), contenido = $('contenido');
+    const dialogo = $('dialogo');
+    const vistas = [
+      ['INV-R01','Inicio','F1','01, 02, 04, 16','Consulta el trabajo que requiere atención y abre la ceremonia correspondiente.'],
+      ['INV-R02','Artículos y existencias','F1–F2','03, 05, 16','Busca por referencia o nombre y acota por ubicación o modalidad.'],
+      ['INV-R03','Ficha de artículo','F2','03, 05, 06','Consulta la cantidad apta, los compromisos, lo entregado y la condición del material.'],
+      ['INV-R04','Artículo','F1','03, 07','Define la modalidad y la unidad que se usará al contar y mover el artículo.'],
+      ['INV-R05','Movimientos','F2','05, 06, 13','Acota el historial por fechas civiles y tipo de movimiento.'],
+      ['INV-R06','Constancia','F2','06, 11, 13, 14','Coteja quién realizó la operación, en qué momento y sobre qué recurso.'],
+      ['INV-R07','Ceremonias','F1','02, 04, 10','Elige una ceremonia dentro de tu ámbito y consulta sus cambios.'],
+      ['INV-R08','Detalle de ceremonia','F3','04, 08, 09, 10, 11, 12','Compara las necesidades aceptadas con los compromisos y las entregas.'],
+      ['INV-R09','Necesidad','F3','07, 08, 09, 10','Revisa la procedencia y registra la cantidad operativa que se ha decidido.'],
+      ['INV-R10','Taller y producción','F3 · P1 condicionado','09, 10, 16','Organiza la preparación confirmada de varias ceremonias por fecha y estado.'],
+      ['INV-R11','Preparación','F3','07, 09, 10','Consulta la revisión de la especificación y registra el avance autorizado.'],
+      ['INV-R12','Operación física','F2–F3','05, 06, 07, 10, 11, 12, 13, 14, 15','Revisa cantidades, ubicación y condición antes de confirmar el movimiento.'],
+      ['INV-R13','Incidencia','F3','11, 13','Registra la diferencia con su motivo y su movimiento de origen.'],
+      ['INV-R14','Mi perfil','F1','01, 15, 16','Consulta la composición compartida del perfil y regresa a tu trabajo.'],
+      ['INV-R15','Concesiones de Inventario','F1','01, 02, 14, 17','Delimita la cuenta, la ceremonia y la ubicación antes de conceder o retirar acceso.']
+    ];
+    const sistema = matchMedia('(prefers-color-scheme: dark)');
+    const instituciones = ['Todas las instituciones','Instituto Horizonte','Instituto del Río'];
+    const ubicaciones = ['Todas las ubicaciones','Almacén Centro','Almacén Norte'];
+    const modalidades = ['Todas las modalidades','Reutilizable','Entrega definitiva','Consumible'];
+    const tipos = ['Todos los movimientos','Entrada','Entrega','Devolución'];
+    const materiales = [
+      ['Toga negra · adulto','TOGA-NEG-AD','Almacén Centro','Reutilizable','38','30','8','INV-R03'],
+      ['Estola dorada · personalizada','EST-DOR','Almacén Centro','Entrega definitiva','44','0','44','INV-R03'],
+      ['Funda protectora','FUN-TRA','Almacén Norte','Consumible','60','0','60','INV-R03']
+    ];
+    const ceremonias = [
+      ['Ceremonia de la mañana','Instituto Horizonte','Sede Centro · Auditorio principal','17 abr 2027, 9:00 a. m.','42','Faltan 4 togas','aviso'],
+      ['Ceremonia de la tarde','Instituto del Río','Sede Norte · Salón de actos','17 abr 2027, 3:00 p. m.','28','Por preparar','info']
+    ];
+    const movimientos = [
+      ['Entrada inicial · Toga negra adulto','Entrada','14 abr 2027','Almacén Centro','38 unidades','Confirmado'],
+      ['Entrega parcial · Toga negra adulto','Entrega','17 abr 2027','Instituto Horizonte','20 unidades','Confirmado'],
+      ['Devolución parcial · Toga negra adulto','Devolución','17 abr 2027','Instituto Horizonte','18 unidades','Confirmado']
+    ];
+    const trabajos = [
+      ['Personalizar estolas doradas','Instituto Horizonte','17 abr 2027','12 unidades','En preparación','info'],
+      ['Seleccionar fundas','Instituto del Río','17 abr 2027','28 unidades','Pendiente','aviso']
+    ];
+    let operacion = 'Entrada', retornoPerfil = 'INV-R01', retornoFiltros = null, tabCeremonia = 'Necesidades';
+    let tabPerfil = 'Información personal', pagina = 1, articulo = 0, movimiento = 2, tarea = 0, ceremonia = 0;
+    let filtroOrigen = null;
+    let alCerrarDialogo = null, focoDialogo = null;
+    vista.innerHTML = vistas.map(([id,nombre]) => `<option value="${id}">${id} · ${nombre}</option>`).join('');
+    const opcion = (valor) => `<option>${valor}</option>`;
+    const estado = (texto, tono = '') => `<span class="estado ${tono}">${texto}</span>`;
+    const caja = (interior, clase = '') => `<section class="caja ${clase}">${interior}</section>`;
+    const enlace = (id,texto,clase='',dato='') => `<a class="boton ${clase}" href="#${id}" ${dato}>${texto}</a>`;
+    const boton = (texto,dato,clase='') => `<button type="button" class="${clase}" ${dato}>${texto}</button>`;
+    const selector = (etiqueta,opciones,atributo='') => `<label>${etiqueta}<select ${atributo}>${opciones.map(opcion).join('')}</select></label>`;
+    const campo = (etiqueta,atributo) => `<label>${etiqueta}<input ${atributo}></label>`;
+    const datos = (filas) => `<dl class="datos">${filas.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+    const cifra = (etiqueta,valor) => caja(`<small>${etiqueta}</small><span class="valor">${valor}</span>`);
+    const mensaje = (titulo,texto,tono='info',accion='') => `<section class="mensaje ${tono}" role="status"><strong>${titulo}</strong><p>${texto}</p>${accion}</section>`;
+    const busqueda = (texto) => campo('Buscar',`type="search" data-buscar placeholder="${texto}"`);
+    const rango = () => campo('Desde','type="date" data-desde') + campo('Hasta','type="date" data-hasta');
+    const formulario = (campos,accion,botonTexto) => caja(`<form class="formulario" data-form="${accion}"><div class="campos">${campos}</div><div class="acciones"><button type="submit" class="principal">${botonTexto}</button></div></form>`);
+    const h3 = (titulo) => `<h3>${titulo}</h3>`;
+    const par = (texto) => `<p>${texto}</p>`;
+    const marcas = {
+      'INV-R01':['⌂','Inicio'],
+      'INV-R02':['▤','Inventario'],
+      'INV-R07':['▦','Ceremonias'],
+      'INV-R10':['◇','Taller y producción']
+    };
+    const grupos = [1,2,2,2,2,2,7,7,7,10,10,7,7,0,0];
+    function aplicarTema() {
+      const actual = tema.value === 'system' ? (sistema.matches ? 'dark' : 'light') : tema.value;
+      document.documentElement.dataset.theme = actual;
+      $('tema-icono').textContent = {dark:'☾',light:'☀',system:'▣'}[tema.value];
+      $('tema-icono').setAttribute('aria-label', 'Tema de la interfaz · ' + tema.selectedOptions[0].text);
+      document.querySelectorAll('[data-theme-button]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeButton === tema.value)));
+    }
+    function cambiarCaso(valor) {
+      const controles = () => [...contenido.querySelectorAll('form :is(input,select,textarea)')];
+      const valores = controles().map(campo => campo.value);
+      caso.value = valor;
+      pintar();
+      if (['datos','offline','conflicto','incierto'].includes(valor)) {
+        controles().forEach((campo,i)=>{ if (valores[i]!==undefined) campo.value=valores[i]; });
+      }
+    }
+    function navegar(id) {
+      if (location.hash === '#' + id) { vista.value = id; pintar(); }
+      else location.hash = id;
+    }
+    function mostrarDialogo(titulo,texto,accion,alAceptar) {
+      focoDialogo = document.activeElement;
+      $('dialogo-titulo').textContent = titulo;
+      $('dialogo-texto').textContent = texto;
+      $('dialogo-aceptar').hidden = !accion;
+      $('dialogo-aceptar').textContent = accion || 'Confirmar muestra';
+      alCerrarDialogo = alAceptar;
+      dialogo.returnValue = '';
+      dialogo.showModal();
+    }
+    function listado(columnas,filas,accion) {
+      const elementos = filas.map(([celdas,meta],indice) => ({celdas,meta,indice}));
+      const porPagina = 2;
+      const visibles = elementos.slice((pagina-1)*porPagina,pagina*porPagina);
+      const botonFila = (item) => accion(item.indice);
+      return `<div class="grupo">
+        <table class="tabla"><thead><tr>${columnas.map(c=>`<th scope="col">${c}</th>`).join('')}<th scope="col">Acción</th></tr></thead>
+          <tbody>${visibles.map(item=>`<tr>${item.celdas.map(c=>`<td>${c}</td>`).join('')}<td>${botonFila(item)}</td></tr>`).join('')}</tbody></table>
+        <div class="tarjetas">${visibles.map(item=>caja(`<strong>${item.celdas[0]}</strong>${datos(item.celdas.slice(1).map((c,i)=>[columnas[i+1],c]))}<div>${botonFila(item)}</div>`,'pila')).join('')}</div>
+        <div class="paginador"><small data-rango aria-live="polite"></small><div class="acciones">${boton('Anterior','data-pagina="-1"')}${boton('Siguiente','data-pagina="1"')}</div></div>
+      </div>`;
+    }
+    function tablaFiltrable(columnas,filas,accion) {
+      const filtros = contenido.querySelector('.filtros');
+      const destino = contenido.querySelector('[data-resultados]');
+      const buscar = (filtros.querySelector('[data-buscar]')?.value ?? '').trim().toLocaleLowerCase('es-CO');
+      const elecciones = [...filtros.querySelectorAll('select')].filter(s=>s.selectedIndex > 0).map(s=>s.value);
+      const desde = filtros.querySelector('[data-desde]')?.value;
+      const hasta = filtros.querySelector('[data-hasta]')?.value;
+      if (desde && hasta && desde > hasta) {
+        destino.innerHTML = mensaje('Revisa el rango','La fecha inicial debe ser anterior o igual a la final.','error');
+        return;
+      }
+      const resultados = filas.filter(([,meta]) =>
+        meta.texto.toLocaleLowerCase('es-CO').includes(buscar) && elecciones.every(e=>meta.texto.includes(e)) &&
+        !(desde && meta.fecha < desde) && !(hasta && meta.fecha > hasta));
+      if (!resultados.length) {
+        destino.innerHTML = mensaje('Sin coincidencias','Prueba otro texto o ajusta los filtros.');
+        return;
+      }
+      destino.innerHTML = listado(columnas,resultados,(i)=>accion(resultados[i][1].indice));
+      const inferior = (pagina-1)*2+1;
+      destino.querySelector('[data-rango]').textContent = `${inferior}–${Math.min(pagina*2,resultados.length)} de ${resultados.length}`;
+      destino.querySelector('[data-pagina="-1"]').disabled = pagina === 1;
+      destino.querySelector('[data-pagina="1"]').disabled = pagina*2 >= resultados.length;
+    }
+    const filtrosLista = (controles) => caja(`<div class="filtros">${controles}</div><div data-resultados></div>`,'pila');
+    const entrada = (celdas, texto, indice, fecha='') => [celdas,{texto,indice,fecha}];
+    const listas = {
+      'INV-R02': {
+        campos: () => busqueda('Nombre o referencia') + selector('Ubicación',ubicaciones) + selector('Modalidad',modalidades),
+        columnas: ['Artículo','Ubicación','Aptas','Comprometidas','Disponibles'],
+        filas: materiales.map((m,i)=>entrada([`<strong>${m[0]}</strong><small>${m[1]}</small>`,m[2],m[4],m[5],m[6]],m.slice(0,4).join(' '),i)),
+        accion: i => enlace('INV-R03','Ver artículo','',`data-articulo="${i}"`)
+      },
+      'INV-R05': {
+        campos: () => busqueda('Artículo o ceremonia') + selector('Tipo',tipos) + rango(),
+        columnas: ['Movimiento','Fecha','Destino','Cantidad','Estado'],
+        filas: movimientos.map((m,i)=>entrada([m[0],m[2],m[3],m[4],estado(m[5],'exito')],m.join(' '),i,i===0?'2027-04-14':'2027-04-17')),
+        accion: i => enlace('INV-R06','Ver movimiento','',`data-movimiento="${i}"`)
+      },
+      'INV-R07': {
+        campos: () => busqueda('Ceremonia o sede') + selector('Institución',instituciones) + selector('Programación',['Toda la programación','Activa','Historial']) + rango(),
+        columnas: ['Ceremonia','Fecha','Inscripciones','Estado'],
+        filas: ceremonias.map((c,i)=>entrada([`<strong>${c[0]}</strong><small>${c[1]} · ${c[2]}</small>`,c[3],c[4],estado(c[5],c[6])],c.join(' ')+' Activa',i,'2027-04-17')),
+        accion: i => enlace('INV-R08','Ver ceremonia','',`data-ceremonia="${i}"`)
+      },
+      'INV-R10': {
+        campos: () => busqueda('Preparación o ceremonia') + selector('Institución',instituciones) + selector('Estado',['Todos los estados','Pendiente','En preparación','Lista']),
+        columnas: ['Preparación','Institución','Para el','Cantidad','Estado'],
+        filas: trabajos.map((t,i)=>entrada([t[0],t[1],t[2],t[3],estado(t[4],t[5])],t.join(' '),i)),
+        accion: i => enlace('INV-R11','Ver preparación','',`data-tarea="${i}"`)
+      }
+    };
+    function pestanas(opciones,seleccion) {
+      return `<div class="pestanas" role="tablist" aria-label="Secciones de esta vista">${opciones.map((op,i)=>`<button type="button" role="tab" id="tab-${i}" aria-controls="contenido-tab" aria-selected="${seleccion === op}" tabindex="${seleccion===op ? 0 : -1}" data-tab="${op}">${op}</button>`).join('')}</div>`;
+    }
+    function inicio() {
+      return `<div class="columnas">${caja(h3('Próximas ceremonias')+`<ul class="lista">${ceremonias.map((c,i)=>`<li class="fila"><div><strong>${c[1]}</strong><small>${c[0]} · ${c[3]}</small></div>${enlace('INV-R08','Ver ceremonia','',`data-ceremonia="${i}"`)}</li>`).join('')}</ul>`+enlace('INV-R07','Ver programación'),'pila')}
+        ${caja(h3('Trabajo por atender')+`<ul class="lista"><li class="fila"><div><strong>Faltante de togas</strong><small>Instituto Horizonte · Ceremonia de la mañana</small></div>${estado('4 unidades','aviso')}</li><li class="fila"><div><strong>Estolas por preparar</strong><small>Instituto Horizonte · 17 de abril</small></div>${estado('12 unidades','info')}</li></ul>`+enlace('INV-R08','Revisar necesidades','principal','data-ceremonia="0"'),'pila')}</div>`;
+    }
+    function fichaArticulo() {
+      const m = materiales[articulo];
+      return caja(datos([['Referencia',m[1]],['Modalidad',m[3]],['Ubicación',m[2]],['Unidad','Unidad']])) +
+        `<div class="cifras">${cifra('Aptas',m[4])}${cifra('Comprometidas',m[5])}${cifra('Disponibles',m[6])}${cifra('En custodia','0')}${cifra('Segregadas','0')}</div>` +
+        caja(h3('Historial del artículo')+par('El historial incluye los movimientos posteriores al corte de existencias de esta muestra.')+enlace('INV-R05','Ver movimientos','',`data-filtro="${m[0].split(' · ')[0]}"`),'pila');
+    }
+    function detalleCeremonia() {
+      const c = ceremonias[ceremonia];
+      const tabs = ['Necesidades','Preparación','Entregas y devoluciones'];
+      const contenidoTab = {
+        Necesidades: ceremonia === 0 ?
+          caja(h3('Toga negra · adulto')+'<small>Corte de preparación · 14 de abril de 2027</small>'+datos([['Cantidad requerida','42 unidades'],['Comprometidas','30 unidades'],['Disponibles para comprometer','8 unidades'],['Faltante','4 unidades']])+enlace('INV-R09','Revisar necesidad'),'pila') :
+          caja(h3('Funda protectora')+datos([['Cantidad requerida','28 unidades'],['Comprometidas','0 unidades'],['Disponibles para comprometer','60 unidades'],['Faltante','0 unidades']])+enlace('INV-R09','Revisar necesidad'),'pila'),
+        Preparación: caja(h3(ceremonia===0?'Personalizar estolas doradas':'Seleccionar fundas')+par(ceremonia===0?'12 unidades · Revisión de especificación vigente.':'28 unidades · Pendiente de preparación.')+enlace('INV-R11','Ver preparación','',`data-tarea="${ceremonia}"`),'pila'),
+        'Entregas y devoluciones': ceremonia === 0 ?
+          caja(h3('Custodia del material')+'<small>Corte después de la entrega y del retorno · 17 de abril de 2027</small>'+datos([['Prestadas','20 unidades'],['Devueltas aptas','17 unidades'],['Devueltas segregadas','1 unidad'],['En custodia','2 unidades']])+
+          `<div class="acciones">${enlace('INV-R12','Registrar devolución','principal','data-operacion="Devolución"')}${enlace('INV-R13','Registrar incidencia')}</div>`,'pila') :
+          caja(h3('Custodia del material')+par('Esta ceremonia aún no tiene entregas registradas.'),'pila')
+      };
+      return caja(datos([['Institución',c[1]],['Programación',c[3]],['Lugar',c[2]],['Inscripciones',c[4]]])) +
+        pestanas(tabs,tabCeremonia)+`<div role="tabpanel" id="contenido-tab" aria-labelledby="tab-${tabs.indexOf(tabCeremonia)}">${contenidoTab[tabCeremonia]}</div>`;
+    }
+    function vistaOperacion() {
+      const cantidad = {Entrada:'38',Entrega:'20','Devolución':'2'}[operacion];
+      const contexto = operacion==='Entrada' ? 'Conteo inicial verificado' : 'Ceremonia de la mañana · Instituto Horizonte';
+      const ayuda = operacion==='Devolución' ? 'Quedan 2 unidades en custodia de este préstamo.' : (operacion==='Entrega'?'Despacho de referencia antes del retorno. Se verifican 20 unidades listas.':'El conteo inicial incorpora al saldo apto la cantidad confirmada.');
+      const va = caso.value === 'validacion';
+      return caja(`<div class="pestanas" aria-label="Tipo de operación">${['Entrada','Entrega','Devolución'].map(o=>boton(o,`data-modo="${o}" aria-pressed="${o===operacion}"`,o===operacion?'principal':'')).join('')}</div>`+
+        datos([['Artículo','Toga negra · adulto'],['Ubicación','Almacén Centro'],['Contexto',contexto]])+par(ayuda),'pila') +
+        formulario(campo('Cantidad en unidades',`type="number" name="cantidad" min="1" max="${cantidad}" step="1" required value="${va?99:cantidad}" ${va?'aria-invalid="true" aria-describedby="aviso-cantidad"':''}`) +
+          selector('Condición',['Apta','Segregada'],'name="condicion"') + campo('Motivo o referencia de trabajo','name="motivo" required value="Cotejo físico de la jornada"'),
+          'operacion','Revisar movimiento');
+    }
+    function perfil() {
+      const tabs = ['Información personal','Seguridad de acceso'];
+      return pestanas(tabs,tabPerfil)+`<div role="tabpanel" id="contenido-tab" aria-labelledby="tab-${tabs.indexOf(tabPerfil)}">${tabPerfil===tabs[0]?
+        formulario(campo('Nombres','value="Lina" required')+campo('Apellidos','value="Torres" required'),'perfil','Guardar información'):
+        caja(h3('Contraseña')+par('La cuenta usa la comprobación de identidad vigente de Mi perfil.')+boton('Ver comprobación de identidad','data-identidad'),'pila')}</div>`;
+    }
+    function cuerpo(id) {
+      if (listas[id]) return filtrosLista(listas[id].campos());
+      switch (id) {
+        case 'INV-R01': return inicio();
+        case 'INV-R03': return fichaArticulo();
+        case 'INV-R04': return formulario(campo('Nombre','required value="Toga negra"')+campo('Referencia','required value="TOGA-NEG-AD"')+selector('Modalidad',modalidades.slice(1))+campo('Variante','value="Adulto · negra"')+selector('Unidad',['Unidad']),'articulo','Guardar artículo');
+        case 'INV-R06': return caja(h3(movimientos[movimiento][0])+datos([['Registrado por','Lina Torres'],['Fecha',movimientos[movimiento][2]],['Cantidad',movimientos[movimiento][4]],['Estado',estado('Confirmado','exito')],['Ubicación','Almacén Centro'],['Motivo',movimiento===2?'17 aptas y 1 segregada tras inspección':'Cotejo físico de la jornada']])+ (movimiento===2?enlace('INV-R06','Ver entrega relacionada','','data-movimiento="1"'):'')+enlace('INV-R05','Volver a movimientos'),'pila');
+        case 'INV-R08': return detalleCeremonia();
+        case 'INV-R09': return formulario(selector('Artículo',[ceremonia===0?'Toga negra · adulto':'Funda protectora'])+selector('Origen',['Revisión operativa'])+campo('Cantidad requerida en unidades',`type="number" required min="1" value="${ceremonias[ceremonia][4]}"`)+campo('Motivo','value="Cotejo con las inscripciones vigentes" required'),'necesidad','Guardar necesidad')+
+          mensaje('Dato de contexto',`${ceremonias[ceremonia][4]} inscripciones registradas. Verifica cuántas requieren esta variante.`);
+        case 'INV-R11': return caja(h3(trabajos[tarea][0])+datos([['Destino',trabajos[tarea][1]],['Fecha requerida',trabajos[tarea][2]],['Cantidad',trabajos[tarea][3]],['Instrucción',tarea===0?'Dorado, revisión aprobada por Taller':'Seleccionar fundas aptas']]),'pila')+
+          formulario(campo('Unidades listas',`type="number" name="cantidad" required min="0" max="${tarea===0?12:28}" value="${tarea===0?6:14}"`)+selector('Estado',['En preparación','Lista']),'preparacion','Guardar avance');
+        case 'INV-R12': return vistaOperacion();
+        case 'INV-R13': return caja(h3('Toga negra · adulto')+datos([['Ceremonia','Instituto Horizonte · De la mañana'],['Pendiente de retorno','2 unidades'],['Material segregado','1 unidad']]),'pila')+
+          formulario(selector('Tipo de incidencia',['Daño','Faltante','Diferencia de conteo'])+campo('Cantidad en unidades','name="cantidad" type="number" min="1" max="2" value="1" required')+
+          '<label>Motivo<textarea required>Se encontró una costura abierta al inspeccionar la devolución.</textarea></label>','incidencia','Registrar incidencia');
+        case 'INV-R14': return perfil();
+        case 'INV-R15': return caja(h3('Ámbito de Lina Torres')+datos([['Ceremonia','Instituto Horizonte · De la mañana'],['Ubicación','Almacén Centro'],['Estado',estado('Vigente','exito')]])+
+          boton('Revisar retiro','data-retiro'),'pila')+formulario(selector('Cuenta',['Lina Torres','Diego Pardo'])+
+          selector('Ceremonia',['Instituto Horizonte · Mañana · 17 abr 2027','Instituto del Río · Tarde · 17 abr 2027'])+
+          selector('Ubicación',ubicaciones.slice(1)),'concesion','Revisar concesión');
+      }
+      return '';
+    }
+    const avisos = {
+      cambio:['La ceremonia cambió de fecha','Revisa los compromisos antes de preparar o entregar. Nueva fecha: 24 de abril de 2027.','aviso'],
+      cancelacion:['Ceremonia cancelada','El despacho queda detenido. Las entregas confirmadas y su devolución siguen consultables.','aviso'],
+      faltante:['Faltan 4 togas','Hay 12 unidades por cubrir y 8 disponibles para comprometer en Almacén Centro.','aviso'],
+      offline:['Sin conexión','Revisa tu entrada visible. La confirmación requiere conexión, permiso vigente y nueva validación.','aviso'],
+      conflicto:['El dato cambió mientras trabajabas','Compara el estado vigente y conserva tu entrada antes de volver a confirmar.','aviso'],
+      incierto:['Resultado por verificar','Consulta la constancia de la misma operación antes de registrar otra.','aviso'],
+      validacion:['Revisa la cantidad','La cantidad excede el máximo permitido en esta operación.','error'],
+      exito:['Operación de muestra confirmada','Consulta cómo se presenta la constancia en el recorrido propuesto.','exito'],
+      bienvenida:['Te damos la bienvenida, Lina','En Inventario puedes consultar el material y la programación de las ceremonias autorizadas. Abre la ayuda de la vista cuando necesites orientación.','info']
+    };
+    function pintar() {
+      const registro = vistas.find(([id])=>id===vista.value) || vistas[0];
+      const [id,nombre,fase,ids,ayuda] = registro;
+      const actual = grupos[vistas.indexOf(registro)];
+      $('traza').textContent = `${id} · ${fase} · INV-${ids.replaceAll(', ', ', INV-')}`;
+      $('rol').textContent = id==='INV-R15' ? 'Administración' : 'Inventario';
+      $('conexion').textContent = caso.value==='offline' ? 'Sin conexión' : 'En línea';
+      const nav = Object.entries(marcas).map(([destino,[icono,etiqueta]])=>`<a href="#${destino}" ${Number(destino.slice(-2))===actual?'aria-current="page"':''}><span aria-hidden="true">${icono}</span>${etiqueta}</a>`).join('');
+      $('lateral').innerHTML = nav;
+      $('movil').innerHTML = nav;
+      const titulo = {'INV-R01':'Hola, Lina','INV-R03':materiales[articulo][0],'INV-R08':ceremonias[ceremonia][0]}[id] || nombre;
+      const subtitulo = {'INV-R01':'Revisa la programación y el material que requiere atención.','INV-R02':'Corte de existencias · 14 de abril de 2027','INV-R08':ceremonias[ceremonia][1],'INV-R03':'Corte de existencias · 14 de abril de 2027'}[id];
+      const casoActual = caso.value;
+      const bloqueo = ['carga','vacio','error','permiso','sesion'].includes(casoActual);
+      const recursosPrivados = ['permiso','sesion'].includes(casoActual);
+      const encabezadoAcciones = {
+        'INV-R02':enlace('INV-R04','Nuevo artículo','principal')+enlace('INV-R05','Movimientos'),
+        'INV-R03':enlace('INV-R12','Registrar entrada','principal','data-operacion="Entrada"')+enlace('INV-R02','Volver a artículos'),
+        'INV-R08':enlace('INV-R07','Volver a ceremonias'),
+        'INV-R14':boton('Volver al trabajo','data-volver')
+      };
+      let resto = '';
+      if (bloqueo) {
+        const estados = {
+          carga:['Cargando','Consultando los datos de esta vista.','info',''],
+          vacio:['Aún no hay registros','Cuando haya datos en tu ámbito podrás consultarlos aquí.','info',''],
+          error:['No pudimos consultar los datos','Intenta de nuevo para recuperar el listado.','error',boton('Reintentar','data-demo="datos"')],
+          permiso:['Permiso insuficiente','Tu cuenta no tiene acceso a este recurso en el ámbito actual.','error',boton('Volver al inicio','data-inicio')],
+          sesion:['La sesión venció','Vuelve a ingresar para verificar tu cuenta y tu ámbito.','aviso',boton('Ver sesión de muestra','data-demo="datos"')]
+        };
+        resto = mensaje(...estados[casoActual]);
+      } else {
+        const aviso = avisos[casoActual];
+        const accionAviso = {
+          incierto:boton('Recuperar constancia','data-recuperar'),
+          exito:id==='INV-R12'?enlace('INV-R06','Ver constancia'):'',
+          bienvenida:boton('Ir a mi trabajo','data-demo="datos"')
+        }[casoActual];
+        resto = (aviso ? mensaje(...aviso,accionAviso) : '') + (casoActual==='exito' && id==='INV-R12' ? '' : cuerpo(id));
+      }
+      const tituloVisible = recursosPrivados ? nombre : titulo;
+      contenido.innerHTML = `<div class="cabecera"><div><div class="titulo"><h2 id="titulo-vista" tabindex="-1">${tituloVisible}</h2>${boton('?','data-ayuda aria-label="Ayuda de esta vista"','icono')}</div>${subtitulo && !recursosPrivados?`<p class="subtitulo">${subtitulo}</p>`:''}</div>
+        ${!bloqueo && encabezadoAcciones[id]?`<div class="acciones">${encabezadoAcciones[id]}</div>`:''}</div>${resto}`;
+      if (!bloqueo && listas[id]) {
+        const especificacion = listas[id];
+        const inputs = [...contenido.querySelectorAll('.filtros :is(input,select)')];
+        if (retornoFiltros?.id===id) {
+          inputs.forEach((input,i)=>input.value=retornoFiltros.valores[i]);
+          retornoFiltros = null;
+        }
+        if (filtroOrigen && id==='INV-R05') {
+          contenido.querySelector('[data-buscar]').value = filtroOrigen;
+          filtroOrigen = null;
+        }
+        const actualizar = () => tablaFiltrable(especificacion.columnas,especificacion.filas,especificacion.accion);
+        actualizar();
+        contenido.querySelector('.filtros').addEventListener('input',()=>{ pagina=1; actualizar(); });
+        contenido.querySelector('[data-resultados]').addEventListener('click',evento=>{
+          const botonPagina = evento.target.closest('[data-pagina]');
+          if (!botonPagina) return;
+          pagina+=Number(botonPagina.dataset.pagina);
+          actualizar();
+          const siguiente = contenido.querySelector(`[data-pagina="${botonPagina.dataset.pagina}"]:not(:disabled)`) || contenido.querySelector('[data-pagina]:not(:disabled)');
+          siguiente?.focus();
+        });
+      }
+      if (['offline','conflicto','cancelacion','incierto'].includes(casoActual)) {
+        contenido.querySelectorAll('form button[type=submit],[data-operacion]').forEach(control=>{
+          if (casoActual==='cancelacion' && (control.dataset.operacion==='Devolución' || (id==='INV-R12' && operacion==='Devolución'))) return;
+          if (control instanceof HTMLButtonElement) control.disabled=true;
+          else { control.removeAttribute('href'); control.setAttribute('aria-disabled','true'); }
+        });
+      }
+      if (casoActual==='validacion' && id==='INV-R12') {
+        contenido.querySelector('[role=status]').id = 'aviso-cantidad';
+      }
+      contenido.querySelector('[data-ayuda]').addEventListener('click',()=>mostrarDialogo('Ayuda · '+nombre,ayuda));
+    }
+    document.addEventListener('click',evento=>{
+      const control = evento.target.closest('a,button');
+      if (!control) return;
+      const d = control.dataset;
+      if (control.getAttribute('aria-disabled')==='true') { evento.preventDefault(); return; }
+      if (d.themeButton) { tema.value=d.themeButton; aplicarTema(); }
+      if (d.demo) cambiarCaso(d.demo);
+      if (d.inicio!==undefined) { caso.value='datos'; navegar('INV-R01'); }
+      if (d.operacion) operacion=d.operacion;
+      if (d.articulo!==undefined) articulo=Number(d.articulo);
+      if (d.movimiento!==undefined) {
+        movimiento=Number(d.movimiento);
+        if (vista.value==='INV-R06') pintar();
+      }
+      if (d.tarea!==undefined) tarea=Number(d.tarea);
+      if (d.ceremonia!==undefined) { ceremonia=Number(d.ceremonia); tabCeremonia='Necesidades'; }
+      if (d.filtro) filtroOrigen=d.filtro;
+      if (d.modo) { operacion=d.modo; pintar(); contenido.querySelector('[aria-pressed=true]')?.focus(); }
+      if (d.tab) {
+        if (vista.value==='INV-R14') tabPerfil=d.tab;
+        else tabCeremonia=d.tab;
+        pintar();
+        contenido.querySelector('[aria-selected=true]').focus();
+      }
+      if (d.perfil!==undefined) {
+        retornoPerfil=vista.value==='INV-R14'?retornoPerfil:vista.value;
+        retornoFiltros={id:retornoPerfil,valores:[...contenido.querySelectorAll('.filtros :is(input,select)')].map(input=>input.value)};
+      }
+      if (d.volver!==undefined) navegar(retornoPerfil);
+      if (d.recuperar!==undefined) {
+        movimiento=['Entrada','Entrega','Devolución'].indexOf(operacion);
+        caso.value='datos';
+        navegar('INV-R06');
+      }
+      if (d.retiro!==undefined) mostrarDialogo('Revisar retiro de acceso','Lina Torres perdería la concesión de la ceremonia de la mañana y del Almacén Centro en este ámbito.','Confirmar muestra',()=>cambiarCaso('exito'));
+      if (d.identidad!==undefined) mostrarDialogo('Comprobación de identidad','Mi perfil reutiliza la prueba de identidad vigente. Si venció, solicita confirmación en un paso aparte.');
+      const menu = control.closest('details');
+      if (menu) {
+        menu.open=false;
+        if (d.themeButton) menu.querySelector('summary').focus();
+      }
+    });
+    contenido.addEventListener('keydown',evento=>{
+      if (evento.target.getAttribute('role')!=='tab' || !['ArrowRight','ArrowLeft','Home','End'].includes(evento.key)) return;
+      const tabs=[...contenido.querySelectorAll('[role=tab]')];
+      const i=tabs.indexOf(evento.target);
+      const siguiente={ArrowRight:(i+1)%tabs.length,ArrowLeft:(i+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1}[evento.key];
+      evento.preventDefault();
+      tabs[siguiente].click();
+    });
+    document.addEventListener('keydown',evento=>{
+      if (evento.key!=='Escape' || dialogo.open) return;
+      const menu=document.activeElement?.closest('details[open]');
+      if (menu) { menu.open=false; menu.querySelector('summary').focus(); }
+    });
+    contenido.addEventListener('submit',evento=>{
+      evento.preventDefault();
+      const form=evento.target;
+      if (!form.matches('form[data-form]') || ['offline','conflicto','incierto'].includes(caso.value)) return;
+      if (caso.value==='cancelacion' && (form.dataset.form!=='operacion' || operacion!=='Devolución')) return;
+      const datosForm=new FormData(form);
+      const textos={
+        operacion:[`Confirmar ${operacion.toLowerCase()}`,`${datosForm.get('cantidad')} unidades de Toga negra · adulto, condición ${datosForm.get('condicion').toLowerCase()}, Almacén Centro.`],
+        incidencia:['Registrar incidencia','La incidencia queda relacionada con la custodia para revisión del responsable.'],
+        concesion:['Confirmar concesión','Se agrega la ceremonia y ubicación elegidas al ámbito de la cuenta seleccionada.'],
+        articulo:['Guardar artículo','La referencia y unidad quedarán disponibles para el trabajo autorizado.'],
+        necesidad:['Guardar necesidad','Se conserva la cantidad decidida y la referencia a la ceremonia.'],
+        preparacion:['Guardar avance',`Se registran ${datosForm.get('cantidad')} unidades listas en esta preparación.`],
+        perfil:['Guardar información','Se actualiza el nombre visible en la cuenta de muestra.']
+      };
+      mostrarDialogo(...textos[form.dataset.form],'Confirmar muestra',()=>{
+        if (form.dataset.form==='operacion') movimiento=['Entrada','Entrega','Devolución'].indexOf(operacion);
+        cambiarCaso('exito');
+      });
+    });
+    dialogo.addEventListener('close',()=>{
+      if (dialogo.returnValue==='aceptar' && alCerrarDialogo) alCerrarDialogo();
+      if (focoDialogo?.isConnected) focoDialogo.focus();
+      else $('titulo-vista')?.focus();
+    });
+    function desdeHash() {
+      const id=location.hash.slice(1);
+      if (vistas.some(([ref])=>ref===id)) vista.value=id;
+      else vista.value='INV-R01';
+      pagina=1;
+      pintar();
+    }
+    vista.addEventListener('change',()=>{ caso.value='datos'; navegar(vista.value); });
+    caso.addEventListener('change',()=>cambiarCaso(caso.value));
+    tema.addEventListener('change',aplicarTema);
+    ancho.addEventListener('change',()=>{ $('marco').dataset.width=ancho.value; });
+    sistema.addEventListener('change',aplicarTema);
+    addEventListener('hashchange',()=>{ desdeHash(); $('titulo-vista')?.focus({preventScroll:true}); });
+    aplicarTema();
+    desdeHash();
+  </script>
+</body>
+</html>
