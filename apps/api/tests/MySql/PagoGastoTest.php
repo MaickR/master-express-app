@@ -233,4 +233,37 @@ class PagoGastoTest extends CasoMySql
         $this->postJson($this->ruta($pendiente), $this->pago())->assertServiceUnavailable();
         $this->assertDatabaseMissing('pagos_gastos', ['gasto_id' => $pendiente]);
     }
+
+    public function test_las_constancias_propias_sobreviven_al_reingreso_y_no_revelan_pagos_ajenos(): void
+    {
+        $admin = $this->cuenta(['administrador']);
+        $f = $this->cuenta(['finanzas'], ['name' => 'Ana Sol QA']);
+        $otro = $this->cuenta(['finanzas']);
+        $multi = $this->cuenta(['administrador', 'finanzas']);
+        $propio = $this->gasto($admin, '55000', ['concepto' => 'Sonido de la ceremonia QA']);
+        $ajeno = $this->gasto($admin, '40000', ['concepto' => 'Montaje ajeno QA']);
+        $pendiente = $this->gasto($admin, '9000', ['concepto' => 'Pendiente QA']);
+        $pago = $this->pago(['medio' => 'Transferencia', 'referencia' => 'TR-55']);
+        $this->actingAs($f)->postJson($this->ruta($propio, $f), $pago)->assertOk()->assertJsonPath('data.importe_cop', '55000');
+        $this->actingAs($otro)->postJson($this->ruta($ajeno), $this->pago())->assertOk();
+        auth()->logout();
+        $this->actingAs($f->fresh());
+        $lista = $this->getJson('/api/comercial/gastos/propios?cuenta_finanzas='.$f->id.'&buscar=Sonido')
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $propio)->assertJsonPath('data.0.importe_cop', '55000')
+            ->assertJsonPath('data.0.fecha_pago', $pago['fecha_pago'])->assertJsonPath('data.0.medio', 'Transferencia')
+            ->assertJsonPath('data.0.referencia', 'TR-55')->assertJsonPath('data.0.confirmador', 'Ana Sol QA');
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T/', $lista->json('data.0.confirmado_en'));
+        $this->assertSame('55000', (string) DB::table('gastos')->where('id', $propio)->value('importe_cop'));
+        $this->getJson('/api/comercial/gastos/propios?gasto='.$ajeno)->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('total', 0);
+        $this->getJson('/api/comercial/gastos/propios?gasto='.$pendiente)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/comercial/gastos/propios?gasto='.(string) Str::uuid())->assertOk()->assertJsonCount(0, 'data');
+        $this->assertSame(1, DB::table('pagos_gastos')->where('gasto_id', $propio)->count());
+        $this->actingAs($otro)->getJson('/api/comercial/gastos/propios?gasto='.$propio)->assertOk()->assertJsonCount(0, 'data');
+        $f->forceFill(['activa' => false])->save();
+        $this->actingAs($f->fresh())->getJson('/api/comercial/gastos/propios')->assertForbidden();
+        $this->actingAs($this->cuenta(['vendedor']))->getJson('/api/comercial/gastos/propios')->assertForbidden();
+        $this->actingAs($multi)->getJson('/api/comercial/gastos/propios?cuenta_finanzas='.$otro->id)->assertForbidden();
+        $this->assertSame($lista->json('data.0.concepto'), 'Sonido de la ceremonia QA');
+    }
 }

@@ -75,3 +75,5 @@ Las referencias indican el registro histórico o el código contrastado. La prue
 | SheetJS 0.18 escribe anchos, autofiltro y formato numérico, y no congela filas ni ajusta texto | No afirmar en la interfaz una presentación que el archivo no contiene. ME-REG-EXPORT-02 |
 | `LPAD(folio, 6)` devolvía el mismo texto para 1000000 y 1000001 | MySQL recorta cuando el valor supera la longitud. El mínimo de seis dígitos se expresa con `GREATEST` y no se trunca. ME-FIN-05E |
 | La carrera de folios dejó ventas y un administrador en la base transaccional | Esa prueba confirma datos y corresponde a 3366. 3369 asume conteos globales vacíos |
+| `eventos` no tiene columna de nombre | El selector muestra fecha, lugar e institución. No se inventa un nombre de evento. ME-FIN-FINAL |
+| Consultar una constancia después de reiniciar no es repetir el POST | La lectura usa `confirmado_por` de la sesión. Un gasto ajeno responde vacío. ME-FIN-FINAL |

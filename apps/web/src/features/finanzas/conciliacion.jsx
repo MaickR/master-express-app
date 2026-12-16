@@ -17,6 +17,11 @@ import { rutaFinanzas } from './consultas-finanzas';
 import { ambitosCorte, indicadoresCorte, libroCorte, nombreArchivoCorte } from './corte-financiero';
 
 const pesos = z.string().regex(/^-?\d+$/);
+const esquemaAmbitos = z.object({
+  instituciones: z.array(z.object({ id: z.number(), nombre: z.string() })),
+  eventos: z.array(z.object({ id: z.number(), fecha: z.string(), lugar: z.string().nullable(), institucion_id: z.number(), institucion: z.string() })),
+  ceremonias: z.array(z.object({ id: z.number(), nombre: z.string(), evento_id: z.number(), institucion_id: z.number(), evento_fecha: z.string(), evento_lugar: z.string().nullable() })),
+});
 const conteo = z.number().int().nonnegative();
 const esquemaCorte = z.union([z.object({ disponible: z.literal(false) }), z.object({
   disponible: z.literal(true), corte: z.string().date(), zona: z.literal('America/Bogota'), generado_en: z.string().datetime({ offset: true }),
@@ -45,6 +50,20 @@ function Fila({ nombre, valor, fuerte = false, nota }) {
     <dt className="min-w-0">{nombre}{nota && <span className="block text-xs text-muted-foreground">{nota}</span>}</dt>
     <dd className={'ml-auto text-right tabular-nums [overflow-wrap:anywhere] ' + (fuerte ? 'text-lg font-bold' : 'font-semibold')}>{valor}</dd>
   </div>;
+}
+
+const etiquetaEvento = fila => [fechaColombiana(String(fila.fecha).slice(0, 10)), fila.lugar, fila.institucion].filter(Boolean).join(' · ');
+
+function etiquetasDe(ambitos, filtros) {
+  if (!ambitos) return {};
+  const institucion = ambitos.instituciones.find(fila => String(fila.id) === String(filtros.institucion_id));
+  const evento = ambitos.eventos.find(fila => String(fila.id) === String(filtros.evento_id));
+  const ceremonia = ambitos.ceremonias.find(fila => String(fila.id) === String(filtros.ceremonia_id));
+  return {
+    ...(institucion ? { institucion_id: institucion.nombre } : {}),
+    ...(evento ? { evento_id: etiquetaEvento(evento) } : {}),
+    ...(ceremonia ? { ceremonia_id: ceremonia.nombre + ' · ' + fechaColombiana(ceremonia.evento_fecha.slice(0, 10)) } : {}),
+  };
 }
 
 function Caja({ id, titulo, children, enfocable, ayuda }) {
@@ -77,6 +96,20 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
   const [soloCartera, elegirCartera] = useState(Boolean(nav?.contexto?.soloCartera));
   const consultaFiltros = nav ? { ...filtros, cuenta_finanzas: actorId } : filtros;
   const consulta = useConciliacion(actorId, consultaFiltros);
+  const [busqueda, buscar] = useState('');
+  const catalogo = useQuery({
+    queryKey: ['conciliacion-ambitos', actorId],
+    queryFn: async ({ signal }) => esquemaAmbitos.parse(await (await solicitar('/api/comercial/conciliacion/ambitos?cuenta_finanzas=' + actorId, signal)).json()),
+    enabled: Boolean(actorId), retry: false, gcTime: 0, refetchOnWindowFocus: 'always',
+  });
+  const coincide = texto => texto.toLocaleLowerCase('es').includes(busqueda.trim().toLocaleLowerCase('es'));
+  const eventos = (catalogo.data?.eventos ?? []).filter(fila => (!filtros.institucion_id || String(fila.institucion_id) === String(filtros.institucion_id)) && coincide(etiquetaEvento(fila)));
+  const ceremonias = (catalogo.data?.ceremonias ?? []).filter(fila => {
+    const padre = filtros.evento_id ? String(fila.evento_id) === String(filtros.evento_id)
+      : !filtros.institucion_id || String(fila.institucion_id) === String(filtros.institucion_id);
+    return padre && coincide(fila.nombre + ' ' + fila.evento_fecha);
+  });
+  const instituciones = (catalogo.data?.instituciones ?? []).filter(fila => coincide(fila.nombre));
   const vigente = useRef({});
   vigente.current = { actorId, filtros: JSON.stringify(filtros), soloCartera, montado: true };
   useEffect(() => () => { vigente.current.montado = false; }, []);
@@ -106,7 +139,8 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
     cache.setQueryData(['conciliacion', actorId, consultaFiltros], fresco);
     const { crearLibro, descargarLibro, importeMoneda } = await import('@/features/reportes/libro-operativo');
     if (!vigente.current.montado) throw new Error('descartada');
-    descargarLibro(nombreArchivoCorte(fresco, contexto.soloCartera), crearLibro(libroCorte(fresco, contexto.soloCartera, importeMoneda)));
+    const etiquetas = etiquetasDe(cache.getQueryData(['conciliacion-ambitos', actorId]), consultaFiltros);
+    descargarLibro(nombreArchivoCorte(fresco, contexto.soloCartera), crearLibro(libroCorte(fresco, contexto.soloCartera, importeMoneda, etiquetas)));
   } });
   const conexion = typeof navigator === 'undefined' || navigator.onLine;
   const puedeExportar = Boolean(datos) && conexion && !consulta.isFetching && !pendiente && !bloqueado && !descarga.isPending;
@@ -150,11 +184,14 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
     {nivel === 1 ? <EncabezadoOperativo nivel={1} titulo="Conciliación" icono={Scale} descripcion={descripcion} acciones={exportar} ayuda={<AyudaModulo id="conciliacion" />} />
       : <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-start gap-2"><div><h3 className="font-heading text-xl font-semibold">Conciliación operativa</h3>
         <p className="text-sm text-muted-foreground">{descripcion}</p></div><AyudaModulo id="conciliacion" /></div>{exportar}</div>}
-    <form aria-label="Filtrar conciliación" noValidate className="grid items-end gap-3 rounded-xl border bg-card p-4 text-sm font-medium sm:grid-cols-2 lg:grid-cols-3 [&_input]:mt-1.5 [&_input]:font-normal"
+    <form aria-label="Filtrar conciliación" noValidate className="grid items-end gap-3 rounded-xl border bg-card p-4 text-sm font-medium sm:grid-cols-2 lg:grid-cols-3 [&_input]:mt-1.5 [&_input]:font-normal [&_select]:mt-1.5 [&_select]:min-h-11 [&_select]:w-full [&_select]:rounded-md [&_select]:border [&_select]:bg-background [&_select]:px-3 [&_select]:font-normal"
       {...formulario} onChange={evento => {
-        const valido = evento.currentTarget.checkValidity();
+        const form = evento.currentTarget;
+        if (evento.target.name === 'institucion_id') { form.evento_id.value = ''; form.ceremonia_id.value = ''; }
+        if (evento.target.name === 'evento_id') form.ceremonia_id.value = '';
+        const valido = form.checkValidity();
         invalidar(!valido);
-        esperar(evento.target.type === 'number' || !valido);
+        esperar(evento.target.type === 'search' || !valido);
         descarga.reset();
         formulario.onChange(evento);
       }} onReset={evento => {
@@ -167,11 +204,34 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
       }}>
       <label className="min-w-0">Desde<Input name="desde" type="date" min="1000-01-01" max={hoy} defaultValue={filtros.desde} /></label>
       <label className="min-w-0">Hasta y fecha de corte<Input name="hasta" type="date" min="1000-01-01" max={hoy} defaultValue={filtros.hasta} /></label>
-      {Object.entries(ambitosCorte).map(([nombre, texto]) =>
-        <label key={nombre} className="min-w-0">ID de {texto}<Input name={nombre} type="number" min="1" step="1" inputMode="numeric" placeholder="Opcional" className="!min-h-[46px]" defaultValue={filtros[nombre]} /></label>)}
+      {(catalogo.data?.instituciones.length ?? 0) > 12 && <label className="min-w-0 sm:col-span-2 lg:col-span-3">Buscar institución, evento o ceremonia
+        <Input type="search" value={busqueda} onChange={evento => buscar(evento.target.value)} /></label>}
+      <label className="min-w-0">Institución
+        <select name="institucion_id" key={String(catalogo.dataUpdatedAt) + (filtros.institucion_id ?? '')} defaultValue={filtros.institucion_id ?? ''}>
+          <option value="">Todas</option>
+          {instituciones.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre}</option>)}
+        </select>
+      </label>
+      <label className="min-w-0">Evento
+        <select name="evento_id" key={String(catalogo.dataUpdatedAt) + (filtros.evento_id ?? '')} defaultValue={filtros.evento_id ?? ''}>
+          <option value="">Todos</option>
+          {eventos.map(fila => <option key={fila.id} value={fila.id}>{etiquetaEvento(fila)}</option>)}
+        </select>
+      </label>
+      <label className="min-w-0">Ceremonia
+        <select name="ceremonia_id" key={String(catalogo.dataUpdatedAt) + (filtros.ceremonia_id ?? '')} defaultValue={filtros.ceremonia_id ?? ''}>
+          <option value="">Todas</option>
+          {ceremonias.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre} · {fechaColombiana(String(fila.evento_fecha).slice(0, 10))}</option>)}
+        </select>
+      </label>
       {(modificado || Object.keys(filtros).length > 0) && <Button variant="outline" type="reset" className="!min-h-[46px]">Limpiar filtros</Button>}
+      {catalogo.isPending && <p role="status" className="col-span-full text-muted-foreground">Cargando instituciones, eventos y ceremonias…</p>}
+      {catalogo.isError && <p role="alert" className="col-span-full text-error">No se pudieron cargar los nombres. {catalogo.error?.estado === 403 ? 'Tu cuenta no puede consultar este corte.' : 'Reintenta la consulta.'}
+        {catalogo.error?.estado !== 403 && <Button type="button" variant="outline" className="ml-2" onClick={() => catalogo.refetch()}>Reintentar</Button>}</p>}
+      {catalogo.isSuccess && catalogo.data.instituciones.length === 0 && <p role="status" className="col-span-full text-muted-foreground">Todavía no hay instituciones con ventas o gastos en tu consulta.</p>}
+      {catalogo.isSuccess && filtros.institucion_id && eventos.length === 0 && <p role="status" className="col-span-full text-muted-foreground">Esa institución no tiene eventos con movimiento para el texto buscado.</p>}
       {rangoInvalido && <p role="alert" className="col-span-full text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
-      {invalido && !rangoInvalido && <p role="alert" className="col-span-full text-error">Revisa los filtros. Las fechas llegan hasta hoy en Bogotá y los ID son enteros mayores que cero.</p>}
+      {invalido && !rangoInvalido && <p role="alert" className="col-span-full text-error">Revisa los filtros. Las fechas llegan hasta hoy en Bogotá.</p>}
     </form>
     {consulta.isError && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-error-suave p-4 text-error">
       <span>{consulta.error?.estado === 422 ? 'Revisa las fechas. El corte no puede ser posterior a hoy en Bogotá.' : 'El corte financiero no está disponible.'}</span>

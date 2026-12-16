@@ -5,6 +5,8 @@ import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/compos
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
+import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { formatoCOP } from './cliente-gastos';
 import { useConsultaFinanciera } from './consultas-finanzas';
@@ -25,7 +27,7 @@ function Aviso({ tono = 'aviso', titulo: encabezado, children, referencia }) {
 }
 
 /** G01. Pendientes del contrato del servidor, sin filtros adicionales. */
-export function GastosPendientes({ nav }) {
+function ListaPendientes({ nav }) {
   const { filtros, actorId, cambiar, abrir } = nav;
   const consulta = useConsultaFinanciera(actorId, 'gastos/pendientes', filtros.page ? { page: filtros.page } : {});
   const datos = consulta.isSuccess && consulta.data.disponible !== false ? consulta.data : null;
@@ -46,7 +48,6 @@ export function GastosPendientes({ nav }) {
         onClick={() => abrir('gastos', { gasto: fila }, fila.id)}>Registrar pago<ArrowRight aria-hidden className="size-4" /></button>,
   ];
   return <>
-    <EncabezadoOperativo nivel={1} titulo="Gastos" icono={Banknote} descripcion="Revisa los gastos pendientes de pago." ayuda={<AyudaModulo id="gastos-finanzas" />} />
     {consulta.isPending && <p role="status" className="rounded-xl border bg-card p-5">Consultando gastos pendientes…</p>}
     {consulta.isError && <FalloConsulta consulta={consulta} />}
     {consulta.isSuccess && !datos && <Aviso tono="info" titulo="Gastos no está disponible">Los pagos de gastos no se pueden consultar en este momento. Recaudos y Ventas siguen disponibles.</Aviso>}
@@ -57,6 +58,58 @@ export function GastosPendientes({ nav }) {
         <Paginas datos={datos} cambiar={cambiarPagina} etiqueta="Paginación de gastos pendientes" />
       </>)}
   </>;
+}
+
+export function GastosPendientes({ nav }) {
+  const lista = nav.filtros.lista === 'propios' ? 'propios' : 'pendientes';
+  return <>
+    <EncabezadoOperativo nivel={1} titulo="Gastos" icono={Banknote} descripcion="Revisa los gastos pendientes y consulta los pagos que registraste." ayuda={<AyudaModulo id="gastos-finanzas" />} />
+    <Tabs value={lista} onValueChange={valor => nav.cambiar(valor === 'propios' ? { lista: 'propios' } : {})}>
+      <TabsList className="h-auto max-w-full" aria-label="Consulta de gastos">
+        <TabsTrigger value="pendientes">Pendientes de pago</TabsTrigger>
+        <TabsTrigger value="propios">Mis pagos registrados</TabsTrigger>
+      </TabsList>
+      <TabsContent value="pendientes" className="mt-4">{lista === 'pendientes' && <ListaPendientes nav={nav} />}</TabsContent>
+      <TabsContent value="propios" className="mt-4">{lista === 'propios' && <PagosPropios nav={nav} />}</TabsContent>
+    </Tabs>
+  </>;
+}
+
+function PagosPropios({ nav }) {
+  const { filtros, actorId, cambiar } = nav;
+  const [elegida, elegir] = useState(null);
+  const criterios = Object.fromEntries(Object.entries({ buscar: filtros.buscar, desde: filtros.desde, hasta: filtros.hasta, page: filtros.page }).filter(([, valor]) => valor));
+  const consulta = useConsultaFinanciera(actorId, 'gastos/propios', criterios);
+  const datos = consulta.isSuccess && consulta.data.disponible !== false ? consulta.data : null;
+  const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(nuevos => cambiar({ ...nuevos, lista: 'propios' }));
+  if (elegida) {
+    return <Constancia constancia={elegida} gasto={elegida} volver={<Button variant="outline" onClick={() => elegir(null)}><ArrowLeft aria-hidden />Volver a mis pagos</Button>} />;
+  }
+  return <div className="space-y-4">
+    <form aria-label="Filtrar mis pagos" {...formulario} className="grid items-end gap-3 rounded-xl border bg-card p-4 text-sm font-medium sm:grid-cols-2 lg:grid-cols-3 [&_input]:mt-1.5 [&_input]:font-normal">
+      <label className="min-w-0">Concepto<Input name="buscar" type="search" maxLength={150} defaultValue={filtros.buscar} /></label>
+      <label className="min-w-0">Pago desde<Input name="desde" type="date" defaultValue={filtros.desde} /></label>
+      <label className="min-w-0">Pago hasta<Input name="hasta" type="date" defaultValue={filtros.hasta} /></label>
+      {(modificado || filtros.buscar || filtros.desde || filtros.hasta) && <Button type="reset" variant="outline" onClick={evento => { evento.preventDefault(); for (const campo of evento.currentTarget.form.elements) if ('value' in campo) campo.value = ''; formulario.onReset(); }}>Limpiar filtros</Button>}
+      {rangoInvalido && <p role="alert" className="col-span-full text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
+    </form>
+    {consulta.isPending && <p role="status">Consultando tus pagos…</p>}
+    {consulta.isError && <FalloConsulta consulta={consulta} />}
+    {consulta.isSuccess && !datos && <Aviso tono="info" titulo="Gastos no está disponible">Tus constancias no se pueden consultar en este momento.</Aviso>}
+    {datos && (datos.data.length ? <>
+      <Tabla etiqueta="Pagos registrados por tu cuenta" columnas={[['Concepto', '32%'], ['Pago', '22%'], ['Valor', '18%', true], ['Acción', '28%']]}
+        filas={datos.data} presentar={fila => [
+          <span key="c" className="font-semibold">{fila.concepto}<span className="block text-xs font-normal text-muted-foreground">{fila.categoria}</span></span>,
+          fechaColombiana(fila.fecha_pago), formatoCOP(fila.importe_cop),
+          <button key="ver" type="button" className={enlace} onClick={() => elegir(fila)}>Ver constancia</button>,
+        ]} />
+      <Paginas datos={datos} cambiar={page => {
+        const siguientes = { buscar: filtros.buscar, desde: filtros.desde, hasta: filtros.hasta, lista: 'propios' };
+        if (page > 1) siguientes.page = page;
+        cambiar(Object.fromEntries(Object.entries(siguientes).filter(([, valor]) => valor)));
+      }} etiqueta="Paginación de mis pagos" />
+    </> : <p role="status" className="rounded-xl border bg-card p-8 text-center">No hay pagos registrados por tu cuenta.</p>)}
+  </div>;
 }
 
 function validar(valores) {

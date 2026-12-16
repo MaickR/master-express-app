@@ -8,6 +8,7 @@ use App\Models\Gasto;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -40,6 +41,54 @@ class PagosGastosController extends Controller
         }
         $filas = $consulta->orderByDesc('fecha')->orderBy('id')->paginate(25, page: (int) ($datos['page'] ?? 1));
         $filas->getCollection()->each(fn (Gasto $gasto) => $gasto->setAttribute('propio', (bool) $gasto->propio));
+
+        return response()->json($filas, headers: ['Cache-Control' => 'no-store, private']);
+    }
+
+    /**
+     * Constancias de pagos registrados por la cuenta autenticada. Un gasto ajeno,
+     * pendiente o inexistente devuelve una página vacía, sin revelar su estado.
+     */
+    public function propios(Request $request): JsonResponse
+    {
+        $actor = $request->user();
+        $this->autorizar($actor);
+        if (! config('gastos.habilitados') || ! Schema::hasTable('pagos_gastos')) {
+            return response()->json(['disponible' => false], headers: ['Cache-Control' => 'no-store, private']);
+        }
+        $datos = $request->validate([
+            'page' => ['nullable', 'integer', 'between:1,100000'],
+            'buscar' => ['sometimes', 'string', 'max:150'],
+            'desde' => ['sometimes', 'date_format:Y-m-d'],
+            'hasta' => ['sometimes', 'date_format:Y-m-d', ...($request->filled('desde') ? ['after_or_equal:desde'] : [])],
+            'gasto' => ['sometimes', 'uuid', 'prohibits:page,buscar,desde,hasta'],
+        ]);
+        $consulta = DB::table('pagos_gastos as p')
+            ->join('gastos as g', 'g.id', '=', 'p.gasto_id')
+            ->where('p.confirmado_por', $actor->id)
+            ->select('g.id', 'g.concepto', 'g.categoria')
+            ->selectRaw('CAST(g.importe_cop AS CHAR) as importe_cop')
+            ->addSelect('p.fecha_pago', 'p.confirmado_en', 'p.medio', 'p.referencia');
+        if (isset($datos['gasto'])) {
+            $consulta->where('g.id', strtolower($datos['gasto']));
+        }
+        if (isset($datos['buscar'])) {
+            $patron = '%'.strtr($datos['buscar'], ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $consulta->whereRaw("g.concepto LIKE ? ESCAPE '!'", [$patron]);
+        }
+        foreach (['desde' => '>=', 'hasta' => '<='] as $campo => $operador) {
+            if (isset($datos[$campo])) {
+                $consulta->where('p.fecha_pago', $operador, $datos[$campo]);
+            }
+        }
+        $filas = $consulta->orderByDesc('p.fecha_pago')->orderByDesc('p.confirmado_en')->orderBy('g.id')
+            ->paginate(25, page: (int) ($datos['page'] ?? 1));
+        $filas->getCollection()->transform(function (object $fila) use ($actor): object {
+            $fila->confirmador = $actor->name;
+            $fila->confirmado_en = Carbon::parse($fila->confirmado_en)->utc()->toIso8601ZuluString();
+
+            return $fila;
+        });
 
         return response()->json($filas, headers: ['Cache-Control' => 'no-store, private']);
     }

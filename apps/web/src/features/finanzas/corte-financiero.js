@@ -19,14 +19,17 @@ export const indicadoresCorte = {
 export const ambitosCorte = { institucion_id: 'institución', evento_id: 'evento', ceremonia_id: 'ceremonia' };
 
 /** Filtros presentados con el criterio aplicado, para la pantalla y la hoja Resumen. */
-export function filtrosLegibles(datos) {
+export function filtrosLegibles(datos, etiquetas = {}) {
   const filtros = datos.filtros ?? {};
   const legibles = {
     Desde: filtros.desde ?? 'Sin fecha inicial, incluye la historia anterior',
     'Hasta y fecha de corte': datos.corte,
   };
   for (const [campo, nombre] of Object.entries(ambitosCorte)) {
-    if (filtros[campo] != null) legibles['ID de ' + nombre] = String(filtros[campo]);
+    if (filtros[campo] == null) continue;
+    const visible = nombre.charAt(0).toUpperCase() + nombre.slice(1);
+    if (etiquetas[campo]) legibles[visible] = etiquetas[campo];
+    else legibles['ID de ' + nombre] = String(filtros[campo]);
   }
   legibles['Zona horaria'] = datos.zona;
   return legibles;
@@ -36,13 +39,13 @@ export function filtrosLegibles(datos) {
  * Argumentos de `crearLibro` para el corte completo o solo la cartera.
  * `importeExcel` conserva el signo y deja como texto exacto los enteros inseguros.
  */
-export function libroCorte(datos, soloCartera, importeExcel) {
+export function libroCorte(datos, soloCartera, importeExcel, etiquetas = {}) {
   const campos = soloCartera ? ['cartera_cop'] : Object.keys(indicadoresCorte);
   return {
     titulo: soloCartera ? 'Cartera al corte' : 'Conciliación operativa',
     generado: datos.generado_en,
     filtros: {
-      ...filtrosLegibles(datos),
+      ...filtrosLegibles(datos, etiquetas),
       'Criterio temporal': soloCartera
         ? 'Saldo acumulado hasta el fin del día de corte en Bogotá.'
         : 'Ventas y abonos por fecha de registro, recaudos por instante de confirmación, gastos por fecha del gasto y pagos por fecha efectiva. Días civiles de Bogotá.',

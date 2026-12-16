@@ -26,9 +26,9 @@ Estas decisiones siguen abiertas. El sistema mantiene las reglas vigentes mientr
 22. ¿Qué dato de la venta pueden consumir después fotografía, producción e inventario?
 23. ¿Con qué finalidad se recogería la edad o la fecha de nacimiento del personal interno y quién necesitaría consultarla? La fase ME-VEN-08A omite ese dato.
 24. Decidido en ME-VEN-08A. Un administrador clasifica de forma explícita el identificador interno sin buzón. La cuenta no puede reclasificarse sola. Las cuentas existentes permanecen sin esa marca. El contrato está en [identidad](../engineering/IDENTIDAD.md#identidad-operativa-en-me-ven-08a).
-25. ¿Qué ventas, recibos, gastos e informes puede ver cada operador de Finanzas? Defina el alcance por institución, sede, equipo o turno si aplica, los permisos de exportación y quién administra las excepciones.
+25. ¿Qué ventas, recibos, gastos e informes puede ver cada operador de Finanzas? Defina el alcance por institución, sede, equipo o turno si aplica, los permisos de exportación y quién administra las excepciones. ME-FIN-FINAL muestra nombres de institución, evento y ceremonia que ya tienen venta o gasto, para filtrar el corte. No cambia el alcance global ni concede la gestión del catálogo. La pregunta sigue abierta.
 26. ¿Qué evidencia exige el pago de un gasto y quién decide una discrepancia o solicita una reversión? ¿Se permite un pago dividido o basta el pago único vigente?
-27. ¿Qué períodos, medios y cortes necesita la conciliación? ¿Quién revisa un desfase, una entrega parcial o una confirmación tardía y qué debe conservar el acta o informe resultante?
+27. ¿Qué períodos, medios y cortes necesita la conciliación? ¿Quién revisa un desfase, una entrega parcial o una confirmación tardía y qué debe conservar el acta o informe resultante? Los selectores de ME-FIN-FINAL solo eligen el ámbito ya autorizado. No definen períodos, medios ni un acta. La pregunta sigue abierta.
 28. ¿Cómo se calculan, acreditan y auditan las comisiones si llegan a formar parte del alcance? El núcleo actual carece de liquidación de comisiones.
 
 ## Procedimiento acumulativo
@@ -48,7 +48,7 @@ Las preguntas 11, 14–18, 25–28 conservan sus IDs. En particular, 25 cubre ma
 - **Pregunta.** ¿Qué identificación mínima del graduando, responsable y programación se puede mostrar o buscar en cada lista para diferenciar homónimos y gastos parecidos?
 - **Regla provisional.** Usar la referencia, autor y fecha ya autorizados. Para ventas con recibo consultar su contexto comercial existente. Para gastos ambiguos pedir cotejo a Administración sin pagar.
 - **Motivo y riesgo.** Evitar tanto un cruce incorrecto como divulgar datos de personas o de la agenda sin concesión.
-- **Funcionalidad y revisión.** V01, V02, G01, G02 y selectores de C01. Revisar antes de añadir campos o filtros P2 junto con 25.
+- **Funcionalidad y revisión.** V01, V02, G01, G02 y selectores de C01. ME-FIN-FINAL distingue homónimos de evento con fecha, lugar e institución, y de ceremonia con su nombre y la fecha del evento. No agrega datos personales. Revisar antes de añadir campos o filtros P2 junto con 25.
 - **Estado.** Abierta.
 
 ### 30. Resultado de un pago tras reiniciar
@@ -60,7 +60,8 @@ Las preguntas 11, 14–18, 25–28 conservan sus IDs. En particular, 25 cubre ma
 - **Motivo y riesgo.** Evitar atribuir un pago a la cuenta equivocada, repetir un desembolso o revelar auditoría ajena.
 - **Funcionalidad y revisión.** G03, G04 y E11. Revisar con 25–27 antes de habilitar consulta individual de pagados o recuperación automática en F3.
 - **Aplicación provisional en ME-FIN-F3.** Mientras la intención sigue en memoria, «Recuperar constancia» repite el mismo envío y solo devuelve el resultado propio. Tras recargar o reiniciar se muestra E11 y se pide verificar con Administración. No hay consulta individual de pagados ni recuperación automática.
-- **Prioridad registrada en ME-FIN-05.** Evolución posible: una consulta restringida de las constancias de la propia cuenta, sin historial general ni permisos nuevos. No está habilitada.
+- **Prioridad registrada en ME-FIN-05.** Evolución posible: una consulta restringida de las constancias de la propia cuenta, sin historial general ni permisos nuevos.
+- **Aplicación provisional en ME-FIN-FINAL.** `GET /api/comercial/gastos/propios` devuelve solo pagos con `confirmado_por` igual a la cuenta autenticada. Un identificador ajeno, pendiente o inexistente responde vacío. No hay historial de terceros ni un POST usado como consulta. El alcance comercial definitivo sigue pendiente.
 - **Estado.** Abierta.
 
 ### 31. Informe de un día con más de mil ventas

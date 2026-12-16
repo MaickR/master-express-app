@@ -177,3 +177,36 @@ La venta de control sigue en SQL: folio 3, 500000, 200000 registrados, 120000 co
 ME-FIN-05E — TECHNICAL GAPS CLOSED / FINANCIAL INTEGRITY VERIFIED / CROSS-ROLE REGRESSION PASS FOR FINANZAS, VENDEDOR AND ADMINISTRACIÓN / READY FOR OWNER ACCEPTANCE.
 
 Queda diferido, sin convertirlo en PASS: congelar filas de Excel, selectores por nombre y recorridos con sesión de Graduando, Institución y Colaborador, porque este entorno no tiene esas cuentas. La aceptación humana no se presume.
+
+## ME-FIN-FINAL — Cierre operativo
+
+Checkpoint de partida `1ea30904d2566b67831515ae42e4a4340cbf2500`. Develop de referencia `041a9826f9f70ae74c4353b0beeff75ba9aeb87a`. No se abrió PR, no hubo merge ni despliegue. La congelación de encabezados queda como limitación aceptada por el propietario, no como PASS.
+
+| ID | Qué se hizo | Evidencia | Estado |
+| --- | --- | --- | --- |
+| FINAL-01 | `GET /api/comercial/gastos/propios`. Pestañas Pendientes de pago y Mis pagos registrados. Solo `confirmado_por` de la sesión | `PagoGastoTest::test_las_constancias_propias_sobreviven_al_reingreso_y_no_revelan_pagos_ajenos` | PASS de API. La pregunta 30 sigue abierta |
+| FINAL-02 | Selectores dependientes. El evento se rotula con fecha, lugar e institución. `GET /api/comercial/conciliacion/ambitos` solo incluye venta o gasto | `ConciliacionFinanzasTest::test_los_ambitos_solo_nombran_instituciones_eventos_y_ceremonias_con_movimiento`. El corte de la ceremonia con venta devolvió `vendido_cop` 10000 | PASS. Sustituye el BLOCKED de E07 sin borrar ese registro |
+| FINAL-03 | Sin campos bancarios nuevos, sin talonario, sin gasto urgente y sin acción visible de esa solicitud | Preguntas 16 y 32 siguen abiertas. No hay control nuevo en Gastos | Diferido, como se pidió |
+| FINAL-04 | Se conservan los Excel de 05E. El corte escribe el nombre del ámbito cuando el selector lo tiene. Sin dependencia nueva | `tests/finanzas-excel.mjs` sigue exigiendo la ausencia de `<pane>` | Limitación aceptada. No es PASS de congelar filas |
+| FINAL-05 | Administración, Vendedor y Finanzas ya tenían recorridos en F4 y 05E. La revisión 3367 tiene 2 administradores, 4 vendedores y 7 finanzas, y ninguna cuenta de Graduando, Institución o Colaborador | Conteo SQL de `rol_user` en 3367. No se crearon cuentas de portal en la base de aceptación | PASS reutilizado para los tres roles internos. Sesiones reales de los tres portales: NOT TESTED |
+| FINAL-06 | Las pestañas y los selectores reutilizan controles nativos y los temas existentes. La matriz de 324 combinaciones de 05E cubre las vistas que no cambiaron de estructura | Chrome en 5267, tema oscuro, anchos 320 a 1920. Desde 390 px el texto quedó al 200 %. Desborde 0. La etiqueta visible fue «Colegio Altamira» y al elegir institución se limpió el evento | PASS emulado. Teléfonos físicos: NOT TESTED |
+| FINAL-07 | `ME-REG-RELATION-01` y `ME-REG-ACCEPTANCE-FIRST-01` nuevos. `ME-REG-CROSSROLE-02` queda cubierto por la ampliación de `ME-REG-CROSSROLE-01` | STANDARDS, DESIGN, ME-QA-PROTOCOL, ME-LESSONS y AGENTS | Documentado |
+| FINAL-08 | Preguntas 25, 27, 29 y 30 actualizadas. 16 y 32 sin cambio de estado | ME-PREGUNTAS-ERNESTO | Abiertas. Ninguna se marcó resuelta por Ernesto |
+| FINAL-09 | Sin migración nueva. 000023 no se edita ni se revierte. 000024 sigue aplicada y su `down` no borra folios | Las tres bases QA tienen 28 migraciones y 0 pendientes | Procedimiento documentado abajo. No se tocó producción |
+| FINAL-10 | Venta de control sin consumo. Pruebas de la fase sobre la base transaccional y lectura en 3367 | Folio 3: precio 500000, registrado 200000, confirmado 120000. No hubo POST de pago en el recorrido de Chrome | PASS de las cifras. Los tres portales siguen NOT TESTED |
+
+### Liberación futura de los folios
+
+Antes de aplicar 000023 y 000024 en un entorno real: respaldo completo, restauración de prueba, y ventana sin altas de venta mientras se asignan los folios históricos. Comprobar que no hay folios duplicados ni huecos no explicados, que `secuencias.venta` queda en el máximo emitido y que una operación offline ya enviada reutiliza su `operation_id` sin pedir otro folio. No ejecutar `migrate:rollback` de 000023 después de comunicar folios: borraría la columna. El `down` de 000024 ya es vacío a propósito. La recuperación es restaurar el respaldo, no revertir el esquema. Esta comprobación ya se hizo en copias aisladas durante 05E. No se repitió sobre producción.
+
+### Guía breve para la aceptación humana
+
+Entorno de revisión: `http://127.0.0.1:5267/comercial/finanzas`. Las contraseñas salen del almacén protegido, no de este documento. No usar la cuenta de primer ingreso reservada.
+
+1. Entrar como Finanzas y abrir Gastos. Pendientes de pago muestra lo que otra cuenta creó.
+2. Registrar un pago de un gasto ajeno. Cerrar sesión y el navegador. Volver a entrar y abrir Mis pagos registrados. La constancia coincide con el pago y no aparece un segundo registro.
+3. Abrir Conciliación. Elegir institución, luego evento y ceremonia. Limpiar los filtros. Comparar una cifra con el mismo corte sin ámbito.
+4. Entrar como Vendedor y buscar el folio `V-000003`. Las seis cifras siguen en 500.000, 200.000, 120.000, 80.000, 380.000 y 300.000.
+5. Los pasos 2 y, si se registra una venta nueva, cualquier alta, consumen datos de prueba. La consulta del folio y de Conciliación no los modifica.
+
+La aceptación humana, los teléfonos físicos y la producción no se presumen.

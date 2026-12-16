@@ -40,6 +40,12 @@ const gastoPendiente = z.object({
 });
 const pendientes = z.union([z.object({ disponible: z.literal(false) }),
   pagina(gastoPendiente).extend({ from: cantidad.nullable(), to: cantidad.nullable() })]);
+const pagoPropio = z.object({
+  id: z.string().uuid(), concepto: z.string(), categoria: z.string(), importe_cop: pesos,
+  fecha_pago: z.string(), confirmado_en: z.string(), medio: z.string().nullable(), referencia: z.string().nullable(),
+  confirmador: z.string(),
+});
+const propios = z.union([z.object({ disponible: z.literal(false) }), pagina(pagoPropio)]);
 
 function validarRespuesta(recurso, filtros, datos) {
   if (recurso === 'panel-finanzas') return esquemaPanel.parse(datos);
@@ -47,6 +53,13 @@ function validarRespuesta(recurso, filtros, datos) {
     pendientes.parse(datos);
     if (filtros.gasto && datos.disponible !== false && (datos.data.length > 1 || (datos.data[0] && datos.data[0].id !== filtros.gasto))) {
       throw new Error('El gasto no corresponde a la selección.');
+    }
+    return datos;
+  }
+  if (recurso === 'gastos/propios') {
+    propios.parse(datos);
+    if (filtros.gasto && datos.disponible !== false && datos.data.some(fila => fila.id !== filtros.gasto)) {
+      throw new Error('La constancia no corresponde a la selección.');
     }
     return datos;
   }
@@ -96,7 +109,7 @@ export function useConsultaFinanciera(actorId, recurso, filtros, habilitada = tr
 export function rutaFinanzas(vista, filtros = {}) {
   const parametros = new URLSearchParams();
   if (vista !== 'panel') parametros.set('vista', vista);
-  for (const nombre of ['estado', 'atencion', 'desde', 'hasta', 'page', 'informe', 'foco']) {
+  for (const nombre of ['estado', 'atencion', 'desde', 'hasta', 'page', 'informe', 'foco', 'lista', 'buscar']) {
     if (filtros[nombre]) parametros.set(nombre, filtros[nombre]);
   }
   return paneles.finanzas.ruta + (parametros.size ? '?' + parametros : '');
@@ -110,6 +123,11 @@ function filtrosPublicos(params, vista) {
   const pagina = Number(params.get('page'));
   if (Number.isInteger(pagina) && pagina > 1 && pagina <= 1000000) filtros.page = pagina;
   if (vista === 'recaudos') filtros.estado = ['confirmado', 'historial'].includes(params.get('estado')) ? params.get('estado') : 'por-verificar';
+  if (vista === 'gastos') {
+    if (params.get('lista') === 'propios') filtros.lista = 'propios';
+    const buscar = params.get('buscar');
+    if (buscar && buscar.length <= 150) filtros.buscar = buscar;
+  }
   const atencion = params.get('atencion');
   if (vista === 'ventas' && ['saldo-pendiente', 'abonos-por-confirmar', 'pagada'].includes(atencion)) filtros.atencion = atencion;
   return filtros;

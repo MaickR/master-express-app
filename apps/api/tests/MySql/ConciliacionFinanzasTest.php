@@ -2,6 +2,7 @@
 
 namespace Tests\MySql;
 
+use App\Models\Institucion;
 use App\Models\Rol;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -267,5 +268,27 @@ class ConciliacionFinanzasTest extends CasoMySql
         $this->actingAs($this->finanzas)->getJson($ruta)->assertUnprocessable()->assertJsonMissingPath('filas')
             ->assertJsonPath('message', 'Acota la consulta a un máximo de 1000 ventas por archivo.');
         $this->getJson('/api/comercial/ventas/informe?desde=2020-01-16&hasta=2020-01-15')->assertUnprocessable();
+    }
+
+    public function test_los_ambitos_solo_nombran_instituciones_eventos_y_ceremonias_con_movimiento(): void
+    {
+        Institucion::create(['nombre' => 'Sin movimiento QA', 'tipo' => 'colegio']);
+        $this->actingAs($this->finanzas)->getJson('/api/comercial/conciliacion/ambitos')->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['instituciones' => [], 'eventos' => [], 'ceremonias' => []]);
+        $this->venta($this->qa['asignada'], 10000, '2026-12-10 10:00:00');
+        $venta = $this->getJson('/api/comercial/conciliacion/ambitos')->assertOk();
+        $this->assertSame(['Instituto Horizonte QA'], array_column($venta->json('instituciones'), 'nombre'));
+        $this->assertContains($this->qa['principal']->id, array_column($venta->json('ceremonias'), 'id'));
+        $this->assertNotContains($this->qa['exclusiva']->id, array_column($venta->json('ceremonias'), 'id'));
+        DB::table('gastos')->insert(['id' => (string) Str::uuid(), 'concepto' => 'Montaje directo QA', 'categoria' => 'Operación',
+            'importe_cop' => 8000, 'fecha' => '2026-12-09', 'ceremonia_id' => $this->qa['exclusiva']->id,
+            'responsable_id' => $this->qa['cuentas']['admin']->id, 'revision' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $conGasto = $this->getJson('/api/comercial/conciliacion/ambitos')->assertOk();
+        $this->assertEqualsCanonicalizing(['Instituto Horizonte QA', 'Colegio Altamira QA'], array_column($conGasto->json('instituciones'), 'nombre'));
+        $this->assertContains($this->qa['exclusiva']->id, array_column($conGasto->json('ceremonias'), 'id'));
+        $this->assertNotContains('Sin movimiento QA', array_column($conGasto->json('instituciones'), 'nombre'));
+        $corte = $this->getJson(self::CORTE.'?ceremonia_id='.$this->qa['principal']->id)->assertOk();
+        $this->assertSame('10000', $corte->json('vendido_cop'));
+        $this->actingAs($this->qa['cuentas']['a'])->getJson('/api/comercial/conciliacion/ambitos')->assertForbidden();
     }
 }

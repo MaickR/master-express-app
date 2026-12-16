@@ -52,7 +52,7 @@ Matriz de `041a982` actualizada en ME-FIN-F1. A representa Administración, F Fi
 | Confirmar recibo | Abono existente de esa venta, sin confirmar | No | Sí, otra cuenta | No | No | F y actor distinto de registrado_por, incluso con V |
 | Crear, editar o anular gasto | Gestión administrativa según Policy, pagado protegido | Sí | No | No | No | Solo con A |
 | Consultar pendientes comerciales y registrar pago | Global provisional, Gastos y tabla de pagos | No | Sí, pago solo por otra cuenta | No | No | F, para pago actor distinto de responsable_id incluso con A |
-| Consultar pagado individual | Gestión de gastos | Según Policy | Sin listado ni detalle propio de pagados | No | No | Solo por concesión A. La respuesta del pago realizado se entrega al actor autorizado |
+| Consultar pagado individual | Gestión de gastos y, desde ME-FIN-FINAL, constancias propias | Según Policy | Solo `GET /api/comercial/gastos/propios`, pagos con `confirmado_por` de la cuenta. Un gasto ajeno, pendiente o inexistente devuelve una página vacía | No | No | F activo. No abre el historial administrativo ni constancias de terceros |
 | Consultar y exportar corte o cartera | Global filtrable, con Gastos y pagos | Sí | Sí | No | No | A o F |
 | Descargar ventas | Global por fecha de venta, hasta 1.000 | Sí | Sí | No | No | A o F |
 | Reportes administrativos y registro de actividad | Gate y políticas administrativas | Según acción | No | No | No | Solo con concesión administrativa completa |

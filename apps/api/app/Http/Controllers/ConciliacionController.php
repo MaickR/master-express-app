@@ -13,6 +13,59 @@ use Illuminate\Support\Facades\Schema;
 
 class ConciliacionController extends Controller
 {
+    /** Nombres de institución, evento y ceremonia que ya participan en ventas o gastos. */
+    public function ambitos(Request $request): JsonResponse
+    {
+        $actor = $request->user();
+        abort_unless($actor->activa && ! $actor->cambio_clave_pendiente
+            && array_intersect(['administrador', 'finanzas'], $actor->codigosDeAcceso()), 403);
+        $instituciones = DB::table('instituciones as i')
+            ->where(fn ($q) => $q
+                ->whereExists(fn ($s) => $s->selectRaw('1')->from('ventas as v')
+                    ->join('registros as r', 'r.id', '=', 'v.registro_id')
+                    ->join('ceremonias as c', 'c.id', '=', 'r.ceremonia_id')
+                    ->join('eventos as e', 'e.id', '=', 'c.evento_id')
+                    ->whereColumn('e.institucion_id', 'i.id'))
+                ->orWhereExists(fn ($s) => $s->selectRaw('1')->from('gastos as g')
+                    ->join('eventos as e', 'e.id', '=', 'g.evento_id')->whereColumn('e.institucion_id', 'i.id'))
+                ->orWhereExists(fn ($s) => $s->selectRaw('1')->from('gastos as g')
+                    ->join('ceremonias as c', 'c.id', '=', 'g.ceremonia_id')
+                    ->join('eventos as e', 'e.id', '=', 'c.evento_id')->whereColumn('e.institucion_id', 'i.id')))
+            ->orderBy('i.nombre')->orderBy('i.id')->get(['i.id', 'i.nombre']);
+        $eventos = DB::table('eventos as ev')->join('instituciones as i', 'i.id', '=', 'ev.institucion_id')
+            ->where(fn ($q) => $q
+                ->whereExists(fn ($s) => $s->selectRaw('1')->from('ventas as v')
+                    ->join('registros as r', 'r.id', '=', 'v.registro_id')
+                    ->join('ceremonias as c', 'c.id', '=', 'r.ceremonia_id')->whereColumn('c.evento_id', 'ev.id'))
+                ->orWhereExists(fn ($s) => $s->selectRaw('1')->from('gastos as g')->whereColumn('g.evento_id', 'ev.id'))
+                ->orWhereExists(fn ($s) => $s->selectRaw('1')->from('gastos as g')
+                    ->join('ceremonias as c', 'c.id', '=', 'g.ceremonia_id')->whereColumn('c.evento_id', 'ev.id')))
+            ->orderBy('ev.fecha')->orderBy('ev.id')
+            ->get(['ev.id', 'ev.fecha', 'ev.lugar', 'ev.institucion_id', 'i.nombre as institucion']);
+        $ceremonias = DB::table('ceremonias as c')->join('eventos as e', 'e.id', '=', 'c.evento_id')
+            ->where(fn ($q) => $q
+                ->whereExists(fn ($s) => $s->selectRaw('1')->from('ventas as v')
+                    ->join('registros as r', 'r.id', '=', 'v.registro_id')->whereColumn('r.ceremonia_id', 'c.id'))
+                ->orWhereExists(fn ($s) => $s->selectRaw('1')->from('gastos as g')->whereColumn('g.ceremonia_id', 'c.id')))
+            ->orderBy('c.nombre')->orderBy('c.id')
+            ->get(['c.id', 'c.nombre', 'c.evento_id', 'e.institucion_id', 'e.fecha as evento_fecha', 'e.lugar as evento_lugar']);
+
+        return response()->json([
+            'instituciones' => $instituciones->map(fn (object $fila): array => [
+                'id' => (int) $fila->id, 'nombre' => $fila->nombre,
+            ])->values(),
+            'eventos' => $eventos->map(fn (object $fila): array => [
+                'id' => (int) $fila->id, 'fecha' => substr((string) $fila->fecha, 0, 10),
+                'lugar' => $fila->lugar, 'institucion_id' => (int) $fila->institucion_id, 'institucion' => $fila->institucion,
+            ])->values(),
+            'ceremonias' => $ceremonias->map(fn (object $fila): array => [
+                'id' => (int) $fila->id, 'nombre' => $fila->nombre, 'evento_id' => (int) $fila->evento_id,
+                'institucion_id' => (int) $fila->institucion_id, 'evento_fecha' => substr((string) $fila->evento_fecha, 0, 10),
+                'evento_lugar' => $fila->evento_lugar,
+            ])->values(),
+        ], headers: ['Cache-Control' => 'no-store, private']);
+    }
+
     public function __invoke(Request $request): JsonResponse
     {
         $actor = $request->user();

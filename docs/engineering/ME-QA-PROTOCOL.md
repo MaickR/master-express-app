@@ -13,6 +13,7 @@ El detalle de niveles, resultados y almacenamiento está en [ME-REG-QA-01](STAND
 - La matriz versionada de ME-VEN-08 está en [ME-VEN-08](ME-VEN-08.md). Documentar una observación no la implementa, y una función implementada no queda aprobada hasta su prueba.
 - El total de una venta se coteja en la fila de la venta. No se acredita una suma calculada después de unir esa fila con sus líneas o sus recibos.
 - Registre por separado la operación que persistió y la respuesta que llegó al dispositivo. Para una respuesta perdida, coteje el UUID de cada operación, el resultado recuperado y la ausencia de duplicados en MySQL.
+- Una operación visible para otro rol se acredita con el recorrido permitido y con un caso denegado de la misma operación. Compartir un componente no acredita la sesión del otro rol.
 - Al comprobar aislamiento local, use dos cuentas en el mismo perfil de navegador y observe la copia, la cola y la sesión después del cambio. Para comprobar actualización entre sesiones activas, mida el intervalo observado y registre cualquier foco, reconexión o recarga que lo haya provocado. En Finanzas el intervalo de una consulta visible es de 20 segundos. No lo llame tiempo real.
 - Las reglas de [ME-FIN-05](ME-FIN-05.md) se demuestran con la prueba nombrada en cada una. Una etiqueta COP, un UUID abreviado como referencia o un archivo sin el período en el nombre son fallos de la fase, aunque la cifra sea correcta.
 - Android e iOS reales quedan para la aceptación de la PWA. Chrome de escritorio no los sustituye.

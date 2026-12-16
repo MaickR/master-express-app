@@ -497,3 +497,11 @@ Pruebas. PHPUnit de MySQL, carreras en procesos independientes, Chrome contra La
 ### Entrega de ME-FIN-05
 
 La auditoría del propietario, el folio interno, la bienvenida, la ayuda y el estado de cada observación están en [ME-FIN-05](../engineering/ME-FIN-05.md). El borrador de PR de F4 no incluye la migración del folio y no debe usarse tal cual. Esta fase no abre el PR.
+
+### Entrega de ME-FIN-FINAL
+
+Finanzas consulta sus propias constancias en Gastos, pestaña «Mis pagos registrados», con `GET /api/comercial/gastos/propios`. La consulta es de solo lectura, exige rol Finanzas activo y solo devuelve pagos cuyo `confirmado_por` es la cuenta de la sesión. No hay segundo historial ni exportación de pagos.
+
+Conciliación sustituye los campos numéricos por tres selectores opcionales: institución, evento y ceremonia. El evento no tiene nombre propio; se muestra con fecha, lugar e institución. Laravel sigue filtrando por los mismos identificadores y no cambia el cálculo de caja, cartera, recaudo ni gastos. La proyección `GET /api/comercial/conciliacion/ambitos` solo incluye registros que ya participan en una venta o un gasto.
+
+La congelación de encabezados de Excel queda como limitación aceptada de V1. No se agregan referencias bancarias obligatorias ni solicitudes de gasto urgente. Las preguntas 25, 27, 29, 30 y 32 siguen abiertas.

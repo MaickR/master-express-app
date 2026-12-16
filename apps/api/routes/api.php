@@ -25,6 +25,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:web', VerificarCuentaDeConsulta::class, 'throttle:100,1'])->prefix('comercial')->controller(ComercialController::class)->group(function (): void {
+    Route::get('/conciliacion/ambitos', [ConciliacionController::class, 'ambitos']);
     Route::get('/conciliacion', ConciliacionController::class);
     Route::get('/asignaciones', [AsignacionesComercialesController::class, 'index']);
     Route::post('/asignaciones', [AsignacionesComercialesController::class, 'actualizar']);
@@ -33,6 +34,7 @@ Route::middleware(['auth:web', VerificarCuentaDeConsulta::class, 'throttle:100,1
     Route::get('/asignaciones/revisiones', [AsignacionesComercialesController::class, 'revisiones']);
     Route::post('/asignaciones/revisiones/{revision}', [AsignacionesComercialesController::class, 'resolverRevision'])->whereNumber('revision');
     Route::get('/gastos/pendientes', [PagosGastosController::class, 'index']);
+    Route::get('/gastos/propios', [PagosGastosController::class, 'propios']);
     Route::post('/gastos/{gasto}/pago', [PagosGastosController::class, 'confirmar'])->whereUuid('gasto');
     Route::get('/resumen', 'resumen');
     Route::get('/panel-finanzas', 'panelFinanzas');
