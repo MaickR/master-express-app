@@ -165,6 +165,11 @@ export function PagoGasto({ nav, pago }) {
   const formulario = useRef(null);
   const veniaDe = useRef(fase);
   useEffect(() => {
+    if (!ocupada(fase)) return undefined;
+    document.body.dataset.operacion = 'activa';
+    return () => { delete document.body.dataset.operacion; };
+  }, [fase]);
+  useEffect(() => {
     if (fase !== veniaDe.current && ocupada(veniaDe.current)) (resultado.current ?? aviso.current ?? accion.current)?.focus();
     veniaDe.current = fase;
   }, [fase]);

@@ -83,22 +83,38 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
       navegar(panel?.ruta ?? '/');
     }
   }
-  async function aplicarClave(evento: FormEvent<HTMLFormElement>) {
+  async function confirmarIdentidad(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     if (enCurso.current) return;
-    marcarIntento(true);
-    avisarSeguridad('');
     if (!actual) {
       avisarActual('Ingresa tu contraseña actual.');
       campoActual.current?.focus();
       return;
     }
-    if (validarContrasenaNueva(clave.password) || clave.password !== clave.password_confirmation || repetida) return;
     enCurso.current = true;
     ocupar(true);
     avisarActual('');
     try {
-      await cambiarContrasenaPropia('contrasena', { ...clave, current_password: actual });
+      await cambiarPersonal('/api/mi-perfil/identidad', { current_password: actual }, ['current_password']);
+      escribirActual('');
+      await cliente.invalidateQueries({ queryKey: ['mi-perfil', identidad.id] });
+    } catch (error) {
+      avisarActual(error instanceof ErrorSesion && error.estado === 409 ? 'Verifica tu contraseña actual.' : mensajeSesion(error));
+    } finally {
+      enCurso.current = false;
+      ocupar(false);
+    }
+  }
+  async function aplicarClave(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (enCurso.current) return;
+    marcarIntento(true);
+    avisarSeguridad('');
+    if (validarContrasenaNueva(clave.password) || clave.password !== clave.password_confirmation || repetida) return;
+    enCurso.current = true;
+    ocupar(true);
+    try {
+      await cambiarContrasenaPropia('contrasena', clave);
       escribirClave(inicial);
       marcarIntento(false);
       await actualizarIdentidad();
@@ -189,17 +205,9 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
             </Tabs.Content>
             <Tabs.Content value="seguridad" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <Card><CardHeader><CardTitle>Seguridad de acceso</CardTitle></CardHeader><CardContent className="space-y-5">
-                <form onSubmit={aplicarClave} className="space-y-5" noValidate>
+                {datos.data.prueba_vigente ? <form onSubmit={aplicarClave} className="space-y-5" noValidate>
                   <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(13rem,0.75fr)]">
                     <div className="space-y-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="perfil-current_password">Contraseña actual</Label>
-                        <CampoContrasena ref={campoActual} id="perfil-current_password" name="current_password"
-                          autoComplete="current-password" etiqueta="contraseña actual" required disabled={ocupado}
-                          value={actual} onChange={evento => { escribirActual(evento.target.value); avisarActual(''); }}
-                          aria-invalid={Boolean(errorActual)} aria-describedby={errorActual ? 'error-clave-actual' : undefined} />
-                        {errorActual && <p id="error-clave-actual" className="text-sm text-destructive" role="alert">{errorActual}</p>}
-                      </div>
                       {camposClave.map(([campo, etiqueta, auto]) => <div key={campo} className="space-y-2">
                       <Label htmlFor={`perfil-${campo}`}>{etiqueta}</Label>
                       <CampoContrasena id={`perfil-${campo}`} name={campo} autoComplete={auto} etiqueta={etiqueta.toLowerCase()} required
@@ -224,7 +232,18 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
                   </div>
                   {errorSeguridad && <p role="alert" className="text-sm text-destructive">{errorSeguridad}</p>}
                   <Button id="actualizar-contrasena" disabled={ocupado}>{ocupado ? 'Actualizando…' : 'Actualizar contraseña'}</Button>
-                </form>
+                </form> : <form onSubmit={confirmarIdentidad} className="space-y-4" noValidate>
+                  <p className="text-sm text-muted-foreground">La comprobación del ingreso ya no está vigente. Confirma tu identidad una vez y después solo escribirás la contraseña nueva.</p>
+                  <div className="space-y-2">
+                    <Label htmlFor="perfil-current_password">Contraseña actual</Label>
+                    <CampoContrasena ref={campoActual} id="perfil-current_password" name="current_password"
+                      autoComplete="current-password" etiqueta="contraseña actual" required disabled={ocupado}
+                      value={actual} onChange={evento => { escribirActual(evento.target.value); avisarActual(''); }}
+                      aria-invalid={Boolean(errorActual)} aria-describedby={errorActual ? 'error-clave-actual' : undefined} />
+                    {errorActual && <p id="error-clave-actual" className="text-sm text-destructive" role="alert">{errorActual}</p>}
+                  </div>
+                  <Button disabled={ocupado}>{ocupado ? 'Confirmando…' : 'Confirmar identidad'}</Button>
+                </form>}
                 <div className="border-t pt-4">{datos.data.identificador_sin_buzon
                   ? <p className="text-sm text-muted-foreground">Esta cuenta no recupera la contraseña por correo. Un administrador puede generar una contraseña temporal.</p>
                   : <RecuperarDesdePerfil correo={datos.data.correo} verificado={datos.data.correo_verificado} />}</div>

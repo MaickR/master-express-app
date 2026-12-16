@@ -74,6 +74,7 @@ Route::middleware('auth:web')->prefix('mi-institucion')->controller(MiInstitucio
 Route::middleware(['auth:web', 'throttle:30,1'])->prefix('mi-perfil')->controller(MiPerfilController::class)->group(function (): void {
     Route::get('/', 'show');
     Route::post('/', 'guardar');
+    Route::post('/identidad', 'confirmarIdentidad')->middleware('throttle:8,1,identidad-propia:')->name('perfil.identidad');
     Route::post('/contrasena', 'contrasena')->middleware('throttle:8,1,clave-propia:')->name('perfil.contrasena');
     Route::post('/contrasena-inicial', 'contrasena')->middleware('throttle:8,1,clave-inicial:')->name('perfil.contrasena-inicial');
     Route::post('/correo/codigo-actual', 'solicitarCorreoVigente')->middleware('throttle:solicitar-recuperacion')->name('perfil.correo.vigente');

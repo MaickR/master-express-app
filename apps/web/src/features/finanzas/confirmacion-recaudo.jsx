@@ -21,6 +21,11 @@ export default function ConfirmacionRecaudo({ flujo, venta, recibo, actorId, avi
   const accion = useRef(null);
   const veniaDe = useRef(fase);
   useEffect(() => {
+    if (!ocupada) return undefined;
+    document.body.dataset.operacion = 'activa';
+    return () => { delete document.body.dataset.operacion; };
+  }, [ocupada]);
+  useEffect(() => {
     if (fase !== veniaDe.current && ['enviando', 'consultando'].includes(veniaDe.current)) {
       (resultado.current ?? aviso.current ?? accion.current)?.focus();
     }

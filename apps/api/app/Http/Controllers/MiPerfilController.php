@@ -43,6 +43,7 @@ class MiPerfilController extends Controller
             'requiere_correo_actual' => $this->requiereCorreoActual($cuenta),
             'correo_verificado' => $cuenta->email_verified_at !== null,
             'identificador_sin_buzon' => $cuenta->identificadorSinBuzon(),
+            'prueba_vigente' => PruebaDeIdentidad::vigente($request->session(), $cuenta),
         ]], headers: ['Cache-Control' => 'no-store']);
     }
 
@@ -61,6 +62,21 @@ class MiPerfilController extends Controller
         return response()->noContent(headers: ['Cache-Control' => 'no-store']);
     }
 
+    public function confirmarIdentidad(Request $request)
+    {
+        $datos = $request->validate(['current_password' => ['required', 'string', 'max:1024']]);
+        $cuenta = DB::transaction(function () use ($request, $datos): User {
+            $cuenta = $this->bloquear($request);
+            abort_if($cuenta->cambio_clave_pendiente, 403, 'Cambia tu contraseña temporal para continuar.');
+            abort_unless(Hash::check($datos['current_password'], $cuenta->password), 409, 'Verifica tu contraseña actual.');
+
+            return $cuenta;
+        }, 3);
+        PruebaDeIdentidad::registrar($request->session(), $cuenta);
+
+        return response()->noContent(headers: ['Cache-Control' => 'no-store']);
+    }
+
     public function contrasena(CambiarContrasenaPropia $request, RevocarSesiones $revocar)
     {
         $inicial = $request->routeIs('perfil.contrasena-inicial');
@@ -72,7 +88,8 @@ class MiPerfilController extends Controller
                 abort_unless(PruebaDeCambioInicial::vigente($request->session(), $cuenta), 409,
                     'Venció la comprobación de tu contraseña temporal. Cierra sesión y vuelve a ingresar.');
             } else {
-                abort_unless(Hash::check($request->validated('clave.current_password'), $cuenta->password), 409);
+                abort_unless(PruebaDeIdentidad::vigente($request->session(), $cuenta), 409,
+                    'Confirma tu identidad con la contraseña actual.');
             }
             $nueva = $request->validated('clave.password');
             if (Hash::check($nueva, $cuenta->password)) {

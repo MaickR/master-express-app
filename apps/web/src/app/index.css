@@ -232,6 +232,12 @@
   }
   .acceso .acceso__campo {
     background-color: var(--acceso-fondo);
+    min-width: 0;
+    max-width: 100%;
+  }
+  .panel-pagina :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
   }
   .acceso .acceso__accion {
     background-color: var(--acceso-accion);

@@ -59,7 +59,7 @@ function Filtros({ recibos, filtros, aplicar, invalidar }) {
       invalidar(false);
       formulario.onReset();
     }}
-    className="grid items-end gap-3 rounded-xl border bg-card p-4 font-medium sm:grid-cols-2 md:grid-cols-3 [&_input]:mt-1.5 [&_input]:font-normal">
+    className="grid items-end gap-3 rounded-xl border bg-card p-4 font-medium sm:grid-cols-2 md:grid-cols-3 [&_input]:mt-1.5 [&_input]:w-full [&_input]:min-w-0 [&_input]:max-w-full [&_input]:font-normal">
     <label className="min-w-0">{recibos ? 'Graduando, serie o número' : 'Vendedor'}
       <span className="relative block"><Input name={nombre} type="search" defaultValue={filtros[nombre]} maxLength={150}
         className="pr-9" placeholder={recibos ? 'Buscar' : 'Buscar nombre'} /><Search className="absolute right-3 top-3.5 size-4 text-muted-foreground" aria-hidden /></span>
@@ -87,8 +87,8 @@ function Filtros({ recibos, filtros, aplicar, invalidar }) {
 
 export function Tabla({ etiqueta, columnas, filas, presentar, ajuste = 'fijo' }) {
   const fijo = ajuste !== 'contenido';
-  return <table className={'block w-full min-[922px]:[@container(min-width:45rem)]:table min-[922px]:[@container(min-width:45rem)]:border-separate min-[922px]:[@container(min-width:45rem)]:border-spacing-0 min-[922px]:[@container(min-width:45rem)]:overflow-hidden min-[922px]:[@container(min-width:45rem)]:rounded-xl min-[922px]:[@container(min-width:45rem)]:border min-[922px]:[@container(min-width:45rem)]:bg-card ' + (fijo ? 'min-[922px]:[@container(min-width:45rem)]:table-fixed' : 'min-[922px]:[@container(min-width:45rem)]:table-auto')} aria-label={etiqueta}>
-    <thead className="sr-only bg-muted text-xs text-muted-foreground min-[922px]:[@container(min-width:45rem)]:not-sr-only">
+  return <div className="max-w-full overflow-x-auto"><table className={'block w-full min-[922px]:[@container(min-width:45rem)]:table min-[922px]:[@container(min-width:45rem)]:border-separate min-[922px]:[@container(min-width:45rem)]:border-spacing-0 min-[922px]:[@container(min-width:45rem)]:overflow-hidden min-[922px]:[@container(min-width:45rem)]:rounded-xl min-[922px]:[@container(min-width:45rem)]:border min-[922px]:[@container(min-width:45rem)]:bg-card ' + (fijo ? 'min-[922px]:[@container(min-width:45rem)]:table-fixed' : 'min-[922px]:[@container(min-width:45rem)]:table-auto')} aria-label={etiqueta}>
+    <thead className="hidden bg-muted text-xs text-muted-foreground min-[922px]:[@container(min-width:45rem)]:table-header-group">
       <tr>{columnas.map(([nombre, ancho, numero]) => <th key={nombre} scope="col" style={{ width: ancho }}
         className={'p-3 font-semibold ' + (numero ? 'text-right' : 'text-left')}>{nombre}</th>)}</tr>
     </thead>
@@ -99,7 +99,7 @@ export function Tabla({ etiqueta, columnas, filas, presentar, ajuste = 'fijo' })
           <div className={(columnas[i][3] === 'linea' ? 'w-max whitespace-nowrap ' : 'min-w-0 ') + (columnas[i][2] ? totales : '')}>{valor}</div>
         </td>)}
       </tr>)}</tbody>
-  </table>;
+  </table></div>;
 }
 
 export function Paginas({ datos, cambiar, etiqueta }) {
