@@ -26,7 +26,7 @@ El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habili
 | Cambiar instituciones, ceremonias, precios, usuarios o asignaciones | Según su panel | Denegado | Denegado |
 | Confirmar dinero únicamente en almacenamiento local | Denegado | Denegado | Denegado |
 
-Graduando e Institución no reciben facultades nuevas. Inventario sigue sin destino operativo.
+Graduando e Institución no reciben facultades nuevas. El rol `inventario` sigue sin destino operativo en el checkpoint. Taller es su nombre visible acordado para F1. La [matriz de construcción de Taller](ME-INVENTARIO.md#permisos-y-circuito-entre-roles) describe concesiones propuestas y acceso de supervisión, sujetos a sus respectivas validaciones.
 
 ## Historial y acceso vigente
 

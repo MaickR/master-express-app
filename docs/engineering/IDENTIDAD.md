@@ -3,9 +3,13 @@
 ## Implementado
 
 - `App\Models\User` usa `users` como identidad central. El esquema actual exige nombre, correo único y contraseña. Laravel aplica el hash de la contraseña y excluye la contraseña y el token de recuerdo de la serialización.
-- `App\Models\Rol` usa `roles`, con un identificador interno y un código único. Los códigos son `administrador`, `colaborador`, `vendedor`, `finanzas`, `inventario`, `graduando` e `institucion`. Inventario incluye Taller y Producción. Graduando incluye el portal Cliente/Graduando.
+- `App\Models\Rol` usa `roles`, con un identificador interno y un código único. Los códigos son `administrador`, `colaborador`, `vendedor`, `finanzas`, `inventario`, `graduando` e `institucion`. Graduando incluye el portal Cliente/Graduando.
 - `User::roles()` y `Rol::usuarios()` son relaciones Eloquent de muchos a muchos. `rol_user` registra las fechas de la asignación y usa una clave primaria compuesta por `user_id` y `rol_id` para impedir duplicados. Borrar una cuenta elimina sus vínculos. Borrar un rol asignado se rechaza.
 - `RolSeeder` agrega los códigos ausentes y conserva los identificadores y las fechas de los ya existentes. La asignación de roles se reserva al servidor. El modelo excluye los roles de la asignación masiva y la API carece de rutas que puedan concederlos.
+
+### Nombre visible planificado para Taller
+
+Taller es el nombre visible acordado en ME-TAL-F0A para el rol con código `inventario`. Producción e Inventario son destinos propuestos de Taller. El checkpoint mantiene este código en el catálogo interno, fuera de los roles habilitados de sesión y del selector de panel. Su habilitación exige coordinar React y Laravel según el [roadmap](../product/ME-INVENTARIO.md#roadmap-f0a). El rótulo por sí solo no modifica el esquema de identidad.
 
 ## Sesiones internas desde ME-AUTH1A
 

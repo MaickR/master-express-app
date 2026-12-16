@@ -8,7 +8,7 @@ MasterExpress Control se orienta a la operación de ceremonias de grado. El cat�
 - Colaborador
 - Vendedor
 - Finanzas
-- Inventario
+- Taller (código interno `inventario`)
 - Graduando
 - Institución
 
@@ -19,7 +19,7 @@ V1 se entrega sin autenticación multifactor (MFA). La matriz de permisos de est
 - Gestionar ceremonias y eventos.
 - Registrar graduandos y consultar la información de su operación.
 - Gestionar ventas, gastos, resúmenes financieros y reportes básicos.
-- Considerar los flujos de inventario e institución dentro del levantamiento de V1. Su alcance operativo y sus acciones quedan por validar.
+- Incluir Producción transversal como prioridad P0 de Taller, junto con la preparación por ceremonia y el control físico de Inventario. El alcance operativo y cada facultad se desarrollan según el [plan ME-TAL-F0A](ME-INVENTARIO.md) y las decisiones que correspondan. Conservar el ámbito vigente de Institución.
 
 El alcance describe el producto. La [línea base técnica](../engineering/BASELINE.md) identifica las capacidades observadas en el código y las verificaciones pendientes.
 
