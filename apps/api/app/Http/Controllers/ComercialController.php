@@ -442,6 +442,14 @@ class ComercialController extends Controller
         }
     }
 
+    /** Coincidencia exacta con el folio de la venta. No busca recibos, cuentas ni UUID. */
+    private function filtrarFolio(Builder $consulta, array $entrada): void
+    {
+        if (isset($entrada['folio'])) {
+            $consulta->where('ventas.folio', FolioVenta::interpretar($entrada['folio']));
+        }
+    }
+
     private function conImportes(Builder $consulta): Builder
     {
         return $consulta->selectRaw('CAST(COALESCE(pagos.abonado,0) AS CHAR) abonado_cop,
@@ -475,13 +483,15 @@ class ComercialController extends Controller
             'historial' => ['sometimes', 'boolean', 'prohibits:propias'],
             'vendedor' => ['sometimes', 'string', 'max:150'],
             'vendedor_id' => ['sometimes', 'integer', 'min:1'],
+            'folio' => ['sometimes', 'string', 'max:13', 'regex:'.FolioVenta::PATRON],
         ]);
         $propias = $request->boolean('propias');
         $consulta = $this->consultar($request->user(), $this->filtros($request), $propias);
+        $this->filtrarFolio($consulta, $entrada);
         $opciones = null;
         $consulta->select('ventas.id', 'ventas.registro_id', 'ventas.nombre_paquete', 'ventas.created_at')
             ->selectRaw('CAST(ventas.precio_cop AS CHAR) precio_cop')
-            ->selectRaw("CASE WHEN ventas.folio IS NULL THEN NULL ELSE CONCAT('V-', LPAD(ventas.folio, 6, '0')) END as folio");
+            ->selectRaw(FolioVenta::sql('ventas.folio').' as folio');
         if ($request->boolean('historial')) {
             $this->incluirAutoria($consulta, $request->user());
             $consulta->addSelect('ventas.vendedor_id');
@@ -528,11 +538,13 @@ class ComercialController extends Controller
             'desde' => ['sometimes', 'date_format:Y-m-d'],
             'hasta' => ['sometimes', 'date_format:Y-m-d', ...($request->filled('desde') ? ['after_or_equal:desde'] : [])],
             'propias' => ['sometimes', 'boolean'],
+            'folio' => ['sometimes', 'string', 'max:13', 'regex:'.FolioVenta::PATRON],
         ]);
         $actor = $request->user();
         $propias = $request->boolean('propias');
         $consulta = $this->ventasVisibles($actor, $propias)
             ->join('abonos', 'ventas.id', '=', 'abonos.venta_id');
+        $this->filtrarFolio($consulta, $entrada);
         foreach (['desde' => '>=', 'hasta' => '<'] as $campo => $signo) {
             if (isset($entrada[$campo])) {
                 $fecha = Carbon::parse($entrada[$campo], 'America/Bogota')->startOfDay();
@@ -554,7 +566,7 @@ class ComercialController extends Controller
             'abonos.created_at', 'abonos.confirmado_en', 'graduandos.nombre_completo as nombre', 'ceremonias.nombre as ceremonia',
             'vendedor_venta.name as vendedor'
         )->selectRaw('CAST(abonos.importe_cop AS CHAR) importe_cop')
-            ->selectRaw("CASE WHEN ventas.folio IS NULL THEN NULL ELSE CONCAT('V-', LPAD(ventas.folio, 6, '0')) END as folio");
+            ->selectRaw(FolioVenta::sql('ventas.folio').' as folio');
         if (Schema::hasTable('lineas_venta')) {
             $consulta->selectSub(DB::table('lineas_venta')->selectRaw('COUNT(*)')->whereColumn('lineas_venta.venta_id', 'ventas.id'), 'lineas_total');
         } else {
@@ -579,7 +591,7 @@ class ComercialController extends Controller
         return DB::transaction(function () use ($request, $filtros): JsonResponse {
             $consulta = $this->consultar($request->user(), $filtros)->select('ventas.id', 'ventas.nombre_paquete', 'ventas.created_at')
                 ->selectRaw('CAST(precio_cop AS CHAR) precio_cop')
-                ->selectRaw("CASE WHEN ventas.folio IS NULL THEN NULL ELSE CONCAT('V-', LPAD(ventas.folio, 6, '0')) END as folio");
+                ->selectRaw(FolioVenta::sql('ventas.folio').' as folio');
             $filas = $this->conImportes($consulta)
                 ->orderBy('ventas.created_at')->orderBy('ventas.id')->limit(1001)->get();
             abort_if($filas->count() > 1000, 422, 'Acota la consulta a un máximo de 1000 ventas por archivo.');

@@ -211,8 +211,14 @@ class MiPerfilController extends Controller
 
     public function guia(Request $request)
     {
-        $rol = $request->validate(['rol' => ['required', 'in:administrador,colaborador,vendedor,finanzas,graduando,institucion']])['rol'];
+        $datos = $request->validate([
+            'rol' => ['required', 'in:administrador,colaborador,vendedor,finanzas,graduando,institucion'],
+            'cuenta' => ['required', 'integer', 'min:1'],
+        ]);
+        $rol = $datos['rol'];
         $cuenta = $request->user();
+        // La cuenta que abrió la guía debe ser la de la sesión. Nunca marca la guía de otra persona.
+        abort_unless((int) $datos['cuenta'] === $cuenta->id, 409, 'La sesión cambió antes de guardar la guía.');
         abort_unless(in_array($rol, $cuenta->codigosDeSesion(), true), 403);
         DB::table('guias_rol')->insertOrIgnore(['user_id' => $cuenta->id, 'rol' => $rol, 'vista_en' => now()]);
 
