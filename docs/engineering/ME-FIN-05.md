@@ -138,3 +138,42 @@ Consultar no consume los pendientes. Confirmar un recaudo o registrar un pago s�
 ME-FIN-05A–D — OWNER AUDIT ADDRESSED / FINANCIAL INTEGRITY OF THE CONTROL SALE VERIFIED IN UI / CROSS-ROLE STANDARDS CONSOLIDATED / GO TÉCNICO CONDICIONADO / READY FOR INTEGRAL OWNER REVIEW.
 
 Condiciones visibles: selectores por nombre y congelación de Excel bloqueados por contrato o biblioteca; arranque en frío, anchos completos, lector físico, contraseña generada y suspensión de la cuenta nueva sin repetir en esta pasada. La aceptación humana no se presume.
+
+## ME-FIN-05E — Cierre de brechas
+
+Parte de `5f94c57`. No reemplaza la matriz anterior: las filas de abajo acreditan o mantienen lo que A–D dejó abierto.
+
+| ID | Hallazgo reproducido | Corrección | Prueba | Resultado |
+| --- | --- | --- | --- | --- |
+| E01 | El listado de ventas solo filtraba por nombre de vendedor. `FolioYGuiaTest` no buscaba | Filtro `folio` en Laravel, sobre la consulta autorizada, exacto. Acepta `V-000003` y `000003`. Un texto que no es folio responde 422 y no busca recibos, cuentas ni UUID | API en `FolioYGuiaTest` y Chrome en revisión: una fila, folio inexistente vacío, recibo `A-000184` rechazado, `V-000001` fuera de la página 1, combinación con estado, limpieza y regreso con foco. Otro vendedor obtiene 0 | PASS. Sustituye la parte de búsqueda de FIN05-B01 |
+| E02 | `LPAD(folio, 6)` en MySQL recorta: 1000000 y 1000001 devolvían `100000` | `FolioVenta::sql` usa `GREATEST(6, CHAR_LENGTH)`. PHP y SQL coinciden. Los folios ya asignados no se renumeraron | 1, 999999, 1000000 y 1000001. `V-000003` igual en Finanzas, Vendedor, Administración y en el Excel del 14 de diciembre | PASS |
+| E03 | La migración 000023 puede dejar una venta sin folio si hubo escritura concurrente, y la secuencia podía quedar por debajo del máximo | Migración posterior `000024`: numera solo los nulos, en orden `created_at, id`, y alinea la secuencia. `reservar()` toma el máximo de la tabla. No se reescribió 000023 | `FolioYGuiaTest` aplica 000024 sobre una venta anulada en folio y no toca la otra. `FolioConcurrenciaTest` en 3366, cuatro procesos reales: 3 ventas, 4 intenciones, folios consecutivos, un reintento y un 409 por contenido distinto. Rollback devuelve el número | PASS. No sustituye FIN05-D07 por una llamada secuencial |
+| E04 | `BienvenidaRol` mutaba `identidad.guias_vistas` y guardaba sin la cuenta que abrió el diálogo | El POST exige `cuenta` igual al actor. El cierre usa `actualizarIdentidad()`. Si falla, no se declara persistida y el panel sigue disponible | Chrome, contextos separados: primer ingreso, Escape, foco, recarga, segundo contexto, móvil simulado, multirrol, POST repetido, red cortada y respuesta 409 al cambiar de cuenta con la solicitud retenida | PASS. Complementa FIN05-A01 y A02 |
+| E05 | La ayuda no estaba en todos los destinos de Administración y un texto decía que Finanzas confirma sus propios recibos | `AyudaModulo` en cuentas, gastos, eventos, paquetes, reportes, resumen, asignaciones, instituciones, solicitudes, vinculación, graduandos y operaciones pendientes | Dos sesiones de Finanzas: la confirmación de una apareció en el panel de la otra a los 15,5 s y 18,8 s, sin recargar. Cadencia de 20 s, no tiempo real | PASS |
+| E06 | `InformeGastos` se llamaba `gastos-AAAA-MM-DD` con la fecha de generación y no revalidaba la cuenta. `importeExcel` e `importeMoneda` se mezclaban | Nombre `reporte_gastos_…` según el período. Revalidación de cuenta antes del archivo. Conteos sin formato de dinero. Encabezado en negrita, ajuste de texto y anchos también en Resumen, con `xlsx-js-style` 1.2.0, que ya era dependencia | `tests/finanzas-excel.mjs` lee el XML: negrita, `wrapText`, autofiltro y ausencia de `<pane>`. El archivo real `reporte_ventas_14_diciembre_2026.xlsx` trae `V-000003` con 500000, 200000, 120000, 380000, 80000 y 300000 | PASS en lo que la biblioteca escribe. Congelar filas sigue BLOCKED: ni SheetJS 0.18 ni xlsx-js-style 1.2.0 escriben el panel |
+| E07 | Selectores de institución, evento y ceremonia por nombre | `EventoPolicy` y `InstitucionesController` exigen administrador. No hay proyección segura dentro de las ventas que Finanzas ya consulta sin ampliar el catálogo | No se usó ruta administrativa ni se inventó un selector | BLOCKED. Se mantienen los ID. Complementa FIN05-C04 |
+| E08 | FIN05-D06 solo comparaba con la ficha anterior. El historial cabía en una página | 26 ventas y recibos sintéticos del 16 de diciembre, sin modificar `V-000003` | UI, API, SQL y Excel coinciden: 500000 / 200000 / 120000 / 80000 / 380000 / 300000. Historial 1–25 de 32 y ventas 1–25 de 30 | PASS. Sustituye el límite de una sola página de FIN05-B05 |
+| E09 | FIN05-D02 y D04 sin ejecutar | Alta desde Administración con contraseña generada de 45 caracteres. Ciclo suspender, revocar sesión, reactivar, retirar Finanzas y restituirlo. El historial de Eva Luz siguió atribuido mientras estuvo suspendida | Chrome en 5266, cuentas `f3-e05-*`, que no son el titular | PASS. Cierra D02 y D04 |
+| E10 | FIN05-D08 sin matriz | 12 vistas, anchos 320 a 1920, Claro, Oscuro y Sistema, y texto al 200 % en los anchos estrechos | 324 combinaciones, 0 desbordes al cierre. El botón de ayuda queda en 44 px a 390 px. Se corrigió el estiramiento del botón, el diálogo, los accesos rápidos y el corte de «Panel Principal» | PASS de la matriz emulada. Lector físico y equipos reales siguen NOT TESTED |
+| E11 | FIN05-D09 sin origen detenido | No se cambió la versión del Service Worker | Navegador nuevo con 5266 apagado: pantalla «Sin conexión», sin cifras. Al volver el origen se recuperó la operación `3e8ca987-780e-4252-8644-2fa5715cf6f3` como una sola venta, folio `V-001014`. La caché pública solo tiene la pantalla y los iconos | PASS. Cierra D09 en navegador. Android e iOS físicos siguen NOT TESTED |
+
+### Normas
+
+No se duplicaron reglas. EXPORT-02 ya prohibía afirmar un panel congelado que el archivo no tiene. La comprobación nueva es el XML. `tests/referencias-visibles.mjs` falla si vuelve un UUID recortado como referencia visible; eso no lo cubría el detector de etiquetas COP.
+
+### Pruebas de esta fase
+
+| Prueba | Resultado |
+| --- | --- |
+| `FolioYGuiaTest` y `FolioConcurrenciaTest` | PASS. La carrera se ejecutó en 3366 |
+| `SesionTest`, `OperacionComercialTest`, `ConciliacionFinanzasTest`, `PagoGastoTest` | PASS después de retirar de 3369 el residuo de una carrera corrida por error en esa base. La revisión 3367 no se tocó en esa limpieza |
+| Node, TypeScript, ESLint, Pint, `git diff --check` | PASS |
+| Chrome en 5267 | Búsqueda, cotejo, Excel, matriz visual y PWA según la tabla |
+
+La venta de control sigue en SQL: folio 3, 500000, 200000 registrados, 120000 confirmados.
+
+### Dictamen de 05E
+
+ME-FIN-05E — TECHNICAL GAPS CLOSED / FINANCIAL INTEGRITY VERIFIED / CROSS-ROLE REGRESSION PASS FOR FINANZAS, VENDEDOR AND ADMINISTRACIÓN / READY FOR OWNER ACCEPTANCE.
+
+Queda diferido, sin convertirlo en PASS: congelar filas de Excel, selectores por nombre y recorridos con sesión de Graduando, Institución y Colaborador, porque este entorno no tiene esas cuentas. La aceptación humana no se presume.

@@ -73,3 +73,5 @@ Las referencias indican el registro histórico o el código contrastado. La prue
 | Las reglas de F0 a F4 no evitaron la auditoría del propietario | Se citaban al cerrar y no tenían una comprobación de lo que la persona lee: folio, etiqueta COP, ayuda y bienvenida. ME-REG-OWNER-01 exige evidencia por regla. `tests/moneda-visible.mjs` cubre las etiquetas |
 | Un UUID abreviado parecía una referencia de venta | No es único ni explicable. El folio `V-` y seis dígitos es interno y no sustituye el UUID ni el recibo. ME-REG-REFERENCE-01 |
 | SheetJS 0.18 escribe anchos, autofiltro y formato numérico, y no congela filas ni ajusta texto | No afirmar en la interfaz una presentación que el archivo no contiene. ME-REG-EXPORT-02 |
+| `LPAD(folio, 6)` devolvía el mismo texto para 1000000 y 1000001 | MySQL recorta cuando el valor supera la longitud. El mínimo de seis dígitos se expresa con `GREATEST` y no se trunca. ME-FIN-05E |
+| La carrera de folios dejó ventas y un administrador en la base transaccional | Esa prueba confirma datos y corresponde a 3366. 3369 asume conteos globales vacíos |
