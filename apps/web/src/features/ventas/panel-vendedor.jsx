@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CalendarDays, Home, Package, Receipt, RefreshCw, UsersRound } from 'lucide-react';
 import PanelOperativo from '@/shared/components/PanelOperativo';
@@ -77,7 +78,7 @@ function PanelCuenta({ identidad }) {
 
   if (copia.sesionRechazada) return <p role="status">Comprobando el acceso a tu cuenta…</p>;
   return <ContextoCopiaVendedor.Provider value={copia}>
-    <PanelOperativo grupos={grupos} activo={seccion} rol="Vendedor" nombre={identidad.nombre} alSeleccionar={elegir} sincronizacion={copia}>
+    <PanelOperativo grupos={grupos} activo={seccion} rol="Vendedor" codigoRol="vendedor" nombre={identidad.nombre} alSeleccionar={elegir} sincronizacion={copia}>
       <div className="panel-pagina space-y-6">
         {seccion === 'panel' && <InicioVendedor identidad={identidad} borradores={borradores} />}
         {seccion === 'ceremonias' && <MisCeremonias actorId={identidad.id} />}
@@ -85,7 +86,7 @@ function PanelCuenta({ identidad }) {
         {seccion === 'catalogo' && <CatalogoVendedor actorId={identidad.id} />}
         {seccion === 'ventas' && <VentasVendedor actorId={identidad.id} borradores={borradores} />}
         {seccion === 'pendientes' && <>
-          <EncabezadoOperativo nivel={1} titulo="Operaciones pendientes" icono={RefreshCw}
+          <EncabezadoOperativo ayuda={<AyudaModulo id="pendientes-vendedor" />} nivel={1} titulo="Operaciones pendientes" icono={RefreshCw}
             acciones={<VolverAlOrigen origen={ubicacion.state?.origen} />} />
           <VistaBorradoresComerciales actorId={identidad.id} borradores={borradores} />
         </>}

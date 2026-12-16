@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarDays, CircleCheck, Clock3, FilePenLine, HandCoins, Home, Receipt, RefreshCw, UsersRound, Wallet } from 'lucide-react';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { nombreHumano } from '@/features/acceso/nombre-humano';
 import IndicadoresPanel from '@/shared/components/IndicadoresPanel';
 import { Button } from '@/shared/ui/button';
@@ -128,7 +129,7 @@ export default function InicioVendedor({ identidad, borradores }) {
   );
 
   return <>
-    <EncabezadoOperativo nivel={1} titulo="Panel Principal" icono={Home}
+    <EncabezadoOperativo nivel={1} titulo="Panel Principal" icono={Home} ayuda={<AyudaModulo id="panel-vendedor" />}
       descripcion={nombre ? `Hola, ${nombre}.` : undefined}
       acciones={hayInscripciones && paquetes > 0 && <Button className="min-h-11" asChild>
         <Link to={rutaVendedor('ventas', { nueva: 1 })} state={estadoNavegacion}>

@@ -1,4 +1,5 @@
-import { BarChart3, Building2, ChartPie, Download, FileSpreadsheet, GraduationCap, LayoutGrid, Package, Receipt, Wallet } from 'lucide-react';
+import { BarChart3, Building2, ChartPie, Download, FileSpreadsheet, GraduationCap, LayoutGrid, Package, Receipt, TriangleAlert, Wallet } from 'lucide-react';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { listarFiltrosGraduandos, listarGraduandos } from '@/features/graduandos/cliente-graduandos';
 import InformeAgrupado from './informe-agrupado';
@@ -13,7 +14,9 @@ import { formatoCOP, usarListaGastos, usarOpcionesGastos } from '@/features/fina
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import ImportesVenta from '@/features/ventas/importes-venta';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
+import { mensajeDescarga, useDescargaVigente } from './exportacion-segura';
 
 const tiposInforme = [
   ['operativo', 'Resumen operativo', LayoutGrid],
@@ -28,23 +31,31 @@ const tiposInforme = [
 ];
 const opcionesVacias = { eventos: [], instituciones: [], categorias: [] };
 const filtrarParametros = filtros => Object.fromEntries(Object.entries(filtros).filter(([,v]) => v));
-const fechaBogota = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date());
+const legiblesGastos = {
+  desde: 'Fecha del gasto desde', hasta: 'Fecha del gasto hasta', categoria: 'Categoría', estado: 'Estado', buscar: 'Búsqueda',
+  institucion_id: 'ID de institución', evento_id: 'ID de evento', ceremonia_id: 'ID de ceremonia',
+};
+const legibles = (filtros, nombres) => Object.fromEntries(Object.entries(filtros ?? {}).map(([clave, valor]) => [nombres[clave] ?? clave, valor]));
 
 function InformeGastos({ actorId, contexto }) {
   const [pagina, cambiar] = useState(1);
   const [filtros, filtrar] = useState(() => contexto ?? {});
   const consulta = usarListaGastos(actorId, pagina, filtros);
   const opciones = usarOpcionesGastos(actorId, true);
+  const iniciar = useDescargaVigente(actorId, filtros, ['administrador']);
   const descarga = useMutation({ retry: false, networkMode: 'always', mutationFn: async () => {
+    const comprobar = iniciar();
+    const signal = AbortSignal.timeout(20000);
     const parametros = new URLSearchParams(filtrarParametros(filtros));
-    const respuesta = await solicitar('/api/administracion/gastos/informe?' + parametros, AbortSignal.timeout(20000));
-    const datos = await respuesta.json();
-    const { crearLibro, descargarLibro, importeExcel } = await import('./libro-operativo');
-    const libro = crearLibro({ titulo: 'Gastos', generado: datos.generado_en, filtros: Object.keys(datos.filtros).length ? datos.filtros : { Alcance: 'Todos los gastos' },
-      encabezados: ['Referencia', 'Fecha', 'Concepto', 'Categoría', 'Importe COP', 'Estado'],
-      filas: datos.filas.map(f => [f.id, f.fecha, f.concepto, f.categoria, importeExcel(f.importe_cop), f.estado]),
-      totales: [['Vigentes COP', importeExcel(datos.totales.registrados_cop)], ['Anulados COP', importeExcel(datos.totales.anulados_cop)]] });
-    descargarLibro('gastos-' + datos.generado_en.slice(0,10) + '.xlsx', libro);
+    const datos = await (await solicitar('/api/administracion/gastos/informe?' + parametros, signal)).json();
+    await comprobar(signal);
+    const { crearLibro, descargarLibro, importeMoneda, nombreReporte } = await import('./libro-operativo');
+    const libro = crearLibro({ titulo: 'Gastos', generado: datos.generado_en,
+      filtros: Object.keys(datos.filtros).length ? legibles(datos.filtros, legiblesGastos) : { Alcance: 'Todos los gastos registrados, sin fecha inicial' },
+      encabezados: ['Fecha del gasto', 'Concepto', 'Categoría', 'Valor', 'Estado', 'Identificador técnico'],
+      filas: datos.filas.map(f => [f.fecha, f.concepto, f.categoria, importeMoneda(f.importe_cop), f.estado, f.id]),
+      totales: [['Gastos exportados', datos.filas.length], ['Vigentes', importeMoneda(datos.totales.registrados_cop)], ['Anulados', importeMoneda(datos.totales.anulados_cop)]] });
+    descargarLibro(nombreReporte('gastos', datos.filtros?.desde, datos.filtros?.hasta), libro);
   } });
   const d = consulta.isSuccess ? consulta.data : null;
   return <div className="space-y-3"><FiltrosGastos opciones={opciones.data ?? opcionesVacias} contexto={contexto}
@@ -57,7 +68,8 @@ function InformeGastos({ actorId, contexto }) {
       </div>
       {d.total_registros > 1000 && <p className="text-sm text-aviso">Acota los filtros a 1000 gastos por archivo.</p>}
       {d.data.length === 0 && <p className="panel-estado">Sin gastos para estos filtros.</p>}
-      {descarga.isError && <p role="alert">{descarga.error instanceof ErrorSesion && descarga.error.aviso.includes('1000') ? 'Acota los filtros a 1000 gastos por archivo.' : 'No se pudo generar el archivo. Revisa los filtros y vuelve a intentar.'}</p>}
+      {descarga.isError && <p role="alert">{descarga.error instanceof ErrorSesion && descarga.error.aviso?.includes('1000') ? 'Acota los filtros a 1000 gastos por archivo.'
+        : mensajeDescarga(descarga.error)}</p>}
       {d.data.map(f => <article key={f.id} className="flex flex-wrap items-start justify-between gap-2 break-words rounded-lg border bg-card p-3">
         <div><h4 className="font-semibold">{f.concepto}</h4><p className="text-sm text-muted-foreground">{fechaColombiana(f.fecha)} · {f.categoria} · {f.estado}</p></div>
         <strong className="tabular-nums">{formatoCOP(f.importe_cop)}</strong>
@@ -69,16 +81,23 @@ function InformeGastos({ actorId, contexto }) {
 function ResumenReporte({ actorId }) {
   const consulta = usarResumen(actorId);
   const d = consulta.isSuccess ? consulta.data : null;
-  const filas = !d ? [] : [
-    ['Graduandos', d.graduandos?.total], ['Inscripciones', d.graduandos?.inscripciones], ['Instituciones', d.instituciones],
-    ['Eventos', d.eventos?.total], ['Ceremonias', d.eventos?.ceremonias], ['Paquetes', d.paquetes], ['Colaboradores', d.colaboradores.total],
+  const indicadores = datos => [
+    ['Graduandos', datos.graduandos?.total], ['Inscripciones', datos.graduandos?.inscripciones], ['Instituciones', datos.instituciones],
+    ['Eventos', datos.eventos?.total], ['Ceremonias', datos.eventos?.ceremonias], ['Paquetes', datos.paquetes], ['Colaboradores', datos.colaboradores?.total],
   ];
+  const filas = d ? indicadores(d) : [];
   const titulo = 'Resumen operativo';
-  const descarga = useMutation({ mutationFn: async () => {
-    const { crearLibro, descargarLibro, importeExcel } = await import('./libro-operativo');
-    descargarLibro('resumen-operativo-' + fechaBogota() + '.xlsx', crearLibro({
-      titulo, generado: new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' }), filtros: { Período: 'Acumulado general' },
-      encabezados: ['Indicador', 'Valor'], filas: filas.map(([k,v]) => [k, v == null ? 'Sin información disponible' : k.endsWith('COP') ? importeExcel(v) : v]), totales: [],
+  const iniciar = useDescargaVigente(actorId, 'resumen', ['administrador']);
+  const descarga = useMutation({ retry: false, networkMode: 'always', mutationFn: async () => {
+    const comprobar = iniciar();
+    const signal = AbortSignal.timeout(20000);
+    const fresco = await (await solicitar('/api/administracion/resumen', signal)).json();
+    await comprobar(signal);
+    const generado = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota', dateStyle: 'short', timeStyle: 'medium' }).format(new Date());
+    const { crearLibro, descargarLibro, fechaArchivo } = await import('./libro-operativo');
+    descargarLibro(`reporte_resumen_operativo_historico_al_${fechaArchivo(generado)}.xlsx`, crearLibro({
+      titulo, generado, filtros: { Período: 'Acumulado de toda la operación hasta la generación' },
+      encabezados: ['Indicador', 'Cantidad'], filas: indicadores(fresco).map(([k, v]) => [k, v ?? 'Sin información disponible']), totales: [],
     }));
   } });
   return <section className="space-y-3"><h3 className="font-heading text-xl font-semibold">Resumen operativo</h3><p className="text-sm text-muted-foreground">Acumulado general · Bogotá</p>
@@ -87,57 +106,93 @@ function ResumenReporte({ actorId }) {
       <p className="text-sm text-muted-foreground">Actualizado · {fechaColombiana(consulta.dataUpdatedAt)}</p>
       <Button className="min-h-11" disabled={descarga.isPending} onClick={() => descarga.mutate()}><Download aria-hidden="true" /> Exportar a Excel</Button>
       </div>
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">{filas.map(([k,v]) => <div className="rounded-lg border bg-card p-4" key={k}><dt className="text-sm text-muted-foreground">{k}</dt><dd className="font-heading text-xl font-bold tabular-nums">{v == null ? 'Sin información disponible' : k.endsWith('COP') ? formatoCOP(v) : v}</dd></div>)}</dl>
-      {descarga.isError && <p role="alert">No se pudo generar el archivo.</p>}</>}
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">{filas.map(([k,v]) => <div className="rounded-lg border bg-card p-4" key={k}><dt className="text-sm text-muted-foreground">{k}</dt><dd className="font-heading text-xl font-bold tabular-nums">{v ?? 'Sin información disponible'}</dd></div>)}</dl>
+      {descarga.isError && <p role="alert">{mensajeDescarga(descarga.error)}</p>}</>}
   </section>;
 }
 
-function InformeAutoritativo({ actorId, ruta, titulo, archivo, columnas, presentar, consultar, mostrar, children, ajustarFiltros, reiniciar }) {
-  const [filtros, filtrar] = useState({});
+const LIMITE_ARCHIVO = 1000;
+const miles = new Intl.NumberFormat('es-CO');
+
+/**
+ * Vista previa paginada y archivo de la misma consulta autorizada.
+ * La descarga vuelve a consultar el servidor, que decide el límite, y descarta el archivo si cambió la cuenta o la consulta.
+ */
+function InformeAutoritativo({ actorId, inicial, ruta, titulo, archivo, columnas, presentar, consultar, mostrar, children, ajustarFiltros, reiniciar,
+  encabezado = true, unidad = 'registros', accionEnFiltros = false, alcance, legibles = {} }) {
+  const [filtros, filtrar] = useState(() => Object.fromEntries(Object.entries(inicial ?? {}).filter(([k, v]) => v && ['desde', 'hasta'].includes(k))));
+  const parametros = inicial ? { ...filtros, cuenta_finanzas: actorId } : filtros;
   const [pagina, cambiarPagina] = useState(1);
   const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(nuevos => {
     filtrar(nuevos);
     cambiarPagina(1);
+    descarga.reset();
   });
   const consulta = useQuery({ queryKey: ['informe-autoritativo', actorId, ruta, filtros, pagina], gcTime: 0, retry: false,
-    enabled: !rangoInvalido, queryFn: ({ signal }) => consultar(pagina, filtros, signal),
+    enabled: !rangoInvalido, queryFn: ({ signal }) => consultar(pagina, parametros, signal),
   });
-  const datos = rangoInvalido ? null : consulta.data;
-  const descarga = useMutation({ retry: false, mutationFn: async () => {
-    const respuesta = await solicitar(ruta + '?' + new URLSearchParams(filtros), AbortSignal.timeout(20000));
+  const iniciar = useDescargaVigente(actorId, filtros);
+  const datos = rangoInvalido || !consulta.isSuccess ? null : consulta.data;
+  const descarga = useMutation({ retry: false, networkMode: 'always', mutationFn: async () => {
+    const comprobar = iniciar();
+    const signal = AbortSignal.timeout(20000);
+    const respuesta = await solicitar(ruta + '?' + new URLSearchParams(parametros), signal);
     const informe = await respuesta.json();
-    const { crearLibro, descargarLibro, importeExcel } = await import('./libro-operativo');
-    const filas = presentar(informe, importeExcel);
-    descargarLibro(archivo + '-' + String(informe.generado_en).slice(0, 10) + '.xlsx', crearLibro({
-      titulo, generado: informe.generado_en, filtros: { Alcance: 'Consulta autorizada, máximo 1000 registros', ...informe.filtros },
-      encabezados: columnas, filas, totales: informe.totales ? Object.entries(informe.totales).map(([clave, valor]) => [clave, typeof valor === 'string' ? importeExcel(valor) : valor]) : [['Registros', informe.total]],
+    await comprobar(signal);
+    const { crearLibro, descargarLibro, importeMoneda, nombreReporte } = await import('./libro-operativo');
+    const filas = presentar(informe, importeMoneda);
+    const aplicados = Object.fromEntries(Object.entries(informe.filtros ?? {}).map(([clave, valor]) => [legibles[clave] ?? clave, valor]));
+    descargarLibro(nombreReporte(archivo, informe.filtros?.desde, informe.filtros?.hasta), crearLibro({
+      titulo, generado: informe.generado_en, filtros: { Alcance: alcance ?? 'Consulta autorizada, máximo 1000 registros', ...aplicados, 'Zona horaria': 'America/Bogota' },
+      encabezados: columnas, filas, totales: informe.totales
+        ? Object.entries(informe.totales).map(([clave, valor]) => [legibles[clave] ?? clave, clave.endsWith('_cop') ? importeMoneda(valor) : Number(valor)])
+        : [['Registros', informe.total]],
     }));
+  }, onError: error => {
+    if (error instanceof ErrorSesion && error.estado === 422) void consulta.refetch();
   } });
+  const excedido = (datos && datos.total > LIMITE_ARCHIVO) || (descarga.error instanceof ErrorSesion && descarga.error.estado === 422);
+  const conexion = typeof navigator === 'undefined' || navigator.onLine;
+  const boton = !excedido && <Button className="min-h-11" disabled={!datos || descarga.isPending || consulta.isFetching || !conexion}
+    onClick={() => descarga.mutate()}><Download aria-hidden="true" /> {descarga.isPending ? 'Preparando archivo…' : 'Exportar a Excel'}</Button>;
+  const falloDescarga = mensajeDescarga(descarga.error);
   return <section className="space-y-3">
-    <h3 className="font-heading text-xl font-semibold">{titulo}</h3>
-    <form className="grid items-end gap-3 rounded-lg border bg-card p-3 text-sm sm:grid-cols-2 xl:grid-cols-4 [&_input]:min-h-11"
+    {encabezado && <h3 className="font-heading text-xl font-semibold">{titulo}</h3>}
+    <form className="grid items-end gap-3 rounded-lg border bg-card p-3 text-sm sm:grid-cols-2 xl:grid-cols-4 [&_input]:min-h-11 [&_input]:min-w-0 [&_label]:min-w-0 [&_button]:h-auto [&_button]:whitespace-normal"
       aria-label={'Filtrar ' + titulo.toLowerCase()} {...formulario} onChange={evento => {
         ajustarFiltros?.(evento);
         formulario.onChange(evento);
-      }} onReset={() => { formulario.onReset(); reiniciar?.(); }}>
+      }} onReset={evento => {
+        if (inicial) {
+          evento.preventDefault();
+          for (const campo of evento.currentTarget.elements) if (campo.name) campo.value = '';
+        }
+        formulario.onReset(); reiniciar?.();
+      }}>
       {children}
-      {modificado && <Button type="reset" variant="outline" className="min-h-11">Limpiar filtros</Button>}
-      {rangoInvalido && <p role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
+      {(modificado || (inicial && Object.keys(filtros).length > 0)) && <Button type="reset" variant="outline" className="min-h-11">Limpiar filtros</Button>}
+      {accionEnFiltros && boton}
+      {rangoInvalido && <p role="alert" className="col-span-full text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>
     {!rangoInvalido && consulta.isPending && <p role="status">Consultando el informe…</p>}
     {consulta.isError && <p role="alert">El informe no está disponible. <Button variant="outline" onClick={() => consulta.refetch()}>Reintentar</Button></p>}
+    {excedido && <section className="flex gap-3 rounded-xl bg-aviso-suave p-4 text-aviso">
+      <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+      <div className="min-w-0 space-y-1"><h4 className="font-bold">{datos && datos.total > LIMITE_ARCHIVO ? 'La consulta tiene ' + miles.format(datos.total) + ' ' + unidad : 'La consulta supera ' + miles.format(LIMITE_ARCHIVO) + ' ' + unidad}</h4>
+        <p role="alert">Acota {unidad === 'ventas' ? 'las fechas' : 'los filtros'} a {miles.format(LIMITE_ARCHIVO)} {unidad} o menos para generar el archivo. No se generó un archivo parcial.</p></div>
+    </section>}
     {datos && <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/35 p-4">
-        <div><p className="font-semibold">{datos.total} registros coinciden</p>
-          <p className="text-sm text-muted-foreground">{datos.total > 1000 ? 'Acota los filtros a 1000 registros para exportar.' : 'El archivo incluye todos los resultados filtrados.'}</p></div>
-        <Button className="min-h-11" disabled={descarga.isPending || consulta.isFetching || datos.total > 1000}
-          onClick={() => descarga.mutate()}><Download aria-hidden="true" /> Exportar a Excel</Button>
+        <div><p className="font-semibold">{miles.format(datos.total)} {unidad} coinciden</p>
+          {!excedido && <p className="text-sm text-muted-foreground">El archivo incluye todos los resultados filtrados.</p>}</div>
+        {!accionEnFiltros && boton}
       </div>
-      {descarga.isError && <p role="alert">No se pudo generar el archivo. Revisa los filtros y vuelve a intentar.</p>}
+      {descarga.isError && !excedido && <p role="alert" className="rounded-xl bg-error-suave p-4 text-error">{falloDescarga}</p>}
       {datos.data.length ? <ul className="grid gap-2 lg:grid-cols-2">
-        {datos.data.map(fila => <li key={fila.id} className="rounded-lg border bg-card p-3">{mostrar(fila)}</li>)}
+        {datos.data.map(fila => <li key={fila.id} className="min-w-0 rounded-lg border bg-card p-3">{mostrar(fila)}</li>)}
       </ul> : <p className="panel-estado">Sin registros para estos filtros.</p>}
-      <Paginador pagina={pagina} ultima={datos.last_page} total={datos.total} desde={datos.from ?? datos.desde} hasta={datos.to ?? datos.hasta} hayMas={datos.hayMas} cambiar={cambiarPagina} />
+      <Paginador pagina={pagina} ultima={datos.last_page} total={datos.total} desde={datos.from ?? datos.desde} hasta={datos.to ?? datos.hasta} hayMas={datos.hayMas} cambiar={cambiarPagina}
+        etiqueta={excedido ? 'Muestra de la vista previa' : undefined} />
     </>}
   </section>;
 }
@@ -146,20 +201,27 @@ const consultarVentasInforme = async (pagina, filtros, signal) => (await solicit
   '/api/comercial/ventas?' + new URLSearchParams({ ...filtros, page: pagina }), signal,
 )).json();
 
-export function InformeVentas({ actorId }) {
-  return <InformeAutoritativo actorId={actorId} ruta="/api/comercial/ventas/informe" titulo="Ventas y recaudos" archivo="ventas"
-    columnas={['Venta', 'Paquete', 'Registro de la venta', 'Precio COP', 'Abonado COP', 'Recaudado COP', 'Saldo COP',
-      'Abonos por verificar COP', 'Máximo para nuevos abonos COP']}
-    consultar={consultarVentasInforme} mostrar={fila => <>
-      <p className="break-words font-semibold">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete}</p><p className="text-sm text-muted-foreground">{fechaColombiana(fila.created_at)}</p>
-      <p className="mt-2 text-sm tabular-nums">Vendido {formatoCOP(fila.precio_cop)} · Abonos {formatoCOP(fila.abonado_cop)} · Recaudado {formatoCOP(fila.recaudado_cop)}</p>
-      <p className="text-sm tabular-nums">Por verificar {formatoCOP(fila.por_verificar_cop)} · Saldo {formatoCOP(fila.saldo_cop)} · Máximo para abonos {formatoCOP(fila.maximo_cop)}</p>
-    </>}
-    presentar={(datos, importeExcel) => datos.filas.map(fila => [fila.id, fila.paquete, fila.registrada_en,
+const legiblesVentas = {
+  desde: 'Venta desde', hasta: 'Venta hasta', operaciones: 'Ventas', completas: 'Ventas pagadas', pendientes: 'Ventas con saldo',
+  vendido_cop: 'Valor vendido', abonado_cop: 'Abonos registrados', recaudado_cop: 'Recaudo confirmado', saldo_cop: 'Saldo por recaudar',
+};
+
+export function InformeVentas({ actorId, inicial, finanzas = false }) {
+  return <InformeAutoritativo actorId={actorId} inicial={inicial} ruta="/api/comercial/ventas/informe" titulo="Ventas y recaudos" archivo="ventas"
+    encabezado={!finanzas} accionEnFiltros={finanzas} unidad="ventas" legibles={legiblesVentas}
+    alcance="Ventas por fecha de venta en Bogotá, de todos los vendedores y estados. Máximo 1.000 ventas por archivo."
+    columnas={['Venta', 'Paquete', 'Registro de la venta (UTC)', 'Precio', 'Abonado', 'Recaudado', 'Saldo',
+      'Abonos por verificar', 'Máximo para nuevos abonos', 'Identificador técnico']}
+    consultar={consultarVentasInforme} mostrar={fila => <div className="space-y-3">
+      <div><p className="break-words font-semibold">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete}</p>
+        <p className="text-sm text-muted-foreground">{fila.folio || 'Venta'} · {fechaColombiana(fila.created_at)}</p></div>
+      <ImportesVenta venta={fila} alcance={finanzas ? 'finanzas' : 'completo'} />
+    </div>}
+    presentar={(datos, importeExcel) => datos.filas.map(fila => [fila.folio || fila.id, fila.paquete, fila.registrada_en,
       importeExcel(fila.precio_cop), importeExcel(fila.abonado_cop), importeExcel(fila.recaudado_cop), importeExcel(fila.saldo_cop),
-      importeExcel(fila.por_verificar_cop), importeExcel(fila.maximo_cop)])}>
-    <label>Venta desde<Input name="desde" type="date" /></label>
-    <label>Venta hasta<Input name="hasta" type="date" /></label>
+      importeExcel(fila.por_verificar_cop), importeExcel(fila.maximo_cop), fila.id])}>
+    <label>Venta desde<Input name="desde" defaultValue={inicial?.desde} type="date" /></label>
+    <label>Venta hasta<Input name="hasta" defaultValue={inicial?.hasta} type="date" /></label>
   </InformeAutoritativo>;
 }
 
@@ -205,7 +267,7 @@ function InformeGraduandos({ actorId }) {
 export default function Reportes({ actorId, exportar = false, inicial = 'operativo', contexto }) {
   const [informe, elegir] = useState(inicial);
   return <section className="space-y-5">
-    <EncabezadoOperativo titulo={exportar ? 'Exportar a Excel' : 'Reportes'} icono={exportar ? FileSpreadsheet : BarChart3}
+    <EncabezadoOperativo ayuda={<AyudaModulo id="reportes" />} titulo={exportar ? 'Exportar a Excel' : 'Reportes'} icono={exportar ? FileSpreadsheet : BarChart3}
       descripcion={exportar ? 'Elige un informe para descargar sus resultados con los filtros aplicados.' : 'Consulta los informes operativos y financieros y descarga sus resultados.'} />
     <div className="grid grid-cols-2 gap-2 rounded-xl border bg-card p-3 sm:grid-cols-3 xl:grid-cols-5" role="group" aria-label="Seleccionar informe">
       {tiposInforme.map(([codigo, nombre, Icono]) => <button type="button" key={codigo} aria-pressed={informe === codigo}

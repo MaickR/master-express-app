@@ -77,6 +77,15 @@ class SesionTest extends CasoMySql
         $this->solicitar('POST', $ruta, [], $sesion, mismoOrigen: true)->assertUnprocessable();
     }
 
+    public function test_pago_de_gasto_del_mismo_origen_exige_el_token_de_la_sesion(): void
+    {
+        config(['comercial.habilitado' => true, 'gastos.habilitados' => true]);
+        $sesion = $this->ingresar($this->crearUsuario(['finanzas']));
+        $ruta = '/api/comercial/gastos/'.Str::uuid().'/pago';
+        $this->solicitar('POST', $ruta, [], $sesion, enviarCsrf: false, mismoOrigen: true)->assertStatus(419);
+        $this->solicitar('POST', $ruta, [], $sesion, mismoOrigen: true)->assertUnprocessable();
+    }
+
     public function test_primer_ingreso_consume_la_prueba_y_renueva_solo_la_sesion_actual(): void
     {
         config(['comercial.habilitado' => true]);
@@ -138,18 +147,22 @@ class SesionTest extends CasoMySql
         $cambio = ['password' => $nueva, 'password_confirmation' => $nueva];
 
         $this->solicitar('POST', $ruta, $cambio, $actual, enviarCsrf: false, mismoOrigen: true)->assertStatus(419);
-        $this->solicitar('POST', $ruta, $cambio, $actual)->assertUnprocessable();
-        for ($intento = 1; $intento < 8; $intento++) {
-            $this->solicitar('POST', $ruta, ['current_password' => 'incorrecta'] + $cambio, $actual)->assertUnprocessable();
-        }
-        $cambio['current_password'] = $this->clave;
-        $this->solicitar('POST', $ruta, $cambio, $actual)->assertTooManyRequests();
-        $this->assertTrue(Hash::check($this->clave, $cuenta->fresh()->password));
-        $this->travel(1)->minutes();
+        $this->solicitar('POST', $ruta, $cambio + ['current_password' => $this->clave], $actual)->assertUnprocessable();
         $renovada = $this->solicitar('POST', $ruta, $cambio, $actual)->assertNoContent();
         $this->solicitar('GET', '/api/mi-sesion', [], $renovada)->assertOk();
         $this->solicitar('GET', '/api/mi-sesion', [], $segunda)->assertUnauthorized();
         $this->assertTrue(Hash::check($nueva, $cuenta->fresh()->password));
+        $this->travel(11)->minutes();
+        $siguiente = bin2hex(random_bytes(16));
+        $this->solicitar('POST', $ruta, ['password' => $siguiente, 'password_confirmation' => $siguiente], $renovada)->assertConflict();
+        for ($intento = 0; $intento < 8; $intento++) {
+            $this->solicitar('POST', '/api/mi-perfil/identidad', ['current_password' => 'incorrecta'], $renovada)->assertConflict();
+        }
+        $this->solicitar('POST', '/api/mi-perfil/identidad', ['current_password' => $nueva], $renovada)->assertTooManyRequests();
+        $this->travel(1)->minutes();
+        $this->solicitar('POST', '/api/mi-perfil/identidad', ['current_password' => $nueva], $renovada)->assertNoContent();
+        $this->solicitar('POST', $ruta, ['password' => $siguiente, 'password_confirmation' => $siguiente], $renovada)->assertNoContent();
+        $this->assertTrue(Hash::check($siguiente, $cuenta->fresh()->password));
     }
 
     public function test_login_identidad_rol_exclusivo_del_servidor_y_logout_con_rotacion(): void
@@ -183,6 +196,7 @@ class SesionTest extends CasoMySql
                 'nombre' => $usuario->name,
                 'correo' => $usuario->email,
                 'roles' => ['colaborador'],
+                'guias_vistas' => [],
             ]]);
         $this->solicitar('POST', '/logout', [], $login, enviarCsrf: false)->assertStatus(419);
         $logout = $this->solicitar('POST', '/logout', [], $login)->assertNoContent();
@@ -252,7 +266,7 @@ class SesionTest extends CasoMySql
         $graduando->forceFill(['activa' => true])->save();
         $login = $this->ingresar($graduando);
         $this->solicitar('GET', '/api/mi-sesion', [], $login)->assertOk()->assertExactJson(['data' => [
-            'id' => $graduando->id, 'nombre' => $graduando->name, 'correo' => $graduando->email, 'roles' => ['graduando'],
+            'id' => $graduando->id, 'nombre' => $graduando->name, 'correo' => $graduando->email, 'roles' => ['graduando'], 'guias_vistas' => [],
         ]]);
         foreach ([self::CUENTAS, '/api/instituciones', '/api/eventos'] as $ruta) {
             $this->solicitar('GET', $ruta, [], $login)->assertForbidden();

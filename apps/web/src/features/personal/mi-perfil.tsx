@@ -18,6 +18,7 @@ import CampoContrasena from '@/features/acceso/campo-contrasena';
 import { validarContrasenaNueva } from '@/features/acceso/validar-contrasena';
 import { CambiarCorreo, CambiarIdentificador, RecuperarDesdePerfil } from './correo-mi-perfil';
 import { consultarPerfil, cambiarPersonal, errorPersonal, etiquetasRoles } from './cliente-personal';
+import { BienvenidaRol, rolesConGuia } from '@/shared/components/bienvenida-rol';
 import CamposNombre, { type PartesDelNombre } from './campos-nombre';
 const Card = CardBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
 const CardHeader = CardHeaderBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
@@ -57,6 +58,7 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   const [errorSeguridad, avisarSeguridad] = useState('');
   const [repetida, marcarRepetida] = useState(false);
   const [ocupado, ocupar] = useState(false);
+  const [guia, abrirGuia] = useState<string | false>(false);
   const enCurso = useRef(false);
   const campoActual = useRef<HTMLInputElement>(null);
   const erroresClave = {
@@ -75,9 +77,32 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   function volver() {
     const origen = ubicacion.state?.origenPerfil;
     if (panel && typeof origen?.ruta === 'string' && origen.ruta.split('?')[0] === panel.ruta) {
-      navegar(origen.ruta, { state: origen.estado });
+      if (rol === 'finanzas') navegar(-1);
+      else navegar(origen.ruta, { state: origen.estado });
     } else {
       navegar(panel?.ruta ?? '/');
+    }
+  }
+  async function confirmarIdentidad(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (enCurso.current) return;
+    if (!actual) {
+      avisarActual('Ingresa tu contraseña actual.');
+      campoActual.current?.focus();
+      return;
+    }
+    enCurso.current = true;
+    ocupar(true);
+    avisarActual('');
+    try {
+      await cambiarPersonal('/api/mi-perfil/identidad', { current_password: actual }, ['current_password']);
+      escribirActual('');
+      await cliente.invalidateQueries({ queryKey: ['mi-perfil', identidad.id] });
+    } catch (error) {
+      avisarActual(error instanceof ErrorSesion && error.estado === 409 ? 'Verifica tu contraseña actual.' : mensajeSesion(error));
+    } finally {
+      enCurso.current = false;
+      ocupar(false);
     }
   }
   async function aplicarClave(evento: FormEvent<HTMLFormElement>) {
@@ -85,17 +110,11 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
     if (enCurso.current) return;
     marcarIntento(true);
     avisarSeguridad('');
-    if (!actual) {
-      avisarActual('Ingresa tu contraseña actual.');
-      campoActual.current?.focus();
-      return;
-    }
     if (validarContrasenaNueva(clave.password) || clave.password !== clave.password_confirmation || repetida) return;
     enCurso.current = true;
     ocupar(true);
-    avisarActual('');
     try {
-      await cambiarContrasenaPropia('contrasena', { ...clave, current_password: actual });
+      await cambiarContrasenaPropia('contrasena', clave);
       escribirClave(inicial);
       marcarIntento(false);
       await actualizarIdentidad();
@@ -126,19 +145,24 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   return (
     <PanelOperativo grupos={grupos} activo="perfil" rol={panel?.nombre ?? 'Mi perfil'} nombre={identidad.nombre} alSeleccionar={volver}
       alAbrirPerfil={() => document.getElementById('titulo-mi-perfil')?.focus()}>
-      <div className="panel-pagina max-w-5xl space-y-5 [&_input]:min-h-11 [&_button]:min-h-11">
+      <div className="panel-pagina max-w-5xl space-y-5 [&_input]:min-h-11 [&_button]:min-h-11 [&_button]:h-auto [&_button]:whitespace-normal">
         <EncabezadoOperativo nivel={1} id="titulo-mi-perfil" titulo="Mi perfil" icono={UserRound}
           descripcion="Actualiza tus datos personales y protege el acceso a tu cuenta." />
         {datos.isPending && <p role="status">Cargando tu perfil…</p>}
         {datos.isError && <div role="alert">{errorPersonal(datos.error)} <Button onClick={() => void datos.refetch()}>Reintentar</Button></div>}
         {datos.data && <>
-          <section aria-label="Identidad de la cuenta" className="flex items-center gap-4 rounded-xl border bg-card p-4 sm:gap-6 sm:p-6">
+          <section aria-label="Identidad de la cuenta" className="flex flex-wrap items-center gap-4 rounded-xl border bg-card p-4 sm:gap-6 sm:p-6">
             {persona ? <AvatarIniciales nombre={persona} nombres={datos.data.nombres} apellidos={datos.data.apellidos} className="size-16 text-xl sm:size-20 sm:text-2xl" />
               : <span aria-hidden="true" className="panel-avatar size-16 sm:size-20"><UserRound className="size-7" /></span>}
-            <div className="min-w-0 space-y-1">
+            <div className="min-w-[min(100%,12rem)] flex-1 space-y-1">
               <h2 className="break-words font-heading text-xl font-bold">{persona || 'Mi cuenta'}</h2>
               <p className="break-words text-sm text-muted-foreground">{datos.data.correo}</p>
-              <div className="flex flex-wrap gap-1.5">{roles.map(rol => <EstadoOperativo key={rol} tono="info">{rol}</EstadoOperativo>)}</div>
+              <div className="flex flex-wrap gap-1.5">{roles.map(nombreRol => <EstadoOperativo key={nombreRol} tono="info">{nombreRol}</EstadoOperativo>)}</div>
+              {(rol ? [rol] : identidad.roles).filter(codigo => rolesConGuia.includes(codigo)).map(codigo =>
+                <Button id={'guia-' + codigo} key={codigo} variant="outline" onClick={() => abrirGuia(codigo)}>
+                  {(rol ? [rol] : identidad.roles).filter(item => rolesConGuia.includes(item)).length === 1 ? 'Guía de mi rol' : 'Guía de ' + (paneles[codigo]?.nombre ?? codigo)}
+                </Button>)}
+              {guia && <BienvenidaRol codigo={guia} identidad={identidad} voluntaria restaurar={'guia-' + guia} alCerrar={() => abrirGuia(false)} />}
             </div>
           </section>
           <Tabs.Root value={pestana} onValueChange={valor => {
@@ -181,17 +205,9 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
             </Tabs.Content>
             <Tabs.Content value="seguridad" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <Card><CardHeader><CardTitle>Seguridad de acceso</CardTitle></CardHeader><CardContent className="space-y-5">
-                <form onSubmit={aplicarClave} className="space-y-5" noValidate>
+                {datos.data.prueba_vigente ? <form onSubmit={aplicarClave} className="space-y-5" noValidate>
                   <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(13rem,0.75fr)]">
                     <div className="space-y-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="perfil-current_password">Contraseña actual</Label>
-                        <CampoContrasena ref={campoActual} id="perfil-current_password" name="current_password"
-                          autoComplete="current-password" etiqueta="contraseña actual" required disabled={ocupado}
-                          value={actual} onChange={evento => { escribirActual(evento.target.value); avisarActual(''); }}
-                          aria-invalid={Boolean(errorActual)} aria-describedby={errorActual ? 'error-clave-actual' : undefined} />
-                        {errorActual && <p id="error-clave-actual" className="text-sm text-destructive" role="alert">{errorActual}</p>}
-                      </div>
                       {camposClave.map(([campo, etiqueta, auto]) => <div key={campo} className="space-y-2">
                       <Label htmlFor={`perfil-${campo}`}>{etiqueta}</Label>
                       <CampoContrasena id={`perfil-${campo}`} name={campo} autoComplete={auto} etiqueta={etiqueta.toLowerCase()} required
@@ -216,7 +232,18 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
                   </div>
                   {errorSeguridad && <p role="alert" className="text-sm text-destructive">{errorSeguridad}</p>}
                   <Button id="actualizar-contrasena" disabled={ocupado}>{ocupado ? 'Actualizando…' : 'Actualizar contraseña'}</Button>
-                </form>
+                </form> : <form onSubmit={confirmarIdentidad} className="space-y-4" noValidate>
+                  <p className="text-sm text-muted-foreground">La comprobación del ingreso ya no está vigente. Confirma tu identidad una vez y después solo escribirás la contraseña nueva.</p>
+                  <div className="space-y-2">
+                    <Label htmlFor="perfil-current_password">Contraseña actual</Label>
+                    <CampoContrasena ref={campoActual} id="perfil-current_password" name="current_password"
+                      autoComplete="current-password" etiqueta="contraseña actual" required disabled={ocupado}
+                      value={actual} onChange={evento => { escribirActual(evento.target.value); avisarActual(''); }}
+                      aria-invalid={Boolean(errorActual)} aria-describedby={errorActual ? 'error-clave-actual' : undefined} />
+                    {errorActual && <p id="error-clave-actual" className="text-sm text-destructive" role="alert">{errorActual}</p>}
+                  </div>
+                  <Button disabled={ocupado}>{ocupado ? 'Confirmando…' : 'Confirmar identidad'}</Button>
+                </form>}
                 <div className="border-t pt-4">{datos.data.identificador_sin_buzon
                   ? <p className="text-sm text-muted-foreground">Esta cuenta no recupera la contraseña por correo. Un administrador puede generar una contraseña temporal.</p>
                   : <RecuperarDesdePerfil correo={datos.data.correo} verificado={datos.data.correo_verificado} />}</div>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, ClipboardList, Eye, Package, UsersRound } from 'lucide-react';
 import { AccionIcono, AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { Button } from '@/shared/ui/button';
@@ -277,7 +278,7 @@ export function MisCeremonias({ actorId }) {
       onClick={() => abrirGraduandos(ceremonia)} />;
 
   return <section className="space-y-5">
-    <EncabezadoOperativo nivel={1} titulo="Ceremonias" descripcion="Consulta la programación y el historial de tu ámbito vigente."
+    <EncabezadoOperativo nivel={1} titulo="Ceremonias" descripcion="Consulta la programación y el historial de tu ámbito vigente." ayuda={<AyudaModulo id="ceremonias" />}
       icono={CalendarDays} acciones={<VolverAlOrigen origen={listado.estado?.origen} />} />
     <FiltrosVendedor seccion="ceremonias" listado={listado} opciones={consulta.datos?.opciones} />
     <EstadoConsulta consulta={consulta} cargando="Consultando ceremonias…" vacio={consulta.local && filtros.programacion === 'historica'
@@ -318,7 +319,7 @@ export function MisGraduandos({ actorId }) {
     aria-label={'Atender inscripción de ' + inscripcion.nombre} onClick={() => atender(inscripcion)} />;
 
   return <section className="space-y-5">
-    <EncabezadoOperativo nivel={1} titulo="Graduandos" descripcion="Consulta las inscripciones de tu ámbito y continúa la atención comercial." icono={UsersRound}
+    <EncabezadoOperativo nivel={1} titulo="Graduandos" descripcion="Consulta las inscripciones de tu ámbito y continúa la atención comercial." icono={UsersRound} ayuda={<AyudaModulo id="graduandos-vendedor" />}
       acciones={<div className="flex flex-wrap gap-2">
         <RegistroOperativo actorId={actorId} ceremonias={consulta.datos?.opciones?.ceremonias} ceremoniaId={filtros.ceremonia_id}
           enLinea={consulta.disponible} alRegistrar={alRegistrar} />
@@ -391,7 +392,7 @@ export function CatalogoVendedor({ actorId }) {
   const permitirSeleccion = consulta.datos && (!seleccion.registro_id || inscripcion.datos);
 
   return <section className="space-y-5">
-    <EncabezadoOperativo nivel={1} titulo="Catálogo de paquetes" icono={Package}
+    <EncabezadoOperativo nivel={1} titulo="Catálogo de paquetes" icono={Package} ayuda={<AyudaModulo id="catalogo" />}
       acciones={<VolverAlOrigen origen={estado?.origen} />} />
     {seleccion.registro_id && <aside aria-label="Inscripción seleccionada">
       {/^[1-9]\d{0,19}$/.test(seleccion.registro_id)

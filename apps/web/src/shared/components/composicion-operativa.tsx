@@ -4,16 +4,19 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 import { buttonVariants } from '@/shared/ui/button';
 import { cn } from '@/shared/lib/utils';
 
-export function EncabezadoOperativo({ titulo, descripcion, icono: Icono, acciones, nivel = 2, id, referencia }: {
-  titulo: string; descripcion: string; icono?: LucideIcon; acciones?: ReactNode; nivel?: 1 | 2; id?: string; referencia?: Ref<HTMLHeadingElement>;
+export function EncabezadoOperativo({ titulo, descripcion, icono: Icono, acciones, ayuda, nivel = 2, id, referencia }: {
+  titulo: string; descripcion: string; icono?: LucideIcon; acciones?: ReactNode; ayuda?: ReactNode; nivel?: 1 | 2; id?: string; referencia?: Ref<HTMLHeadingElement>;
 }) {
   const Titulo = nivel === 1 ? 'h1' : 'h2';
   return <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border border-l-4 border-l-primary bg-card p-4 sm:p-6">
-    <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+    <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
       {Icono && <span className="panel-indicador__icono shrink-0"><Icono aria-hidden="true" className="size-5" /></span>}
-      <div className="min-w-0">
-        <Titulo id={id} ref={referencia} data-titulo-operativo tabIndex={-1} className="break-words font-heading text-2xl font-bold tracking-tight sm:text-3xl">{titulo}</Titulo>
-        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{descripcion}</p>
+      <div className="min-w-[min(100%,10rem)] flex-1">
+        <div className="flex flex-wrap items-start gap-2">
+          <Titulo id={id} ref={referencia} data-titulo-operativo tabIndex={-1} className="min-w-0 max-w-full hyphens-auto break-words font-heading text-2xl font-bold tracking-tight sm:text-3xl">{titulo}</Titulo>
+          {ayuda}
+        </div>
+        {descripcion ? <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{descripcion}</p> : null}
       </div>
     </div>
     {acciones && <div className="flex flex-wrap items-center gap-2">{acciones}</div>}
@@ -28,14 +31,14 @@ export function AvatarIniciales({ nombre, nombres, apellidos, className }: {
   return <span aria-hidden="true" className={cn('grid size-11 shrink-0 place-items-center rounded-full bg-[hsl(var(--primary-suave))] font-semibold text-[hsl(var(--primary-suave-foreground))]', className)}>{iniciales || '—'}</span>;
 }
 
-export function EstadoOperativo({ children, tono = 'neutro' }: {
-  children: ReactNode; tono?: 'neutro' | 'exito' | 'aviso' | 'error' | 'info';
+export function EstadoOperativo({ children, tono = 'neutro', continuo = false }: {
+  children: ReactNode; tono?: 'neutro' | 'exito' | 'aviso' | 'error' | 'info'; continuo?: boolean;
 }) {
   const colores = {
     neutro: 'bg-muted text-foreground', exito: 'bg-exito-suave text-exito', aviso: 'bg-aviso-suave text-aviso',
     error: 'bg-error-suave text-error', info: 'bg-info-suave text-info',
   };
-  return <span className={cn('inline-flex w-fit max-w-full items-center rounded-full px-2.5 py-1 text-xs font-semibold', colores[tono])}>{children}</span>;
+  return <span className={cn('inline-flex w-fit max-w-full items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold', continuo && 'shrink-0 whitespace-nowrap', colores[tono])}>{children}</span>;
 }
 
 export function AccionIcono({ etiqueta, icono: Icono, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {

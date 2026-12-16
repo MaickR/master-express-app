@@ -8,22 +8,87 @@ use App\Models\Gasto;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 class PagosGastosController extends Controller
 {
+    private const CAMPOS_PAGO = ['operation_id', 'revision', 'fecha_pago', 'medio', 'referencia'];
+
+    /**
+     * Pendientes de pago en el ámbito global provisional de Finanzas.
+     * `gasto` relee un único pendiente para revalidar la revisión cotejada. Una respuesta vacía
+     * solo indica que ya no figura entre los pendientes, sin distinguir pago, anulación o inexistencia.
+     */
     public function index(Request $request): JsonResponse
     {
-        $this->autorizar($request->user());
+        $actor = $request->user();
+        $this->autorizar($actor);
         if (! config('gastos.habilitados') || ! Schema::hasTable('pagos_gastos')) {
             return response()->json(['disponible' => false], headers: ['Cache-Control' => 'no-store, private']);
         }
-        $datos = $request->validate(['page' => ['nullable', 'integer', 'between:1,100000']]);
-        $filas = ConsultarGastos::filtrar(['estado' => 'registrado'])
-            ->whereNotExists(fn ($pago) => $pago->selectRaw('1')->from('pagos_gastos')->whereColumn('gasto_id', 'gastos.id'))
-            ->orderByDesc('fecha')->orderBy('id')->paginate(25, ['id', 'concepto', 'categoria', 'fecha', 'importe_cop', 'revision'],
-                page: (int) ($datos['page'] ?? 1));
+        $datos = $request->validate([
+            'page' => ['nullable', 'integer', 'between:1,100000'],
+            'gasto' => ['sometimes', 'uuid', 'prohibits:page'],
+        ]);
+        $consulta = ConsultarGastos::pendientesDePago()
+            ->select('id', 'concepto', 'categoria', 'fecha', 'importe_cop', 'revision')
+            ->selectRaw('responsable_id = ? AS propio', [$actor->id]);
+        if (isset($datos['gasto'])) {
+            $consulta->whereKey(strtolower($datos['gasto']));
+        }
+        $filas = $consulta->orderByDesc('fecha')->orderBy('id')->paginate(25, page: (int) ($datos['page'] ?? 1));
+        $filas->getCollection()->each(fn (Gasto $gasto) => $gasto->setAttribute('propio', (bool) $gasto->propio));
+
+        return response()->json($filas, headers: ['Cache-Control' => 'no-store, private']);
+    }
+
+    /**
+     * Constancias de pagos registrados por la cuenta autenticada. Un gasto ajeno,
+     * pendiente o inexistente devuelve una página vacía, sin revelar su estado.
+     */
+    public function propios(Request $request): JsonResponse
+    {
+        $actor = $request->user();
+        $this->autorizar($actor);
+        if (! config('gastos.habilitados') || ! Schema::hasTable('pagos_gastos')) {
+            return response()->json(['disponible' => false], headers: ['Cache-Control' => 'no-store, private']);
+        }
+        $datos = $request->validate([
+            'page' => ['nullable', 'integer', 'between:1,100000'],
+            'buscar' => ['sometimes', 'string', 'max:150'],
+            'desde' => ['sometimes', 'date_format:Y-m-d'],
+            'hasta' => ['sometimes', 'date_format:Y-m-d', ...($request->filled('desde') ? ['after_or_equal:desde'] : [])],
+            'gasto' => ['sometimes', 'uuid', 'prohibits:page,buscar,desde,hasta'],
+        ]);
+        $consulta = DB::table('pagos_gastos as p')
+            ->join('gastos as g', 'g.id', '=', 'p.gasto_id')
+            ->where('p.confirmado_por', $actor->id)
+            ->select('g.id', 'g.concepto', 'g.categoria')
+            ->selectRaw('CAST(g.importe_cop AS CHAR) as importe_cop')
+            ->addSelect('p.fecha_pago', 'p.confirmado_en', 'p.medio', 'p.referencia');
+        if (isset($datos['gasto'])) {
+            $consulta->where('g.id', strtolower($datos['gasto']));
+        }
+        if (isset($datos['buscar'])) {
+            $patron = '%'.strtr($datos['buscar'], ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $consulta->whereRaw("g.concepto LIKE ? ESCAPE '!'", [$patron]);
+        }
+        foreach (['desde' => '>=', 'hasta' => '<='] as $campo => $operador) {
+            if (isset($datos[$campo])) {
+                $consulta->where('p.fecha_pago', $operador, $datos[$campo]);
+            }
+        }
+        $filas = $consulta->orderByDesc('p.fecha_pago')->orderByDesc('p.confirmado_en')->orderBy('g.id')
+            ->paginate(25, page: (int) ($datos['page'] ?? 1));
+        $filas->getCollection()->transform(function (object $fila) use ($actor): object {
+            $fila->confirmador = $actor->name;
+            $fila->confirmado_en = Carbon::parse($fila->confirmado_en)->utc()->toIso8601ZuluString();
+
+            return $fila;
+        });
 
         return response()->json($filas, headers: ['Cache-Control' => 'no-store, private']);
     }
@@ -33,6 +98,10 @@ class PagosGastosController extends Controller
         $this->autorizar($request->user());
         abort_unless(config('gastos.habilitados') && Schema::hasTable('pagos_gastos'), 503,
             'La confirmación de gastos todavía no está disponible.');
+        $ajenos = array_diff(array_keys($request->getPayload()->all()), self::CAMPOS_PAGO);
+        if ($ajenos) {
+            throw ValidationException::withMessages(['cuerpo' => 'La solicitud incluye datos que el servidor determina.']);
+        }
         $datos = $request->validate([
             'operation_id' => ['required', 'uuid'],
             'revision' => ['required', 'integer', 'between:1,4294967294'],
@@ -52,18 +121,23 @@ class PagosGastosController extends Controller
             abort_if((int) $registro->responsable_id === $actor->id, 403, 'Otra persona debe confirmar el pago.');
             $previa = AuditoriaGasto::query()->where('actor_id', $actor->id)->where('operation_id', $operacion)->first();
             if ($previa) {
-                abort_unless(hash_equals($previa->huella, $huella), 409);
+                abort_unless(hash_equals($previa->huella, $huella), 409, 'Esta operación ya se usó con otros datos.');
 
                 return $previa->resultado;
             }
             abort_if($registro->anulado_en || DB::table('pagos_gastos')->where('gasto_id', $gasto)->exists(), 409,
                 'El gasto ya fue pagado o anulado.');
             abort_unless($registro->revision === (int) $datos['revision'], 409, 'El gasto cambió. Revisa el importe vigente.');
+            $instante = now()->startOfSecond();
             $pago = ['gasto_id' => $gasto, 'fecha_pago' => $datos['fecha_pago'], 'confirmado_por' => $actor->id,
-                'confirmado_en' => now(), 'medio' => $datos['medio'] ?? null, 'referencia' => $datos['referencia'] ?? null];
+                'confirmado_en' => $instante, 'medio' => $datos['medio'] ?? null, 'referencia' => $datos['referencia'] ?? null];
             DB::table('pagos_gastos')->insert($pago);
             $registro->increment('revision');
-            $resultado = $pago + ['importe_cop' => $registro->importe_cop, 'revision' => $registro->revision];
+            $resultado = ['confirmado_en' => $instante->toIso8601ZuluString()] + $pago + [
+                'importe_cop' => $registro->importe_cop, 'revision' => $registro->revision,
+                'concepto' => $registro->concepto, 'categoria' => $registro->categoria,
+                'confirmador' => $actor->name, 'operation_id' => $operacion,
+            ];
             $auditoria = new AuditoriaGasto;
             $auditoria->forceFill(['gasto_id' => $gasto, 'actor_id' => $actor->id, 'accion' => 'pagar',
                 'operation_id' => $operacion, 'huella' => $huella, 'resultado' => $resultado])->saveOrFail();

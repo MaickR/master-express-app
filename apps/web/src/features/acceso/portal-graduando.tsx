@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type HTMLAttributes } from 'react';
 import { ArrowRight, CircleUserRound, GraduationCap, House } from 'lucide-react';
 import PanelOperativo from '@/shared/components/PanelOperativo';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Separator } from '@/shared/ui/separator';
@@ -34,15 +35,18 @@ export default function PortalGraduando({ identidad }: { identidad: Identidad })
   const verificado = identidad.roles.includes('graduando');
 
   return (
-    <PanelOperativo grupos={grupos} activo={seccion} rol="Graduando" nombre={identidad.nombre}
+    <PanelOperativo grupos={grupos} activo={seccion} rol="Graduando" codigoRol="graduando" nombre={identidad.nombre}
       alSeleccionar={elegirSeccion} alAbrirPerfil={() => elegirSeccion('perfil')}>
       <div className="panel-pagina max-w-4xl space-y-6">
         <header className={inicio ? 'panel-portada' : 'portal-encabezado'}>
-          <div className="min-w-0 [overflow-wrap:anywhere]">
-            <h1 ref={titulo} tabIndex={-1}>
-              {inicio ? (nombre ? `Hola, ${nombre}` : 'Portal de Graduandos') : 'Mi perfil'}
-            </h1>
-            {inicio && <p>Consulta el estado de tu cuenta y tus datos de perfil.</p>}
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 [overflow-wrap:anywhere]">
+            <div className="min-w-[min(100%,10rem)] flex-1">
+              <h1 ref={titulo} tabIndex={-1}>
+                {inicio ? (nombre ? `Hola, ${nombre}` : 'Portal de Graduandos') : 'Mi perfil'}
+              </h1>
+              {inicio && <p>Consulta el estado de tu cuenta y tus datos de perfil.</p>}
+            </div>
+            {inicio && <AyudaModulo id="portal-graduando" />}
           </div>
         </header>
         {inicio ? (

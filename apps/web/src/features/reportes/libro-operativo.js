@@ -1,4 +1,8 @@
-import { utils, write } from 'xlsx';
+import XLSX from 'xlsx-js-style';
+
+const { utils, write } = XLSX;
+
+export { fechaArchivo, periodoArchivo, nombreReporte } from './nombre-archivo.js';
 
 /** Evita que un texto del usuario se interprete como fórmula al abrir el archivo. */
 export function celdaSegura(valor) {
@@ -7,6 +11,7 @@ export function celdaSegura(valor) {
   return /^[=+\-@\t\r]/.test(texto) && !/^-?\d+$/.test(texto) ? `'${texto}` : texto;
 }
 
+/** Entero exacto: número si es seguro, texto si excede quince cifras o tiene ceros iniciales. */
 export function importeExcel(cadena) {
   const texto = String(cadena ?? '');
   if (!/^-?\d+$/.test(texto) || texto.replace('-', '').length > 15) return texto;
@@ -14,15 +19,71 @@ export function importeExcel(cadena) {
   return Number.isSafeInteger(numero) && String(numero) === texto ? numero : texto;
 }
 
+export const formatoPeso = '$#,##0;-$#,##0';
+const anchoMaximo = 42;
+const borde = { style: 'thin', color: { rgb: 'D8CBB5' } };
+const encabezado = {
+  font: { bold: true, color: { rgb: '16181D' } },
+  fill: { patternType: 'solid', fgColor: { rgb: 'F3E7CF' } },
+  alignment: { vertical: 'center', wrapText: true },
+  border: { bottom: borde },
+};
+const ajustado = { alignment: { vertical: 'top', wrapText: true } };
+
+/** Importe para el libro. Solo los campos de dinero usan esta marca; los conteos van como número simple. */
+export function importeMoneda(cadena) {
+  return { moneda: true, valor: importeExcel(cadena) };
+}
+
+function textoVisible(valor) {
+  if (valor && typeof valor === 'object') return String(valor.valor ?? valor.v ?? '');
+  return valor == null ? '' : String(valor);
+}
+
+function celda(valor, estilo) {
+  if (valor && typeof valor === 'object' && valor.moneda === true) {
+    return typeof valor.valor === 'number'
+      ? { v: valor.valor, t: 'n', z: formatoPeso }
+      : { v: celdaSegura(valor.valor), t: 's', s: { alignment: { horizontal: 'right' } } };
+  }
+  const limpio = celdaSegura(valor);
+  if (typeof limpio === 'number') return { v: limpio, t: 'n' };
+  return { v: limpio, t: 's', ...(estilo ?? (limpio.length > anchoMaximo ? { s: ajustado } : {})) };
+}
+
+function hoja(filas, estiloPrimeraFila) {
+  const ws = utils.aoa_to_sheet([[]]);
+  filas.forEach((fila, r) => fila.forEach((valor, c) => {
+    ws[utils.encode_cell({ r, c })] = celda(valor, r === 0 && estiloPrimeraFila ? { s: estiloPrimeraFila } : undefined);
+  }));
+  const columnas = Math.max(1, ...filas.map(fila => fila.length));
+  ws['!ref'] = utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(filas.length - 1, 0), c: columnas - 1 } });
+  ws['!cols'] = Array.from({ length: columnas }, (_, c) => ({
+    wch: Math.min(anchoMaximo, Math.max(12, ...filas.map(fila => textoVisible(fila[c]).length + 2))),
+  }));
+  return ws;
+}
+
+/**
+ * Hoja Registros con encabezado, anchos, autofiltro y formato de pesos. Hoja Resumen con período, filtros y totales.
+ * SheetJS 0.18 no escribe paneles congelados: el encabezado no queda fijo al desplazarse.
+ */
 export function crearLibro({ titulo, generado, filtros, encabezados, filas, totales }) {
   const libro = utils.book_new();
-  const limpiar = fila => fila.map(celdaSegura);
-  utils.book_append_sheet(libro, utils.aoa_to_sheet([limpiar(encabezados), ...filas.map(limpiar)]), 'Registros');
-  utils.book_append_sheet(libro, utils.aoa_to_sheet([
+  const registros = hoja([encabezados, ...filas], encabezado);
+  registros['!autofilter'] = { ref: utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(filas.length, 1), c: encabezados.length - 1 } }) };
+  utils.book_append_sheet(libro, registros, 'Registros');
+  const resumen = hoja([
     ['Informe', titulo], ['Generado en Bogotá', generado], ...Object.entries(filtros),
-    ['Representación COP', 'Los importes de más de quince dígitos se conservan como texto exacto.'],
+    ['Valores', 'Importes con símbolo $. Los enteros de más de quince dígitos se conservan como texto exacto.'],
     ...totales,
-  ].map(limpiar)), 'Resumen');
+  ]);
+  resumen['!cols'] = [{ wch: Math.min(32, resumen['!cols'][0].wch) }, { wch: 60 }];
+  for (const clave of Object.keys(resumen)) {
+    if (/^A\d+$/.test(clave)) resumen[clave].s = { font: { bold: true }, alignment: { vertical: 'top' } };
+    if (/^B\d+$/.test(clave) && resumen[clave].t === 's') resumen[clave].s = ajustado;
+  }
+  utils.book_append_sheet(libro, resumen, 'Resumen');
   return write(libro, { type: 'array', bookType: 'xlsx' });
 }
 

@@ -35,3 +35,48 @@ Las referencias indican el registro histórico o el código contrastado. La prue
 | Integración financiera. Un cálculo de demostración concatenó cadenas y los joins de varias líneas podían multiplicar importes. [ME-FIN-CORE-A](ME-FIN-CORE-A.md) y [C23–C24](ME-VEN-08.md#fase-c) | Operaciones sobre valores formateados o sobre filas repetidas generan cifras erróneas y decisiones incorrectas de recaudo. | Aritmética entera, total histórico en la venta y agregación de abonos por venta antes de unir relaciones. | ME-REG-FINANCE-01. Cotejar una venta con dos líneas y dos abonos en interfaz, API, SQL y Excel. Probar además el límite y las confirmaciones bajo concurrencia. |
 | PWA. Una respuesta perdida o un cambio de cuenta inmediato podía dejar trabajo sin recuperar. [C18–C19 y C32](ME-VEN-08.md#fase-c) | Preparar el abono después de la primera respuesta perdía el vínculo. Abrir la siguiente sesión durante la limpieza interfería con la cuenta nueva. | Se guardan las intenciones dependientes antes de enviar. El ingreso espera el cierre, revalida la sesión y conserva las particiones del almacenamiento local. | ME-REG-CONTRACT-01 y ME-REG-OFFLINE-01. Simular la pérdida de una respuesta ya persistida, dos cuentas en el mismo perfil, revocación, copia vencida y actualización del Worker. |
 | QA y almacenamiento. Tres pruebas fallaron al cambiar el puerto aislado. El cierre de Administrador también registró pérdida de una carpeta común a instancias de aceptación y pruebas, con causa y actor sin determinar. [ME-CLOSE-VEN](ME-CLOSE-VEN.md#concurrencia-focalizada) y [ME-ADMIN-FINAL](ME-ADMIN-FINAL.md) | La suposición de puerto fijo impedía ejecutar el contrato. Una raíz compartida aumenta el impacto de operaciones de almacenamiento. | Puerto explícito y validación efectiva desde cada proceso en las pruebas afectadas. Datadirs de aceptación y automatización separados y preservados. | ME-REG-ENV-01 y ME-REG-STORAGE-01. Ejecutar con otro puerto permitido, rechazar a propósito un datadir distinto y verificar las raíces físicas antes de una tarea de limpieza autorizada. |
+
+## Hallazgos de planificación ME-FIN-F0
+
+- Aceptar un parámetro en validación no acredita que el filtro se aplique. En `ComercialController::index` la búsqueda de persona pertenece a `propias`. Revisar la rama de consulta de cada rol y probar dos filas que el filtro deba separar.
+- El resumen por fecha de venta, el recibo por registro y el recaudo por confirmación responden preguntas distintas. Un abono de ayer confirmado hoy sirve para probar el enlace correcto de cada cifra. La fecha civil del gasto también se distingue de la de pago.
+- Al salir un gasto de pendientes pudo haber pago o anulación. Un error de transporte no es un rechazo, y repetir un POST con el mismo UUID puede ejecutar la operación si no había llegado. Separar lectura, reintento autorizado y evidencia de persistencia.
+- La inspección de F0 identificó diferencias de autorización entre consultas y de protección entre rutas de escritura. Son hipótesis de riesgo a verificar en [FN03 y FN25](../product/ME-FINANZAS.md#matriz-de-aceptación), sin atribuir incidentes ni pruebas funcionales a esta fase.
+
+## ME-FIN-F1 · Autorización y consulta exacta
+
+- FN03 reprodujo dos lecturas indebidas en el escenario aislado. Una asignación residual puede satisfacer el filtro de ámbito. Comprobar rol y habilitación en la consulta de origen antes de restringir filas. Probar el modo implícito, `propias=0` y `propias=1` después de la rotación.
+- Una serie y una referencia localizan el movimiento para la persona. Al abrirlo, verificar la pareja venta y abono en servidor y comprobar la correspondencia de la respuesta en el cliente antes de presentar acciones. Incluir el recibo 26 en una venta con varias páginas.
+- El panel separa tres relojes. Aplicar la fecha local a cada hecho económico y dirigir el indicador de recaudo al corte por confirmación. La bandeja por registro puede contener otra población.
+- La prueba de 1.024 px con texto al 200 % detectó controles comprimidos. Comprobar el espacio real dentro del marco y las áreas interactivas. La ausencia de scroll horizontal por sí sola no acredita legibilidad.
+
+### Recaudo y sesión en ME-FIN-F2
+
+- Un cierre de diálogo o una respuesta perdida pueden ocurrir después de enviar la solicitud. El bloqueo inmediato, el recibo exacto y la identidad de sesión son controles distintos. El importe y autoría se verifican al consultar.
+- Hold de QA antes del envío y corte después de que responde Laravel son pruebas distintas. El segundo se acredita con una escritura MySQL y un único registro de auditoría. Con HTML aún disponible se puede comprobar la caída exclusiva del API.
+- Al ampliar texto, los botones del diálogo deben poder envolver su etiqueta y conservar las dimensiones táctiles. Medir después de que termine la animación y comprobar el foco con teclado.
+
+### Gastos, corte e informes en ME-FIN-F3
+
+| Hallazgo | Causa y prevención |
+| --- | --- |
+| Un POST de pago sin token CSRF del mismo origen se aceptaba | Laravel admite el mismo origen sin token y la lista forzada no incluía el pago. Enumerar cada escritura de dinero y probar 419 con la comprobación real de CSRF. Regla CSRF de STANDARDS y F3-32 |
+| «Revisar gasto» abría el diálogo y perdía el foco | React reutilizó el botón y lo convirtió en envío durante el mismo clic. Usar elementos distintos por acción y probar la reapertura con teclado. DESIGN de Finanzas |
+| Constancia tardía en un contexto ya ajeno | Mostrar la respuesta sin revalidar la sesión. Verificar la identidad antes de presentar el resultado. F3-31 y F3-72 |
+| Un gasto ya no figura entre pendientes | Puede haberse pagado o anulado. Solo la misma intención recupera la constancia propia y, sin ella, se coteja con Administración. ME-REG-BANDEJA-01 |
+| La fecha civil del gasto, la fecha efectiva del pago y el instante de confirmación responden preguntas distintas | El corte histórico cambia con un pago retroactivo y no es un acta. Probar el día anterior, el siguiente y el tramo. F3-37 a F3-40 |
+| La vista previa no garantiza el archivo | Reconsultar al exportar y aceptar el 422 tardío. ME-REG-EXPORT-01 |
+| La base de pruebas y los conteos globales se contaminan con escrituras multiproceso | Separar base transaccional limpia, base de integración y concurrencia, y base de revisión. Hacer repetibles los guiones con datos propios. ME-QA-PROTOCOL |
+| En Windows PowerShell 5 `Add-Content` escribe en ANSI | Editar documentos con herramientas que conserven UTF-8 y comprobar caracteres de reemplazo antes del commit |
+| «Recuperar constancia» parecía una lectura y repetía el POST | El nombre de la acción debe decir que vuelve a enviar. Puede completar el pago o devolver la misma constancia, sin crear otro. F4-H1 |
+| `npm run lint` fallaba en bundles de qa.local | Ignorar solo esos artefactos. El código versionado sigue dentro del lint. F4-H2 |
+| Las reglas de F0 a F4 no evitaron la auditoría del propietario | Se citaban al cerrar y no tenían una comprobación de lo que la persona lee: folio, etiqueta COP, ayuda y bienvenida. ME-REG-OWNER-01 exige evidencia por regla. `tests/moneda-visible.mjs` cubre las etiquetas |
+| Un UUID abreviado parecía una referencia de venta | No es único ni explicable. El folio `V-` y seis dígitos es interno y no sustituye el UUID ni el recibo. ME-REG-REFERENCE-01 |
+| SheetJS 0.18 escribe anchos, autofiltro y formato numérico, y no congela filas ni ajusta texto | No afirmar en la interfaz una presentación que el archivo no contiene. ME-REG-EXPORT-02 |
+| `LPAD(folio, 6)` devolvía el mismo texto para 1000000 y 1000001 | MySQL recorta cuando el valor supera la longitud. El mínimo de seis dígitos se expresa con `GREATEST` y no se trunca. ME-FIN-05E |
+| La carrera de folios dejó ventas y un administrador en la base transaccional | Esa prueba confirma datos y corresponde a 3366. 3369 asume conteos globales vacíos |
+| `eventos` no tiene columna de nombre | El selector muestra fecha, lugar e institución. No se inventa un nombre de evento. ME-FIN-FINAL |
+| Consultar una constancia después de reiniciar no es repetir el POST | La lectura usa `confirmado_por` de la sesión. Un gasto ajeno responde vacío. ME-FIN-FINAL |
+| El código nuevo estaba en Git y el propietario vio la interfaz del 14 de diciembre | `index-Din3zPiE.js` seguía respondiendo 200 y la pestaña abierta no volvía a pedir el HTML. Hay que retirar los assets ajenos y recargar el documento sin borrar IndexedDB. ME-REG-QA-VERSION-01 |
+| «Por verificar» se partía en la columna Estado al 10 % | El indicador corto va en una línea y la columna cede el ancho. Si no cabe, se usa la tarjeta. ME-REG-DESIGN-02 |
+| Recargar el documento al detectar otra compilación puede cortar un pago a medias | La página espera a que no haya diálogo ni campos modificados. El Service Worker avisa y no navega por su cuenta |

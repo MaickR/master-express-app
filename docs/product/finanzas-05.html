@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es-CO">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ME-FIN-05 · Composiciones pendientes de revisión</title>
+<style>
+  body { margin: 0; font: 16px/1.45 Inter, system-ui, sans-serif; background: #f7f4ee; color: #16181d; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 16px; }
+  h1 { font-size: 1.6rem; margin: 0; }
+  h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  p, li { margin: 0; }
+  .nota { background: #f3e7cf; border-radius: 12px; padding: 12px 16px; }
+  .tarjeta { background: #fff; border: 1px solid #e4dccd; border-left: 4px solid #b5813a; border-radius: 12px; padding: 16px; display: grid; gap: 8px; }
+  .fila { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #eee; padding-top: 8px; }
+  .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+  .cifras div { background: #f6ead6; border-radius: 8px; padding: 8px; }
+  strong { font-variant-numeric: tabular-nums; }
+  button { min-height: 44px; border: 0; border-radius: 8px; background: #16181d; color: #fff; padding: 0 16px; }
+</style>
+<body>
+<main>
+  <p class="nota">Referencia de construcción de ME-FIN-05. No está aprobada por el propietario. La base visual sigue siendo el visor F0.</p>
+  <h1>Finanzas después de la auditoría</h1>
+  <section class="tarjeta">
+    <h2>Hola, Ana Sol</h2>
+    <p>Compruebas el dinero recibido, registras el pago de gastos ya creados y consultas la caja y la cartera.</p>
+    <ul>
+      <li>Recaudos por verificar y su historial</li>
+      <li>Ventas y cartera</li>
+      <li>Gastos pendientes de pago</li>
+      <li>Conciliación y sus archivos</li>
+    </ul>
+    <button type="button">Comenzar</button>
+  </section>
+  <section class="tarjeta">
+    <h2>Recibo TA · 000125</h2>
+    <div class="fila"><span>Estado</span><strong>Por verificar</strong></div>
+    <div class="fila"><span>Valor del recibo</span><strong>$ 80.000</strong></div>
+    <div class="fila"><span>Registrado por</span><strong>Quien registró el recibo</strong></div>
+    <h2>Venta relacionada V-000125</h2>
+    <div class="fila"><span>Total vendido</span><strong>$ 500.000</strong></div>
+    <div class="fila"><span>Recaudo confirmado</span><strong>$ 120.000</strong></div>
+    <div class="fila"><span>Por verificar</span><strong>$ 80.000</strong></div>
+    <div class="fila"><span>Saldo por cobrar</span><strong>$ 380.000</strong></div>
+    <p>Paquete Álbum · 1 × Foto</p>
+  </section>
+  <section class="tarjeta">
+    <h2>Indicadores del período</h2>
+    <div class="cifras">
+      <div>Valor vendido<strong> $ 500.000</strong></div>
+      <div>Recaudo confirmado<strong> $ 120.000</strong></div>
+      <div>Gastos pagados<strong> $ 0</strong></div>
+      <div>Resultado de caja<strong> $ 120.000</strong></div>
+    </div>
+    <p>El resultado de caja no es utilidad, saldo bancario ni efectivo físico.</p>
+  </section>
+</main>
+</body>
+</html>

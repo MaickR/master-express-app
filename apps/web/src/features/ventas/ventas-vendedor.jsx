@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CheckCircle2, Clock3, Plus, Receipt } from 'lucide-react';
 import { AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
@@ -28,7 +29,7 @@ export default function VentasVendedor({ actorId, borradores }) {
       <Button asChild className="min-h-11"><Link to={rutaVendedor('ventas', { nueva: 1 })}
         state={{ origen: { seccion: 'ventas', url: ubicacion.pathname + ubicacion.search, estado: ubicacion.state } }}><Plus />Nueva venta</Link></Button></>;
   return <>
-    <EncabezadoOperativo nivel={1} titulo={titulo} icono={Receipt} acciones={accion} />
+    <EncabezadoOperativo nivel={1} titulo={titulo} icono={Receipt} acciones={accion} ayuda={<AyudaModulo id="ventas-vendedor" />} />
     {venta ? <Detalle key={venta + ':' + (parametros.get('abono') ?? '')} actorId={actorId} venta={venta} filas={borradores.filas}
       borradorId={parametros.get('abono')} nueva={ubicacion.state?.registrada} /> :
       nueva ? <RevisionVenta actorId={actorId} filas={borradores.filas}
@@ -86,7 +87,7 @@ function Listado({ actorId }) {
         {fila.nombre && <AvatarIniciales nombre={fila.nombre} />}
         <div className="min-w-0 space-y-1"><h2 className="font-heading text-lg font-semibold">{fila.nombre ?? 'Inscripción no disponible'}</h2>
           {fila.nombre && <p>{fila.institucion} · {fila.ceremonia}</p>}
-          <p className="text-muted-foreground">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete} · {fechaColombiana(fila.created_at)} · Venta {fila.id.slice(0, 8)}</p>
+          <p className="text-muted-foreground">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete} · {fechaColombiana(fila.created_at)}{fila.folio ? ' · ' + fila.folio : ''}</p>
         </div>
       </div>
       <div className="space-y-2">
@@ -150,11 +151,11 @@ function Recibos({ actorId }) {
       <div className="space-y-1">
         <h2 className="font-heading text-lg font-semibold">{fila.nombre ?? 'Graduando no disponible'}</h2>
         <p>Serie {fila.serie} · Recibo {fila.referencia_fisica}</p>
-        <p className="text-muted-foreground">{fila.ceremonia ?? 'Ceremonia no disponible'} · {fechaColombiana(fila.created_at)} · Venta {String(fila.venta_id).slice(0, 8)}</p>
+        <p className="text-muted-foreground">{fila.ceremonia ?? 'Ceremonia no disponible'} · {fechaColombiana(fila.created_at)}{fila.folio ? ' · Venta ' + fila.folio : ''}</p>
       </div>
       <div className="space-y-2">
         <strong className="block text-lg tabular-nums">{formatoCOP(fila.importe_cop)}</strong>
-        <EstadoOperativo tono={fila.confirmado_en ? 'exito' : 'aviso'}>{fila.confirmado_en ? 'Confirmado' : 'Por verificar'}</EstadoOperativo>
+        <EstadoOperativo tono={fila.confirmado_en ? 'exito' : 'aviso'} continuo>{fila.confirmado_en ? 'Confirmado' : 'Por verificar'}</EstadoOperativo>
         <Button asChild variant="outline" className="min-h-11"><Link to={rutaVendedor('ventas', { venta_id: fila.venta_id })}
           state={{ origen: { seccion: 'ventas', url: ubicacion.pathname + ubicacion.search, estado: ubicacion.state } }}>Consultar venta</Link></Button>
       </div>
@@ -224,8 +225,8 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
         </div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end">
           <strong className="text-lg tabular-nums">{formatoCOP(r.importe_cop)}</strong>
-          <EstadoOperativo tono={r.confirmado_en ? 'exito' : 'aviso'}>{r.confirmado_en
-            ? <><CheckCircle2 className="mr-1 size-4" />Confirmado</> : <><Clock3 className="mr-1 size-4" />Por verificar</>}</EstadoOperativo>
+          <EstadoOperativo tono={r.confirmado_en ? 'exito' : 'aviso'} continuo>{r.confirmado_en
+            ? <><CheckCircle2 className="size-4 shrink-0" />Confirmado</> : <><Clock3 className="size-4 shrink-0" />Por verificar</>}</EstadoOperativo>
         </div>
       </article>)}
       <PaginasConsulta listado={{ pagina, cambiar: (_, n) => cambiar(n) }} datos={recibos} ocupado={consulta.isFetching} etiqueta="Páginas de recibos" />

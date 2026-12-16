@@ -1,5 +1,9 @@
 # Identidad y temas de MasterExpress Control
 
+## ME-REG-DESIGN-02
+
+Un estado operativo se lee completo, en una sola línea, con su icono a tamaño estable. Obligación: no partir palabras ni comprimir el indicador para caber en una columna. Alcance: tablas y fichas de todos los roles. Excepción: una frase larga, como una explicación, puede ocupar más de una línea; un estado corto como «Por verificar» o «Confirmado» no. Ejemplo: la columna de estado de Recaudos toma el ancho de su contenido y, si la ventana no alcanza, el listado pasa a la tarjeta ya existente. Comprobación: medir que el indicador tiene una sola línea, que el icono conserva su tamaño y que la página no desborda en escritorio y en móvil.
+
 ## ME-REG-DESIGN-01
 
 Toda propuesta visual presentada por ChatGPT que el propietario acepte explícita o implícitamente se convierte en una referencia obligatoria para la implementación y las revisiones posteriores de todos los roles, incluidos los futuros.
@@ -14,8 +18,9 @@ Diseñe desde móvil con objetivos táctiles de 44 px según el estándar del pr
 
 ### Composiciones operativas del Administrador
 
-- **Mi perfil.** La pestaña Información personal permite guardar nombres y apellidos. Si la cuenta tiene identificador sin buzón, la acción se llama Cambiar identificador y no pide un código. En los demás casos permanece Cambiar correo. Seguridad de acceso incorpora la contraseña actual a los campos de la nueva contraseña en el mismo formulario. El cambio voluntario de contraseña o de identificador conserva una sesión renovada y se confirma en la misma vista. Los botones outline y ghost usan el texto semántico del tema. Los botones link usan el acento interactivo. Los controles deshabilitados usan las superficies y los textos atenuados del tema.
+- **Mi perfil.** La pestaña Información personal permite guardar nombres y apellidos. Si la cuenta tiene identificador sin buzón, la acción se llama Cambiar identificador y no pide un código. En los demás casos permanece Cambiar correo. Seguridad de acceso pide solo la contraseña nueva cuando la prueba de identidad del ingreso sigue vigente. Si caducó, una confirmación aparte renueva la prueba y no se mezcla con la contraseña nueva. El cambio voluntario de contraseña o de identificador conserva una sesión renovada y se confirma en la misma vista. Los botones outline y ghost usan el texto semántico del tema. Los botones link usan el acento interactivo. Los controles deshabilitados usan las superficies y los textos atenuados del tema.
 - **Cuenta y temas.** En la cabecera operativa, muestre el nombre, el rol y el menú de cuenta. El mismo botón abre Mi perfil y Cerrar sesión por tacto o teclado. Vuelva al ámbito previo al regresar de Mi perfil. Compruebe foco, Escape, nombres largos y textos legibles. Sidebar, menú móvil, campos y superposiciones usan los tokens semánticos en Claro, Oscuro y Sistema. Verifique selección, contraste y persistencia ante ambos temas del sistema.
+- **Ámbitos relacionados.** Un filtro de institución, evento o ceremonia usa un selector nativo con el nombre legible y conserva el identificador en el servidor. El evento se distingue por fecha, lugar e institución porque no tiene una columna de nombre. Al cambiar un filtro superior se limpia la selección inferior incompatible. Los tres filtros son opcionales.
 - **Fechas civiles.** Mantenga el selector nativo cuando cubra el recorrido y su calendario en el extremo derecho. Compruebe el área táctil, la etiqueta, los límites del rango y la limpieza. Use la presentación colombiana en salidas de la aplicación y envíe la fecha civil ISO al servidor. La presentación interna del selector nativo sigue la configuración del navegador y del dispositivo.
 - **Solicitud institucional.** El detalle separa datos de la institución, representante y una secuencia de estados que identifica decisión, correo, activación y acceso. El rechazo presenta la institución y el motivo obligatorio. El aspecto de entrega requiere evidencia del proveedor.
 - **Ceremonia.** Una ceremonia visible por vez con selector compacto en teléfono y panel derecho desde tableta. El lugar y el responsable particulares aparecen en la ceremonia cuando el esquema los habilita. Las acciones abren los datos relacionados con su contexto aplicado.
@@ -151,3 +156,28 @@ En ME-VEN-08C, Nueva venta reúne graduando, paquetes y pago inicial en una pant
 El encabezado operativo alinea el saludo y la acción de venta. La primera sección reúne tres métricas de actividad y tres cifras financieras. Las tarjetas enlazadas ofrecen un solo foco visible por indicador. La programación y las operaciones por atender forman dos columnas cuando hay ancho y se apilan en teléfono. La ficha compartida de ceremonia conserva sus datos etiquetados y devuelve el foco al botón que la abrió.
 
 Las filas de atención separan dispositivo y servidor. Enlazan a listados con filtro visible. La cartera agrupa los tres importes complementarios con ayuda breve. En la desconexión se muestra la hora de la copia y solo las métricas que la copia puede respaldar. La composición reutiliza Inter, los tokens semánticos, Lucide y los tres temas del panel. La aceptación visual corresponde al propietario.
+
+## Revisión de composición de Finanzas
+
+La [especificación visual y sus identificadores](../product/ME-FINANZAS.md#referencias-de-diseño) y el [visor F0](../product/finanzas-f0.html) rigen F1 con los tres ajustes aprobados. La referencia de construcción y la aceptación del producto se registran por separado. Para tablas, verificar tanto el ancho de ventana como el disponible después del lateral y de ampliar texto. Si no caben las columnas, pasar a tarjetas conservando encabezados accesibles. Registrar versión y aprobación del propietario por vista, estado y composición compartida. Aplicar ME-REG-DESIGN-01 a cada referencia aprobada y obtener aprobación previa de desviaciones materiales justificadas, incluidas las de orden, navegación, acciones o comportamiento adaptable.
+
+Distinguir cantidad de tareas e importe con etiquetas y jerarquía. Una cifra enlazada conserva la misma población y criterio temporal en destino. Identificar el dato desconocido sin dibujar un cero. Mostrar el momento que explica cada valor y la hora de la última respuesta válida. Conservar el detalle y sus acciones vigentes hasta disponer de su reemplazo comprobado.
+
+### Confirmar recaudo en Finanzas
+
+R03 mantiene un solo diálogo. Presenta en lenguaje de trabajo el importe, el graduando, el medio, la referencia y la venta. Comenzar el foco en Cancelar. En móvil, ambos controles aprovechan el ancho y deben admitir texto ampliado y envoltura. E04 anuncia el resultado por comprobar en la ficha. Consultar estado es la acción principal mientras exista incertidumbre. R05 muestra el confirmador y la fecha oficial. [Referencias de Finanzas](../product/ME-FINANZAS.md#referencias-de-diseño).
+
+### Gastos, conciliación e informe en Finanzas
+
+G01 reutiliza la tabla adaptable de recaudos y pasa a tarjetas con etiqueta y valor. G02 separa el dato fijo de la captura y deja una sola acción por estado. Cada acción que sustituye a otra usa su propio elemento, porque reutilizar el nodo puede convertir un clic en envío del formulario y mover el foco fuera del diálogo. G03 dice «Registrar pago» en la acción y aclara que no transfiere dinero. G04 sustituye la captura por la constancia. E05 bloquea los campos con sus valores hasta «Revisar gasto». E11 deja solo el regreso. C01 sitúa la exportación en el encabezado, los filtros en una rejilla con campos de 46 px y la casilla de solo cartera dentro de una etiqueta de 44 px. La caja negativa muestra signo y explicación en texto. I01 coloca la descarga junto a las fechas y la sustituye por I02 cuando el servidor supera el máximo. El encabezado operativo permite pasar el icono arriba cuando el título no dispone de 10 rem. Comprobar el ancho con `visualViewport` cuando se emula un teléfono, porque el viewport de diseño puede crecer con el contenido. [Entrega F3](../product/ME-FINANZAS.md#entrega-de-me-fin-f3).
+
+### Desviaciones de ME-FIN-05 todavía sin aprobación visual
+
+La base sigue siendo el visor F0. Estas composiciones están construidas y pendientes de revisión del propietario. La referencia estática está en [finanzas-05.html](../product/finanzas-05.html).
+
+- La bienvenida es un diálogo con el nombre, el propósito del rol y la lista de módulos existentes. Se cierra con Comenzar o con Escape.
+- La ayuda es un botón de 44 px junto al título, no un texto largo bajo la descripción.
+- Recaudos usa tres pestañas sobre los mismos recibos. La ficha separa datos del recaudo y venta relacionada, con los paquetes dentro de esa venta.
+- Ventas identifica la fila con el folio y los paquetes. Finanzas muestra cuatro cifras. Vendedor conserva las seis, incluido el máximo.
+- Conciliación ordena filtros, cuatro indicadores, desglose de ventas y recaudos, cartera al corte y control de gastos. El resultado de caja no se presenta como utilidad.
+- El Panel Principal conserva Por atender y Actividad de hoy, sin el botón Actualizar en el estado vigente y sin la etiqueta de moneda.

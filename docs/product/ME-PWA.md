@@ -28,7 +28,7 @@ La consulta desconectada deriva de la copia vigente la cantidad de ceremonias e 
 
 ## Estado en ME-ADMIN-FINAL
 
-El manifest y el Service Worker instalan una interfaz pública de desconexión y conservan únicamente cuatro recursos públicos. Las respuestas API y las páginas autenticadas quedan fuera de Cache Storage.
+El manifest y el Service Worker instalan una interfaz pública de desconexión y conservan únicamente cuatro recursos públicos. Las respuestas API y las páginas autenticadas quedan fuera de Cache Storage. Desde la versión 6, una navegación relee el documento en la red. Al sustituir un worker anterior, avisa a la página. La página adopta la compilación publicada cuando no hay un diálogo abierto ni campos modificados. Esa recarga no borra IndexedDB ni la cola. Un JavaScript que ya no está en el HTML vigente no debe ejecutar la aplicación anterior.
 
 El Administrador puede guardar una copia de hasta 25 eventos y 25 paquetes activos, y seis indicadores agregados, con fecha de sincronización y vigencia de 24 horas. La consulta se muestra únicamente en la sesión que la sincronizó. Al iniciar el navegador sin red se abre la pantalla pública. La consulta privada requiere restablecer la sesión en línea.
 
@@ -65,3 +65,20 @@ Finanzas usa el indicador de conectividad y la pantalla pública de desconexión
 - Probar en dispositivos reales con Chrome en Android y Safari en iOS. Cubrir instalación, apertura, red intermitente, reinicio, sincronización manual, reenvío idempotente, conflictos, cierre y cambio de cuenta, pagos provisionales y ausencia de galerías privadas offline.
 
 Referencias técnicas para la fase de implementación. [Web App Manifest](https://www.w3.org/TR/appmanifest/) · [Background Sync](https://wicg.github.io/background-sync/)
+
+## Recuperación de Finanzas en línea
+
+En F1 el panel y las consultas revalidan la sesión y leen en línea. La búsqueda privada, selección y posición permanecen en memoria por cuenta y entrada. Tras recarga se recuperan solo criterios públicos. Las reglas de intención y recuperación especializada siguientes siguen como objetivos de F2–F3. No se autoriza copia, cola, almacenamiento local de intenciones ni sincronización financiera en segundo plano.
+
+- Distinguir falta de red, servicio inaccesible y pérdida de autorización. En frío sin conexión conservar apertura pública. Con sesión abierta, detener operaciones y descargas, señalar información desconocida o desactualizada y revalidar cuenta, rol y datos antes de reanudar. No usar la copia de Vendedor aunque la cuenta sea multirrol.
+- Conservar campos recuperables únicamente en memoria de la misma sesión. Antes del envío fijar una intención y UUID. Ante timeout o respuesta perdida, consultar el estado autorizado y ofrecer solo un reintento manual idéntico cuando aún se conserve la intención. No reenviar al recuperar red o foco.
+- Tras recarga o reinicio, buscar el recibo y comprobar confirmador y hora. Si un gasto desaparece de pendientes, solicitar verificación del registro a Administración. No deducir pago de su ausencia. Al revocar o cambiar cuenta, descartar resultados, entradas y selecciones, cancelar lecturas y no aceptar respuestas de la identidad anterior.
+- Los casos [FN16, FN19, FN24 y FN25](ME-FINANZAS.md#matriz-de-aceptación) documentan la prueba exigida. La consulta individual de pagos tras el reinicio permanece pendiente en la pregunta 30.
+
+### Recuperación de pagos verificada en F3
+
+El pago de gasto conserva la intención en memoria del panel por cuenta y gasto. Tras un corte se lee el pendiente exacto. Si sigue igual, solo un gesto explícito repite el mismo cuerpo. Si cambió la revisión, se exige otro cotejo con otra intención. Si ya no figura, la misma intención puede recuperar la constancia propia y, sin ella, se pide verificar con Administración. Sin red o con el servicio caído se retiran operación y exportación y al volver no se reenvía ni se descarga nada. No hay cola, copia, UUID, cuerpo, constancia ni cartera en almacenamiento web. La exportación de corte o informe se descarta si cambian la cuenta, los filtros o la conexión antes de generarla. [Matriz F3](ME-FINANZAS.md#entrega-de-me-fin-f3).
+
+### Recuperación verificada en F2
+
+El detalle mantiene la intención en memoria del panel, por cuenta y recibo, incluso si la ficha se desmonta durante una caída. La consulta exacta revalida la identidad y lee el estado oficial. Si sigue pendiente, el colaborador revisa y confirma nuevamente de forma explícita con el mismo identificador. Tras salir del panel o reiniciar, vuelve a localizar el recibo y consulta sus datos vigentes. Un fallo temporal de infraestructura conserva la sesión conocida mientras se verifica el servicio y se ocultan los datos que ya no son verificables. La revocación conocida, el cierre o un cambio de cuenta abortan el trabajo en curso y descartan la intención local. Se comprobó la caché pública y el flujo de Vendedor con [la matriz de F2](ME-FINANZAS.md#entrega-de-me-fin-f2). En F4 una versión anterior del Worker, servida de forma controlada como versión 4, se actualizó a la versión 5 vigente. El borrador de Vendedor y su UUID permanecieron. La caché nueva solo contiene la pantalla pública, los iconos y el manifiesto. La emulación de red por pestaña volvió a abrir una página en blanco, el mismo límite ya registrado en F2. [Cierre](../engineering/ME-CLOSE-FIN.md).

@@ -11,6 +11,7 @@ import { nombreHumano } from "@/features/acceso/nombre-humano";
 import { AvatarIniciales } from "@/shared/components/composicion-operativa";
 import SelectorTema from "@/shared/components/selector-tema";
 import IndicadorConexion from "@/shared/components/indicador-conexion";
+import { BienvenidaRol } from "@/shared/components/bienvenida-rol";
 
 /**
  * @typedef {{ id: string, label: string, icon: import("lucide-react").LucideIcon, url?: string }} Destino
@@ -67,12 +68,12 @@ function MarcaPanel() {
 
 /**
  * @param {{
- *   grupos: Grupo[], activo: string, rol: string, nombre: string,
+ *   grupos: Grupo[], activo: string, rol: string, codigoRol?: string, nombre: string,
  *   alSeleccionar?: (id: string) => void, avatar?: React.ReactNode, alAbrirPerfil?: () => void,
  *   children: React.ReactNode, sincronizacion?: any, estadoRetornoPerfil?: object
  * }} props
  */
-export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccionar, avatar, alAbrirPerfil, children, sincronizacion, estadoRetornoPerfil }) {
+export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre, alSeleccionar, avatar, alAbrirPerfil, children, sincronizacion, estadoRetornoPerfil }) {
   const navegar = useNavigate();
   const ubicacion = useLocation();
   const { pathname } = ubicacion;
@@ -108,6 +109,7 @@ export default function PanelOperativo({ grupos, activo, rol, nombre, alSeleccio
 
   return (
     <div className="panel-operativo" data-rol={rol}>
+      {codigoRol && identidad && <BienvenidaRol codigo={codigoRol} identidad={identidad} />}
       <a href="#contenido-panel" className="panel-salto">Saltar al contenido</a>
       <aside className="panel-lateral hidden lg:flex">
         <MarcaPanel />

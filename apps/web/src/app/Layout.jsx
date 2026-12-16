@@ -12,7 +12,7 @@ const grupos = [{ id: "operacion", destinos: [
 export default function Layout({ identidad }) {
   const { pathname } = useLocation();
   const activo = pathname.toLowerCase() === '/registrograduando' ? 'RegistroGraduando' : 'ColaboradorDashboard';
-  return <PanelOperativo grupos={grupos} activo={activo} rol="Colaborador" nombre={identidad.nombre}>
+  return <PanelOperativo grupos={grupos} activo={activo} rol="Colaborador" codigoRol="colaborador" nombre={identidad.nombre}>
     <div className="panel-pagina"><GestionGraduandos actorId={identidad.id} /></div>
   </PanelOperativo>;
 }

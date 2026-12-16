@@ -52,7 +52,7 @@ export function ResultadoVenta({ ficha, nueva }) {
     <div className="flex flex-wrap items-center gap-2">
       {nueva && <CheckCircle2 className="size-5" aria-hidden="true" />}
       <h2 tabIndex={-1} ref={titulo} className="scroll-mt-24 font-heading text-lg font-semibold">{nueva ? 'Venta registrada' : 'Detalle de venta'}</h2>
-      <span className="text-sm text-muted-foreground">{fechaColombiana(ficha.created_at)} · Venta {ficha.id.slice(0, 8)}</span>
+      <span className="text-sm text-muted-foreground">{fechaColombiana(ficha.created_at)}{ficha.folio ? ' · ' + ficha.folio : ''}</span>
     </div>
     <div className="grid gap-4 md:grid-cols-2">
       {ficha.inscripcion && <IdentidadVenta registro={ficha.inscripcion} />}
@@ -341,7 +341,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
         {pago !== 'sin' && completa && <form ref={formulario} className="grid gap-2 text-sm" onSubmit={evento => evento.preventDefault()}>
           {[['serie', 'Serie o talonera', 40], ['referencia_fisica', 'Número del recibo físico', 64], ['medio', 'Medio de pago', 50]].map(([nombre, etiqueta, limite]) =>
             <label key={nombre} className="grid gap-1 font-medium">{etiqueta}<Input name={nombre} maxLength={limite} required className="min-h-11" /></label>)}
-          {pago === 'parcial' && <label className="grid gap-1 font-medium">Importe COP
+          {pago === 'parcial' && <label className="grid gap-1 font-medium">Importe
             <CampoImporte name="importe_cop" required maxLength={10} cambiar={(valor, campo) => { campo.value = valor; }} />
           </label>}
           {pago === 'completo' && <p>Se registrará {formatoCOP(total.toString())}. Finanzas debe confirmar el recaudo.</p>}

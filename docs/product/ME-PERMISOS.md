@@ -37,3 +37,35 @@ La [regla de rotación](ME-BUSINESS-RULES.md#rotación-de-vendedores-aprobada) c
 En Cuentas internas, suspender o reemplazar el rol revoca sesiones. Reactivar conserva la identidad y los roles existentes. Restituir el rol exige seleccionar Vendedor de nuevo. Las asignaciones permanecen hasta su retiro explícito. Antes de restituir el acceso, revise las asignaciones vigentes. El reemplazo sustituye todos los roles internos del destinatario y no admite cuentas con roles externos ni la principal.
 
 El vendedor conserva únicamente las ventas propias con asignación vigente. El reemplazo no hereda las ventas del anterior. La pregunta 18 identifica las posibles excepciones aún sin aprobar.
+
+## Control financiero por acción
+
+Matriz de `041a982` actualizada en ME-FIN-F1. A representa Administración, F Finanzas y V Vendedor, cada uno sin roles adicionales. El grupo Otras cuentas incluye Colaborador, Graduando, Institución e Inventario sin concesión financiera. Una cuenta suspendida, sesión revocada o cambio de clave pendiente no puede operar. Cada lectura exige autorización vigente.
+
+| Acción y recurso | Ámbito | A | F | V | Otras cuentas | Multirrol habilitado |
+| --- | --- | --- | --- | --- | --- | --- |
+| Entrar en `/comercial/finanzas` y consultar `panel-finanzas` | Propia sesión, Comercial | No | Sí | No | No | Solo con F |
+| Consultar ventas y recibos | Global comercial para A/F, provisional para F | Sí | Sí | Solo autor y ámbito vigente | No | En modo propio exigir V y ámbito propio, en histórico A o F |
+| Seleccionar `abono_id` en el detalle histórico | Solo si coincide con la venta solicitada | No | Sí | No | No | Solo con F y sin modo propio ni página |
+| Consultar autores, incluso tras rotación | Historial de ventas y recibos | Sí | Sí | Sin historial administrativo | No | A o F, sin combinar historial con propias |
+| Registrar venta o abono | Asignación vigente, venta propia al abonar | No | No | Sí | No | Solo con V y su ámbito |
+| Confirmar recibo | Abono existente de esa venta, sin confirmar | No | Sí, otra cuenta | No | No | F y actor distinto de registrado_por, incluso con V |
+| Crear, editar o anular gasto | Gestión administrativa según Policy, pagado protegido | Sí | No | No | No | Solo con A |
+| Consultar pendientes comerciales y registrar pago | Global provisional, Gastos y tabla de pagos | No | Sí, pago solo por otra cuenta | No | No | F, para pago actor distinto de responsable_id incluso con A |
+| Consultar pagado individual | Gestión de gastos y, desde ME-FIN-FINAL, constancias propias | Según Policy | Solo `GET /api/comercial/gastos/propios`, pagos con `confirmado_por` de la cuenta. Un gasto ajeno, pendiente o inexistente devuelve una página vacía | No | No | F activo. No abre el historial administrativo ni constancias de terceros |
+| Consultar y exportar corte o cartera | Global filtrable, con Gastos y pagos | Sí | Sí | No | No | A o F |
+| Descargar ventas | Global por fecha de venta, hasta 1.000 | Sí | Sí | No | No | A o F |
+| Reportes administrativos y registro de actividad | Gate y políticas administrativas | Según acción | No | No | No | Solo con concesión administrativa completa |
+| Confirmar sin servidor o revertir | Ninguno en el flujo ordinario | No | No | No | No | No |
+
+La separación se comprueba con la identidad estable de la cuenta. Cambiar de panel no cambia ese ID. No afirmar detección automática de dos cuentas distintas de una misma persona. Filtrar por institución, turno, sede o equipo no crea un permiso. La decisión 25 sigue abierta. El acceso global observado no autoriza ampliar datos, acciones o exportaciones.
+
+**FN03 verificado en F1.** `recibos` parte de `ventasVisibles`. Sin Vendedor vigente, una asignación residual ya no basta. Comercial apagado impide la consulta. La comprobación opcional de `cuenta_finanzas` rechaza discordancia con la sesión o falta de rol F. Omitirla conserva las reglas propias del recurso. Véase [pruebas de F1](ME-FINANZAS.md#entrega-de-me-fin-f1).
+
+### Confirmación de recaudos en F2
+
+La cuenta con Finanzas activa puede confirmar un recibo de la venta indicada si otra cuenta lo registró y si sigue pendiente. El registro y la confirmación se asocian a IDs de cuenta, también en multirrol. Comprobar sesión y autorización otra vez dentro de la transacción. El cliente F2 adjunta `cuenta_finanzas` en la consulta de la solicitud para impedir que un cambio de cuenta entre comprobación y envío atribuya el POST a otro actor. El middleware valida ese dato contra la sesión. La consulta exacta tiene la misma concesión de Finanzas que en F1. Administración conserva lectura y auditoría y requiere Finanzas para confirmar. Véase [contrato y evidencias](ME-FINANZAS.md#entrega-de-me-fin-f2).
+
+### Pago de gastos en F3
+
+La bandeja de pendientes indica con `propio` si la cuenta actual es responsable del gasto, sin devolver su nombre ni su identificador. La lectura de un pendiente por `gasto` usa la misma concesión y el mismo predicado. Una respuesta vacía no revela si hubo pago, anulación o inexistencia. El pago exige Finanzas vigente, cuenta activa, sin cambio pendiente, versión de sesión, `cuenta_finanzas` igual a la sesión, token CSRF de esa sesión incluso desde el mismo origen y responsable distinto, también en cuentas con Administración y Finanzas. El cuerpo no admite importe, actor, confirmador, estado, responsable ni cuenta. Administración consulta el corte y no la bandeja ni el pago. Vendedor y las demás cuentas reciben 403. No existe consulta individual de pagados para Finanzas. La constancia se entrega solo a quien registró el pago. Véase [F3](ME-FINANZAS.md#entrega-de-me-fin-f3).

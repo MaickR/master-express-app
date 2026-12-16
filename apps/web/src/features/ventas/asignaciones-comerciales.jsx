@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { GraduationCap, Link2, UserRound } from 'lucide-react';
 import { useState } from 'react';
@@ -57,7 +58,7 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
     formulario.onChange(evento);
   }
   return <section className="space-y-4">
-    <EncabezadoOperativo titulo="Asignaciones de vendedores" icono={Link2}
+    <EncabezadoOperativo ayuda={<AyudaModulo id="asignaciones" />} titulo="Asignaciones de vendedores" icono={Link2}
       descripcion="Define qué vendedores atenderán comercialmente a los graduandos inscritos en cada ceremonia." />
     {consulta.isError && <p role="alert">La consulta de asignaciones no está disponible. <Button onClick={() => consulta.refetch()}>Reintentar</Button></p>}
     {(consulta.isPending || consulta.isPlaceholderData) && <p role="status">Consultando inscripciones…</p>}

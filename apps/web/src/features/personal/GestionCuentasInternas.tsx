@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import type { ComponentProps, ComponentType, HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes } from 'react';
 import { useState, useRef, type FormEvent } from 'react';
@@ -160,7 +161,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
   const altaDisponible = cuentas.data?.alta_disponible !== false;
   return (
     <section aria-label="Gestión de cuentas internas" className="space-y-4 [&_button]:min-h-11">
-      <EncabezadoOperativo nivel={1} titulo="Cuentas internas" icono={Users}
+      <EncabezadoOperativo ayuda={<AyudaModulo id="cuentas-internas" />} nivel={1} titulo="Cuentas internas" icono={Users}
         descripcion="Consulta el personal, administra permisos y revisa la actividad de las cuentas." acciones={<>
           <button ref={crearBoton} type="button" disabled={!altaDisponible} className={buttonVariants()} onClick={() => { retornoFoco.current = crearBoton.current; setError(undefined); setManual(false); setSinBuzon(false); setFormulario('crear'); }}>
             <UserPlus aria-hidden="true" /> Crear cuenta
