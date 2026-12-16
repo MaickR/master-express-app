@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import { AccionIcono, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { useConciliacion } from './conciliacion';
@@ -236,7 +237,7 @@ export default function GestionGastos({ actorId, contexto }) {
 
   return (
     <div className="space-y-4">
-      <EncabezadoOperativo titulo="Gastos" icono={Wallet} descripcion="Consulta los gastos de la operación y su estado de pago."
+      <EncabezadoOperativo ayuda={<AyudaModulo id="gastos-admin" />} titulo="Gastos" icono={Wallet} descripcion="Consulta los gastos de la operación y su estado de pago."
         acciones={!indisponible && <Button ref={nuevo} className="min-h-11" disabled={!datos || !consultaOpciones.data || !conectado}
           onClick={e => abrir(e, 'crear')}><Plus aria-hidden="true" /> Registrar gasto</Button>} />
       {datos && <section aria-labelledby="totales-gastos" className="space-y-2">

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { useQuery } from '@tanstack/react-query';
 import { Building2, Eye } from 'lucide-react';
 import { z } from 'zod';
@@ -119,7 +120,7 @@ export default function InstitucionesActivas({ actorId, navegar }) {
   const listado = consulta.data;
 
   return <section className="space-y-4">
-    <EncabezadoOperativo titulo="Instituciones activas" icono={Building2}
+    <EncabezadoOperativo ayuda={<AyudaModulo id="instituciones" />} titulo="Instituciones activas" icono={Building2}
       descripcion="Consulta instituciones aprobadas, sus sedes y el acceso de sus representantes." />
     <form aria-label="Buscar instituciones" {...formulario} className="max-w-lg space-y-1">
       <Label htmlFor="instituciones-buscar">Buscar por nombre</Label>

@@ -143,7 +143,7 @@ export function useNavegacionFinanciera(actorId) {
     guardar({ retorno: { activador, y: window.scrollY } });
     const id = crypto.randomUUID();
     const fechas = archivo ? { desde: filtros.desde, hasta: filtros.hasta, informe: 1 } : {};
-    const omitidos = archivo ? Object.keys(filtros).filter(campo => ['vendedor', 'vendedor_id', 'atencion'].includes(campo)) : [];
+    const omitidos = archivo ? Object.keys(filtros).filter(campo => ['vendedor', 'vendedor_id', 'atencion', 'folio'].includes(campo)) : [];
     cliente.setQueryData(llave(id), { seleccion: detalle, confirmados: filtros.estado === 'confirmado', origen: seleccion?.abono ? 'recibo' : vista, filtros: fechas, omitidos });
     navegar(rutaFinanzas(destino, fechas), { state: { finanzas: id } });
   }

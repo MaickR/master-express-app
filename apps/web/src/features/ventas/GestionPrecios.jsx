@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { AccionIcono, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { useContext, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -145,7 +146,7 @@ export default function GestionPrecios({ actorId }) {
 
   return (
     <section aria-labelledby="catalogo-titulo" className="min-w-0 space-y-5">
-      <EncabezadoOperativo id="catalogo-titulo" titulo="Paquetes" icono={Package} referencia={encabezado}
+      <EncabezadoOperativo ayuda={<AyudaModulo id="paquetes" />} id="catalogo-titulo" titulo="Paquetes" icono={Package} referencia={encabezado}
         descripcion="Administra los precios, componentes y disponibilidad del catálogo comercial."
         acciones={<Button type="button" className="min-h-11" onClick={evento => abrir(evento, "editor")}
           disabled={!conectado || !listado}><Plus aria-hidden="true" /> Nuevo paquete</Button>} />

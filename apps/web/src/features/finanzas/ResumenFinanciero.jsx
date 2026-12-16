@@ -1,4 +1,5 @@
 import { BarChart3, PiggyBank, Wallet } from 'lucide-react';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { useConciliacion } from './conciliacion';
 import { useEffect, useRef, useState } from 'react';
@@ -50,7 +51,7 @@ export default function ResumenFinanciero({ actorId, navegar, atencionInicial })
   ];
   const caja = pesos(k?.resultado_caja_cop);
   return <div className="space-y-5">
-    <EncabezadoOperativo titulo="Resumen financiero" icono={PiggyBank}
+    <EncabezadoOperativo ayuda={<AyudaModulo id="resumen-financiero" />} titulo="Resumen financiero" icono={PiggyBank}
       descripcion="Consulta recaudos, cartera y egresos durante el período seleccionado."
       acciones={<><Button type="button" variant="outline" className="min-h-11" onClick={() => navegar('reportes', 'financiero')}>Conciliación</Button>
       <Button type="button" variant="outline" className="min-h-11" onClick={() => navegar('reportes')}><BarChart3 aria-hidden="true" /> Reportes</Button></>} />

@@ -87,7 +87,7 @@ function Listado({ actorId }) {
         {fila.nombre && <AvatarIniciales nombre={fila.nombre} />}
         <div className="min-w-0 space-y-1"><h2 className="font-heading text-lg font-semibold">{fila.nombre ?? 'Inscripción no disponible'}</h2>
           {fila.nombre && <p>{fila.institucion} · {fila.ceremonia}</p>}
-          <p className="text-muted-foreground">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete} · {fechaColombiana(fila.created_at)} · Venta {fila.id.slice(0, 8)}</p>
+          <p className="text-muted-foreground">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete} · {fechaColombiana(fila.created_at)}{fila.folio ? ' · ' + fila.folio : ''}</p>
         </div>
       </div>
       <div className="space-y-2">
@@ -151,7 +151,7 @@ function Recibos({ actorId }) {
       <div className="space-y-1">
         <h2 className="font-heading text-lg font-semibold">{fila.nombre ?? 'Graduando no disponible'}</h2>
         <p>Serie {fila.serie} · Recibo {fila.referencia_fisica}</p>
-        <p className="text-muted-foreground">{fila.ceremonia ?? 'Ceremonia no disponible'} · {fechaColombiana(fila.created_at)} · Venta {String(fila.venta_id).slice(0, 8)}</p>
+        <p className="text-muted-foreground">{fila.ceremonia ?? 'Ceremonia no disponible'} · {fechaColombiana(fila.created_at)}{fila.folio ? ' · Venta ' + fila.folio : ''}</p>
       </div>
       <div className="space-y-2">
         <strong className="block text-lg tabular-nums">{formatoCOP(fila.importe_cop)}</strong>

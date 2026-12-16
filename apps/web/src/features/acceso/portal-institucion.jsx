@@ -49,13 +49,13 @@ function FichaInstitucion({ item, enDetalle, alVerProgramacion }) {
             <Separator />
             <dl className="grid grid-cols-2 gap-3 text-sm">
               {item.sede && (
-                <div className="min-w-0">
+                <div className="min-w-[min(100%,10rem)] flex-1">
                   <dt className="text-muted-foreground">Sede autorizada</dt>
                   <dd className="mt-1 font-medium">{item.sede.nombre}</dd>
                 </div>
               )}
               {item.nit && (
-                <div className="min-w-0">
+                <div className="min-w-[min(100%,10rem)] flex-1">
                   <dt className="text-muted-foreground">NIT</dt>
                   <dd className="mt-1 font-medium tabular-nums">{item.nit}</dd>
                 </div>
@@ -98,8 +98,8 @@ export default function PortalInstitucion({ identidad }) {
       alSeleccionar={elegirSeccion} alAbrirPerfil={() => elegirSeccion("cuenta")}>
       <div className="panel-pagina portal-institucional">
         <header className={seccion === "inicio" ? "panel-portada" : "portal-encabezado"}>
-          <div className="flex min-w-0 items-start justify-between gap-2 [overflow-wrap:anywhere]">
-            <div className="min-w-0">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 [overflow-wrap:anywhere]">
+            <div className="min-w-[min(100%,10rem)] flex-1">
               <h1 ref={titulo} tabIndex={-1}>
                 {seccion === "inicio" ? `Hola, ${identidad.nombre}` : titulos[seccion]}
               </h1>

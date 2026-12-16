@@ -129,16 +129,16 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   return (
     <PanelOperativo grupos={grupos} activo="perfil" rol={panel?.nombre ?? 'Mi perfil'} nombre={identidad.nombre} alSeleccionar={volver}
       alAbrirPerfil={() => document.getElementById('titulo-mi-perfil')?.focus()}>
-      <div className="panel-pagina max-w-5xl space-y-5 [&_input]:min-h-11 [&_button]:min-h-11">
+      <div className="panel-pagina max-w-5xl space-y-5 [&_input]:min-h-11 [&_button]:min-h-11 [&_button]:h-auto [&_button]:whitespace-normal">
         <EncabezadoOperativo nivel={1} id="titulo-mi-perfil" titulo="Mi perfil" icono={UserRound}
           descripcion="Actualiza tus datos personales y protege el acceso a tu cuenta." />
         {datos.isPending && <p role="status">Cargando tu perfil…</p>}
         {datos.isError && <div role="alert">{errorPersonal(datos.error)} <Button onClick={() => void datos.refetch()}>Reintentar</Button></div>}
         {datos.data && <>
-          <section aria-label="Identidad de la cuenta" className="flex items-center gap-4 rounded-xl border bg-card p-4 sm:gap-6 sm:p-6">
+          <section aria-label="Identidad de la cuenta" className="flex flex-wrap items-center gap-4 rounded-xl border bg-card p-4 sm:gap-6 sm:p-6">
             {persona ? <AvatarIniciales nombre={persona} nombres={datos.data.nombres} apellidos={datos.data.apellidos} className="size-16 text-xl sm:size-20 sm:text-2xl" />
               : <span aria-hidden="true" className="panel-avatar size-16 sm:size-20"><UserRound className="size-7" /></span>}
-            <div className="min-w-0 space-y-1">
+            <div className="min-w-[min(100%,12rem)] flex-1 space-y-1">
               <h2 className="break-words font-heading text-xl font-bold">{persona || 'Mi cuenta'}</h2>
               <p className="break-words text-sm text-muted-foreground">{datos.data.correo}</p>
               <div className="flex flex-wrap gap-1.5">{roles.map(nombreRol => <EstadoOperativo key={nombreRol} tono="info">{nombreRol}</EstadoOperativo>)}</div>

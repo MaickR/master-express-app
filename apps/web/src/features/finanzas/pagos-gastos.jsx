@@ -88,7 +88,7 @@ function Constancia({ constancia, gasto, volver, referencia }) {
         <Dato nombre="Pago registrado por">{constancia.confirmador || 'Cuenta ' + constancia.confirmado_por}</Dato>
         <Dato nombre="Fecha de registro del pago">{fechaColombiana(constancia.confirmado_en)}</Dato>
       </dl>
-      <p className="text-xs text-muted-foreground">Gasto {constancia.gasto_id.slice(0, 8)}. El pago se refleja en Conciliación según su fecha de pago.</p>
+      <p className="text-xs text-muted-foreground">El pago se refleja en Conciliación según su fecha de pago.</p>
     </section>
   </>;
 }

@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import { AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Link2 } from 'lucide-react';
@@ -174,7 +175,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
 
   return (
     <section aria-label="Vinculación de cuentas de graduandos" className="space-y-4">
-      <EncabezadoOperativo titulo="Vinculación de cuentas de graduandos" icono={Link2}
+      <EncabezadoOperativo ayuda={<AyudaModulo id="vinculacion" />} titulo="Vinculación de cuentas de graduandos" icono={Link2}
         descripcion="Vincula una cuenta de acceso con la identidad del graduando. Las inscripciones y las asignaciones de vendedores se gestionan por separado." />
       <div className="grid items-end gap-3 rounded-xl border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)_auto]">
       <label className="grid max-w-md gap-1 text-sm font-medium" htmlFor="buscar-graduando-operativo">

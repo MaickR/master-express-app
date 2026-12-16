@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Building2, Eye } from 'lucide-react';
@@ -111,7 +112,7 @@ export default function SolicitudesInstitucionales() {
 
   return (
     <section aria-label="Solicitudes institucionales" className="space-y-4">
-      <EncabezadoOperativo titulo="Solicitudes institucionales" icono={Building2}
+      <EncabezadoOperativo ayuda={<AyudaModulo id="solicitudes" />} titulo="Solicitudes institucionales" icono={Building2}
         descripcion="Revisa los datos de cada institución y consulta el estado de sus decisiones y avisos." />
       <div className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">

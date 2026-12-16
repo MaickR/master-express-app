@@ -93,7 +93,7 @@ function Inicio({ identidad, consulta, impedimento, reintentar, retorno }) {
           <p role="status" className="rounded-xl bg-exito-suave p-3 text-exito">Al día. No hay movimientos por atender.</p>}
         <div className="divide-y rounded-xl border bg-card px-4 sm:px-5">
           <Tarea icono={Receipt} cantidad={datos.recibos.cantidad} singular="recibo por verificar" plural="recibos por verificar"
-            ayuda="Otra persona debe confirmar los recibos que registraste." importe={datos.recibos.por_verificar_cop}
+            ayuda="Confirma solo los recibos que registró otra persona." importe={datos.recibos.por_verificar_cop}
             destino={rutaFinanzas('recaudos', { estado: 'por-verificar' })} />
           {gastos && <Tarea icono={Banknote} cantidad={datos.gastos.pendientes} singular="gasto por pagar" plural="gastos por pagar"
             ayuda="Pagos pendientes de registro" importe={datos.gastos.pendiente_cop} destino={rutaFinanzas('gastos')} />}
@@ -159,7 +159,7 @@ export default function PanelFinanzas({ identidad }) {
     <div onClickCapture={evento => {
       const enlace = evento.target.closest('a');
       if (vista === 'panel' && enlace) nav.guardar({ retorno: { ruta: enlace.getAttribute('href'), y: window.scrollY } });
-    }} className="panel-pagina max-sm:space-y-6 text-sm [container-type:inline-size] max-[479px]:[&>header>div:last-child:has(button)]:w-full max-[479px]:[&>header_button]:w-full [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal [&_input]:min-h-11">
+    }} className="panel-pagina max-sm:space-y-6 text-sm [container-type:inline-size] max-[479px]:[&>header>div:last-child:has(button)]:w-full max-[479px]:[&>header_button:not([data-ayuda])]:w-full [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal [&_input]:min-h-11">
       {nav.perdido && <p role="status">{vista === 'gastos'
         ? 'Se restableció la consulta. Si registrabas un pago y el gasto ya no figura entre los pendientes, solicita a Administración que lo verifique antes de registrarlo de nuevo.'
         : 'Se restableció la consulta. Vuelve a seleccionar el registro o a escribir la búsqueda.'}</p>}

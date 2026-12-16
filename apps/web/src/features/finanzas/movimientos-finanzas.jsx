@@ -40,12 +40,14 @@ function Estado({ recibo }) {
 function Filtros({ recibos, filtros, aplicar, invalidar }) {
   const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(aplicar);
   const [cuentaInvalida, validarCuenta] = useState(false);
+  const [folioInvalido, validarFolio] = useState(false);
   const activo = Object.keys(filtros).some(k => !['estado', 'page'].includes(k));
   const nombre = recibos ? 'buscar' : 'vendedor';
   return <form aria-label={recibos ? 'Filtrar recibos' : 'Filtrar ventas'} {...formulario}
     onChange={evento => {
       const form = evento.currentTarget;
       validarCuenta(!!form.elements.vendedor_id?.validity.patternMismatch);
+      validarFolio(!!form.elements.folio?.validity.patternMismatch);
       invalidar(!form.checkValidity() || Boolean(form.desde.value && form.hasta.value && form.desde.value > form.hasta.value));
       formulario.onChange(evento);
     }}
@@ -53,6 +55,7 @@ function Filtros({ recibos, filtros, aplicar, invalidar }) {
       evento.preventDefault();
       for (const campo of evento.currentTarget.elements) if (campo.name) campo.value = '';
       validarCuenta(false);
+      validarFolio(false);
       invalidar(false);
       formulario.onReset();
     }}
@@ -61,6 +64,9 @@ function Filtros({ recibos, filtros, aplicar, invalidar }) {
       <span className="relative block"><Input name={nombre} type="search" defaultValue={filtros[nombre]} maxLength={150}
         className="pr-9" placeholder={recibos ? 'Buscar' : 'Buscar nombre'} /><Search className="absolute right-3 top-3.5 size-4 text-muted-foreground" aria-hidden /></span>
     </label>
+    <label className="min-w-0">Folio de venta<Input name="folio" type="search" maxLength={13} pattern="([Vv]-?)?[0-9]{1,10}"
+      aria-invalid={folioInvalido} aria-describedby={folioInvalido ? 'error-folio-finanzas' : undefined}
+      defaultValue={filtros.folio} placeholder="V-000003" autoComplete="off" /></label>
     {!recibos && <>
       <label className="min-w-0">Cuenta interna<Input name="vendedor_id" inputMode="numeric" maxLength={19} pattern="[1-9][0-9]*"
         aria-invalid={cuentaInvalida} aria-describedby={cuentaInvalida ? 'error-cuenta-finanzas' : undefined}
@@ -75,6 +81,7 @@ function Filtros({ recibos, filtros, aplicar, invalidar }) {
     {(activo || modificado) && <Button type="reset" variant="outline">Limpiar filtros</Button>}
     {rangoInvalido && <p className="col-span-full text-error" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
     {cuentaInvalida && <p id="error-cuenta-finanzas" className="col-span-full text-error" role="alert">Escribe la cuenta sin letras ni ceros iniciales.</p>}
+    {folioInvalido && <p id="error-folio-finanzas" className="col-span-full text-error" role="alert">El folio es V- seguido del número, por ejemplo V-000003. No es el número del recibo.</p>}
   </form>;
 }
 

@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import { Eye, GraduationCap, Pencil } from 'lucide-react';
 import { AccionIcono, AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
@@ -105,7 +106,7 @@ export default function GestionGraduandos({ actorId, lectura = false, contexto, 
   const ceremoniaVisible = eventoVisible?.ceremonias.find(fila => fila.id === Number(ceremonia));
   const nombreEvento = (nombre: string) => nombre.replace(/ · (\d{4}-\d{2}-\d{2})(?= · |$)/, (_, fecha) => ' · ' + fechaColombiana(fecha));
   return <section aria-label="Gestión de graduandos" className="space-y-4 [overflow-wrap:anywhere]">
-    <EncabezadoOperativo titulo="Graduandos e inscripciones" icono={GraduationCap}
+    <EncabezadoOperativo titulo="Graduandos e inscripciones" icono={GraduationCap} ayuda={lectura ? undefined : <AyudaModulo id="graduandos-admin" />}
       descripcion="Consulta datos personales y la participación del graduando en cada ceremonia."
       acciones={!lectura && <button type="button" className="panel-accion disabled:cursor-not-allowed disabled:opacity-50"
         disabled={!conectado} onClick={evento => abrir(null, true, evento.currentTarget)}>Registrar graduando</button>} />

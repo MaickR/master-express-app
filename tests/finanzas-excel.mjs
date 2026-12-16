@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { read, utils } from 'xlsx';
-import { celdaSegura, crearLibro, importeExcel, importeMoneda } from '../apps/web/src/features/reportes/libro-operativo.js';
+import XLSX from 'xlsx';
+
+const { CFB, read, utils } = XLSX;
+import { celdaSegura, crearLibro, formatoPeso, importeExcel, importeMoneda, nombreReporte, periodoArchivo } from '../apps/web/src/features/reportes/libro-operativo.js';
 import { libroCorte, nombreArchivoCorte } from '../apps/web/src/features/finanzas/corte-financiero.js';
 
 for (const texto of ['=HYPERLINK("x")', '+57 300', '-abc', '@SUM(A1)', '\t=1', '\r=1']) assert.equal(celdaSegura(texto), "'" + texto);
@@ -36,7 +38,7 @@ const fila = nombre => completo.registros.find(f => f[0] === nombre);
 assert.equal(fila('Resultado de caja')[1], -55000);
 const caja = completo.hoja['B' + (completo.registros.indexOf(fila('Resultado de caja')) + 1)];
 assert.equal(caja.t, 'n');
-assert.equal(caja.z, '$#,##0;($#,##0)');
+assert.equal(caja.z, formatoPeso);
 assert.equal(completo.hoja['!autofilter'].ref, 'A1:C13');
 assert.ok(completo.hoja['!cols'].length >= 3);
 assert.ok(completo.hoja['!cols'].every(columna => (columna.wch ?? columna.width) >= 12));
@@ -68,6 +70,43 @@ assert.equal(nombreArchivoCorte(corte, true), 'reporte_cartera_al_10_diciembre_2
 const ventas = abrir({ titulo: 'Ventas y recaudos', generado: corte.generado_en, filtros: { 'Venta desde': '2026-12-10' },
   encabezados: ['Venta', 'Paquete', 'Precio'], filas: [['=cmd|calc', '@Álbum', importeMoneda('500000')]], totales: [['Saldo por recaudar', importeMoneda('-1')]] });
 assert.deepEqual(ventas.registros[1], ["'=cmd|calc", "'@Álbum", 500000]);
-assert.equal(ventas.hoja.C2.z, '$#,##0;($#,##0)');
+assert.equal(ventas.hoja.C2.z, formatoPeso);
 assert.equal(ventas.resumen['Saldo por recaudar'], -1);
+// Los conteos no reciben formato de dinero y los importes inseguros siguen siendo texto exacto.
+assert.equal(completo.hoja['B' + (completo.registros.indexOf(fila('Ventas registradas')) + 1)].z ?? 'General', 'General');
+assert.equal(completo.hoja['B' + (completo.registros.indexOf(fila('Cartera al corte')) + 1)].v, '12345678901234567890');
+
+// Nombres por período efectivo, nunca por fecha de descarga.
+assert.equal(periodoArchivo('2026-12-01', '2026-12-14'), 'del_1_diciembre_2026_al_14_diciembre_2026');
+assert.equal(periodoArchivo('2026-11-28', '2027-01-03'), 'del_28_noviembre_2026_al_3_enero_2027');
+assert.equal(periodoArchivo('2026-12-14', '2026-12-14'), '14_diciembre_2026');
+assert.equal(periodoArchivo('2026-12-01', undefined), 'desde_1_diciembre_2026');
+assert.equal(periodoArchivo(undefined, '2026-12-14'), 'historico_al_14_diciembre_2026');
+assert.equal(periodoArchivo(), 'historico');
+assert.equal(nombreReporte('gastos', '2026-12-14', '2026-12-14'), 'reporte_gastos_14_diciembre_2026.xlsx');
+
+// El XML real lleva el encabezado en negrita, el ajuste de texto y la hoja Resumen con anchos propios.
+const bytes = crearLibro({ titulo: 'Gastos', generado: corte.generado_en, filtros: { 'Fecha del gasto desde': '2026-12-01' },
+  encabezados: ['Concepto', 'Valor'], filas: [['Alquiler de sonido para la ceremonia principal del auditorio norte con montaje', importeMoneda('-55000')]],
+  totales: [['Gastos exportados', 1], ['Vigentes', importeMoneda('55000')]] });
+const zip = CFB.read(new Uint8Array(bytes), { type: 'array' });
+const xml = ruta => new TextDecoder().decode(zip.FileIndex[zip.FullPaths.indexOf('Root Entry/' + ruta)].content);
+const estilos = xml('xl/styles.xml');
+const hojaXml = xml('xl/worksheets/sheet1.xml');
+assert.match(estilos, /<b\/>/);
+assert.match(estilos, /wrapText="(1|true)"/);
+assert.match(estilos, /patternType="solid"/);
+assert.match(hojaXml, /<c r="A1"[^>]* s="\d+"/);
+assert.match(hojaXml, /<autoFilter ref="A1:B2"\/>/);
+assert.doesNotMatch(hojaXml, /<pane /);
+const crudo = read(bytes, { type: 'array', cellStyles: true, cellNF: true });
+const registrosCrudos = crudo.Sheets.Registros;
+assert.equal(registrosCrudos.B2.v, -55000);
+assert.equal(registrosCrudos.B2.z, formatoPeso);
+const resumenCrudo = crudo.Sheets.Resumen;
+assert.ok(resumenCrudo['!cols'][1].wch >= 59);
+assert.equal(resumenCrudo.B5.v, 1);
+assert.equal(resumenCrudo.B5.z ?? 'General', 'General');
+assert.equal(resumenCrudo.B6.z, formatoPeso);
+
 console.log('PASS Excel de corte, cartera y ventas: signo, enteros largos, ceros, tipos y fórmulas neutralizadas.');

@@ -39,8 +39,8 @@ export default function PortalGraduando({ identidad }: { identidad: Identidad })
       alSeleccionar={elegirSeccion} alAbrirPerfil={() => elegirSeccion('perfil')}>
       <div className="panel-pagina max-w-4xl space-y-6">
         <header className={inicio ? 'panel-portada' : 'portal-encabezado'}>
-          <div className="flex min-w-0 items-start justify-between gap-2 [overflow-wrap:anywhere]">
-            <div className="min-w-0">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 [overflow-wrap:anywhere]">
+            <div className="min-w-[min(100%,10rem)] flex-1">
               <h1 ref={titulo} tabIndex={-1}>
                 {inicio ? (nombre ? `Hola, ${nombre}` : 'Portal de Graduandos') : 'Mi perfil'}
               </h1>

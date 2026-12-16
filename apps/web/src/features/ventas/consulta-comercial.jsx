@@ -86,7 +86,7 @@ function ResultadosVentas({ actorId, periodo, atencion, autor }) {
         aria-expanded={venta === fila.id} onClick={evento => abrir(fila.id, evento.currentTarget)}>
         <span className="min-w-0 space-y-1"><strong>{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete} · {formatoCOP(fila.precio_cop)}</strong>
           <Autoria fila={fila} />
-          <span className="block text-sm">{fechaColombiana(fila.created_at)} · Venta {fila.id.slice(0, 8)}</span>
+          <span className="block text-sm">{fechaColombiana(fila.created_at)}{fila.folio ? ' · ' + fila.folio : ''}</span>
         </span>
         <span className="text-sm tabular-nums">Saldo {formatoCOP(fila.saldo_cop)} · Por verificar {formatoCOP(fila.por_verificar_cop)}</span>
       </button>)}
@@ -100,7 +100,7 @@ function ResultadosVentas({ actorId, periodo, atencion, autor }) {
       {detalle.isError && <Button onClick={() => detalle.refetch()}>Reintentar detalle</Button>}
       {ficha && <><div><h3 className="font-heading text-lg font-semibold">{(ficha.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || ficha.nombre_paquete}</h3>
         <Autoria fila={ficha} />
-        <p className="text-sm">{fechaColombiana(ficha.created_at)} · Venta {ficha.id.slice(0, 8)}</p></div>
+        <p className="text-sm">{fechaColombiana(ficha.created_at)}{ficha.folio ? ' · ' + ficha.folio : ''}</p></div>
         {(ficha.lineas?.length ? ficha.lineas : [{ nombre_paquete: ficha.nombre_paquete, precio_cop: ficha.precio_cop, componentes: ficha.componentes }]).map(linea => <div key={linea.posicion ?? linea.paquete_id ?? linea.nombre_paquete} className="text-sm">
           <p className="font-medium">{linea.nombre_paquete}{linea.precio_cop ? ' · ' + formatoCOP(linea.precio_cop) : ''}</p>
           {(linea.componentes ?? []).map((componente, indice) => <p key={indice}>{componente.nombre} × {componente.cantidad}</p>)}

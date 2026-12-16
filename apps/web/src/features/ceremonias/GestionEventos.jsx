@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { AccionIcono, EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { listarInscritosEnCeremonia, mensajeGraduandos } from '@/features/graduandos/cliente-graduandos';
 import { Paginador } from '@/shared/components/paginador';
@@ -111,7 +112,7 @@ export default function GestionEventos({ actorId, estadoInicial, ambitoInicial, 
 
   return (
     <div className="space-y-6">
-      <EncabezadoOperativo titulo="Eventos y ceremonias" icono={CalendarDays} referencia={encabezado}
+      <EncabezadoOperativo ayuda={<AyudaModulo id="eventos" />} titulo="Eventos y ceremonias" icono={CalendarDays} referencia={encabezado}
         descripcion="Organiza la programación, consulta los horarios y revisa el historial de eventos."
         acciones={<EditorEvento datosCeremonias={listado?.datosCeremonias} catalogo={catalogo} conectado={conectado} clave={clave} alGuardar={actualizar} alVencerSesion={revisarSesion}>
           <Button type="button" className="min-h-11"><Plus aria-hidden="true" /> Crear evento</Button>

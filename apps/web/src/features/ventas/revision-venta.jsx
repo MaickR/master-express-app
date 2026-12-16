@@ -52,7 +52,7 @@ export function ResultadoVenta({ ficha, nueva }) {
     <div className="flex flex-wrap items-center gap-2">
       {nueva && <CheckCircle2 className="size-5" aria-hidden="true" />}
       <h2 tabIndex={-1} ref={titulo} className="scroll-mt-24 font-heading text-lg font-semibold">{nueva ? 'Venta registrada' : 'Detalle de venta'}</h2>
-      <span className="text-sm text-muted-foreground">{fechaColombiana(ficha.created_at)} · Venta {ficha.id.slice(0, 8)}</span>
+      <span className="text-sm text-muted-foreground">{fechaColombiana(ficha.created_at)}{ficha.folio ? ' · ' + ficha.folio : ''}</span>
     </div>
     <div className="grid gap-4 md:grid-cols-2">
       {ficha.inscripcion && <IdentidadVenta registro={ficha.inscripcion} />}

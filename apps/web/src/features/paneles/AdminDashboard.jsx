@@ -166,7 +166,7 @@ function PanelHome({ actorId, onNavigate }) {
 
       <section aria-labelledby="indicadores-admin" className="space-y-3">
         <h2 id="indicadores-admin" className="font-heading text-lg font-semibold">Indicadores de la operación</h2>
-        <div className="panel-indicadores sm:grid-cols-3">{indicadores.map(([titulo, importe, icono, descripcion, filas, destino, accion]) =>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] sm:gap-4">{indicadores.map(([titulo, importe, icono, descripcion, filas, destino, accion]) =>
           <IndicadorDetallado key={titulo} titulo={titulo} valor={importe} icono={icono} descripcion={descripcion} filas={filas}
             accion={accion} alAbrir={() => onNavigate(destino)} />)}</div>
         {resumen.isError && <p role="alert">No se pudo consultar la operación. <button type="button" className="underline" onClick={() => resumen.refetch()}>Volver a intentar</button></p>}
@@ -197,7 +197,7 @@ function PanelHome({ actorId, onNavigate }) {
 
       <section aria-labelledby="accesos-admin" className="space-y-3">
         <h2 id="accesos-admin" className="font-heading text-lg font-semibold">Accesos rápidos</h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 [overflow-wrap:anywhere] sm:grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] 2xl:grid-cols-4">
           {[
             { id: "eventos", label: "Gestionar eventos", desc: "Consulta y crea eventos de graduación.", icon: CalendarDays },
             { id: "gastos", label: "Gestionar gastos", desc: "Consulta y registra gastos operativos.", icon: Wallet },
