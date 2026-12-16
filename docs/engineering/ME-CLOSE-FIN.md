@@ -142,3 +142,5 @@ El cuerpo propuesto está en la entrega de F4 de [ME-FINANZAS](../product/ME-FIN
 | Preparación técnica para PR | GO documental. El PR no está abierto |
 | Aceptación y estética del propietario | Pendiente |
 | Producción | No autorizada |
+
+La auditoría posterior del propietario está en [ME-FIN-05](ME-FIN-05.md). El dictamen de F4 no la sustituye.

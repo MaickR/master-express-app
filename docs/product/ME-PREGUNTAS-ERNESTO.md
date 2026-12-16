@@ -12,12 +12,12 @@ Estas decisiones siguen abiertas. El sistema mantiene las reglas vigentes mientr
 8. ¿Qué información necesita Ernesto en el registro de actividad?
 9. ¿La asignación masiva debe tomar una ceremonia, un programa o una selección de inscripciones? Confirme quién puede ejecutarla, cómo resolver asignaciones parciales y si puede retirar o añadir varios vendedores en la misma operación. ME-VEN-08B implementó una autorización provisional por ceremonia, distinta de la asignación individual, mientras esta pregunta sigue abierta.
 10. ¿Qué tipo de baja se autoriza para graduandos que conservan inscripciones, cuentas vinculadas o movimientos? Confirme qué registros pueden volver a operación y cuál será el destino de los marcadores de Base44 que no tienen correspondencia demostrada en Laravel.
-11. ¿Cómo se organizan las taloneras y quién autoriza una serie y una referencia física?
+11. ¿Cómo se organizan las taloneras y quién autoriza una serie y una referencia física? ME-FIN-05 agregó un folio interno de venta, `V-` y seis dígitos. No es talonario, factura ni referencia bancaria. La serie y la referencia física del recibo siguen pendientes de esta pregunta.
 12. ¿Una inscripción puede tener una sola venta o varias, y cada venta uno o varios paquetes? ME-VEN-08C solo autoriza varias líneas de paquetes distintos en una misma venta. Varias ventas por inscripción siguen siendo el comportamiento ya existente y esta pregunta no queda cerrada.
 13. ¿Se puede cambiar el paquete de una venta ya registrada y qué ocurre con los abonos ya hechos?
 14. ¿Quién corrige un recibo y cómo queda el recibo anterior?
 15. ¿Habrá descuentos, devoluciones o anulaciones en V1 y quién las autoriza?
-16. ¿Qué medios de pago se capturan y cuáles exigen referencia?
+16. ¿Qué medios de pago se capturan y cuáles exigen referencia? No se inventó un campo de referencia bancaria. Si el medio la exige, el procedimiento actual no la puede cotejar y la confirmación sigue dependiendo de los datos ya capturados.
 17. ¿Cómo se entrega y concilia el efectivo con Finanzas?
 18. La conservación de la autoría y la consulta administrativa están [confirmadas](ME-BUSINESS-RULES.md#rotación-de-vendedores-aprobada). Tras una reasignación, ¿qué puede consultar cada vendedor y quién puede seguir registrando abonos en las ventas anteriores?
 19. ¿El vendedor puede dar de alta un graduando durante la ceremonia o solo atiende inscripciones ya asignadas? ME-VEN-08B permite un alta operativa provisional dentro de una ceremonia autorizada. No crea cuenta de portal ni confirma el dato ante la institución. La pregunta sigue abierta.
@@ -60,6 +60,7 @@ Las preguntas 11, 14–18, 25–28 conservan sus IDs. En particular, 25 cubre ma
 - **Motivo y riesgo.** Evitar atribuir un pago a la cuenta equivocada, repetir un desembolso o revelar auditoría ajena.
 - **Funcionalidad y revisión.** G03, G04 y E11. Revisar con 25–27 antes de habilitar consulta individual de pagados o recuperación automática en F3.
 - **Aplicación provisional en ME-FIN-F3.** Mientras la intención sigue en memoria, «Recuperar constancia» repite el mismo envío y solo devuelve el resultado propio. Tras recargar o reiniciar se muestra E11 y se pide verificar con Administración. No hay consulta individual de pagados ni recuperación automática.
+- **Prioridad registrada en ME-FIN-05.** Evolución posible: una consulta restringida de las constancias de la propia cuenta, sin historial general ni permisos nuevos. No está habilitada.
 - **Estado.** Abierta.
 
 ### 31. Informe de un día con más de mil ventas
@@ -70,4 +71,14 @@ Las preguntas 11, 14–18, 25–28 conservan sus IDs. En particular, 25 cubre ma
 - **Regla provisional.** Acotar por fechas cuando sea posible. Si el día solo excede el máximo, conservar la consulta y diferir ese archivo completo.
 - **Motivo y riesgo.** Evitar informes parciales presentados como totales y extracciones más amplias que las autorizadas.
 - **Funcionalidad y revisión.** I02, revisar con 1, 2 y 25 antes de ampliar exportaciones.
+- **Estado.** Abierta.
+
+### 32. Solicitud de un gasto urgente por Finanzas
+
+- **Rol y proceso.** Finanzas y Administración, gastos que aparecen durante la jornada.
+- **Contexto.** Finanzas comprueba y registra el pago de un gasto que otra cuenta creó. No crea, edita, anula ni aprueba gastos, tampoco los propios en una cuenta con varios roles.
+- **Pregunta.** ¿Finanzas puede solicitar un gasto urgente y quién lo aprueba, de forma independiente de quien después registra el pago?
+- **Regla provisional.** No se habilita la solicitud. Administración sigue registrando el gasto. Finanzas solo registra el pago de un gasto ajeno.
+- **Motivo y riesgo.** Una solicitud aprobada por quien paga reuniría el registro y el desembolso en la misma cuenta.
+- **Funcionalidad y revisión.** G01. Revisar con 26 antes de añadir un flujo de solicitud.
 - **Estado.** Abierta.

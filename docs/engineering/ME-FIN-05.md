@@ -1,0 +1,140 @@
+# ME-FIN-05 — Auditoría del propietario
+
+Documento canónico de la intervención sobre `feat/finanzas-base` después de ME-FIN-F4. La aceptación humana no está concedida. No se abrió PR, no hubo merge y no se desplegó.
+
+## Estado inicial
+
+| Referencia | SHA | Resultado |
+| --- | --- | --- |
+| ME-FIN-F4 | `37078a6` | Coincide con HEAD al iniciar y con `origin/feat/finanzas-base` |
+| Código de interfaz de F4 | `6f4d79e` | El bundle servido antes de esta fase |
+| develop de referencia | `041a982` | No se modificó |
+| Rama | `feat/finanzas-base` | Sin divergencia al iniciar. Sin worktree adicional |
+
+La migración `2026_12_16_000023` se aplicó con usuario administrativo de MySQL en las bases aisladas 3369, 3367 y 3366. No se usó `migrate:fresh`. La cuenta `f3-titular@example.invalid` sigue con cambio de contraseña pendiente.
+
+## Por qué las reglas anteriores no bastaron
+
+F0 a F4 exigían referencias legibles, pesos con `$` y composición sencilla, pero la comprobación quedaba en el informe final. No había una prueba que fallara si la pantalla decía COP o si la venta se identificaba con un UUID abreviado. ME-REG-OWNER-01 pide evidencia por regla. `tests/moneda-visible.mjs` y `tests/finanzas-excel.mjs` cubren las etiquetas y el archivo.
+
+## Decisiones
+
+| Tipo | Decisión |
+| --- | --- |
+| Petición del propietario | Bienvenida, ayuda, menos protagonismo de Actualizar, folio humano, recaudos en tres pestañas, cuatro cifras en Finanzas, conciliación reordenada y Excel con el período en el nombre |
+| Mejora técnica | Folio aditivo, `guias_rol`, formato numérico `$` donde SheetJS lo escribe, foco de la guía al cerrarla |
+| Propuesta no construida | Selectores por nombre, congelar filas de Excel, consulta de constancias propias, solicitud de gasto urgente |
+| Comercial pendiente | Preguntas 11, 16, 25–27, 29–32. Ninguna se cerró |
+
+## Folio
+
+`ventas.folio` es un entero único, nullable para inserciones de prueba anteriores. La venta nueva lo reserva dentro de la transacción existente, con `secuencias.nombre = venta`. El reintento de la misma `operation_id` no asigna otro. El visible es `V-` y seis dígitos. El UUID, la serie del recibo y la referencia física siguen iguales. No es talonario ni referencia bancaria. En la revisión, la venta de control es `V-000003`: vendido 500.000, registrado 200.000, confirmado 120.000, por verificar 80.000, saldo 380.000. El máximo registrable, 300.000, permanece en Vendedor y en el informe detallado.
+
+`down()` elimina `guias_rol`, `secuencias` y la columna. No reescribe folios ya citados fuera de la base. No se ejecutó el rollback sobre la revisión.
+
+## Reglas
+
+Quedan en [STANDARDS](STANDARDS.md#reglas-de-me-fin-05): ONBOARDING-01, HELP-01, AUTOUPDATE-01, REFERENCE-01, DATA-01, CURRENCY-01, EXPORT-02, FINANCE-02, DRILLDOWN-01 y OWNER-01. La referencia visual no aprobada está en [finanzas-05.html](../product/finanzas-05.html).
+
+## Matriz
+
+Estados: PASS, FAIL, BLOCKED, NOT TESTED, REUSED. La evidencia de navegador es Chrome de escritorio contra `http://127.0.0.1:5267`, bundle `index-Bbj8hbdT.js`, el 16 de diciembre de 2026.
+
+| ID | Observación | Resultado | Evidencia |
+| --- | --- | --- | --- |
+| FIN05-A01 | Bienvenida con el nombre real, después del cambio de contraseña temporal, una vez por cuenta y rol | PASS | `FolioYGuiaTest`. Nilo Prueba la vio al entrar a Finanzas y no volvió al recargar. Ana Sol, cuenta anterior, no la recibió |
+| FIN05-A02 | Persistencia entre dispositivos, no solo en el navegador | PASS | `guias_rol` y `guias_vistas` en la sesión. Si falta la tabla, la sesión trata los roles como vistos |
+| FIN05-A03 | Cerrar o comenzar, teclado y foco | PASS | Comenzar y Escape. Al cerrar desde Mi perfil el foco vuelve a `guia-finanzas` |
+| FIN05-A04 | Reabrirla en Mi perfil como Guía de mi rol | PASS | Ana Sol y el diálogo «Hola, Ana Sol» |
+| FIN05-A05 | No crear paneles de roles inexistentes | PASS | Las guías cubren los seis destinos ya operativos |
+| FIN05-A06 | Ayuda con interrogación, clic, Enter o Espacio y Escape | PASS | Botón de 44 px en el panel. El texto se abrió y Escape lo cerró. El puntero no es el único camino |
+| FIN05-A07 | Ayuda en módulos operativos y portales | PASS | Encabezados de Finanzas, Vendedor, Administración, Graduando e Institución |
+| FIN05-A08 | Quitar el protagonismo de Actualizar | PASS | El panel vigente no muestra Actualizar. Reintentar queda en el fallo. La consulta visible usa 20 s, foco y reconexión. No es tiempo real |
+| FIN05-A09 | No mostrar lo desconocido como cero actual | REUSED | ME-REG-CERO-01. Hoy, 16 de diciembre, vendido y recaudo confirmado son `$ 0` porque no hay ventas de ese día; la hora de la consulta está visible |
+| FIN05-A10 | Quitar COP y «Pesos colombianos» de lo visible y de las exportaciones | PASS | `tests/moneda-visible.mjs`. Los contratos `_cop` se conservan |
+| FIN05-B01 | Referencia humana, estable y buscable | PASS | `V-000003` en lista, ficha y recibo. `FolioYGuiaTest`: el reintento no cambia el folio |
+| FIN05-B02 | No sustituir UUID, operación ni autoría | PASS | La migración solo agrega columna y secuencia. Las relaciones no cambian |
+| FIN05-B03 | Distinguir folio, recibo, referencia bancaria e identificador técnico | PASS | Recibo `A · 000184` y venta `V-000003`. No se inventó referencia bancaria. El informe conserva el UUID en «Identificador técnico» |
+| FIN05-B04 | Un módulo de recaudos con tres pestañas y los mismos recibos | PASS | Historial muestra confirmados y por verificar. No hay otra tabla |
+| FIN05-B05 | Paginación, búsqueda, filtros y regreso | REUSED | El contrato de página y `useRestaurar` no se reemplazó. La revisión tiene 6 recibos en una página |
+| FIN05-B06 | Vendedor en el listado, sin datos de portal | PASS | Historial muestra Leo Río o Inés Paz, sin documento, teléfono ni correo |
+| FIN05-B07 | Ficha en dos bloques y paquetes dentro de la venta | PASS | Recibo `A · 000184`: datos del recaudo y venta `V-000003` con paquetes |
+| FIN05-B08 | No decir «Confirmado por: Pendiente» | PASS | El recibo por verificar no muestra confirmador |
+| FIN05-B09 | No confundir vendedor, quien registró y quien confirmó | PASS | Etiquetas distintas. En el ejemplo, quien registró y el vendedor coinciden y siguen en campos separados |
+| FIN05-B10 | Confirmación de F2 intacta | REUSED | No se cambió la autorización, el CSRF, la idempotencia ni la concurrencia del recaudo. No se confirmó un importe en esta pasada |
+| FIN05-B11 | Listado de ventas legible | PASS | Folio, paquetes, vendedor, vendido, por verificar y saldo. El encabezado ya no mezcla UUID |
+| FIN05-B12 | Cuatro cifras en Finanzas y seis conceptos distintos | PASS | Ficha `V-000003` sin «Máximo para otro abono». El máximo sigue en `ImportesVenta` completo y en el Excel detallado |
+| FIN05-B13 | Autoría de un vendedor retirado o suspendido | REUSED | La venta sigue unida a `vendedor_id`. No se reescribió la autoría |
+| FIN05-B14 | Informe sin atribuirle filtros que no aplica | PASS | El aviso dice que el archivo solo usa las fechas de venta |
+| FIN05-B15 | Separación de gastos y etiquetas de la constancia | PASS | Código de constancia: Valor, Pago registrado por, Fecha de registro del pago. Finanzas no crea gastos |
+| FIN05-B16 | Reintento honesto y pregunta 30 | REUSED | El texto de F4 se conservó. La consulta de constancias propias queda como prioridad, sin habilitarse |
+| FIN05-C01 | Conciliación en filtros, indicadores, desglose, cartera y gastos | PASS | Chrome, corte al 16 de diciembre: vendido `$ 1.240.000`, recaudo `$ 190.000`, pagados `$ 200.000`, caja `-$ 10.000`, cartera `$ 1.050.000` |
+| FIN05-C02 | La caja no es utilidad ni saldo bancario | PASS | Texto bajo el negativo y en la ayuda |
+| FIN05-C03 | Solo cartera cuando la tarea es distinta | PASS | La casilla se conservó |
+| FIN05-C04 | Selectores por nombre de institución, evento y ceremonia | BLOCKED | No hay un catálogo autorizado para Finanzas. Siguen los ID. No se usó una ruta de Administración |
+| FIN05-C05 | Desglose con el mismo valor y sin registros ficticios | PASS | Valor vendido abre el período y el criterio, y enlaza ventas solo sin filtro de ámbito. Gastos pagados no abre el historial administrativo |
+| FIN05-C06 | Medianoche, retroactivo, anulación y rangos inválidos | REUSED | `ConciliacionFinanzasTest` no cambió de criterio. No se repitió cada borde en Chrome en esta pasada |
+| FIN05-C07 | Excel con encabezados, anchos, autofiltro, `$` y período en el nombre | PASS | `tests/finanzas-excel.mjs` y el XML de `reporte_conciliacion_14_diciembre_2026.xlsx`: `autoFilter`, anchos y `formatCode="$#,##0;($#,##0)"` |
+| FIN05-C08 | Congelar encabezados, ajustar texto y color de marca | BLOCKED | SheetJS 0.18.5 no escribe panel congelado ni ajuste de texto. No se agregó dependencia ni se simuló el formato |
+| FIN05-C09 | Límite de 1.000 y rechazo sin archivo parcial | REUSED | El contrato del informe no se amplió |
+| FIN05-D01 | Alta de Finanzas desde Administración, contraseña manual e identificador sin buzón | PASS | Cuenta nueva Nilo Prueba, `f3-fin05@example.invalid`, rol Finanzas, cambio pendiente. El titular no se usó |
+| FIN05-D02 | Contraseña generada por el sistema | NOT TESTED | El formulario la ofrece marcada por defecto. La cuenta de esta pasada usó contraseña manual |
+| FIN05-D03 | Primer ingreso, cambio sin repetir datos y bienvenida | PASS | La pantalla solo pidió la contraseña nueva. Después apareció «Hola, Nilo Prueba» y el panel |
+| FIN05-D04 | Suspender, reactivar o sustituir el rol de la cuenta nueva | NOT TESTED | El código de suspensión no cambió. No se repitió en el navegador sobre Nilo |
+| FIN05-D05 | Cuenta multirrol | REUSED | Isa Luna sigue como Vendedor y Finanzas. No se alteró en esta pasada |
+| FIN05-D06 | Cifras de la venta de control en UI | PASS | `V-000003` coincide con 500.000 / 120.000 / 80.000 / 380.000 y dos paquetes históricos |
+| FIN05-D07 | Concurrencia, CSRF y pérdida de respuesta | REUSED | Suites de F3 y F4. Esta fase no relajó validaciones. `SesionTest` incluye `guias_vistas` |
+| FIN05-D08 | Anchos 320–1920, texto al 200 % y lector físico | NOT TESTED | Se revisó la conciliación en escritorio oscuro y el flujo en el ancho del navegador de la herramienta. No hay matriz de los nueve anchos ni lector físico |
+| FIN05-D09 | Arranque en frío con el origen detenido y página en blanco | NOT TESTED | El Service Worker sigue en `masterexpress-publico-5`. No se repitió el corte del origen. F4 ya registró la página en blanco de la emulación por pestaña |
+| FIN05-D10 | No cachear dinero ni escribir finanzas sin conexión | REUSED | No se agregó cola financiera. El SW solo precarga la pantalla pública y los iconos |
+| FIN05-D11 | Reglas y preguntas sin contradicción | PASS | IDs 1–31 conservados. La 32 es la solicitud de gasto urgente, sin habilitarla |
+
+## Pruebas ejecutadas
+
+| Prueba | Resultado |
+| --- | --- |
+| Migración en 3369, 3367 y 3366 | PASS, 27 migraciones, 0 pendientes |
+| `FolioYGuiaTest` | PASS, 2 pruebas |
+| `SesionTest` y el filtro con operaciones, corte y pago | PASS en la repetición de `SesionTest`, 31 pruebas. La primera corrida falló dos JSON exactos por `guias_vistas`; se corrigió la expectativa, no la garantía |
+| `tests/finanzas-excel.mjs` | PASS |
+| `tests/excel-y-cola.mjs` | PASS |
+| `tests/moneda-visible.mjs` | PASS |
+| `npm run typecheck` | PASS |
+| `npm run lint` | PASS |
+| `npm run build` | PASS. Bundle servido `index-Bbj8hbdT.js` |
+| Pint | PASS |
+| `git diff --check` | PASS |
+| Chrome: panel, ayuda, ventas, recibo, conciliación, guía, alta y primer ingreso | PASS en los recorridos de la matriz |
+| SQL independiente de toda la conciliación en esta pasada | NOT TESTED. Las cifras de `V-000003` se cotejaron con la ficha ya conocida |
+| Android, iOS, lector físico | NOT TESTED |
+
+## Entorno de revisión
+
+`http://127.0.0.1:5267/comercial/finanzas`. API y MySQL de revisión en loopback. Esquema `masterexpress_control_test`. Las contraseñas siguen en el almacén local protegido; `acceso.ps1` las copia al portapapeles. No están en Git.
+
+Cuentas que no se consumieron: `f3-titular@example.invalid` y `f3-primero@example.invalid`, ambas con cambio pendiente. La cuenta nueva `f3-fin05@example.invalid` ya hizo el primer ingreso. Su contraseña no se versionó; Administración puede restablecerla.
+
+Recorrido sugerido, sin repetir el alta:
+
+1. Entrar con Finanzas. El panel no debe pedir la guía otra vez si la cuenta es anterior.
+2. Abrir Guía de mi rol en Mi perfil.
+3. En Ventas, abrir `V-000003` y comprobar las cuatro cifras y los dos paquetes.
+4. Abrir el recibo por verificar y no confirmarlo si se quiere conservar el pendiente.
+5. En Conciliación, leer la caja negativa del 16 de diciembre como recaudo menos pagos, no como pérdida contable.
+6. Exportar y comprobar el nombre `reporte_conciliacion_…` o `reporte_cartera_al_…`.
+
+Consultar no consume los pendientes. Confirmar un recaudo o registrar un pago sí los consume.
+
+## Límites
+
+- Los ID de institución, evento y ceremonia siguen numéricos.
+- El Excel no congela encabezados ni ajusta el texto.
+- El historial de la revisión cabe en una página.
+- La actividad de hoy puede ser cero o una caja negativa aunque las ventas sean del 14 de diciembre: los pagos efectivos de hoy entran en el día civil. No se movieron fechas históricas para adornar el panel.
+- No hay conciliación bancaria, cierre contable, impuestos, comisiones ni facturación.
+
+## Dictamen
+
+ME-FIN-05A–D — OWNER AUDIT ADDRESSED / FINANCIAL INTEGRITY OF THE CONTROL SALE VERIFIED IN UI / CROSS-ROLE STANDARDS CONSOLIDATED / GO TÉCNICO CONDICIONADO / READY FOR INTEGRAL OWNER REVIEW.
+
+Condiciones visibles: selectores por nombre y congelación de Excel bloqueados por contrato o biblioteca; arranque en frío, anchos completos, lector físico, contraseña generada y suspensión de la cuenta nueva sin repetir en esta pasada. La aceptación humana no se presume.

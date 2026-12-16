@@ -70,3 +70,6 @@ Las referencias indican el registro histórico o el código contrastado. La prue
 | En Windows PowerShell 5 `Add-Content` escribe en ANSI | Editar documentos con herramientas que conserven UTF-8 y comprobar caracteres de reemplazo antes del commit |
 | «Recuperar constancia» parecía una lectura y repetía el POST | El nombre de la acción debe decir que vuelve a enviar. Puede completar el pago o devolver la misma constancia, sin crear otro. F4-H1 |
 | `npm run lint` fallaba en bundles de qa.local | Ignorar solo esos artefactos. El código versionado sigue dentro del lint. F4-H2 |
+| Las reglas de F0 a F4 no evitaron la auditoría del propietario | Se citaban al cerrar y no tenían una comprobación de lo que la persona lee: folio, etiqueta COP, ayuda y bienvenida. ME-REG-OWNER-01 exige evidencia por regla. `tests/moneda-visible.mjs` cubre las etiquetas |
+| Un UUID abreviado parecía una referencia de venta | No es único ni explicable. El folio `V-` y seis dígitos es interno y no sustituye el UUID ni el recibo. ME-REG-REFERENCE-01 |
+| SheetJS 0.18 escribe anchos, autofiltro y formato numérico, y no congela filas ni ajusta texto | No afirmar en la interfaz una presentación que el archivo no contiene. ME-REG-EXPORT-02 |

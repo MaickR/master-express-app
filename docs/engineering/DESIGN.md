@@ -165,3 +165,14 @@ R03 mantiene un solo diálogo. Presenta en lenguaje de trabajo el importe, el gr
 ### Gastos, conciliación e informe en Finanzas
 
 G01 reutiliza la tabla adaptable de recaudos y pasa a tarjetas con etiqueta y valor. G02 separa el dato fijo de la captura y deja una sola acción por estado. Cada acción que sustituye a otra usa su propio elemento, porque reutilizar el nodo puede convertir un clic en envío del formulario y mover el foco fuera del diálogo. G03 dice «Registrar pago» en la acción y aclara que no transfiere dinero. G04 sustituye la captura por la constancia. E05 bloquea los campos con sus valores hasta «Revisar gasto». E11 deja solo el regreso. C01 sitúa la exportación en el encabezado, los filtros en una rejilla con campos de 46 px y la casilla de solo cartera dentro de una etiqueta de 44 px. La caja negativa muestra signo y explicación en texto. I01 coloca la descarga junto a las fechas y la sustituye por I02 cuando el servidor supera el máximo. El encabezado operativo permite pasar el icono arriba cuando el título no dispone de 10 rem. Comprobar el ancho con `visualViewport` cuando se emula un teléfono, porque el viewport de diseño puede crecer con el contenido. [Entrega F3](../product/ME-FINANZAS.md#entrega-de-me-fin-f3).
+
+### Desviaciones de ME-FIN-05 todavía sin aprobación visual
+
+La base sigue siendo el visor F0. Estas composiciones están construidas y pendientes de revisión del propietario. La referencia estática está en [finanzas-05.html](../product/finanzas-05.html).
+
+- La bienvenida es un diálogo con el nombre, el propósito del rol y la lista de módulos existentes. Se cierra con Comenzar o con Escape.
+- La ayuda es un botón de 44 px junto al título, no un texto largo bajo la descripción.
+- Recaudos usa tres pestañas sobre los mismos recibos. La ficha separa datos del recaudo y venta relacionada, con los paquetes dentro de esa venta.
+- Ventas identifica la fila con el folio y los paquetes. Finanzas muestra cuatro cifras. Vendedor conserva las seis, incluido el máximo.
+- Conciliación ordena filtros, cuatro indicadores, desglose de ventas y recaudos, cartera al corte y control de gastos. El resultado de caja no se presenta como utilidad.
+- El Panel Principal conserva Por atender y Actividad de hoy, sin el botón Actualizar en el estado vigente y sin la etiqueta de moneda.

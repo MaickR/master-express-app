@@ -493,3 +493,7 @@ Resumen. Finanzas consulta recibos, ventas y gastos, confirma recaudos de otra p
 - Sin migraciones ni dependencias nuevas. Las preguntas 25–27 y 29–31 siguen abiertas. La pregunta 30 mantiene el cotejo con Administración después de reiniciar.
 
 Pruebas. PHPUnit de MySQL, carreras en procesos independientes, Chrome contra Laravel, Excel abierto y comparado con API y SQL, lint, typecheck y build. La aceptación humana, la estética, Android, iOS y el lector físico no están hechos. No autoriza producción ni merge.
+
+### Entrega de ME-FIN-05
+
+La auditoría del propietario, el folio interno, la bienvenida, la ayuda y el estado de cada observación están en [ME-FIN-05](../engineering/ME-FIN-05.md). El borrador de PR de F4 no incluye la migración del folio y no debe usarse tal cual. Esta fase no abre el PR.
