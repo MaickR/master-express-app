@@ -22,9 +22,10 @@ const esquemaPanel = z.object({
 const abono = z.object({
   id: z.string().uuid(), importe_cop: pesos, serie: z.string(), referencia_fisica: z.string(),
   confirmado_en: z.string().nullable(), created_at: z.string(), medio: z.string(),
+  vendedor: z.string().nullish(), folio: z.string().nullish(),
 });
 const venta = z.object({
-  id: z.string().uuid(), precio_cop: pesos, saldo_cop: pesos, por_verificar_cop: pesos,
+  id: z.string().uuid(), folio: z.string().nullish(), precio_cop: pesos, saldo_cop: pesos, por_verificar_cop: pesos,
   lineas: z.array(z.object({ nombre_paquete: z.string() })).nonempty(),
 });
 const pagina = fila => z.object({ current_page: cantidad, last_page: cantidad, total: cantidad, data: z.array(fila) });
@@ -108,7 +109,7 @@ function filtrosPublicos(params, vista) {
   }
   const pagina = Number(params.get('page'));
   if (Number.isInteger(pagina) && pagina > 1 && pagina <= 1000000) filtros.page = pagina;
-  if (vista === 'recaudos') filtros.estado = params.get('estado') === 'confirmado' ? 'confirmado' : 'por-verificar';
+  if (vista === 'recaudos') filtros.estado = ['confirmado', 'historial'].includes(params.get('estado')) ? params.get('estado') : 'por-verificar';
   const atencion = params.get('atencion');
   if (vista === 'ventas' && ['saldo-pendiente', 'abonos-por-confirmar', 'pagada'].includes(atencion)) filtros.atencion = atencion;
   return filtros;

@@ -7,6 +7,7 @@ import {
   ArrowUpRight, Building2, Link2
 } from "lucide-react";
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import PanelOperativo from "@/shared/components/PanelOperativo";
 import GestionEventos from "@/features/ceremonias/GestionEventos";
 import PapeleraPaquetes from "@/features/ventas/papelera-paquetes";
@@ -106,7 +107,7 @@ export default function AdminDashboard({ identidad }) {
   };
 
   return (
-    <PanelOperativo grupos={gruposNavegacion} activo={activeTab} rol="Administrador" nombre={identidad.nombre}
+    <PanelOperativo grupos={gruposNavegacion} activo={activeTab} rol="Administrador" codigoRol="administrador" nombre={identidad.nombre}
       estadoRetornoPerfil={{ retornoPerfil: { seccion: activeTab, filtroPendiente, etiquetasContexto, origenEvento, regresoEvento } }}
       alSeleccionar={navegar} sincronizacion={sincronizacion}>
       <div className="panel-pagina">
@@ -154,13 +155,13 @@ function PanelHome({ actorId, onNavigate }) {
       ['Ceremonias', datos?.eventos?.ceremonias]], 'eventos', 'Ver eventos'],
     ['Pagos', comercial.isSuccess ? cifras.operaciones : 'Sin información disponible', PiggyBank, 'Ventas clasificadas por el saldo que queda después de los abonos confirmados.', [['Ventas pagadas', cifras?.completas], ['Ventas con saldo', cifras?.pendientes], ['Abonos por confirmar', corte?.abonos_pendientes], ['Cartera', moneda(corte?.cartera_cop ?? cifras?.saldo_cop)]], 'resumen', 'Ver resumen financiero'],
     ['Ingresos', moneda(cifras?.recaudado_cop), DollarSign, 'Recaudos con confirmación registrada. No incluye ventas que todavía no se han cobrado.', [['Recaudos confirmados', moneda(corte?.recaudado_cop ?? cifras?.recaudado_cop)], ['Abonos registrados', moneda(corte?.abonado_cop ?? cifras?.abonado_cop)], ['Fecha de corte', fechaColombiana(corte?.corte) || null], ...(corte?.recaudos_por_medio ?? []).map(fila => ['Medio · ' + fila.medio, moneda(fila.importe_cop)])], 'resumen', 'Ver resumen financiero'],
-    ['Gastos', estadoTotalGastos(gastos), Wallet, 'Gastos registrados durante toda la operación, en pesos colombianos.', [
+    ['Gastos', estadoTotalGastos(gastos), Wallet, 'Gastos registrados durante toda la operación.', [
       ['Vigentes', totales && formatoCOP(totales.registrados_cop)], ['Anulados', totales && formatoCOP(totales.anulados_cop)], ['Pagados', moneda(corte?.gastos_pagados_cop)], ['Pendientes de pago', moneda(corte?.gastos_pendientes_cop)], ...(corte?.gastos_por_categoria ?? []).map(fila => ['Categoría · ' + fila.categoria, moneda(fila.importe_cop)])], 'gastos', 'Ver gastos'],
   ];
 
   return (
     <div className="space-y-7">
-      <EncabezadoOperativo nivel={1} titulo="Panel de administración" icono={Home}
+      <EncabezadoOperativo nivel={1} titulo="Panel de administración" icono={Home} ayuda={<AyudaModulo id="panel-admin" />}
         descripcion="Consulta el estado de la operación y abre los pendientes que requieren tu atención." />
 
       <section aria-labelledby="indicadores-admin" className="space-y-3">

@@ -1,15 +1,19 @@
 import { Download, Scale } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { consultarSesion, ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
+import IndicadorDetallado from '@/shared/components/indicador-detallado';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { formatoCOP } from './cliente-gastos';
+import { rutaFinanzas } from './consultas-finanzas';
 import { ambitosCorte, indicadoresCorte, libroCorte, nombreArchivoCorte } from './corte-financiero';
 
 const pesos = z.string().regex(/^-?\d+$/);
@@ -43,10 +47,13 @@ function Fila({ nombre, valor, fuerte = false, nota }) {
   </div>;
 }
 
-function Caja({ id, titulo, children, enfocable }) {
+function Caja({ id, titulo, children, enfocable, ayuda }) {
   return <section id={id} tabIndex={enfocable ? -1 : undefined} aria-labelledby={id + '-titulo'}
     className="min-w-0 scroll-mt-24 space-y-3 rounded-xl border bg-card p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:p-5">
-    <h3 id={id + '-titulo'} className="text-lg font-bold">{titulo}</h3><dl>{children}</dl>
+    <div className="flex items-start justify-between gap-2">
+      <h3 id={id + '-titulo'} className="text-lg font-bold">{titulo}</h3>{ayuda}
+    </div>
+    <dl>{children}</dl>
   </section>;
 }
 
@@ -56,6 +63,7 @@ function Caja({ id, titulo, children, enfocable }) {
  */
 export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
   const cache = useQueryClient();
+  const navegar = useNavigate();
   const [local, aplicarLocal] = useState({});
   const filtros = parametros(nav ? nav.filtros : local);
   const [pendiente, esperar] = useState(false);
@@ -96,9 +104,9 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
     if (!coincide || !actual.montado || actual.actorId !== contexto.actorId || actual.filtros !== contexto.filtros
       || actual.soloCartera !== contexto.soloCartera || !navigator.onLine) throw new Error('descartada');
     cache.setQueryData(['conciliacion', actorId, consultaFiltros], fresco);
-    const { crearLibro, descargarLibro, importeExcel } = await import('@/features/reportes/libro-operativo');
+    const { crearLibro, descargarLibro, importeMoneda } = await import('@/features/reportes/libro-operativo');
     if (!vigente.current.montado) throw new Error('descartada');
-    descargarLibro(nombreArchivoCorte(fresco, contexto.soloCartera), crearLibro(libroCorte(fresco, contexto.soloCartera, importeExcel)));
+    descargarLibro(nombreArchivoCorte(fresco, contexto.soloCartera), crearLibro(libroCorte(fresco, contexto.soloCartera, importeMoneda)));
   } });
   const conexion = typeof navigator === 'undefined' || navigator.onLine;
   const puedeExportar = Boolean(datos) && conexion && !consulta.isFetching && !pendiente && !bloqueado && !descarga.isPending;
@@ -117,10 +125,31 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
     descarga.reset();
   }
 
+  const ambitosActivos = datos ? Object.keys(ambitosCorte).filter(campo => datos.filtros?.[campo] != null) : [];
+  function verVentasDelPeriodo() {
+    if (!datos || ambitosActivos.length) return;
+    const filtrosVentas = { hasta: datos.corte };
+    if (datos.filtros?.desde) filtrosVentas.desde = String(datos.filtros.desde).slice(0, 10);
+    const id = crypto.randomUUID();
+    cache.setQueryData(['contexto-finanzas', actorId, id], { filtros: filtrosVentas, origen: 'conciliacion' });
+    navegar(rutaFinanzas('ventas', filtrosVentas), { state: { finanzas: id } });
+  }
+  const periodo = datos ? (datos.filtros?.desde ? fechaColombiana(datos.filtros.desde) + ' a ' : 'Desde el inicio hasta ') + fechaColombiana(datos.corte) : '';
+  const ambito = datos ? (ambitosActivos.map(campo => 'ID de ' + ambitosCorte[campo] + ' ' + datos.filtros[campo]).join(' · ') || 'Todo el ámbito autorizado') : '';
+  function detalleIndicador(campo, valor) {
+    return [
+      ['Valor', valor],
+      ['Período', periodo],
+      ['Ámbito', ambito],
+      ['Criterio', indicadoresCorte[campo][1]],
+      ...(ambitosActivos.length && campo === 'vendido_cop' ? [['Listado', 'El listado de ventas no aplica este ámbito, así que no se abre desde aquí.']] : []),
+    ];
+  }
+
   return <section className="space-y-4" aria-label={nivel === 1 ? undefined : 'Conciliación operativa'}>
-    {nivel === 1 ? <EncabezadoOperativo nivel={1} titulo="Conciliación" icono={Scale} descripcion={descripcion} acciones={exportar} />
-      : <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-heading text-xl font-semibold">Conciliación operativa</h3>
-        <p className="text-sm text-muted-foreground">{descripcion}</p></div>{exportar}</div>}
+    {nivel === 1 ? <EncabezadoOperativo nivel={1} titulo="Conciliación" icono={Scale} descripcion={descripcion} acciones={exportar} ayuda={<AyudaModulo id="conciliacion" />} />
+      : <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-start gap-2"><div><h3 className="font-heading text-xl font-semibold">Conciliación operativa</h3>
+        <p className="text-sm text-muted-foreground">{descripcion}</p></div><AyudaModulo id="conciliacion" /></div>{exportar}</div>}
     <form aria-label="Filtrar conciliación" noValidate className="grid items-end gap-3 rounded-xl border bg-card p-4 text-sm font-medium sm:grid-cols-2 lg:grid-cols-3 [&_input]:mt-1.5 [&_input]:font-normal"
       {...formulario} onChange={evento => {
         const valido = evento.currentTarget.checkValidity();
@@ -151,36 +180,41 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
     {!bloqueado && consulta.isPending && <p role="status" className="rounded-xl border bg-card p-5">Calculando el corte…</p>}
     {datos && <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">{soloCartera ? 'Cartera al corte' : 'Movimientos del período'}</h2>
+        <h2 className="text-lg font-bold">{soloCartera ? 'Cartera al corte' : 'Período consultado'}</h2>
         <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium">
           <Checkbox checked={soloCartera} onCheckedChange={cambiarModo} className="!h-5 !min-h-0 w-5" />Mostrar solo cartera</label>
       </div>
       {consulta.isFetching && <p role="status" className="sr-only">Actualizando el corte…</p>}
-      {!soloCartera && <div className="grid items-start gap-3 sm:grid-cols-2 sm:gap-4">
-        <Caja id="corte-caja" titulo="Resultado de caja" enfocable>
-          <Fila nombre="Recaudo por confirmación" valor={formatoCOP(datos.recaudado_cop)} />
-          <Fila nombre="Gastos por fecha de pago" valor={formatoCOP(datos.gastos_pagados_cop)} />
-          <Fila nombre="Resultado de caja" valor={formatoCOP(datos.resultado_caja_cop)} fuerte
-            nota={datos.resultado_caja_cop.startsWith('-') ? 'Negativo: los gastos pagados superan el recaudo confirmado del período.' : 'No mide ganancia ni efectivo entregado.'} />
-        </Caja>
-        <Caja id="corte-ventas" titulo="Ventas y abonos">
-          <Fila nombre={datos.ventas === 1 ? '1 venta registrada' : datos.ventas + ' ventas registradas'} valor={formatoCOP(datos.vendido_cop)} />
-          <Fila nombre="Abonos registrados" valor={formatoCOP(datos.abonado_cop)} />
-          <Fila nombre={datos.abonos_pendientes === 1 ? '1 abono por verificar al corte' : datos.abonos_pendientes + ' abonos por verificar al corte'} valor={formatoCOP(datos.por_confirmar_cop)} />
-        </Caja>
-      </div>}
-      <div className="grid items-start gap-3 sm:grid-cols-2 sm:gap-4">
-        <Caja id="corte-cartera" titulo="Cartera al corte">
-          <Fila nombre="Saldo acumulado" valor={formatoCOP(datos.cartera_cop)} fuerte />
-          <p className="pt-2 text-muted-foreground">Incluye las ventas anteriores al período que aún tenían saldo al cierre del día seleccionado.</p>
-        </Caja>
-        {!soloCartera && <Caja id="corte-gastos" titulo="Por fecha del gasto">
-          <Fila nombre="Gastos vigentes" valor={formatoCOP(datos.gastos_registrados_cop)} />
-          <Fila nombre="Gastos anulados" valor={formatoCOP(datos.gastos_anulados_cop)} />
-          <Fila nombre="Pendientes al corte" valor={formatoCOP(datos.gastos_pendientes_cop)} />
-        </Caja>}
-      </div>
-      <p className="text-xs text-muted-foreground">{soloCartera ? 'El archivo incluye solo la cartera al corte y su criterio.' : 'El archivo incluye estos indicadores con su criterio, filtros, zona y corte.'}</p>
+      {!soloCartera && <section id="corte-caja" tabIndex={-1} className="scroll-mt-24 space-y-3 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+        <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-bold">Indicadores principales</h3><AyudaModulo id="caja" /></div>
+        <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <IndicadorDetallado titulo="Valor vendido" valor={formatoCOP(datos.vendido_cop)} descripcion={indicadoresCorte.vendido_cop[1]}
+            filas={detalleIndicador('vendido_cop', formatoCOP(datos.vendido_cop))}
+            accion={ambitosActivos.length ? undefined : 'Ver ventas del período'} alAbrir={ambitosActivos.length ? undefined : verVentasDelPeriodo} />
+          <IndicadorDetallado titulo="Recaudo confirmado" valor={formatoCOP(datos.recaudado_cop)} descripcion={indicadoresCorte.recaudado_cop[1]}
+            filas={detalleIndicador('recaudado_cop', formatoCOP(datos.recaudado_cop))} />
+          <IndicadorDetallado titulo="Gastos pagados" valor={formatoCOP(datos.gastos_pagados_cop)} descripcion={indicadoresCorte.gastos_pagados_cop[1]}
+            filas={detalleIndicador('gastos_pagados_cop', formatoCOP(datos.gastos_pagados_cop))} />
+          <IndicadorDetallado titulo="Resultado de caja" valor={formatoCOP(datos.resultado_caja_cop)} descripcion={indicadoresCorte.resultado_caja_cop[1]}
+            filas={detalleIndicador('resultado_caja_cop', formatoCOP(datos.resultado_caja_cop))} />
+        </div>
+        {datos.resultado_caja_cop.startsWith('-') && <p className="text-sm text-muted-foreground">Negativo: los gastos pagados superan el recaudo confirmado del período.</p>}
+      </section>}
+      {!soloCartera && <Caja id="corte-ventas" titulo="Ventas y recaudos" ayuda={<AyudaModulo id="corte-ventas" />}>
+        <Fila nombre="Ventas registradas" valor={String(datos.ventas)} />
+        <Fila nombre="Abonos registrados" valor={formatoCOP(datos.abonado_cop)} />
+        <Fila nombre={datos.abonos_pendientes === 1 ? '1 abono por verificar al corte' : datos.abonos_pendientes + ' abonos por verificar al corte'} valor={formatoCOP(datos.por_confirmar_cop)} />
+      </Caja>}
+      <Caja id="corte-cartera" titulo="Cartera al corte" ayuda={<AyudaModulo id="corte-cartera" />}>
+        <Fila nombre="Saldo acumulado" valor={formatoCOP(datos.cartera_cop)} fuerte />
+        <p className="pt-2 text-muted-foreground">Incluye las ventas anteriores al período que aún tenían saldo al cierre del día seleccionado.</p>
+      </Caja>
+      {!soloCartera && <Caja id="corte-gastos" titulo="Control de gastos" ayuda={<AyudaModulo id="corte-gastos" />}>
+        <Fila nombre="Gastos vigentes" valor={formatoCOP(datos.gastos_registrados_cop)} />
+        <Fila nombre="Gastos anulados" valor={formatoCOP(datos.gastos_anulados_cop)} />
+        <Fila nombre="Pendientes al corte" valor={formatoCOP(datos.gastos_pendientes_cop)} />
+      </Caja>}
+      <p className="text-xs text-muted-foreground">{soloCartera ? 'El archivo incluye solo la cartera al corte y su criterio.' : 'El archivo repite estas cifras con su criterio, los filtros, la zona y el corte. No es un cierre contable.'}</p>
     </>}
     {descarga.isError && <p role="alert" className="rounded-xl bg-error-suave p-4 text-error">{falloDescarga}</p>}
   </section>;

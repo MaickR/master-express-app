@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { read, utils } from 'xlsx';
-import { celdaSegura, crearLibro, importeExcel } from '../apps/web/src/features/reportes/libro-operativo.js';
+import { celdaSegura, crearLibro, importeExcel, importeMoneda } from '../apps/web/src/features/reportes/libro-operativo.js';
 import { libroCorte, nombreArchivoCorte } from '../apps/web/src/features/finanzas/corte-financiero.js';
 
 for (const texto of ['=HYPERLINK("x")', '+57 300', '-abc', '@SUM(A1)', '\t=1', '\r=1']) assert.equal(celdaSegura(texto), "'" + texto);
@@ -21,7 +21,7 @@ const corte = {
 };
 
 function abrir(args) {
-  const libro = read(crearLibro(args), { type: 'array' });
+  const libro = read(crearLibro(args), { type: 'array', cellNF: true, cellStyles: true });
   assert.deepEqual(libro.SheetNames, ['Registros', 'Resumen']);
   return {
     registros: utils.sheet_to_json(libro.Sheets.Registros, { header: 1, raw: true }),
@@ -30,11 +30,17 @@ function abrir(args) {
   };
 }
 
-const completo = abrir(libroCorte(corte, false, importeExcel));
+const completo = abrir(libroCorte(corte, false, importeMoneda));
 assert.deepEqual(completo.registros[0], ['Indicador', 'Valor', 'Criterio']);
 const fila = nombre => completo.registros.find(f => f[0] === nombre);
 assert.equal(fila('Resultado de caja')[1], -55000);
-assert.equal(completo.hoja['B' + (completo.registros.indexOf(fila('Resultado de caja')) + 1)].t, 'n');
+const caja = completo.hoja['B' + (completo.registros.indexOf(fila('Resultado de caja')) + 1)];
+assert.equal(caja.t, 'n');
+assert.equal(caja.z, '$#,##0;($#,##0)');
+assert.equal(completo.hoja['!autofilter'].ref, 'A1:C13');
+assert.ok(completo.hoja['!cols'].length >= 3);
+assert.ok(completo.hoja['!cols'].every(columna => (columna.wch ?? columna.width) >= 12));
+assert.equal(completo.hoja['!freeze'], undefined);
 assert.equal(fila('Recaudo confirmado')[1], 20000);
 assert.equal(fila('Gastos pagados')[1], 75000);
 assert.equal(fila('Cartera al corte')[1], '12345678901234567890');
@@ -47,18 +53,21 @@ assert.equal(completo.resumen['Hasta y fecha de corte'], '2026-12-10');
 assert.equal(completo.resumen['ID de institución'], '7');
 assert.equal(completo.resumen['Zona horaria'], 'America/Bogota');
 assert.match(completo.resumen['Criterio temporal'], /instante de confirmación/);
-assert.equal(nombreArchivoCorte(corte, false), 'conciliacion-2026-12-10.xlsx');
+assert.equal(nombreArchivoCorte(corte, false), 'reporte_conciliacion_10_diciembre_2026.xlsx');
+assert.equal(nombreArchivoCorte({ ...corte, filtros: { hasta: '2026-12-10' } }, false), 'reporte_conciliacion_historico_al_10_diciembre_2026.xlsx');
+assert.equal(nombreArchivoCorte({ ...corte, corte: '2026-12-10', filtros: { desde: '2026-11-01' } }, false), 'reporte_conciliacion_del_1_noviembre_2026_al_10_diciembre_2026.xlsx');
 
-const cartera = abrir(libroCorte({ ...corte, filtros: { hasta: '2026-12-10' } }, true, importeExcel));
+const cartera = abrir(libroCorte({ ...corte, filtros: { hasta: '2026-12-10' } }, true, importeMoneda));
 assert.equal(cartera.registros.length, 2);
 assert.deepEqual(cartera.registros[1].slice(0, 2), ['Cartera al corte', '12345678901234567890']);
 assert.equal(cartera.resumen.Desde, 'Sin fecha inicial, incluye la historia anterior');
 assert.equal(cartera.resumen.Informe, 'Cartera al corte');
 assert.ok(!JSON.stringify(cartera.registros).includes('Resultado de caja'));
-assert.equal(nombreArchivoCorte(corte, true), 'cartera-2026-12-10.xlsx');
+assert.equal(nombreArchivoCorte(corte, true), 'reporte_cartera_al_10_diciembre_2026.xlsx');
 
 const ventas = abrir({ titulo: 'Ventas y recaudos', generado: corte.generado_en, filtros: { 'Venta desde': '2026-12-10' },
-  encabezados: ['Venta', 'Paquete', 'Precio COP'], filas: [['=cmd|calc', '@Álbum', importeExcel('500000')]], totales: [['Saldo por recaudar COP', importeExcel('-1')]] });
+  encabezados: ['Venta', 'Paquete', 'Precio'], filas: [['=cmd|calc', '@Álbum', importeMoneda('500000')]], totales: [['Saldo por recaudar', importeMoneda('-1')]] });
 assert.deepEqual(ventas.registros[1], ["'=cmd|calc", "'@Álbum", 500000]);
-assert.equal(ventas.resumen['Saldo por recaudar COP'], -1);
+assert.equal(ventas.hoja.C2.z, '$#,##0;($#,##0)');
+assert.equal(ventas.resumen['Saldo por recaudar'], -1);
 console.log('PASS Excel de corte, cartera y ventas: signo, enteros largos, ceros, tipos y fórmulas neutralizadas.');

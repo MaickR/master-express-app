@@ -58,7 +58,7 @@ export default function ConfirmacionRecaudo({ flujo, venta, recibo, actorId, avi
     {abierta && !ocupada && <ConfirmacionAccion abierta cambiar={abrir} titulo="Confirmar recaudo" accion="Confirmar recaudo"
       descripcion={<>¿Confirmas que recibiste <strong>{importe}</strong> de <strong>{persona}</strong> por {recibo.medio} para el recibo <strong>{referencia}</strong>?</>}
       detalle={<p className="text-sm [overflow-wrap:anywhere]"><strong>{paquetes}</strong>{venta.ceremonia && ' · ' + venta.ceremonia}
-        <span className="block text-muted-foreground">Venta {venta.id.slice(0, 8)}</span></p>}
+        <span className="block text-muted-foreground">{venta.folio || 'Venta relacionada'}</span></p>}
       confirmar={() => void flujo.actuar(venta, recibo, fase === 'reintentar' ? 'reintentar' : 'nueva')} />}
   </>;
 }

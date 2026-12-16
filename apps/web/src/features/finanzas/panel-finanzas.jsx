@@ -4,6 +4,7 @@ import { ArrowLeft, Banknote, ChevronRight, CircleCheck, FileSpreadsheet, Home, 
 import PanelOperativo from '@/shared/components/PanelOperativo';
 import IndicadoresPanel from '@/shared/components/IndicadoresPanel';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { useEstadoConexion } from '@/shared/components/indicador-conexion';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { Button } from '@/shared/ui/button';
@@ -79,9 +80,9 @@ function Inicio({ identidad, consulta, impedimento, reintentar, retorno }) {
       destino: rutaFinanzas('conciliacion', { ...dia, foco: 'resultado_caja_cop' }) }] : []),
   ] : [];
   return <>
-    <EncabezadoOperativo nivel={1} titulo="Panel Principal" icono={Home}
+    <EncabezadoOperativo nivel={1} titulo="Panel Principal" icono={Home} ayuda={<AyudaModulo id="panel-finanzas" />}
       descripcion={('Hola' + (nombre ? ', ' + nombre : '') + '.') + (datos ? ' ' + fechaColombiana(datos.hoy) + ' · Bogotá' : '')}
-      acciones={<Button variant="outline" disabled={consulta.isFetching || consulta.esperando} onClick={impedimento ? reintentar : () => consulta.refetch()}><RefreshCw aria-hidden />Actualizar</Button>} />
+      acciones={impedimento || consulta.isError ? <Button variant="outline" disabled={consulta.isFetching || consulta.esperando} onClick={reintentar}><RefreshCw aria-hidden />Reintentar</Button> : null} />
     {!impedimento && consulta.isPending && <div role="status" className="rounded-xl border bg-card p-5">Consultando movimientos…<div className="mt-3 h-4 rounded bg-muted" /></div>}
     {(impedimento || consulta.isError) && <SinCifras mensaje={impedimento || (consulta.esperando ? 'Espera antes de volver a consultar' : consulta.error?.estado === 403 ? 'Revisa tu sesión' : 'El servicio no responde')} />}
     {datos && <>
@@ -101,8 +102,7 @@ function Inicio({ identidad, consulta, impedimento, reintentar, retorno }) {
         </div>
       </section>
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Actividad de hoy</h2>
-          <span className="text-muted-foreground">Pesos colombianos · COP</span></div>
+        <h2 className="text-lg font-bold">Actividad de hoy</h2>
         <IndicadoresPanel indicadores={indicadores} className={'!grid-cols-1 [&_dd]:text-2xl [&_dd]:[overflow-wrap:anywhere] ' + (gastos ? 'sm:!grid-cols-3' : 'sm:!grid-cols-2')} />
         <p className="text-muted-foreground">{gastos ? 'El resultado de caja descuenta los gastos pagados de los recaudos confirmados hoy.' : 'Gastos no está disponible. No se calculó el resultado de caja.'}</p>
       </section>
@@ -148,14 +148,14 @@ export default function PanelFinanzas({ identidad }) {
   } else if (vista === 'gastos') {
     contenido = seleccion?.gasto ? <PagoGasto nav={nav} pago={pago} key={nav.clave} /> : <GastosPendientes nav={nav} key={nav.clave} />;
   } else if (vista === 'conciliacion') contenido = <Conciliacion actorId={actorId} nav={nav} foco={nav.fechaCorte} nivel={1} key={nav.clave} />;
-  else if (informe) contenido = <><EncabezadoOperativo nivel={1} titulo="Informe de ventas" icono={FileSpreadsheet} descripcion="Incluye todos los vendedores y estados del período. Máximo 1.000 ventas por archivo."
+  else if (informe) contenido = <><EncabezadoOperativo nivel={1} titulo="Informe de ventas" icono={FileSpreadsheet} ayuda={<AyudaModulo id="informe-ventas" />} descripcion="Incluye todos los vendedores y estados del período. Máximo 1.000 ventas por archivo."
     acciones={<Button variant="outline" onClick={nav.volver}><ArrowLeft aria-hidden />Volver a ventas</Button>} />
     {nav.contexto?.omitidos?.length > 0 && <p role="status" className="rounded-xl bg-info-suave p-4 text-info">
       El archivo solo aplica las fechas de venta. No incluye los filtros de vendedor, cuenta o estado de la lista, que se conservan al volver.</p>}
     <Suspense fallback={<p role="status">Abriendo informe…</p>}><InformeVentas actorId={actorId} inicial={filtros} finanzas /></Suspense></>;
   else if (seleccion) contenido = <DetalleFinanciero nav={nav} flujo={flujo} key={nav.clave} />;
   else contenido = <BandejaFinanciera nav={nav} key={nav.clave} />;
-  return <PanelOperativo grupos={grupos(gastos)} activo={vista} rol="Finanzas" nombre={identidad.nombre} alSeleccionar={nav.ir}>
+  return <PanelOperativo grupos={grupos(gastos)} activo={vista} rol="Finanzas" codigoRol="finanzas" nombre={identidad.nombre} alSeleccionar={nav.ir}>
     <div onClickCapture={evento => {
       const enlace = evento.target.closest('a');
       if (vista === 'panel' && enlace) nav.guardar({ retorno: { ruta: enlace.getAttribute('href'), y: window.scrollY } });

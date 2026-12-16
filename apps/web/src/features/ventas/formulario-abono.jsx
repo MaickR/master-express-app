@@ -12,7 +12,7 @@ import { ErrorOperacion, prepararOperacion } from './sincronizar-borradores';
 
 const campos = [
   ['serie', 'Serie o talonera', 40], ['referencia_fisica', 'Número del recibo físico', 64],
-  ['medio', 'Medio de pago', 50], ['importe_cop', 'Importe COP', 10],
+  ['medio', 'Medio de pago', 50], ['importe_cop', 'Importe', 10],
 ];
 
 export function validarAbono(datos, maximo) {

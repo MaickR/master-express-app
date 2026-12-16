@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Building2, CalendarDays, GraduationCap, House, UserRound } from "lucide-react";
 import PanelOperativo from "@/shared/components/PanelOperativo";
+import { AyudaModulo } from "@/shared/components/bienvenida-rol";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
@@ -93,15 +94,18 @@ export default function PortalInstitucion({ identidad }) {
   }
 
   return (
-    <PanelOperativo grupos={secciones} activo={seccion} rol="Institución" nombre={identidad.nombre}
+    <PanelOperativo grupos={secciones} activo={seccion} rol="Institución" codigoRol="institucion" nombre={identidad.nombre}
       alSeleccionar={elegirSeccion} alAbrirPerfil={() => elegirSeccion("cuenta")}>
       <div className="panel-pagina portal-institucional">
         <header className={seccion === "inicio" ? "panel-portada" : "portal-encabezado"}>
-          <div className="min-w-0 [overflow-wrap:anywhere]">
-            <h1 ref={titulo} tabIndex={-1}>
-              {seccion === "inicio" ? `Hola, ${identidad.nombre}` : titulos[seccion]}
-            </h1>
-            {seccion === "inicio" && <p>Consulta la programación de las instituciones y sedes que representas.</p>}
+          <div className="flex min-w-0 items-start justify-between gap-2 [overflow-wrap:anywhere]">
+            <div className="min-w-0">
+              <h1 ref={titulo} tabIndex={-1}>
+                {seccion === "inicio" ? `Hola, ${identidad.nombre}` : titulos[seccion]}
+              </h1>
+              {seccion === "inicio" && <p>Consulta la programación de las instituciones y sedes que representas.</p>}
+            </div>
+            {seccion === "inicio" && <AyudaModulo id="portal-institucion" />}
           </div>
         </header>
         {ambito.isPending && (

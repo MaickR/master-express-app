@@ -77,7 +77,7 @@ function PanelCuenta({ identidad }) {
 
   if (copia.sesionRechazada) return <p role="status">Comprobando el acceso a tu cuenta…</p>;
   return <ContextoCopiaVendedor.Provider value={copia}>
-    <PanelOperativo grupos={grupos} activo={seccion} rol="Vendedor" nombre={identidad.nombre} alSeleccionar={elegir} sincronizacion={copia}>
+    <PanelOperativo grupos={grupos} activo={seccion} rol="Vendedor" codigoRol="vendedor" nombre={identidad.nombre} alSeleccionar={elegir} sincronizacion={copia}>
       <div className="panel-pagina space-y-6">
         {seccion === 'panel' && <InicioVendedor identidad={identidad} borradores={borradores} />}
         {seccion === 'ceremonias' && <MisCeremonias actorId={identidad.id} />}

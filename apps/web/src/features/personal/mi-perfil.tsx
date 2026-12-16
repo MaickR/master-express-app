@@ -18,6 +18,7 @@ import CampoContrasena from '@/features/acceso/campo-contrasena';
 import { validarContrasenaNueva } from '@/features/acceso/validar-contrasena';
 import { CambiarCorreo, CambiarIdentificador, RecuperarDesdePerfil } from './correo-mi-perfil';
 import { consultarPerfil, cambiarPersonal, errorPersonal, etiquetasRoles } from './cliente-personal';
+import { BienvenidaRol, rolesConGuia } from '@/shared/components/bienvenida-rol';
 import CamposNombre, { type PartesDelNombre } from './campos-nombre';
 const Card = CardBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
 const CardHeader = CardHeaderBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
@@ -57,6 +58,7 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   const [errorSeguridad, avisarSeguridad] = useState('');
   const [repetida, marcarRepetida] = useState(false);
   const [ocupado, ocupar] = useState(false);
+  const [guia, abrirGuia] = useState<string | false>(false);
   const enCurso = useRef(false);
   const campoActual = useRef<HTMLInputElement>(null);
   const erroresClave = {
@@ -139,7 +141,12 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
             <div className="min-w-0 space-y-1">
               <h2 className="break-words font-heading text-xl font-bold">{persona || 'Mi cuenta'}</h2>
               <p className="break-words text-sm text-muted-foreground">{datos.data.correo}</p>
-              <div className="flex flex-wrap gap-1.5">{roles.map(rol => <EstadoOperativo key={rol} tono="info">{rol}</EstadoOperativo>)}</div>
+              <div className="flex flex-wrap gap-1.5">{roles.map(nombreRol => <EstadoOperativo key={nombreRol} tono="info">{nombreRol}</EstadoOperativo>)}</div>
+              {(rol ? [rol] : identidad.roles).filter(codigo => rolesConGuia.includes(codigo)).map(codigo =>
+                <Button id={'guia-' + codigo} key={codigo} variant="outline" onClick={() => abrirGuia(codigo)}>
+                  {(rol ? [rol] : identidad.roles).filter(item => rolesConGuia.includes(item)).length === 1 ? 'Guía de mi rol' : 'Guía de ' + (paneles[codigo]?.nombre ?? codigo)}
+                </Button>)}
+              {guia && <BienvenidaRol codigo={guia} identidad={identidad} voluntaria restaurar={'guia-' + guia} alCerrar={() => abrirGuia(false)} />}
             </div>
           </section>
           <Tabs.Root value={pestana} onValueChange={valor => {

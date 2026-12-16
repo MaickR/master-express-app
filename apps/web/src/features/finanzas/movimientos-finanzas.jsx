@@ -4,6 +4,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
@@ -112,14 +113,16 @@ export function useRestaurar(nav, listo) {
   }, [retorno, listo]);
 }
 
-const columnasRecibos = [['Recibo', '20%'], ['Graduando', '25%'], ['Medio', '18%'], ['Importe', '16%', true], ['Estado', '21%']];
+const columnasRecibos = [['Recibo', '16%'], ['Graduando', '20%'], ['Vendedor', '16%'], ['Medio', '14%'], ['Registro', '14%'], ['Valor', '10%', true], ['Estado', '10%']];
 const columnasVentas = [['Venta', '29%'], ['Vendedor', '23%'], ['Vendido', '16%', true], ['Por verificar', '16%', true], ['Saldo', '16%', true]];
 
 function Listado({ nav, recibos }) {
   const { filtros, actorId, vista, cambiar, abrir } = nav;
   const [invalido, invalidar] = useState(false);
+  const criterios = { ...filtros };
+  if (criterios.estado === 'historial') delete criterios.estado;
   const consulta = useConsultaFinanciera(actorId, recibos ? 'recibos' : 'ventas',
-    recibos ? filtros : { ...filtros, historial: 1 }, !invalido);
+    recibos ? criterios : { ...criterios, historial: 1 }, !invalido);
   const datos = !invalido && consulta.isSuccess ? consulta.data : null;
   const cambiarPagina = page => {
     cambiar({ ...filtros, page });
@@ -131,15 +134,15 @@ function Listado({ nav, recibos }) {
     if (datos && datos.current_page > datos.last_page) cambiarPagina(datos.last_page);
   }, [datos?.current_page, datos?.last_page]);
   const conFiltros = Object.keys(filtros).some(k => !['estado', 'page'].includes(k));
-  const vacio = !recibos ? 'Sin ventas registradas.' : filtros.estado === 'confirmado' ? 'Sin recibos confirmados.' : 'No hay recibos por verificar.';
+  const vacio = !recibos ? 'Sin ventas registradas.' : filtros.estado === 'confirmado' ? 'Sin recibos confirmados.' : filtros.estado === 'historial' ? 'Sin recibos registrados.' : 'No hay recibos por verificar.';
   function presentar(fila) {
     const seleccion = recibos ? { venta: fila.venta_id, abono: fila.id } : { venta: fila.id };
-    const referencia = recibos ? fila.serie + ' · ' + fila.referencia_fisica : fila.lineas.map(l => l.nombre_paquete).join(' · ');
+    const referencia = recibos ? fila.serie + ' · ' + fila.referencia_fisica : (fila.folio || 'Venta') + ' · ' + fila.lineas.map(l => l.nombre_paquete).join(' · ');
     const boton = <button id={fila.id} className={enlace} onClick={() => abrir(vista, seleccion, fila.id)}>
-      {referencia}<span className={apoyo}>{!recibos && 'Venta ' + fila.id.slice(0, 8) + ' · '}{fechaColombiana(fila.created_at)}</span></button>;
+      {referencia}<span className={apoyo}>{fechaColombiana(fila.created_at)}</span></button>;
     return recibos ? [boton, <span key="persona" className="font-semibold">{fila.nombre || 'Sin nombre'}<span className={apoyo}>{fila.ceremonia}</span></span>,
-      fila.medio, formatoCOP(fila.importe_cop), <Estado key="estado" recibo={fila} />] :
-      [boton, <span key="autor">{fila.vendedor}<span className={apoyo}>Cuenta {fila.vendedor_id}</span></span>,
+      fila.vendedor || 'Sin vendedor', fila.medio, fechaColombiana(fila.created_at), formatoCOP(fila.importe_cop), <Estado key="estado" recibo={fila} />] :
+      [boton, <span key="autor">{fila.vendedor}</span>,
         formatoCOP(fila.precio_cop), formatoCOP(fila.por_verificar_cop), formatoCOP(fila.saldo_cop)];
   }
   return <div className="space-y-4">
@@ -160,7 +163,7 @@ function Listado({ nav, recibos }) {
 export function BandejaFinanciera({ nav }) {
   const { filtros, contexto, vista } = nav;
   if (vista === 'ventas') return <>
-    <EncabezadoOperativo nivel={1} icono={Wallet} titulo="Ventas y cartera" descripcion="Consulta el saldo y los abonos de cada venta."
+    <EncabezadoOperativo nivel={1} icono={Wallet} titulo="Ventas y cartera" descripcion="Consulta el saldo y los abonos de cada venta." ayuda={<AyudaModulo id="ventas-finanzas" />}
       acciones={<Button id="informe-ventas" variant="outline" onClick={() => nav.abrir('ventas', null, 'informe-ventas', true)}>
         <FileSpreadsheet aria-hidden />Informe de ventas</Button>} />
     <Listado nav={nav} />
@@ -170,13 +173,14 @@ export function BandejaFinanciera({ nav }) {
     nav.cambiar(anteriores[estado] ?? { estado }, { pestanas: anteriores });
   }
   return <>
-    <EncabezadoOperativo nivel={1} icono={Receipt} titulo="Recaudos" descripcion="Busca el recibo y compara los datos con el pago recibido." />
+    <EncabezadoOperativo nivel={1} icono={Receipt} titulo="Recaudos" descripcion="Busca el recibo y compara los datos con el pago recibido." ayuda={<AyudaModulo id="recaudos" />} />
     <Tabs value={filtros.estado} onValueChange={elegir}>
       <TabsList className="h-auto max-w-full" aria-label="Estado del recaudo">
         <TabsTrigger value="por-verificar">Por verificar</TabsTrigger>
         <TabsTrigger value="confirmado">Confirmados</TabsTrigger>
+        <TabsTrigger value="historial">Historial</TabsTrigger>
       </TabsList>
-      {['por-verificar', 'confirmado'].map(estado => <TabsContent key={estado} value={estado} className="mt-4">
+      {['por-verificar', 'confirmado', 'historial'].map(estado => <TabsContent key={estado} value={estado} className="mt-4">
         {estado === filtros.estado && <Listado nav={nav} recibos />}
       </TabsContent>)}
     </Tabs>
@@ -189,12 +193,12 @@ export function Dato({ nombre, children }) {
   </div>;
 }
 
-function Lineas({ venta }) {
-  return <section className={tarjeta}><h2 className={titulo}>Paquetes de la venta</h2>
-    <dl>{venta.lineas.map(linea => <Dato key={linea.posicion} nombre={<>{linea.nombre_paquete}
-      {linea.componentes?.map((c, i) => <span key={i}> · {c.nombre} × {c.cantidad}</span>)}</>}>
-      {formatoCOP(linea.precio_cop)}</Dato>)}</dl>
-  </section>;
+function Lineas({ venta, contenida = false }) {
+  const cuerpo = <dl>{venta.lineas.map(linea => <Dato key={linea.posicion} nombre={<>{linea.nombre_paquete}
+    {linea.componentes?.map((c, i) => <span key={i}> · {c.nombre} × {c.cantidad}</span>)}</>}>
+    {formatoCOP(linea.precio_cop)}</Dato>)}</dl>;
+  if (contenida) return <div className="space-y-2 border-t pt-3"><h3 className="font-semibold">Paquetes</h3>{cuerpo}</div>;
+  return <section className={tarjeta}><h2 className={titulo}>Paquetes de la venta</h2>{cuerpo}</section>;
 }
 
 function Autor({ nombre, id }) {
@@ -215,23 +219,26 @@ function FichaRecibo({ venta, nav, volver, flujo }) {
       <section className={tarjeta}><h2 className={titulo}>Datos del recaudo</h2>
         <dl>
           <Dato nombre="Estado"><Estado recibo={recibo} /></Dato>
-          <Dato nombre="Importe del recibo">{formatoCOP(recibo.importe_cop)}</Dato>
-          <Dato nombre="Medio">{recibo.medio}</Dato>
-          <Dato nombre="Registró"><Autor nombre={recibo.registrador} id={recibo.registrado_por} /></Dato>
+          <Dato nombre="Valor del recibo">{formatoCOP(recibo.importe_cop)}</Dato>
+          <Dato nombre="Medio de pago">{recibo.medio}</Dato>
+          <Dato nombre="Registrado por"><Autor nombre={recibo.registrador} id={recibo.registrado_por} /></Dato>
           <Dato nombre="Fecha de registro">{registrado}</Dato>
-          <Dato nombre="Confirmó">{recibo.confirmado_en ? <Autor nombre={recibo.confirmador} id={recibo.confirmado_por} /> : 'Pendiente'}</Dato>
-          {recibo.confirmado_en && <Dato nombre="Confirmación">{fechaColombiana(recibo.confirmado_en)}</Dato>}
+          {recibo.confirmado_en && <Dato nombre="Confirmado por"><Autor nombre={recibo.confirmador} id={recibo.confirmado_por} /></Dato>}
+          {recibo.confirmado_en && <Dato nombre="Fecha de confirmación">{fechaColombiana(recibo.confirmado_en)}</Dato>}
         </dl>
       </section>
       <div className="min-w-0 space-y-3 sm:space-y-4">
         <section className={tarjeta}>
-          <h2 className={titulo}>Venta <span className="text-sm font-medium text-muted-foreground">{venta.id.slice(0, 8)}</span></h2>
+          <h2 className={titulo}>Venta relacionada <span className="text-sm font-medium text-muted-foreground">{venta.folio || ''}</span></h2>
           <dl><Dato nombre="Vendedor"><Autor nombre={venta.vendedor} id={venta.vendedor_id} /></Dato>
-            <Dato nombre="Total vendido">{formatoCOP(venta.precio_cop)}</Dato></dl>
+            <Dato nombre="Total vendido">{formatoCOP(venta.precio_cop)}</Dato>
+            <Dato nombre="Recaudo confirmado">{formatoCOP(venta.recaudado_cop)}</Dato>
+            <Dato nombre="Por verificar">{formatoCOP(venta.por_verificar_cop)}</Dato>
+            <Dato nombre="Saldo por cobrar">{formatoCOP(venta.saldo_cop)}</Dato></dl>
+          <Lineas venta={venta} contenida />
           {!desdeVenta && <Button variant="link" className="w-full" id="ver-venta" onClick={() => nav.abrir('ventas', { venta: venta.id }, 'ver-venta')}>
             <ArrowRight aria-hidden />Ver venta</Button>}
         </section>
-        <Lineas venta={venta} />
       </div>
     </div>
     <ConfirmacionRecaudo flujo={flujo} venta={venta} recibo={recibo} actorId={nav.actorId} aviso={aviso} />
@@ -243,10 +250,10 @@ function FichaVenta({ venta, nav, volver }) {
   const recibos = venta.recibos;
   const estado = !venta.cuenta_activa ? 'Cuenta suspendida' : venta.rol_vendedor ? 'Vendedor activo' : 'Sin rol Vendedor';
   return <>
-    <EncabezadoOperativo nivel={1} icono={Wallet} titulo={'Venta registrada por ' + venta.vendedor}
-      descripcion={fechaColombiana(venta.created_at) + ' · Cuenta ' + venta.vendedor_id + ' · ' + estado + ' · Venta ' + venta.id.slice(0, 8)} acciones={volver} />
+    <EncabezadoOperativo nivel={1} icono={Wallet} titulo={(venta.folio || 'Venta') + ' · ' + venta.vendedor}
+      descripcion={fechaColombiana(venta.created_at) + ' · ' + estado} acciones={volver} />
     <Lineas venta={venta} />
-    <ImportesVenta venta={venta} />
+    <ImportesVenta venta={venta} alcance="finanzas" />
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className={titulo}>Recibos de la venta</h2>
         <select className={selector + ' !w-auto max-w-full'} aria-label="Estado de recibos de la venta" value={filtros.atencion ?? ''}

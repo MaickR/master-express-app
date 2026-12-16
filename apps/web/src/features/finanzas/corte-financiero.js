@@ -52,4 +52,22 @@ export function libroCorte(datos, soloCartera, importeExcel) {
   };
 }
 
-export const nombreArchivoCorte = (datos, soloCartera) => (soloCartera ? 'cartera-' : 'conciliacion-') + datos.corte + '.xlsx';
+const mesesArchivo = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+function diaLegible(iso) {
+  const dia = String(iso || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return '';
+  const [anio, mes, fecha] = dia.split('-');
+  const nombre = mesesArchivo[Number(mes) - 1];
+  return nombre ? `${Number(fecha)}_${nombre}_${anio}` : '';
+}
+
+export const nombreArchivoCorte = (datos, soloCartera) => {
+  const corte = diaLegible(datos.corte) || 'historico';
+  if (soloCartera) return `reporte_cartera_al_${corte}.xlsx`;
+  const desde = String(datos.filtros?.desde || '').slice(0, 10);
+  const fin = String(datos.corte || '').slice(0, 10);
+  if (!desde) return `reporte_conciliacion_historico_al_${corte}.xlsx`;
+  if (desde === fin) return `reporte_conciliacion_${corte}.xlsx`;
+  return `reporte_conciliacion_del_${diaLegible(desde) || 'historico'}_al_${corte}.xlsx`;
+};

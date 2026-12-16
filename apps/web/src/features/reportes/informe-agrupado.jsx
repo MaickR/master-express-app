@@ -17,11 +17,11 @@ const informes = {
   },
   recaudos: {
     titulo: 'Recaudos confirmados por medio de pago', filtros: [...porFecha, ...ambito, ['paquete_id', 'Paquete'], ['medio', 'Medio de pago', 'text']],
-    columnas: { medio: 'Medio de pago', recibos: 'Recibos confirmados', recaudado_cop: 'Recaudado COP' },
+    columnas: { medio: 'Medio de pago', recibos: 'Recibos confirmados', recaudado_cop: 'Recaudado' },
   },
   gastos: {
     titulo: 'Gastos por categoría', filtros: [...porFecha, ...ambito, ['categoria', 'Categoría', 'text']],
-    columnas: { categoria: 'Categoría', registros: 'Registros', vigentes_cop: 'Vigentes COP', anulados_cop: 'Anulados COP' },
+    columnas: { categoria: 'Categoría', registros: 'Registros', vigentes_cop: 'Vigentes', anulados_cop: 'Anulados' },
   },
   paquetes: {
     titulo: 'Paquetes por estado', filtros: [], columnas: { estado: 'Estado', paquetes: 'Paquetes' },
@@ -40,11 +40,15 @@ export default function InformeAgrupado({ actorId, tipo }) {
   const descarga = useMutation({ retry: false, mutationFn: async () => {
     const respuesta = await solicitar(ruta + '?' + new URLSearchParams({ ...filtros, exportar: 1 }), AbortSignal.timeout(18000));
     const libro = await respuesta.json();
-    const { crearLibro, descargarLibro, importeExcel } = await import('./libro-operativo');
-    descargarLibro(tipo + '-' + libro.generado_en.slice(0, 10) + '.xlsx', crearLibro({
+    const { crearLibro, descargarLibro, importeMoneda, fechaArchivo } = await import('./libro-operativo');
+    const desde = libro.filtros?.desde;
+    const hasta = libro.filtros?.hasta;
+    const periodo = desde && hasta && desde !== hasta ? `del_${fechaArchivo(desde)}_al_${fechaArchivo(hasta)}`
+      : (hasta || desde) ? fechaArchivo(hasta || desde) : 'historico';
+    descargarLibro(`reporte_${tipo}_${periodo}.xlsx`, crearLibro({
       titulo: informe.titulo, generado: libro.generado_en, filtros: libro.filtros, encabezados: Object.values(informe.columnas),
       filas: libro.data.map(fila => Object.keys(informe.columnas).map(campo =>
-        campo.endsWith('_cop') ? importeExcel(fila[campo]) : fila[campo] ?? 'Sin sede')),
+        campo.endsWith('_cop') ? importeMoneda(fila[campo]) : fila[campo] ?? 'Sin sede')),
       totales: [['Grupos exportados', libro.data.length]],
     }));
   } });

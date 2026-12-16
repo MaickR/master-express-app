@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CheckCircle2, Clock3, Plus, Receipt } from 'lucide-react';
 import { AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
@@ -28,7 +29,7 @@ export default function VentasVendedor({ actorId, borradores }) {
       <Button asChild className="min-h-11"><Link to={rutaVendedor('ventas', { nueva: 1 })}
         state={{ origen: { seccion: 'ventas', url: ubicacion.pathname + ubicacion.search, estado: ubicacion.state } }}><Plus />Nueva venta</Link></Button></>;
   return <>
-    <EncabezadoOperativo nivel={1} titulo={titulo} icono={Receipt} acciones={accion} />
+    <EncabezadoOperativo nivel={1} titulo={titulo} icono={Receipt} acciones={accion} ayuda={<AyudaModulo id="ventas-vendedor" />} />
     {venta ? <Detalle key={venta + ':' + (parametros.get('abono') ?? '')} actorId={actorId} venta={venta} filas={borradores.filas}
       borradorId={parametros.get('abono')} nueva={ubicacion.state?.registrada} /> :
       nueva ? <RevisionVenta actorId={actorId} filas={borradores.filas}

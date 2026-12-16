@@ -29,8 +29,6 @@ const tiposInforme = [
 ];
 const opcionesVacias = { eventos: [], instituciones: [], categorias: [] };
 const filtrarParametros = filtros => Object.fromEntries(Object.entries(filtros).filter(([,v]) => v));
-const fechaBogota = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date());
-
 function InformeGastos({ actorId, contexto }) {
   const [pagina, cambiar] = useState(1);
   const [filtros, filtrar] = useState(() => contexto ?? {});
@@ -42,9 +40,9 @@ function InformeGastos({ actorId, contexto }) {
     const datos = await respuesta.json();
     const { crearLibro, descargarLibro, importeExcel } = await import('./libro-operativo');
     const libro = crearLibro({ titulo: 'Gastos', generado: datos.generado_en, filtros: Object.keys(datos.filtros).length ? datos.filtros : { Alcance: 'Todos los gastos' },
-      encabezados: ['Referencia', 'Fecha', 'Concepto', 'Categoría', 'Importe COP', 'Estado'],
+      encabezados: ['Referencia', 'Fecha', 'Concepto', 'Categoría', 'Valor', 'Estado'],
       filas: datos.filas.map(f => [f.id, f.fecha, f.concepto, f.categoria, importeExcel(f.importe_cop), f.estado]),
-      totales: [['Vigentes COP', importeExcel(datos.totales.registrados_cop)], ['Anulados COP', importeExcel(datos.totales.anulados_cop)]] });
+      totales: [['Vigentes', importeExcel(datos.totales.registrados_cop)], ['Anulados', importeExcel(datos.totales.anulados_cop)]] });
     descargarLibro('gastos-' + datos.generado_en.slice(0,10) + '.xlsx', libro);
   } });
   const d = consulta.isSuccess ? consulta.data : null;
@@ -77,7 +75,7 @@ function ResumenReporte({ actorId }) {
   const titulo = 'Resumen operativo';
   const descarga = useMutation({ mutationFn: async () => {
     const { crearLibro, descargarLibro, importeExcel } = await import('./libro-operativo');
-    descargarLibro('resumen-operativo-' + fechaBogota() + '.xlsx', crearLibro({
+    descargarLibro('reporte_resumen_operativo_historico.xlsx', crearLibro({
       titulo, generado: new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' }), filtros: { Período: 'Acumulado general' },
       encabezados: ['Indicador', 'Valor'], filas: filas.map(([k,v]) => [k, v == null ? 'Sin información disponible' : k.endsWith('COP') ? importeExcel(v) : v]), totales: [],
     }));
@@ -127,12 +125,16 @@ function InformeAutoritativo({ actorId, inicial, ruta, titulo, archivo, columnas
     if (sesion.id !== actorId || sesion.cambio_clave_pendiente) throw new ErrorSesion(403);
     const actual = vigente.current;
     if (!actual.montado || actual.actorId !== contexto.actorId || actual.filtros !== contexto.filtros || !navigator.onLine) throw new Error('descartada');
-    const { crearLibro, descargarLibro, importeExcel } = await import('./libro-operativo');
-    const filas = presentar(informe, importeExcel);
+    const { crearLibro, descargarLibro, importeMoneda, fechaArchivo } = await import('./libro-operativo');
+    const filas = presentar(informe, importeMoneda);
+    const desde = informe.filtros?.desde;
+    const hasta = informe.filtros?.hasta;
+    const periodo = desde && hasta && desde !== hasta ? `del_${fechaArchivo(desde)}_al_${fechaArchivo(hasta)}`
+      : (hasta || desde) ? fechaArchivo(hasta || desde) : 'historico';
     const aplicados = Object.fromEntries(Object.entries(informe.filtros ?? {}).map(([clave, valor]) => [legibles[clave] ?? clave, valor]));
-    descargarLibro(archivo + '-' + String(informe.generado_en).slice(0, 10) + '.xlsx', crearLibro({
+    descargarLibro('reporte_' + archivo + '_' + periodo + '.xlsx', crearLibro({
       titulo, generado: informe.generado_en, filtros: { Alcance: alcance ?? 'Consulta autorizada, máximo 1000 registros', ...aplicados, 'Zona horaria': 'America/Bogota' },
-      encabezados: columnas, filas, totales: informe.totales ? Object.entries(informe.totales).map(([clave, valor]) => [legibles[clave] ?? clave, typeof valor === 'string' ? importeExcel(valor) : valor]) : [['Registros', informe.total]],
+      encabezados: columnas, filas, totales: informe.totales ? Object.entries(informe.totales).map(([clave, valor]) => [legibles[clave] ?? clave, typeof valor === 'string' ? importeMoneda(valor) : valor]) : [['Registros', informe.total]],
     }));
   }, onError: error => {
     if (error instanceof ErrorSesion && error.estado === 422) void consulta.refetch();
@@ -192,23 +194,23 @@ const consultarVentasInforme = async (pagina, filtros, signal) => (await solicit
 
 const legiblesVentas = {
   desde: 'Venta desde', hasta: 'Venta hasta', operaciones: 'Ventas', completas: 'Ventas pagadas', pendientes: 'Ventas con saldo',
-  vendido_cop: 'Valor vendido COP', abonado_cop: 'Abonos registrados COP', recaudado_cop: 'Recaudo confirmado COP', saldo_cop: 'Saldo por recaudar COP',
+  vendido_cop: 'Valor vendido', abonado_cop: 'Abonos registrados', recaudado_cop: 'Recaudo confirmado', saldo_cop: 'Saldo por recaudar',
 };
 
 export function InformeVentas({ actorId, inicial, finanzas = false }) {
   return <InformeAutoritativo actorId={actorId} inicial={inicial} ruta="/api/comercial/ventas/informe" titulo="Ventas y recaudos" archivo="ventas"
     encabezado={!finanzas} accionEnFiltros={finanzas} unidad="ventas" legibles={legiblesVentas}
     alcance="Ventas por fecha de venta en Bogotá, de todos los vendedores y estados. Máximo 1.000 ventas por archivo."
-    columnas={['Venta', 'Paquete', 'Registro de la venta (UTC)', 'Precio COP', 'Abonado COP', 'Recaudado COP', 'Saldo COP',
-      'Abonos por verificar COP', 'Máximo para nuevos abonos COP']}
+    columnas={['Venta', 'Paquete', 'Registro de la venta (UTC)', 'Precio', 'Abonado', 'Recaudado', 'Saldo',
+      'Abonos por verificar', 'Máximo para nuevos abonos', 'Identificador técnico']}
     consultar={consultarVentasInforme} mostrar={fila => <div className="space-y-3">
       <div><p className="break-words font-semibold">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete}</p>
-        <p className="text-sm text-muted-foreground">Venta {fila.id.slice(0, 8)} · {fechaColombiana(fila.created_at)}</p></div>
-      <ImportesVenta venta={fila} />
+        <p className="text-sm text-muted-foreground">{fila.folio || 'Venta'} · {fechaColombiana(fila.created_at)}</p></div>
+      <ImportesVenta venta={fila} alcance={finanzas ? 'finanzas' : 'completo'} />
     </div>}
-    presentar={(datos, importeExcel) => datos.filas.map(fila => [fila.id, fila.paquete, fila.registrada_en,
+    presentar={(datos, importeExcel) => datos.filas.map(fila => [fila.folio || fila.id, fila.paquete, fila.registrada_en,
       importeExcel(fila.precio_cop), importeExcel(fila.abonado_cop), importeExcel(fila.recaudado_cop), importeExcel(fila.saldo_cop),
-      importeExcel(fila.por_verificar_cop), importeExcel(fila.maximo_cop)])}>
+      importeExcel(fila.por_verificar_cop), importeExcel(fila.maximo_cop), fila.id])}>
     <label>Venta desde<Input name="desde" defaultValue={inicial?.desde} type="date" /></label>
     <label>Venta hasta<Input name="hasta" defaultValue={inicial?.hasta} type="date" /></label>
   </InformeAutoritativo>;

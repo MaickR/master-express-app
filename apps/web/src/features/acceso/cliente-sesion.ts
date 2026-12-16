@@ -15,6 +15,7 @@ const contratoSesion = z.object({
     correo: z.string(),
     roles: z.array(rolesDeSesion).nonempty(),
     cambio_clave_pendiente: z.boolean().optional(),
+    guias_vistas: z.array(z.string()).optional(),
   }),
 });
 export type Identidad = z.infer<typeof contratoSesion>['data'];

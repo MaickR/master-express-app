@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Banknote, Info, RefreshCw, TriangleAlert } from 'lucide-react';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
@@ -10,7 +11,7 @@ import { useConsultaFinanciera } from './consultas-finanzas';
 import { Dato, enlace, FalloConsulta, Paginas, Tabla, tarjeta, titulo, useRestaurar } from './movimientos-finanzas';
 import { contenidoPago } from './usar-pago-gasto';
 
-const columnas = [['Concepto', '27%'], ['Categoría', '19%'], ['Fecha del gasto', '19%'], ['Importe', '15%', true], ['Acción', '20%']];
+const columnas = [['Concepto', '27%'], ['Categoría', '19%'], ['Fecha del gasto', '19%'], ['Valor', '15%', true], ['Acción', '20%']];
 const hoyBogota = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date());
 const fechaCivil = valor => valor.slice(0, 10);
 const ocupada = fase => fase === 'enviando' || fase === 'consultando';
@@ -45,7 +46,7 @@ export function GastosPendientes({ nav }) {
         onClick={() => abrir('gastos', { gasto: fila }, fila.id)}>Registrar pago<ArrowRight aria-hidden className="size-4" /></button>,
   ];
   return <>
-    <EncabezadoOperativo nivel={1} titulo="Gastos" icono={Banknote} descripcion="Revisa los gastos pendientes de pago." />
+    <EncabezadoOperativo nivel={1} titulo="Gastos" icono={Banknote} descripcion="Revisa los gastos pendientes de pago." ayuda={<AyudaModulo id="gastos-finanzas" />} />
     {consulta.isPending && <p role="status" className="rounded-xl border bg-card p-5">Consultando gastos pendientes…</p>}
     {consulta.isError && <FalloConsulta consulta={consulta} />}
     {consulta.isSuccess && !datos && <Aviso tono="info" titulo="Gastos no está disponible">Los pagos de gastos no se pueden consultar en este momento. Recaudos y Ventas siguen disponibles.</Aviso>}
@@ -80,12 +81,12 @@ function Constancia({ constancia, gasto, volver, referencia }) {
       descripcion={(constancia.concepto ?? gasto.concepto) + ' · ' + (constancia.categoria ?? gasto.categoria)} acciones={volver} />
     <section className={tarjeta} aria-labelledby="pago-total"><h2 id="pago-total" className={titulo}>Pago total</h2>
       <dl>
-        <Dato nombre="Importe">{formatoCOP(constancia.importe_cop)}</Dato>
+        <Dato nombre="Valor">{formatoCOP(constancia.importe_cop)}</Dato>
         <Dato nombre="Fecha de pago">{fechaColombiana(constancia.fecha_pago)}</Dato>
         {constancia.medio && <Dato nombre="Medio">{constancia.medio}</Dato>}
         {constancia.referencia && <Dato nombre="Referencia">{constancia.referencia}</Dato>}
-        <Dato nombre="Confirmó">{constancia.confirmador ? constancia.confirmador + ' · ' : ''}<span className="text-xs font-normal text-muted-foreground">Cuenta {constancia.confirmado_por}</span></Dato>
-        <Dato nombre="Confirmación">{fechaColombiana(constancia.confirmado_en)}</Dato>
+        <Dato nombre="Pago registrado por">{constancia.confirmador || 'Cuenta ' + constancia.confirmado_por}</Dato>
+        <Dato nombre="Fecha de registro del pago">{fechaColombiana(constancia.confirmado_en)}</Dato>
       </dl>
       <p className="text-xs text-muted-foreground">Gasto {constancia.gasto_id.slice(0, 8)}. El pago se refleja en Conciliación según su fecha de pago.</p>
     </section>
@@ -123,7 +124,7 @@ export function PagoGasto({ nav, pago }) {
 
   if (fase === 'pagado') return <Constancia constancia={estado.constancia} gasto={cotejado} volver={volver} referencia={resultado} />;
   if (elegido.propio || vigente?.propio) return <>
-    <EncabezadoOperativo nivel={1} titulo="Registrar pago" icono={Banknote} descripcion={subtitulo} acciones={volver} />
+    <EncabezadoOperativo nivel={1} titulo="Registrar pago" icono={Banknote} descripcion={subtitulo} acciones={volver} ayuda={<AyudaModulo id="pago-gasto" />} />
     <Aviso tono="info" titulo="Debe registrarlo otra persona">Eres responsable de este gasto. Otra persona de Finanzas debe registrar su pago.</Aviso>
   </>;
 
@@ -197,13 +198,13 @@ export function PagoGasto({ nav, pago }) {
         : sinGastos ? { titulo: 'Gastos no está disponible', texto: 'No se puede registrar el pago en este momento. Verifica el movimiento antes de intentarlo de nuevo.' } : null;
 
   return <>
-    <EncabezadoOperativo nivel={1} titulo="Registrar pago" icono={Banknote} descripcion={subtitulo} acciones={volver} />
+    <EncabezadoOperativo nivel={1} titulo="Registrar pago" icono={Banknote} descripcion={subtitulo} acciones={volver} ayuda={<AyudaModulo id="pago-gasto" />} />
     {avisoEstado && <Aviso titulo={avisoEstado.titulo} referencia={aviso}>{avisoEstado.texto}</Aviso>}
     {consulta.isError && !estado && <FalloConsulta consulta={consulta} />}
     <section className={tarjeta} aria-labelledby="pago-total"><h2 id="pago-total" className={titulo}>Pago total</h2>
       <dl>
         <Dato nombre="Fecha del gasto">{fechaColombiana(fechaCivil((cambio ?? cotejado).fecha))}</Dato>
-        <Dato nombre="Importe del gasto">{formatoCOP((cambio ?? cotejado).importe_cop)}
+        <Dato nombre="Valor del gasto">{formatoCOP((cambio ?? cotejado).importe_cop)}
           {cambio && cambio.importe_cop !== cotejado.importe_cop && <span className="block text-xs font-normal text-muted-foreground">Antes {importe}</span>}</Dato>
       </dl>
     </section>

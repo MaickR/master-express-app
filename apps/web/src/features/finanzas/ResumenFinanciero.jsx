@@ -62,7 +62,7 @@ export default function ResumenFinanciero({ actorId, navegar, atencionInicial })
     </form>
     <p className="text-sm text-muted-foreground">{Object.keys(periodo).length
       ? 'Ventas y abonos por fecha de registro. Recaudos por fecha de confirmación y pagos de gasto por fecha efectiva. Graduandos corresponde al total general.'
-      : 'Acumulado de toda la operación · COP'}</p>
+      : 'Acumulado de toda la operación'}</p>
     <IndicadorDetallado titulo="Resultado de caja" valor={caja} icono={Wallet}
       descripcion="Recaudos confirmados menos gastos pagados." filas={k ? [['Resultado de caja', caja]] : []} destacado />
     {grupos.map(([grupo, tarjetas]) => <section key={grupo} className="space-y-2">

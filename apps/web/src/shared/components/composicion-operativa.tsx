@@ -4,16 +4,19 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 import { buttonVariants } from '@/shared/ui/button';
 import { cn } from '@/shared/lib/utils';
 
-export function EncabezadoOperativo({ titulo, descripcion, icono: Icono, acciones, nivel = 2, id, referencia }: {
-  titulo: string; descripcion: string; icono?: LucideIcon; acciones?: ReactNode; nivel?: 1 | 2; id?: string; referencia?: Ref<HTMLHeadingElement>;
+export function EncabezadoOperativo({ titulo, descripcion, icono: Icono, acciones, ayuda, nivel = 2, id, referencia }: {
+  titulo: string; descripcion: string; icono?: LucideIcon; acciones?: ReactNode; ayuda?: ReactNode; nivel?: 1 | 2; id?: string; referencia?: Ref<HTMLHeadingElement>;
 }) {
   const Titulo = nivel === 1 ? 'h1' : 'h2';
   return <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border border-l-4 border-l-primary bg-card p-4 sm:p-6">
     <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
       {Icono && <span className="panel-indicador__icono shrink-0"><Icono aria-hidden="true" className="size-5" /></span>}
       <div className="min-w-[min(100%,10rem)] flex-1">
-        <Titulo id={id} ref={referencia} data-titulo-operativo tabIndex={-1} className="break-words font-heading text-2xl font-bold tracking-tight sm:text-3xl">{titulo}</Titulo>
-        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{descripcion}</p>
+        <div className="flex items-start gap-2">
+          <Titulo id={id} ref={referencia} data-titulo-operativo tabIndex={-1} className="min-w-0 flex-1 break-words font-heading text-2xl font-bold tracking-tight sm:text-3xl">{titulo}</Titulo>
+          {ayuda}
+        </div>
+        {descripcion ? <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{descripcion}</p> : null}
       </div>
     </div>
     {acciones && <div className="flex flex-wrap items-center gap-2">{acciones}</div>}
