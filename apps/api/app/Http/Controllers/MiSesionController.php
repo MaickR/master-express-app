@@ -16,6 +16,11 @@ class MiSesionController
         $usuario = $request->user();
         $roles = $usuario->codigosDeSesion();
 
+        if ($roles === [] && in_array('inventario', $usuario->codigosDeAcceso(), true)) {
+            return response()->json(['message' => 'Actualiza MasterExpress Control para entrar a Taller.'], 403)
+                ->header('Cache-Control', 'no-store');
+        }
+
         if ($roles === []) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();

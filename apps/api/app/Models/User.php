@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Http\Request;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Validation\ValidationException;
 
@@ -53,6 +54,8 @@ class User extends Authenticatable
 
     public const array ROLES_DE_ACCESO = ['administrador', 'colaborador'];
 
+    public const string CONTRATO_TALLER = 'taller';
+
     /**
      * @return BelongsToMany<Rol, $this>
      */
@@ -69,7 +72,23 @@ class User extends Authenticatable
      */
     public static function rolesHabilitados(): array
     {
-        return config('comercial.habilitado') ? [...self::ROLES_DE_ACCESO, 'vendedor', 'finanzas'] : self::ROLES_DE_ACCESO;
+        $roles = config('comercial.habilitado') ? [...self::ROLES_DE_ACCESO, 'vendedor', 'finanzas'] : self::ROLES_DE_ACCESO;
+        if (config('taller.habilitado')) {
+            $roles[] = 'inventario';
+        }
+
+        return $roles;
+    }
+
+    /**
+     * El cliente vigente anuncia que entiende el rol inventario.
+     * El anuncio no concede el rol: la cuenta y el servidor deciden el acceso.
+     */
+    public static function clienteAdmiteTaller(?Request $solicitud = null): bool
+    {
+        $solicitud ??= request();
+
+        return $solicitud->headers->get('X-ME-Contrato') === self::CONTRATO_TALLER;
     }
 
     /** @return HasMany<EventoDeCuenta, $this> */
@@ -89,6 +108,10 @@ class User extends Authenticatable
     {
         $internos = $this->codigosDeAcceso();
         if ($internos !== []) {
+            if (! self::clienteAdmiteTaller()) {
+                return array_values(array_diff($internos, ['inventario']));
+            }
+
             return $internos;
         }
         $roles = $this->puedeAccederComoGraduando() ? ['graduando'] : [];
@@ -108,6 +131,12 @@ class User extends Authenticatable
             ->whereNotNull('email_verified_at')
             ->whereHas('roles', fn (Builder $roles) => $roles->where('codigo', 'graduando'))
             ->whereDoesntHave('roles', fn (Builder $roles) => $roles->whereIn('codigo', self::rolesHabilitados()));
+    }
+
+    public function puedeOperarTaller(): bool
+    {
+        return $this->activa && ! $this->cambio_clave_pendiente
+            && in_array('inventario', $this->codigosDeAcceso(), true);
     }
 
     public function identificadorSinBuzon(): bool

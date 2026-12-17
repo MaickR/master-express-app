@@ -5,6 +5,7 @@ use App\Http\Controllers\AltasOperativasController;
 use App\Http\Controllers\AsignacionesComercialesController;
 use App\Http\Controllers\ComercialController;
 use App\Http\Controllers\ConciliacionController;
+use App\Http\Controllers\ConcesionesTallerController;
 use App\Http\Controllers\CuentasInternasController;
 use App\Http\Controllers\DecisionInstitucionalController;
 use App\Http\Controllers\EventosController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\PaquetesController;
 use App\Http\Controllers\RegistrosController;
 use App\Http\Controllers\ReportesOperativosController;
 use App\Http\Controllers\ResumenOperativoController;
+use App\Http\Controllers\TallerController;
 use App\Http\Controllers\VinculosGraduandosController;
 use App\Http\Middleware\VerificarCuentaDeConsulta;
 use Illuminate\Http\JsonResponse;
@@ -61,6 +63,22 @@ Route::get('/salud', fn (): JsonResponse => response()->json([
 ]))->name('salud');
 
 Route::get('/mi-sesion', MiSesionController::class)->middleware('auth:web')->name('mi-sesion');
+
+Route::middleware(['auth:web', 'throttle:60,1'])->prefix('taller')->controller(TallerController::class)->group(function (): void {
+    Route::get('/panel', 'panel');
+    Route::get('/ceremonias', 'ceremonias');
+    Route::get('/ceremonias/{ceremonia}', 'ceremonia')->whereNumber('ceremonia');
+    Route::get('/ceremonias/{ceremonia}/inscritos', 'inscritos')->whereNumber('ceremonia');
+    Route::get('/ceremonias/{ceremonia}/inscritos/{registro}', 'inscrito')->whereNumber(['ceremonia', 'registro']);
+});
+
+Route::middleware(['auth:web', 'throttle:30,1'])->prefix('administracion/taller')->controller(ConcesionesTallerController::class)->group(function (): void {
+    Route::get('/cuentas', 'cuentas');
+    Route::get('/ceremonias', 'ceremonias');
+    Route::get('/concesiones', 'index');
+    Route::post('/concesiones', 'store');
+    Route::post('/concesiones/{concesion}/revocacion', 'revocar')->whereNumber('concesion');
+});
 Route::get('/administracion/actividad', ActividadAdministrativaController::class)->middleware(['auth:web', 'throttle:60,1']);
 Route::middleware('auth:web')->prefix('mi-institucion')->controller(MiInstitucionController::class)
     ->group(function (): void {

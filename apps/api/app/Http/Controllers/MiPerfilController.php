@@ -229,7 +229,7 @@ class MiPerfilController extends Controller
     public function guia(Request $request)
     {
         $datos = $request->validate([
-            'rol' => ['required', 'in:administrador,colaborador,vendedor,finanzas,graduando,institucion'],
+            'rol' => ['required', 'in:administrador,colaborador,vendedor,finanzas,inventario,graduando,institucion'],
             'cuenta' => ['required', 'integer', 'min:1'],
         ]);
         $rol = $datos['rol'];
