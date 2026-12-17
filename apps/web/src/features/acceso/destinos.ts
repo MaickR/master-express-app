@@ -5,6 +5,7 @@ export const paneles = {
   colaborador: { ruta: '/ColaboradorDashboard', nombre: 'Colaborador' },
   vendedor: { ruta: '/comercial/ventas', nombre: 'Vendedor' },
   finanzas: { ruta: '/comercial/finanzas', nombre: 'Finanzas' },
+  inventario: { ruta: '/taller', nombre: 'Taller' },
   graduando: { ruta: '/portal/graduando', nombre: 'Graduando' },
   institucion: { ruta: '/portal/institucion', nombre: 'Institución' },
 } satisfies Record<RolDeSesion, { ruta: string; nombre: string }>;

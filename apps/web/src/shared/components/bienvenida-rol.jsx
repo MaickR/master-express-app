@@ -37,6 +37,11 @@ const guias = {
     proposito: 'Consultas la programación y los eventos de tu institución.',
     modulos: ['Tu portal institucional'],
   },
+  inventario: {
+    titulo: 'Taller',
+    proposito: 'Consultas las ceremonias que Administración te autorizó y los graduandos inscritos en ellas.',
+    modulos: ['Próximas ceremonias autorizadas', 'Agenda por institución, fecha y sede', 'Listado y búsqueda de inscritos'],
+  },
 };
 
 export const rolesConGuia = Object.keys(guias);
@@ -111,6 +116,10 @@ const ayudas = {
   vinculacion: ['Ayuda de vinculación', 'Relacionas la cuenta de un graduando con su registro operativo.', 'Confirma la persona antes de vincular. Una vinculación errónea expone datos ajenos.'],
   'portal-graduando': ['Ayuda del portal', 'Consultas tu cuenta y el estado de tu vinculación.', 'La ceremonia se confirma desde MasterExpress.'],
   'portal-institucion': ['Ayuda del portal institucional', 'Consultas las instituciones y la programación que representas.', 'Esta vista no administra dinero ni cuentas internas.'],
+  'panel-taller': ['Ayuda del panel', 'Muestra las próximas ceremonias que te autorizaron.', 'Los números son inscritos, no prendas ni materiales.'],
+  'ceremonias-taller': ['Ayuda de ceremonias', 'Busca una graduación por institución, nombre, fecha o sede.', 'Una ceremonia cancelada sigue visible en su filtro.'],
+  'graduandos-taller': ['Ayuda de graduandos', 'Consulta quién está inscrito en la ceremonia autorizada.', 'Si dos personas no se pueden distinguir, no elijas una al azar.'],
+  'concesiones-taller': ['Ayuda de acceso de Taller', 'Concede o retira ceremonias a una cuenta Taller activa.', 'Autorizar una ceremonia no abre ventas, dinero ni otras ceremonias.'],
 };
 
 export function AyudaModulo({ id }) {

@@ -34,7 +34,7 @@ export async function consultarAuditoria(pagina: number, signal: AbortSignal) {
 
 export const rolesPersonal = [
   ['administrador', 'Administrador'], ['colaborador', 'Colaborador'], ['vendedor', 'Vendedor'],
-  ['finanzas', 'Finanzas'], ['inventario', 'Inventario'],
+  ['finanzas', 'Finanzas'], ['inventario', 'Taller'],
 ] as const;
 
 export const etiquetasRoles = [...rolesPersonal, ['graduando', 'Graduando'], ['institucion', 'Institución']] as const;

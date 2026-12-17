@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const rolesInternos = z.enum(['administrador', 'colaborador']);
 export type RolInterno = z.infer<typeof rolesInternos>;
-const rolesDeSesion = z.enum([...rolesInternos.options, 'vendedor', 'finanzas', 'graduando', 'institucion']);
+const rolesDeSesion = z.enum([...rolesInternos.options, 'vendedor', 'finanzas', 'inventario', 'graduando', 'institucion']);
 export type RolDeSesion = z.infer<typeof rolesDeSesion>;
 
 export const partesDelNombre = { nombres: z.string().nullish(), apellidos: z.string().nullish() };
@@ -74,7 +74,7 @@ export async function solicitar(
     throw new ErrorSesion(0);
   }
   const origen = local ? `http://127.0.0.1:${puertoLocal}` : window.location.origin;
-  const headers = new Headers({ Accept: 'application/json' });
+  const headers = new Headers({ Accept: 'application/json', 'X-ME-Contrato': 'taller' });
   if (cuerpo) {
     headers.set('Content-Type', 'application/json');
     headers.set('X-XSRF-TOKEN', csrfVerificado ?? leerCsrf());
@@ -97,14 +97,15 @@ export async function solicitar(
 
   if (!respuesta.ok) {
     const segundos = Number(respuesta.headers.get('Retry-After'));
-    const cuerpo = [409, 422].includes(respuesta.status) ? await respuesta.json().catch(() => null) : null;
+    const cuerpo = [403, 409, 422].includes(respuesta.status) ? await respuesta.json().catch(() => null) : null;
     const campos = (respuesta.status === 422 ? camposValidacion : []).filter(campo =>
       cuerpo?.errors && Object.hasOwn(cuerpo.errors, campo),
     );
-    const aviso = typeof cuerpo?.message === 'string'
+    const avisoCliente = cuerpo?.message === 'Actualiza MasterExpress Control para entrar a Taller.' ? cuerpo.message : '';
+    const aviso = avisoCliente || (typeof cuerpo?.message === 'string'
       && (respuesta.status === 409 || (respuesta.status === 422 && cuerpo.errors === undefined))
       ? cuerpo.message
-      : '';
+      : '');
     throw new ErrorSesion(respuesta.status, segundos > 0 && Number.isFinite(segundos) ? segundos : undefined, campos, aviso);
   }
 
@@ -447,7 +448,7 @@ export function mensajeSesion(error: unknown): string {
   if (error instanceof ErrorSesion) {
     switch (error.estado) {
       case 401: return 'Tu sesión terminó. Inicia sesión de nuevo.';
-      case 403: return 'Tu cuenta no tiene acceso a MasterExpress Control.';
+      case 403: return error.aviso || 'Tu cuenta no tiene acceso a MasterExpress Control.';
       case 409: return 'Ya hay una sesión iniciada. Recarga la página para continuar.';
       case 419: return 'La protección de la sesión venció. Inténtalo de nuevo.';
       case 422: return 'El correo o la contraseña no permiten iniciar sesión.';

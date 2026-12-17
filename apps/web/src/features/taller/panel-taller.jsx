@@ -1,0 +1,234 @@
+import { useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { CalendarDays, GraduationCap, Home } from 'lucide-react';
+import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
+import PanelOperativo from '@/shared/components/PanelOperativo';
+import { Paginador } from '@/shared/components/paginador';
+import { useEstadoConexion } from '@/shared/components/indicador-conexion';
+import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
+import { ErrorSesion } from '@/features/acceso/cliente-sesion';
+import { etiquetasEstado, useTaller } from './cliente-taller';
+
+const grupos = [{
+  id: 'trabajo',
+  destinos: [
+    { id: 'panel', label: 'Panel Principal', icon: Home },
+    { id: 'ceremonias', label: 'Ceremonias', icon: CalendarDays },
+  ],
+}];
+
+function leer(parametros, clave) {
+  return parametros.get(clave) ?? '';
+}
+
+function contexto(fila) {
+  const lugar = [fila.lugar, fila.sede].filter(Boolean).join(' · ');
+  return [fechaColombiana(String(fila.fecha).slice(0, 10)), horaColombiana(fila.hora), lugar].filter(Boolean).join(' · ');
+}
+
+function AvisoConsulta({ consulta, generado }) {
+  const conexion = useEstadoConexion();
+  if (!conexion.red && consulta.data) {
+    return <p role="status" className="rounded-lg border border-aviso bg-aviso-suave px-4 py-3 text-sm">Sin conexión. Esta información puede estar desactualizada. Se consultó {fechaColombiana(generado)}.</p>;
+  }
+  if (!conexion.red && !consulta.data) {
+    return <p role="status" className="rounded-lg border px-4 py-3 text-sm">Sin conexión. Cuando vuelva la red verás tus ceremonias.</p>;
+  }
+  if (consulta.isError) {
+    const sesion = consulta.error instanceof ErrorSesion && [401, 403, 419].includes(consulta.error.estado);
+    const fuera = consulta.error instanceof ErrorSesion && consulta.error.estado === 404;
+    return <div role="alert" className="rounded-lg border border-error px-4 py-3 text-sm">
+      <p>{sesion ? 'Tu sesión ya no está disponible. Vuelve a ingresar.' : fuera ? 'Esa información ya no está en tu autorización.' : 'No se pudo consultar. Revisa la conexión y vuelve a intentar.'}</p>
+      {!sesion && <button type="button" className="mt-3 min-h-11 rounded-md border px-4 font-semibold" onClick={() => void consulta.refetch()}>Reintentar</button>}
+    </div>;
+  }
+  if (consulta.isPending) return <p role="status">Consultando…</p>;
+  if (consulta.isFetching) return <p role="status" className="text-sm text-muted-foreground">Consultando cambios…</p>;
+  return null;
+}
+
+function Conteos({ fila }) {
+  return <div className="mt-3 flex flex-wrap gap-2">
+    <EstadoOperativo tono="info" continuo>{fila.inscritos_efectivos === 1 ? '1 inscrito' : `${fila.inscritos_efectivos} inscritos`}</EstadoOperativo>
+    {fila.inscripciones_provisionales > 0 && <EstadoOperativo tono="aviso" continuo>{fila.inscripciones_provisionales === 1 ? '1 provisional' : `${fila.inscripciones_provisionales} provisionales`}</EstadoOperativo>}
+    <EstadoOperativo continuo>{fila.estimacion_asistentes === null ? 'Sin estimación' : `Estimación ${fila.estimacion_asistentes}`}</EstadoOperativo>
+  </div>;
+}
+
+function TarjetaCeremonia({ fila, alAbrir }) {
+  return <article className="rounded-xl border bg-card p-4">
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="min-w-0">
+        <h2 className="break-words font-heading text-xl font-semibold">{fila.nombre}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{fila.institucion}</p>
+        <p className="mt-1 break-words text-sm">{contexto(fila) || 'Fecha por definir'}</p>
+      </div>
+      <EstadoOperativo tono={fila.estado === 'cancelado' ? 'error' : 'neutro'} continuo>{etiquetasEstado[fila.estado]}</EstadoOperativo>
+    </div>
+    <Conteos fila={fila} />
+    <button type="button" className="mt-4 min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground" onClick={() => alAbrir(fila.id)}>Ver ceremonia</button>
+  </article>;
+}
+
+function Campo({ id, etiqueta, children }) {
+  return <label className="grid min-w-[min(100%,14rem)] flex-1 gap-1 text-sm font-semibold" htmlFor={id}>{etiqueta}{children}</label>;
+}
+
+const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
+
+export default function PanelTaller({ identidad }) {
+  const [parametros, fijarParametros] = useSearchParams();
+  const titulo = useRef(null);
+  const seccion = leer(parametros, 'seccion') === 'ceremonias' ? 'ceremonias' : 'panel';
+  const ceremonia = leer(parametros, 'ceremonia');
+  const inscrito = leer(parametros, 'inscrito');
+  const disponible = identidad.roles.includes('inventario') && !identidad.cambio_clave_pendiente;
+  function actualizar(cambios) {
+    const siguiente = new URLSearchParams(parametros);
+    for (const [clave, valor] of Object.entries(cambios)) {
+      if (valor === undefined || valor === null || valor === '') siguiente.delete(clave);
+      else siguiente.set(clave, String(valor));
+    }
+    fijarParametros(siguiente);
+  }
+  useEffect(() => {
+    titulo.current?.focus();
+  }, [seccion, ceremonia, inscrito]);
+
+  const panel = useTaller(identidad.id, 'panel', {}, disponible && seccion === 'panel');
+  const agenda = useTaller(identidad.id, 'ceremonias', {
+    q: leer(parametros, 'q'), institucion_id: leer(parametros, 'institucion'), sede_id: leer(parametros, 'sede'),
+    fecha: leer(parametros, 'fecha'), programacion: leer(parametros, 'programacion') || 'vigente', page: leer(parametros, 'pagina') || '1',
+  }, disponible && seccion === 'ceremonias' && !ceremonia);
+  const detalle = useTaller(identidad.id, 'ceremonias/' + ceremonia, {}, disponible && seccion === 'ceremonias' && Boolean(ceremonia));
+  const personas = useTaller(identidad.id, 'ceremonias/' + ceremonia + '/inscritos', {
+    q: leer(parametros, 'buscar'), page: leer(parametros, 'paginaPersonas') || '1',
+  }, disponible && seccion === 'ceremonias' && Boolean(ceremonia) && !inscrito);
+  const persona = useTaller(identidad.id, 'ceremonias/' + ceremonia + '/inscritos/' + inscrito, {}, disponible && Boolean(ceremonia && inscrito));
+
+  return <PanelOperativo grupos={grupos} activo={seccion} rol="Taller" codigoRol="inventario" nombre={identidad.nombre}
+    alSeleccionar={id => actualizar({ seccion: id === 'panel' ? '' : 'ceremonias', ceremonia: '', inscrito: '', pagina: '', paginaPersonas: '' })}>
+    <div className="panel-pagina space-y-4">
+      {seccion === 'panel' && <>
+        <EncabezadoOperativo nivel={1} referencia={titulo} titulo="Panel Principal" icono={Home} ayuda={<AyudaModulo id="panel-taller" />}
+          descripcion="Revisa las próximas ceremonias que te autorizaron." />
+        <AvisoConsulta consulta={panel} generado={panel.data?.generado_en} />
+        {panel.data?.ambito === 'vacio' && <p className="rounded-xl border bg-card p-4">Todavía no tienes ceremonias autorizadas. Pide a Administración que te conceda la ceremonia en la que vas a trabajar.</p>}
+        {panel.data?.ambito === 'con_ceremonias' && panel.data.ceremonias.length === 0 && <p className="rounded-xl border bg-card p-4">No hay ceremonias próximas. En Ceremonias puedes revisar el historial y las canceladas.</p>}
+        <div className="grid gap-3">{panel.data?.ceremonias.map(fila => <TarjetaCeremonia key={fila.id} fila={fila} alAbrir={id => actualizar({ seccion: 'ceremonias', ceremonia: id })} />)}</div>
+        {panel.data?.hay_mas && <button type="button" className="min-h-11 font-semibold underline" onClick={() => actualizar({ seccion: 'ceremonias' })}>Ver todas las ceremonias</button>}
+        <p className="text-sm text-muted-foreground">Los números son personas inscritas. No indican prendas, materiales ni existencias.</p>
+      </>}
+      {seccion === 'ceremonias' && !ceremonia && <Agenda parametros={parametros} actualizar={actualizar} consulta={agenda} titulo={titulo} />}
+      {seccion === 'ceremonias' && ceremonia && !inscrito && <Graduandos consulta={personas} detalle={detalle} titulo={titulo}
+        buscar={leer(parametros, 'buscar')} alBuscar={valor => actualizar({ buscar: valor, paginaPersonas: '' })}
+        alPaginar={pagina => actualizar({ paginaPersonas: pagina <= 1 ? '' : pagina })}
+        alVolver={() => actualizar({ ceremonia: '', inscrito: '', buscar: '', paginaPersonas: '' })}
+        alAbrir={id => actualizar({ inscrito: id })} />}
+      {seccion === 'ceremonias' && ceremonia && inscrito && <Persona consulta={persona} ceremonia={detalle.data?.data} titulo={titulo}
+        alVolver={() => actualizar({ inscrito: '' })} />}
+    </div>
+  </PanelOperativo>;
+}
+
+function Agenda({ parametros, actualizar, consulta, titulo }) {
+  const programacion = leer(parametros, 'programacion') || 'vigente';
+  const opciones = consulta.data?.opciones;
+  return <>
+    <EncabezadoOperativo nivel={1} referencia={titulo} titulo="Ceremonias" icono={CalendarDays} ayuda={<AyudaModulo id="ceremonias-taller" />}
+      descripcion="Busca la graduación por institución, nombre, fecha o sede." />
+    <form className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2" onSubmit={evento => {
+      evento.preventDefault();
+      const datos = new FormData(evento.currentTarget);
+      actualizar({ q: String(datos.get('q') ?? '').trim(), fecha: String(datos.get('fecha') ?? ''), pagina: '' });
+    }}>
+      <Campo id="buscar-ceremonia" etiqueta="Nombre"><input id="buscar-ceremonia" name="q" defaultValue={leer(parametros, 'q')} className={control} autoComplete="off" /></Campo>
+      <Campo id="fecha-ceremonia" etiqueta="Fecha"><input id="fecha-ceremonia" name="fecha" type="date" defaultValue={leer(parametros, 'fecha')} className={control} /></Campo>
+      <Campo id="institucion-ceremonia" etiqueta="Institución">
+        <select id="institucion-ceremonia" className={control} value={leer(parametros, 'institucion')} onChange={evento => actualizar({ institucion: evento.target.value, sede: '', pagina: '' })}>
+          <option value="">Todas</option>
+          {opciones?.instituciones.map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}
+        </select>
+      </Campo>
+      <Campo id="sede-ceremonia" etiqueta="Sede">
+        <select id="sede-ceremonia" className={control} value={leer(parametros, 'sede')} onChange={evento => actualizar({ sede: evento.target.value, pagina: '' })}>
+          <option value="">Todas</option>
+          {opciones?.sedes.map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}
+        </select>
+      </Campo>
+      <Campo id="programacion-ceremonia" etiqueta="Programación">
+        <select id="programacion-ceremonia" className={control} value={programacion} onChange={evento => actualizar({ programacion: evento.target.value === 'vigente' ? '' : evento.target.value, pagina: '' })}>
+          <option value="vigente">Vigentes</option>
+          <option value="historica">Históricas</option>
+          <option value="cancelada">Canceladas</option>
+        </select>
+      </Campo>
+      <div className="flex items-end"><button type="submit" className="min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground">Buscar</button></div>
+    </form>
+    <AvisoConsulta consulta={consulta} generado={consulta.data?.generado_en} />
+    {consulta.data?.total === 0 && <p className="rounded-xl border bg-card p-4">No hay ceremonias con esos datos.</p>}
+    <div className="grid gap-3">{consulta.data?.data.map(fila => <TarjetaCeremonia key={fila.id} fila={fila} alAbrir={id => actualizar({ ceremonia: id })} />)}</div>
+    {consulta.data && <Paginador pagina={consulta.data.current_page} ultima={consulta.data.last_page} total={consulta.data.total}
+      desde={consulta.data.from} hasta={consulta.data.to} ocupado={consulta.isFetching} etiqueta="Páginas de ceremonias"
+      cambiar={pagina => actualizar({ pagina: pagina <= 1 ? '' : pagina })} />}
+  </>;
+}
+
+function Graduandos({ consulta, detalle, titulo, buscar, alBuscar, alPaginar, alVolver, alAbrir }) {
+  const fila = detalle.data?.data;
+  return <>
+    <button type="button" className="min-h-11 font-semibold underline" onClick={alVolver}>Volver a ceremonias</button>
+    <EncabezadoOperativo nivel={1} referencia={titulo} titulo={fila?.nombre ?? 'Ceremonia'} icono={GraduationCap} ayuda={<AyudaModulo id="graduandos-taller" />}
+      descripcion={fila ? `${fila.institucion}. ${contexto(fila)}` : 'Consulta los graduandos inscritos.'} />
+    {fila && <Conteos fila={fila} />}
+    <AvisoConsulta consulta={detalle.isError ? detalle : consulta} generado={consulta.data?.generado_en ?? detalle.data?.generado_en} />
+    <form className="flex flex-wrap items-end gap-3" onSubmit={evento => {
+      evento.preventDefault();
+      alBuscar(String(new FormData(evento.currentTarget).get('buscar') ?? '').trim());
+    }}>
+      <Campo id="buscar-graduando" etiqueta="Nombre del graduando"><input id="buscar-graduando" name="buscar" defaultValue={buscar} className={control} autoComplete="off" /></Campo>
+      <button type="submit" className="min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground">Buscar</button>
+    </form>
+    {consulta.data?.total === 0 && <p className="rounded-xl border bg-card p-4">{buscar ? 'No hay inscritos con ese nombre.' : 'Esta ceremonia no tiene inscritos.'}</p>}
+    <ul className="grid gap-3">
+      {consulta.data?.data.map(persona => <li key={persona.id}>
+        <article className="rounded-xl border bg-card p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="break-words text-lg font-semibold">{persona.nombre}</h2>
+              <p className="text-sm text-muted-foreground">{persona.programa || 'Sin programa'}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {persona.clasificacion === 'provisional' && <EstadoOperativo tono="aviso" continuo>Provisional</EstadoOperativo>}
+              {persona.coincidencia === 'distinguible' && <EstadoOperativo tono="info" continuo>Otro programa</EstadoOperativo>}
+              {persona.coincidencia === 'indistinguible' && <EstadoOperativo tono="aviso" continuo>Nombre repetido</EstadoOperativo>}
+            </div>
+          </div>
+          <button type="button" className="mt-4 min-h-11 rounded-md border px-4 font-semibold" onClick={() => alAbrir(persona.id)}>Ver detalle</button>
+        </article>
+      </li>)}
+    </ul>
+    {consulta.data && <Paginador pagina={consulta.data.current_page} ultima={consulta.data.last_page} total={consulta.data.total}
+      desde={consulta.data.from} hasta={consulta.data.to} ocupado={consulta.isFetching} etiqueta="Páginas de graduandos" cambiar={alPaginar} />}
+    <p className="text-sm text-muted-foreground">Esta consulta no confirma prendas ni materiales.</p>
+  </>;
+}
+
+function Persona({ consulta, ceremonia, titulo, alVolver }) {
+  const fila = consulta.data?.data;
+  return <>
+    <button type="button" className="min-h-11 font-semibold underline" onClick={alVolver}>Volver a los graduandos</button>
+    <EncabezadoOperativo nivel={1} referencia={titulo} titulo={fila?.nombre ?? 'Graduando'} icono={GraduationCap}
+      descripcion={ceremonia ? `${ceremonia.institucion}. ${ceremonia.nombre}. ${contexto(ceremonia)}` : 'Detalle de la inscripción.'} />
+    <AvisoConsulta consulta={consulta} generado={consulta.data?.generado_en} />
+    {fila && <article className="rounded-xl border bg-card p-4">
+      <p>{fila.programa || 'Sin programa'}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <EstadoOperativo tono={fila.clasificacion === 'provisional' ? 'aviso' : 'info'} continuo>{fila.clasificacion === 'provisional' ? 'Provisional' : 'Inscrito'}</EstadoOperativo>
+        {fila.coincidencia === 'distinguible' && <EstadoOperativo continuo>Se distingue por el programa</EstadoOperativo>}
+      </div>
+      {fila.aviso && <p className="mt-3" role="status">{fila.aviso}</p>}
+    </article>}
+  </>;
+}
