@@ -202,6 +202,35 @@ class TallerFundacionTest extends CasoMySql
             ->assertJsonPath('message', 'Cambia tu contraseña temporal para continuar.');
     }
 
+    public function test_los_homonimos_se_clasifican_con_la_misma_clave_en_busqueda_y_detalle(): void
+    {
+        $admin = $this->cuenta('homonimos.admin@example.invalid', 'administrador');
+        $taller = $this->cuenta('homonimos.taller@example.invalid', 'inventario');
+        $ceremonia = $this->ceremonia(Institucion::query()->create(['nombre' => 'Instituto Claves', 'tipo' => 'universidad']), $admin, '2099-09-01', 'Ceremonia de claves', null, null, null);
+        $this->inscribir($ceremonia, 'Ana Ruiz', 'Medicina');
+        $this->inscribir($ceremonia, 'ÁNA   RUIZ', 'Derecho');
+        $this->inscribir($ceremonia, 'Jose Perez', 'Derecho');
+        $this->inscribir($ceremonia, 'José Pérez', 'derecho');
+        $this->inscribir($ceremonia, 'Luz|Norte', null);
+        $this->inscribir($ceremonia, 'Luz|Norte', '   ');
+        $this->actingAs($admin, 'web');
+        $this->postJson('/api/administracion/taller/concesiones', [
+            'cuenta_id' => $taller->id, 'ceremonias' => [$ceremonia->id],
+        ])->assertOk();
+        $this->actingAs($taller, 'web');
+        $ana = $this->conContrato()->getJson('/api/taller/ceremonias/'.$ceremonia->id.'/inscritos?q='.urlencode('ana   ruiz'))->assertOk();
+        $this->assertCount(2, $ana->json('data'));
+        $this->assertSame(['distinguible', 'distinguible'], collect($ana->json('data'))->pluck('coincidencia')->all());
+        $jose = $this->conContrato()->getJson('/api/taller/ceremonias/'.$ceremonia->id.'/inscritos?q='.urlencode('JOSE PEREZ'))->assertOk();
+        $this->assertCount(2, $jose->json('data'));
+        $this->assertSame(['indistinguible', 'indistinguible'], collect($jose->json('data'))->pluck('coincidencia')->all());
+        $detalle = $this->conContrato()->getJson('/api/taller/ceremonias/'.$ceremonia->id.'/inscritos/'.$jose->json('data.0.id'))->assertOk();
+        $this->assertSame('diferido', $detalle->json('data.vinculo_individual'));
+        $this->assertSame($detalle->json('data.nombre'), $jose->json('data.0.nombre'));
+        $luz = $this->conContrato()->getJson('/api/taller/ceremonias/'.$ceremonia->id.'/inscritos?q='.urlencode('Luz|Norte'))->assertOk();
+        $this->assertSame(['indistinguible', 'indistinguible'], collect($luz->json('data'))->pluck('coincidencia')->all());
+    }
+
     public function test_la_unicidad_impide_dos_concesiones_vigentes(): void
     {
         $admin = $this->cuenta('carrera.admin@example.invalid', 'administrador');

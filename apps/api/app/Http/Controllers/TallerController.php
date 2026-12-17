@@ -106,7 +106,7 @@ class TallerController extends Controller
         abort_unless($this->ambito->ceremonias($cuenta)->where('ceremonia.id', $ceremonia)->exists(), 404);
         $consulta = $this->inscritosDe($ceremonia);
         if (($filtros['q'] ?? '') !== '') {
-            $consulta->whereRaw("graduando.nombre_completo LIKE ? ESCAPE '!'", [$this->patron($filtros['q'])]);
+            $consulta->whereRaw("REGEXP_REPLACE(graduando.nombre_completo, '[[:space:]]+', ' ') LIKE ? ESCAPE '!'", [$this->patron($this->claveIdentidad($filtros['q']))]);
         }
         $pagina = $consulta->orderBy('graduando.nombre_completo')->orderBy('registro.programa_academico')->orderBy('registro.id')
             ->paginate(config('taller.pagina'));
@@ -205,25 +205,40 @@ class TallerController extends Controller
         $filas = DB::table('registros as registro')
             ->join('graduandos as graduando', 'graduando.id', '=', 'registro.graduando_id')
             ->where('registro.ceremonia_id', $ceremonia)
-            ->selectRaw("LOWER(TRIM(graduando.nombre_completo)) as nombre, LOWER(TRIM(COALESCE(registro.programa_academico, ''))) as programa, COUNT(*) as total")
-            ->groupByRaw("LOWER(TRIM(graduando.nombre_completo)), LOWER(TRIM(COALESCE(registro.programa_academico, '')))")
-            ->get();
+            ->get(['graduando.nombre_completo', 'registro.programa_academico']);
         $programas = [];
         $nombres = [];
         foreach ($filas as $fila) {
-            $programas[$fila->nombre.'|'.$fila->programa] = (int) $fila->total;
-            $nombres[$fila->nombre] = ($nombres[$fila->nombre] ?? 0) + (int) $fila->total;
+            $nombre = $this->claveIdentidad($fila->nombre_completo);
+            $programa = $this->claveIdentidad((string) $fila->programa_academico);
+            $programas[$nombre."\u{1e}".$programa] = ($programas[$nombre."\u{1e}".$programa] ?? 0) + 1;
+            $nombres[$nombre] = ($nombres[$nombre] ?? 0) + 1;
         }
 
         return ['nombres' => $nombres, 'programas' => $programas];
     }
 
+    /** Compara sin depender de la collation y sin alterar el nombre guardado. */
+    private function claveIdentidad(string $valor): string
+    {
+        $limpio = preg_replace('/\s+/u', ' ', trim($valor)) ?? '';
+        $limpio = mb_strtolower($limpio, 'UTF-8');
+        if (class_exists(\Normalizer::class)) {
+            $descompuesto = \Normalizer::normalize($limpio, \Normalizer::FORM_D);
+            if (is_string($descompuesto)) {
+                $limpio = preg_replace('/\p{Mn}/u', '', $descompuesto) ?? $limpio;
+            }
+        }
+
+        return $limpio;
+    }
+
     /** @param array{nombres: array<string, int>, programas: array<string, int>} $coincidencias */
     private function inscripcion(object $fila, array $coincidencias): array
     {
-        $nombre = mb_strtolower(trim($fila->nombre_completo));
-        $programa = mb_strtolower(trim((string) $fila->programa_academico));
-        $mismoPrograma = $coincidencias['programas'][$nombre.'|'.$programa] ?? 1;
+        $nombre = $this->claveIdentidad($fila->nombre_completo);
+        $programa = $this->claveIdentidad((string) $fila->programa_academico);
+        $mismoPrograma = $coincidencias['programas'][$nombre."\u{1e}".$programa] ?? 1;
         $mismoNombre = $coincidencias['nombres'][$nombre] ?? 1;
         $coincidencia = $mismoPrograma > 1 ? 'indistinguible' : ($mismoNombre > 1 ? 'distinguible' : 'unica');
         $provisional = $fila->origen_operativo === 'provisional' && $fila->revision_operativa !== 'resuelta';

@@ -24,7 +24,7 @@ class PrepararAceptacionTaller extends Command
     {
         $puerto = (int) DB::connection()->getConfig('port');
         $esquema = (string) DB::connection()->getDatabaseName();
-        if ($puerto === 3328 || $esquema === 'masterexpress_control_dev' || $esquema !== 'masterexpress_taller_f1') {
+        if (app()->environment('production') || $puerto === 3328 || $esquema === 'masterexpress_control_dev' || $esquema !== 'masterexpress_taller_f1') {
             $this->error('Esta preparación solo corre en masterexpress_taller_f1, fuera del puerto 3328.');
 
             return self::FAILURE;

@@ -18,6 +18,16 @@ export default defineConfig({
     outDir: fileURLToPath(new URL('../../dist', import.meta.url)),
     emptyOutDir: true,
   },
+  preview: {
+    proxy: {
+      '/api': 'http://127.0.0.1:8011',
+      '/login': 'http://127.0.0.1:8011',
+      '/logout': 'http://127.0.0.1:8011',
+      '/sanctum': 'http://127.0.0.1:8011',
+      '/forgot-password': 'http://127.0.0.1:8011',
+      '/reset-password': 'http://127.0.0.1:8011',
+    },
+  },
   plugins: [
     base44({
       legacySDKImports: process.env.BASE44_LEGACY_SDK_IMPORTS === 'true',

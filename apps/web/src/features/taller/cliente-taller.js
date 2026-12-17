@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { solicitar } from '@/features/acceso/cliente-sesion';
+import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { useSesion } from '@/features/acceso/contexto-sesion';
 
 const cantidad = z.number().int().nonnegative();
@@ -67,11 +67,20 @@ export function useTaller(actorId, recurso, filtros, habilitada = true) {
       return z.object({ generado_en: z.string(), data: ceremonia }).parse(datos);
     },
   });
-  const denegada = [401, 403, 419].includes(consulta.error?.estado);
+  const sesionCerrada = consulta.error instanceof ErrorSesion && [401, 403, 419].includes(consulta.error.estado);
   useEffect(() => {
-    if (denegada) void comprobar();
-  }, [denegada, comprobar]);
+    if (sesionCerrada) void comprobar();
+  }, [sesionCerrada, comprobar]);
   return consulta;
+}
+
+/** 401, 403, 404 y 419 retiran el recurso. Un fallo de red conserva la última consulta legítima. */
+export function accesoRetirado(error) {
+  return error instanceof ErrorSesion && [401, 403, 404, 419].includes(error.estado);
+}
+
+export function datosAutorizados(consulta) {
+  return accesoRetirado(consulta?.error) ? undefined : consulta?.data;
 }
 
 export const etiquetasEstado = {
