@@ -40,3 +40,19 @@ API `http://127.0.0.1:8011`, aplicación `http://127.0.0.1:5191`, MySQL `127.0.0
 ## Límites
 
 No hay producción, catálogo físico, existencias ni entregas. La pregunta 33 no cubre ubicaciones ni ausencias. La pregunta 39 no autoriza un discriminador personal. La aceptación humana y los dispositivos físicos siguen pendientes.
+
+## Cierre ME-TAL-F1-GATE
+
+| Gate | Resultado | Evidencia |
+| --- | --- | --- |
+| GATE-01 revocación en pantalla | PASS | El listado conservaba nombres tras un 404. Ahora `datosAutorizados` los retira. En el build servido, a los 33 s desaparecieron «Ana Ruiz» y el conteo, y quedó el aviso de autorización. Un fallo de red conserva la consulta anterior. |
+| GATE-02 homónimos | PASS | La clave se calcula en PHP, sin collation ni separador `|`. Mayúsculas, acentos, espacios y programas vacíos se probaron en `TallerFundacionTest`. |
+| GATE-03 concurrencia | PASS | `ConcesionTallerConcurrenciaTest`: dos procesos, una sola vigencia, doble revocación y cuenta suspendida sin escritura. |
+| GATE-04 alta por interfaz | REUSED | El alta de Incorporación posterior y el primer ingreso de Helena se hicieron en F1 por la interfaz. Esta compuerta no repitió el alta de otra cuenta. La cuenta reservada no se usó. |
+| GATE-05 siete roles | PASS parcial | Administración y Taller en el build servido. Los demás roles siguen con destino propio y la prueba negativa de API. No hay ventas en la base sintética: 0 ventas y 0 abonos antes y después. |
+| GATE-06 visual | PASS parcial | Panel, detalle y acceso en el build. 320 px ya medido en F1. No se recorrió cada ancho de 320 a 1920 en esta compuerta. |
+| GATE-07 versión servida | PASS | HTML de `http://127.0.0.1:5191/` ejecuta `/assets/index-vood73nS.js`. API en 8011. `sw.js` incluye `/taller`. |
+| GATE-08 credenciales | PASS | `scripts/taller-aceptacion.ps1 -Proteger` guardó DPAPI y borró `cuentas.txt` tras comprobar la lectura. |
+| GATE-09 documentación | PASS | Lecciones en ME-LESSONS. Rutas de este documento coinciden con `routes/api.php`. |
+
+Pint heredado y ausencia de CI siguen abiertos. Lector de pantalla, teléfono físico y aceptación humana siguen pendientes.

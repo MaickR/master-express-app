@@ -21,6 +21,11 @@ Estos aprendizajes quedan como reglas. El identificador vive en [STANDARDS](STAN
 | Una venta y el abono inicial comparten la confirmación de la persona y conservan UUID independientes. Guarde ambos antes de enviar y recupere el resultado de la venta antes de procesar el abono. | ME-REG-INTEGRIDAD-01 y ME-REG-OFFLINE-01 |
 | La pantalla de acceso puede abrirse mientras el cierre sigue limpiando la copia anterior. La nueva sesión debe esperar ese cierre para preservar el aislamiento y aceptar el primer intento de ingreso. | ME-REG-PERSONA-01 y ME-REG-OFFLINE-01 |
 | Un cliente anterior rechaza un rol nuevo dentro del arreglo de sesión. El servidor omite ese código si el cliente no anuncia el contrato, y el anuncio no autoriza el rol. | ME-REG-PERSONA-01. `TallerFundacionTest` compara `/api/mi-sesion` con y sin `X-ME-Contrato: taller`. |
+| Una denegación autoritativa retira los datos que la interfaz había conservado. Un fallo de red puede mostrar la consulta anterior como desactualizada. | ME-REG-PERSONA-01. `datosAutorizados` oculta 401, 403, 404 y 419. |
+| Una restricción de unicidad no acredita una carrera. La carrera se ejecuta con procesos independientes. | ME-REG-INTEGRIDAD-01. `ConcesionTallerConcurrenciaTest`. |
+| Negar un permiso no sustituye el recorrido del rol que sí lo tiene. | ME-REG-QA-01. |
+| Compilar no acredita el bundle abierto en el navegador. Hay que cotejar el HTML y el archivo ejecutado. | ME-REG-QA-VERSION-01. |
+| La clave que decide si dos inscripciones se distinguen debe ser la misma en la búsqueda, el listado y el detalle, sin depender de la collation. | ME-REG-INTEGRIDAD-01. `TallerFundacionTest` de homónimos. |
 
 ## Retrospectiva de ME-CLOSE-VEN
 
