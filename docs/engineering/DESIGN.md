@@ -14,6 +14,8 @@ Use un encabezado por sección y una acción principal por contexto. Agrupe acci
 
 Las métricas que abren una tarea llevan al listado o al filtro correspondiente. En el Panel Principal del Vendedor, las ceremonias y el trabajo por atender comparten jerarquía y se apilan en móvil. Las tarjetas de próximas ceremonias muestran hasta tres registros por página y usan altura natural. Ventas y Recibos conservan sus propios filtros y permiten cambiar de pestaña con las flechas del teclado.
 
+El icono de ayuda contextual queda inmediatamente a la derecha del título, centrado con esa línea y con una separación horizontal breve. No aumenta el alto del encabezado, no abre una fila propia en condiciones normales y no separa el título de la descripción. El título puede partirse cuando no cabe; la ayuda sigue unida a su última palabra. La superficie táctil conserva 44 px sin cubrir otras acciones ni el texto, y el foco de teclado sigue visible. Esta relación aplica a los roles existentes y a los futuros.
+
 Diseñe desde móvil con objetivos táctiles de 44 px según el estándar del proyecto. En teléfono, tableta y escritorio inspeccione alineación, espaciado, iconos, jerarquía y reflujo con texto al 200 %, nombres largos e importes altos. Compruebe foco visible, teclado, contraste y restitución del foco en controles, menús y diálogos. Inspeccione las superficies renderizadas en Claro, Oscuro y Sistema, incluidas la cabecera y la barra lateral o el menú móvil. Reutilice búsqueda automática, filtros contextuales y paginación donde el recorrido lo requiera. El control geométrico y la comparación visual se registran por separado según [ME-REG-QA-01](STANDARDS.md#me-reg-qa-01).
 
 ### Composiciones operativas del Administrador
@@ -176,7 +178,7 @@ G01 reutiliza la tabla adaptable de recaudos y pasa a tarjetas con etiqueta y va
 La base sigue siendo el visor F0. Estas composiciones están construidas y pendientes de revisión del propietario. La referencia estática está en [finanzas-05.html](../product/finanzas-05.html).
 
 - La bienvenida es un diálogo con el nombre, el propósito del rol y la lista de módulos existentes. Se cierra con Comenzar o con Escape.
-- La ayuda es un botón de 44 px junto al título, no un texto largo bajo la descripción.
+- La ayuda es un icono compacto junto al título, con superficie táctil de 44 px que no alarga el encabezado, no un texto largo bajo la descripción.
 - Recaudos usa tres pestañas sobre los mismos recibos. La ficha separa datos del recaudo y venta relacionada, con los paquetes dentro de esa venta.
 - Ventas identifica la fila con el folio y los paquetes. Finanzas muestra cuatro cifras. Vendedor conserva las seis, incluido el máximo.
 - Conciliación ordena filtros, cuatro indicadores, desglose de ventas y recaudos, cartera al corte y control de gastos. El resultado de caja no se presenta como utilidad.

@@ -18,6 +18,7 @@ El detalle de niveles, resultados y almacenamiento está en [ME-REG-QA-01](STAND
 - Las reglas de [ME-FIN-05](ME-FIN-05.md) se demuestran con la prueba nombrada en cada una. Una etiqueta COP, un UUID abreviado como referencia o un archivo sin el período en el nombre son fallos de la fase, aunque la cifra sea correcta.
 - Android e iOS reales quedan para la aceptación de la PWA. Chrome de escritorio no los sustituye.
 - Identifique las cuentas ficticias consumidas. La evidencia visual distingue resolución emulada, reflujo con texto ampliado, revisión por teclado y uso físico de lector de pantalla. Revise la composición renderizada además de su geometría.
+- En encabezados, compruebe la relación entre el título, el icono de ayuda, la descripción y las acciones. Hágalo en tableta y en teléfono, con títulos cortos y largos, y no acredite toda la matriz con una sola medición de ancho.
 - Aplique el presupuesto y la limpieza de [ME-REG-STORAGE-01](STANDARDS.md#me-reg-storage-01). Entregue resultados estructurados por requisito, límites y una muestra visual vinculada a los casos. Antes de limpiar perfiles, cachés y compilaciones verifique qué pasos del handoff los usan y conserve la evidencia única de los defectos y de la aceptación pendiente.
 
 ## Aceptación de Finanzas

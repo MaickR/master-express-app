@@ -35,7 +35,7 @@ PASS es prueba nueva de esta fase, salvo donde se indica REUSED. La aceptación 
 
 ## Entorno de revisión
 
-API `http://127.0.0.1:8011`, aplicación `http://127.0.0.1:5191`, MySQL `127.0.0.1:3391`, esquema persistente `masterexpress_taller_f1`. Las contraseñas sintéticas están en `D:\Codex-QA\ME-TAL-F1\cuentas.txt`, fuera de Git. La cuenta `qa.taller.propietario@example.invalid` queda reservada para el primer ingreso y no se usó. El puerto 3328 no se migró ni se sembró.
+API `http://127.0.0.1:8011`, aplicación `http://127.0.0.1:5191`, MySQL `127.0.0.1:3391`, esquema persistente `masterexpress_taller_f1`. Las contraseñas sintéticas se leen con `scripts/taller-aceptacion.ps1 -Cuenta`, desde DPAPI. `cuentas.txt` no es la fuente. La cuenta `qa.taller.propietario@example.invalid` queda reservada para el primer ingreso y no se usó. El puerto 3328 no se migró ni se sembró.
 
 ## Límites
 
@@ -56,3 +56,23 @@ No hay producción, catálogo físico, existencias ni entregas. La pregunta 33 n
 | GATE-09 documentación | PASS | Lecciones en ME-LESSONS. Rutas de este documento coinciden con `routes/api.php`. |
 
 Pint heredado y ausencia de CI siguen abiertos. Lector de pantalla, teléfono físico y aceptación humana siguen pendientes.
+
+## Cierre ME-TAL-F1-CLOSE
+
+Checkpoint de partida `91856eb6f9a8e2c190aa5c09d7f1b69952b7e89e`. El build servido en `http://127.0.0.1:5191/` ejecuta `/assets/index-Bmuvj1Dj.js`. La API responde en `http://127.0.0.1:8011/` y `sw.js` incluye `/taller`. `main` y `develop` no se modificaron.
+
+| Requisito | Resultado | Evidencia |
+| --- | --- | --- |
+| CLOSE-01 preflight | PASS | HEAD, remoto y worktree único coincidían con el checkpoint. Árbol limpio. |
+| CLOSE-02 y CLOSE-03 icono | PASS | La ayuda queda en la última palabra del título. El botón visible mide 24 px y la superficie `::before` mide 44 px. |
+| CLOSE-04 encabezados | PASS en emulación | 320, 390, 768, 820, 1024, 1280, 1440 y 1920. Claro y el tema oscuro del sistema. Texto al 200 % en 390 px. El botón «Registro de actividad» desborda a 200 % por su propio nowrap; no lo provoca el icono. |
+| CLOSE-05 identidad | PASS | Cuenta `qa.taller.cierre@example.invalid`, sin buzón, primer ingreso, sin recuperación por correo, prueba vencida, confirmación separada, suspensión con sesión retirada, rol Taller retirado y restituido. La reservada no se usó. |
+| CLOSE-06 siete roles | PASS | Administración, Taller, Vendedor, Finanzas, Colaborador, Graduando e Institución ingresaron en el build y abrieron su destino con menú de cuenta. |
+| CLOSE-07 venta de control | PASS | Venta `4e467381-1d5c-4566-b0a9-f6f3448a5690`, 180000 COP, una línea y un abono de 50000 sin confirmar. Vendedor, Finanzas y Administración devolvieron las mismas cifras. SQL independiente coincidió después de los demás recorridos. |
+| CLOSE-08 concurrencia | PASS | Cada respuesta HTTP se afirma por proceso. Suspensión y retirada de rol compiten con la concesión y no crean otra. En React, al revocar desaparecieron Ana Ruiz y Luis Gómez; al volver, la ceremonia ya no estaba. La concesión se restituyó. |
+| CLOSE-09 interfaz de Taller | PASS parcial | Panel, ceremonias, graduandos y acceso de Administración. Búsqueda y paginación del listado de cuentas. Producción e inventario físico no aparecen. Lector de pantalla y teléfono físico NOT TESTED. |
+| CLOSE-10 versión | PASS parcial | HTML y bundle vigentes. La pestaña anterior al build no pudo contrastarse: el preview previo no estaba en ejecución. |
+| CLOSE-11 documentación | PASS | DESIGN, ME-QA-PROTOCOL, ME-LESSONS y esta nota. |
+| CLOSE-12 salida | PASS | `tsc` y ESLint de los archivos tocados, `ConcesionTallerConcurrenciaTest` con 91 aserciones, Pint de esa prueba y `git diff --check`. |
+
+La cuenta reservada del propietario sigue sin consumir. No se inició Producción, Inventario físico ni ME-TAL-F2.

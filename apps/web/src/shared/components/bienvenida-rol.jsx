@@ -132,8 +132,8 @@ export function AyudaModulo({ id }) {
 export function AyudaContextual({ nombre, children }) {
   return <Popover>
     <PopoverTrigger asChild>
-      <button type="button" data-ayuda aria-label={nombre} className="grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-        <CircleHelp aria-hidden className="size-5" />
+      <button type="button" data-ayuda aria-label={nombre} className="relative ms-2.5 inline-grid !size-6 !min-h-0 shrink-0 place-items-center align-middle rounded-md text-muted-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']">
+        <CircleHelp aria-hidden className="size-4" />
       </button>
     </PopoverTrigger>
     <PopoverContent align="end" collisionPadding={8}

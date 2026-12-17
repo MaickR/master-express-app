@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Building2, CalendarDays, GraduationCap, House, UserRound } from "lucide-react";
 import PanelOperativo from "@/shared/components/PanelOperativo";
 import { AyudaModulo } from "@/shared/components/bienvenida-rol";
+import { contenidoConAyuda } from "@/shared/components/composicion-operativa";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
@@ -101,11 +102,13 @@ export default function PortalInstitucion({ identidad }) {
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 [overflow-wrap:anywhere]">
             <div className="min-w-[min(100%,10rem)] flex-1">
               <h1 ref={titulo} tabIndex={-1}>
-                {seccion === "inicio" ? `Hola, ${identidad.nombre}` : titulos[seccion]}
+                {contenidoConAyuda(
+                  seccion === "inicio" ? `Hola, ${identidad.nombre}` : titulos[seccion],
+                  seccion === "inicio" ? <AyudaModulo id="portal-institucion" /> : undefined,
+                )}
               </h1>
               {seccion === "inicio" && <p>Consulta la programación de las instituciones y sedes que representas.</p>}
             </div>
-            {seccion === "inicio" && <AyudaModulo id="portal-institucion" />}
           </div>
         </header>
         {ambito.isPending && (

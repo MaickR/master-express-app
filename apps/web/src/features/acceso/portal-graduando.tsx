@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentT
 import { ArrowRight, CircleUserRound, GraduationCap, House } from 'lucide-react';
 import PanelOperativo from '@/shared/components/PanelOperativo';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
+import { contenidoConAyuda } from '@/shared/components/composicion-operativa';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Separator } from '@/shared/ui/separator';
@@ -42,11 +43,13 @@ export default function PortalGraduando({ identidad }: { identidad: Identidad })
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 [overflow-wrap:anywhere]">
             <div className="min-w-[min(100%,10rem)] flex-1">
               <h1 ref={titulo} tabIndex={-1}>
-                {inicio ? (nombre ? `Hola, ${nombre}` : 'Portal de Graduandos') : 'Mi perfil'}
+                {contenidoConAyuda(
+                  inicio ? (nombre ? `Hola, ${nombre}` : 'Portal de Graduandos') : 'Mi perfil',
+                  inicio ? <AyudaModulo id="portal-graduando" /> : undefined,
+                )}
               </h1>
               {inicio && <p>Consulta el estado de tu cuenta y tus datos de perfil.</p>}
             </div>
-            {inicio && <AyudaModulo id="portal-graduando" />}
           </div>
         </header>
         {inicio ? (

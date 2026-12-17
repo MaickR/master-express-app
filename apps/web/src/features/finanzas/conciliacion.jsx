@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { consultarSesion, ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
-import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
+import { contenidoConAyuda, EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import IndicadorDetallado from '@/shared/components/indicador-detallado';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Button } from '@/shared/ui/button';
@@ -69,9 +69,7 @@ function etiquetasDe(ambitos, filtros) {
 function Caja({ id, titulo, children, enfocable, ayuda }) {
   return <section id={id} tabIndex={enfocable ? -1 : undefined} aria-labelledby={id + '-titulo'}
     className="min-w-0 scroll-mt-24 space-y-3 rounded-xl border bg-card p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:p-5">
-    <div className="flex items-start justify-between gap-2">
-      <h3 id={id + '-titulo'} className="text-lg font-bold">{titulo}</h3>{ayuda}
-    </div>
+    <h3 id={id + '-titulo'} className="text-lg font-bold">{contenidoConAyuda(titulo, ayuda)}</h3>
     <dl>{children}</dl>
   </section>;
 }
@@ -182,8 +180,8 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
 
   return <section className="space-y-4" aria-label={nivel === 1 ? undefined : 'Conciliación operativa'}>
     {nivel === 1 ? <EncabezadoOperativo nivel={1} titulo="Conciliación" icono={Scale} descripcion={descripcion} acciones={exportar} ayuda={<AyudaModulo id="conciliacion" />} />
-      : <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-start gap-2"><div><h3 className="font-heading text-xl font-semibold">Conciliación operativa</h3>
-        <p className="text-sm text-muted-foreground">{descripcion}</p></div><AyudaModulo id="conciliacion" /></div>{exportar}</div>}
+      : <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h3 className="font-heading text-xl font-semibold">{contenidoConAyuda('Conciliación operativa', <AyudaModulo id="conciliacion" />)}</h3>
+        <p className="text-sm text-muted-foreground">{descripcion}</p></div>{exportar}</div>}
     <form aria-label="Filtrar conciliación" noValidate className="grid items-end gap-3 rounded-xl border bg-card p-4 text-sm font-medium sm:grid-cols-2 lg:grid-cols-3 [&_input]:mt-1.5 [&_input]:font-normal [&_select]:mt-1.5 [&_select]:min-h-11 [&_select]:w-full [&_select]:rounded-md [&_select]:border [&_select]:bg-background [&_select]:px-3 [&_select]:font-normal"
       {...formulario} onChange={evento => {
         const form = evento.currentTarget;
@@ -246,7 +244,7 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
       </div>
       {consulta.isFetching && <p role="status" className="sr-only">Actualizando el corte…</p>}
       {!soloCartera && <section id="corte-caja" tabIndex={-1} className="scroll-mt-24 space-y-3 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-        <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-bold">Indicadores principales</h3><AyudaModulo id="caja" /></div>
+        <h3 className="text-lg font-bold">{contenidoConAyuda('Indicadores principales', <AyudaModulo id="caja" />)}</h3>
         <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <IndicadorDetallado titulo="Valor vendido" valor={formatoCOP(datos.vendido_cop)} descripcion={indicadoresCorte.vendido_cop[1]}
             filas={detalleIndicador('vendido_cop', formatoCOP(datos.vendido_cop))}

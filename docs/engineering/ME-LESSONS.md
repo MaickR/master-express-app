@@ -26,6 +26,8 @@ Estos aprendizajes quedan como reglas. El identificador vive en [STANDARDS](STAN
 | Negar un permiso no sustituye el recorrido del rol que sí lo tiene. | ME-REG-QA-01. |
 | Compilar no acredita el bundle abierto en el navegador. Hay que cotejar el HTML y el archivo ejecutado. | ME-REG-QA-VERSION-01. |
 | La clave que decide si dos inscripciones se distinguen debe ser la misma en la búsqueda, el listado y el detalle, sin depender de la collation. | ME-REG-INTEGRIDAD-01. `TallerFundacionTest` de homónimos. |
+| Un botón de ayuda de 44 px junto a un título flexible aumenta el encabezado o deja el icono en otra fila. | ME-REG-DESIGN-01. El icono visible acompaña la última palabra y la superficie de 44 px no entra en el alto de la línea. |
+| Concatenar dos respuestas HTTP y aceptar una coincidencia no acredita cada carrera. | ME-REG-INTEGRIDAD-01. `ConcesionTallerConcurrenciaTest` lee el código de cada proceso y no convierte una excepción de revocar en una concesión. |
 
 ## Retrospectiva de ME-CLOSE-VEN
 

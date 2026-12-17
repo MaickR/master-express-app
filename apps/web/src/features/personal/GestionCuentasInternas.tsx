@@ -160,7 +160,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
     cuentaEditada.acceso_disponible && !cuentaEditada.cambio_clave_pendiente;
   const altaDisponible = cuentas.data?.alta_disponible !== false;
   return (
-    <section aria-label="Gestión de cuentas internas" className="space-y-4 [&_button]:min-h-11">
+    <section aria-label="Gestión de cuentas internas" className="space-y-4 [&_button:not([data-ayuda])]:min-h-11">
       <EncabezadoOperativo ayuda={<AyudaModulo id="cuentas-internas" />} nivel={1} titulo="Cuentas internas" icono={Users}
         descripcion="Consulta el personal, administra permisos y revisa la actividad de las cuentas." acciones={<>
           <button ref={crearBoton} type="button" disabled={!altaDisponible} className={buttonVariants()} onClick={() => { retornoFoco.current = crearBoton.current; setError(undefined); setManual(false); setSinBuzon(false); setFormulario('crear'); }}>

@@ -12,15 +12,22 @@ export function EncabezadoOperativo({ titulo, descripcion, icono: Icono, accione
     <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
       {Icono && <span className="panel-indicador__icono shrink-0"><Icono aria-hidden="true" className="size-5" /></span>}
       <div className="min-w-[min(100%,10rem)] flex-1">
-        <div className="flex flex-wrap items-start gap-2">
-          <Titulo id={id} ref={referencia} data-titulo-operativo tabIndex={-1} className="min-w-0 max-w-full hyphens-auto break-words font-heading text-2xl font-bold tracking-tight sm:text-3xl">{titulo}</Titulo>
-          {ayuda}
-        </div>
+        <Titulo id={id} ref={referencia} data-titulo-operativo tabIndex={-1} className="min-w-0 max-w-full hyphens-auto break-words font-heading text-2xl font-bold tracking-tight sm:text-3xl">{contenidoConAyuda(titulo, ayuda)}</Titulo>
         {descripcion ? <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{descripcion}</p> : null}
       </div>
     </div>
     {acciones && <div className="flex flex-wrap items-center gap-2">{acciones}</div>}
   </header>;
+}
+
+/** Mantiene la ayuda en la última palabra del título para que no quede sola en otra fila. */
+export function contenidoConAyuda(titulo: string, ayuda?: ReactNode) {
+  if (!ayuda) return titulo;
+  const texto = titulo.trimEnd();
+  const corte = texto.lastIndexOf(' ');
+  const inicio = corte > 0 ? texto.slice(0, corte + 1) : '';
+  const cierre = corte > 0 ? texto.slice(corte + 1) : texto;
+  return <>{inicio}<span className="inline-block max-w-full">{cierre}{ayuda}</span></>;
 }
 
 export function AvatarIniciales({ nombre, nombres, apellidos, className }: {
