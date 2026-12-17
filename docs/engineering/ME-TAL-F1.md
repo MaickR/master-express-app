@@ -1,6 +1,6 @@
 # ME-TAL-F1 · Fundación de Taller
 
-Checkpoint de partida `bb18e2ce2f681e0a504b8b14de68e3f9d6b699f6` en `feat/inventario-base`. `develop` permaneció en `c933405ddb1ae3839bbf7bb5fa56c8159551282a` y `main` en `ba611a5fcef26381cd71b1a02d556eb76bb5b507`. [PR #32](https://github.com/MaickR/master-express-app/pull/32) seguía fusionado. No se modificaron esas ramas.
+Checkpoint de partida `bb18e2ce2f681e0a504b8b14de68e3f9d6b699f6` en `feat/inventario-base`. El código recorrido en navegador es `13a3bf57d564f289f6adc35a7c7a91e7606087a8`. Esta nota no cambia el comportamiento. `develop` permaneció en `c933405ddb1ae3839bbf7bb5fa56c8159551282a` y `main` en `ba611a5fcef26381cd71b1a02d556eb76bb5b507`. [PR #32](https://github.com/MaickR/master-express-app/pull/32) seguía fusionado. No se modificaron esas ramas.
 
 ## Arquitectura
 
