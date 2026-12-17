@@ -6,6 +6,7 @@ use App\Models\Ceremonia;
 use App\Models\Evento;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -77,7 +78,7 @@ class AmbitoTaller
             ]);
         }
 
-        return DB::transaction(function () use ($actor, $cuenta, $ceremonias): array {
+        return $this->reintentarCierre(fn (): array => DB::transaction(function () use ($actor, $cuenta, $ceremonias): array {
             $bloqueada = User::query()->whereKey($cuenta->id)->lockForUpdate()->first();
             if ($bloqueada === null || ! $bloqueada->activa || ! $bloqueada->roles()->where('codigo', 'inventario')->exists()) {
                 throw ValidationException::withMessages(['cuenta_id' => 'Elige una cuenta Taller activa.']);
@@ -115,13 +116,13 @@ class AmbitoTaller
                 'concedidas' => $this->resumen($concedidas),
                 'ya_autorizadas' => $this->resumen($vigentes->pluck('id')->map(fn ($id) => (int) $id)->all()),
             ];
-        });
+        }));
     }
 
     /** @return array{estado: string, fila: ?object} */
     public function revocar(User $actor, int $concesion): array
     {
-        return DB::transaction(function () use ($actor, $concesion): array {
+        return $this->reintentarCierre(fn (): array => DB::transaction(function () use ($actor, $concesion): array {
             $fila = DB::table('concesiones_taller')->where('id', $concesion)->lockForUpdate()->first();
             if ($fila === null) {
                 return ['estado' => 'ausente', 'fila' => null];
@@ -138,7 +139,20 @@ class AmbitoTaller
             ]);
 
             return ['estado' => 'revocada', 'fila' => DB::table('concesiones_taller')->where('id', $concesion)->first()];
-        });
+        }));
+    }
+
+    private function reintentarCierre(callable $operacion): mixed
+    {
+        try {
+            return $operacion();
+        } catch (QueryException $error) {
+            if (! str_contains($error->getMessage(), '1213') && ! str_contains($error->getMessage(), 'Deadlock')) {
+                throw $error;
+            }
+
+            return $operacion();
+        }
     }
 
     /** @param list<int> $ids */

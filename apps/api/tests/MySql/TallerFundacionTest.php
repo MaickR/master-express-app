@@ -9,6 +9,7 @@ use App\Models\Institucion;
 use App\Models\Registro;
 use App\Models\Rol;
 use App\Models\User;
+use App\Servicios\ClaveDeInscripcion;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -200,6 +201,14 @@ class TallerFundacionTest extends CasoMySql
         $this->actingAs($temporal, 'web');
         $this->conContrato()->getJson('/api/taller/panel')->assertForbidden()
             ->assertJsonPath('message', 'Cambia tu contraseña temporal para continuar.');
+    }
+
+    public function test_la_clave_de_inscripcion_no_depende_del_normalizador(): void
+    {
+        $clave = new ClaveDeInscripcion;
+        $this->assertSame($clave->plegar('José Pérez', true), $clave->plegar('Jose Perez', false));
+        $this->assertSame($clave->plegar('ÁNA   RUIZ', true), $clave->plegar('ana ruiz', false));
+        $this->assertNotSame($clave->par("Ana\nRuiz", ''), $clave->par('Ana', 'Ruiz'));
     }
 
     public function test_los_homonimos_se_clasifican_con_la_misma_clave_en_busqueda_y_detalle(): void

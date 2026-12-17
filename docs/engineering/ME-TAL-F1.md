@@ -6,7 +6,7 @@ Checkpoint de partida `bb18e2ce2f681e0a504b8b14de68e3f9d6b699f6` en `feat/invent
 
 Taller reutiliza cuentas, sesión, perfil, bienvenida, programación e inscripciones. La concesión nueva es `concesiones_taller`: cuenta, ceremonia, vigencia, autor y revocación. La marca vigente es única por cuenta y ceremonia. Al revocar, la fila permanece como historial.
 
-Lecturas de Taller: `GET /api/taller/panel`, `/ceremonias`, `/ceremonias/{id}` e `/inscritos`. Escrituras de Administración: `GET/POST /api/administracion/taller/cuentas|ceremonias|concesiones` y `POST .../revocacion`. Las búsquedas administrativas exigen al menos dos caracteres y paginan en el servidor. El ámbito de Taller no revela ceremonias no concedidas.
+Lecturas de Taller: `GET /api/taller/panel`, `/api/taller/ceremonias`, `/api/taller/ceremonias/{ceremonia}`, `/api/taller/ceremonias/{ceremonia}/inscritos` y `/api/taller/ceremonias/{ceremonia}/inscritos/{registro}`. Escrituras de Administración: `GET /api/administracion/taller/cuentas`, `GET /api/administracion/taller/ceremonias`, `GET /api/administracion/taller/concesiones`, `POST /api/administracion/taller/concesiones` y `POST /api/administracion/taller/concesiones/{concesion}/revocacion`. Las contraseñas de revisión se copian con `scripts/taller-aceptacion.ps1 -Cuenta`, desde DPAPI. `cuentas.txt` ya no es la fuente. Las búsquedas administrativas exigen al menos dos caracteres y paginan en el servidor. El ámbito de Taller no revela ceremonias no concedidas.
 
 La sesión solo incluye `inventario` si el cliente envía `X-ME-Contrato: taller` y la cuenta tiene el rol habilitado. Una cuenta exclusiva de Taller en un cliente anterior recibe 403 sin cerrar la sesión de un cliente vigente. Los demás roles no ganan permisos.
 
@@ -46,11 +46,11 @@ No hay producción, catálogo físico, existencias ni entregas. La pregunta 33 n
 | Gate | Resultado | Evidencia |
 | --- | --- | --- |
 | GATE-01 revocación en pantalla | PASS | El listado conservaba nombres tras un 404. Ahora `datosAutorizados` los retira. En el build servido, a los 33 s desaparecieron «Ana Ruiz» y el conteo, y quedó el aviso de autorización. Un fallo de red conserva la consulta anterior. |
-| GATE-02 homónimos | PASS | La clave se calcula en PHP, sin collation ni separador `|`. Mayúsculas, acentos, espacios y programas vacíos se probaron en `TallerFundacionTest`. |
-| GATE-03 concurrencia | PASS | `ConcesionTallerConcurrenciaTest`: dos procesos, una sola vigencia, doble revocación y cuenta suspendida sin escritura. |
-| GATE-04 alta por interfaz | REUSED | El alta de Incorporación posterior y el primer ingreso de Helena se hicieron en F1 por la interfaz. Esta compuerta no repitió el alta de otra cuenta. La cuenta reservada no se usó. |
-| GATE-05 siete roles | PASS parcial | Administración y Taller en el build servido. Los demás roles siguen con destino propio y la prueba negativa de API. No hay ventas en la base sintética: 0 ventas y 0 abonos antes y después. |
-| GATE-06 visual | PASS parcial | Panel, detalle y acceso en el build. 320 px ya medido en F1. No se recorrió cada ancho de 320 a 1920 en esta compuerta. |
+| GATE-02 homónimos | PASS | `ClaveDeInscripcion` pliega igual con y sin `Normalizer`. El par nombre/programa lleva la longitud de cada parte, así un separador dentro del nombre no une dos inscripciones. |
+| GATE-03 concurrencia | PASS | Una revocación sin identificador termina en `accion-invalida` y no concede. Las carreras imprimen `accion:conceder` o `accion:revocar`. Hay concesión contra revocación, doble revocación y HTTP. Los conteos filtran cuenta y ceremonia. Un interbloqueo 1213 se reintenta una vez. |
+| GATE-04 alta por interfaz | PASS parcial | Administración creó `qa.taller.puerta@example.invalid` con rol Taller y contraseña temporal generada. El primer ingreso exigió el cambio y continuó en `/taller` con la bienvenida. No se repitió aquí el identificador sin buzón, la prueba vencida, la suspensión ni el cambio de rol. La cuenta reservada no se usó. |
+| GATE-05 siete roles | PASS parcial | Administración y la cuenta nueva de Taller se recorrieron en el build. Vendedor, Finanzas, Colaborador, Graduando e Institución no se volvieron a abrir en esta compuerta. No hay venta de control: no se declara integridad de importes. |
+| GATE-06 visual | PASS parcial | El panel vacío no desbordó a 320 px con texto al 200 %, ni a 768 px ni a 1920 px. Botones medidos a 44 px. No se recorrieron 390, 820, 1024 y 1440 ni los tres temas en esta compuerta. |
 | GATE-07 versión servida | PASS | HTML de `http://127.0.0.1:5191/` ejecuta `/assets/index-vood73nS.js`. API en 8011. `sw.js` incluye `/taller`. |
 | GATE-08 credenciales | PASS | `scripts/taller-aceptacion.ps1 -Proteger` guardó DPAPI y borró `cuentas.txt` tras comprobar la lectura. |
 | GATE-09 documentación | PASS | Lecciones en ME-LESSONS. Rutas de este documento coinciden con `routes/api.php`. |
