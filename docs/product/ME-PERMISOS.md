@@ -2,7 +2,7 @@
 
 La interfaz no concede permisos. Laravel autoriza la acción, el recurso y el ámbito. Una cuenta con varios roles necesita una concesión completa para cada acción. Los filtros y los identificadores enviados por el cliente no amplían el alcance.
 
-El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habilitado`. Esta matriz describe el alcance del código vigente. La validación comercial de la matriz y del ámbito definitivo sigue abierta en [ME-PREGUNTAS-ERNESTO](ME-PREGUNTAS-ERNESTO.md).
+El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habilitado`. Taller usa el código `inventario` y, desde ME-TAL-F1, una concesión propia por ceremonia. Esa concesión no reutiliza las asignaciones de Vendedor ni abre ventas, dinero o existencias. Esta matriz describe el alcance del código vigente. La validación comercial de la matriz y del ámbito definitivo sigue abierta en [ME-PREGUNTAS-ERNESTO](ME-PREGUNTAS-ERNESTO.md).
 
 | Acción | Administrador | Vendedor | Finanzas |
 | --- | --- | --- | --- |

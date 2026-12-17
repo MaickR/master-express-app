@@ -20,6 +20,7 @@ Estos aprendizajes quedan como reglas. El identificador vive en [STANDARDS](STAN
 | Sumar el total de una venta después de unirla con sus líneas o sus recibos multiplica el dinero. El total vive en la venta y los abonos se agregan por venta. | ME-REG-FINANCE-01 |
 | Una venta y el abono inicial comparten la confirmación de la persona y conservan UUID independientes. Guarde ambos antes de enviar y recupere el resultado de la venta antes de procesar el abono. | ME-REG-INTEGRIDAD-01 y ME-REG-OFFLINE-01 |
 | La pantalla de acceso puede abrirse mientras el cierre sigue limpiando la copia anterior. La nueva sesión debe esperar ese cierre para preservar el aislamiento y aceptar el primer intento de ingreso. | ME-REG-PERSONA-01 y ME-REG-OFFLINE-01 |
+| Un cliente anterior rechaza un rol nuevo dentro del arreglo de sesión. El servidor omite ese código si el cliente no anuncia el contrato, y el anuncio no autoriza el rol. | ME-REG-PERSONA-01. `TallerFundacionTest` compara `/api/mi-sesion` con y sin `X-ME-Contrato: taller`. |
 
 ## Retrospectiva de ME-CLOSE-VEN
 

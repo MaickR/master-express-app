@@ -154,6 +154,17 @@ Se mantienen los requisitos **INV-01–INV-17** y escenarios **S01–S15** ínte
 | **ME-TAL-F3** | Ubicaciones, conteo inicial, saldos, movimiento físico, compromiso, consumo autorizado, entrega, retorno e incidencia. Depende de F2 y reglas de inventario acordadas por acción. | Concurrencia, saldo y custodia exactos, corte y constancia, autorización de ajustes y degradación segura si aún se difiere alguno. |
 | **ME-TAL-F4** | Auditoría de los siete roles, UX humana, API/SQL real, dispositivos físicos, navegador habitual, actualización PWA y preparación de liberación. | Aceptación independiente de la prueba técnica, versión servida y QA relacional. Sigue la autorización de liberación por separado. |
 
+## Contrato implementado en ME-TAL-F1
+
+La autorización del propietario para iniciar F1 no cierra la aceptación estética ni de producción. El detalle de pruebas está en [ME-TAL-F1](../engineering/ME-TAL-F1.md).
+
+- El código sigue siendo `inventario` y el nombre visible es Taller. No hay un octavo rol.
+- Administración crea la cuenta con el flujo interno vigente y concede ceremonias en Acceso de Taller. La concesión vive en `concesiones_taller`, separada de `autorizaciones_ceremonia` y de `asignaciones_comerciales`.
+- Taller consulta el panel, la agenda y los inscritos de las ceremonias concedidas. Una ceremonia ajena responde 404. Sin concesiones, el panel queda vacío de ámbito.
+- Los conteos separan inscritos efectivos, inscripciones provisionales y la estimación de asistentes ya guardada en la ceremonia. No hay cantidades de prendas ni de existencias.
+- Si dos inscripciones comparten nombre y programa, o el programa falta en ambas, la consulta no elige una. La pregunta 39 permanece abierta.
+- El cliente vigente envía `X-ME-Contrato: taller`. Un cliente anterior no recibe `inventario` en la sesión. El encabezado no autoriza.
+
 **P0.** Panel por capacidades disponibles, Ceremonias y graduandos autorizados, necesidades configurables, producción transversal con avance y supervisión, alertas simples y operación física trazable por Inventario. **P1.** Refinar capacidad con historia suficiente, semáforos ajustables por contexto y habilitar colaboración puntual si aporta y se autoriza. **P2.** Exportaciones contextuales, transferencias, etiquetas por pieza o captura local persistente cuando la operación demuestre que las necesita. **P3.** Compras, proveedores, valuación, contabilidad, editor gráfico y automatización industrial fuera del núcleo.
 
 ## Evidencia de cierre F0A

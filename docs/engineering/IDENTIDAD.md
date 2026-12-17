@@ -9,7 +9,7 @@
 
 ### Nombre visible planificado para Taller
 
-Taller es el nombre visible acordado en ME-TAL-F0A para el rol con código `inventario`. Producción e Inventario son destinos propuestos de Taller. El checkpoint mantiene este código en el catálogo interno, fuera de los roles habilitados de sesión y del selector de panel. Su habilitación exige coordinar React y Laravel según el [roadmap](../product/ME-INVENTARIO.md#roadmap-f0a). El rótulo por sí solo no modifica el esquema de identidad.
+Taller es el nombre visible del rol con código `inventario`. Producción e Inventario siguen siendo destinos futuros dentro de Taller y no aparecen mientras no estén habilitados. Desde ME-TAL-F1 el servidor incluye `inventario` en los roles habilitados cuando `taller.habilitado` está activo. El cliente vigente anuncia `X-ME-Contrato: taller` para recibir ese código en la sesión. Un cliente anterior no lo recibe. El anuncio no concede el rol: la cuenta, la concesión y Laravel deciden el acceso. El rótulo no modifica `roles` ni `rol_user`.
 
 ## Sesiones internas desde ME-AUTH1A
 
