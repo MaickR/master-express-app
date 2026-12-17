@@ -52,6 +52,11 @@ class ProduccionTallerController extends Controller
         return $this->responder($this->produccion->cambiarArticulo($this->cuenta($request), $articulo, $datos['intencion'], (int) $datos['revision'], (bool) $datos['activo']));
     }
 
+    public function capacidades(Request $request): JsonResponse
+    {
+        return $this->responder($this->produccion->listarCapacidades($this->cuenta($request)));
+    }
+
     public function produccion(Request $request): JsonResponse
     {
         return $this->responder($this->produccion->listar($this->cuenta($request), $this->filtros($request)));
@@ -99,10 +104,12 @@ class ProduccionTallerController extends Controller
         $datos = $request->validate([
             'intencion' => ['required', 'uuid'],
             'revision' => ['required', 'integer', 'min:1'],
-            'cantidad' => ['required', 'integer', 'min:1', 'max:100000'],
+            'estado' => ['nullable', 'in:por_definir,no_requerido,confirmado'],
+            'articulo_id' => ['nullable', 'integer', 'min:1'],
+            'cantidad' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'plazo' => ['nullable', 'date_format:Y-m-d'],
             'responsable_id' => ['nullable', 'integer', 'min:1'],
-            'causa' => ['required', 'string', 'max:180'],
+            'causa' => ['nullable', 'string', 'max:180'],
             'especificacion' => ['nullable', 'array'],
             'especificacion.color' => ['nullable', 'string', 'max:120'],
             'especificacion.talla' => ['nullable', 'string', 'max:120'],
@@ -176,9 +183,10 @@ class ProduccionTallerController extends Controller
         $datos = $request->validate([
             'intencion' => ['required', 'uuid'],
             'revision' => ['required', 'integer', 'min:1'],
-            'nombre' => ['required', 'string', 'max:80'],
-            'unidades_por_jornada' => ['required', 'integer', 'min:1', 'max:100000'],
-            'jornadas' => ['required', 'array', 'min:1', 'max:366'],
+            'capacidad_id' => ['nullable', 'integer', 'min:1'],
+            'nombre' => ['required_without:capacidad_id', 'string', 'max:80'],
+            'unidades_por_jornada' => ['required_without:capacidad_id', 'integer', 'min:1', 'max:100000'],
+            'jornadas' => ['required_without:capacidad_id', 'array', 'min:1', 'max:366'],
             'jornadas.*' => ['date_format:Y-m-d'],
         ]);
 

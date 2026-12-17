@@ -223,12 +223,16 @@ class TallerProduccionTest extends CasoMySql
         $metro = $this->articulo('Cinta', 'CIN-CAP', null, [], 'metro');
         $temprana = $this->confirmar($primera->id, $estola['id'], 'Estolas tempranas', 12, '2027-04-15', $taller->id);
         $siguiente = $this->confirmar($segunda->id, $estola['id'], 'Estolas siguientes', 5, '2027-04-16', $taller->id);
-        $this->conContrato()->postJson('/api/taller/renglones/'.$temprana.'/capacidad', [
+        $creada = $this->conContrato()->postJson('/api/taller/renglones/'.$temprana.'/capacidad', [
             'intencion' => (string) Str::uuid(), 'revision' => 1, 'nombre' => 'Mesa compartida',
             'unidades_por_jornada' => 5, 'jornadas' => ['2027-04-14', '2027-04-15', '2027-04-16'],
         ])->assertOk();
-        $capacidad = (int) DB::table('capacidades_preparacion')->where('nombre', 'Mesa compartida')->value('id');
-        DB::table('capacidades_renglon')->insert(['renglon_id' => $siguiente, 'capacidad_id' => $capacidad]);
+        $capacidad = (int) $creada->json('referencia');
+        $vinculo = $this->conContrato()->postJson('/api/taller/renglones/'.$siguiente.'/capacidad', [
+            'intencion' => (string) Str::uuid(), 'revision' => 1, 'capacidad_id' => $capacidad,
+        ])->assertOk();
+        $this->assertSame($capacidad, (int) DB::table('capacidades_renglon')->where('renglon_id', $siguiente)->value('capacidad_id'));
+        $this->assertSame(1, DB::table('capacidades_preparacion')->where('nombre', 'Mesa compartida')->count());
         $lista = collect($this->conContrato()->getJson('/api/taller/produccion')->assertOk()->json('data'))->keyBy('id');
         $this->assertSame(2, $lista[$temprana]['estimacion']['jornadas_disponibles']);
         $this->assertSame(1, $lista[$temprana]['estimacion']['riesgo_jornadas']);
@@ -242,16 +246,20 @@ class TallerProduccionTest extends CasoMySql
         );
 
         $sinPlazo = $this->confirmar($primera->id, $estola['id'], 'Sin plazo', 4, null, null);
-        DB::table('capacidades_renglon')->insert(['renglon_id' => $sinPlazo, 'capacidad_id' => $capacidad]);
+        $this->conContrato()->postJson('/api/taller/renglones/'.$sinPlazo.'/capacidad', [
+            'intencion' => (string) Str::uuid(), 'revision' => 1, 'capacidad_id' => $capacidad,
+        ])->assertOk();
         $this->assertSame('sin_plazo', $this->conContrato()->getJson('/api/taller/produccion/'.$sinPlazo)->json('data.estimacion.estado'));
         $sinCapacidad = $this->confirmar($segunda->id, $metro['id'], 'Sin capacidad', 4, '2027-04-16', null);
         $this->assertSame('sin_capacidad', $this->conContrato()->getJson('/api/taller/produccion/'.$sinCapacidad)->json('data.estimacion.estado'));
         $incompatible = $this->confirmar($segunda->id, $metro['id'], 'Unidad distinta', 4, '2027-04-16', null);
-        DB::table('capacidades_renglon')->insert(['renglon_id' => $incompatible, 'capacidad_id' => $capacidad]);
-        $this->assertSame('unidad_incompatible', $this->conContrato()->getJson('/api/taller/produccion/'.$incompatible)->json('data.estimacion.estado'));
+        $this->conContrato()->postJson('/api/taller/renglones/'.$incompatible.'/capacidad', [
+            'intencion' => (string) Str::uuid(), 'revision' => 1, 'capacidad_id' => $capacidad,
+        ])->assertStatus(422);
+        $this->assertSame('sin_capacidad', $this->conContrato()->getJson('/api/taller/produccion/'.$incompatible)->json('data.estimacion.estado'));
 
         $aviso = $this->conContrato()->postJson('/api/taller/renglones/'.$siguiente.'/avisos', [
-            'intencion' => (string) Str::uuid(), 'revision' => 1, 'texto' => 'Falta tela azul. Aviso manual, sin existencia.',
+            'intencion' => (string) Str::uuid(), 'revision' => (int) $vinculo->json('trabajo.revision'), 'texto' => 'Falta tela azul. Aviso manual, sin existencia.',
         ])->assertOk();
         $detalle = $this->conContrato()->getJson('/api/taller/produccion/'.$siguiente)->assertOk()->json('data');
         $this->assertSame('manual', $detalle['avisos'][0]['origen']);
@@ -264,6 +272,52 @@ class TallerProduccionTest extends CasoMySql
         $this->assertSame([], $cerrado['avisos']);
         $this->assertSame($saldos['confirmadas'], $cerrado['saldos']['confirmadas']);
         $this->assertSame($saldos['listas'], $cerrado['saldos']['listas']);
+    }
+
+    public function test_resuelve_por_definir_inicia_elaboracion_y_pagina_la_supervision(): void
+    {
+        $admin = $this->cuenta('admin.cierre@example.invalid', 'administrador');
+        $taller = $this->cuenta('taller.cierre@example.invalid', 'inventario');
+        $institucion = Institucion::query()->create(['nombre' => 'Instituto Cierre', 'tipo' => 'universidad']);
+        $ceremonia = $this->ceremonia($institucion, $admin, '2027-06-01', 'Ceremonia desde cero', 8);
+        $this->inscribir($ceremonia, 'Elena Mora', 'Derecho');
+        $this->actingAs($admin, 'web');
+        $this->postJson('/api/administracion/taller/concesiones', ['cuenta_id' => $taller->id, 'ceremonias' => [$ceremonia->id]])->assertOk();
+        $this->actingAs($taller, 'web');
+        $articulo = $this->articulo('Toga', 'TOG-CIERRE', 'Negra', ['talla']);
+        $creada = $this->conContrato()->postJson('/api/taller/ceremonias/'.$ceremonia->id.'/necesidades', [
+            'intencion' => (string) Str::uuid(), 'finalidad' => 'Togas por definir', 'estado' => 'por_definir',
+        ])->assertOk();
+        $id = (int) $creada->json('trabajo.id');
+        $this->assertSame(1, DB::table('renglones_preparacion')->where('finalidad', 'Togas por definir')->count());
+        $confirmada = $this->conContrato()->postJson('/api/taller/renglones/'.$id, [
+            'intencion' => (string) Str::uuid(), 'revision' => 1, 'estado' => 'confirmado',
+            'articulo_id' => $articulo['id'], 'cantidad' => 3, 'plazo' => '2027-05-30',
+        ])->assertOk();
+        $this->assertSame(1, DB::table('renglones_preparacion')->where('finalidad', 'Togas por definir')->count());
+        $this->assertSame(3, (int) $confirmada->json('trabajo.colectivo.por_hacer'));
+        $registro = (int) DB::table('registros')->where('ceremonia_id', $ceremonia->id)->value('id');
+        $asignada = $this->conContrato()->postJson('/api/taller/renglones/'.$id.'/asignaciones', [
+            'intencion' => (string) Str::uuid(), 'revision' => (int) $confirmada->json('trabajo.revision'), 'cantidad' => 1, 'registros' => [$registro],
+        ])->assertOk();
+        $this->assertSame(3, (int) $asignada->json('trabajo.saldos.confirmadas'));
+        $elaborada = $this->conContrato()->postJson('/api/taller/renglones/'.$id.'/avances', [
+            'intencion' => (string) Str::uuid(), 'revision' => (int) $asignada->json('trabajo.revision'),
+            'ambito' => 'colectivo', 'origen' => 'por_hacer', 'destino' => 'en_elaboracion', 'cantidad' => 2, 'registros' => [],
+        ])->assertOk();
+        $this->assertSame(2, (int) $elaborada->json('trabajo.colectivo.en_elaboracion'));
+        $this->conContrato()->postJson('/api/taller/renglones/'.$id.'/avances', [
+            'intencion' => (string) Str::uuid(), 'revision' => (int) $elaborada->json('trabajo.revision'),
+            'ambito' => 'colectivo', 'origen' => 'en_elaboracion', 'destino' => 'lista', 'cantidad' => '1.5',
+        ])->assertUnprocessable();
+
+        $otra = $this->confirmar($ceremonia->id, $articulo['id'], 'Segunda prenda', 1, '2027-06-02', null);
+        config(['taller.pagina' => 1]);
+        $this->actingAs($admin, 'web');
+        $pagina = $this->conContrato()->getJson('/api/administracion/taller/produccion?page=2')->assertOk();
+        $this->assertSame(2, $pagina->json('last_page'));
+        $this->assertSame($otra, (int) $pagina->json('data.0.id'));
+        $this->conContrato()->getJson('/api/administracion/taller/produccion/'.$otra)->assertOk()->assertJsonPath('data.saldos.confirmadas', 1);
     }
 
     /** @return array{0: User, 1: User, 2: User, 3: User, 4: Ceremonia, 5: Ceremonia} */

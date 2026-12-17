@@ -51,7 +51,12 @@ const especificacion = z.object({
 export const trabajoTaller = z.object({
   id: cantidad.positive(), revision: cantidad.positive(), estado_necesidad: z.enum(['por_definir', 'no_requerido', 'confirmado']),
   finalidad: z.string(), articulo: z.string().nullable(), referencia: z.string().nullable(), variante: z.string().nullable(),
-  unidad: z.string().nullable(), articulo_activo: z.boolean().nullable(), institucion: z.string(), ceremonia: z.string(),
+  unidad: z.string().nullable(), articulo_activo: z.boolean().nullable(), campos: z.array(z.string()),
+  recurso: z.object({
+    id: cantidad.positive(), nombre: z.string(), unidad: z.string(), unidades_por_jornada: cantidad.positive(),
+    jornadas: z.array(z.string()),
+  }).nullable(),
+  institucion: z.string(), ceremonia: z.string(),
   ceremonia_id: cantidad.positive(), fecha_ceremonia: z.string(), plazo: z.string().nullable(),
   plazo_estado: z.enum(['definido', 'por_definir', 'vencido']), responsable: z.string().nullable(),
   especificacion, saldos, colectivo: z.object({ por_hacer: cantidad, en_elaboracion: cantidad, listas: cantidad }),
@@ -98,6 +103,9 @@ export function useTaller(actorId, recurso, filtros, habilitada = true) {
       const respuesta = await solicitar('/api/taller/' + recurso + (parametros.size ? '?' + parametros : ''), signal);
       const datos = await respuesta.json();
       if (recurso === 'panel') return esquemaPanel.parse(datos);
+      if (recurso === 'capacidades') return z.object({ data: z.array(z.object({
+        id: cantidad.positive(), nombre: z.string(), unidad: z.string(), unidades_por_jornada: cantidad.positive(), jornadas: z.array(z.string()),
+      })) }).parse(datos);
       if (recurso === 'produccion' || recurso === 'articulos') return pagina(recurso === 'articulos' ? articuloTaller : trabajoTaller).extend({ generado_en: z.string(), hoy: z.string().optional(), zona: z.string().optional() }).parse(datos);
       if (/^produccion\/\d+$/.test(recurso)) return z.object({ generado_en: z.string(), data: trabajoTaller }).parse(datos);
       if (recurso.endsWith('/historial')) return z.object({ generado_en: z.string(), data: z.array(z.object({
@@ -167,4 +175,23 @@ export async function operarTaller(ruta, cuerpo) {
 
 export function intencionNueva() {
   return crypto.randomUUID();
+}
+
+export function cantidadEntera(valor) {
+  return /^[1-9]\d*$/.test(String(valor)) ? Number(valor) : null;
+}
+
+/** Conserva la intención solo mientras el resultado de esa solicitud sea incierto. */
+export function prepararEnvio(pendiente, guardada, cuerpo) {
+  if (guardada?.incierta) {
+    return JSON.stringify(guardada.cuerpo) === JSON.stringify(cuerpo)
+      ? { intencion: guardada.intencion, cuerpo: guardada.cuerpo, bloqueada: false }
+      : { bloqueada: true };
+  }
+  const intencion = pendiente;
+  return { intencion, cuerpo: { ...cuerpo, intencion }, bloqueada: false };
+}
+
+export function cerrarEnvio(error) {
+  return error instanceof ErrorSesion && (error.estado === 0 || error.estado >= 500);
 }

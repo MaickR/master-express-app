@@ -29,6 +29,8 @@ Estos aprendizajes quedan como reglas. El identificador vive en [STANDARDS](STAN
 | Un botón de ayuda de 44 px junto a un título flexible aumenta el encabezado o deja el icono en otra fila. | ME-REG-DESIGN-01. El icono visible acompaña la última palabra y la superficie de 44 px no entra en el alto de la línea. |
 | Concatenar dos respuestas HTTP y aceptar una coincidencia no acredita cada carrera. | ME-REG-INTEGRIDAD-01. `ConcesionTallerConcurrenciaTest` lee el código de cada proceso y no convierte una excepción de revocar en una concesión. |
 | Una unidad de producción no puede estar en dos estados ni nacer de una inscripción. La intención y la revisión viven dentro de la misma transacción. | ME-REG-INTEGRIDAD-01. `TallerProduccionTest` y `TallerProduccionConcurrenciaTest`. |
+| Una ruta de Laravel no acredita el recorrido de la persona. La prueba de una relación operativa no se sustituye con un insert SQL. | ME-REG-QA-01. `TallerProduccionTest` vincula la capacidad compartida por HTTP. |
+| Una intención nueva corresponde a una operación nueva. Si el resultado es incierto, se repite exactamente la solicitud anterior. Una cantidad no se reescribe al validarla. | ME-REG-INTEGRIDAD-01. `prepararEnvio` y `cantidadEntera` en el cliente de Taller. |
 
 ## Retrospectiva de ME-CLOSE-VEN
 

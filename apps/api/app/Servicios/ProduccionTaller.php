@@ -181,12 +181,18 @@ class ProduccionTaller
     {
         return $this->operar($actor, $intencion, 'actualizar-necesidad', [
             'renglon' => $renglon, 'revision' => (int) $datos['revision'],
+            'estado' => $datos['estado'] ?? null, 'articulo_id' => $datos['articulo_id'] ?? null,
             'cantidad' => $datos['cantidad'] ?? null, 'plazo' => $datos['plazo'] ?? null,
             'responsable_id' => $datos['responsable_id'] ?? null,
             'especificacion' => $this->especificacionOrdenada($datos['especificacion'] ?? []),
             'causa' => trim((string) ($datos['causa'] ?? '')),
         ], null, $renglon, function (User $cuenta, object $fila) use ($datos): array {
-            abort_unless($fila->estado === 'confirmado', 422, 'Solo una necesidad confirmada se revisa por aquí.');
+            if ($fila->estado !== 'confirmado') {
+                return $this->resolverPendiente($cuenta, $fila, $datos);
+            }
+            if (($datos['estado'] ?? 'confirmado') !== 'confirmado') {
+                abort(422, 'Una necesidad con trabajo ya abierto no vuelve a quedar por definir.');
+            }
             $causa = trim((string) ($datos['causa'] ?? ''));
             if ($causa === '') {
                 throw ValidationException::withMessages(['causa' => 'Escribe por qué cambia la necesidad.']);
@@ -227,6 +233,85 @@ class ProduccionTaller
             $this->exigirInvariante((int) $fila->id);
 
             return $this->constanciaDe((int) $fila->id, 'La cantidad confirmada quedó en '.$cantidad.'. El trabajo ya hecho se conservó.', [
+                'trabajo' => $this->proyeccion((int) $fila->id, false),
+            ]);
+        });
+    }
+
+    /** @param array<string, mixed> $datos */
+    private function resolverPendiente(User $cuenta, object $fila, array $datos): array
+    {
+        $estado = $datos['estado'] ?? null;
+        if (! in_array($estado, ['por_definir', 'no_requerido', 'confirmado'], true)) {
+            throw ValidationException::withMessages(['estado' => 'Elige qué hacer con esta necesidad.']);
+        }
+        $ceremonia = $this->ceremoniaDe($fila);
+        $causa = trim((string) ($datos['causa'] ?? '')) ?: 'Se actualizó la decisión de la necesidad.';
+        $articuloId = $datos['articulo_id'] ?? $fila->articulo_id;
+        $articulo = $articuloId === null ? null : $this->articuloParaNecesidad((int) $articuloId, $estado === 'confirmado');
+        $especificacion = $this->validarEspecificacion($articulo, $datos['especificacion'] ?? []);
+        $responsable = $this->responsable($datos['responsable_id'] ?? null, $ceremonia);
+        $clave = $articulo === null ? 0 : (int) $articulo->id;
+        $duplicada = DB::table('renglones_preparacion')
+            ->where('necesidad_id', $fila->necesidad_id)->where('articulo_clave', $clave)
+            ->where('finalidad_normalizada', $fila->finalidad_normalizada)->where('id', '!=', $fila->id)
+            ->lockForUpdate()->exists();
+        if ($duplicada) {
+            throw ValidationException::withMessages(['finalidad' => 'Ya existe una necesidad igual para ese artículo.']);
+        }
+        $confirmada = $estado === 'confirmado';
+        if ($confirmada) {
+            $this->validarConfirmacion(['articulo_id' => $articulo?->id, 'cantidad' => $datos['cantidad'] ?? null]);
+        } elseif (($datos['cantidad'] ?? null) !== null) {
+            throw ValidationException::withMessages(['cantidad' => 'La cantidad solo se confirma cuando la necesidad queda confirmada.']);
+        }
+        $cantidad = $confirmada ? (int) $datos['cantidad'] : null;
+        $revision = (int) $fila->revision + 1;
+        DB::table('renglones_preparacion')->where('id', $fila->id)->update([
+            'articulo_id' => $articulo?->id, 'articulo_clave' => $clave, 'estado' => $estado,
+            'cantidad_confirmada' => $cantidad, 'plazo_preparacion' => $datos['plazo'] ?? null,
+            'responsable_id' => $responsable,
+            'especificacion' => $especificacion === null ? null : json_encode($especificacion, JSON_THROW_ON_ERROR),
+            'colectivo_por_hacer' => $confirmada ? $cantidad : 0,
+            'colectivo_en_elaboracion' => 0, 'colectivo_listas' => 0,
+            'trabajo_abierto' => $confirmada ? 1 : 0, 'revision' => $revision, 'updated_at' => now(),
+        ]);
+        $this->revision((int) $fila->id, $revision, null, $cantidad, (string) $fila->estado, $estado, $cuenta->id, $causa, null);
+        if ($confirmada) {
+            $this->exigirInvariante((int) $fila->id);
+        }
+
+        return $this->constanciaDe((int) $fila->id, $confirmada
+            ? 'Quedó confirmada la necesidad y el trabajo tiene '.$cantidad.' por hacer.'
+            : 'Quedó actualizada la decisión. No se abrió trabajo.', ['trabajo' => $this->proyeccion((int) $fila->id, false)]);
+    }
+
+    private function vincularCapacidad(User $actor, int $renglon, string $intencion, int $revision, int $capacidad): array
+    {
+        return $this->operar($actor, $intencion, 'vincular-capacidad', [
+            'renglon' => $renglon, 'revision' => $revision, 'capacidad_id' => $capacidad,
+        ], null, $renglon, function (User $cuenta, object $fila) use ($capacidad): array {
+            $this->exigirTrabajo($fila);
+            $articulo = $this->articuloParaNecesidad((int) $fila->articulo_id, false);
+            $recurso = DB::table('capacidades_preparacion')->where('id', $capacidad)->lockForUpdate()->first();
+            abort_if($recurso === null, 404);
+            $propia = (int) $recurso->creado_por === (int) $cuenta->id;
+            $enAmbito = DB::table('capacidades_renglon as vinculo')
+                ->join('renglones_preparacion as otro', 'otro.id', '=', 'vinculo.renglon_id')
+                ->join('necesidades_preparacion as necesidad', 'necesidad.id', '=', 'otro.necesidad_id')
+                ->join('concesiones_taller as concesion', 'concesion.ceremonia_id', '=', 'necesidad.ceremonia_id')
+                ->where('vinculo.capacidad_id', $recurso->id)->where('concesion.cuenta_id', $cuenta->id)
+                ->where('concesion.marca_vigente', 1)->exists();
+            abort_unless($propia || $enAmbito, 404);
+            if ($recurso->unidad_normalizada !== $articulo->unidad_normalizada) {
+                abort(422, 'Ese recurso no usa la misma unidad de esta prenda.');
+            }
+            DB::table('capacidades_renglon')->updateOrInsert(['renglon_id' => $fila->id], ['capacidad_id' => $recurso->id]);
+            $nueva = (int) $fila->revision + 1;
+            DB::table('renglones_preparacion')->where('id', $fila->id)->update(['revision' => $nueva, 'updated_at' => now()]);
+            $this->revision((int) $fila->id, $nueva, (int) $fila->cantidad_confirmada, (int) $fila->cantidad_confirmada, 'confirmado', 'confirmado', $cuenta->id, 'Se usó un recurso ya declarado. No se creó otro calendario.', ['capacidad' => (int) $recurso->id]);
+
+            return $this->constanciaDe((int) $recurso->id, 'Este trabajo usa el recurso '.$recurso->nombre.'.', [
                 'trabajo' => $this->proyeccion((int) $fila->id, false),
             ]);
         });
@@ -442,6 +527,9 @@ class ProduccionTaller
     /** @param array<string, mixed> $datos */
     public function capacidad(User $actor, int $renglon, string $intencion, array $datos): array
     {
+        if (($datos['capacidad_id'] ?? null) !== null) {
+            return $this->vincularCapacidad($actor, $renglon, $intencion, (int) $datos['revision'], (int) $datos['capacidad_id']);
+        }
         $fechas = array_values(array_unique($datos['jornadas']));
         sort($fechas);
 
@@ -479,6 +567,33 @@ class ProduccionTaller
                 'trabajo' => $this->proyeccion((int) $fila->id, false),
             ]);
         });
+    }
+
+    public function listarCapacidades(User $actor): array
+    {
+        $this->exigirLectura($actor);
+        $this->exigirAlgunaConcesionLectura($actor->id);
+        $propias = DB::table('capacidades_preparacion')->where('creado_por', $actor->id)->pluck('id');
+        $vinculadas = DB::table('capacidades_renglon as vinculo')
+            ->join('renglones_preparacion as renglon', 'renglon.id', '=', 'vinculo.renglon_id')
+            ->join('necesidades_preparacion as necesidad', 'necesidad.id', '=', 'renglon.necesidad_id')
+            ->join('concesiones_taller as concesion', 'concesion.ceremonia_id', '=', 'necesidad.ceremonia_id')
+            ->where('concesion.cuenta_id', $actor->id)->where('concesion.marca_vigente', 1)
+            ->pluck('vinculo.capacidad_id');
+        $ids = $propias->merge($vinculadas)->unique()->values();
+        if ($ids->isEmpty()) {
+            return ['data' => []];
+        }
+        $jornadas = DB::table('jornadas_preparacion')->whereIn('capacidad_id', $ids)->orderBy('fecha')->get()->groupBy('capacidad_id');
+
+        return ['data' => DB::table('capacidades_preparacion')->whereIn('id', $ids)->orderBy('nombre')->orderBy('id')->get()
+            ->map(fn ($fila) => [
+                'id' => (int) $fila->id,
+                'nombre' => $fila->nombre,
+                'unidad' => $fila->unidad_base,
+                'unidades_por_jornada' => (int) $fila->unidades_por_jornada,
+                'jornadas' => collect($jornadas->get($fila->id, []))->map(fn ($jornada) => substr((string) $jornada->fecha, 0, 10))->values()->all(),
+            ])->all()];
     }
 
     public function reconocer(User $actor, int $renglon, string $intencion, int $revision): array
@@ -613,7 +728,11 @@ class ProduccionTaller
 
         return [
             'generado_en' => now()->toIso8601String(),
-            'data' => $filas->map(fn ($fila) => $this->proyectarFila($fila, $this->cubiertas([(int) $fila->id]), $this->avisos([(int) $fila->id]), $this->estimaciones([$fila])[(int) $fila->id] ?? $this->sinCapacidad(), false))->all(),
+            'data' => $filas->map(function ($fila) {
+                $recursos = $this->recursosDe([(int) $fila->id]);
+
+                return $this->proyectarFila($fila, $this->cubiertas([(int) $fila->id]), $this->avisos([(int) $fila->id]), $this->estimaciones([$fila])[(int) $fila->id] ?? $this->sinCapacidad(), false, $recursos[(int) $fila->id] ?? null);
+            })->all(),
         ];
     }
 
@@ -911,9 +1030,10 @@ class ProduccionTaller
         $ids = $filas->pluck('id')->map(fn ($id) => (int) $id)->all();
         $cubiertas = $this->cubiertas($ids);
         $avisos = $this->avisos($ids);
+        $recursos = $this->recursosDe($ids);
         $estimaciones = $this->estimaciones($filas->all());
 
-        return $filas->map(fn ($fila) => $this->proyectarFila($fila, $cubiertas, $avisos, $estimaciones[(int) $fila->id], false))->all();
+        return $filas->map(fn ($fila) => $this->proyectarFila($fila, $cubiertas, $avisos, $estimaciones[(int) $fila->id], false, $recursos[(int) $fila->id] ?? null))->all();
     }
 
     /** @return array<string, mixed>|null */
@@ -926,7 +1046,9 @@ class ProduccionTaller
         $cubiertas = $this->cubiertas([(int) $fila->id]);
         $estimaciones = $this->estimaciones([$fila]);
 
-        return $this->proyectarFila($fila, $cubiertas, $this->avisos([(int) $fila->id]), $estimaciones[(int) $fila->id], $conPersonas);
+        $recursos = $this->recursosDe([(int) $fila->id]);
+
+        return $this->proyectarFila($fila, $cubiertas, $this->avisos([(int) $fila->id]), $estimaciones[(int) $fila->id], $conPersonas, $recursos[(int) $fila->id] ?? null);
     }
 
     private function consultaBase(bool $soloConfirmados)
@@ -942,7 +1064,7 @@ class ProduccionTaller
                 'renglon.*', 'ceremonia.id as ceremonia_id', 'ceremonia.nombre as ceremonia', 'ceremonia.graduandos_previstos',
                 'evento.fecha', 'evento.cancelado_en', 'institucion.nombre as institucion',
                 'articulo.nombre as articulo', 'articulo.referencia', 'articulo.variante', 'articulo.unidad_base',
-                'articulo.unidad_normalizada', 'articulo.activo as articulo_activo', 'responsable.name as responsable',
+                'articulo.unidad_normalizada', 'articulo.campos_especificacion', 'articulo.activo as articulo_activo', 'responsable.name as responsable',
             ])
             ->selectSub($this->conteo('efectivos'), 'inscritos_efectivos')
             ->selectSub($this->conteo('provisionales'), 'inscripciones_provisionales');
@@ -964,6 +1086,34 @@ class ProduccionTaller
         }
 
         return $consulta->selectRaw('count(*)');
+    }
+
+    /** @param list<int> $ids @return array<int, array<string, mixed>> */
+    private function recursosDe(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $vinculos = DB::table('capacidades_renglon')->whereIn('renglon_id', $ids)->get()->keyBy('renglon_id');
+        if ($vinculos->isEmpty()) {
+            return [];
+        }
+        $capacidades = DB::table('capacidades_preparacion')->whereIn('id', $vinculos->pluck('capacidad_id'))->get()->keyBy('id');
+        $jornadas = DB::table('jornadas_preparacion')->whereIn('capacidad_id', $capacidades->keys())->orderBy('fecha')->get()->groupBy('capacidad_id');
+        $salida = [];
+        foreach ($vinculos as $renglon => $vinculo) {
+            $recurso = $capacidades->get($vinculo->capacidad_id);
+            if ($recurso === null) {
+                continue;
+            }
+            $salida[(int) $renglon] = [
+                'id' => (int) $recurso->id, 'nombre' => $recurso->nombre, 'unidad' => $recurso->unidad_base,
+                'unidades_por_jornada' => (int) $recurso->unidades_por_jornada,
+                'jornadas' => collect($jornadas->get($recurso->id, []))->map(fn ($jornada) => substr((string) $jornada->fecha, 0, 10))->values()->all(),
+            ];
+        }
+
+        return $salida;
     }
 
     /** @param list<int> $ids @return array<int, list<object>> */
@@ -1001,7 +1151,8 @@ class ProduccionTaller
     }
 
     /** @param array<int, list<object>> $cubiertas @param array<int, list<array<string, mixed>>> $avisos @param array<string, mixed> $estimacion */
-    private function proyectarFila(object $fila, array $cubiertas, array $avisos, array $estimacion, bool $conPersonas): array
+    /** @param array<string, mixed>|null $recurso */
+    private function proyectarFila(object $fila, array $cubiertas, array $avisos, array $estimacion, bool $conPersonas, ?array $recurso = null): array
     {
         $propias = $cubiertas[(int) $fila->id] ?? [];
         $individual = ['por_hacer' => 0, 'en_elaboracion' => 0, 'listas' => 0, 'personas' => count($propias)];
@@ -1045,6 +1196,8 @@ class ProduccionTaller
             'variante' => $fila->variante,
             'unidad' => $fila->unidad_base,
             'articulo_activo' => $fila->articulo_activo === null ? null : (bool) $fila->articulo_activo,
+            'campos' => $this->decodificar($fila->campos_especificacion ?? null) ?? [],
+            'recurso' => $recurso,
             'institucion' => $fila->institucion,
             'ceremonia' => $fila->ceremonia,
             'ceremonia_id' => (int) $fila->ceremonia_id,

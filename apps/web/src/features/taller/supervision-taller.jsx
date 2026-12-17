@@ -1,39 +1,96 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { Factory } from 'lucide-react';
-import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
+import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
+import { Paginador } from '@/shared/components/paginador';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { solicitar } from '@/features/acceso/cliente-sesion';
 import { trabajoTaller } from './cliente-taller';
 
-export default function SupervisionTaller({ actorId }) {
-  const consulta = useQuery({
-    queryKey: ['taller-admin', actorId, 'produccion'],
+const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
+const esquema = z.object({
+  generado_en: z.string(), current_page: z.number(), last_page: z.number(), total: z.number(),
+  from: z.number().nullable(), to: z.number().nullable(), data: z.array(trabajoTaller),
+});
+
+function consultar(actorId, filtros) {
+  return {
+    queryKey: ['taller-admin', actorId, 'produccion', filtros],
     retry: false,
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
     refetchInterval: 30000,
     refetchIntervalInBackground: false,
     queryFn: async ({ signal }) => {
-      const respuesta = await solicitar('/api/administracion/taller/produccion', signal);
-      return z.object({ data: z.array(trabajoTaller), total: z.number() }).parse(await respuesta.json());
+      const parametros = new URLSearchParams();
+      for (const [clave, valor] of Object.entries(filtros)) if (valor) parametros.set(clave, valor);
+      const respuesta = await solicitar('/api/administracion/taller/produccion' + (parametros.size ? '?' + parametros : ''), signal);
+      return esquema.parse(await respuesta.json());
+    },
+  };
+}
+
+export default function SupervisionTaller({ actorId }) {
+  const [filtros, fijarFiltros] = useState({ q: '', vista: '', page: '1' });
+  const [trabajoId, fijarTrabajo] = useState(null);
+  const consulta = useQuery(consultar(actorId, filtros));
+  const detalle = useQuery({
+    queryKey: ['taller-admin', actorId, 'produccion', trabajoId],
+    enabled: Boolean(trabajoId),
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const respuesta = await solicitar('/api/administracion/taller/produccion/' + trabajoId, signal);
+      return z.object({ data: trabajoTaller }).parse(await respuesta.json());
     },
   });
+  if (trabajoId) {
+    const trabajo = detalle.data?.data;
+    return <section className="space-y-4">
+      <button type="button" className="min-h-11 font-semibold underline" onClick={() => fijarTrabajo(null)}>Volver al listado</button>
+      <EncabezadoOperativo nivel={1} titulo={trabajo ? [trabajo.articulo, trabajo.variante].filter(Boolean).join(' ') : 'Trabajo'} icono={Factory}
+        descripcion="La supervisión no cambia cantidades ni dinero." />
+      {detalle.isPending && <p role="status">Consultando…</p>}
+      {trabajo && <>
+        <p>{trabajo.institucion} · {trabajo.ceremonia}</p>
+        <p>Ceremonia {fechaColombiana(trabajo.fecha_ceremonia)} · {trabajo.plazo ? `Plazo ${fechaColombiana(trabajo.plazo)}` : 'Plazo por definir'}</p>
+        <div className="flex flex-wrap gap-2">
+          <EstadoOperativo tono="info">Confirmadas {trabajo.saldos.confirmadas}</EstadoOperativo>
+          <EstadoOperativo tono="exito">Listas {trabajo.saldos.listas}</EstadoOperativo>
+          <EstadoOperativo>Pendientes {trabajo.saldos.pendientes}</EstadoOperativo>
+        </div>
+        <p>Avance {trabajo.saldos.avance}. Por hacer {trabajo.saldos.por_hacer}. En elaboración {trabajo.saldos.en_elaboracion}.</p>
+        <p>{trabajo.estimacion.texto}</p>
+        {trabajo.diferencias.map(texto => <p key={texto}>{texto}</p>)}
+        {trabajo.avisos.map(aviso => <p key={aviso.id}>Aviso manual: {aviso.texto}</p>)}
+      </>}
+    </section>;
+  }
   return <section className="space-y-4">
     <EncabezadoOperativo nivel={1} titulo="Producción de Taller" icono={Factory} ayuda={<AyudaModulo id="produccion-taller" />}
       descripcion="Ves el mismo avance que Taller. Esta pantalla no cambia cantidades ni dinero." />
+    <form className="flex flex-wrap items-end gap-3" onSubmit={evento => { evento.preventDefault(); fijarFiltros({ ...filtros, q: String(new FormData(evento.currentTarget).get('q') ?? '').trim(), page: '1' }); }}>
+      <label className="grid min-w-[min(100%,16rem)] flex-1 gap-1 text-sm font-semibold" htmlFor="buscar-supervision">Institución, ceremonia o prenda
+        <input id="buscar-supervision" name="q" className={control} defaultValue={filtros.q} />
+      </label>
+      <button type="submit" className="min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground">Buscar</button>
+    </form>
+    <div className="flex flex-wrap gap-2">
+      {[['', 'Todo'], ['pendiente', 'Pendientes'], ['revision', 'Por revisar'], ['riesgo', 'Riesgo'], ['sin_estimacion', 'Sin estimación']].map(([vista, etiqueta]) =>
+        <button key={etiqueta} type="button" className="min-h-11 rounded-md border px-4 font-semibold" aria-pressed={filtros.vista === vista} onClick={() => fijarFiltros({ ...filtros, vista, page: '1' })}>{etiqueta}</button>)}
+    </div>
     {consulta.isPending && <p role="status">Consultando…</p>}
     {consulta.isError && <p role="alert">No se pudo consultar la producción.</p>}
-    {consulta.data?.total === 0 && <p className="rounded-xl border bg-card p-4">Todavía no hay necesidades confirmadas.</p>}
+    {consulta.data?.total === 0 && <p className="rounded-xl border bg-card p-4">No hay trabajos con esos datos.</p>}
     <div className="grid gap-3">{consulta.data?.data.map(trabajo => <article key={trabajo.id} className="rounded-xl border bg-card p-4">
       <h2 className="break-words font-heading text-xl font-semibold">{[trabajo.articulo, trabajo.variante].filter(Boolean).join(' ') || trabajo.finalidad}</h2>
       <p className="mt-1 text-sm">{trabajo.institucion} · {trabajo.ceremonia}</p>
-      <p className="mt-1 text-sm">Ceremonia {fechaColombiana(trabajo.fecha_ceremonia)} · {trabajo.plazo ? `Plazo ${fechaColombiana(trabajo.plazo)}` : 'Fecha por definir'}</p>
       <p className="mt-2 font-semibold">Avance {trabajo.saldos.avance}. Pendientes {trabajo.saldos.pendientes}.</p>
-      <p className="text-sm">Por hacer {trabajo.saldos.por_hacer}. En elaboración {trabajo.saldos.en_elaboracion}. Listas {trabajo.saldos.listas}.</p>
-      <p className="mt-2 text-sm">{trabajo.estimacion.texto}</p>
-      {trabajo.diferencias.map(texto => <p key={texto} className="mt-2 text-sm">{texto}</p>)}
+      <button type="button" className="mt-3 min-h-11 rounded-md border px-4 font-semibold" onClick={() => fijarTrabajo(trabajo.id)}>Ver detalle</button>
     </article>)}</div>
+    {consulta.data && <Paginador pagina={consulta.data.current_page} ultima={consulta.data.last_page} total={consulta.data.total}
+      desde={consulta.data.from} hasta={consulta.data.to} ocupado={consulta.isFetching} etiqueta="Páginas de supervisión"
+      cambiar={pagina => fijarFiltros({ ...filtros, page: String(pagina) })} />}
   </section>;
 }

@@ -50,6 +50,12 @@ Sigue en MySQL `127.0.0.1:3391`, esquema `masterexpress_taller_f1`. API `http://
 
 El caso Instituto Horizonte, ceremonia del 17 de abril de 2027, queda en 42 confirmadas, 30 listas, 8 en elaboración y 4 por hacer. Plazo 16 de abril de 2027. Capacidad de 5 por jornada los días 14 y 15 de abril de 2027. Para repetir el arranque: `scripts/taller-aceptacion.ps1 -Iniciar` y, si faltara el caso, `php artisan taller:preparar-produccion` con la base `masterexpress_taller_f1`.
 
+## Cierre ME-TAL-F2-CLOSE
+
+Se completaron los recorridos que la API ya tenía y la pantalla no ofrecía: iniciar elaboración, asignar graduandos, resolver una necesidad por definir, activar o desactivar un artículo, reconocer un cambio, retrabajo, reposición, cerrar un aviso y usar un recurso ya declarado. La capacidad compartida se prueba por el contrato HTTP, sin insertar el vínculo en SQL. Una instalación desde cero aplicó 30 migraciones y creó `articulos_taller`; el esquema temporal se eliminó.
+
+La compilación servida es `/assets/index-DSneLkPj.js`. En el navegador, sobre la ceremonia de la mañana y sin tocar las 42 estolas, se pasó una necesidad de Por definir a Confirmado y luego de Por hacer a En elaboración.
+
 ## Límites
 
 No hay existencias, consumo, reservas, préstamos, entregas, compras ni costos. F3 y F4 no se iniciaron. El botón «Registro de actividad» de Cuentas internas puede partir línea cuando el texto no cabe; el cambio es solo de ese botón. La aceptación humana del propietario y de una persona adulta mayor no está hecha.

@@ -74,6 +74,7 @@ Route::middleware(['auth:web', 'throttle:60,1'])->prefix('taller')->controller(T
 });
 Route::middleware(['auth:web', 'throttle:60,1'])->prefix('taller')->controller(ProduccionTallerController::class)->group(function (): void {
     Route::get('/articulos', 'articulos');
+    Route::get('/capacidades', 'capacidades');
     Route::get('/produccion', 'produccion');
     Route::get('/produccion/{renglon}', 'trabajo')->whereNumber('renglon');
     Route::get('/produccion/{renglon}/historial', 'historial')->whereNumber('renglon');
