@@ -56,6 +56,14 @@ Se completaron los recorridos que la API ya tenía y la pantalla no ofrecía: in
 
 La compilación servida es `/assets/index-DSneLkPj.js`. En el navegador, sobre la ceremonia de la mañana y sin tocar las 42 estolas, se pasó una necesidad de Por definir a Confirmado y luego de Por hacer a En elaboración.
 
+## Cierre ME-TAL-F2-GATE
+
+El avance opera el ámbito que tiene unidades: solo colectivo, solo individual o ambos. Si no hay cantidad elegible, no se ofrece la escritura. Corregir una necesidad confirmada o pendiente no borra responsable, plazo, artículo ni especificación cuando esos campos no vienen en la solicitud. La variante se conserva por `articulo_id`. El trabajo ya movido guarda la especificación anterior.
+
+Un 404, un corte de red o un 5xx no se presentan como prueba de que la escritura no quedó. La misma intención y la misma ruta siguen disponibles aunque el formulario se oculte. Si la autorización se retira, la pantalla deja de mostrar el trabajo. La búsqueda de artículos y de graduandos pagina en el servidor. El catálogo de artículos también.
+
+La actualización desde el esquema anterior a F2 se hizo en `masterexpress_f2_upgrade`: se conservó `f1.conserva@example.invalid`, apareció `articulos_taller` y quedaron 30 migraciones. Esa base se eliminó. No se usó la base de aceptación para simular la migración.
+
 ## Límites
 
 No hay existencias, consumo, reservas, préstamos, entregas, compras ni costos. F3 y F4 no se iniciaron. El botón «Registro de actividad» de Cuentas internas puede partir línea cuando el texto no cabe; el cambio es solo de ese botón. La aceptación humana del propietario y de una persona adulta mayor no está hecha.

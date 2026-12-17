@@ -15,9 +15,13 @@ function compilacionPublicada(html: string) {
 }
 
 function operacionEnCurso() {
-  if (document.body.dataset.operacion === 'activa') return true;
+  if (document.body.dataset.operacion === 'activa' || document.body.dataset.recuperacion === 'pendiente') return true;
   if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return true;
-  for (const campo of Array.from(document.querySelectorAll('input, textarea'))) {
+  for (const campo of Array.from(document.querySelectorAll('input, textarea, select'))) {
+    if (campo instanceof HTMLSelectElement) {
+      if (Array.from(campo.options).some(opcion => opcion.selected !== opcion.defaultSelected)) return true;
+      continue;
+    }
     if (campo instanceof HTMLInputElement && (campo.type === 'checkbox' || campo.type === 'radio')) {
       if (campo.checked !== campo.defaultChecked) return true;
       continue;

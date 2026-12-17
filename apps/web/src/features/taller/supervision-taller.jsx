@@ -6,7 +6,7 @@ import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/compos
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
-import { solicitar } from '@/features/acceso/cliente-sesion';
+import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { trabajoTaller } from './cliente-taller';
 
 const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
@@ -36,6 +36,8 @@ export default function SupervisionTaller({ actorId }) {
   const [filtros, fijarFiltros] = useState({ q: '', vista: '', page: '1' });
   const [trabajoId, fijarTrabajo] = useState(null);
   const consulta = useQuery(consultar(actorId, filtros));
+  const retiro = consulta.error instanceof ErrorSesion && [401, 403, 404, 419].includes(consulta.error.estado);
+  const listado = retiro ? undefined : consulta.data;
   const detalle = useQuery({
     queryKey: ['taller-admin', actorId, 'produccion', trabajoId],
     enabled: Boolean(trabajoId),
@@ -46,12 +48,14 @@ export default function SupervisionTaller({ actorId }) {
     },
   });
   if (trabajoId) {
-    const trabajo = detalle.data?.data;
+    const detalleRetirado = detalle.error instanceof ErrorSesion && [401, 403, 404, 419].includes(detalle.error.estado);
+    const trabajo = detalleRetirado ? undefined : detalle.data?.data;
     return <section className="space-y-4">
       <button type="button" className="min-h-11 font-semibold underline" onClick={() => fijarTrabajo(null)}>Volver al listado</button>
       <EncabezadoOperativo nivel={1} titulo={trabajo ? [trabajo.articulo, trabajo.variante].filter(Boolean).join(' ') : 'Trabajo'} icono={Factory}
         descripcion="La supervisión no cambia cantidades ni dinero." />
       {detalle.isPending && <p role="status">Consultando…</p>}
+      {detalleRetirado && <p role="alert">Esa información ya no está en tu autorización.</p>}
       {trabajo && <>
         <p>{trabajo.institucion} · {trabajo.ceremonia}</p>
         <p>Ceremonia {fechaColombiana(trabajo.fecha_ceremonia)} · {trabajo.plazo ? `Plazo ${fechaColombiana(trabajo.plazo)}` : 'Plazo por definir'}</p>
@@ -81,16 +85,17 @@ export default function SupervisionTaller({ actorId }) {
         <button key={etiqueta} type="button" className="min-h-11 rounded-md border px-4 font-semibold" aria-pressed={filtros.vista === vista} onClick={() => fijarFiltros({ ...filtros, vista, page: '1' })}>{etiqueta}</button>)}
     </div>
     {consulta.isPending && <p role="status">Consultando…</p>}
-    {consulta.isError && <p role="alert">No se pudo consultar la producción.</p>}
-    {consulta.data?.total === 0 && <p className="rounded-xl border bg-card p-4">No hay trabajos con esos datos.</p>}
-    <div className="grid gap-3">{consulta.data?.data.map(trabajo => <article key={trabajo.id} className="rounded-xl border bg-card p-4">
+    {retiro && <p role="alert">Esa información ya no está en tu autorización.</p>}
+    {consulta.isError && !retiro && <p role="alert">No se pudo consultar la producción.</p>}
+    {listado?.total === 0 && <p className="rounded-xl border bg-card p-4">No hay trabajos con esos datos.</p>}
+    <div className="grid gap-3">{listado?.data.map(trabajo => <article key={trabajo.id} className="rounded-xl border bg-card p-4">
       <h2 className="break-words font-heading text-xl font-semibold">{[trabajo.articulo, trabajo.variante].filter(Boolean).join(' ') || trabajo.finalidad}</h2>
       <p className="mt-1 text-sm">{trabajo.institucion} · {trabajo.ceremonia}</p>
       <p className="mt-2 font-semibold">Avance {trabajo.saldos.avance}. Pendientes {trabajo.saldos.pendientes}.</p>
       <button type="button" className="mt-3 min-h-11 rounded-md border px-4 font-semibold" onClick={() => fijarTrabajo(trabajo.id)}>Ver detalle</button>
     </article>)}</div>
-    {consulta.data && <Paginador pagina={consulta.data.current_page} ultima={consulta.data.last_page} total={consulta.data.total}
-      desde={consulta.data.from} hasta={consulta.data.to} ocupado={consulta.isFetching} etiqueta="Páginas de supervisión"
+    {listado && <Paginador pagina={listado.current_page} ultima={listado.last_page} total={listado.total}
+      desde={listado.from} hasta={listado.to} ocupado={consulta.isFetching} etiqueta="Páginas de supervisión"
       cambiar={pagina => fijarFiltros({ ...filtros, page: String(pagina) })} />}
   </section>;
 }

@@ -79,7 +79,7 @@ class TallerProduccionConcurrenciaTest extends TestCase
             $this->assertSame($primera[1], $segunda[1]);
 
             $this->reiniciar($renglon);
-            $salidas = $this->competir('avanzar', 'revocar', $uno->id, $admin->id, $renglon, 1, (string) Str::uuid(), (string) $concesion, 'concesiones_taller', 'concesiones_taller');
+            $salidas = $this->competir('avanzar', 'revocar', $uno->id, $admin->id, $renglon, 1, (string) Str::uuid(), (string) $concesion, 'users', 'concesiones_taller');
             $this->assertSame(404, $this->http($salidas[0]));
             $this->assertStringContainsString('accion:revocar', $salidas[1]);
             $this->assertSame(0, (int) DB::table('renglones_preparacion')->where('id', $renglon)->value('colectivo_listas'));
@@ -125,7 +125,12 @@ class TallerProduccionConcurrenciaTest extends TestCase
             $procesos[] = $uno;
             $this->assertTrue($uno->waitUntil(fn ($tipo, $salida) => str_contains($salida, 'retenido')), $uno->getErrorOutput().$uno->getOutput());
             $procesos[] = $this->proceso($accionSegundo, $accionSegundo === 'avanzar' ? $segundo : $primero, $renglon, $revision, $intencionDos, 'segundo', $pausa, $senal, $segundo)[0];
-            $this->assertTrue($procesos[1]->waitUntil(fn ($tipo, $salida) => str_contains($salida, 'compitiendo') || str_contains($salida, 'accion:')), $procesos[1]->getErrorOutput().$procesos[1]->getOutput());
+            $marca = match ($accionSegundo) {
+                'revocar' => 'revocada',
+                'suspender' => 'suspendida',
+                default => 'compitiendo',
+            };
+            $this->assertTrue($procesos[1]->waitUntil(fn ($tipo, $salida) => str_contains($salida, $marca)), $procesos[1]->getErrorOutput().$procesos[1]->getOutput());
             $entrada->write("continuar\n");
             $entrada->close();
             $salidas = [];

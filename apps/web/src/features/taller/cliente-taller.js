@@ -50,7 +50,7 @@ const especificacion = z.object({
 }).nullable();
 export const trabajoTaller = z.object({
   id: cantidad.positive(), revision: cantidad.positive(), estado_necesidad: z.enum(['por_definir', 'no_requerido', 'confirmado']),
-  finalidad: z.string(), articulo: z.string().nullable(), referencia: z.string().nullable(), variante: z.string().nullable(),
+  finalidad: z.string(), articulo: z.string().nullable(), articulo_id: cantidad.positive().nullable(), referencia: z.string().nullable(), variante: z.string().nullable(),
   unidad: z.string().nullable(), articulo_activo: z.boolean().nullable(), campos: z.array(z.string()),
   recurso: z.object({
     id: cantidad.positive(), nombre: z.string(), unidad: z.string(), unidades_por_jornada: cantidad.positive(),
@@ -58,7 +58,7 @@ export const trabajoTaller = z.object({
   }).nullable(),
   institucion: z.string(), ceremonia: z.string(),
   ceremonia_id: cantidad.positive(), fecha_ceremonia: z.string(), plazo: z.string().nullable(),
-  plazo_estado: z.enum(['definido', 'por_definir', 'vencido']), responsable: z.string().nullable(),
+  plazo_estado: z.enum(['definido', 'por_definir', 'vencido']), responsable: z.string().nullable(), responsable_id: cantidad.positive().nullable(),
   especificacion, saldos, colectivo: z.object({ por_hacer: cantidad, en_elaboracion: cantidad, listas: cantidad }),
   individual: z.object({ por_hacer: cantidad, en_elaboracion: cantidad, listas: cantidad, personas: cantidad }),
   asignaciones: z.array(z.object({
@@ -193,5 +193,6 @@ export function prepararEnvio(pendiente, guardada, cuerpo) {
 }
 
 export function cerrarEnvio(error) {
-  return error instanceof ErrorSesion && (error.estado === 0 || error.estado >= 500);
+  if (!(error instanceof ErrorSesion)) return false;
+  return error.estado === 0 || error.estado >= 500 || [401, 403, 404, 419].includes(error.estado);
 }

@@ -31,6 +31,11 @@ Estos aprendizajes quedan como reglas. El identificador vive en [STANDARDS](STAN
 | Una unidad de producción no puede estar en dos estados ni nacer de una inscripción. La intención y la revisión viven dentro de la misma transacción. | ME-REG-INTEGRIDAD-01. `TallerProduccionTest` y `TallerProduccionConcurrenciaTest`. |
 | Una ruta de Laravel no acredita el recorrido de la persona. La prueba de una relación operativa no se sustituye con un insert SQL. | ME-REG-QA-01. `TallerProduccionTest` vincula la capacidad compartida por HTTP. |
 | Una intención nueva corresponde a una operación nueva. Si el resultado es incierto, se repite exactamente la solicitud anterior. Una cantidad no se reescribe al validarla. | ME-REG-INTEGRIDAD-01. `prepararEnvio` y `cantidadEntera` en el cliente de Taller. |
+| La producción se prueba en colectivo, en individual y en mixto. Un ámbito no se ofrece si no tiene unidades elegibles. | ME-REG-QA-01. `Avance` elige el ámbito que sí tiene saldo y `TallerProduccionTest` cierra tres prendas individuales. |
+| Corregir un dato no borra los que no viajaron en la solicitud. Un campo ausente se conserva; solo se quita si la persona lo envía vacío y la regla lo permite. | ME-REG-INTEGRIDAD-01. `actualizarNecesidad` usa la presencia de la clave. La variante se elige por `articulo_id`. |
+| Un HTTP 404 no prueba que la escritura no ocurrió. También responde así un ámbito cuya autorización se retiró. | ME-REG-PERSONA-01. `cerrarEnvio` deja la intención abierta y la pantalla no muestra el detalle revocado. |
+| La recuperación sigue disponible aunque el formulario desaparezca al cambiar los saldos. | ME-REG-INTEGRIDAD-01. La intención incierta vive en la coordinación de la pantalla, no en una cola nueva. |
+| Una prueba de API no sustituye el recorrido de la persona por la interfaz. | ME-REG-QA-01. El cierre de Taller coteja pantalla, constancia y SQL. |
 
 ## Retrospectiva de ME-CLOSE-VEN
 

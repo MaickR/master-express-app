@@ -179,14 +179,17 @@ class ProduccionTaller
     /** @param array<string, mixed> $datos */
     public function actualizarNecesidad(User $actor, int $renglon, string $intencion, array $datos): array
     {
-        return $this->operar($actor, $intencion, 'actualizar-necesidad', [
-            'renglon' => $renglon, 'revision' => (int) $datos['revision'],
-            'estado' => $datos['estado'] ?? null, 'articulo_id' => $datos['articulo_id'] ?? null,
-            'cantidad' => $datos['cantidad'] ?? null, 'plazo' => $datos['plazo'] ?? null,
-            'responsable_id' => $datos['responsable_id'] ?? null,
-            'especificacion' => $this->especificacionOrdenada($datos['especificacion'] ?? []),
-            'causa' => trim((string) ($datos['causa'] ?? '')),
-        ], null, $renglon, function (User $cuenta, object $fila) use ($datos): array {
+        $canonico = ['renglon' => $renglon, 'revision' => (int) $datos['revision'], 'causa' => trim((string) ($datos['causa'] ?? ''))];
+        foreach (['estado', 'articulo_id', 'cantidad', 'plazo', 'responsable_id'] as $clave) {
+            if (array_key_exists($clave, $datos)) {
+                $canonico[$clave] = $datos[$clave];
+            }
+        }
+        if (array_key_exists('especificacion', $datos)) {
+            $canonico['especificacion'] = $this->especificacionOrdenada($datos['especificacion'] ?? []);
+        }
+
+        return $this->operar($actor, $intencion, 'actualizar-necesidad', $canonico, null, $renglon, function (User $cuenta, object $fila) use ($datos): array {
             if ($fila->estado !== 'confirmado') {
                 return $this->resolverPendiente($cuenta, $fila, $datos);
             }
@@ -197,11 +200,16 @@ class ProduccionTaller
             if ($causa === '') {
                 throw ValidationException::withMessages(['causa' => 'Escribe por qué cambia la necesidad.']);
             }
-            $cantidad = (int) $datos['cantidad'];
+            $cantidad = array_key_exists('cantidad', $datos) ? (int) $datos['cantidad'] : (int) $fila->cantidad_confirmada;
             $this->validarCantidad($cantidad);
             $articulo = $this->articuloParaNecesidad((int) $fila->articulo_id, false);
-            $especificacion = $this->validarEspecificacion($articulo, $datos['especificacion'] ?? []);
-            $responsable = $this->responsable($datos['responsable_id'] ?? null, $this->ceremoniaDe($fila));
+            $especificacion = array_key_exists('especificacion', $datos)
+                ? $this->validarEspecificacion($articulo, $datos['especificacion'] ?? [])
+                : $this->decodificar($fila->especificacion);
+            $responsable = array_key_exists('responsable_id', $datos)
+                ? $this->responsable($datos['responsable_id'], $this->ceremoniaDe($fila))
+                : ($fila->responsable_id === null ? null : (int) $fila->responsable_id);
+            $plazo = array_key_exists('plazo', $datos) ? $datos['plazo'] : $fila->plazo_preparacion;
             $anterior = (int) $fila->cantidad_confirmada;
             $saldos = $this->saldosDe($fila);
             $piso = $saldos['en_elaboracion'] + $saldos['listas'] + ($saldos['individual_por_hacer']);
@@ -218,7 +226,7 @@ class ProduccionTaller
             DB::table('renglones_preparacion')->where('id', $fila->id)->update([
                 'cantidad_confirmada' => $cantidad,
                 'colectivo_por_hacer' => $porHacer,
-                'plazo_preparacion' => $datos['plazo'] ?? null,
+                'plazo_preparacion' => $plazo,
                 'responsable_id' => $responsable,
                 'especificacion' => $especificacion === null ? null : json_encode($especificacion, JSON_THROW_ON_ERROR),
                 'revision_especificacion' => (int) $fila->revision_especificacion + ($cambiaSpec ? 1 : 0),
@@ -241,16 +249,21 @@ class ProduccionTaller
     /** @param array<string, mixed> $datos */
     private function resolverPendiente(User $cuenta, object $fila, array $datos): array
     {
-        $estado = $datos['estado'] ?? null;
+        $estado = array_key_exists('estado', $datos) ? $datos['estado'] : $fila->estado;
         if (! in_array($estado, ['por_definir', 'no_requerido', 'confirmado'], true)) {
             throw ValidationException::withMessages(['estado' => 'Elige qué hacer con esta necesidad.']);
         }
         $ceremonia = $this->ceremoniaDe($fila);
         $causa = trim((string) ($datos['causa'] ?? '')) ?: 'Se actualizó la decisión de la necesidad.';
-        $articuloId = $datos['articulo_id'] ?? $fila->articulo_id;
+        $articuloId = array_key_exists('articulo_id', $datos) ? $datos['articulo_id'] : $fila->articulo_id;
         $articulo = $articuloId === null ? null : $this->articuloParaNecesidad((int) $articuloId, $estado === 'confirmado');
-        $especificacion = $this->validarEspecificacion($articulo, $datos['especificacion'] ?? []);
-        $responsable = $this->responsable($datos['responsable_id'] ?? null, $ceremonia);
+        $especificacion = array_key_exists('especificacion', $datos)
+            ? $this->validarEspecificacion($articulo, $datos['especificacion'] ?? [])
+            : $this->decodificar($fila->especificacion);
+        $responsable = array_key_exists('responsable_id', $datos)
+            ? $this->responsable($datos['responsable_id'] === null ? null : (int) $datos['responsable_id'], $ceremonia)
+            : ($fila->responsable_id === null ? null : (int) $fila->responsable_id);
+        $plazo = array_key_exists('plazo', $datos) ? $datos['plazo'] : $fila->plazo_preparacion;
         $clave = $articulo === null ? 0 : (int) $articulo->id;
         $duplicada = DB::table('renglones_preparacion')
             ->where('necesidad_id', $fila->necesidad_id)->where('articulo_clave', $clave)
@@ -269,7 +282,7 @@ class ProduccionTaller
         $revision = (int) $fila->revision + 1;
         DB::table('renglones_preparacion')->where('id', $fila->id)->update([
             'articulo_id' => $articulo?->id, 'articulo_clave' => $clave, 'estado' => $estado,
-            'cantidad_confirmada' => $cantidad, 'plazo_preparacion' => $datos['plazo'] ?? null,
+            'cantidad_confirmada' => $cantidad, 'plazo_preparacion' => $plazo,
             'responsable_id' => $responsable,
             'especificacion' => $especificacion === null ? null : json_encode($especificacion, JSON_THROW_ON_ERROR),
             'colectivo_por_hacer' => $confirmada ? $cantidad : 0,
@@ -630,7 +643,7 @@ class ProduccionTaller
             $trabajos = array_values(array_filter($trabajos, function (array $trabajo) use ($q): bool {
                 $texto = $this->claves->plegar(implode(' ', [
                     $trabajo['articulo'], $trabajo['referencia'], (string) $trabajo['variante'],
-                    $trabajo['institucion'], $trabajo['ceremonia'],
+                    $trabajo['finalidad'], $trabajo['institucion'], $trabajo['ceremonia'],
                 ]));
 
                 return str_contains($texto, $q);
@@ -1192,6 +1205,7 @@ class ProduccionTaller
             'estado_necesidad' => $fila->estado,
             'finalidad' => $fila->finalidad,
             'articulo' => $fila->articulo,
+            'articulo_id' => $fila->articulo_id === null ? null : (int) $fila->articulo_id,
             'referencia' => $fila->referencia,
             'variante' => $fila->variante,
             'unidad' => $fila->unidad_base,
@@ -1205,6 +1219,7 @@ class ProduccionTaller
             'plazo' => $plazo,
             'plazo_estado' => $plazo === null ? 'por_definir' : ($plazo < $hoy ? 'vencido' : 'definido'),
             'responsable' => $fila->responsable,
+            'responsable_id' => $fila->responsable_id === null ? null : (int) $fila->responsable_id,
             'especificacion' => $this->decodificar($fila->especificacion),
             'saldos' => [
                 'confirmadas' => $confirmadas,
