@@ -26,7 +26,7 @@ El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habili
 | Cambiar instituciones, ceremonias, precios, usuarios o asignaciones | Según su panel | Denegado | Denegado |
 | Confirmar dinero únicamente en almacenamiento local | Denegado | Denegado | Denegado |
 
-Graduando e Institución no reciben facultades nuevas. El rol `inventario` sigue sin destino operativo en el checkpoint. Taller es su nombre visible acordado para F1. La [matriz de construcción de Taller](ME-INVENTARIO.md#permisos-y-circuito-entre-roles) describe concesiones propuestas y acceso de supervisión, sujetos a sus respectivas validaciones.
+Graduando e Institución no reciben facultades nuevas. Taller, código `inventario`, consulta y registra producción solo en las ceremonias concedidas. Administración supervisa esa misma proyección y no recibe una escritura nueva. La [entrega de ME-TAL-F2](../engineering/ME-TAL-F2.md) precisa el contrato. La validación comercial del ámbito sigue abierta.
 
 ## Historial y acceso vigente
 

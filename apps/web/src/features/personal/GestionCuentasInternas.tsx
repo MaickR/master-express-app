@@ -12,6 +12,7 @@ import { Label as LabelBase } from '@/shared/ui/label';
 import { Dialog, DialogContent as ContenidoDialogo, DialogHeader as EncabezadoDialogo, DialogTitle as TituloDialogo, DialogDescription as DescripcionDialogo } from '@/shared/ui/dialog';
 import { cambiarPersonal, leerFormulario, errorPersonal, rolesPersonal } from './cliente-personal';
 import { buttonVariants } from '@/shared/ui/button';
+import { cn } from '@/shared/lib/utils';
 import { useSesion } from '@/features/acceso/contexto-sesion';
 import { consultarCuentas, ErrorSesion, mensajeSesion } from '@/features/acceso/cliente-sesion';
 import CampoContrasena from '@/features/acceso/campo-contrasena';
@@ -166,7 +167,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           <button ref={crearBoton} type="button" disabled={!altaDisponible} className={buttonVariants()} onClick={() => { retornoFoco.current = crearBoton.current; setError(undefined); setManual(false); setSinBuzon(false); setFormulario('crear'); }}>
             <UserPlus aria-hidden="true" /> Crear cuenta
           </button>
-          <button type="button" className={buttonVariants({ variant: 'outline' })} aria-haspopup="dialog" onClick={evento => { retornoFoco.current = evento.currentTarget; verActividad(true); }}>
+          <button type="button" className={cn(buttonVariants({ variant: 'outline' }), 'h-auto min-h-11 whitespace-normal text-left')} aria-haspopup="dialog" onClick={evento => { retornoFoco.current = evento.currentTarget; verActividad(true); }}>
             <History aria-hidden="true" /> Registro de actividad
           </button>
         </>} />

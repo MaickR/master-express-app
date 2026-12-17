@@ -165,6 +165,10 @@ La autorización del propietario para iniciar F1 no cierra la aceptación estét
 - Si dos inscripciones comparten nombre y programa, o el programa falta en ambas, la consulta no elige una. La pregunta 39 permanece abierta.
 - El cliente vigente envía `X-ME-Contrato: taller`. Un cliente anterior no recibe `inventario` en la sesión. El encabezado no autoriza.
 
+## Contrato implementado en ME-TAL-F2
+
+La entrega y la evidencia están en [ME-TAL-F2](../engineering/ME-TAL-F2.md). F2 confirma necesidades, abre un solo trabajo por renglón y registra avance colectivo o individual. `por hacer + en elaboración + listas = confirmadas`. Una prenda lista no entra al inventario ni mueve dinero. El faltante de material, antes de F3, es un aviso manual. La capacidad se declara; si falta el plazo o la capacidad, la pantalla dice «Sin estimación».
+
 **P0.** Panel por capacidades disponibles, Ceremonias y graduandos autorizados, necesidades configurables, producción transversal con avance y supervisión, alertas simples y operación física trazable por Inventario. **P1.** Refinar capacidad con historia suficiente, semáforos ajustables por contexto y habilitar colaboración puntual si aporta y se autoriza. **P2.** Exportaciones contextuales, transferencias, etiquetas por pieza o captura local persistente cuando la operación demuestre que las necesita. **P3.** Compras, proveedores, valuación, contabilidad, editor gráfico y automatización industrial fuera del núcleo.
 
 ## Evidencia de cierre F0A

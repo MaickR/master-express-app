@@ -35,9 +35,46 @@ const inscrito = z.object({
   aviso: z.string().optional(),
 });
 
+const saldos = z.object({
+  confirmadas: cantidad.nullable(), por_hacer: cantidad, en_elaboracion: cantidad, listas: cantidad,
+  pendientes: cantidad, avance: z.string().nullable(),
+});
+const estimacion = z.object({
+  estado: z.enum(['calculada', 'sin_plazo', 'sin_capacidad', 'sin_datos', 'unidad_incompatible']),
+  jornadas_necesarias: cantidad.nullable(), jornadas_disponibles: cantidad.nullable(),
+  riesgo_jornadas: cantidad.nullable(), unidades_al_vencimiento: cantidad.nullable(), texto: z.string(),
+});
+const especificacion = z.object({
+  color: z.string().optional(), talla: z.string().optional(), medida_prenda: z.string().optional(),
+  bordado: z.string().optional(), texto: z.string().optional(),
+}).nullable();
+export const trabajoTaller = z.object({
+  id: cantidad.positive(), revision: cantidad.positive(), estado_necesidad: z.enum(['por_definir', 'no_requerido', 'confirmado']),
+  finalidad: z.string(), articulo: z.string().nullable(), referencia: z.string().nullable(), variante: z.string().nullable(),
+  unidad: z.string().nullable(), articulo_activo: z.boolean().nullable(), institucion: z.string(), ceremonia: z.string(),
+  ceremonia_id: cantidad.positive(), fecha_ceremonia: z.string(), plazo: z.string().nullable(),
+  plazo_estado: z.enum(['definido', 'por_definir', 'vencido']), responsable: z.string().nullable(),
+  especificacion, saldos, colectivo: z.object({ por_hacer: cantidad, en_elaboracion: cantidad, listas: cantidad }),
+  individual: z.object({ por_hacer: cantidad, en_elaboracion: cantidad, listas: cantidad, personas: cantidad }),
+  asignaciones: z.array(z.object({
+    registro_id: cantidad.positive(), nombre: z.string(), programa: z.string().nullable(), cantidad: cantidad,
+    estado: z.enum(['por_hacer', 'en_elaboracion', 'lista']), especificacion, especificacion_anterior: z.boolean(),
+  })),
+  integridad: z.enum(['consistente', 'inconsistente']), diferencias: z.array(z.string()),
+  avisos: z.array(z.object({ id: cantidad.positive(), texto: z.string(), origen: z.literal('manual') })),
+  estimacion, inscritos_efectivos: cantidad, inscripciones_provisionales: cantidad, estimacion_asistentes: cantidad.nullable(),
+});
 const esquemaPanel = z.object({
   hoy: z.string(), zona: z.literal('America/Bogota'), generado_en: z.string(),
   ambito: z.enum(['vacio', 'con_ceremonias']), hay_mas: z.boolean(), ceremonias: z.array(ceremonia),
+  produccion: z.object({
+    pendientes: cantidad, listas: cantidad, revisiones: cantidad, con_riesgo: cantidad, sin_estimacion: cantidad,
+  }),
+});
+const articuloTaller = z.object({
+  id: cantidad.positive(), nombre: z.string(), referencia: z.string(), variante: z.string().nullable(),
+  unidad: z.string(), modalidad: z.string(), reutilizable: z.boolean(), elaborado: z.boolean(),
+  personalizado: z.boolean(), materia_prima: z.boolean(), campos: z.array(z.string()), activo: z.boolean(), revision: cantidad.positive(),
 });
 const esquemaAgenda = pagina(ceremonia).extend({
   hoy: z.string(), generado_en: z.string(), programacion: z.enum(['vigente', 'historica', 'cancelada']),
@@ -61,6 +98,21 @@ export function useTaller(actorId, recurso, filtros, habilitada = true) {
       const respuesta = await solicitar('/api/taller/' + recurso + (parametros.size ? '?' + parametros : ''), signal);
       const datos = await respuesta.json();
       if (recurso === 'panel') return esquemaPanel.parse(datos);
+      if (recurso === 'produccion' || recurso === 'articulos') return pagina(recurso === 'articulos' ? articuloTaller : trabajoTaller).extend({ generado_en: z.string(), hoy: z.string().optional(), zona: z.string().optional() }).parse(datos);
+      if (/^produccion\/\d+$/.test(recurso)) return z.object({ generado_en: z.string(), data: trabajoTaller }).parse(datos);
+      if (recurso.endsWith('/historial')) return z.object({ generado_en: z.string(), data: z.array(z.object({
+        id: cantidad.positive(), ambito: z.string(), origen: z.string(), destino: z.string(), cantidad: cantidad,
+        revision: cantidad, causa: z.string().nullable(), fecha: z.string(), actor: z.string(), responsable: z.string().nullable(), especificacion,
+      })) }).parse(datos);
+      if (recurso.endsWith('/necesidades') || recurso.endsWith('/responsables')) return z.object({ generado_en: z.string().optional(), data: z.array(recurso.endsWith('/responsables') ? z.object({ id: cantidad.positive(), nombre: z.string() }) : trabajoTaller) }).parse(datos);
+      if (recurso.endsWith('/preparacion')) return z.object({ generado_en: z.string(), data: z.object({
+        nombre: z.string(), programa: z.string().nullable(), clasificacion: z.enum(['efectivo', 'provisional']),
+        coincidencia: z.enum(['unica', 'distinguible', 'indistinguible']), aviso: z.string().nullable(),
+        prendas: z.array(z.object({
+          id: cantidad.positive(), articulo: z.string(), referencia: z.string(), variante: z.string().nullable(),
+          cantidad: cantidad, estado: z.string(), especificacion,
+        })),
+      }) }).parse(datos);
       if (recurso.endsWith('/inscritos') && !/\/inscritos\/\d+$/.test(recurso)) return pagina(inscrito).extend({ generado_en: z.string() }).parse(datos);
       if (recurso.includes('/inscritos/')) return z.object({ generado_en: z.string(), data: inscrito }).parse(datos);
       if (recurso === 'ceremonias') return esquemaAgenda.parse(datos);
@@ -89,3 +141,30 @@ export const etiquetasEstado = {
   finalizado: 'Realizada',
   cancelado: 'Cancelada',
 };
+
+export const etiquetasFabricacion = {
+  por_hacer: 'Por hacer',
+  en_elaboracion: 'En elaboración',
+  lista: 'Lista',
+};
+
+export async function operarTaller(ruta, cuerpo) {
+  if (!navigator.onLine) {
+    throw new ErrorSesion(0, undefined, [], 'Se necesita conexión para registrar. Lo que escribiste sigue en el formulario.');
+  }
+  document.body.dataset.operacion = 'activa';
+  const signal = AbortSignal.timeout(15000);
+  try {
+    await solicitar('/sanctum/csrf-cookie', signal);
+    const respuesta = await solicitar(ruta, signal, cuerpo, [
+      'cantidad', 'articulo_id', 'finalidad', 'referencia', 'registros', 'plazo', 'jornadas', 'texto', 'causa', 'nombre',
+    ]);
+    return respuesta.json();
+  } finally {
+    delete document.body.dataset.operacion;
+  }
+}
+
+export function intencionNueva() {
+  return crypto.randomUUID();
+}

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Servicios\AmbitoTaller;
 use App\Servicios\ClaveDeInscripcion;
+use App\Servicios\ProduccionTaller;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,7 +14,11 @@ use Illuminate\Support\Facades\Gate;
 
 class TallerController extends Controller
 {
-    public function __construct(private readonly AmbitoTaller $ambito, private readonly ClaveDeInscripcion $claves) {}
+    public function __construct(
+        private readonly AmbitoTaller $ambito,
+        private readonly ClaveDeInscripcion $claves,
+        private readonly ProduccionTaller $produccion,
+    ) {}
 
     public function panel(Request $request): JsonResponse
     {
@@ -32,6 +37,7 @@ class TallerController extends Controller
             'zona' => 'America/Bogota',
             'generado_en' => now()->toIso8601String(),
             'ambito' => $tieneAmbito ? 'con_ceremonias' : 'vacio',
+            'produccion' => $this->produccion->resumen($cuenta),
             'hay_mas' => $total > $filas->count(),
             'ceremonias' => $filas->map(fn ($fila) => $this->ambito->proyectarCeremonia($fila, $hoy))->values(),
         ]);

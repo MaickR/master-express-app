@@ -4,8 +4,8 @@ use App\Http\Controllers\ActividadAdministrativaController;
 use App\Http\Controllers\AltasOperativasController;
 use App\Http\Controllers\AsignacionesComercialesController;
 use App\Http\Controllers\ComercialController;
-use App\Http\Controllers\ConciliacionController;
 use App\Http\Controllers\ConcesionesTallerController;
+use App\Http\Controllers\ConciliacionController;
 use App\Http\Controllers\CuentasInternasController;
 use App\Http\Controllers\DecisionInstitucionalController;
 use App\Http\Controllers\EventosController;
@@ -17,6 +17,7 @@ use App\Http\Controllers\MiPerfilController;
 use App\Http\Controllers\MiSesionController;
 use App\Http\Controllers\PagosGastosController;
 use App\Http\Controllers\PaquetesController;
+use App\Http\Controllers\ProduccionTallerController;
 use App\Http\Controllers\RegistrosController;
 use App\Http\Controllers\ReportesOperativosController;
 use App\Http\Controllers\ResumenOperativoController;
@@ -71,6 +72,28 @@ Route::middleware(['auth:web', 'throttle:60,1'])->prefix('taller')->controller(T
     Route::get('/ceremonias/{ceremonia}/inscritos', 'inscritos')->whereNumber('ceremonia');
     Route::get('/ceremonias/{ceremonia}/inscritos/{registro}', 'inscrito')->whereNumber(['ceremonia', 'registro']);
 });
+Route::middleware(['auth:web', 'throttle:60,1'])->prefix('taller')->controller(ProduccionTallerController::class)->group(function (): void {
+    Route::get('/articulos', 'articulos');
+    Route::get('/produccion', 'produccion');
+    Route::get('/produccion/{renglon}', 'trabajo')->whereNumber('renglon');
+    Route::get('/produccion/{renglon}/historial', 'historial')->whereNumber('renglon');
+    Route::get('/operaciones/{intencion}', 'constancia')->whereUuid('intencion');
+    Route::get('/ceremonias/{ceremonia}/necesidades', 'necesidades')->whereNumber('ceremonia');
+    Route::get('/ceremonias/{ceremonia}/responsables', 'responsables')->whereNumber('ceremonia');
+    Route::get('/ceremonias/{ceremonia}/inscritos/{registro}/preparacion', 'preparacion')->whereNumber(['ceremonia', 'registro']);
+});
+Route::middleware(['auth:web', 'throttle:30,1'])->prefix('taller')->controller(ProduccionTallerController::class)->group(function (): void {
+    Route::post('/articulos', 'crearArticulo');
+    Route::post('/articulos/{articulo}/estado', 'estadoArticulo')->whereNumber('articulo');
+    Route::post('/ceremonias/{ceremonia}/necesidades', 'crearNecesidad')->whereNumber('ceremonia');
+    Route::post('/renglones/{renglon}', 'actualizarNecesidad')->whereNumber('renglon');
+    Route::post('/renglones/{renglon}/asignaciones', 'asignar')->whereNumber('renglon');
+    Route::post('/renglones/{renglon}/avances', 'avanzar')->whereNumber('renglon');
+    Route::post('/renglones/{renglon}/avisos', 'aviso')->whereNumber('renglon');
+    Route::post('/renglones/{renglon}/avisos/{aviso}/cierre', 'cerrarAviso')->whereNumber(['renglon', 'aviso']);
+    Route::post('/renglones/{renglon}/capacidad', 'capacidad')->whereNumber('renglon');
+    Route::post('/renglones/{renglon}/reconocimiento', 'reconocer')->whereNumber('renglon');
+});
 
 Route::middleware(['auth:web', 'throttle:30,1'])->prefix('administracion/taller')->controller(ConcesionesTallerController::class)->group(function (): void {
     Route::get('/cuentas', 'cuentas');
@@ -78,6 +101,8 @@ Route::middleware(['auth:web', 'throttle:30,1'])->prefix('administracion/taller'
     Route::get('/concesiones', 'index');
     Route::post('/concesiones', 'store');
     Route::post('/concesiones/{concesion}/revocacion', 'revocar')->whereNumber('concesion');
+    Route::get('/produccion', [ProduccionTallerController::class, 'supervision']);
+    Route::get('/produccion/{renglon}', [ProduccionTallerController::class, 'supervisionDetalle'])->whereNumber('renglon');
 });
 Route::get('/administracion/actividad', ActividadAdministrativaController::class)->middleware(['auth:web', 'throttle:60,1']);
 Route::middleware('auth:web')->prefix('mi-institucion')->controller(MiInstitucionController::class)

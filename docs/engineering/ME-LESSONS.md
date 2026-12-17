@@ -28,6 +28,7 @@ Estos aprendizajes quedan como reglas. El identificador vive en [STANDARDS](STAN
 | La clave que decide si dos inscripciones se distinguen debe ser la misma en la búsqueda, el listado y el detalle, sin depender de la collation. | ME-REG-INTEGRIDAD-01. `TallerFundacionTest` de homónimos. |
 | Un botón de ayuda de 44 px junto a un título flexible aumenta el encabezado o deja el icono en otra fila. | ME-REG-DESIGN-01. El icono visible acompaña la última palabra y la superficie de 44 px no entra en el alto de la línea. |
 | Concatenar dos respuestas HTTP y aceptar una coincidencia no acredita cada carrera. | ME-REG-INTEGRIDAD-01. `ConcesionTallerConcurrenciaTest` lee el código de cada proceso y no convierte una excepción de revocar en una concesión. |
+| Una unidad de producción no puede estar en dos estados ni nacer de una inscripción. La intención y la revisión viven dentro de la misma transacción. | ME-REG-INTEGRIDAD-01. `TallerProduccionTest` y `TallerProduccionConcurrenciaTest`. |
 
 ## Retrospectiva de ME-CLOSE-VEN
 

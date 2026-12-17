@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarDays, GraduationCap, Home } from 'lucide-react';
+import { CalendarDays, Factory, GraduationCap, Home } from 'lucide-react';
+import { ArticulosPreparacion, ColaProduccion, DetalleProduccion, PrendasDePersona, PreparacionCeremonia } from './produccion-taller';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import PanelOperativo from '@/shared/components/PanelOperativo';
@@ -15,6 +16,7 @@ const grupos = [{
   destinos: [
     { id: 'panel', label: 'Panel Principal', icon: Home },
     { id: 'ceremonias', label: 'Ceremonias', icon: CalendarDays },
+    { id: 'produccion', label: 'Producción', icon: Factory },
   ],
 }];
 
@@ -84,7 +86,8 @@ const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
 export default function PanelTaller({ identidad }) {
   const [parametros, fijarParametros] = useSearchParams();
   const titulo = useRef(null);
-  const seccion = leer(parametros, 'seccion') === 'ceremonias' ? 'ceremonias' : 'panel';
+  const pedida = leer(parametros, 'seccion');
+  const seccion = pedida === 'ceremonias' || pedida === 'produccion' ? pedida : 'panel';
   const ceremonia = leer(parametros, 'ceremonia');
   const inscrito = leer(parametros, 'inscrito');
   const disponible = identidad.roles.includes('inventario') && !identidad.cambio_clave_pendiente;
@@ -98,7 +101,7 @@ export default function PanelTaller({ identidad }) {
   }
   useEffect(() => {
     titulo.current?.focus();
-  }, [seccion, ceremonia, inscrito]);
+  }, [seccion, ceremonia, inscrito, leer(parametros, 'trabajo'), leer(parametros, 'vista')]);
 
   const panel = useTaller(identidad.id, 'panel', {}, disponible && seccion === 'panel');
   const agenda = useTaller(identidad.id, 'ceremonias', {
@@ -112,25 +115,42 @@ export default function PanelTaller({ identidad }) {
   const persona = useTaller(identidad.id, 'ceremonias/' + ceremonia + '/inscritos/' + inscrito, {}, disponible && Boolean(ceremonia && inscrito));
 
   return <PanelOperativo grupos={grupos} activo={seccion} rol="Taller" codigoRol="inventario" nombre={identidad.nombre}
-    alSeleccionar={id => actualizar({ seccion: id === 'panel' ? '' : 'ceremonias', ceremonia: '', inscrito: '', pagina: '', paginaPersonas: '' })}>
+    alSeleccionar={id => actualizar({ seccion: id === 'panel' ? '' : id, ceremonia: '', inscrito: '', trabajo: '', vista: '', pagina: '', paginaPersonas: '' })}>
     <div className="panel-pagina space-y-4">
       {seccion === 'panel' && <>
         <EncabezadoOperativo nivel={1} referencia={titulo} titulo="Panel Principal" icono={Home} ayuda={<AyudaModulo id="panel-taller" />}
           descripcion="Revisa las próximas ceremonias que te autorizaron." />
         <AvisoConsulta consulta={panel} generado={datosAutorizados(panel)?.generado_en} />
         {datosAutorizados(panel)?.ambito === 'vacio' && <p className="rounded-xl border bg-card p-4">Todavía no tienes ceremonias autorizadas. Pide a Administración que te conceda la ceremonia en la que vas a trabajar.</p>}
+        {datosAutorizados(panel)?.produccion && <div className="grid gap-3 sm:grid-cols-2">
+          {[
+            ['Pendientes', datosAutorizados(panel).produccion.pendientes, 'pendiente'],
+            ['Listas', datosAutorizados(panel).produccion.listas, 'listas'],
+            ['Por revisar', datosAutorizados(panel).produccion.revisiones, 'revision'],
+            ['Riesgo de retraso', datosAutorizados(panel).produccion.con_riesgo, 'riesgo'],
+          ].map(([etiqueta, valor, vista]) => <button key={vista} type="button" className="rounded-xl border bg-card p-4 text-left" onClick={() => actualizar({ seccion: 'produccion', vista, trabajo: '' })}>
+            <span className="block text-sm text-muted-foreground">{etiqueta}</span>
+            <span className="mt-1 block font-heading text-3xl font-bold tabular-nums">{valor}</span>
+          </button>)}
+        </div>}
+        {datosAutorizados(panel)?.produccion?.sin_estimacion > 0 && <button type="button" className="min-h-11 font-semibold underline" onClick={() => actualizar({ seccion: 'produccion', vista: 'sin_estimacion' })}>{datosAutorizados(panel).produccion.sin_estimacion === 1 ? 'Hay 1 trabajo sin estimación.' : `Hay ${datosAutorizados(panel).produccion.sin_estimacion} trabajos sin estimación.`}</button>}
         {datosAutorizados(panel)?.ambito === 'con_ceremonias' && datosAutorizados(panel).ceremonias.length === 0 && <p className="rounded-xl border bg-card p-4">No hay ceremonias próximas. En Ceremonias puedes revisar el historial y las canceladas.</p>}
         <div className="grid gap-3">{datosAutorizados(panel)?.ceremonias.map(fila => <TarjetaCeremonia key={fila.id} fila={fila} alAbrir={id => actualizar({ seccion: 'ceremonias', ceremonia: id })} />)}</div>
         {datosAutorizados(panel)?.hay_mas && <button type="button" className="min-h-11 font-semibold underline" onClick={() => actualizar({ seccion: 'ceremonias' })}>Ver todas las ceremonias</button>}
-        <p className="text-sm text-muted-foreground">Los números son personas inscritas. No indican prendas, materiales ni existencias.</p>
+        <p className="text-sm text-muted-foreground">Los inscritos de cada ceremonia no son prendas. Las cantidades de producción salen solo de necesidades confirmadas.</p>
       </>}
       {seccion === 'ceremonias' && !ceremonia && <Agenda parametros={parametros} actualizar={actualizar} consulta={agenda} titulo={titulo} />}
-      {seccion === 'ceremonias' && ceremonia && !inscrito && <Graduandos consulta={personas} detalle={detalle} titulo={titulo}
+      {seccion === 'produccion' && leer(parametros, 'vista') === 'articulos' && <ArticulosPreparacion actorId={identidad.id} titulo={titulo} alVolver={() => actualizar({ vista: '', trabajo: '' })} />}
+      {seccion === 'produccion' && leer(parametros, 'vista') !== 'articulos' && !leer(parametros, 'trabajo') && <ColaProduccion actorId={identidad.id} titulo={titulo}
+        filtros={{ q: leer(parametros, 'q'), vista: leer(parametros, 'vista'), page: leer(parametros, 'pagina') || '1' }}
+        alAbrir={id => actualizar({ trabajo: id })} alFiltrar={cambios => actualizar(cambios)} alPaginar={pagina => actualizar({ pagina: pagina <= 1 ? '' : pagina })} />}
+      {seccion === 'produccion' && leer(parametros, 'trabajo') && <DetalleProduccion actorId={identidad.id} trabajoId={leer(parametros, 'trabajo')} titulo={titulo} alVolver={() => actualizar({ trabajo: '' })} />}
+      {seccion === 'ceremonias' && ceremonia && !inscrito && <Graduandos consulta={personas} detalle={detalle} titulo={titulo} actorId={identidad.id} ceremoniaId={ceremonia}
         buscar={leer(parametros, 'buscar')} alBuscar={valor => actualizar({ buscar: valor, paginaPersonas: '' })}
         alPaginar={pagina => actualizar({ paginaPersonas: pagina <= 1 ? '' : pagina })}
         alVolver={() => actualizar({ ceremonia: '', inscrito: '', buscar: '', paginaPersonas: '' })}
         alAbrir={id => actualizar({ inscrito: id })} />}
-      {seccion === 'ceremonias' && ceremonia && inscrito && <Persona consulta={persona} detalle={detalle} titulo={titulo}
+      {seccion === 'ceremonias' && ceremonia && inscrito && <Persona consulta={persona} detalle={detalle} titulo={titulo} actorId={identidad.id} ceremoniaId={ceremonia} registroId={inscrito}
         alVolver={() => actualizar({ inscrito: '' })} />}
     </div>
   </PanelOperativo>;
@@ -180,7 +200,7 @@ function Agenda({ parametros, actualizar, consulta, titulo }) {
   </>;
 }
 
-function Graduandos({ consulta, detalle, titulo, buscar, alBuscar, alPaginar, alVolver, alAbrir }) {
+function Graduandos({ consulta, detalle, titulo, buscar, alBuscar, alPaginar, alVolver, alAbrir, actorId, ceremoniaId }) {
   const retirado = accesoRetirado(detalle.error) || accesoRetirado(consulta.error);
   const fila = retirado ? undefined : datosAutorizados(detalle)?.data;
   const lista = retirado ? undefined : datosAutorizados(consulta);
@@ -189,6 +209,7 @@ function Graduandos({ consulta, detalle, titulo, buscar, alBuscar, alPaginar, al
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo={fila?.nombre ?? 'Ceremonia'} icono={GraduationCap} ayuda={<AyudaModulo id="graduandos-taller" />}
       descripcion={fila ? `${fila.institucion}. ${contexto(fila)}` : 'Consulta los graduandos inscritos.'} />
     {fila && <Conteos fila={fila} />}
+    {ceremoniaId && <PreparacionCeremonia actorId={actorId} ceremoniaId={ceremoniaId} />}
     <AvisoConsulta consulta={detalle.isError ? detalle : consulta} generado={lista?.generado_en ?? datosAutorizados(detalle)?.generado_en} />
     <form className="flex flex-wrap items-end gap-3" onSubmit={evento => {
       evento.preventDefault();
@@ -218,11 +239,11 @@ function Graduandos({ consulta, detalle, titulo, buscar, alBuscar, alPaginar, al
     </ul>
     {lista && <Paginador pagina={lista.current_page} ultima={lista.last_page} total={lista.total}
       desde={lista.from} hasta={lista.to} ocupado={consulta.isFetching} etiqueta="Páginas de graduandos" cambiar={alPaginar} />}
-    <p className="text-sm text-muted-foreground">Esta consulta no confirma prendas ni materiales.</p>
+    <p className="text-sm text-muted-foreground">Buscar un nombre no crea una prenda. La preparación confirmada está aparte.</p>
   </>;
 }
 
-function Persona({ consulta, detalle, titulo, alVolver }) {
+function Persona({ consulta, detalle, titulo, alVolver, actorId, ceremoniaId, registroId }) {
   const retirado = accesoRetirado(consulta.error) || accesoRetirado(detalle.error);
   const fila = retirado ? undefined : datosAutorizados(consulta)?.data;
   const ceremonia = retirado ? undefined : datosAutorizados(detalle)?.data;
@@ -238,6 +259,7 @@ function Persona({ consulta, detalle, titulo, alVolver }) {
         {fila.coincidencia === 'distinguible' && <EstadoOperativo continuo>Se distingue por el programa</EstadoOperativo>}
       </div>
       {fila.aviso && <p className="mt-3" role="status">{fila.aviso}</p>}
+      <PrendasDePersona actorId={actorId} ceremoniaId={ceremoniaId} registroId={registroId} />
     </article>}
   </>;
 }
