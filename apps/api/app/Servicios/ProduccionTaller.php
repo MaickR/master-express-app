@@ -750,8 +750,13 @@ class ProduccionTaller
         abort_if($fila === null, 404);
         if ($fila->ceremonia_id !== null) {
             $this->exigirConcesionLectura($cuenta->id, (int) $fila->ceremonia_id);
-        } else {
+        } elseif ($fila->ubicacion_id === null) {
             $this->exigirAlgunaConcesionLectura($cuenta->id);
+        }
+        // * Las operaciones de inventario también exigen que la ubicación siga autorizada.
+        if ($fila->ubicacion_id !== null) {
+            abort_if(DB::table('concesiones_ubicacion_taller')->where('cuenta_id', $cuenta->id)->where('ubicacion_id', $fila->ubicacion_id)
+                ->where('marca_vigente', 1)->where('vigente_desde', '<=', now())->doesntExist(), 404);
         }
         $constancia = json_decode($fila->constancia, true, 512, JSON_THROW_ON_ERROR);
         $constancia['recuperada'] = true;
@@ -1588,6 +1593,14 @@ class ProduccionTaller
         $saldos = $this->saldosDe($fila);
         abort_unless((int) $fila->cantidad_confirmada === $saldos['por_hacer'] + $saldos['en_elaboracion'] + $saldos['listas'], 422, 'La operación dejaría las cantidades inconsistentes.');
         abort_unless($saldos['por_hacer'] >= 0 && $saldos['en_elaboracion'] >= 0 && $saldos['listas'] >= 0, 422, 'Una cantidad no puede quedar negativa.');
+        // ! Lo que ya entró al inventario o salió hacia la ceremonia no puede volver a producción.
+        abort_if($saldos['listas'] < (int) ($fila->ingresadas_inventario ?? 0), 422, 'Esas prendas ya están en el inventario. Para rehacerlas, primero deben salir del inventario.');
+        $salidas = DB::table('salidas_taller')->where('renglon_id', $renglon)->groupBy('registro_id')->selectRaw('registro_id, SUM(cantidad) as total')->get();
+        abort_if((int) $fila->colectivo_listas < (int) $salidas->whereNull('registro_id')->sum('total'), 422, 'Esas prendas ya se entregaron o prestaron. No pueden volver a producción.');
+        foreach ($salidas->whereNotNull('registro_id') as $salida) {
+            $lista = (int) DB::table('cubiertas_preparacion')->where('renglon_id', $renglon)->where('registro_id', $salida->registro_id)->where('estado', 'lista')->value('cantidad');
+            abort_if($lista < (int) $salida->total, 422, 'La prenda de esa persona ya se entregó o prestó. No puede volver a producción.');
+        }
     }
 
     private function columna(string $estado): string
