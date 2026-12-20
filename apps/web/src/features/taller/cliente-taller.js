@@ -108,10 +108,17 @@ export function useTaller(actorId, recurso, filtros, habilitada = true) {
       })) }).parse(datos);
       if (recurso === 'produccion' || recurso === 'articulos') return pagina(recurso === 'articulos' ? articuloTaller : trabajoTaller).extend({ generado_en: z.string(), hoy: z.string().optional(), zona: z.string().optional() }).parse(datos);
       if (/^produccion\/\d+$/.test(recurso)) return z.object({ generado_en: z.string(), data: trabajoTaller }).parse(datos);
-      if (recurso.endsWith('/historial')) return z.object({ generado_en: z.string(), data: z.array(z.object({
-        id: cantidad.positive(), ambito: z.string(), origen: z.string(), destino: z.string(), cantidad: cantidad,
-        revision: cantidad, causa: z.string().nullable(), fecha: z.string(), actor: z.string(), responsable: z.string().nullable(), especificacion,
-      })) }).parse(datos);
+      if (recurso.endsWith('/historial')) return z.object({ generado_en: z.string(), data: z.array(z.discriminatedUnion('tipo', [
+        z.object({
+          tipo: z.literal('avance'), clave: z.string(), id: cantidad.positive(), ambito: z.string(), origen: z.string(), destino: z.string(), cantidad: cantidad,
+          revision: cantidad, causa: z.string().nullable(), fecha: z.string(), actor: z.string(), responsable: z.string().nullable(), especificacion,
+        }),
+        z.object({
+          tipo: z.literal('necesidad'), clave: z.string(), id: cantidad.positive(), revision: cantidad, cantidad_anterior: cantidad.nullable(),
+          cantidad_nueva: cantidad.nullable(), estado_anterior: z.string().nullable(), estado_nuevo: z.string(), causa: z.string(),
+          asignadas: cantidad.nullable(), fecha: z.string(), actor: z.string(),
+        }),
+      ])) }).parse(datos);
       if (recurso.endsWith('/necesidades') || recurso.endsWith('/responsables')) return z.object({ generado_en: z.string().optional(), data: z.array(recurso.endsWith('/responsables') ? z.object({ id: cantidad.positive(), nombre: z.string() }) : trabajoTaller) }).parse(datos);
       if (recurso.endsWith('/preparacion')) return z.object({ generado_en: z.string(), data: z.object({
         nombre: z.string(), programa: z.string().nullable(), clasificacion: z.enum(['efectivo', 'provisional']),
@@ -166,6 +173,8 @@ export async function operarTaller(ruta, cuerpo) {
     await solicitar('/sanctum/csrf-cookie', signal);
     const respuesta = await solicitar(ruta, signal, cuerpo, [
       'cantidad', 'articulo_id', 'finalidad', 'referencia', 'registros', 'plazo', 'jornadas', 'texto', 'causa', 'nombre',
+      'especificacion', 'responsable_id', 'estado', 'ubicacion_id', 'condicion', 'motivo', 'aptas', 'danadas', 'por_inspeccionar',
+      'tipo', 'registro_id', 'devolucion', 'destino',
     ]);
     return respuesta.json();
   } finally {
@@ -177,19 +186,52 @@ export function intencionNueva() {
   return crypto.randomUUID();
 }
 
+export const CANTIDAD_MAXIMA = 100000;
+
 export function cantidadEntera(valor) {
   return /^[1-9]\d*$/.test(String(valor)) ? Number(valor) : null;
 }
 
-/** Conserva la intención solo mientras el resultado de esa solicitud sea incierto. */
-export function prepararEnvio(pendiente, guardada, cuerpo) {
+/**
+ * Valida una cantidad de piezas antes de enviar. No la reescribe ni la omite.
+ * @returns {{ valor: number|null, error: string }}
+ */
+export function validarCantidad(texto, { requerida = true, cero = false, maximo = CANTIDAD_MAXIMA } = {}) {
+  const valor = String(texto ?? '').trim();
+  if (valor === '') return { valor: null, error: requerida ? 'Escribe la cantidad.' : '' };
+  if (cero && valor === '0') return { valor: 0, error: '' };
+  if (!/^\d+$/.test(valor)) return { valor: null, error: 'Escribe un número entero, sin puntos, comas, signos ni letras.' };
+  if (/^0+$/.test(valor)) return { valor: null, error: 'La cantidad debe ser mayor que cero.' };
+  if (/^0/.test(valor)) return { valor: null, error: 'Escribe el número sin ceros a la izquierda.' };
+  const numero = Number(valor);
+  if (!Number.isSafeInteger(numero) || numero > maximo) return { valor: null, error: `La cantidad máxima es ${maximo.toLocaleString('es-CO')}.` };
+  return { valor: numero, error: '' };
+}
+
+function canonico(valor) {
+  if (Array.isArray(valor)) return valor.map(canonico);
+  if (valor && typeof valor === 'object') {
+    return Object.fromEntries(Object.keys(valor).filter(clave => clave !== 'intencion').sort().map(clave => [clave, canonico(valor[clave])]));
+  }
+  return valor;
+}
+
+/** Compara dos cuerpos sin la intención y sin depender del orden de las claves. */
+export function mismoContenido(a, b) {
+  return JSON.stringify(canonico(a)) === JSON.stringify(canonico(b));
+}
+
+/**
+ * Conserva la intención solo mientras el resultado de esa solicitud sea incierto.
+ * ! Con un resultado incierto, otra ruta u otro contenido quedan bloqueados hasta comprobar.
+ */
+export function prepararEnvio(pendiente, guardada, ruta, cuerpo) {
   if (guardada?.incierta) {
-    return JSON.stringify(guardada.cuerpo) === JSON.stringify(cuerpo)
+    return guardada.ruta === ruta && mismoContenido(guardada.cuerpo, cuerpo)
       ? { intencion: guardada.intencion, cuerpo: guardada.cuerpo, bloqueada: false }
       : { bloqueada: true };
   }
-  const intencion = pendiente;
-  return { intencion, cuerpo: { ...cuerpo, intencion }, bloqueada: false };
+  return { intencion: pendiente, cuerpo: { ...cuerpo, intencion: pendiente }, bloqueada: false };
 }
 
 export function cerrarEnvio(error) {

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarDays, Factory, GraduationCap, Home } from 'lucide-react';
+import { PendientesDeComprobar } from './escritura-taller';
 import { ArticulosPreparacion, ColaProduccion, DetalleProduccion, PrendasDePersona, PreparacionCeremonia } from './produccion-taller';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
@@ -117,6 +118,7 @@ export default function PanelTaller({ identidad }) {
   return <PanelOperativo grupos={grupos} activo={seccion} rol="Taller" codigoRol="inventario" nombre={identidad.nombre}
     alSeleccionar={id => actualizar({ seccion: id === 'panel' ? '' : id, ceremonia: '', inscrito: '', trabajo: '', vista: '', pagina: '', paginaPersonas: '' })}>
     <div className="panel-pagina space-y-4">
+      <PendientesDeComprobar actorId={identidad.id} />
       {seccion === 'panel' && <>
         <EncabezadoOperativo nivel={1} referencia={titulo} titulo="Panel Principal" icono={Home} ayuda={<AyudaModulo id="panel-taller" />}
           descripcion="Revisa las próximas ceremonias que te autorizaron." />

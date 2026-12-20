@@ -39,6 +39,8 @@ export class ErrorSesion extends Error {
     readonly espera?: number,
     readonly campos: readonly string[] = [],
     readonly aviso = '',
+    /** Mensajes de validación por campo, solo para los campos pedidos por quien llama. */
+    readonly mensajes: Readonly<Record<string, string>> = {},
   ) {
     super('Falló la operación de sesión.');
   }
@@ -106,7 +108,12 @@ export async function solicitar(
       && (respuesta.status === 409 || (respuesta.status === 422 && cuerpo.errors === undefined))
       ? cuerpo.message
       : '');
-    throw new ErrorSesion(respuesta.status, segundos > 0 && Number.isFinite(segundos) ? segundos : undefined, campos, aviso);
+    const mensajes: Record<string, string> = {};
+    for (const campo of campos) {
+      const texto = cuerpo?.errors?.[campo];
+      if (Array.isArray(texto) && typeof texto[0] === 'string') mensajes[campo] = texto[0];
+    }
+    throw new ErrorSesion(respuesta.status, segundos > 0 && Number.isFinite(segundos) ? segundos : undefined, campos, aviso, mensajes);
   }
 
   return respuesta;

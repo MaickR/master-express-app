@@ -696,21 +696,48 @@ class ProduccionTaller
                 'actor.name as actor', 'responsable.name as responsable',
             ]);
 
-        return [
-            'generado_en' => now()->toIso8601String(),
-            'data' => $filas->map(fn ($fila) => [
+        $avances = $filas->map(fn ($fila) => [
+            'clave' => 'avance-'.$fila->id,
+            'tipo' => 'avance',
+            'id' => (int) $fila->id,
+            'ambito' => $fila->ambito,
+            'origen' => $fila->origen,
+            'destino' => $fila->destino,
+            'cantidad' => (int) $fila->cantidad,
+            'revision' => (int) $fila->revision,
+            'causa' => $fila->causa,
+            'fecha' => Carbon::parse($fila->created_at)->timezone('America/Bogota')->toIso8601String(),
+            'actor' => $fila->actor,
+            'responsable' => $fila->responsable,
+            'especificacion' => $this->decodificar($fila->especificacion),
+        ]);
+        // * Confirmaciones, correcciones de cantidad, asignaciones y cambios de características explican de dónde sale
+        // * cada cantidad. Los avances ya están arriba; aquí van solo las revisiones que no mueven prendas.
+        $necesidad = DB::table('revisiones_preparacion as revision')
+            ->join('users as actor', 'actor.id', '=', 'revision.actor_id')
+            ->where('revision.renglon_id', $renglon)
+            ->orderBy('revision.id')
+            ->get(['revision.id', 'revision.revision', 'revision.cantidad_anterior', 'revision.cantidad_nueva', 'revision.estado_anterior',
+                'revision.estado_nuevo', 'revision.causa', 'revision.detalle', 'revision.created_at', 'actor.name as actor'])
+            ->filter(fn ($fila) => ! isset($this->decodificar($fila->detalle)['origen']))
+            ->map(fn ($fila) => [
+                'clave' => 'necesidad-'.$fila->id,
+                'tipo' => 'necesidad',
                 'id' => (int) $fila->id,
-                'ambito' => $fila->ambito,
-                'origen' => $fila->origen,
-                'destino' => $fila->destino,
-                'cantidad' => (int) $fila->cantidad,
                 'revision' => (int) $fila->revision,
+                'cantidad_anterior' => $fila->cantidad_anterior === null ? null : (int) $fila->cantidad_anterior,
+                'cantidad_nueva' => $fila->cantidad_nueva === null ? null : (int) $fila->cantidad_nueva,
+                'estado_anterior' => $fila->estado_anterior,
+                'estado_nuevo' => $fila->estado_nuevo,
                 'causa' => $fila->causa,
+                'asignadas' => isset($this->decodificar($fila->detalle)['registros']) ? (int) ($this->decodificar($fila->detalle)['cantidad'] ?? 0) : null,
                 'fecha' => Carbon::parse($fila->created_at)->timezone('America/Bogota')->toIso8601String(),
                 'actor' => $fila->actor,
-                'responsable' => $fila->responsable,
-                'especificacion' => $this->decodificar($fila->especificacion),
-            ])->all(),
+            ]);
+
+        return [
+            'generado_en' => now()->toIso8601String(),
+            'data' => $avances->concat($necesidad)->sortBy([['revision', 'asc'], ['tipo', 'desc']])->values()->all(),
         ];
     }
 

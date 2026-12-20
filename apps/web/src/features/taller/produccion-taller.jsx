@@ -1,14 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, Factory, Shirt } from 'lucide-react';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
-import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
-import { accesoRetirado, cantidadEntera, cerrarEnvio, datosAutorizados, etiquetasFabricacion, intencionNueva, operarTaller, prepararEnvio, useTaller } from './cliente-taller';
-
-const resultadoIncierto = 'No se pudo confirmar el resultado. Puede que la autorización haya cambiado. Eso no demuestra que la operación no se haya guardado.';
+import { ErrorSesion } from '@/features/acceso/cliente-sesion';
+import { accesoRetirado, cantidadEntera, datosAutorizados, etiquetasFabricacion, useTaller, validarCantidad } from './cliente-taller';
+import { Recuperacion, useEscritura } from './escritura-taller';
 
 const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
 const primario = 'min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-60';
@@ -36,167 +34,6 @@ function nombreArticulo(trabajo) {
 function textoEspecificacion(especificacion) {
   if (!especificacion) return null;
   return Object.entries(especificacion).map(([clave, valor]) => `${etiquetasCampo[clave] || clave}: ${valor}`).join(' · ');
-}
-
-const memoriaOperacion = new Map();
-const oyentesOperacion = new Set();
-function publicarOperacion(clave, valor) {
-  memoriaOperacion.set(clave, valor);
-  const pendiente = [...memoriaOperacion.values()].some(item => item?.incierta);
-  if (pendiente) document.body.dataset.recuperacion = 'pendiente';
-  else delete document.body.dataset.recuperacion;
-  oyentesOperacion.forEach(oir => oir());
-}
-function mensajeDe(error) {
-  if (!(error instanceof ErrorSesion)) return 'No se pudo registrar.';
-  if ([401, 403, 404, 419].includes(error.estado)) return resultadoIncierto;
-  if (error.estado === 0 || error.estado >= 500) return 'No se pudo confirmar si la operación quedó guardada. Comprueba el resultado antes de registrarla otra vez.';
-  return error.aviso || 'No se pudo registrar.';
-}
-function useOperacionGuardada(clave) {
-  const [, refrescar] = useState(0);
-  useEffect(() => {
-    const oir = () => refrescar(valor => valor + 1);
-    oyentesOperacion.add(oir);
-    return () => oyentesOperacion.delete(oir);
-  }, []);
-  return memoriaOperacion.get(clave) ?? null;
-}
-
-function useEscritura(actorId, trabajoId = 'general', nombre = 'operacion') {
-  const cliente = useQueryClient();
-  const clave = actorId + ':' + trabajoId + ':' + nombre;
-  const pendiente = useRef(intencionNueva());
-  const guardada = useRef(null);
-  const ocupado = useRef(false);
-  const [aviso, fijarAviso] = useState('');
-  const [recibo, fijarRecibo] = useState(null);
-  const enviar = useMutation({
-    retry: false,
-    mutationFn: async ({ ruta, cuerpo }) => {
-      if (ocupado.current) throw new ErrorSesion(409, undefined, [], 'Esa solicitud ya se está enviando.');
-      ocupado.current = true;
-      const preparado = prepararEnvio(pendiente.current, guardada.current, cuerpo);
-      if (preparado.bloqueada) {
-        throw new ErrorSesion(409, undefined, [], 'Hay un resultado por comprobar. Repite esa solicitud o comprueba antes de enviar otros datos.');
-      }
-      guardada.current = { ruta, intencion: preparado.intencion, cuerpo: preparado.cuerpo, incierta: true };
-      publicarOperacion(clave, { ...guardada.current, aviso: '', recibo: null });
-      try {
-        const resultado = await operarTaller(ruta, preparado.cuerpo);
-        guardada.current = null;
-        pendiente.current = intencionNueva();
-        publicarOperacion(clave, { incierta: false, aviso: '', recibo: resultado, ruta, cuerpo: preparado.cuerpo, intencion: preparado.intencion });
-        return resultado;
-      } catch (error) {
-        const mensaje = mensajeDe(error);
-        if (!cerrarEnvio(error)) {
-          guardada.current = null;
-          pendiente.current = intencionNueva();
-          publicarOperacion(clave, { incierta: false, aviso: mensaje, recibo: null });
-        } else {
-          publicarOperacion(clave, { ...guardada.current, aviso: mensaje, recibo: null });
-        }
-        throw error;
-      } finally {
-        ocupado.current = false;
-      }
-    },
-    onSuccess: async () => { await cliente.invalidateQueries({ queryKey: ['taller', actorId] }); },
-    onError: error => fijarAviso(mensajeDe(error)),
-  });
-  const guardadaVisible = useOperacionGuardada(clave);
-  async function comprobar() {
-    const intencion = guardada.current?.intencion ?? guardadaVisible?.intencion;
-    if (!intencion || enviar.isPending) return;
-    try {
-      const respuesta = await solicitar('/api/taller/operaciones/' + intencion, AbortSignal.timeout(15000));
-      const resultado = await respuesta.json();
-      fijarRecibo(resultado);
-      fijarAviso('');
-      guardada.current = null;
-      pendiente.current = intencionNueva();
-      publicarOperacion(clave, { incierta: false, aviso: '', recibo: resultado, intencion });
-      await cliente.invalidateQueries({ queryKey: ['taller', actorId] });
-    } catch (error) {
-      fijarAviso(error instanceof ErrorSesion && [401, 403, 404, 419].includes(error.estado)
-        ? resultadoIncierto
-        : 'Todavía no se pudo comprobar el resultado.');
-    }
-  }
-  const incierta = Boolean(guardada.current?.incierta || guardadaVisible?.incierta);
-  return {
-    enviar, aviso: aviso || guardadaVisible?.aviso || '', recibo: recibo || guardadaVisible?.recibo || null, comprobar,
-    repetir: () => {
-      const previa = guardada.current ?? guardadaVisible;
-      if (previa?.ruta && previa.cuerpo && !enviar.isPending) void enviar.mutate({ ruta: previa.ruta, cuerpo: previa.cuerpo });
-    },
-    incierta,
-  };
-}
-
-function Recuperacion({ escritura }) {
-  if (!escritura.aviso && !escritura.recibo && !escritura.incierta) return null;
-  return <div className="grid gap-2">
-    {escritura.aviso && <p role="alert">{escritura.aviso}</p>}
-    {escritura.incierta && <div className="flex flex-wrap gap-2">
-      <button type="button" className={secundario} disabled={escritura.enviar.isPending} onClick={escritura.repetir}>Repetir la misma operación</button>
-      <button type="button" className={secundario} disabled={escritura.enviar.isPending} onClick={() => void escritura.comprobar()}>Comprobar resultado</button>
-    </div>}
-    {escritura.recibo && <p role="status" className="rounded-lg border p-3">Constancia {escritura.recibo.constancia}. {escritura.recibo.resumen}</p>}
-  </div>;
-}
-
-const repeticionActiva = new Set();
-
-function RecuperacionPersistente({ actorId, trabajoId, ocultar }) {
-  const cliente = useQueryClient();
-  const clave = nombre => actorId + ':' + trabajoId + ':' + nombre;
-  const entradas = [
-    ['listas', useOperacionGuardada(clave('listas'))],
-    ['elaborar', useOperacionGuardada(clave('elaborar'))],
-    ['retrabajo', useOperacionGuardada(clave('retrabajo'))],
-    ['asignar', useOperacionGuardada(clave('asignar'))],
-    ['necesidad', useOperacionGuardada(clave('necesidad'))],
-  ].filter(([, entrada]) => entrada?.recibo || entrada?.incierta);
-  async function comprobar(nombre, entrada) {
-    try {
-      const respuesta = await solicitar('/api/taller/operaciones/' + entrada.intencion, AbortSignal.timeout(15000));
-      const resultado = await respuesta.json();
-      publicarOperacion(clave(nombre), { incierta: false, aviso: '', recibo: resultado, intencion: entrada.intencion });
-      await cliente.invalidateQueries({ queryKey: ['taller', actorId] });
-    } catch (error) {
-      publicarOperacion(clave(nombre), { ...entrada, aviso: error instanceof ErrorSesion && [401, 403, 404, 419].includes(error.estado)
-        ? resultadoIncierto
-        : 'Todavía no se pudo comprobar el resultado.' });
-    }
-  }
-  async function repetir(nombre, entrada) {
-    const id = clave(nombre);
-    if (repeticionActiva.has(id) || !entrada.ruta || !entrada.cuerpo) return;
-    repeticionActiva.add(id);
-    try {
-      const resultado = await operarTaller(entrada.ruta, entrada.cuerpo);
-      publicarOperacion(id, { incierta: false, aviso: '', recibo: resultado, intencion: entrada.intencion });
-      await cliente.invalidateQueries({ queryKey: ['taller', actorId] });
-    } catch (error) {
-      const definitivo = !cerrarEnvio(error);
-      publicarOperacion(id, definitivo
-        ? { incierta: false, aviso: mensajeDe(error), recibo: null }
-        : { ...entrada, aviso: mensajeDe(error) });
-    } finally {
-      repeticionActiva.delete(id);
-    }
-  }
-  if (ocultar || !entradas.length) return null;
-  return <div className="grid gap-2">{entradas.map(([nombre, entrada]) => <div key={nombre} className="grid gap-2">
-    {entrada.aviso && <p role="status">{entrada.aviso}</p>}
-    {entrada.incierta && <div className="flex flex-wrap gap-2">
-      <button type="button" className={secundario} onClick={() => void repetir(nombre, entrada)}>Repetir la misma operación</button>
-      <button type="button" className={secundario} onClick={() => void comprobar(nombre, entrada)}>Comprobar resultado</button>
-    </div>}
-    {entrada.recibo && <p role="status" className="rounded-lg border p-3">Constancia {entrada.recibo.constancia}. {entrada.recibo.resumen}</p>}
-  </div>)}</div>;
 }
 
 function Barra({ listas, total }) {
@@ -240,6 +77,19 @@ export function ColaProduccion({ actorId, filtros, alAbrir, alFiltrar, alPaginar
   </>;
 }
 
+/** Una línea del historial en lenguaje de Taller: de dónde sale cada cantidad y quién la movió. */
+function textoHistorial(fila) {
+  if (fila.tipo === 'necesidad') {
+    const { cantidad_anterior: antes, cantidad_nueva: despues } = fila;
+    if (fila.asignadas) return `${fila.asignadas === 1 ? 'Se asignó 1' : `Se asignaron ${fila.asignadas}`} a graduandos dentro de las confirmadas; no aumenta la cantidad.`;
+    if (antes === null && despues !== null) return despues === 1 ? 'Se confirmó 1.' : `Se confirmaron ${despues}.`;
+    if (antes !== null && despues !== null && antes !== despues) return `Confirmadas de ${antes} a ${despues}: ${fila.causa}.`;
+    return fila.causa.endsWith('.') ? fila.causa : fila.causa + '.';
+  }
+  const grupo = fila.ambito === 'individual' ? 'de graduandos' : 'del grupo colectivo';
+  return `${fila.cantidad} ${grupo} de ${etiquetasFabricacion[fila.origen]} a ${etiquetasFabricacion[fila.destino]}.${fila.causa ? ` ${fila.causa}.` : ''}`;
+}
+
 export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo }) {
   const consulta = useTaller(actorId, 'produccion/' + trabajoId, {}, Boolean(trabajoId));
   const historial = useTaller(actorId, 'produccion/' + trabajoId + '/historial', {}, Boolean(trabajoId));
@@ -251,7 +101,6 @@ export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo }) {
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo={trabajo ? nombreArticulo(trabajo) : 'Trabajo'} icono={Shirt} ayuda={<AyudaModulo id="avance-taller" />}
       descripcion={trabajo ? `${trabajo.institucion} · ${trabajo.ceremonia}` : 'Prepara y registra el avance.'} />
     <Aviso consulta={consulta} />
-    <RecuperacionPersistente actorId={actorId} trabajoId={trabajoId} ocultar={accesoRetirado(consulta.error) || accesoRetirado(historial.error)} />
     {trabajo && <>
       <section className="grid gap-2 rounded-xl border bg-card p-4" aria-label="Identificación del trabajo">
         <p>Referencia {trabajo.referencia || 'sin referencia'}</p>
@@ -310,17 +159,17 @@ export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo }) {
       <section aria-label="Historial">
         <h2 className="font-heading text-lg font-semibold">Historial</h2>
         <Aviso consulta={historial} />
-        <ul className="mt-2 grid gap-2">{filas.slice(0, verHistorial).map(fila => <li key={fila.id} className="rounded-lg border p-3 text-sm">
-          {fechaColombiana(fila.fecha.slice(0, 10))} {horaColombiana(fila.fecha.slice(11, 19))}: {fila.cantidad} de {etiquetasFabricacion[fila.origen]} a {etiquetasFabricacion[fila.destino]}. {fila.actor}.{fila.causa ? ` ${fila.causa}.` : ''}
+        <ul className="mt-2 grid gap-2">{filas.slice(0, verHistorial).map(fila => <li key={fila.clave ?? fila.id} className="rounded-lg border p-3 text-sm">
+          {fechaColombiana(fila.fecha.slice(0, 10))} {horaColombiana(fila.fecha.slice(11, 19))}: {textoHistorial(fila)} {fila.actor}.
         </li>)}</ul>
-        {filas.length > verHistorial && <button type="button" className={'mt-3 ' + secundario} onClick={() => fijarHistorial(valor => valor + 8)}>Ver más movimientos</button>}
+        {filas.length > verHistorial && <button type="button" className={'mt-3 ' + secundario} onClick={() => fijarHistorial(valor => valor + 8)}>Ver más del historial</button>}
       </section>
     </>}
   </>;
 }
 
 function Avance({ actorId, trabajo, origen, destino, titulo, nombre, principal, causa = null }) {
-  const escritura = useEscritura(actorId, trabajo.id, nombre);
+  const escritura = useEscritura(actorId, trabajo.id, nombre, titulo);
   const elegibles = trabajo.asignaciones.filter(persona => persona.estado === origen);
   const colectivo = trabajo.colectivo[origen === 'lista' ? 'listas' : origen] ?? 0;
   const [ambito, fijarAmbito] = useState(colectivo > 0 ? 'colectivo' : 'individual');
@@ -341,7 +190,7 @@ function Avance({ actorId, trabajo, origen, destino, titulo, nombre, principal, 
   const clase = principal ? primario : secundario;
   return <form className="grid gap-3 rounded-xl border bg-card p-4" onSubmit={evento => {
     evento.preventDefault();
-    if (!valido || escritura.enviar.isPending) return;
+    if (!valido || escritura.ocupada) return;
     void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avances', cuerpo: {
       revision: trabajo.revision, ambito, origen, destino, cantidad: numero, registros: ambito === 'individual' ? personas : [], causa,
     } });
@@ -362,13 +211,13 @@ function Avance({ actorId, trabajo, origen, destino, titulo, nombre, principal, 
       </label>)}
     </fieldset>}
     <p role="status">{errorCantidad || (valido ? `Se pasarán ${numero} de ${etiquetasFabricacion[origen]} a ${etiquetasFabricacion[destino]}.` : `Hay ${disponible} ${origen === 'en_elaboracion' ? 'en elaboración' : origen === 'lista' ? (disponible === 1 ? 'lista' : 'listas') : 'por hacer'}.`)}</p>
-    <button type="submit" className={clase} disabled={!valido || escritura.enviar.isPending}>{escritura.enviar.isPending ? 'Registrando…' : 'Confirmar'}</button>
-    {escritura.aviso && !escritura.incierta && <p role="alert">{escritura.aviso}</p>}
+    <button type="submit" className={clase} disabled={!valido || escritura.ocupada}>{escritura.ocupada ? 'Registrando…' : 'Confirmar'}</button>
+    <Recuperacion escritura={escritura} />
   </form>;
 }
 
 function Asignar({ actorId, trabajo }) {
-  const escritura = useEscritura(actorId, trabajo.id, 'asignar');
+  const escritura = useEscritura(actorId, trabajo.id, 'asignar', 'Asignar prendas a graduandos');
   const [buscar, fijarBuscar] = useState('');
   const [pagina, fijarPagina] = useState(1);
   const [elegidas, fijarElegidas] = useState([]);
@@ -379,7 +228,7 @@ function Asignar({ actorId, trabajo }) {
   const valido = elegidas.length > 0 && elegidas.length <= trabajo.colectivo.por_hacer;
   return <form className="mt-3 grid gap-3" onSubmit={evento => {
     evento.preventDefault();
-    if (!valido || escritura.enviar.isPending) return;
+    if (!valido || escritura.ocupada) return;
     void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/asignaciones', cuerpo: {
       revision: trabajo.revision, cantidad: elegidas.length, registros: elegidas, especificacion: spec,
     } });
@@ -394,7 +243,7 @@ function Asignar({ actorId, trabajo }) {
     </label></li>)}</ul>
     {datosAutorizados(personas)?.last_page > 1 && <Paginador pagina={datosAutorizados(personas).current_page} ultima={datosAutorizados(personas).last_page} total={datosAutorizados(personas).total} desde={datosAutorizados(personas).from} hasta={datosAutorizados(personas).to} ocupado={personas.isFetching} etiqueta="Páginas de graduandos para asignar" cambiar={fijarPagina} />}
     <CamposEspecificacion campos={trabajo.campos} valor={spec} alCambiar={fijarSpec} />
-    <button type="submit" className={secundario} disabled={!valido || escritura.enviar.isPending}>Asignar seleccionados</button>
+    <button type="submit" className={secundario} disabled={!valido || escritura.ocupada}>Asignar seleccionados</button>
     <Recuperacion escritura={escritura} />
   </form>;
 }
@@ -423,27 +272,27 @@ function Retrabajo({ actorId, trabajo }) {
 }
 
 function Reconocer({ actorId, trabajo }) {
-  const escritura = useEscritura(actorId, trabajo.id, 'reconocer');
-  return <form onSubmit={evento => { evento.preventDefault(); if (!escritura.enviar.isPending) void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/reconocimiento', cuerpo: { revision: trabajo.revision } }); }}>
-    <button type="submit" className={secundario} disabled={escritura.enviar.isPending}>Ya revisé el cambio</button>
+  const escritura = useEscritura(actorId, trabajo.id, 'reconocer', 'Revisar un cambio de la ceremonia');
+  return <form onSubmit={evento => { evento.preventDefault(); if (!escritura.ocupada) void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/reconocimiento', cuerpo: { revision: trabajo.revision } }); }}>
+    <button type="submit" className={secundario} disabled={escritura.ocupada}>Ya revisé el cambio</button>
     <p className="mt-2 text-sm">Revisar el cambio no modifica la cantidad confirmada.</p>
     <Recuperacion escritura={escritura} />
   </form>;
 }
 
 function AvisoManual({ actorId, trabajo, aviso }) {
-  const escritura = useEscritura(actorId, trabajo.id, 'cerrar-aviso-' + aviso.id);
-  return <form className="rounded-lg border p-3" onSubmit={evento => { evento.preventDefault(); if (!escritura.enviar.isPending) void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avisos/' + aviso.id + '/cierre', cuerpo: { revision: trabajo.revision } }); }}>
+  const escritura = useEscritura(actorId, trabajo.id, 'cerrar-aviso-' + aviso.id, 'Cerrar un aviso de material');
+  return <form className="rounded-lg border p-3" onSubmit={evento => { evento.preventDefault(); if (!escritura.ocupada) void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avisos/' + aviso.id + '/cierre', cuerpo: { revision: trabajo.revision } }); }}>
     <p>Aviso manual: {aviso.texto}</p>
-    <button type="submit" className={'mt-2 ' + secundario} disabled={escritura.enviar.isPending}>Cerrar aviso</button>
+    <button type="submit" className={'mt-2 ' + secundario} disabled={escritura.ocupada}>Cerrar aviso</button>
     <p className="mt-2 text-sm">Cerrar el aviso no cambia cantidades ni existencias.</p>
     <Recuperacion escritura={escritura} />
   </form>;
 }
 
 function CapacidadYAviso({ actorId, trabajo }) {
-  const escritura = useEscritura(actorId, trabajo.id, 'capacidad');
-  const aviso = useEscritura(actorId, trabajo.id, 'aviso');
+  const escritura = useEscritura(actorId, trabajo.id, 'capacidad', 'Guardar la capacidad');
+  const aviso = useEscritura(actorId, trabajo.id, 'aviso', 'Publicar un aviso de material');
   const recursos = useTaller(actorId, 'capacidades', {}, true);
   const compatibles = (datosAutorizados(recursos)?.data ?? []).filter(recurso => recurso.unidad === trabajo.unidad);
   const [fechas, fijarFechas] = useState([]);
@@ -453,7 +302,7 @@ function CapacidadYAviso({ actorId, trabajo }) {
     {trabajo.recurso && <p>Recurso actual: {trabajo.recurso.nombre}. {trabajo.recurso.unidades_por_jornada} por jornada. Jornadas: {trabajo.recurso.jornadas.map(fecha => fechaColombiana(fecha)).join(', ') || 'ninguna'}.</p>}
     <form className="grid gap-3" onSubmit={evento => {
       evento.preventDefault();
-      if (escritura.enviar.isPending) return;
+      if (escritura.ocupada) return;
       const datos = new FormData(evento.currentTarget);
       const cuerpo = recursoId
         ? { revision: trabajo.revision, capacidad_id: Number(recursoId) }
@@ -477,19 +326,19 @@ function CapacidadYAviso({ actorId, trabajo }) {
         </div>
         <ul>{fechas.map(fecha => <li key={fecha} className="flex min-h-11 items-center justify-between gap-2"><span>{fechaColombiana(fecha)}</span><button type="button" className="underline" onClick={() => fijarFechas(fechas.filter(item => item !== fecha))}>Quitar</button></li>)}</ul>
       </>}
-      <button type="submit" className={secundario} disabled={escritura.enviar.isPending}>{recursoId ? 'Usar este recurso' : 'Guardar capacidad'}</button>
+      <button type="submit" className={secundario} disabled={escritura.ocupada}>{recursoId ? 'Usar este recurso' : 'Guardar capacidad'}</button>
       <Recuperacion escritura={escritura} />
     </form>
     <form className="grid gap-3" onSubmit={evento => {
       evento.preventDefault();
       const texto = String(new FormData(evento.currentTarget).get('texto') ?? '').trim();
-      if (!texto || aviso.enviar.isPending) return;
+      if (!texto || aviso.ocupada) return;
       void aviso.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avisos', cuerpo: { revision: trabajo.revision, texto } });
     }}>
       <h3 className="font-semibold">Aviso manual de material</h3>
       <p className="text-sm">No afirma existencias.</p>
       <label className="grid gap-1 text-sm font-semibold" htmlFor="aviso-material">Qué falta<input id="aviso-material" name="texto" className={control} maxLength={240} /></label>
-      <button type="submit" className={secundario} disabled={aviso.enviar.isPending}>Publicar aviso</button>
+      <button type="submit" className={secundario} disabled={aviso.ocupada}>Publicar aviso</button>
       <Recuperacion escritura={aviso} />
     </form>
   </div>;
@@ -534,118 +383,221 @@ export function PreparacionCeremonia({ actorId, ceremoniaId }) {
   </section>;
 }
 
+function articuloDe(fila) {
+  return fila.articulo_id ? { id: fila.articulo_id, nombre: fila.articulo || 'Artículo', variante: fila.variante, campos: fila.campos } : null;
+}
+
+function valoresNecesidad(fila) {
+  return {
+    estado: fila.estado_necesidad, cantidad: fila.saldos.confirmadas === null ? '' : String(fila.saldos.confirmadas),
+    plazo: fila.plazo ?? '', responsable: fila.responsable_id === null ? '' : String(fila.responsable_id), causa: '',
+    especificacion: fila.especificacion ?? {}, cambiarEspecificacion: false, articulo: articuloDe(fila),
+  };
+}
+
+function ErrorCampo({ id, texto }) {
+  if (!texto) return null;
+  return <span id={id} className="flex items-start gap-1 text-sm font-normal text-error"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{texto}</span>;
+}
+
+/**
+ * Corrige o resuelve una necesidad. La edición abierta no se descarta si otra persona cambia la revisión:
+ * se avisa y el guardado se comprueba contra la revisión en que se basó la edición.
+ */
 function Necesidad({ actorId, fila, responsables }) {
-  const escritura = useEscritura(actorId, fila.id, 'necesidad');
-  const [estado, fijarEstado] = useState(fila.estado_necesidad);
-  const [spec, fijarSpec] = useState(fila.especificacion ?? {});
-  const [cambiarSpec, fijarCambio] = useState(false);
-  const [articulo, fijarArticulo] = useState(fila.articulo_id ? { id: fila.articulo_id, nombre: fila.articulo || 'Artículo', variante: fila.variante } : null);
+  const escritura = useEscritura(actorId, fila.id, 'necesidad', 'Guardar la necesidad');
+  const [valores, fijarValores] = useState(() => valoresNecesidad(fila));
+  const [base, fijarBase] = useState(fila.revision);
+  const [editado, fijarEditado] = useState(false);
+  const [errores, fijarErrores] = useState({});
   const confirmada = fila.estado_necesidad === 'confirmado';
+  const propia = escritura.recibo?.trabajo?.revision === fila.revision;
+  const cambioExterno = fila.revision !== base && editado && !propia;
   useEffect(() => {
-    fijarEstado(fila.estado_necesidad);
-    fijarSpec(fila.especificacion ?? {});
-    fijarCambio(false);
-    fijarArticulo(fila.articulo_id ? { id: fila.articulo_id, nombre: fila.articulo || 'Artículo', variante: fila.variante } : null);
-  }, [fila.revision]);
+    if (fila.revision === base) return;
+    if (!editado || propia) {
+      fijarValores(valoresNecesidad(fila));
+      fijarBase(fila.revision);
+      fijarEditado(false);
+      fijarErrores({});
+    }
+  }, [fila.revision, propia]);
+  const cambiar = cambios => {
+    // * Una constancia anterior no se muestra junto a una edición nueva.
+    if (escritura.recibo && !escritura.incierta) escritura.limpiar();
+    fijarValores(actual => ({ ...actual, ...cambios }));
+    fijarEditado(true);
+  };
+  const piso = fila.saldos.en_elaboracion + fila.saldos.listas + (fila.individual?.por_hacer ?? 0);
+  const servidor = escritura.campos ?? {};
+  const error = campo => errores[campo] || servidor[campo] || '';
+  function guardar(evento) {
+    evento.preventDefault();
+    if (escritura.ocupada) return;
+    const nuevos = {};
+    const cuerpo = { revision: base, causa: valores.causa.trim() };
+    const pideCantidad = confirmada || valores.estado === 'confirmado';
+    if (pideCantidad) {
+      const { valor, error: problema } = validarCantidad(valores.cantidad);
+      if (problema) nuevos.cantidad = problema;
+      else if (confirmada && valor < piso) nuevos.cantidad = `No puede ser menor que ${piso}: hay prendas empezadas, listas o asignadas.`;
+      else cuerpo.cantidad = valor;
+    }
+    if (confirmada) {
+      if (!cuerpo.causa) nuevos.causa = 'Escribe por qué cambia la necesidad.';
+      cuerpo.plazo = valores.plazo || null;
+      if (valores.cambiarEspecificacion) cuerpo.especificacion = valores.especificacion;
+    } else {
+      cuerpo.estado = valores.estado;
+      if (valores.estado === 'confirmado') {
+        if (!valores.articulo) nuevos.articulo_id = 'Elige el artículo antes de confirmar.';
+        cuerpo.articulo_id = valores.articulo?.id ?? null;
+        cuerpo.plazo = valores.plazo || null;
+        cuerpo.responsable_id = valores.responsable ? Number(valores.responsable) : null;
+        if (valores.articulo?.campos?.length) cuerpo.especificacion = valores.especificacion;
+      }
+    }
+    fijarErrores(nuevos);
+    // ! Un valor inválido detiene el guardado completo: no se omite para guardar los demás campos.
+    if (Object.keys(nuevos).length) return;
+    void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + fila.id, cuerpo }, {
+      onSuccess: recibo => {
+        if (!recibo?.trabajo) return;
+        fijarValores(valoresNecesidad(recibo.trabajo));
+        fijarBase(recibo.trabajo.revision);
+        fijarEditado(false);
+        fijarErrores({});
+      },
+    });
+  }
+  const idCantidad = 'cantidad-' + fila.id;
   return <article className="rounded-xl border bg-card p-4">
     <h3 className="font-semibold">{nombreArticulo(fila)}</h3>
     <p className="text-sm">{confirmada ? `Confirmadas ${fila.saldos.confirmadas}. Listas ${fila.saldos.listas}.` : fila.estado_necesidad === 'no_requerido' ? 'No requerido' : 'Por definir'}</p>
-    <form key={fila.revision} className="mt-3 grid gap-3" onSubmit={evento => {
-      evento.preventDefault();
-      if (escritura.enviar.isPending) return;
-      const formulario = new FormData(evento.currentTarget);
-      const cuerpo = { revision: fila.revision, causa: String(formulario.get('causa') ?? '') };
-      if (!confirmada) cuerpo.estado = estado;
-      if (!confirmada && estado === 'confirmado') {
-        cuerpo.articulo_id = articulo?.id ?? null;
-        if ((articulo?.campos || fila.campos)?.length) cuerpo.especificacion = spec;
-      }
-      if (estado === 'confirmado' || confirmada) {
-        const cantidad = cantidadEntera(formulario.get('cantidad'));
-        if (cantidad) cuerpo.cantidad = cantidad;
-      }
-      if (evento.currentTarget.elements.namedItem('plazo')) cuerpo.plazo = String(formulario.get('plazo') ?? '') || null;
-      if (evento.currentTarget.elements.namedItem('responsable')) {
-        const responsable = String(formulario.get('responsable') ?? '');
-        cuerpo.responsable_id = responsable ? Number(responsable) : null;
-      }
-      if (cambiarSpec) cuerpo.especificacion = spec;
-      void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + fila.id, cuerpo });
-    }}>
+    {cambioExterno && <div role="status" className="mt-3 grid gap-2 rounded-lg border border-aviso bg-aviso-suave p-3 text-sm">
+      <p>Esta necesidad cambió mientras la editabas. Tus cambios siguen aquí. Al guardar se comprobará si todavía se pueden aplicar.</p>
+      <button type="button" className={secundario} onClick={() => { fijarValores(valoresNecesidad(fila)); fijarBase(fila.revision); fijarEditado(false); fijarErrores({}); escritura.limpiar(); }}>Cargar los datos actuales</button>
+    </div>}
+    <form className="mt-3 grid gap-3" noValidate aria-busy={escritura.ocupada} onSubmit={guardar}>
       {!confirmada && <label className="grid gap-1 text-sm font-semibold" htmlFor={'decision-' + fila.id}>Decisión
-        <select id={'decision-' + fila.id} className={control} value={estado} onChange={evento => fijarEstado(evento.target.value)}>
+        <select id={'decision-' + fila.id} className={control} value={valores.estado} onChange={evento => cambiar({ estado: evento.target.value })}>
           <option value="por_definir">Por definir</option><option value="no_requerido">No requerido</option><option value="confirmado">Confirmado</option>
         </select>
       </label>}
-      {!confirmada && estado === 'confirmado' && <>
-        <SelectorArticulo actorId={actorId} id={'articulo-' + fila.id} elegido={articulo} alElegir={fijarArticulo} />
-        <label className="grid gap-1 text-sm font-semibold" htmlFor={'cantidad-' + fila.id}>Cantidad<input id={'cantidad-' + fila.id} name="cantidad" className={control} defaultValue={fila.saldos.confirmadas ?? ''} /></label>
-        <label className="grid gap-1 text-sm font-semibold" htmlFor={'plazo-' + fila.id}>Plazo<input id={'plazo-' + fila.id} name="plazo" type="date" className={control} defaultValue={fila.plazo ?? ''} /></label>
+      {!confirmada && valores.estado === 'confirmado' && <>
+        <SelectorArticulo actorId={actorId} id={'articulo-' + fila.id} elegido={valores.articulo} alElegir={articulo => cambiar({ articulo })} />
+        <ErrorCampo id={'error-articulo-' + fila.id} texto={error('articulo_id')} />
+      </>}
+      {(confirmada || valores.estado === 'confirmado') && <label className="grid gap-1 text-sm font-semibold" htmlFor={idCantidad}>{confirmada ? 'Cantidad confirmada' : 'Cantidad'}
+        <input id={idCantidad} inputMode="numeric" className={control} value={valores.cantidad} onChange={evento => cambiar({ cantidad: evento.target.value })}
+          aria-invalid={Boolean(error('cantidad'))} aria-describedby={error('cantidad') ? 'error-' + idCantidad : undefined} />
+        <ErrorCampo id={'error-' + idCantidad} texto={error('cantidad')} />
+      </label>}
+      {(confirmada || valores.estado === 'confirmado') && <label className="grid gap-1 text-sm font-semibold" htmlFor={'plazo-' + fila.id}>Plazo
+        <input id={'plazo-' + fila.id} type="date" className={control} value={valores.plazo} onChange={evento => cambiar({ plazo: evento.target.value })} />
+        <ErrorCampo id={'error-plazo-' + fila.id} texto={error('plazo')} />
+      </label>}
+      {!confirmada && valores.estado === 'confirmado' && <>
         <label className="grid gap-1 text-sm font-semibold" htmlFor={'responsable-' + fila.id}>Responsable
-          <select id={'responsable-' + fila.id} name="responsable" className={control} defaultValue={fila.responsable_id ?? ''}><option value="">Sin responsable</option>{responsables.map(persona => <option key={persona.id} value={persona.id}>{persona.nombre}</option>)}</select>
+          <select id={'responsable-' + fila.id} className={control} value={valores.responsable} onChange={evento => cambiar({ responsable: evento.target.value })}><option value="">Sin responsable</option>{responsables.map(persona => <option key={persona.id} value={persona.id}>{persona.nombre}</option>)}</select>
         </label>
-        <CamposEspecificacion campos={articulo?.campos || fila.campos} valor={spec} alCambiar={fijarSpec} />
+        <CamposEspecificacion campos={valores.articulo?.campos} valor={valores.especificacion} alCambiar={especificacion => cambiar({ especificacion })} />
       </>}
       {confirmada && <>
-        <label className="grid gap-1 text-sm font-semibold" htmlFor={'cantidad-' + fila.id}>Cantidad confirmada<input id={'cantidad-' + fila.id} name="cantidad" className={control} defaultValue={fila.saldos.confirmadas ?? ''} /></label>
-        <label className="grid gap-1 text-sm font-semibold" htmlFor={'plazo-' + fila.id}>Plazo<input id={'plazo-' + fila.id} name="plazo" type="date" className={control} defaultValue={fila.plazo ?? ''} /></label>
-        <label className="grid gap-1 text-sm font-semibold" htmlFor={'causa-' + fila.id}>Por qué cambia<input id={'causa-' + fila.id} name="causa" className={control} required /></label>
-        <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5" checked={cambiarSpec} onChange={evento => fijarCambio(evento.target.checked)} />Cambiar características</label>
-        {cambiarSpec && <CamposEspecificacion campos={fila.campos} valor={spec} alCambiar={fijarSpec} />}
+        <label className="grid gap-1 text-sm font-semibold" htmlFor={'causa-' + fila.id}>Por qué cambia
+          <input id={'causa-' + fila.id} className={control} value={valores.causa} maxLength={180} onChange={evento => cambiar({ causa: evento.target.value })}
+            aria-invalid={Boolean(error('causa'))} aria-describedby={error('causa') ? 'error-causa-' + fila.id : undefined} />
+          <ErrorCampo id={'error-causa-' + fila.id} texto={error('causa')} />
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5" checked={valores.cambiarEspecificacion} onChange={evento => cambiar({ cambiarEspecificacion: evento.target.checked })} />Cambiar características</label>
+        {valores.cambiarEspecificacion && <CamposEspecificacion campos={fila.campos} valor={valores.especificacion} alCambiar={especificacion => cambiar({ especificacion })} />}
       </>}
-      <button type="submit" className={secundario} disabled={escritura.enviar.isPending}>{confirmada ? 'Guardar corrección' : 'Guardar decisión'}</button>
+      <button type="submit" className={secundario} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : confirmada ? 'Guardar corrección' : 'Guardar decisión'}</button>
       <Recuperacion escritura={escritura} />
     </form>
   </article>;
 }
 
 function NuevaNecesidad({ actorId, ceremoniaId, responsables }) {
-  const escritura = useEscritura(actorId, ceremoniaId, 'nueva-necesidad');
+  const escritura = useEscritura(actorId, 'ceremonia-' + ceremoniaId, 'nueva-necesidad', 'Guardar una necesidad nueva');
   const [estado, fijarEstado] = useState('por_definir');
   const [articulo, fijarArticulo] = useState(null);
   const [spec, fijarSpec] = useState({});
-  useEffect(() => { if (escritura.recibo) { fijarEstado('por_definir'); fijarArticulo(null); fijarSpec({}); } }, [escritura.recibo]);
-  return <form key={escritura.recibo?.constancia ?? 'nueva'} className="grid gap-3 rounded-xl border bg-card p-4" onSubmit={evento => {
+  const [errores, fijarErrores] = useState({});
+  const [version, fijarVersion] = useState(0);
+  const servidor = escritura.campos ?? {};
+  return <form key={version} noValidate className="grid gap-3 rounded-xl border bg-card p-4" onSubmit={evento => {
     evento.preventDefault();
-    if (escritura.enviar.isPending) return;
+    if (escritura.ocupada) return;
     const formulario = new FormData(evento.currentTarget);
+    const nuevos = {};
+    const finalidad = String(formulario.get('finalidad') ?? '').trim();
+    if (!finalidad) nuevos.finalidad = 'Escribe para qué se prepara.';
+    let cantidad = null;
+    if (estado === 'confirmado') {
+      const revisada = validarCantidad(formulario.get('cantidad'));
+      if (revisada.error) nuevos.cantidad = revisada.error;
+      cantidad = revisada.valor;
+      if (!articulo) nuevos.articulo_id = 'Elige el artículo antes de confirmar.';
+    }
+    fijarErrores(nuevos);
+    if (Object.keys(nuevos).length) return;
     const cuerpo = {
-      finalidad: String(formulario.get('finalidad') ?? ''), estado,
+      finalidad, estado,
       articulo_id: estado === 'por_definir' ? null : (articulo?.id ?? null),
-      cantidad: estado === 'confirmado' ? cantidadEntera(formulario.get('cantidad')) : null,
-      plazo: String(formulario.get('plazo') ?? '') || null,
-      responsable_id: formulario.get('responsable') ? Number(formulario.get('responsable')) : null,
+      cantidad,
+      plazo: estado === 'confirmado' ? String(formulario.get('plazo') ?? '') || null : null,
+      responsable_id: estado === 'confirmado' && formulario.get('responsable') ? Number(formulario.get('responsable')) : null,
     };
     if (estado === 'confirmado' && articulo?.campos?.length) cuerpo.especificacion = spec;
-    void escritura.enviar.mutate({ ruta: '/api/taller/ceremonias/' + ceremoniaId + '/necesidades', cuerpo });
+    void escritura.enviar.mutate({ ruta: '/api/taller/ceremonias/' + ceremoniaId + '/necesidades', cuerpo }, {
+      onSuccess: () => { fijarEstado('por_definir'); fijarArticulo(null); fijarSpec({}); fijarVersion(valor => valor + 1); },
+    });
   }}>
     <h3 className="font-semibold">Nueva necesidad</h3>
-    <label className="grid gap-1 text-sm font-semibold" htmlFor="finalidad">Para qué se prepara<input id="finalidad" name="finalidad" className={control} required /></label>
+    <label className="grid gap-1 text-sm font-semibold" htmlFor="finalidad">Para qué se prepara
+      <input id="finalidad" name="finalidad" className={control} maxLength={120} aria-invalid={Boolean(errores.finalidad || servidor.finalidad)} />
+      <ErrorCampo id="error-finalidad" texto={errores.finalidad || servidor.finalidad} />
+    </label>
     <label className="grid gap-1 text-sm font-semibold" htmlFor="estado-necesidad">Decisión
       <select id="estado-necesidad" className={control} value={estado} onChange={evento => fijarEstado(evento.target.value)}>
         <option value="por_definir">Por definir</option><option value="no_requerido">No requerido</option><option value="confirmado">Confirmado</option>
       </select>
     </label>
     {estado !== 'por_definir' && <SelectorArticulo actorId={actorId} id="articulo-necesidad" elegido={articulo} alElegir={fijarArticulo} />}
+    <ErrorCampo id="error-articulo-necesidad" texto={errores.articulo_id || servidor.articulo_id} />
     {estado === 'confirmado' && <>
-      <label className="grid gap-1 text-sm font-semibold" htmlFor="cantidad-necesidad">Cantidad<input id="cantidad-necesidad" name="cantidad" className={control} /></label>
+      <label className="grid gap-1 text-sm font-semibold" htmlFor="cantidad-necesidad">Cantidad
+        <input id="cantidad-necesidad" name="cantidad" inputMode="numeric" className={control} aria-invalid={Boolean(errores.cantidad || servidor.cantidad)} />
+        <ErrorCampo id="error-cantidad-necesidad" texto={errores.cantidad || servidor.cantidad} />
+      </label>
       <label className="grid gap-1 text-sm font-semibold" htmlFor="plazo-necesidad">Plazo<input id="plazo-necesidad" name="plazo" type="date" className={control} /></label>
       <label className="grid gap-1 text-sm font-semibold" htmlFor="responsable-necesidad">Responsable
         <select id="responsable-necesidad" name="responsable" className={control}><option value="">Sin responsable</option>{responsables.map(persona => <option key={persona.id} value={persona.id}>{persona.nombre}</option>)}</select>
       </label>
       <CamposEspecificacion campos={articulo?.campos} valor={spec} alCambiar={fijarSpec} />
     </>}
-    <button type="submit" className={primario} disabled={escritura.enviar.isPending}>Guardar necesidad</button>
+    <button type="submit" className={primario} disabled={escritura.ocupada}>Guardar necesidad</button>
     <Recuperacion escritura={escritura} />
   </form>;
+}
+
+function FilaArticulo({ actorId, articulo }) {
+  const estado = useEscritura(actorId, 'articulo-' + articulo.id, 'estado', articulo.activo ? 'Desactivar un artículo' : 'Activar un artículo');
+  return <div className="rounded-xl border bg-card p-4">
+    <p className="font-semibold">{articulo.nombre}{articulo.variante ? ` · ${articulo.variante}` : ''}</p>
+    <p className="text-sm">Referencia {articulo.referencia} · {articulo.unidad} · {articulo.activo ? 'Activo' : 'Inactivo'}</p>
+    <p className="text-sm">{articulo.campos.map(campo => etiquetasCampo[campo] || campo).join(', ') || 'Sin características adicionales'}</p>
+    <button type="button" className={'mt-3 ' + secundario} disabled={estado.ocupada} onClick={() => void estado.enviar.mutate({ ruta: '/api/taller/articulos/' + articulo.id + '/estado', cuerpo: { revision: articulo.revision, activo: !articulo.activo } })}>{articulo.activo ? 'Desactivar' : 'Activar'}</button>
+    <Recuperacion escritura={estado} />
+  </div>;
 }
 
 export function ArticulosPreparacion({ actorId, titulo, alVolver }) {
   const [busqueda, fijarBusqueda] = useState('');
   const [pagina, fijarPagina] = useState(1);
   const consulta = useTaller(actorId, 'articulos', { q: busqueda, estado: 'todos', page: String(pagina) }, true);
-  const escritura = useEscritura(actorId, 'catalogo', 'crear');
-  const estado = useEscritura(actorId, 'catalogo', 'estado');
+  const escritura = useEscritura(actorId, 'catalogo', 'crear', 'Crear un artículo');
   const datos = datosAutorizados(consulta);
   return <>
     <button type="button" className="min-h-11 font-semibold underline" onClick={alVolver}>Volver a producción</button>
@@ -656,17 +608,11 @@ export function ArticulosPreparacion({ actorId, titulo, alVolver }) {
       <button type="submit" className={primario}>Buscar</button>
     </form>
     <Aviso consulta={consulta} />
-    <ul className="grid gap-2">{datos?.data.map(articulo => <li key={articulo.id} className="rounded-xl border bg-card p-4">
-      <p className="font-semibold">{articulo.nombre}{articulo.variante ? ` · ${articulo.variante}` : ''}</p>
-      <p className="text-sm">Referencia {articulo.referencia} · {articulo.unidad} · {articulo.activo ? 'Activo' : 'Inactivo'}</p>
-      <p className="text-sm">{articulo.campos.map(campo => etiquetasCampo[campo] || campo).join(', ') || 'Sin características adicionales'}</p>
-      <button type="button" className={'mt-3 ' + secundario} disabled={estado.enviar.isPending} onClick={() => void estado.enviar.mutate({ ruta: '/api/taller/articulos/' + articulo.id + '/estado', cuerpo: { revision: articulo.revision, activo: !articulo.activo } })}>{articulo.activo ? 'Desactivar' : 'Activar'}</button>
-    </li>)}    </ul>
+    <ul className="grid gap-2">{datos?.data.map(articulo => <li key={articulo.id}><FilaArticulo actorId={actorId} articulo={articulo} /></li>)}</ul>
     {datos?.last_page > 1 && <Paginador pagina={datos.current_page} ultima={datos.last_page} total={datos.total} desde={datos.from} hasta={datos.to} ocupado={consulta.isFetching} etiqueta="Páginas de artículos" cambiar={fijarPagina} />}
-    <Recuperacion escritura={estado} />
     <form className="grid gap-3 rounded-xl border bg-card p-4" onSubmit={evento => {
       evento.preventDefault();
-      if (escritura.enviar.isPending) return;
+      if (escritura.ocupada) return;
       const formulario = new FormData(evento.currentTarget);
       const campos = ['color', 'talla', 'medida_prenda', 'bordado', 'texto'].filter(campo => formulario.get(campo) === 'on');
       void escritura.enviar.mutate({ ruta: '/api/taller/articulos', cuerpo: {
@@ -688,7 +634,7 @@ export function ArticulosPreparacion({ actorId, titulo, alVolver }) {
       <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">Campos que aplican</legend>
         {Object.entries(etiquetasCampo).map(([campo, etiqueta]) => <label key={campo} className="flex min-h-11 items-center gap-2"><input type="checkbox" name={campo} className="size-5" />{etiqueta}</label>)}
       </fieldset>
-      <button type="submit" className={primario} disabled={escritura.enviar.isPending}>Crear artículo</button>
+      <button type="submit" className={primario} disabled={escritura.ocupada}>Crear artículo</button>
       <Recuperacion escritura={escritura} />
     </form>
   </>;

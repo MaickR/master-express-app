@@ -65,14 +65,16 @@ Route::get('/salud', fn (): JsonResponse => response()->json([
 
 Route::get('/mi-sesion', MiSesionController::class)->middleware('auth:web')->name('mi-sesion');
 
-Route::middleware(['auth:web', 'throttle:60,1'])->prefix('taller')->controller(TallerController::class)->group(function (): void {
+// * Cada grupo de Taller tiene su propio contador. Sin prefijo, Laravel suma lecturas y escrituras de la cuenta
+// * en un solo contador y la revalidación de pantalla agota el cupo de registro.
+Route::middleware(['auth:web', 'throttle:60,1,taller-lectura:'])->prefix('taller')->controller(TallerController::class)->group(function (): void {
     Route::get('/panel', 'panel');
     Route::get('/ceremonias', 'ceremonias');
     Route::get('/ceremonias/{ceremonia}', 'ceremonia')->whereNumber('ceremonia');
     Route::get('/ceremonias/{ceremonia}/inscritos', 'inscritos')->whereNumber('ceremonia');
     Route::get('/ceremonias/{ceremonia}/inscritos/{registro}', 'inscrito')->whereNumber(['ceremonia', 'registro']);
 });
-Route::middleware(['auth:web', 'throttle:60,1'])->prefix('taller')->controller(ProduccionTallerController::class)->group(function (): void {
+Route::middleware(['auth:web', 'throttle:60,1,taller-consulta:'])->prefix('taller')->controller(ProduccionTallerController::class)->group(function (): void {
     Route::get('/articulos', 'articulos');
     Route::get('/capacidades', 'capacidades');
     Route::get('/produccion', 'produccion');
@@ -83,7 +85,7 @@ Route::middleware(['auth:web', 'throttle:60,1'])->prefix('taller')->controller(P
     Route::get('/ceremonias/{ceremonia}/responsables', 'responsables')->whereNumber('ceremonia');
     Route::get('/ceremonias/{ceremonia}/inscritos/{registro}/preparacion', 'preparacion')->whereNumber(['ceremonia', 'registro']);
 });
-Route::middleware(['auth:web', 'throttle:30,1'])->prefix('taller')->controller(ProduccionTallerController::class)->group(function (): void {
+Route::middleware(['auth:web', 'throttle:30,1,taller-registro:'])->prefix('taller')->controller(ProduccionTallerController::class)->group(function (): void {
     Route::post('/articulos', 'crearArticulo');
     Route::post('/articulos/{articulo}/estado', 'estadoArticulo')->whereNumber('articulo');
     Route::post('/ceremonias/{ceremonia}/necesidades', 'crearNecesidad')->whereNumber('ceremonia');
@@ -96,7 +98,7 @@ Route::middleware(['auth:web', 'throttle:30,1'])->prefix('taller')->controller(P
     Route::post('/renglones/{renglon}/reconocimiento', 'reconocer')->whereNumber('renglon');
 });
 
-Route::middleware(['auth:web', 'throttle:30,1'])->prefix('administracion/taller')->controller(ConcesionesTallerController::class)->group(function (): void {
+Route::middleware(['auth:web', 'throttle:30,1,taller-administracion:'])->prefix('administracion/taller')->controller(ConcesionesTallerController::class)->group(function (): void {
     Route::get('/cuentas', 'cuentas');
     Route::get('/ceremonias', 'ceremonias');
     Route::get('/concesiones', 'index');
