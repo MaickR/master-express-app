@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarDays, Factory, GraduationCap, Home } from 'lucide-react';
+import { Boxes, CalendarDays, Factory, GraduationCap, Home } from 'lucide-react';
 import { PendientesDeComprobar } from './escritura-taller';
+import { InventarioTaller, PrendasFisicas } from './inventario-taller';
 import { ArticulosPreparacion, ColaProduccion, DetalleProduccion, PrendasDePersona, PreparacionCeremonia } from './produccion-taller';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
@@ -18,6 +19,7 @@ const grupos = [{
     { id: 'panel', label: 'Panel Principal', icon: Home },
     { id: 'ceremonias', label: 'Ceremonias', icon: CalendarDays },
     { id: 'produccion', label: 'Producción', icon: Factory },
+    { id: 'inventario', label: 'Inventario', icon: Boxes },
   ],
 }];
 
@@ -83,12 +85,14 @@ function Campo({ id, etiqueta, children }) {
 }
 
 const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
+// * El selector de calendario nativo toma el foco dentro del campo: el contorno se muestra en todo el control.
+const controlFecha = control + ' focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring';
 
 export default function PanelTaller({ identidad }) {
   const [parametros, fijarParametros] = useSearchParams();
   const titulo = useRef(null);
   const pedida = leer(parametros, 'seccion');
-  const seccion = pedida === 'ceremonias' || pedida === 'produccion' ? pedida : 'panel';
+  const seccion = ['ceremonias', 'produccion', 'inventario'].includes(pedida) ? pedida : 'panel';
   const ceremonia = leer(parametros, 'ceremonia');
   const inscrito = leer(parametros, 'inscrito');
   const disponible = identidad.roles.includes('inventario') && !identidad.cambio_clave_pendiente;
@@ -102,7 +106,7 @@ export default function PanelTaller({ identidad }) {
   }
   useEffect(() => {
     titulo.current?.focus();
-  }, [seccion, ceremonia, inscrito, leer(parametros, 'trabajo'), leer(parametros, 'vista')]);
+  }, [seccion, ceremonia, inscrito, leer(parametros, 'trabajo'), leer(parametros, 'vista'), leer(parametros, 'articulo'), leer(parametros, 'movimiento')]);
 
   const panel = useTaller(identidad.id, 'panel', {}, disponible && seccion === 'panel');
   const agenda = useTaller(identidad.id, 'ceremonias', {
@@ -116,7 +120,7 @@ export default function PanelTaller({ identidad }) {
   const persona = useTaller(identidad.id, 'ceremonias/' + ceremonia + '/inscritos/' + inscrito, {}, disponible && Boolean(ceremonia && inscrito));
 
   return <PanelOperativo grupos={grupos} activo={seccion} rol="Taller" codigoRol="inventario" nombre={identidad.nombre}
-    alSeleccionar={id => actualizar({ seccion: id === 'panel' ? '' : id, ceremonia: '', inscrito: '', trabajo: '', vista: '', pagina: '', paginaPersonas: '' })}>
+    alSeleccionar={id => actualizar({ seccion: id === 'panel' ? '' : id, ceremonia: '', inscrito: '', trabajo: '', vista: '', pagina: '', paginaPersonas: '', q: '', buscar: '', articulo: '', movimiento: '', tipo: '', ubicacion: '' })}>
     <div className="panel-pagina space-y-4">
       <PendientesDeComprobar actorId={identidad.id} />
       {seccion === 'panel' && <>
@@ -141,6 +145,10 @@ export default function PanelTaller({ identidad }) {
         {datosAutorizados(panel)?.hay_mas && <button type="button" className="min-h-11 font-semibold underline" onClick={() => actualizar({ seccion: 'ceremonias' })}>Ver todas las ceremonias</button>}
         <p className="text-sm text-muted-foreground">Los inscritos de cada ceremonia no son prendas. Las cantidades de producción salen solo de necesidades confirmadas.</p>
       </>}
+      {seccion === 'inventario' && <InventarioTaller actorId={identidad.id} titulo={titulo} actualizar={actualizar} filtros={{
+        vista: leer(parametros, 'vista'), ubicacion: leer(parametros, 'ubicacion'), articulo: leer(parametros, 'articulo'), movimiento: leer(parametros, 'movimiento'),
+        q: leer(parametros, 'q'), tipo: leer(parametros, 'tipo'), pagina: leer(parametros, 'pagina'),
+      }} />}
       {seccion === 'ceremonias' && !ceremonia && <Agenda parametros={parametros} actualizar={actualizar} consulta={agenda} titulo={titulo} />}
       {seccion === 'produccion' && leer(parametros, 'vista') === 'articulos' && <ArticulosPreparacion actorId={identidad.id} titulo={titulo} alVolver={() => actualizar({ vista: '', trabajo: '' })} />}
       {seccion === 'produccion' && leer(parametros, 'vista') !== 'articulos' && !leer(parametros, 'trabajo') && <ColaProduccion actorId={identidad.id} titulo={titulo}
@@ -151,7 +159,7 @@ export default function PanelTaller({ identidad }) {
         buscar={leer(parametros, 'buscar')} alBuscar={valor => actualizar({ buscar: valor, paginaPersonas: '' })}
         alPaginar={pagina => actualizar({ paginaPersonas: pagina <= 1 ? '' : pagina })}
         alVolver={() => actualizar({ ceremonia: '', inscrito: '', buscar: '', paginaPersonas: '' })}
-        alAbrir={id => actualizar({ inscrito: id })} />}
+        alAbrir={id => actualizar({ inscrito: id })} alAbrirTrabajo={id => actualizar({ seccion: 'produccion', trabajo: id, ceremonia: '', buscar: '', paginaPersonas: '' })} />}
       {seccion === 'ceremonias' && ceremonia && inscrito && <Persona consulta={persona} detalle={detalle} titulo={titulo} actorId={identidad.id} ceremoniaId={ceremonia} registroId={inscrito}
         alVolver={() => actualizar({ inscrito: '' })} />}
     </div>
@@ -171,7 +179,7 @@ function Agenda({ parametros, actualizar, consulta, titulo }) {
       actualizar({ q: String(datos.get('q') ?? '').trim(), fecha: String(datos.get('fecha') ?? ''), pagina: '' });
     }}>
       <Campo id="buscar-ceremonia" etiqueta="Nombre"><input id="buscar-ceremonia" name="q" defaultValue={leer(parametros, 'q')} className={control} autoComplete="off" /></Campo>
-      <Campo id="fecha-ceremonia" etiqueta="Fecha"><input id="fecha-ceremonia" name="fecha" type="date" defaultValue={leer(parametros, 'fecha')} className={control} /></Campo>
+      <Campo id="fecha-ceremonia" etiqueta="Fecha"><input id="fecha-ceremonia" name="fecha" type="date" defaultValue={leer(parametros, 'fecha')} className={controlFecha} /></Campo>
       <Campo id="institucion-ceremonia" etiqueta="Institución">
         <select id="institucion-ceremonia" className={control} value={leer(parametros, 'institucion')} onChange={evento => actualizar({ institucion: evento.target.value, sede: '', pagina: '' })}>
           <option value="">Todas</option>
@@ -202,7 +210,7 @@ function Agenda({ parametros, actualizar, consulta, titulo }) {
   </>;
 }
 
-function Graduandos({ consulta, detalle, titulo, buscar, alBuscar, alPaginar, alVolver, alAbrir, actorId, ceremoniaId }) {
+function Graduandos({ consulta, detalle, titulo, buscar, alBuscar, alPaginar, alVolver, alAbrir, alAbrirTrabajo, actorId, ceremoniaId }) {
   const retirado = accesoRetirado(detalle.error) || accesoRetirado(consulta.error);
   const fila = retirado ? undefined : datosAutorizados(detalle)?.data;
   const lista = retirado ? undefined : datosAutorizados(consulta);
@@ -212,6 +220,7 @@ function Graduandos({ consulta, detalle, titulo, buscar, alBuscar, alPaginar, al
       descripcion={fila ? `${fila.institucion}. ${contexto(fila)}` : 'Consulta los graduandos inscritos.'} />
     {fila && <Conteos fila={fila} />}
     {ceremoniaId && <PreparacionCeremonia actorId={actorId} ceremoniaId={ceremoniaId} />}
+    {ceremoniaId && !retirado && <PrendasFisicas actorId={actorId} ceremoniaId={ceremoniaId} alAbrirTrabajo={alAbrirTrabajo} />}
     <AvisoConsulta consulta={detalle.isError ? detalle : consulta} generado={lista?.generado_en ?? datosAutorizados(detalle)?.generado_en} />
     <form className="flex flex-wrap items-end gap-3" onSubmit={evento => {
       evento.preventDefault();

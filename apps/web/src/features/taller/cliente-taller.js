@@ -86,7 +86,8 @@ const esquemaAgenda = pagina(ceremonia).extend({
   opciones: z.object({ instituciones: z.array(opcion), sedes: z.array(opcion) }),
 });
 
-export function useTaller(actorId, recurso, filtros, habilitada = true) {
+/** Consulta de Taller. Un recurso nuevo pasa su propio esquema en vez de crecer la lista de rutas. */
+export function useTaller(actorId, recurso, filtros, habilitada = true, esquema = null) {
   const { comprobar } = useSesion();
   const consulta = useQuery({
     queryKey: ['taller', actorId, recurso, filtros],
@@ -102,6 +103,7 @@ export function useTaller(actorId, recurso, filtros, habilitada = true) {
       for (const [clave, valor] of Object.entries(filtros)) if (valor) parametros.set(clave, valor);
       const respuesta = await solicitar('/api/taller/' + recurso + (parametros.size ? '?' + parametros : ''), signal);
       const datos = await respuesta.json();
+      if (esquema) return esquema.parse(datos);
       if (recurso === 'panel') return esquemaPanel.parse(datos);
       if (recurso === 'capacidades') return z.object({ data: z.array(z.object({
         id: cantidad.positive(), nombre: z.string(), unidad: z.string(), unidades_por_jornada: cantidad.positive(), jornadas: z.array(z.string()),
@@ -174,7 +176,7 @@ export async function operarTaller(ruta, cuerpo) {
     const respuesta = await solicitar(ruta, signal, cuerpo, [
       'cantidad', 'articulo_id', 'finalidad', 'referencia', 'registros', 'plazo', 'jornadas', 'texto', 'causa', 'nombre',
       'especificacion', 'responsable_id', 'estado', 'ubicacion_id', 'condicion', 'motivo', 'aptas', 'danadas', 'por_inspeccionar',
-      'tipo', 'registro_id', 'devolucion', 'destino',
+      'tipo', 'registro_id', 'devolucion', 'destino', 'descripcion',
     ]);
     return respuesta.json();
   } finally {

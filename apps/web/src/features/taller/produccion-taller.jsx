@@ -7,8 +7,11 @@ import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana
 import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { accesoRetirado, cantidadEntera, datosAutorizados, etiquetasFabricacion, useTaller, validarCantidad } from './cliente-taller';
 import { Recuperacion, useEscritura } from './escritura-taller';
+import { LlevarAlInventario } from './inventario-taller';
 
 const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
+// * El selector de calendario nativo toma el foco dentro del campo: el contorno se muestra en todo el control.
+const controlFecha = control + ' focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring';
 const primario = 'min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-60';
 const secundario = 'min-h-11 rounded-md border px-4 font-semibold disabled:opacity-60';
 const etiquetasCampo = { color: 'Color', talla: 'Talla', medida_prenda: 'Medida de la prenda', bordado: 'Bordado', texto: 'Texto' };
@@ -156,6 +159,7 @@ export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo }) {
           <CapacidadYAviso actorId={actorId} trabajo={trabajo} />
         </details>
       </>}
+      {trabajo.integridad !== 'inconsistente' && <LlevarAlInventario actorId={actorId} trabajo={trabajo} />}
       <section aria-label="Historial">
         <h2 className="font-heading text-lg font-semibold">Historial</h2>
         <Aviso consulta={historial} />
@@ -321,7 +325,7 @@ function CapacidadYAviso({ actorId, trabajo }) {
         <label className="grid gap-1 text-sm font-semibold" htmlFor="equipo">Nombre del equipo<input id="equipo" name="nombre" className={control} /></label>
         <label className="grid gap-1 text-sm font-semibold" htmlFor="ritmo">Unidades por jornada<input id="ritmo" name="ritmo" className={control} /></label>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="grid gap-1 text-sm font-semibold" htmlFor="dia-jornada">Jornada<input id="dia-jornada" type="date" className={control} value={dia} onChange={evento => fijarDia(evento.target.value)} /></label>
+          <label className="grid gap-1 text-sm font-semibold" htmlFor="dia-jornada">Jornada<input id="dia-jornada" type="date" className={controlFecha} value={dia} onChange={evento => fijarDia(evento.target.value)} /></label>
           <button type="button" className={secundario} onClick={() => { if (dia && !fechas.includes(dia)) fijarFechas([...fechas, dia].sort()); fijarDia(''); }}>Agregar jornada</button>
         </div>
         <ul>{fechas.map(fecha => <li key={fecha} className="flex min-h-11 items-center justify-between gap-2"><span>{fechaColombiana(fecha)}</span><button type="button" className="underline" onClick={() => fijarFechas(fechas.filter(item => item !== fecha))}>Quitar</button></li>)}</ul>
@@ -494,7 +498,7 @@ function Necesidad({ actorId, fila, responsables }) {
         <ErrorCampo id={'error-' + idCantidad} texto={error('cantidad')} />
       </label>}
       {(confirmada || valores.estado === 'confirmado') && <label className="grid gap-1 text-sm font-semibold" htmlFor={'plazo-' + fila.id}>Plazo
-        <input id={'plazo-' + fila.id} type="date" className={control} value={valores.plazo} onChange={evento => cambiar({ plazo: evento.target.value })} />
+        <input id={'plazo-' + fila.id} type="date" className={controlFecha} value={valores.plazo} onChange={evento => cambiar({ plazo: evento.target.value })} />
         <ErrorCampo id={'error-plazo-' + fila.id} texto={error('plazo')} />
       </label>}
       {!confirmada && valores.estado === 'confirmado' && <>
@@ -571,7 +575,7 @@ function NuevaNecesidad({ actorId, ceremoniaId, responsables }) {
         <input id="cantidad-necesidad" name="cantidad" inputMode="numeric" className={control} aria-invalid={Boolean(errores.cantidad || servidor.cantidad)} />
         <ErrorCampo id="error-cantidad-necesidad" texto={errores.cantidad || servidor.cantidad} />
       </label>
-      <label className="grid gap-1 text-sm font-semibold" htmlFor="plazo-necesidad">Plazo<input id="plazo-necesidad" name="plazo" type="date" className={control} /></label>
+      <label className="grid gap-1 text-sm font-semibold" htmlFor="plazo-necesidad">Plazo<input id="plazo-necesidad" name="plazo" type="date" className={controlFecha} /></label>
       <label className="grid gap-1 text-sm font-semibold" htmlFor="responsable-necesidad">Responsable
         <select id="responsable-necesidad" name="responsable" className={control}><option value="">Sin responsable</option>{responsables.map(persona => <option key={persona.id} value={persona.id}>{persona.nombre}</option>)}</select>
       </label>

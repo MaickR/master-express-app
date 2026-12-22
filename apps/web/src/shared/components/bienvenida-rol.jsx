@@ -123,6 +123,12 @@ const ayudas = {
   'ceremonias-taller': ['Ayuda de ceremonias', 'Busca una graduación por institución, nombre, fecha o sede.', 'Una ceremonia cancelada sigue visible en su filtro.'],
   'graduandos-taller': ['Ayuda de graduandos', 'Consulta quién está inscrito en la ceremonia autorizada.', 'Si dos personas no se pueden distinguir, no elijas una al azar.'],
   'concesiones-taller': ['Ayuda de acceso de Taller', 'Concede o retira ceremonias a una cuenta Taller activa.', 'Autorizar una ceremonia no abre ventas, dinero ni otras ceremonias.'],
+  'existencias-taller': ['Ayuda de existencias', 'Muestra cuántas piezas hay en cada ubicación y cuántas quedan disponibles.', 'Disponibles son las aptas que no están apartadas. Las prestadas no están en el almacén.'],
+  'movimientos-taller': ['Ayuda de movimientos', 'Cada entrada, salida, apartado o devolución queda aquí con quién la hizo.', 'El historial no se edita. Si algo quedó mal, repórtalo como diferencia.'],
+  'ubicaciones-taller': ['Ayuda de ubicaciones', 'Son los lugares donde guardas prendas y materiales.', 'Administración crea las ubicaciones y te da acceso a cada una.'],
+  'prendas-ceremonia-taller': ['Ayuda de prendas físicas', 'Aparta lo disponible para esta ceremonia y registra lo que sale y lo que vuelve.', 'Apartar no saca la prenda del almacén. Lo prestado vuelve con su condición.'],
+  'ubicaciones-admin-taller': ['Ayuda de ubicaciones de Taller', 'Crea las ubicaciones del inventario y concede cada una a una cuenta Taller.', 'Inactivar una ubicación conserva su historial y no admite movimientos nuevos.'],
+  'inventario-admin-taller': ['Ayuda de inventario de Taller', 'Ves las existencias y los movimientos de Taller.', 'Esta pantalla solo consulta. Los movimientos los registra Taller.'],
 };
 
 export function AyudaModulo({ id }) {

@@ -8,6 +8,7 @@ import { Paginador } from '@/shared/components/paginador';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
+import { UbicacionesDeCuenta } from './inventario-admin-taller';
 
 const cantidad = z.number().int().nonnegative();
 const pagina = filas => z.object({
@@ -102,7 +103,7 @@ export default function ConcesionesTaller({ actorId }) {
 
   return <section className="space-y-4">
     <EncabezadoOperativo nivel={1} titulo="Acceso de Taller" icono={Shield} ayuda={<AyudaModulo id="concesiones-taller" />}
-      descripcion="Concede ceremonias a una cuenta Taller. La autorización no abre ventas ni otras ceremonias." />
+      descripcion="Concede ceremonias y ubicaciones del inventario a una cuenta Taller. La autorización no abre ventas ni otras ceremonias." />
     <form className="flex flex-wrap items-end gap-3" onSubmit={evento => {
       evento.preventDefault();
       fijarBusquedaCuenta(String(new FormData(evento.currentTarget).get('cuenta') ?? ''));
@@ -181,6 +182,7 @@ export default function ConcesionesTaller({ actorId }) {
         {conceder.isPending ? 'Concediendo…' : 'Conceder seleccionadas'}
       </button>
       {!cuentaElegida?.disponible && <p>Reactiva la cuenta antes de conceder acceso.</p>}
+      <UbicacionesDeCuenta actorId={actorId} cuentaId={cuentaId} nombre={cuentaElegida?.nombre ?? 'Esta cuenta'} disponible={Boolean(cuentaElegida?.disponible)} />
     </>}
     {(aviso || conceder.isError || revocar.isError) && <p role="status">{aviso || mensaje(conceder.error || revocar.error)}</p>}
     <ConfirmacionAccion abierta={revocacion !== null} cambiar={abierta => { if (!abierta) fijarRevocacion(null); }}
