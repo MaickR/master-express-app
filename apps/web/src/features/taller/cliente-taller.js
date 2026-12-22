@@ -236,7 +236,13 @@ export function prepararEnvio(pendiente, guardada, ruta, cuerpo) {
   return { intencion: pendiente, cuerpo: { ...cuerpo, intencion: pendiente }, bloqueada: false };
 }
 
-export function cerrarEnvio(error) {
-  if (!(error instanceof ErrorSesion)) return false;
-  return error.estado === 0 || error.estado >= 500 || [401, 403, 404, 419].includes(error.estado);
+/**
+ * Indica si el resultado de un envío sigue desconocido.
+ * ! Una respuesta que no se pudo leer llega como otro tipo de error y puede ser posterior al registro.
+ * ! En un reintento, el límite de solicitudes responde antes de buscar la intención: no dice nada del primer envío.
+ */
+export function cerrarEnvio(error, reintento = false) {
+  if (!(error instanceof ErrorSesion)) return true;
+  if (reintento && error.estado === 429) return true;
+  return error.estado === 0 || error.estado >= 500 || [401, 403, 404, 408, 419].includes(error.estado);
 }

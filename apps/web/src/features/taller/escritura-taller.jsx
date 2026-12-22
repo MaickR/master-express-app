@@ -4,13 +4,40 @@ import { AlertTriangle } from 'lucide-react';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { cerrarEnvio, intencionNueva, operarTaller, prepararEnvio } from './cliente-taller';
+import { guardarPendiente, leerPendiente, listarPendientes, partesDeLlave, quitarPendiente } from './pendientes-taller';
 
-// * Memoria de la pestaña, por cuenta y destino. Sobrevive a desmontar el formulario, no a recargar.
-// * Es la única fuente de la intención incierta: el formulario no guarda una copia propia.
+// * Memoria de la pestaña, por cuenta y destino. Es la única fuente de la intención incierta: el formulario
+// * no guarda una copia propia. Lo incierto se guarda además en el navegador para sobrevivir a una recarga.
 const memoria = new Map();
 const oyentes = new Set();
 const enCurso = new Set();
 const montadas = new Map();
+const hidratadas = new Set();
+const textoRecargado = 'Esta operación se envió y no se confirmó el resultado. Compruébala o vuelve a enviarla antes de registrar otra.';
+const textoSinAlmacen = 'Este navegador no permitió guardar la operación antes de enviarla, así que no se envió. Libera espacio o permite el almacenamiento y vuelve a intentar. Lo que escribiste sigue en el formulario.';
+
+const restaurada = guardada => ({
+  ruta: guardada.ruta, intencion: guardada.intencion, cuerpo: guardada.cuerpo, descripcion: guardada.descripcion,
+  incierta: true, aviso: textoRecargado, recibo: null,
+});
+
+/** Trae a la memoria la pendiente guardada de un formulario, si la memoria no tiene ya una incierta. */
+function adoptar(clave) {
+  if (enCurso.has(clave) || memoria.get(clave)?.incierta) return memoria.get(clave);
+  const guardada = leerPendiente(clave);
+  if (guardada) memoria.set(clave, restaurada(guardada));
+  return memoria.get(clave);
+}
+
+/** Recupera una sola vez las pendientes de la cuenta que ingresó. Las de otras cuentas no se leen. */
+function hidratar(actorId) {
+  const cuenta = String(actorId);
+  if (hidratadas.has(cuenta)) return;
+  hidratadas.add(cuenta);
+  for (const guardada of listarPendientes(cuenta + ':')) {
+    if (!memoria.has(guardada.clave)) memoria.set(guardada.clave, restaurada(guardada));
+  }
+}
 
 function avisar() {
   const pendiente = [...memoria.values()].some(entrada => entrada?.incierta);
@@ -25,8 +52,22 @@ function publicar(clave, valor) {
   avisar();
 }
 
-function useMemoria() {
+// * Otra ventana de la misma cuenta guardó o resolvió una pendiente.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', evento => {
+    const partes = partesDeLlave(evento.key);
+    if (!partes || !hidratadas.has(partes.clave.split(':')[0]) || enCurso.has(partes.clave)) return;
+    const actual = memoria.get(partes.clave);
+    if (evento.newValue === null && actual?.incierta && actual.intencion === partes.intencion) memoria.delete(partes.clave);
+    adoptar(partes.clave);
+    avisar();
+  });
+}
+
+function useMemoria(actorId) {
+  hidratar(actorId);
   const [, refrescar] = useState(0);
+  useEffect(() => { avisar(); }, [actorId]);
   useEffect(() => {
     const oir = () => refrescar(valor => valor + 1);
     oyentes.add(oir);
@@ -49,17 +90,28 @@ export function mensajeEscritura(error) {
   return error.aviso || 'No se pudo registrar. Revisa los datos y vuelve a intentar.';
 }
 
-async function enviarGuardada(clave, entrada) {
+/** Guarda el resultado confirmado y borra la pendiente del navegador. */
+function resolver(clave, entrada, recibo) {
+  quitarPendiente(clave, entrada.intencion);
+  publicar(clave, { incierta: false, aviso: '', recibo, intencion: entrada.intencion, descripcion: entrada.descripcion });
+}
+
+async function enviarGuardada(clave, entrada, reintento) {
   enCurso.add(clave);
   avisar();
   try {
     const resultado = await operarTaller(entrada.ruta, entrada.cuerpo);
-    publicar(clave, { incierta: false, aviso: '', recibo: resultado, intencion: entrada.intencion, descripcion: entrada.descripcion });
+    resolver(clave, entrada, resultado);
     return resultado;
   } catch (error) {
-    publicar(clave, cerrarEnvio(error)
-      ? { ...entrada, incierta: true, aviso: mensajeEscritura(error) }
-      : { incierta: false, aviso: mensajeEscritura(error), recibo: null, descripcion: entrada.descripcion, campos: error instanceof ErrorSesion ? error.mensajes : {} });
+    // * Un error que no es del cliente de sesión llega sin estado: se trata como falta de respuesta.
+    const conocido = error instanceof ErrorSesion ? error : new ErrorSesion(0);
+    if (cerrarEnvio(error, reintento)) {
+      publicar(clave, { ...entrada, incierta: true, aviso: mensajeEscritura(conocido) });
+    } else {
+      quitarPendiente(clave, entrada.intencion);
+      publicar(clave, { incierta: false, aviso: mensajeEscritura(conocido), recibo: null, descripcion: entrada.descripcion, campos: conocido.mensajes });
+    }
     throw error;
   } finally {
     enCurso.delete(clave);
@@ -75,8 +127,7 @@ async function comprobarGuardada(clave) {
   avisar();
   try {
     const respuesta = await solicitar('/api/taller/operaciones/' + entrada.intencion, AbortSignal.timeout(15000));
-    const resultado = await respuesta.json();
-    publicar(clave, { incierta: false, aviso: '', recibo: resultado, intencion: entrada.intencion, descripcion: entrada.descripcion });
+    resolver(clave, entrada, await respuesta.json());
   } catch (error) {
     const ausente = error instanceof ErrorSesion && error.estado === 404;
     const sesion = error instanceof ErrorSesion && [401, 403, 419].includes(error.estado);
@@ -91,6 +142,8 @@ async function comprobarGuardada(clave) {
 }
 
 function descartarGuardada(clave) {
+  const entrada = memoria.get(clave);
+  if (entrada?.intencion) quitarPendiente(clave, entrada.intencion);
   publicar(clave, null);
 }
 
@@ -102,24 +155,13 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
   const cliente = useQueryClient();
   const clave = actorId + ':' + ambito + ':' + nombre;
   const nueva = useRef(intencionNueva());
-  useMemoria();
-  useEffect(() => {
-    montadas.set(clave, (montadas.get(clave) ?? 0) + 1);
-    avisar();
-    return () => {
-      const resto = (montadas.get(clave) ?? 1) - 1;
-      if (resto > 0) montadas.set(clave, resto);
-      else montadas.delete(clave);
-      // * El aviso global vuelve a mostrar la operación incierta si su formulario desaparece.
-      queueMicrotask(avisar);
-    };
-  }, [clave]);
+  useMemoria(actorId);
   const refrescar = () => cliente.invalidateQueries({ queryKey: ['taller', actorId] });
   const enviar = useMutation({
     retry: false,
     mutationFn: async ({ ruta, cuerpo }) => {
       if (enCurso.has(clave)) throw new ErrorSesion(409, undefined, [], 'Esa solicitud ya se está enviando.');
-      const previa = memoria.get(clave);
+      const previa = adoptar(clave);
       // ! Una intención ya resuelta (registrada, comprobada o descartada) nunca se usa para otra operación.
       if (previa?.intencion === nueva.current && !previa.incierta) nueva.current = intencionNueva();
       const preparado = prepararEnvio(nueva.current, previa, ruta, cuerpo);
@@ -130,9 +172,15 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
         throw new ErrorSesion(409, undefined, [], texto);
       }
       const entrada = { ruta, intencion: preparado.intencion, cuerpo: preparado.cuerpo, incierta: true, aviso: '', recibo: null, descripcion };
+      const reintento = Boolean(previa?.incierta);
+      // ! Se guarda antes de enviar. Sin esa copia, una recarga podría registrar dos veces: no se envía.
+      if (!guardarPendiente(clave, entrada) && !reintento) {
+        publicar(clave, { incierta: false, aviso: textoSinAlmacen, recibo: null, descripcion });
+        throw new ErrorSesion(409, undefined, [], textoSinAlmacen);
+      }
       publicar(clave, entrada);
       try {
-        return await enviarGuardada(clave, entrada);
+        return await enviarGuardada(clave, entrada, reintento);
       } finally {
         const final = memoria.get(clave);
         if (!final?.incierta) nueva.current = intencionNueva();
@@ -143,6 +191,7 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
   });
   const entrada = memoria.get(clave) ?? null;
   return {
+    clave,
     enviar,
     ocupada: enviar.isPending || enCurso.has(clave),
     aviso: entrada?.aviso || (enviar.error && !entrada?.incierta ? mensajeEscritura(enviar.error) : ''),
@@ -158,7 +207,7 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
     repetir: async () => {
       const previa = memoria.get(clave);
       if (!previa?.incierta || enCurso.has(clave)) return;
-      try { await enviarGuardada(clave, previa); } catch { /* El aviso queda en la memoria. */ }
+      try { await enviarGuardada(clave, previa, true); } catch { /* El aviso queda en la memoria. */ }
       if (!memoria.get(clave)?.incierta) nueva.current = intencionNueva();
       await refrescar();
     },
@@ -191,8 +240,27 @@ function AccionesInciertas({ ocupada, repetir, comprobar, descartar }) {
 
 /** Resultado de un formulario montado: aviso, constancia o recuperación de la misma intención. */
 export function Recuperacion({ escritura }) {
+  const marco = useRef(null);
+  const { clave, incierta } = escritura;
+  // * Solo cuenta como «en pantalla» el formulario que muestra su recuperación.
+  useEffect(() => {
+    montadas.set(clave, (montadas.get(clave) ?? 0) + 1);
+    avisar();
+    return () => {
+      const resto = (montadas.get(clave) ?? 1) - 1;
+      if (resto > 0) montadas.set(clave, resto);
+      else montadas.delete(clave);
+      // * El aviso global vuelve a mostrar la operación incierta si su formulario desaparece.
+      queueMicrotask(avisar);
+    };
+  }, [clave]);
+  // * Una operación por comprobar no puede quedar escondida dentro de una sección plegada.
+  useEffect(() => {
+    const seccion = incierta ? marco.current?.closest('details') : null;
+    if (seccion) seccion.open = true;
+  }, [incierta]);
   if (!escritura.aviso && !escritura.recibo && !escritura.incierta) return null;
-  return <div className="grid gap-2">
+  return <div ref={marco} className="grid gap-2">
     {escritura.aviso && <p role="alert" className="flex items-start gap-2 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{escritura.aviso}</p>}
     {escritura.incierta && <AccionesInciertas ocupada={escritura.ocupada} repetir={escritura.repetir} comprobar={escritura.comprobar} descartar={escritura.descartar} />}
     {escritura.recibo && !escritura.incierta && <Constancia recibo={escritura.recibo} />}
@@ -202,20 +270,31 @@ export function Recuperacion({ escritura }) {
 /** Operaciones inciertas de la cuenta cuyo formulario ya no está en pantalla. */
 export function PendientesDeComprobar({ actorId }) {
   const cliente = useQueryClient();
-  useMemoria();
+  useMemoria(actorId);
+  // * Lo resuelto desde este aviso deja su constancia: que desaparezca sin más invita a registrar otra vez.
+  const [resueltas, fijarResueltas] = useState([]);
   const prefijo = actorId + ':';
   const huerfanas = [...memoria.entries()].filter(([clave, entrada]) => clave.startsWith(prefijo) && entrada?.incierta && !montadas.has(clave) && !enCurso.has(clave));
-  if (!huerfanas.length) return null;
+  const constancias = resueltas.filter(item => item.clave.startsWith(prefijo));
+  if (!huerfanas.length && !constancias.length) return null;
   const refrescar = () => cliente.invalidateQueries({ queryKey: ['taller', actorId] });
-  return <section aria-label="Operaciones por comprobar" className="grid gap-3 rounded-xl border border-aviso bg-aviso-suave p-4">
+  const anotar = async clave => {
+    const recibo = memoria.get(clave)?.recibo;
+    if (recibo) fijarResueltas(lista => [...lista, { clave, recibo }]);
+    await refrescar();
+  };
+  return <div className="grid gap-3">
+    {constancias.map(item => <Constancia key={item.recibo.intencion} recibo={item.recibo} />)}
+    {huerfanas.length > 0 && <section aria-label="Operaciones por comprobar" className="grid gap-3 rounded-xl border border-aviso bg-aviso-suave p-4">
     <h2 className="flex items-center gap-2 font-semibold"><AlertTriangle className="size-5 shrink-0" aria-hidden="true" />{huerfanas.length === 1 ? 'Hay una operación por comprobar' : `Hay ${huerfanas.length} operaciones por comprobar`}</h2>
     {huerfanas.map(([clave, entrada]) => <div key={clave} className="grid gap-2 rounded-lg border bg-card p-3">
       <p className="font-semibold">{entrada.descripcion || 'Operación de Taller'}</p>
       {entrada.aviso && <p className="text-sm">{entrada.aviso}</p>}
       <AccionesInciertas ocupada={enCurso.has(clave)}
-        comprobar={async () => { await comprobarGuardada(clave); await refrescar(); }}
-        repetir={async () => { try { await enviarGuardada(clave, memoria.get(clave)); } catch { /* Queda en la memoria. */ } await refrescar(); }}
+        comprobar={async () => { await comprobarGuardada(clave); await anotar(clave); }}
+        repetir={async () => { try { await enviarGuardada(clave, memoria.get(clave), true); } catch { /* Queda en la memoria. */ } await anotar(clave); }}
         descartar={() => descartarGuardada(clave)} />
     </div>)}
-  </section>;
+    </section>}
+  </div>;
 }
