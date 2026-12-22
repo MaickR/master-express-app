@@ -216,6 +216,12 @@ class ProduccionTaller
             if ($cantidad < $piso) {
                 abort(422, 'No se puede dejar la cantidad por debajo del trabajo ya repartido o empezado.');
             }
+            // ! Lo apartado, entregado o prestado para la ceremonia es un compromiso físico: la necesidad no baja de ahí.
+            $comprometidas = (int) DB::table('apartados_taller')->where('renglon_id', $fila->id)->lockForUpdate()
+                ->selectRaw('COALESCE(SUM(pendientes + entregadas + prestadas), 0) as total')->value('total');
+            if ($cantidad < $comprometidas) {
+                abort(422, 'No se puede dejar la cantidad por debajo de lo ya apartado, entregado o prestado ('.$comprometidas.'). Libera primero lo apartado que sobre.');
+            }
             $porHacer = (int) $fila->colectivo_por_hacer + ($cantidad - $anterior);
             if ($porHacer < 0) {
                 abort(422, 'No hay suficientes unidades por hacer para ese cambio.');

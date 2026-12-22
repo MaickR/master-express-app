@@ -99,7 +99,8 @@ Route::middleware(['auth:web', 'throttle:30,1,taller-registro:'])->prefix('talle
     Route::post('/renglones/{renglon}/reconocimiento', 'reconocer')->whereNumber('renglon');
 });
 
-Route::middleware(['auth:web', 'throttle:60,1,taller-consulta:'])->prefix('taller')->controller(InventarioTallerController::class)->group(function (): void {
+// * Inventario tiene su propio contador: una pantalla de ceremonia ya consulta producción y prendas físicas a la vez.
+Route::middleware(['auth:web', 'throttle:120,1,taller-inventario:'])->prefix('taller')->controller(InventarioTallerController::class)->group(function (): void {
     Route::get('/inventario/ubicaciones', 'ubicaciones');
     Route::get('/inventario/existencias', 'existencias');
     Route::get('/inventario/movimientos', 'movimientos');
@@ -121,7 +122,7 @@ Route::middleware(['auth:web', 'throttle:30,1,taller-registro:'])->prefix('talle
     Route::post('/apartados/{apartado}/salidas', 'salida')->whereNumber('apartado');
     Route::post('/custodias/{custodia}/devoluciones', 'devolucion')->whereNumber('custodia');
 });
-Route::middleware(['auth:web', 'throttle:30,1,taller-administracion:'])->prefix('administracion/taller')->controller(InventarioTallerController::class)->group(function (): void {
+Route::middleware(['auth:web', 'throttle:60,1,taller-administracion-inventario:'])->prefix('administracion/taller')->controller(InventarioTallerController::class)->group(function (): void {
     Route::get('/ubicaciones', 'listarUbicaciones');
     Route::post('/ubicaciones', 'crearUbicacion');
     Route::post('/ubicaciones/{ubicacion}', 'editarUbicacion')->whereNumber('ubicacion');

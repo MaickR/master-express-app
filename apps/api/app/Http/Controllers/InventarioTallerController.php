@@ -26,6 +26,7 @@ class InventarioTallerController extends Controller
     {
         return $this->responder($this->inventario->existencias($this->cuenta($request), $request->validate([
             'ubicacion' => ['nullable', 'integer', 'min:1'],
+            'articulo' => ['nullable', 'integer', 'min:1'],
             'q' => ['nullable', 'string', 'max:120'],
             'page' => ['nullable', 'integer', 'between:1,100000'],
         ])));

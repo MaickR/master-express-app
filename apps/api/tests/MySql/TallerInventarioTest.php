@@ -277,6 +277,63 @@ class TallerInventarioTest extends CasoMySql
 
     // ---------------------------------------------------------------- Apoyos
 
+    /** La necesidad confirmada no puede bajar por debajo de lo ya apartado, entregado o prestado. */
+    public function test_la_cantidad_confirmada_no_baja_de_los_compromisos_fisicos(): void
+    {
+        [$admin, $taller, , , $horizonte] = $this->escenario();
+        $bodega = $this->ubicacion($admin, 'Bodega de compromisos');
+        $this->conceder($admin, $taller, $bodega);
+        $this->actingAs($taller, 'web');
+        $toga = $this->articulo('Toga', 'TOG-CMP', 'Negra', 'reutilizable');
+        $this->registrar('/api/taller/inventario/conteos', ['articulo_id' => $toga, 'ubicacion_id' => $bodega, 'aptas' => 38, 'danadas' => 0, 'por_inspeccionar' => 0])->assertOk();
+        $renglon = $this->confirmar($horizonte->id, $toga, 'Togas con compromisos', 42);
+        $this->apartar($renglon, $bodega, 30)->assertOk();
+
+        $corregir = fn (int $cantidad) => $this->postJson('/api/taller/renglones/'.$renglon, [
+            'intencion' => (string) Str::uuid(), 'revision' => (int) DB::table('renglones_preparacion')->where('id', $renglon)->value('revision'),
+            'causa' => 'Cambia el grupo', 'cantidad' => $cantidad,
+        ]);
+        $corregir(10)->assertStatus(422)->assertJsonPath('message', fn ($t) => str_contains($t, 'apartad'));
+        $this->assertSame(42, (int) DB::table('renglones_preparacion')->where('id', $renglon)->value('cantidad_confirmada'));
+        $corregir(30)->assertOk();
+        $this->assertSame(30, (int) DB::table('renglones_preparacion')->where('id', $renglon)->value('cantidad_confirmada'));
+        $corregir(29)->assertStatus(422);
+
+        // Lo apartado que se libera vuelve a permitir bajar la necesidad.
+        $apartado = (int) DB::table('apartados_taller')->where('renglon_id', $renglon)->value('id');
+        $this->registrar('/api/taller/apartados/'.$apartado.'/liberacion', ['revision' => (int) DB::table('apartados_taller')->where('id', $apartado)->value('revision'), 'cantidad' => 20, 'motivo' => 'Se reduce el grupo'])->assertOk();
+        $corregir(10)->assertOk();
+    }
+
+    /** Una prenda personalizada solo se aparta con lo que este trabajo llevó a esa misma ubicación. */
+    public function test_la_prenda_personalizada_no_se_confunde_entre_trabajos_ni_ubicaciones(): void
+    {
+        [$admin, $taller, , , $horizonte, $norte] = $this->escenario();
+        $bodegaA = $this->ubicacion($admin, 'Bodega A personalizadas');
+        $bodegaB = $this->ubicacion($admin, 'Bodega B personalizadas');
+        $this->conceder($admin, $taller, $bodegaA);
+        $this->conceder($admin, $taller, $bodegaB);
+        $this->actingAs($taller, 'web');
+        $banda = $this->articulo('Banda bordada', 'BAN-PER', null, 'personalizado');
+        foreach ([$bodegaA, $bodegaB] as $sitio) {
+            $this->registrar('/api/taller/inventario/conteos', ['articulo_id' => $banda, 'ubicacion_id' => $sitio, 'aptas' => 0])->assertOk();
+        }
+        $uno = $this->confirmar($horizonte->id, $banda, 'Bandas de Horizonte', 5);
+        $dos = $this->confirmar($norte->id, $banda, 'Bandas del Norte', 5);
+        $this->preparar($uno, 5);
+        $this->preparar($dos, 5);
+        $revision = fn (int $renglon) => (int) DB::table('renglones_preparacion')->where('id', $renglon)->value('revision');
+        $this->registrar('/api/taller/renglones/'.$uno.'/ingresos', ['revision' => $revision($uno), 'ubicacion_id' => $bodegaA, 'cantidad' => 5])->assertOk();
+        $this->registrar('/api/taller/renglones/'.$dos.'/ingresos', ['revision' => $revision($dos), 'ubicacion_id' => $bodegaB, 'cantidad' => 5])->assertOk();
+
+        // Las cinco de Horizonte están en A: en B solo hay prendas del trabajo del Norte.
+        $this->apartar($uno, $bodegaB, 5)->assertStatus(422)->assertJsonPath('message', fn ($t) => str_contains($t, 'personalizada'));
+        $this->apartar($dos, $bodegaA, 5)->assertStatus(422)->assertJsonPath('message', fn ($t) => str_contains($t, 'personalizada'));
+        $this->assertSame(0, (int) DB::table('apartados_taller')->count());
+        $this->apartar($uno, $bodegaA, 5)->assertOk();
+        $this->apartar($dos, $bodegaB, 5)->assertOk();
+    }
+
     private function escenario(): array
     {
         $admin = $this->cuenta('admin.f3@example.invalid', 'administrador');

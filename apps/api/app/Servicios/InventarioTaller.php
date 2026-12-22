@@ -255,7 +255,7 @@ class InventarioTaller
                 $total = $aptas + $danadas + $inspeccion;
                 $texto = $total === 0
                     ? 'Quedó registrado un conteo inicial en cero: no hay '.$this->nombreArticulo($articulo).' en '.$sitio->nombre.'.'
-                    : 'Quedó registrado el conteo inicial: '.$aptas.' aptas, '.$danadas.' dañadas y '.$inspeccion.' por inspeccionar.';
+                    : 'Quedó registrado el conteo inicial: '.$this->conteo($aptas, 'apta', 'aptas').', '.$this->conteo($danadas, 'dañada', 'dañadas').' y '.$inspeccion.' por inspeccionar.';
 
                 return [
                     'resumen' => $texto,
@@ -289,7 +289,7 @@ class InventarioTaller
                 $this->actualizarExistencia($existencia, ['aptas' => (int) $existencia->aptas + $cantidad]);
 
                 return [
-                    'resumen' => 'Entraron '.$cantidad.' '.$this->unidad($articulo, $cantidad).' de '.$this->nombreArticulo($articulo).' a '.$sitio->nombre.'.',
+                    'resumen' => $this->plural($cantidad, 'Entró', 'Entraron').' '.$cantidad.' '.$this->unidad($articulo, $cantidad).' de '.$this->nombreArticulo($articulo).' a '.$sitio->nombre.'.',
                     'movimientos' => [$this->movimientoNuevo($tipo === 'material' ? 'entrada_material' : 'entrada_prendas', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'apta', $motivo)],
                 ];
             });
@@ -322,7 +322,7 @@ class InventarioTaller
                 $especificacion = $this->decodificar($renglon->especificacion);
 
                 return [
-                    'resumen' => 'Entraron '.$cantidad.' '.$this->unidad($articulo, $cantidad).' de '.$this->nombreArticulo($articulo).' desde «'.$renglon->finalidad.'» a '.$sitio->nombre.'.',
+                    'resumen' => $this->plural($cantidad, 'Entró', 'Entraron').' '.$cantidad.' '.$this->unidad($articulo, $cantidad).' de '.$this->nombreArticulo($articulo).' desde «'.$renglon->finalidad.'» a '.$sitio->nombre.'.',
                     'movimientos' => [$this->movimientoNuevo('entrada_produccion', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'apta', 'Prendas listas de «'.$renglon->finalidad.'»', [
                         'renglon_id' => $renglon->id, 'ceremonia_id' => $this->ceremoniaDe($renglon), 'especificacion' => $especificacion,
                     ])],
@@ -375,7 +375,7 @@ class InventarioTaller
                 $this->actualizarExistencia($existencia, ['aptas' => (int) $existencia->aptas - $cantidad, 'danadas' => (int) $existencia->danadas + $cantidad]);
 
                 return [
-                    'resumen' => 'Se separaron '.$cantidad.' '.$this->unidad($articulo, $cantidad).' por daño. No cuentan como disponibles.',
+                    'resumen' => $this->plural($cantidad, 'Se separó', 'Se separaron').' '.$cantidad.' '.$this->unidad($articulo, $cantidad).' por daño. '.$this->plural($cantidad, 'No cuenta', 'No cuentan').' como disponible'.($cantidad === 1 ? '' : 's').'.',
                     'movimientos' => [$this->movimientoNuevo('dano', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'danada', $motivo)],
                     'incidencias' => [['tipo' => 'dano', 'articulo_id' => $articulo->id, 'ubicacion_id' => $sitio->id, 'cantidad' => $cantidad, 'descripcion' => $motivo]],
                 ];
@@ -407,7 +407,7 @@ class InventarioTaller
                 ]);
 
                 return [
-                    'resumen' => 'Inspección registrada: '.$aptas.' aptas y '.$danadas.' dañadas.',
+                    'resumen' => 'Inspección registrada: '.$this->conteo($aptas, 'apta', 'aptas').' y '.$this->conteo($danadas, 'dañada', 'dañadas').'.',
                     'movimientos' => [$this->movimientoNuevo('inspeccion', $cuenta, $articulo, $sitio, $existencia->id, $aptas + $danadas, 'mixta', 'Inspección', [
                         'detalle' => ['aptas' => $aptas, 'danadas' => $danadas],
                     ])],
@@ -460,11 +460,15 @@ class InventarioTaller
                     ? 'No hay '.$this->nombreArticulo($articulo).' disponibles en '.$sitio->nombre.'.'
                     : 'Solo hay '.$libres.' disponibles en '.$sitio->nombre.'. Aparta esa cantidad y el resto queda como faltante.');
                 if ($articulo->modalidad === 'personalizado') {
-                    // ! Una prenda personalizada solo se aparta con lo que este trabajo llevó al inventario.
-                    $propias = (int) $renglon->ingresadas_inventario - $cubiertas;
+                    // ! Una prenda personalizada solo se aparta con lo que este trabajo llevó a ESTA ubicación: no se mezcla con las de otros trabajos.
+                    $ingresadasAqui = (int) DB::table('movimientos_inventario')->where('renglon_id', $renglon->id)->where('ubicacion_id', $sitio->id)
+                        ->where('tipo', 'entrada_produccion')->sum('cantidad');
+                    $cubiertasAqui = (int) DB::table('apartados_taller')->where('renglon_id', $renglon->id)->where('ubicacion_id', $sitio->id)
+                        ->selectRaw('COALESCE(SUM(pendientes + entregadas + prestadas), 0) as total')->value('total');
+                    $propias = $ingresadasAqui - $cubiertasAqui;
                     abort_if($cantidad > $propias, 422, $propias <= 0
-                        ? 'Esta prenda es personalizada: primero lleva al inventario las listas de este trabajo.'
-                        : 'Esta prenda es personalizada: solo hay '.$propias.' de este trabajo en el inventario.');
+                        ? 'Esta prenda es personalizada: en '.$sitio->nombre.' no hay prendas de este trabajo. Llévalas al inventario desde Producción o aparta en la ubicación donde están.'
+                        : 'Esta prenda es personalizada: en '.$sitio->nombre.' solo hay '.$propias.' de este trabajo.');
                 }
                 $this->actualizarExistencia($existencia, ['apartadas' => (int) $existencia->apartadas + $cantidad]);
                 $ahora = now();
@@ -476,7 +480,7 @@ class InventarioTaller
                 $faltan = $porCubrir - $cantidad;
 
                 return [
-                    'resumen' => 'Quedaron apartadas '.$cantidad.' para «'.$renglon->finalidad.'» en '.$sitio->nombre.'.'.($faltan > 0 ? ' Faltan '.$faltan.' por cubrir.' : ' La necesidad quedó cubierta.'),
+                    'resumen' => $this->plural($cantidad, 'Quedó apartada', 'Quedaron apartadas').' '.$cantidad.' para «'.$renglon->finalidad.'» en '.$sitio->nombre.'.'.($faltan > 0 ? ' '.$this->plural($faltan, 'Falta', 'Faltan').' '.$faltan.' por cubrir.' : ' La necesidad quedó cubierta.'),
                     'movimientos' => [$this->movimientoNuevo('apartado', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'apta', 'Apartado para «'.$renglon->finalidad.'»', [
                         'renglon_id' => $renglon->id, 'ceremonia_id' => $ceremonia, 'apartado_id' => $apartado,
                     ])],
@@ -506,7 +510,7 @@ class InventarioTaller
                 ]);
 
                 return [
-                    'resumen' => 'Se liberaron '.$cantidad.'. Vuelven a estar disponibles en '.$sitio->nombre.'.',
+                    'resumen' => $this->plural($cantidad, 'Se liberó', 'Se liberaron').' '.$cantidad.'. '.$this->plural($cantidad, 'Vuelve a estar disponible', 'Vuelven a estar disponibles').' en '.$sitio->nombre.'.',
                     'movimientos' => [$this->movimientoNuevo('liberacion', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'apta', $motivo, [
                         'renglon_id' => $renglon->id, 'ceremonia_id' => (int) $apartado->ceremonia_id, 'apartado_id' => $apartado->id,
                     ])],
@@ -576,8 +580,8 @@ class InventarioTaller
 
                 return [
                     'resumen' => $prestamo
-                        ? 'Se prestaron '.$cantidad.' para '.$destino.'. Quedan pendientes de devolución.'
-                        : 'Se entregaron '.$cantidad.' para '.$destino.'. La entrega es definitiva.',
+                        ? $this->plural($cantidad, 'Se prestó', 'Se prestaron').' '.$cantidad.' para '.$destino.'. '.$this->plural($cantidad, 'Queda pendiente', 'Quedan pendientes').' de devolución.'
+                        : $this->plural($cantidad, 'Se entregó', 'Se entregaron').' '.$cantidad.' para '.$destino.'. La entrega es definitiva.',
                     'movimientos' => [$this->movimientoNuevo($prestamo ? 'prestamo' : 'entrega', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'apta',
                         ($prestamo ? 'Préstamo para ' : 'Entrega para ').$destino, [
                             'renglon_id' => $renglon->id, 'ceremonia_id' => $ceremonia, 'apartado_id' => $apartado->id, 'custodia_id' => $custodia,
@@ -630,8 +634,8 @@ class InventarioTaller
                 ]] : [];
 
                 return [
-                    'resumen' => 'Se recibieron '.$total.': '.$aptas.' aptas, '.$danadas.' dañadas y '.$inspeccion.' por inspeccionar.'
-                        .($quedan > 0 ? ' Quedan '.$quedan.' pendientes de devolución.' : ' El préstamo quedó devuelto por completo.'),
+                    'resumen' => $this->plural($total, 'Se recibió', 'Se recibieron').' '.$total.': '.$this->conteo($aptas, 'apta', 'aptas').', '.$this->conteo($danadas, 'dañada', 'dañadas').' y '.$inspeccion.' por inspeccionar.'
+                        .($quedan > 0 ? ' '.$this->plural($quedan, 'Queda', 'Quedan').' '.$quedan.' '.$this->plural($quedan, 'pendiente', 'pendientes').' de devolución.' : ' El préstamo quedó devuelto por completo.'),
                     'movimientos' => [$this->movimientoNuevo('devolucion', $cuenta, $articulo, $sitio, $existencia->id, $total,
                         count($condiciones) === 1 ? array_values($condiciones)[0] : 'mixta', 'Devolución de «'.$renglonFila->finalidad.'»', [
                             'renglon_id' => (int) $custodia->renglon_id, 'ceremonia_id' => (int) $custodia->ceremonia_id, 'apartado_id' => (int) $custodia->apartado_id,
@@ -1099,6 +1103,9 @@ class InventarioTaller
         $consulta = DB::table('articulos_taller as articulo')
             ->leftJoin('existencias_taller as existencia', fn ($union) => $union->on('existencia.articulo_id', '=', 'articulo.id')->where('existencia.ubicacion_id', $ubicacion))
             ->where(fn ($q) => $q->where('articulo.activo', true)->orWhereNotNull('existencia.id'));
+        if (! empty($filtros['articulo'])) {
+            $consulta->where('articulo.id', (int) $filtros['articulo']);
+        }
         $texto = trim((string) ($filtros['q'] ?? ''));
         if ($texto !== '') {
             $patron = '%'.strtr($texto, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
@@ -1296,6 +1303,16 @@ class InventarioTaller
         $variante = trim((string) ($articulo->variante ?? ''));
 
         return $variante === '' ? (string) ($articulo->nombre ?? $articulo->articulo) : ($articulo->nombre ?? $articulo->articulo).' '.$variante;
+    }
+
+    private function conteo(int $cantidad, string $singular, string $plural): string
+    {
+        return $cantidad.' '.$this->plural($cantidad, $singular, $plural);
+    }
+
+    private function plural(int $cantidad, string $singular, string $plural): string
+    {
+        return $cantidad === 1 ? $singular : $plural;
     }
 
     private function unidad(object $articulo, int $cantidad): string
