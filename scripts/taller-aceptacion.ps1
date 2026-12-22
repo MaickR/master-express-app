@@ -70,6 +70,8 @@ if ($Iniciar) {
     $env:ME_TALLER_HABILITADO = 'true'
     $env:ME_GRADUANDOS_HABILITADOS = 'true'
     $env:ME_EVENTOS_HABILITADOS = 'true'
+    $env:ME_CATALOGO_PAQUETES_HABILITADO = 'true'
+    $env:ME_GASTOS_HABILITADOS = 'true'
     $env:SESSION_DRIVER = 'database'
     $env:SESSION_CONNECTION = 'mysql_pruebas'
     $env:SESSION_SECURE_COOKIE = 'false'
