@@ -240,7 +240,7 @@ Partida `d2b94ea`. Sin migraciones ni dependencias nuevas. Base de revisión `ma
 
 | Prueba | Resultado |
 | --- | --- |
-| Suites MySQL de Taller: Inventario 8/372, InventarioConcurrencia 1/67, Fundación 8/170, Producción 6/313, ProducciónConcurrencia 1/49, ConcesiónConcurrencia 1/91 | PASS |
+| Suites MySQL de Taller: Inventario 8/372, InventarioConcurrencia 1/67, Fundación 8/170, Producción 6/316, ProducciónConcurrencia 1/49, ConcesiónConcurrencia 1/91 | PASS |
 | `node --test tests/taller-pendientes.mjs` (6), `npm run lint`, `typecheck`, `build`, Pint de los archivos modificados, `git diff --check` | PASS |
 | `IdentidadSinExposicionTest` | FAIL heredado: las mismas cinco rutas ajenas a Taller. La ruta nueva quedó aprobada |
 | Integridad en la base de revisión: apartados, saldos, custodias, salidas, entregas repetidas y 42 trabajos | PASS, sin descuadres |

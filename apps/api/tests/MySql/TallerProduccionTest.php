@@ -445,6 +445,15 @@ class TallerProduccionTest extends CasoMySql
         );
         $spec = fn (int $registro) => json_decode((string) DB::table('cubiertas_preparacion')->where('registro_id', $registro)->value('especificacion'), true);
 
+        // Sin concesión de la ceremonia, o desde Administración, la corrección no escribe nada.
+        $sinConcesion = $this->cuenta('taller.ajeno.correccion@example.invalid', 'inventario');
+        foreach ([$sinConcesion, $admin] as $ajeno) {
+            $this->actingAs($ajeno, 'web');
+            $this->assertContains($corregir($pedro, $revision, ['accion' => 'quitar'])->status(), [403, 404]);
+        }
+        $this->assertSame(2, DB::table('cubiertas_preparacion')->where('renglon_id', $id)->count());
+        $this->actingAs($taller, 'web');
+
         $corregir($pedro, $revision, ['accion' => 'especificacion', 'especificacion' => ['bordado' => 'Elena M.', 'color' => 'Azul']])->assertUnprocessable();
         $corregir($pedro, $revision, ['accion' => 'especificacion', 'especificacion' => ['talla' => 'M']])->assertUnprocessable();
         $corregir($pedro, $revision, ['accion' => 'especificacion', 'causa' => '  ', 'especificacion' => ['bordado' => 'Pedro D.']])->assertUnprocessable();
