@@ -129,3 +129,9 @@ Las referencias indican el registro histórico o el código contrastado. La prue
 | Sin red, el envío esperaba y salía solo al volver | TanStack Query pausa las mutaciones por defecto. Las escrituras que no admiten cola usan `networkMode: 'always'` y comprueban la conexión antes de guardar la intención. |
 | Una clase de Tailwind no llegaba al CSS de producción | Se armaba en tiempo de ejecución y solo existía porque otro módulo la escribía completa. Escribir cada clase literal y verificar la compilación servida. |
 | El estado elegido era correcto para el lector y no se veía | `aria-pressed` y `aria-current` no traen estilo. El estilo de opción se asocia a esos atributos y se comparte. |
+
+## Integración entre roles en ME-TAL-F4A
+
+- Cancelar en un módulo obliga a revisar cada escritura y cada contador de los módulos que leen esa entidad, no solo el que primero se probó. F3 bloqueaba el despacho y producción seguía escribiendo.
+- Toda captura manual que una persona pueda equivocar necesita su camino de corrección en la misma fase.
+- Un mensaje de error dentro de un formulario se pierde si la actualización retira el formulario. El rechazo debe poder leerse fuera, como la confirmación.

@@ -185,6 +185,39 @@ La entrega y la evidencia están en [ME-TAL-F3](../engineering/ME-TAL-F3.md). La
 - **Devolución.** Puede ser parcial y por condición: apta, dañada o por inspeccionar. Lo dañado no suma a disponibles y deja una incidencia. Se rechaza devolver más de lo pendiente. Con la ceremonia cancelada no se aparta ni se despacha, pero sí se puede devolver.
 - **Integridad.** Cada operación usa una sola transacción, con intención idempotente y huella. Los bloqueos siguen este orden: cuenta, renglón, concesión de ceremonia, concesión de ubicación, existencia y, después, apartado o custodia. Restricciones CHECK impiden saldos negativos y sumas incoherentes. Una revisión vieja recibe 409 y la constancia se puede recuperar. La intención de una operación sin resultado confirmado [sobrevive a una recarga](ME-PWA.md#recuperación-de-taller-en-línea). Cada movimiento registra actor, fecha, referencia `MI-`, artículo, ubicación, cantidad, unidad, condición, motivo y saldo resultante. El historial no se edita. Bajas, pérdidas, correcciones de saldo y traslados quedan diferidos.
 
+## Integración verificada en ME-TAL-F4A
+
+F4A audita el recorrido entre roles y corrige lo que impedía operar. No sustituye a ME-TAL-F4: sus [obligaciones pendientes](#obligaciones-de-f4-que-siguen-abiertas) continúan. La evidencia está en [ME-TAL-F3](../engineering/ME-TAL-F3.md#auditoría-de-integración-me-tal-f4a).
+
+### Fuentes de verdad y responsabilidades
+
+Según las rutas y políticas vigentes. «Vivo» significa que Taller lee el dato actual; «corte», que conserva la copia con la que decidió.
+
+| Dato | Fuente | Crea y modifica | Lo que Taller consume | Cancelar o corregir | Historia que se conserva |
+| --- | --- | --- | --- | --- | --- |
+| Institución y sede | `instituciones`, `sedes` | Solicitud institucional que decide Administración | Nombre y sede en agenda y filtros (vivo) | No hay edición general | La solicitud y su decisión |
+| Evento y ceremonia | `eventos`, `ceremonias` | Administración | Fecha, hora, lugar, estado y previstos (vivo). La necesidad guarda un corte | Solo se cancela un evento futuro. Un cambio de fecha marca la necesidad «Por revisar». Cancelado: nada nuevo; devoluciones, ingreso de lo listo e historial siguen | Evento cancelado y revisiones de necesidad |
+| Graduando | `graduandos` | Administración; Colaborador en lo que creó; Vendedor por alta operativa | Nombre, por la inscripción (vivo) | Corrige quien lo administra | Constancias ya registradas |
+| Inscripción | `registros` | Administración, Colaborador y alta del Vendedor | Conteos y asignación individual por identificador, nunca por nombre | No existe anulación, traslado de ceremonia ni cambio de programa | Todas |
+| Paquete | `paquetes` | Administración | No lo consume (pregunta 22) | Retiro y restauración | Las ventas guardan su instantánea |
+| Venta y abonos | `ventas` y sus líneas | Vendedor registra; Finanzas confirma | No los consume (pregunta 22) | Según Finanzas | Precio y líneas de cada venta |
+| Concesiones | concesiones de ceremonia y ubicación | Administración | Delimitan todo lo que Taller ve y hace | Revocar retira el acceso de inmediato | La concesión revocada |
+| Artículo | `articulos_taller` | Taller | Unidad, modalidad y características pedidas | Activar o desactivar | Nombre copiado en cada movimiento |
+| Necesidad, asignación y especificación | `renglones_preparacion`, `cubiertas_preparacion` | Taller; Administración solo supervisa | Es el dato propio de Taller. Talla y bordado no existen en ningún rol anterior | La asignación se corrige o se quita antes de estar lista. Ya lista: retrabajo y corrección. Ya en inventario: DEC-02 | `revisiones_preparacion` |
+| Existencias, apartados, custodias y movimientos | tablas `*_taller` y `movimientos_inventario` | Taller; Administración crea ubicaciones y supervisa | Saldo propio | No se editan; se compensan con movimientos nuevos | Todo el historial |
+
+No se encontraron duplicaciones innecesarias: el corte de la necesidad, las líneas de venta y los textos del movimiento son instantáneas legítimas. Ninguna acción comercial o académica depende de Taller. Ninguna venta, pago o inscripción genera prendas, apartados ni entregas.
+
+### Reglas que añade F4A
+
+- **Corregir una asignación.** Taller cambia las características o quita la asignación de una persona mientras su prenda no esté lista, con causa y revisión. Quitar solo se admite en «Por hacer». No cambia cantidades confirmadas.
+- **Texto o talla compartidos.** Asignar las mismas características personales a varias personas pide confirmación.
+- **Ceremonia cancelada.** No admite necesidad nueva, edición, asignación, avance, capacidad ni corrección de asignación, y deja de contar como pendiente, con riesgo o sin estimación y de ocupar capacidad compartida. Sigue admitiendo ingresar lo ya listo, avisos, reconocimiento, liberar apartados y recibir devoluciones.
+
+### Obligaciones de F4 que siguen abiertas
+
+UX con personas de la operación, dispositivos físicos, lector de pantalla y ampliación al 200 %, navegador habitual con la actualización de la PWA y la pestaña antigua, versión servida en el entorno de liberación, revisión de las preguntas provisionales y preparación de la liberación. INV-14–17, TAL-02, TAL-10 y TAL-12 no se cierran con F4A.
+
 ## Evidencia de cierre F0A
 
 | Punto de control y nivel | Resultado |

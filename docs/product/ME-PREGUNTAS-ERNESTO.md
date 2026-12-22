@@ -148,3 +148,13 @@ F2 aplicó, sin cerrarlas, estas alternativas provisionales: la 22 no proyecta v
 | 44 | Administración. ¿Quién da de baja una prenda dañada o perdida, quién decide repararla y con qué evidencia? | Queda separada como dañada y con incidencia; la baja y la reparación quedan diferidas. Riesgo: dañadas acumuladas sin resolver. F4. | Abierta |
 | 45 | Taller y Administración. Si el conteo físico no coincide con el saldo, ¿quién corrige y con qué evidencia? | Se reporta como diferencia y el saldo no cambia. La corrección queda diferida. Riesgo: un saldo distinto del real mientras no se resuelva. F4. | Abierta |
 | 46 | Taller. Si se daña o se pierde una prenda personalizada, ¿cuál era y de qué trabajo? ¿Hay que seguir cada pieza o el lote por trabajo? | El inventario cuenta piezas por artículo y ubicación y no sigue piezas individuales: el apartado se limita a lo que el trabajo ingresó en esa ubicación. Como un daño no dice a qué trabajo pertenecía la pieza, de forma provisional se descuenta de lo que cada trabajo puede asegurar. Riesgo: rechazar piezas que sí eran del trabajo; los conteos, las entradas por producción y los daños no bastan para decidirlo. F4. | Abierta |
+
+## Decisiones abiertas tras ME-TAL-F4A
+
+No hay regla aprobada para estos casos. Mientras tanto rige el comportamiento provisional.
+
+| Nº | Pregunta | Comportamiento provisional | Alternativas y recomendación | Estado |
+| --- | --- | --- | --- | --- |
+| 47 | DEC-02. Hay que rehacer una prenda personalizada que ya entró al inventario. ¿Qué pasa con la pieza mala y con la nueva? | La corrección se bloquea y la pantalla pide avisar a Administración. | A) Sacarla como dañada e incidencia y reabrir una unidad en producción. B) Confirmar una necesidad adicional. Se recomienda A: conserva un solo trabajo y explica la pieza; requiere antes la regla de baja (pregunta 44). | Abierta |
+| 48 | DEC-03. Si al cerrar sesión queda una operación sin confirmar en un equipo compartido, ¿se conserva y por cuánto tiempo? | Se avisa antes de cerrar; se conserva en el navegador, visible solo para su cuenta, sin vencimiento. | A) Conservarla y guardar solo identificadores, sin nombres. B) Borrarla al cerrar: riesgo de registrar dos veces. C) Vencerla en un plazo que fije el propietario. Se recomienda A. | Abierta |
+| 49 | DEC-04. ¿Los materiales se cuentan siempre en piezas y el consumo se liga a un trabajo? | Solo piezas enteras; otra unidad se muestra sin movimientos. El consumo no se liga a un trabajo. | A) Mantenerlo. B) Definir unidades (metros, conos) y consumo por trabajo, con nueva migración. Se recomienda A hasta que la operación muestre qué materiales mide. | Abierta |

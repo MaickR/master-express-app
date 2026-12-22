@@ -200,3 +200,50 @@ Partida `8d3a030`. Intervención sobre los hallazgos de la evaluación manual ME
 Suites MySQL de Taller con salida 0: `TallerInventarioTest` 8/372, `TallerInventarioConcurrenciaTest` 1/67, `TallerFundacionTest` 8/170, `TallerProduccionTest` 4/241, `TallerProduccionConcurrenciaTest` 1/49 y `ConcesionTallerConcurrenciaTest` 1/91. `node --test tests/taller-pendientes.mjs`: 6 pruebas. La suite global y la matriz de ocho anchos por tres temas no se repitieron.
 
 NOT TESTED: teléfono físico, lector de pantalla y aceptación humana.
+
+## Auditoría de integración ME-TAL-F4A
+
+Partida `d2b94ea`. Sin migraciones ni dependencias nuevas. Base de revisión `masterexpress_taller_f1` (3391), datos ficticios creados desde la interfaz. Chrome sin interfaz por CDP, una sesión por rol: exploración asistida y emulación, no aceptación humana.
+
+### Recorrido
+
+| Rol | Realizado | Resultado |
+| --- | --- | --- |
+| Administración | Evento y ceremonia, concesión, cambio de fecha, supervisión, cancelación | PASS |
+| Institución | Consulta de programación y graduandos | PASS, solo lectura |
+| Colaborador | Registro e inscripción de tres graduandos | PASS |
+| Vendedor | Alta provisional, venta y abono | PASS con los indicadores de catálogo activos |
+| Finanzas | Confirmación del abono | PASS |
+| Graduando | Portal | PASS, solo lectura; no captura talla ni bordado |
+| Taller | Necesidades, asignación, producción, ingreso, apartado, entrega, préstamo, devolución, daño, liberación | PASS tras las correcciones |
+
+### Hallazgos
+
+| ID | Severidad | Hallazgo y causa | Resultado |
+| --- | --- | --- | --- |
+| F4A-01 | P1 | No se podía corregir un bordado o una asignación equivocada, y un mismo texto se aplicaba a varias personas sin aviso | PASS |
+| F4A-02 | P1 | Producción escribía sobre una ceremonia cancelada y la contaba como pendiente y en la capacidad | PASS |
+| F4A-03 | P2 | «Ya revisé el cambio» se ofrecía para un plazo posterior a la ceremonia, que no se quita así | PASS |
+| F4A-04 | P2 | Una ceremonia sin necesidades se leía en ceros | PASS |
+| F4A-05 | P2 | El despacho bloqueado no llevaba a Producción | PASS |
+| F4A-06 | P2 | Un rechazo se perdía si la actualización retiraba el formulario | PASS |
+| F4A-07 | P2 | Una ceremonia cancelada resumía faltantes y repetía avisos | PASS |
+| F4A-08 | P3 | Nombre repetido en movimientos | PASS |
+| F4A-09 | P2 | La revisión local no activaba catálogo de paquetes ni gastos | Script corregido; NOT TESTED el reinicio de 8011 |
+| F4A-10 | P3 | Administración no ve plazo, fecha ni responsable en sus tarjetas de supervisión, y Acceso de Taller exige buscar | DEFERRED |
+| F4A-11 | P3 | Administración no recibe aviso del trabajo de Taller al cambiar o cancelar | DEFERRED |
+| F4A-12 | P3 | Fuera de Taller: identificadores internos en el detalle de graduando y texto de vinculación contradictorio en el portal | DEFERRED |
+| F4A-13 | P3 | Consultas por fila: 57 en necesidades y 51 en prendas físicas con 12 filas (44 y 34 ms) | DEFERRED |
+| F4A-14 | P3 | La tabla de prendas de una ceremonia cancelada aún muestra «Por cubrir» y «Faltantes» por fila | DEFERRED |
+
+### Verificación
+
+| Prueba | Resultado |
+| --- | --- |
+| Suites MySQL de Taller: Inventario 8/372, InventarioConcurrencia 1/67, Fundación 8/170, Producción 6/313, ProducciónConcurrencia 1/49, ConcesiónConcurrencia 1/91 | PASS |
+| `node --test tests/taller-pendientes.mjs` (6), `npm run lint`, `typecheck`, `build`, Pint de los archivos modificados, `git diff --check` | PASS |
+| `IdentidadSinExposicionTest` | FAIL heredado: las mismas cinco rutas ajenas a Taller. La ruta nueva quedó aprobada |
+| Integridad en la base de revisión: apartados, saldos, custodias, salidas, entregas repetidas y 42 trabajos | PASS, sin descuadres |
+| Última unidad desde dos sesiones, respuesta perdida, sin conexión, cambio de cuenta, sesión desfasada | PASS en Chrome |
+| Pantalla inicial de los siete roles a 390, 768 y 1366 px, claro y oscuro: desborde y errores de consola | PASS |
+| Teléfono físico, lector de pantalla, 200 %, navegador habitual, actualización PWA y aceptación humana | NOT TESTED |

@@ -40,6 +40,8 @@ En Cuentas internas, suspender o reemplazar el rol revoca sesiones. Reactivar co
 
 El vendedor conserva únicamente las ventas propias con asignación vigente. El reemplazo no hereda las ventas del anterior. La pregunta 18 identifica las posibles excepciones aún sin aprobar.
 
+En ME-TAL-F4A, quien opera Taller con la ceremonia concedida puede corregir o quitar la asignación individual que todavía no está lista. Administración no escribe producción. Una ceremonia cancelada no admite preparación ni despacho nuevos.
+
 ## Control financiero por acción
 
 Matriz de `041a982` actualizada en ME-FIN-F1. A representa Administración, F Finanzas y V Vendedor, cada uno sin roles adicionales. El grupo Otras cuentas incluye Colaborador, Graduando, Institución e Inventario sin concesión financiera. Una cuenta suspendida, sesión revocada o cambio de clave pendiente no puede operar. Cada lectura exige autorización vigente.
