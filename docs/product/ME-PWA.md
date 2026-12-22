@@ -66,6 +66,12 @@ Finanzas usa el indicador de conectividad y la pantalla pública de desconexión
 
 Referencias técnicas para la fase de implementación. [Web App Manifest](https://www.w3.org/TR/appmanifest/) · [Background Sync](https://wicg.github.io/background-sync/)
 
+## Recuperación de Taller en línea
+
+Taller no opera sin conexión. Antes de enviar una escritura, guarda en `localStorage` la ruta, la intención, el contenido operativo y una descripción, separados por cuenta y destino. No guarda credenciales ni el token CSRF. Si no puede guardar, no envía.
+
+Tras recargar, la operación aparece como incierta: se puede comprobar la constancia o repetir la misma intención, y no se admite otro contenido en ese formulario hasta resolverla. La copia se borra al conocer un resultado definitivo o con «Dejar de comprobar». No caduca y no viaja a otro dispositivo. La evidencia está en [ME-TAL-F3](../engineering/ME-TAL-F3.md#recuperación-tras-recarga).
+
 ## Recuperación de Finanzas en línea
 
 En F1 el panel y las consultas revalidan la sesión y leen en línea. La búsqueda privada, selección y posición permanecen en memoria por cuenta y entrada. Tras recarga se recuperan solo criterios públicos. Las reglas de intención y recuperación especializada siguientes siguen como objetivos de F2–F3. No se autoriza copia, cola, almacenamiento local de intenciones ni sincronización financiera en segundo plano.
