@@ -123,3 +123,28 @@ Los IDs 1–38 conservan sus decisiones. Taller es el nombre visible acordado de
 | 40 | Taller y Administración. ¿Quién fija plazo y prioridades, qué capacidades y jornadas se pueden configurar y qué umbrales de aviso sirven en la práctica? | Evaluar capacidad declarada por grupo y calendario explícito o método histórico con muestra suficiente. Si carece de datos, mostrar «Sin estimación» y ordenar por plazo confirmado. Diferir productividad inferida y umbrales obligatorios. 7/3/2 días son ejemplos. Riesgo de falsa confianza o doble asignación de capacidad. | F2, TAL-08/09. Abierta. |
 
 F2 aplicó, sin cerrarlas, estas alternativas provisionales: la 22 no proyecta ventas hacia prendas; la 33 mantiene la concesión nominativa y la supervisión de Administración es solo lectura; la 34 usa color, talla, medida de la prenda, bordado y texto, nunca medidas corporales; la 36 abre el trabajo solo al confirmar la necesidad y el avance lo registra quien tiene la ceremonia; la 39 sigue sin elegir un homónimo indistinguible; la 40 exige plazo y jornadas declaradas, y si faltan muestra «Sin estimación». Ninguna queda aprobada por Ernesto.
+
+## Avance provisional en ME-TAL-F3
+
+[Entrega de F3](../engineering/ME-TAL-F3.md). F3 aplica estas alternativas conservadoras. Ninguna queda aprobada por Ernesto y todas se revisan en F4.
+
+| ID | Regla provisional aplicada en F3 | Estado |
+| --- | --- | --- |
+| 22 | El inventario no lee ventas, abonos ni saldos. Apartar, entregar y prestar son acciones manuales a partir de la necesidad confirmada. | Abierta |
+| 33 | Administración crea las ubicaciones y concede cada una, con nombre, a una cuenta Taller. Concederla no abre ceremonias, y conceder una ceremonia no abre ubicaciones. Revocar no borra lo registrado. Administración supervisa en lectura y no registra movimientos físicos. | Abierta |
+| 34 | La modalidad del artículo decide la salida: lo reutilizable se presta con custodia; lo elaborado, personalizado o terminado se entrega; lo consumible solo se consume. | Abierta |
+| 35 | El saldo existe por artículo y ubicación. «Sin conteo inicial» es distinto de un cero verificado. El conteo inicial se registra una sola vez y separa aptas, dañadas y por inspeccionar. Solo se controlan piezas enteras; otra unidad queda fuera del inventario. Sin traslados ni conversiones. | Abierta |
+| 36 | Una prenda elaborada o personalizada entra solo desde su trabajo, con «Llevar al inventario», y nunca más de lo listo. No entra por entrada manual. No hay consumo automático de insumos. | Abierta |
+| 37 | Se aparta solo lo disponible y a petición, parcial y con faltante visible. Se despacha solo lo apartado y preparado. La devolución puede ser parcial y por condición. Si la ceremonia se cancela, no se aparta ni despacha, pero se puede devolver. | Abierta |
+| 38 | El daño separa las piezas y deja una incidencia; la diferencia solo deja la incidencia. Bajas, pérdidas, correcciones de saldo, reparaciones y cobros quedan diferidos y sin acción en pantalla. | Abierta |
+| 39 | Una salida individual exige una persona con prenda lista que se distinga por el programa. Si hay un homónimo indistinguible, la salida se rechaza. | Abierta |
+| 40 | Sin cambios en F3. | Abierta |
+
+| ID nuevo | Rol, contexto y pregunta | Avance provisional, riesgo y revisión | Estado |
+| --- | --- | --- | --- |
+| 41 | Taller. ¿Qué artículos se prestan y cuáles se entregan? ¿Una misma referencia puede prestarse en una ceremonia y entregarse en otra? | Se decide por la modalidad del artículo, no por ceremonia. Si la misma referencia debe salir de las dos formas, hay que crear dos artículos. Riesgo: una devolución esperada que nunca llega o una prenda regalada por error. F4. | Abierta |
+| 42 | Taller y Administración. Una prenda personalizada (con nombre o bordado), ¿puede apartarse desde lo que otro trabajo llevó al inventario? | Solo con lo que su propio trabajo llevó a esa misma ubicación. Riesgo: entregar el bordado de otra persona. F4. | Abierta |
+| 43 | Taller. ¿Lo prestado vuelve siempre a la ubicación de donde salió? | Sí; no hay traslados. Riesgo: un saldo en una ubicación distinta de donde está la prenda. F4. | Abierta |
+| 44 | Administración. ¿Quién da de baja una prenda dañada o perdida, quién decide repararla y con qué evidencia? | Queda separada como dañada y con incidencia; la baja y la reparación quedan diferidas. Riesgo: dañadas acumuladas sin resolver. F4. | Abierta |
+| 45 | Taller y Administración. Si el conteo físico no coincide con el saldo, ¿quién corrige y con qué evidencia? | Se reporta como diferencia y el saldo no cambia. La corrección queda diferida. Riesgo: un saldo distinto del real mientras no se resuelva. F4. | Abierta |
+| 46 | Taller. Si se daña o se pierde una prenda personalizada, ¿cuál era y de qué trabajo? ¿Hay que seguir cada pieza o el lote por trabajo? | El inventario cuenta piezas por artículo y ubicación y no sigue piezas individuales: el apartado se limita a lo que el trabajo ingresó en esa ubicación, pero un daño reduce el total sin decir a qué trabajo pertenecía. Riesgo: un trabajo puede apartar piezas que físicamente eran de otro. F4. | Abierta |

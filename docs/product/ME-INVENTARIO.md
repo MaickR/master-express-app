@@ -171,6 +171,19 @@ La entrega y la evidencia están en [ME-TAL-F2](../engineering/ME-TAL-F2.md). F2
 
 **P0.** Panel por capacidades disponibles, Ceremonias y graduandos autorizados, necesidades configurables, producción transversal con avance y supervisión, alertas simples y operación física trazable por Inventario. **P1.** Refinar capacidad con historia suficiente, semáforos ajustables por contexto y habilitar colaboración puntual si aporta y se autoriza. **P2.** Exportaciones contextuales, transferencias, etiquetas por pieza o captura local persistente cuando la operación demuestre que las necesita. **P3.** Compras, proveedores, valuación, contabilidad, editor gráfico y automatización industrial fuera del núcleo.
 
+## Contrato implementado en ME-TAL-F3
+
+La entrega y la evidencia están en [ME-TAL-F3](../engineering/ME-TAL-F3.md). Las reglas provisionales están en [ME-PREGUNTAS-ERNESTO](ME-PREGUNTAS-ERNESTO.md#avance-provisional-en-me-tal-f3).
+
+- **Navegación.** Panel Principal, Ceremonias, Producción e Inventario. Inventario tiene tres destinos: Existencias, Movimientos y Ubicaciones. Cada ceremonia muestra sus Prendas físicas: necesarias, apartadas para ceremonias, entregadas, prestadas pendientes de devolución, por cubrir, disponibles, faltantes e incidencias.
+- **Saldo.** El saldo existe por artículo y ubicación (`existencias_taller`). Disponibles = aptas − apartadas. Las dañadas y las que están por inspeccionar no son disponibles. Las prestadas están fuera del almacén, viven en `custodias_taller` y no cuentan como existencia. Solo se controlan piezas enteras; un artículo con otra unidad se muestra, pero no admite movimientos.
+- **Sin conteo inicial.** Mientras no se cuenta, el saldo es nulo y la pantalla dice «Sin conteo inicial». Un conteo en cero queda registrado como cero verificado. El conteo inicial se registra una sola vez; después solo hay movimientos.
+- **Producción → inventario.** Una prenda lista no entra sola. Las elaboradas y personalizadas entran desde su trabajo con «Llevar al inventario», hasta el número de listas (`renglones_preparacion.ingresadas_inventario`). No admiten entrada manual: así no se cuentan dos veces. Las terminadas entran por «Entrada de prendas terminadas» y los consumibles por «Entrada de material».
+- **Apartado.** Se aparta a petición, solo lo disponible en una ubicación autorizada y sin superar lo que falta por cubrir. Lo que no alcanza queda como faltante. Una personalizada solo se aparta con lo que llevó al inventario su propio trabajo. Liberar devuelve las piezas pendientes a disponibles.
+- **Salida.** La modalidad decide el tipo de salida: lo reutilizable se presta y crea una custodia; lo demás se entrega de forma definitiva. Solo sale lo apartado y lo preparado en Producción, para el grupo o para una persona con prenda lista que se distinga por el programa. Un homónimo indistinguible se rechaza.
+- **Devolución.** Puede ser parcial y por condición: apta, dañada o por inspeccionar. Lo dañado no suma a disponibles y deja una incidencia. Se rechaza devolver más de lo pendiente. Con la ceremonia cancelada no se aparta ni se despacha, pero sí se puede devolver.
+- **Integridad.** Cada operación usa una sola transacción, con intención idempotente y huella. Los bloqueos siguen este orden: cuenta, renglón, concesión de ceremonia, concesión de ubicación, existencia y, después, apartado o custodia. Restricciones CHECK impiden saldos negativos y sumas incoherentes. Una revisión vieja recibe 409 y la constancia se puede recuperar. Cada movimiento registra actor, fecha, referencia `MI-`, artículo, ubicación, cantidad, unidad, condición, motivo y saldo resultante. El historial no se edita. Bajas, pérdidas, correcciones de saldo y traslados quedan diferidos.
+
 ## Evidencia de cierre F0A
 
 | Punto de control y nivel | Resultado |

@@ -28,6 +28,8 @@ El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habili
 
 Graduando e Institución no reciben facultades nuevas. Taller, código `inventario`, consulta y registra producción solo en las ceremonias concedidas. Administración supervisa esa misma proyección y no recibe una escritura nueva. La [entrega de ME-TAL-F2](../engineering/ME-TAL-F2.md) precisa el contrato. La validación comercial del ámbito sigue abierta.
 
+Desde ME-TAL-F3, Taller registra movimientos físicos solo en las ubicaciones que Administración le concede con nombre: conteo inicial, entradas, ingreso desde producción, consumo, daño, inspección, diferencia, apartado, liberación, entrega, préstamo y devolución. Con la concesión de ubicación no se abren ceremonias, y con la de ceremonia no se abren ubicaciones; apartar y despachar exigen las dos. Administración crea, edita e inactiva ubicaciones, concede y revoca su acceso y supervisa existencias y movimientos en lectura, sin escritura física (403). Vendedor, Finanzas, Colaborador, Graduando e Institución no ven el inventario (403). La [entrega de ME-TAL-F3](../engineering/ME-TAL-F3.md) precisa el contrato.
+
 ## Historial y acceso vigente
 
 La recuperación de un alta operativa requiere el rol Vendedor, la cuenta autora y la autorización vigente de la misma ceremonia. Una preparación del dispositivo solo conserva el contexto para retomar la tarea.

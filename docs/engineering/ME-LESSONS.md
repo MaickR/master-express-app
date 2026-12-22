@@ -96,3 +96,22 @@ Las referencias indican el registro histórico o el código contrastado. La prue
 | El código nuevo estaba en Git y el propietario vio la interfaz del 14 de diciembre | `index-Din3zPiE.js` seguía respondiendo 200 y la pestaña abierta no volvía a pedir el HTML. Hay que retirar los assets ajenos y recargar el documento sin borrar IndexedDB. ME-REG-QA-VERSION-01 |
 | «Por verificar» se partía en la columna Estado al 10 % | El indicador corto va en una línea y la columna cede el ancho. Si no cabe, se usa la tarjeta. ME-REG-DESIGN-02 |
 | Recargar el documento al detectar otra compilación puede cortar un pago a medias | La página espera a que no haya diálogo ni campos modificados. El Service Worker avisa y no navega por su cuenta |
+
+### Inventario de Taller en ME-TAL-F3
+
+| Hallazgo | Causa y prevención |
+| --- | --- |
+| Después de «Comprobar resultado», la operación siguiente recibía 409 | El formulario reutilizaba la intención ya resuelta. Una intención registrada, comprobada o descartada no se vuelve a enviar con otro contenido. F30-01 |
+| Una cantidad inválida desaparecía y se guardaba el resto | El formulario omitía el campo que no pasaba la validación. Un valor inválido detiene todo el envío y el error se muestra junto a su campo. F30-03 |
+| El formulario quedaba bloqueado tras un error local | El estado «ocupado» se marcaba antes de validar. Solo una solicitud en curso marca el formulario como ocupado; la revalidación posterior no lo bloquea. F30-01 |
+| Una pestaña abierta seguía con la compilación anterior | El vigilante dependía del Service Worker. Se compara la compilación servida por separado y se recarga una sola vez, cuando no hay una edición abierta. F30-05 |
+| Registros válidos recibían 429 | Los grupos `throttle` sin prefijo comparten la clave de la cuenta. Cada grupo de Taller lleva su prefijo, y el inventario tiene su propio contador de lecturas, porque una pantalla de ceremonia consulta producción y prendas a la vez. F3.0 y F3D |
+| Ante un 429 la consulta decía «Revisa la conexión» | Un límite de solicitudes no es un fallo de red. El aviso dice que hubo muchas consultas seguidas y cuánto esperar. F3D |
+| La memoria de la pestaña se pierde al recargar el documento | La recuperación de una operación incierta vive en la pestaña. Las pruebas de reingreso no deben navegar con recarga completa; tras recargar, la constancia sigue en el servidor y aparece en el historial. F30-02 |
+| Una prueba repetida sobre la base de revisión cambia el caso numérico | Los guiones de recorrido son acumulativos. Para acreditar el caso completo hay que usar un artículo y una necesidad nuevos en cada ejecución. F3D |
+| Un indicador mostraba 0 mientras la consulta cargaba, fallaba o venía por páginas | Un valor desconocido no es un cero confirmado. `Indicador` muestra «—» con «Sin dato todavía» para lectores de pantalla y la etiqueta dice cuándo la cifra cubre solo una página o las 50 últimas incidencias. |
+| La necesidad confirmada podía bajar de lo ya apartado, entregado o prestado | La corrección solo miraba el trabajo de producción. Toda operación que reduce una cantidad debe contrastarla con los compromisos físicos de la otra mitad del sistema, dentro de la misma transacción y con la prueba que la reproduce. |
+| Una prenda personalizada podía apartarse en una ubicación donde solo había prendas de otro trabajo | La cuota propia se calculaba sobre el total del trabajo. Se calcula por ubicación con los movimientos `entrada_produccion` y los apartados de esa ubicación. Un inventario por conteo no sigue piezas individuales: la atribución tras daños queda como decisión pendiente. |
+| El guion de QA no abría Chrome con rutas de perfil relativas | Chrome ignora un `--user-data-dir` relativo y se cierra con el código 13. La ruta del perfil se resuelve siempre como absoluta. |
+| Sin red, la consulta quedaba en «Consultando…» | TanStack Query pausa la consulta sin red en lugar de fallar. El aviso de la pantalla lee el estado de conexión además del error de la consulta. |
+| El campo de fecha perdía el contorno de foco al pasar al selector de calendario | El control nativo recibe el foco dentro del campo y `:focus` deja de coincidir. Los campos de fecha usan `focus-within`. |
