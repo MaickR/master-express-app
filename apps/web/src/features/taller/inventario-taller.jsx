@@ -284,7 +284,7 @@ function Existencias({ actorId, ubicaciones, filtros, actualizar }) {
     <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
       <Indicador etiqueta="Prestadas, pendientes de devolución" valor={prestadas ? prestadas.reduce((suma, fila) => suma + fila.pendientes, 0) : null} tono="aviso" />
       <Indicador etiqueta={lista && lista.length >= 50 ? 'Incidencias recientes (las 50 últimas)' : 'Incidencias registradas'} valor={lista ? lista.length : null} tono="aviso" />
-      <Indicador etiqueta={hayMasPaginas ? 'Sin conteo inicial en esta página' : 'Artículos sin conteo inicial'} valor={datos ? datos.data.filter(fila => !fila.contada && fila.admite_inventario).length : null} tono="aviso" />
+      <Indicador etiqueta={hayMasPaginas ? 'Sin conteo inicial en esta página' : filtros.q ? 'Sin conteo inicial en esta búsqueda' : 'Artículos sin conteo inicial'} valor={datos ? datos.data.filter(fila => !fila.contada && fila.admite_inventario).length : null} tono="aviso" />
     </div>
     <AvisoInventario consulta={consulta} vacio={datos?.data.length === 0 ? (filtros.q ? 'No hay artículos con ese nombre.' : 'Todavía no hay artículos. Se crean en Producción, en Artículos.') : ''} />
     {datos && datos.data.length > 0 && <TablaAdaptable etiqueta={'Existencias en ' + (datos.ubicacion?.nombre ?? '')}
