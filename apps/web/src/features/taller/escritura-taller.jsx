@@ -55,6 +55,18 @@ function anunciar(clave, entrada, recibo) {
   });
 }
 
+// * Un rechazo se lee dentro del formulario. Si la actualización lo retira de la pantalla, se avisa fuera.
+function avisarRechazo(clave, error, descripcion) {
+  if (montadas.has(clave) || memoria.get(clave)?.incierta || clave.split(':')[0] !== cuentaVisible) return;
+  cerrarConfirmacion();
+  confirmacion = 'taller-rechazo-' + clave;
+  toast.error('No se registró', {
+    id: confirmacion,
+    description: [descripcion, Object.values(error.mensajes ?? {})[0] ?? mensajeEscritura(error)].filter(Boolean).join(' · '),
+    duration: 10000,
+  });
+}
+
 /** Operaciones de la cuenta que siguen sin resultado, también las guardadas por otra ventana. */
 export function contarPendientes(actorId) {
   return listarPendientes(actorId + ':').length;
@@ -253,7 +265,9 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
       }
     },
     // * La consulta se renueva aparte: el formulario no queda en «Guardando…» mientras llega.
-    onSettled: () => { void refrescar(); },
+    onSettled: (_, error) => {
+      void refrescar().then(() => { if (error) setTimeout(() => avisarRechazo(clave, error, descripcion), 200); });
+    },
   });
   const entrada = memoria.get(clave) ?? null;
   return {

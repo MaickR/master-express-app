@@ -632,7 +632,7 @@ export function TablaMovimientos({ filas, alAbrir }) {
     presentar={fila => [
       alAbrir ? <button key="r" type="button" className="min-h-11 font-semibold underline" aria-label={'Ver constancia ' + fila.referencia} onClick={() => alAbrir(fila.id)}>{fila.referencia}</button> : fila.referencia,
       fechaColombiana(fila.fecha), tiposMovimiento[fila.tipo] ?? 'Movimiento', fila.articulo + ' · ' + fila.ubicacion, fila.cantidad,
-      [fila.motivo, fila.ceremonia, fila.persona, detalleCondicion(fila.detalle)].filter(Boolean).join(' · '), fila.actor,
+      [fila.motivo, fila.ceremonia, fila.persona && !fila.motivo.endsWith(fila.persona) ? fila.persona : null, detalleCondicion(fila.detalle)].filter(Boolean).join(' · '), fila.actor,
     ]} />;
 }
 
@@ -771,7 +771,7 @@ function DetallePrendaFisica({ actorId, fila, ceremonia, cancelada, alAbrirTraba
     {!fila.articulo_activo && <p role="status" className="text-sm">El artículo está inactivo: no se puede apartar más.</p>}
     {!cancelada && fila.articulo_activo && fila.por_cubrir > 0 && <Apartar actorId={actorId} fila={fila} ceremonia={ceremonia} />}
     {!cancelada && fila.por_cubrir === 0 && <p role="status" className="text-sm font-semibold">Esta necesidad ya está cubierta.</p>}
-    {conPendientes.map(apartado => <Apartado key={apartado.id} actorId={actorId} fila={fila} ceremonia={ceremonia} apartado={apartado} cancelada={cancelada} />)}
+    {conPendientes.map(apartado => <Apartado key={apartado.id} actorId={actorId} fila={fila} ceremonia={ceremonia} apartado={apartado} cancelada={cancelada} alAbrirTrabajo={alAbrirTrabajo} />)}
     {fila.custodias.length > 0 && <button type="button" className="min-h-11 justify-self-start font-semibold underline" onClick={() => irA('titulo-prestamos-ceremonia')}>Ir a las devoluciones pendientes</button>}
   </>;
 }
@@ -824,17 +824,17 @@ function Apartar({ actorId, fila, ceremonia }) {
   </form>;
 }
 
-function Apartado({ actorId, fila, ceremonia, apartado, cancelada }) {
+function Apartado({ actorId, fila, ceremonia, apartado, cancelada, alAbrirTrabajo }) {
   const prestamo = fila.salida === 'prestamo';
   return <div className="grid gap-3 rounded-lg border p-3">
     <p className="font-semibold">{[cuantas(apartado.pendientes, 'apartada', 'apartadas') + ' en ' + apartado.ubicacion, apartado.entregadas && cuantas(apartado.entregadas, 'entregada', 'entregadas'), apartado.prestadas && cuantas(apartado.prestadas, 'prestada', 'prestadas'), apartado.liberadas && cuantas(apartado.liberadas, 'liberada', 'liberadas')].filter(Boolean).join(' · ')}</p>
     {!apartado.autorizada && <p role="status" className="text-sm">Ya no tienes acceso a {apartado.ubicacion}. Pide a Administración el acceso para despachar o liberar.</p>}
-    {apartado.autorizada && !cancelada && <Salida actorId={actorId} fila={fila} ceremonia={ceremonia} apartado={apartado} prestamo={prestamo} />}
+    {apartado.autorizada && !cancelada && <Salida actorId={actorId} fila={fila} ceremonia={ceremonia} apartado={apartado} prestamo={prestamo} alAbrirTrabajo={alAbrirTrabajo} />}
     {apartado.autorizada && <Seccion titulo="Liberar apartadas"><Liberar actorId={actorId} fila={fila} ceremonia={ceremonia} apartado={apartado} /></Seccion>}
   </div>;
 }
 
-function Salida({ actorId, fila, ceremonia, apartado, prestamo }) {
+function Salida({ actorId, fila, ceremonia, apartado, prestamo, alAbrirTrabajo }) {
   // * Una entrega no vuelve: antes de registrarla se muestra qué, cuánto, en qué ceremonia y para quién.
   const [porConfirmar, fijarPorConfirmar] = useState(null);
   const escritura = useEscritura(actorId, 'apartado-' + apartado.id, 'salida', prestamo ? 'Prestar prendas' : 'Entregar prendas');
@@ -847,7 +847,10 @@ function Salida({ actorId, fila, ceremonia, apartado, prestamo }) {
   const maximo = Math.min(apartado.pendientes, limite);
   const verbo = prestamo ? 'Prestar' : 'Entregar';
   if (fila.listas_sin_salida === 0 && personas.length === 0) {
-    return <p role="status" className="text-sm">{fila.produccion || fila.listas > 0 ? 'No hay prendas marcadas como listas sin despachar. Registra primero la preparación en Producción.' : 'Para despachar, primero marca en Producción cuántas quedaron preparadas.'}</p>;
+    return <div className="grid justify-items-start gap-2">
+      <p role="status" className="text-sm">{fila.produccion || fila.listas > 0 ? 'No hay prendas marcadas como listas sin despachar. Registra primero la preparación en Producción.' : 'Para despachar, primero marca en Producción cuántas quedaron preparadas.'}</p>
+      {alAbrirTrabajo && <button type="button" className={secundario} onClick={() => alAbrirTrabajo(fila.id)}>Preparar en Producción</button>}
+    </div>;
   }
   return <form className="grid gap-3" noValidate aria-busy={escritura.ocupada} onSubmit={evento => {
     evento.preventDefault();
