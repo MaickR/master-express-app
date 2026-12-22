@@ -601,14 +601,14 @@ class InventarioTaller
                     $listas = (int) $renglon->colectivo_listas - $salidas;
                     abort_if($cantidad > $listas, 422, $listas <= 0
                         ? 'No hay prendas del grupo marcadas como listas en Producción. Registra primero la preparación.'
-                        : 'Solo hay '.$listas.' del grupo preparadas y sin despachar. Registra la preparación del resto en Producción.');
+                        : 'Solo hay '.$listas.$this->plural($listas, ' del grupo preparada', ' del grupo preparadas').' y sin despachar. Registra la preparación del resto en Producción.');
                 } else {
                     $persona = $this->personaLista($renglon->id, $registro);
                     $salidas = (int) DB::table('salidas_taller')->where('renglon_id', $renglon->id)->where('registro_id', $registro)->sum('cantidad');
                     $listas = (int) $persona->cantidad - $salidas;
                     abort_if($cantidad > $listas, 422, $listas <= 0
                         ? 'A '.$persona->nombre_completo.' ya se le despachó lo preparado.'
-                        : 'Para '.$persona->nombre_completo.' solo hay '.$listas.' preparadas sin despachar.');
+                        : 'Para '.$persona->nombre_completo.' solo hay '.$listas.$this->plural($listas, ' preparada', ' preparadas').' sin despachar.');
                 }
                 $prestamo = $this->retornable($articulo);
                 $this->actualizarExistencia($existencia, [

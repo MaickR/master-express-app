@@ -925,7 +925,7 @@ function Devolucion({ actorId, custodia }) {
     if (escritura.ocupada) return;
     const [aptas, danadas, inspeccion] = leidas;
     const errores = {
-      aptas: aptas.error || (!aptas.error && !danadas.error && !inspeccion.error && suma === 0 ? 'Indica cuántas vuelven y en qué condición.' : '') || (suma > custodia.pendientes ? `Solo quedan ${custodia.pendientes} pendientes de devolución.` : ''),
+      aptas: aptas.error || (!aptas.error && !danadas.error && !inspeccion.error && suma === 0 ? 'Indica cuántas vuelven y en qué condición.' : '') || (suma > custodia.pendientes ? `Solo ${custodia.pendientes === 1 ? 'queda 1 pendiente' : `quedan ${custodia.pendientes} pendientes`} de devolución.` : ''),
       danadas: danadas.error, por_inspeccionar: inspeccion.error,
     };
     formulario.fijarErrores(errores);
@@ -968,7 +968,7 @@ export function LlevarAlInventario({ actorId, trabajo }) {
       evento.preventDefault();
       if (escritura.ocupada) return;
       const cantidad = validarCantidad(valores.cantidad);
-      const errores = { cantidad: cantidad.error || (cantidad.valor > fila.por_ingresar ? `Solo hay ${fila.por_ingresar} listas que todavía no están en el inventario.` : '') };
+      const errores = { cantidad: cantidad.error || (cantidad.valor > fila.por_ingresar ? `Solo hay ${fila.por_ingresar === 1 ? '1 lista que todavía no está' : `${fila.por_ingresar} listas que todavía no están`} en el inventario.` : '') };
       formulario.fijarErrores(errores);
       if (errores.cantidad) return;
       void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + fila.id + '/ingresos', cuerpo: { revision: fila.revision, ubicacion_id: Number(ubicacionElegida), cantidad: cantidad.valor },

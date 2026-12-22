@@ -46,7 +46,7 @@ function Barra({ listas, total }) {
     <div className="h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${listas} de ${total} listas`}>
       <div className="h-full bg-exito" style={{ width: `${porcentaje}%` }} />
     </div>
-    <p className="mt-2 text-sm">{listas} de {total} listas. Faltan {Math.max(0, total - listas)}.</p>
+    <p className="mt-2 text-sm">{listas} de {total} listas. {total - listas === 1 ? 'Falta 1' : `Faltan ${Math.max(0, total - listas)}`}.</p>
   </div>;
 }
 
