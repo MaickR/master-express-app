@@ -185,3 +185,18 @@ La suite global se ejecutó antes de las correcciones de backend; después se re
 - **`taller-aceptacion.ps1 -Iniciar` termina con error aunque el servidor queda arriba (herramienta).** Espera `artisan serve` y quien escucha es su proceso hijo. No se modificó.
 - **Administración: «No se pudo consultar el total de gastos» (ajeno a F3).** `gastos.habilitados` está desactivado en el servidor de QA.
 - **Guion de QA con perfil relativo (herramienta).** Chrome ignora `--user-data-dir` relativo; la ruta se resuelve como absoluta.
+
+## Correcciones posteriores de ME-TAL-UX-02
+
+Partida `8d3a030`. Intervención sobre los hallazgos de la evaluación manual ME-TAL-UX-01. Sin migraciones ni dependencias nuevas.
+
+| Hallazgo | Resultado | Acreditación |
+| --- | --- | --- |
+| UX-01, 05, 11, 12 · confirmaciones, sin conexión, recuperación y entrega | PASS | Chrome: constancia única, sin envío sin red ni al reconectar, respuesta perdida con una sola escritura, aislamiento por cuenta, entrega cancelada y confirmada |
+| UX-02, 03, 07, 15 · graduandos del trabajo, disponibilidad e historial | PASS | `TallerInventarioTest` (8 pruebas, 372 aserciones) y Chrome |
+| UX-04, 06, 08, 09, 10, 13, 14, 18, 19 · recorrido y composición | PASS en Chrome | Escritorio, tableta y 390 px, claro y oscuro. Sin desborde en las vistas medidas |
+| UX-16, 17 y DEC-01 a 04 | DEFERRED | Fuera del alcance |
+
+Suites MySQL de Taller con salida 0: `TallerInventarioTest` 8/372, `TallerInventarioConcurrenciaTest` 1/67, `TallerFundacionTest` 8/170, `TallerProduccionTest` 4/241, `TallerProduccionConcurrenciaTest` 1/49 y `ConcesionTallerConcurrenciaTest` 1/91. `node --test tests/taller-pendientes.mjs`: 6 pruebas. La suite global y la matriz de ocho anchos por tres temas no se repitieron.
+
+NOT TESTED: teléfono físico, lector de pantalla y aceptación humana.

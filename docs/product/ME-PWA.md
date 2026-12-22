@@ -70,7 +70,9 @@ Referencias técnicas para la fase de implementación. [Web App Manifest](https:
 
 Taller no opera sin conexión. Antes de enviar una escritura, guarda en `localStorage` la ruta, la intención, el contenido operativo y una descripción, separados por cuenta y destino. No guarda credenciales ni el token CSRF. Si no puede guardar, no envía.
 
-Tras recargar, la operación aparece como incierta: se puede comprobar la constancia o repetir la misma intención, y no se admite otro contenido en ese formulario hasta resolverla. La copia se borra al conocer un resultado definitivo o con «Dejar de comprobar». No caduca y no viaja a otro dispositivo. La evidencia está en [ME-TAL-F3](../engineering/ME-TAL-F3.md#recuperación-tras-recarga).
+Sin conexión no se envía ni se encola: la pantalla dice que no quedó registrado, conserva los campos y la persona decide cuándo volver a enviar; recuperar la red no envía nada. Si la solicitud ya pudo llegar al servidor, la operación queda incierta. Su resumen identifica acción, artículo, cantidad, contexto y momento, y cerrar sesión con pendientes pide confirmación.
+
+Tras recargar, la operación aparece como incierta: se puede comprobar la constancia o repetir la misma intención, y no se admite otro contenido en ese formulario hasta resolverla. La copia se borra al conocer un resultado definitivo o con «Dejar de comprobar». No caduca, no se borra al cerrar sesión y no viaja a otro dispositivo: en un equipo compartido, quien acceda al almacenamiento del navegador puede leer ese resumen. La conservación sigue pendiente de decisión. La evidencia está en [ME-TAL-F3](../engineering/ME-TAL-F3.md#recuperación-tras-recarga).
 
 ## Recuperación de Finanzas en línea
 

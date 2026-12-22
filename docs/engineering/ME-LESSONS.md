@@ -119,3 +119,13 @@ Las referencias indican el registro histórico o el código contrastado. La prue
 | La prenda personalizada se seguía ofreciendo después de un daño sin saber de qué trabajo era | Si el inventario cuenta por artículo y ubicación, una baja se descuenta de lo asegurable de cada trabajo hasta que se decida cómo identificar las piezas. |
 | Resolver una operación desde el aviso global la hacía desaparecer sin constancia | Toda vía de recuperación termina mostrando qué se registró. |
 | El guion de QA fallaba con datos acumulados o al escribir antes del refresco | Buscar en todas las páginas y esperar la revisión nueva antes de la siguiente escritura. |
+
+### Correcciones de Taller en ME-TAL-UX-02
+
+| Hallazgo | Causa y prevención |
+| --- | --- |
+| La constancia desaparecía o quedaba fija sobre otra pantalla | Vivía dentro del formulario que la producía. La confirmación se anuncia desde la capa de escritura, una vez por intención, y se retira al cambiar de destino o de cuenta. |
+| La pantalla ofrecía unidades que la escritura rechazaba | La consulta y el comando calculaban la disponibilidad por separado. Ambos usan la misma función, y la prueba compara lo mostrado con lo admitido. |
+| Sin red, el envío esperaba y salía solo al volver | TanStack Query pausa las mutaciones por defecto. Las escrituras que no admiten cola usan `networkMode: 'always'` y comprueban la conexión antes de guardar la intención. |
+| Una clase de Tailwind no llegaba al CSS de producción | Se armaba en tiempo de ejecución y solo existía porque otro módulo la escribía completa. Escribir cada clase literal y verificar la compilación servida. |
+| El estado elegido era correcto para el lector y no se veía | `aria-pressed` y `aria-current` no traen estilo. El estilo de opción se asocia a esos atributos y se comparte. |
