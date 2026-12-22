@@ -63,6 +63,7 @@ function Conteos({ fila }) {
     <EstadoOperativo tono="info" continuo>{fila.inscritos_efectivos === 1 ? '1 inscrito' : `${fila.inscritos_efectivos} inscritos`}</EstadoOperativo>
     {fila.inscripciones_provisionales > 0 && <EstadoOperativo tono="aviso" continuo>{fila.inscripciones_provisionales === 1 ? '1 provisional' : `${fila.inscripciones_provisionales} provisionales`}</EstadoOperativo>}
     <EstadoOperativo continuo>{fila.estimacion_asistentes === null ? 'Sin estimación' : `Estimación ${fila.estimacion_asistentes}`}</EstadoOperativo>
+    {fila.necesidades === 0 && fila.inscritos_efectivos > 0 && ['proximo', 'en_ejecucion'].includes(fila.estado) && <EstadoOperativo tono="aviso" continuo>Sin necesidades definidas</EstadoOperativo>}
   </div>;
 }
 
@@ -238,11 +239,11 @@ function Graduandos({ consulta, detalle, titulo, buscar, alBuscar, alPaginar, al
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo={fila?.nombre ?? 'Ceremonia'} icono={GraduationCap} ayuda={<AyudaModulo id="graduandos-taller" />}
       descripcion={fila ? `${fila.institucion}. ${contexto(fila)}` : 'Consulta los graduandos inscritos.'} />
     {fila && <Conteos fila={fila} />}
-    {!retirado && <ResumenCeremonia necesidades={necesidades} fisico={fisico} inscritos={fila?.inscritos_efectivos} alIr={irAParte} />}
+    {!retirado && <ResumenCeremonia necesidades={necesidades} fisico={fisico} inscritos={fila?.inscritos_efectivos} cancelada={fila?.estado === 'cancelado'} alIr={irAParte} />}
     <nav aria-label="Apartados de la ceremonia" className="flex flex-wrap gap-2">
       {partes.map(([id, etiqueta]) => <button key={id} type="button" className={claseOpcion} aria-current={id === actual ? 'page' : undefined} onClick={() => alCambiarParte(id)}>{etiqueta}</button>)}
     </nav>
-    {actual === 'necesidades' && ceremoniaId && <PreparacionCeremonia actorId={actorId} ceremoniaId={ceremoniaId} ceremonia={fila?.nombre ?? ''} alAbrirTrabajo={alAbrirTrabajo} />}
+    {actual === 'necesidades' && ceremoniaId && <PreparacionCeremonia actorId={actorId} ceremoniaId={ceremoniaId} ceremonia={fila?.nombre ?? ''} cancelada={fila?.estado === 'cancelado'} alAbrirTrabajo={alAbrirTrabajo} />}
     {actual === 'prendas' && ceremoniaId && !retirado && <PrendasFisicas actorId={actorId} ceremoniaId={ceremoniaId} ceremonia={fila?.nombre ?? ''} alAbrirTrabajo={alAbrirTrabajo} alContar={alContar} />}
     {actual === 'graduandos' && <><h2 id="titulo-graduandos" className="scroll-mt-20 font-heading text-xl font-semibold">Graduandos</h2>
     <AvisoConsulta consulta={detalle.isError ? detalle : consulta} generado={lista?.generado_en ?? datosAutorizados(detalle)?.generado_en} />
@@ -309,15 +310,22 @@ function Cifra({ etiqueta, valor, tono, alAbrir }) {
 }
 
 /** Cómo va la ceremonia, con acceso directo a cada apartado. */
-function ResumenCeremonia({ necesidades, fisico, inscritos, alIr }) {
+function ResumenCeremonia({ necesidades, fisico, inscritos, cancelada, alIr }) {
   const piezas = fisico?.filter(item => item.admite_inventario);
   const suma = campo => piezas ? piezas.reduce((total, item) => total + item[campo], 0) : null;
   // * Si alguna prenda no tiene conteo, el total de faltantes no se conoce.
   const faltantes = piezas && piezas.every(item => item.faltantes !== null) ? suma('faltantes') : null;
+  // * Sin necesidades, unos ceros se leerían como «todo cubierto».
+  if (!cancelada && necesidades?.length === 0) {
+    return <p className="rounded-xl border border-aviso bg-aviso-suave p-3 text-sm">Esta ceremonia todavía no tiene necesidades definidas. {inscritos === 1 ? 'Hay 1 inscrito.' : inscritos > 0 ? `Hay ${inscritos} inscritos.` : ''}</p>;
+  }
   return <nav aria-label="Resumen de la ceremonia" className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+    {/* * Cancelada: nada queda por cubrir; solo importa lo que aún debe volver. */}
+    {!cancelada && <>
     <Cifra etiqueta="Por definir" valor={necesidades ? necesidades.filter(item => item.estado_necesidad === 'por_definir').length : null} tono="aviso" alAbrir={() => alIr('necesidades', 'titulo-necesidades')} />
     <Cifra etiqueta="Prendas por cubrir" valor={suma('por_cubrir')} alAbrir={() => alIr('prendas', 'titulo-prendas-fisicas')} />
     <Cifra etiqueta={faltantes === null && piezas ? 'Faltantes (hay sin contar)' : 'Faltantes'} valor={faltantes} tono="aviso" alAbrir={() => alIr('prendas', 'titulo-prendas-fisicas')} />
+    </>}
     <Cifra etiqueta="Prestadas por recibir" valor={suma('pendientes_devolucion')} tono="aviso" alAbrir={() => alIr('prendas', suma('pendientes_devolucion') > 0 ? 'titulo-prestamos-ceremonia' : 'titulo-prendas-fisicas')} />
     <Cifra etiqueta="Graduandos" valor={inscritos} alAbrir={() => alIr('graduandos', 'titulo-graduandos')} />
   </nav>;

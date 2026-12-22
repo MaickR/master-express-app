@@ -92,6 +92,7 @@ Route::middleware(['auth:web', 'throttle:30,1,taller-registro:'])->prefix('talle
     Route::post('/ceremonias/{ceremonia}/necesidades', 'crearNecesidad')->whereNumber('ceremonia');
     Route::post('/renglones/{renglon}', 'actualizarNecesidad')->whereNumber('renglon');
     Route::post('/renglones/{renglon}/asignaciones', 'asignar')->whereNumber('renglon');
+    Route::post('/renglones/{renglon}/asignaciones/{registro}', 'corregirAsignacion')->whereNumber(['renglon', 'registro']);
     Route::post('/renglones/{renglon}/avances', 'avanzar')->whereNumber('renglon');
     Route::post('/renglones/{renglon}/avisos', 'aviso')->whereNumber('renglon');
     Route::post('/renglones/{renglon}/avisos/{aviso}/cierre', 'cerrarAviso')->whereNumber(['renglon', 'aviso']);

@@ -140,6 +140,24 @@ class ProduccionTallerController extends Controller
         return $this->responder($this->produccion->asignar($this->cuenta($request), $renglon, $datos['intencion'], $datos));
     }
 
+    public function corregirAsignacion(Request $request, int $renglon, int $registro): JsonResponse
+    {
+        $datos = $request->validate([
+            'intencion' => ['required', 'uuid'],
+            'revision' => ['required', 'integer', 'min:1'],
+            'accion' => ['required', 'in:especificacion,quitar'],
+            'causa' => ['required', 'string', 'max:120'],
+            'especificacion' => ['nullable', 'array'],
+            'especificacion.color' => ['nullable', 'string', 'max:120'],
+            'especificacion.talla' => ['nullable', 'string', 'max:120'],
+            'especificacion.medida_prenda' => ['nullable', 'string', 'max:120'],
+            'especificacion.bordado' => ['nullable', 'string', 'max:120'],
+            'especificacion.texto' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        return $this->responder($this->produccion->corregirAsignacion($this->cuenta($request), $renglon, $registro, $datos['intencion'], $datos));
+    }
+
     public function avanzar(Request $request, int $renglon): JsonResponse
     {
         $datos = $request->validate([

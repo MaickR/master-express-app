@@ -21,7 +21,10 @@ class AmbitoTaller
                 'institucion.nombre as institucion', 'sede.nombre as sede',
             ])
             ->selectSub($this->conteoEfectivos(), 'inscritos_efectivos')
-            ->selectSub($this->conteoProvisionales(), 'inscripciones_provisionales');
+            ->selectSub($this->conteoProvisionales(), 'inscripciones_provisionales')
+            ->selectSub(DB::table('necesidades_preparacion as necesidad')
+                ->join('renglones_preparacion as renglon', 'renglon.necesidad_id', '=', 'necesidad.id')
+                ->whereColumn('necesidad.ceremonia_id', 'ceremonia.id')->selectRaw('count(*)'), 'necesidades');
     }
 
     public function ceremonias(User $cuenta): Builder
@@ -53,6 +56,7 @@ class AmbitoTaller
             'inscritos_efectivos' => (int) $fila->inscritos_efectivos,
             'inscripciones_provisionales' => (int) $fila->inscripciones_provisionales,
             'estimacion_asistentes' => $fila->graduandos_previstos === null ? null : (int) $fila->graduandos_previstos,
+            'necesidades' => (int) $fila->necesidades,
         ];
     }
 

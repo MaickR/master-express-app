@@ -421,6 +421,95 @@ class TallerProduccionTest extends CasoMySql
         $this->assertSame('Azul', json_decode((string) DB::table('renglones_preparacion')->where('id', $porDefinir)->value('especificacion'), true)['color']);
     }
 
+    public function test_una_asignacion_equivocada_se_corrige_antes_de_que_la_prenda_este_lista(): void
+    {
+        $admin = $this->cuenta('admin.correccion@example.invalid', 'administrador');
+        $taller = $this->cuenta('taller.correccion@example.invalid', 'inventario');
+        $institucion = Institucion::query()->create(['nombre' => 'Instituto Bordado', 'tipo' => 'universidad']);
+        $ceremonia = $this->ceremonia($institucion, $admin, '2027-06-15', 'Ceremonia de bordados', 2);
+        $this->inscribir($ceremonia, 'Elena Mora', 'Derecho');
+        $this->inscribir($ceremonia, 'Pedro Díaz', 'Derecho');
+        $this->actingAs($admin, 'web');
+        $this->postJson('/api/administracion/taller/concesiones', ['cuenta_id' => $taller->id, 'ceremonias' => [$ceremonia->id]])->assertOk();
+        $this->actingAs($taller, 'web');
+        $articulo = $this->articulo('Estola', 'EST-COR', null, ['bordado', 'color']);
+        $id = $this->confirmar($ceremonia->id, $articulo['id'], 'Estolas bordadas', 2, '2027-06-14', null);
+        [$elena, $pedro] = DB::table('registros')->where('ceremonia_id', $ceremonia->id)->orderBy('id')->pluck('id')->map(fn ($valor) => (int) $valor)->all();
+        $revision = (int) $this->conContrato()->postJson('/api/taller/renglones/'.$id.'/asignaciones', [
+            'intencion' => (string) Str::uuid(), 'revision' => (int) DB::table('renglones_preparacion')->where('id', $id)->value('revision'),
+            'cantidad' => 2, 'registros' => [$elena, $pedro], 'especificacion' => ['bordado' => 'Elena M.', 'color' => 'Azul'],
+        ])->assertOk()->json('trabajo.revision');
+        $corregir = fn (int $registro, int $revision, array $datos) => $this->conContrato()->postJson(
+            '/api/taller/renglones/'.$id.'/asignaciones/'.$registro,
+            ['intencion' => (string) Str::uuid(), 'revision' => $revision, 'causa' => 'El bordado era de otra persona', ...$datos],
+        );
+        $spec = fn (int $registro) => json_decode((string) DB::table('cubiertas_preparacion')->where('registro_id', $registro)->value('especificacion'), true);
+
+        $corregir($pedro, $revision, ['accion' => 'especificacion', 'especificacion' => ['bordado' => 'Elena M.', 'color' => 'Azul']])->assertUnprocessable();
+        $corregir($pedro, $revision, ['accion' => 'especificacion', 'especificacion' => ['talla' => 'M']])->assertUnprocessable();
+        $corregir($pedro, $revision, ['accion' => 'especificacion', 'causa' => '  ', 'especificacion' => ['bordado' => 'Pedro D.']])->assertUnprocessable();
+        $intencion = (string) Str::uuid();
+        $cuerpo = ['intencion' => $intencion, 'accion' => 'especificacion', 'especificacion' => ['bordado' => 'Pedro D.', 'color' => 'Azul']];
+        $primera = $corregir($pedro, $revision, $cuerpo)->assertOk()->json();
+        $corregir($pedro, $revision, $cuerpo)->assertOk()->assertJsonPath('recuperada', true)->assertJsonPath('constancia', $primera['constancia']);
+        $corregir($pedro, $revision, ['accion' => 'quitar'])->assertStatus(409);
+        $revision = (int) $primera['trabajo']['revision'];
+        $this->assertSame('Pedro D.', $spec($pedro)['bordado']);
+        $this->assertSame('Elena M.', $spec($elena)['bordado']);
+        $detalle = json_decode((string) DB::table('revisiones_preparacion')->where('renglon_id', $id)->orderByDesc('id')->value('detalle'), true);
+        $this->assertSame('Elena M.', $detalle['anterior']['bordado']);
+
+        $revision = $this->mover($id, $revision, 'individual', 'por_hacer', 'en_elaboracion', 1, [$pedro]);
+        $corregir($pedro, $revision, ['accion' => 'quitar'])->assertUnprocessable();
+        $revision = $this->mover($id, $revision, 'individual', 'en_elaboracion', 'lista', 1, [$pedro]);
+        $corregir($pedro, $revision, ['accion' => 'especificacion', 'especificacion' => ['bordado' => 'Otro']])->assertUnprocessable();
+        // Ya terminada: primero vuelve a elaboración como retrabajo y entonces admite la corrección.
+        $revision = (int) $this->conContrato()->postJson('/api/taller/renglones/'.$id.'/avances', [
+            'intencion' => (string) Str::uuid(), 'revision' => $revision, 'ambito' => 'individual',
+            'origen' => 'lista', 'destino' => 'en_elaboracion', 'cantidad' => 1, 'registros' => [$pedro], 'causa' => 'retrabajo',
+        ])->assertOk()->json('trabajo.revision');
+        $revision = (int) $corregir($pedro, $revision, ['accion' => 'especificacion', 'especificacion' => ['bordado' => 'Pedro Díaz']])->assertOk()->json('trabajo.revision');
+        $this->assertSame('Pedro Díaz', $spec($pedro)['bordado']);
+        $revision = $this->mover($id, $revision, 'individual', 'en_elaboracion', 'lista', 1, [$pedro]);
+        $revision = (int) $corregir($elena, $revision, ['accion' => 'quitar'])->assertOk()->json('trabajo.revision');
+        $this->assertSame(0, DB::table('cubiertas_preparacion')->where('registro_id', $elena)->count());
+        $this->cuadrar($id, 2, 1, 0, 1, 1, 0, 0);
+        $corregir($elena, $revision, ['accion' => 'quitar'])->assertUnprocessable();
+    }
+
+    public function test_una_ceremonia_cancelada_deja_de_pedir_preparacion_y_conserva_el_historial(): void
+    {
+        $admin = $this->cuenta('admin.cancela@example.invalid', 'administrador');
+        $taller = $this->cuenta('taller.cancela@example.invalid', 'inventario');
+        $institucion = Institucion::query()->create(['nombre' => 'Instituto Cancelado', 'tipo' => 'universidad']);
+        $ceremonia = $this->ceremonia($institucion, $admin, '2027-06-15', 'Ceremonia que se cancela', 4);
+        $this->inscribir($ceremonia, 'Elena Mora', 'Derecho');
+        $this->actingAs($admin, 'web');
+        $this->postJson('/api/administracion/taller/concesiones', ['cuenta_id' => $taller->id, 'ceremonias' => [$ceremonia->id]])->assertOk();
+        $this->actingAs($taller, 'web');
+        $articulo = $this->articulo('Estola', 'EST-CAN', null, ['color']);
+        $id = $this->confirmar($ceremonia->id, $articulo['id'], 'Estolas', 4, '2027-06-14', null);
+        $this->conContrato()->getJson('/api/taller/panel')->assertOk()->assertJsonPath('produccion.pendientes', 4)->assertJsonPath('ceremonias.0.necesidades', 1);
+        $revision = (int) DB::table('renglones_preparacion')->where('id', $id)->value('revision');
+        DB::table('eventos')->where('id', $ceremonia->evento_id)->update(['cancelado_en' => now()]);
+
+        $this->avanzar($id, $revision, 'colectivo', 'por_hacer', 'en_elaboracion', 1)->assertUnprocessable();
+        $this->conContrato()->postJson('/api/taller/ceremonias/'.$ceremonia->id.'/necesidades', [
+            'intencion' => (string) Str::uuid(), 'finalidad' => 'Otra', 'articulo_id' => $articulo['id'], 'estado' => 'confirmado', 'cantidad' => 1,
+        ])->assertUnprocessable();
+        $this->conContrato()->postJson('/api/taller/renglones/'.$id, [
+            'intencion' => (string) Str::uuid(), 'revision' => $revision, 'cantidad' => 9, 'causa' => 'No debe entrar',
+        ])->assertUnprocessable();
+        $this->assertSame(4, (int) DB::table('renglones_preparacion')->where('id', $id)->value('cantidad_confirmada'));
+        $this->assertSame(0, DB::table('movimientos_produccion')->where('renglon_id', $id)->count());
+        $this->conContrato()->getJson('/api/taller/panel')->assertOk()->assertJsonPath('produccion.pendientes', 0)->assertJsonPath('produccion.revisiones', 1);
+        $this->conContrato()->getJson('/api/taller/produccion?vista=pendiente')->assertOk()->assertJsonPath('total', 0);
+        $this->conContrato()->getJson('/api/taller/produccion/'.$id)->assertOk()->assertJsonPath('data.cancelada', true)->assertJsonPath('data.por_reconocer', true);
+        $this->conContrato()->postJson('/api/taller/renglones/'.$id.'/reconocimiento', ['intencion' => (string) Str::uuid(), 'revision' => $revision])
+            ->assertOk()->assertJsonPath('trabajo.por_reconocer', false);
+        $this->conContrato()->getJson('/api/taller/produccion/'.$id.'/historial')->assertOk();
+    }
+
     /** @return array{0: User, 1: User, 2: User, 3: User, 4: Ceremonia, 5: Ceremonia} */
     private function escenario(): array
     {

@@ -116,6 +116,7 @@ class ProduccionTaller
         ];
 
         return $this->operar($actor, $intencion, 'crear-necesidad', $canonico, $ceremonia, null, function (User $cuenta) use ($ceremonia, $datos, $estado): array {
+            $this->exigirVigente($ceremonia);
             $this->exigirConcesion($cuenta->id, $ceremonia);
             if ($estado === 'confirmado') {
                 $this->validarConfirmacion($datos);
@@ -190,6 +191,7 @@ class ProduccionTaller
         }
 
         return $this->operar($actor, $intencion, 'actualizar-necesidad', $canonico, null, $renglon, function (User $cuenta, object $fila) use ($datos): array {
+            $this->exigirVigente($this->ceremoniaDe($fila));
             if ($fila->estado !== 'confirmado') {
                 return $this->resolverPendiente($cuenta, $fila, $datos);
             }
@@ -310,6 +312,7 @@ class ProduccionTaller
         return $this->operar($actor, $intencion, 'vincular-capacidad', [
             'renglon' => $renglon, 'revision' => $revision, 'capacidad_id' => $capacidad,
         ], null, $renglon, function (User $cuenta, object $fila) use ($capacidad): array {
+            $this->exigirVigente($this->ceremoniaDe($fila));
             $this->exigirTrabajo($fila);
             $articulo = $this->articuloParaNecesidad((int) $fila->articulo_id, false);
             $recurso = DB::table('capacidades_preparacion')->where('id', $capacidad)->lockForUpdate()->first();
@@ -347,6 +350,7 @@ class ProduccionTaller
             'cantidad' => (int) $datos['cantidad'],
             'especificacion' => $this->especificacionOrdenada($datos['especificacion'] ?? []),
         ], null, $renglon, function (User $cuenta, object $fila) use ($datos, $registros): array {
+            $this->exigirVigente($this->ceremoniaDe($fila));
             $this->exigirTrabajo($fila);
             if ($registros === []) {
                 throw ValidationException::withMessages(['registros' => 'Elige a la persona inscrita.']);
@@ -412,6 +416,72 @@ class ProduccionTaller
         });
     }
 
+    /**
+     * Corrige las características de una persona o quita su asignación antes de que la prenda esté lista.
+     * No cambia la cantidad confirmada y conserva lo anterior en el historial.
+     *
+     * @param  array<string, mixed>  $datos
+     */
+    public function corregirAsignacion(User $actor, int $renglon, int $registro, string $intencion, array $datos): array
+    {
+        $accion = $datos['accion'];
+        $causa = trim((string) ($datos['causa'] ?? ''));
+        if ($causa === '') {
+            throw ValidationException::withMessages(['causa' => 'Escribe por qué se corrige.']);
+        }
+
+        return $this->operar($actor, $intencion, 'corregir-asignacion', [
+            'renglon' => $renglon, 'revision' => (int) $datos['revision'], 'registro' => $registro, 'accion' => $accion, 'causa' => $causa,
+            'especificacion' => $this->especificacionOrdenada($datos['especificacion'] ?? []),
+        ], null, $renglon, function (User $cuenta, object $fila) use ($datos, $registro, $accion, $causa): array {
+            $this->exigirVigente($this->ceremoniaDe($fila));
+            $this->exigirTrabajo($fila);
+            $cubierta = DB::table('cubiertas_preparacion as cubierta')
+                ->join('registros as registro', 'registro.id', '=', 'cubierta.registro_id')
+                ->join('graduandos as graduando', 'graduando.id', '=', 'registro.graduando_id')
+                ->where('cubierta.renglon_id', $fila->id)->where('cubierta.registro_id', $registro)
+                ->lockForUpdate()->first(['cubierta.id', 'cubierta.estado', 'cubierta.cantidad', 'cubierta.especificacion', 'graduando.nombre_completo']);
+            abort_if($cubierta === null, 422, 'Esa persona no tiene esta prenda asignada.');
+            abort_if($cubierta->estado === 'lista', 422, 'La prenda ya está lista. Devuélvela primero a elaboración en «Corregir una prenda lista».');
+            $anterior = $this->decodificar($cubierta->especificacion) ?? $this->decodificar($fila->especificacion);
+            $revision = (int) $fila->revision + 1;
+            $cambios = ['revision' => $revision, 'updated_at' => now()];
+            if ($accion === 'quitar') {
+                abort_unless($cubierta->estado === 'por_hacer', 422, 'La prenda ya se empezó: no se puede quitar. Corrige sus características.');
+                DB::table('cubiertas_preparacion')->where('id', $cubierta->id)->delete();
+                $cambios['colectivo_por_hacer'] = (int) $fila->colectivo_por_hacer + (int) $cubierta->cantidad;
+                $nueva = null;
+                $texto = 'Se quitó la asignación de '.$cubierta->nombre_completo;
+                $resumen = 'Se quitó la asignación de '.$cubierta->nombre_completo.'. La prenda volvió al grupo colectivo.';
+            } else {
+                $articulo = $this->articuloParaNecesidad((int) $fila->articulo_id, false);
+                $nueva = $this->validarEspecificacion($articulo, $datos['especificacion'] ?? []);
+                if ($nueva === null) {
+                    throw ValidationException::withMessages(['especificacion' => 'Escribe las características correctas.']);
+                }
+                $previa = $anterior ?? [];
+                ksort($previa);
+                if ($previa === $nueva) {
+                    throw ValidationException::withMessages(['especificacion' => 'No cambiaste ninguna característica.']);
+                }
+                DB::table('cubiertas_preparacion')->where('id', $cubierta->id)->update([
+                    'especificacion' => json_encode($nueva, JSON_THROW_ON_ERROR),
+                    'revision_especificacion' => (int) $fila->revision_especificacion,
+                    'updated_at' => now(),
+                ]);
+                $texto = 'Se corrigieron las características de '.$cubierta->nombre_completo;
+                $resumen = $texto.'. La cantidad confirmada no cambió.';
+            }
+            DB::table('renglones_preparacion')->where('id', $fila->id)->update($cambios);
+            $this->revision((int) $fila->id, $revision, (int) $fila->cantidad_confirmada, (int) $fila->cantidad_confirmada, 'confirmado', 'confirmado', $cuenta->id, $texto.': '.$causa, [
+                'correccion' => $accion, 'registro' => $registro, 'anterior' => $anterior, 'nueva' => $nueva,
+            ]);
+            $this->exigirInvariante((int) $fila->id);
+
+            return $this->constanciaDe((int) $fila->id, $resumen, ['trabajo' => $this->proyeccion((int) $fila->id, false)]);
+        });
+    }
+
     /** @param array<string, mixed> $datos */
     public function avanzar(User $actor, int $renglon, string $intencion, array $datos): array
     {
@@ -437,6 +507,7 @@ class ProduccionTaller
             'origen' => $origen, 'destino' => $destino, 'cantidad' => (int) $datos['cantidad'],
             'registros' => $registros, 'causa' => $causa,
         ], null, $renglon, function (User $cuenta, object $fila) use ($datos, $registros, $origen, $destino, $causa): array {
+            $this->exigirVigente($this->ceremoniaDe($fila));
             $this->exigirTrabajo($fila);
             $cantidad = (int) $datos['cantidad'];
             $this->validarCantidad($cantidad);
@@ -556,6 +627,7 @@ class ProduccionTaller
             'renglon' => $renglon, 'revision' => (int) $datos['revision'], 'nombre' => trim($datos['nombre']),
             'unidades_por_jornada' => (int) $datos['unidades_por_jornada'], 'jornadas' => $fechas,
         ], null, $renglon, function (User $cuenta, object $fila) use ($datos, $fechas): array {
+            $this->exigirVigente($this->ceremoniaDe($fila));
             $this->exigirTrabajo($fila);
             $articulo = $this->articuloParaNecesidad((int) $fila->articulo_id, false);
             $ritmo = (int) $datos['unidades_por_jornada'];
@@ -863,11 +935,15 @@ class ProduccionTaller
         $riesgo = 0;
         $sinEstimacion = 0;
         foreach ($trabajos as $trabajo) {
-            $pendientes += $trabajo['saldos']['pendientes'];
             $listas += $trabajo['saldos']['listas'];
             if ($trabajo['diferencias'] !== []) {
                 $revisiones++;
             }
+            // * Una ceremonia cancelada no es trabajo pendiente; sigue visible para revisarla.
+            if ($trabajo['cancelada']) {
+                continue;
+            }
+            $pendientes += $trabajo['saldos']['pendientes'];
             if (($trabajo['estimacion']['riesgo_jornadas'] ?? 0) > 0) {
                 $riesgo++;
             }
@@ -896,6 +972,7 @@ class ProduccionTaller
             ->join('articulos_taller as articulo', 'articulo.id', '=', 'renglon.articulo_id')
             ->whereIn('vinculo.capacidad_id', $capacidadIds)
             ->where('renglon.estado', 'confirmado')
+            ->whereNull('evento.cancelado_en')
             ->get([
                 'renglon.id', 'renglon.cantidad_confirmada', 'renglon.colectivo_listas', 'renglon.plazo_preparacion',
                 'vinculo.capacidad_id', 'evento.fecha', 'articulo.unidad_normalizada',
@@ -1091,7 +1168,7 @@ class ProduccionTaller
 
         // * Primero lo que tiene unidades pendientes; dentro de cada grupo se conserva el orden por plazo.
         return $filas->map(fn ($fila) => $this->proyectarFila($fila, $cubiertas, $avisos, $estimaciones[(int) $fila->id], false, $recursos[(int) $fila->id] ?? null))
-            ->sortBy(fn (array $trabajo): int => $trabajo['saldos']['pendientes'] > 0 ? 0 : 1)->values()->all();
+            ->sortBy(fn (array $trabajo): int => $trabajo['saldos']['pendientes'] > 0 && ! $trabajo['cancelada'] ? 0 : 1)->values()->all();
     }
 
     /** @return array<string, mixed>|null */
@@ -1268,8 +1345,10 @@ class ProduccionTaller
         $plazo = $fila->plazo_preparacion === null ? null : substr((string) $fila->plazo_preparacion, 0, 10);
         $fecha = substr((string) $fila->fecha, 0, 10);
         $diferencias = $fila->estado === 'confirmado' ? $this->diferencias($fila, $fecha) : [];
-        if ($plazo !== null && $fecha !== '' && $plazo > $fecha) {
-            $diferencias[] = 'El plazo de preparación es posterior a la fecha de la ceremonia.';
+        // * Solo los cambios de origen se pueden dar por revisados; el plazo tardío se quita corrigiéndolo.
+        $porReconocer = $diferencias !== [];
+        if ($plazo !== null && $fecha !== '' && $plazo > $fecha && $fila->cancelado_en === null) {
+            $diferencias[] = 'El plazo de preparación es posterior a la fecha de la ceremonia. Corrige el plazo en la necesidad.';
         }
 
         return [
@@ -1311,6 +1390,8 @@ class ProduccionTaller
             'asignaciones' => $personas,
             'integridad' => $confirmadas === null || $consistente ? 'consistente' : 'inconsistente',
             'diferencias' => $diferencias,
+            'por_reconocer' => $porReconocer,
+            'cancelada' => $fila->cancelado_en !== null,
             'avisos' => $avisos[(int) $fila->id] ?? [],
             'estimacion' => $estimacion,
             'inscritos_efectivos' => (int) $fila->inscritos_efectivos,
@@ -1369,6 +1450,10 @@ class ProduccionTaller
     /** @param array<string, mixed> $trabajo */
     private function coincideVista(array $trabajo, string $vista): bool
     {
+        if ($trabajo['cancelada'] && in_array($vista, ['pendiente', 'riesgo', 'sin_estimacion'], true)) {
+            return false;
+        }
+
         return match ($vista) {
             'pendiente' => ($trabajo['saldos']['pendientes'] ?? 0) > 0,
             'listas' => ($trabajo['saldos']['listas'] ?? 0) > 0,
@@ -1419,6 +1504,9 @@ class ProduccionTaller
     /** @param array<string, int>|null $asignada */
     private function textoEstimacion(object $fila, ?object $vinculo, $capacidades, ?array $asignada, string $hoy): array
     {
+        if (($fila->cancelado_en ?? null) !== null) {
+            return $this->vacioEstimacion('sin_datos', 'La ceremonia está cancelada: no se calcula.');
+        }
         if ($fila->estado !== 'confirmado') {
             return $this->vacioEstimacion('sin_capacidad', 'Esta necesidad todavía no tiene trabajo.');
         }
@@ -1601,6 +1689,13 @@ class ProduccionTaller
         }
 
         return (int) DB::table('necesidades_preparacion')->where('id', $fila->necesidad_id)->value('ceremonia_id');
+    }
+
+    private function exigirVigente(int $ceremonia): void
+    {
+        $cancelada = DB::table('ceremonias as ceremonia')->join('eventos as evento', 'evento.id', '=', 'ceremonia.evento_id')
+            ->where('ceremonia.id', $ceremonia)->whereNotNull('evento.cancelado_en')->exists();
+        abort_if($cancelada, 422, 'La ceremonia está cancelada: no se prepara nada nuevo. El historial y las devoluciones siguen disponibles.');
     }
 
     private function exigirTrabajo(object $fila): void

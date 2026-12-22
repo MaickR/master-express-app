@@ -3,6 +3,7 @@ import { AlertTriangle, Factory, Shirt } from 'lucide-react';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
+import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { accesoRetirado, cantidadEntera, datosAutorizados, etiquetasFabricacion, useTaller, validarCantidad } from './cliente-taller';
@@ -16,6 +17,9 @@ const controlFecha = control + ' focus-within:outline focus-within:outline-2 foc
 const primario = 'min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-60';
 const secundario = 'min-h-11 rounded-md border px-4 font-semibold disabled:opacity-60';
 const etiquetasCampo = { color: 'Color', talla: 'Talla', medida_prenda: 'Medida de la prenda', bordado: 'Bordado', texto: 'Texto' };
+// * Lo que normalmente es distinto en cada persona. El color suele compartirse.
+const camposPersonales = ['bordado', 'texto', 'medida_prenda', 'talla'];
+const textoCancelada = 'La ceremonia está cancelada: no se prepara nada nuevo. El historial y las devoluciones siguen disponibles.';
 
 function Aviso({ consulta }) {
   if (consulta.isPending) return <p role="status">Consultando…</p>;
@@ -46,7 +50,7 @@ function Barra({ listas, total }) {
     <div className="h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${listas} de ${total} listas`}>
       <div className="h-full bg-exito" style={{ width: `${porcentaje}%` }} />
     </div>
-    <p className="mt-2 text-sm">{listas} de {total} listas. {total - listas === 1 ? 'Falta 1' : `Faltan ${Math.max(0, total - listas)}`}.</p>
+    <p className="mt-2 text-sm">{listas} de {total} listas. {total - listas <= 0 ? 'No falta ninguna' : total - listas === 1 ? 'Falta 1' : `Faltan ${total - listas}`}.</p>
   </div>;
 }
 
@@ -70,7 +74,7 @@ export function ColaProduccion({ actorId, filtros, alAbrir, alFiltrar, alPaginar
     <Aviso consulta={consulta} />
     {datos?.total === 0 && <p className="rounded-xl border bg-card p-4">No hay trabajos con esos datos.</p>}
     <div className="grid gap-3 xl:grid-cols-2">{datos?.data.map(trabajo => {
-      const pendientes = trabajo.saldos.pendientes;
+      const pendientes = trabajo.cancelada ? 0 : trabajo.saldos.pendientes;
       const riesgo = trabajo.estimacion.riesgo_jornadas > 0;
       return <article key={trabajo.id} className={'flex flex-col rounded-xl border bg-card p-4 ' + (pendientes > 0 && (riesgo || trabajo.plazo_estado === 'vencido') ? 'border-aviso' : '')}>
         <h2 className="break-words font-heading text-xl font-semibold">{nombreArticulo(trabajo)}</h2>
@@ -78,7 +82,8 @@ export function ColaProduccion({ actorId, filtros, alAbrir, alFiltrar, alPaginar
         <p className="mt-1">{trabajo.institucion} · {trabajo.ceremonia}</p>
         <p className="text-sm text-muted-foreground">Ceremonia {fechaColombiana(trabajo.fecha_ceremonia)} · {trabajo.plazo ? `Plazo ${fechaColombiana(trabajo.plazo)}` : 'Plazo por definir'}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <EstadoOperativo tono={pendientes > 0 ? 'info' : 'exito'}>{pendientes > 0 ? `Pendientes ${pendientes} de ${trabajo.saldos.confirmadas}` : 'Todo listo'}</EstadoOperativo>
+          {trabajo.cancelada ? <EstadoOperativo tono="error">Ceremonia cancelada</EstadoOperativo>
+            : <EstadoOperativo tono={pendientes > 0 ? 'info' : 'exito'}>{pendientes > 0 ? `Pendientes ${pendientes} de ${trabajo.saldos.confirmadas}` : 'Todo listo'}</EstadoOperativo>}
           {pendientes > 0 && trabajo.plazo_estado === 'vencido' && <EstadoOperativo tono="aviso">Plazo vencido</EstadoOperativo>}
           {riesgo && <EstadoOperativo tono="aviso">Riesgo de retraso</EstadoOperativo>}
           {trabajo.diferencias.length > 0 && <EstadoOperativo tono="aviso">Por revisar</EstadoOperativo>}
@@ -98,14 +103,53 @@ const textoDespacho = persona => {
   return 'Sin entrega registrada a su nombre';
 };
 
+/** Corrige las características de una persona o quita su asignación antes de que la prenda esté lista. */
+function CorregirAsignacion({ actorId, trabajo, persona, alCerrar }) {
+  const escritura = useEscritura(actorId, trabajo.id, 'corregir-' + persona.registro_id, 'Corregir la asignación de un graduando');
+  const [spec, fijarSpec] = useState(() => persona.especificacion ?? {});
+  const [causa, fijarCausa] = useState('');
+  const [error, fijarError] = useState('');
+  const [quitar, fijarQuitar] = useState(false);
+  useEffect(() => { if (escritura.recibo) alCerrar(); }, [escritura.recibo]);
+  const enviar = accion => {
+    if (escritura.ocupada) return;
+    if (!causa.trim()) { fijarError('Escribe por qué se corrige.'); return; }
+    fijarError('');
+    void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/asignaciones/' + persona.registro_id, cuerpo: {
+      revision: trabajo.revision, accion, causa: causa.trim(), especificacion: accion === 'especificacion' ? spec : {},
+    }, contexto: resumirContexto(nombreArticulo(trabajo), persona.nombre, trabajo.ceremonia) });
+  };
+  const idCausa = 'causa-asignacion-' + persona.registro_id;
+  const servidor = escritura.campos ?? {};
+  return <form className="mt-3 grid gap-3 border-t pt-3" noValidate onSubmit={evento => { evento.preventDefault(); if (trabajo.campos.length) enviar('especificacion'); }}>
+    <CamposEspecificacion campos={trabajo.campos} valor={spec} alCambiar={fijarSpec} prefijo={'corregir-' + persona.registro_id + '-'} />
+    <ErrorCampo id={'error-especificacion-' + persona.registro_id} texto={servidor.especificacion} />
+    <label className="grid gap-1 text-sm font-semibold" htmlFor={idCausa}>Por qué se corrige
+      <input id={idCausa} className={control} value={causa} maxLength={120} onChange={evento => { fijarCausa(evento.target.value); fijarError(''); }} aria-invalid={Boolean(error || servidor.causa)} />
+      <ErrorCampo id={'error-' + idCausa} texto={error || servidor.causa} />
+    </label>
+    <div className="flex flex-wrap gap-2">
+      {trabajo.campos.length > 0 && <button type="submit" className={primario} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Guardar corrección'}</button>}
+      {persona.estado === 'por_hacer' && <button type="button" className={secundario} disabled={escritura.ocupada} onClick={() => { if (!causa.trim()) { fijarError('Escribe por qué se corrige.'); return; } fijarQuitar(true); }}>Quitar asignación</button>}
+    </div>
+    <ConfirmacionAccion abierta={quitar} cambiar={fijarQuitar} titulo="Quitar la asignación" accion="Quitar asignación"
+      descripcion={`${persona.nombre} dejará de tener esta prenda asignada. La prenda vuelve al grupo y se puede asignar a otra persona.`}
+      confirmar={() => { fijarQuitar(false); enviar('quitar'); }} />
+    <Recuperacion escritura={escritura} />
+  </form>;
+}
+
 /** Quién espera una prenda de este trabajo y qué hay que hacerle, sin abrir ficha por ficha. */
-function GraduandosDelTrabajo({ trabajo }) {
+function GraduandosDelTrabajo({ actorId, trabajo }) {
+  const [abierta, fijarAbierta] = useState(null);
   if (trabajo.asignaciones.length === 0) return null;
   return <section className="grid gap-3" aria-labelledby="titulo-graduandos-trabajo">
     <h2 id="titulo-graduandos-trabajo" className="font-heading text-lg font-semibold">Graduandos de este trabajo ({trabajo.asignaciones.length})</h2>
     <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{trabajo.asignaciones.map(persona => {
       const { bordado, ...resto } = persona.especificacion ?? {};
-      return <li key={persona.registro_id} className="rounded-xl border bg-card p-4">
+      const corregible = !trabajo.cancelada && trabajo.integridad !== 'inconsistente' && persona.estado !== 'lista';
+      const editando = corregible && abierta === persona.registro_id;
+      return <li key={persona.registro_id} className={'rounded-xl border bg-card p-4' + (editando ? ' sm:col-span-2 xl:col-span-3' : '')}>
         <p className="break-words font-semibold">{persona.nombre}</p>
         {persona.programa && <p className="text-sm text-muted-foreground">{persona.programa}</p>}
         {bordado && <p className="mt-2 break-words"><span className="text-sm text-muted-foreground">Bordado </span><strong className="text-lg">{bordado}</strong></p>}
@@ -115,6 +159,8 @@ function GraduandosDelTrabajo({ trabajo }) {
           <EstadoOperativo tono={persona.estado === 'lista' ? 'exito' : 'info'} continuo>{etiquetasFabricacion[persona.estado]} · {persona.cantidad}</EstadoOperativo>
           <EstadoOperativo continuo>{textoDespacho(persona)}</EstadoOperativo>
         </div>
+        {corregible && <button type="button" className={'mt-3 ' + claseOpcion} aria-expanded={editando} aria-label={(editando ? 'Cerrar sin guardar la corrección de ' : 'Corregir la asignación de ') + persona.nombre} onClick={() => fijarAbierta(editando ? null : persona.registro_id)}>{editando ? 'Cerrar sin guardar' : 'Corregir'}</button>}
+        {editando && <CorregirAsignacion actorId={actorId} trabajo={trabajo} persona={persona} alCerrar={() => fijarAbierta(null)} />}
       </li>;
     })}</ul>
   </section>;
@@ -164,15 +210,16 @@ export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo, alAbri
         <Barra listas={trabajo.saldos.listas} total={trabajo.saldos.confirmadas ?? 0} />
         <p className="text-sm">Por hacer {trabajo.saldos.por_hacer}. En elaboración {trabajo.saldos.en_elaboracion}.</p>
       </section>
+      {trabajo.cancelada && <p role="status" className="rounded-lg border border-error p-3 font-semibold">{textoCancelada}</p>}
       <section className="grid gap-2" aria-label="Avisos">
         {trabajo.estimacion.riesgo_jornadas > 0 && <p className="flex gap-2 rounded-lg border border-aviso bg-aviso-suave p-3"><AlertTriangle className="size-5 shrink-0" aria-hidden="true" />{trabajo.estimacion.texto}</p>}
         {trabajo.plazo_estado === 'vencido' && trabajo.saldos.pendientes > 0 && <p className="rounded-lg border border-aviso bg-aviso-suave p-3">El plazo de preparación ya pasó.</p>}
-        {trabajo.estimacion.estado !== 'calculada' && <p className="rounded-lg border p-3">{trabajo.estimacion.texto}</p>}
+        {!trabajo.cancelada && trabajo.estimacion.estado !== 'calculada' && <p className="rounded-lg border p-3">{trabajo.estimacion.texto}</p>}
         {trabajo.diferencias.map(texto => <p key={texto} className="rounded-lg border p-3" role="status">{texto}</p>)}
         {trabajo.avisos.map(aviso => <AvisoManual key={aviso.id} actorId={actorId} trabajo={trabajo} aviso={aviso} />)}
-        {trabajo.diferencias.length > 0 && <Reconocer actorId={actorId} trabajo={trabajo} />}
+        {trabajo.por_reconocer && <Reconocer actorId={actorId} trabajo={trabajo} />}
       </section>
-      <GraduandosDelTrabajo trabajo={trabajo} />
+      <GraduandosDelTrabajo actorId={actorId} trabajo={trabajo} />
       <section className="grid gap-3 sm:grid-cols-2" aria-label="Distribución">
         <div className="rounded-xl border bg-card p-4">
           <h2 className="font-semibold">Grupo colectivo</h2>
@@ -188,7 +235,7 @@ export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo, alAbri
         </div>
       </section>
       {textoEspecificacion(trabajo.especificacion) && <p>Especificación del grupo: {textoEspecificacion(trabajo.especificacion)}</p>}
-      {trabajo.integridad === 'inconsistente' ? <p role="alert">Las cantidades no cuadran. No registres otro avance.</p> : <>
+      {trabajo.integridad === 'inconsistente' ? <p role="alert">Las cantidades no cuadran. No registres otro avance.</p> : !trabajo.cancelada && <>
         <Avance actorId={actorId} trabajo={trabajo} origen="en_elaboracion" destino="lista" titulo="Registrar unidades listas" nombre="listas" principal={trabajo.colectivo.en_elaboracion > 0 || trabajo.individual.en_elaboracion > 0} />
         <Avance actorId={actorId} trabajo={trabajo} origen="por_hacer" destino="en_elaboracion" titulo="Iniciar elaboración" nombre="elaborar" principal={trabajo.colectivo.en_elaboracion === 0 && trabajo.individual.en_elaboracion === 0 && (trabajo.colectivo.por_hacer > 0 || trabajo.individual.por_hacer > 0)} />
         {trabajo.colectivo.por_hacer > 0 && <details className="rounded-xl border bg-card p-4">
@@ -273,16 +320,20 @@ function Asignar({ actorId, trabajo }) {
   const [pagina, fijarPagina] = useState(1);
   const [elegidas, fijarElegidas] = useState([]);
   const [spec, fijarSpec] = useState({});
+  const [porConfirmar, fijarPorConfirmar] = useState(false);
   useEffect(() => { if (escritura.recibo) { fijarElegidas([]); fijarSpec({}); fijarBuscar(''); fijarPagina(1); } }, [escritura.recibo]);
   const personas = useTaller(actorId, 'ceremonias/' + trabajo.ceremonia_id + '/inscritos', { q: buscar, page: String(pagina) }, true);
   const disponibles = (datosAutorizados(personas)?.data ?? []).filter(persona => persona.clasificacion === 'efectivo' && persona.coincidencia !== 'indistinguible' && !trabajo.asignaciones.some(item => item.registro_id === persona.id));
   const valido = elegidas.length > 0 && elegidas.length <= trabajo.colectivo.por_hacer;
+  const repetidas = elegidas.length > 1 ? camposPersonales.filter(campo => trabajo.campos.includes(campo) && (spec[campo] ?? '').trim()) : [];
+  const enviar = () => void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/asignaciones', cuerpo: {
+    revision: trabajo.revision, cantidad: elegidas.length, registros: elegidas, especificacion: spec,
+  }, contexto: resumirContexto(nombreArticulo(trabajo), elegidas.length === 1 ? '1 graduando' : `${elegidas.length} graduandos`, trabajo.ceremonia) });
   return <form className="mt-3 grid gap-3" onSubmit={evento => {
     evento.preventDefault();
     if (!valido || escritura.ocupada) return;
-    void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/asignaciones', cuerpo: {
-      revision: trabajo.revision, cantidad: elegidas.length, registros: elegidas, especificacion: spec,
-    }, contexto: resumirContexto(nombreArticulo(trabajo), elegidas.length === 1 ? '1 graduando' : `${elegidas.length} graduandos`, trabajo.ceremonia) });
+    if (repetidas.length) fijarPorConfirmar(true);
+    else enviar();
   }}>
     <p className="text-sm">Puedes asignar {trabajo.colectivo.por_hacer} del grupo. Esto no aumenta las confirmadas.</p>
     <label className="grid gap-1 text-sm font-semibold" htmlFor="buscar-asignar">Nombre del graduando
@@ -294,16 +345,20 @@ function Asignar({ actorId, trabajo }) {
     </label></li>)}</ul>
     {datosAutorizados(personas)?.last_page > 1 && <Paginador pagina={datosAutorizados(personas).current_page} ultima={datosAutorizados(personas).last_page} total={datosAutorizados(personas).total} desde={datosAutorizados(personas).from} hasta={datosAutorizados(personas).to} ocupado={personas.isFetching} etiqueta="Páginas de graduandos para asignar" cambiar={fijarPagina} />}
     <CamposEspecificacion campos={trabajo.campos} valor={spec} alCambiar={fijarSpec} />
+    {elegidas.length > 1 && trabajo.campos.length > 0 && <p className="text-sm">Las características se aplican iguales a las {elegidas.length} personas. Si alguna es distinta, asigna de a una.</p>}
     <button type="submit" className={secundario} disabled={!valido || escritura.ocupada}>Asignar seleccionados</button>
+    <ConfirmacionAccion abierta={porConfirmar} cambiar={fijarPorConfirmar} titulo="¿Lo mismo para todas las personas?" accion="Asignar igual a todas"
+      descripcion={`Las ${elegidas.length} personas quedarán con ${repetidas.map(campo => `${etiquetasCampo[campo]}: ${spec[campo].trim()}`).join(' · ')}. Si alguna es distinta, cancela y asigna de a una.`}
+      confirmar={() => { fijarPorConfirmar(false); enviar(); }} />
     <Recuperacion escritura={escritura} />
   </form>;
 }
 
-function CamposEspecificacion({ campos, valor, alCambiar }) {
+function CamposEspecificacion({ campos, valor, alCambiar, prefijo = '' }) {
   if (!campos?.length) return null;
   return <fieldset className="grid gap-2"><legend className="text-sm font-semibold">Características de la prenda</legend>
-    {campos.map(campo => <label key={campo} className="grid gap-1 text-sm font-semibold" htmlFor={'campo-' + campo}>{etiquetasCampo[campo] || campo}
-      <input id={'campo-' + campo} className={control} value={valor[campo] || ''} onChange={evento => alCambiar({ ...valor, [campo]: evento.target.value })} />
+    {campos.map(campo => <label key={campo} className="grid gap-1 text-sm font-semibold" htmlFor={prefijo + 'campo-' + campo}>{etiquetasCampo[campo] || campo}
+      <input id={prefijo + 'campo-' + campo} className={control} value={valor[campo] || ''} onChange={evento => alCambiar({ ...valor, [campo]: evento.target.value })} />
     </label>)}
   </fieldset>;
 }
@@ -426,7 +481,7 @@ function SelectorArticulo({ actorId, id, elegido, alElegir }) {
   </div>;
 }
 
-export function PreparacionCeremonia({ actorId, ceremoniaId, ceremonia, alAbrirTrabajo }) {
+export function PreparacionCeremonia({ actorId, ceremoniaId, ceremonia, cancelada, alAbrirTrabajo }) {
   const consulta = useTaller(actorId, 'ceremonias/' + ceremoniaId + '/necesidades', {}, true);
   const responsables = useTaller(actorId, 'ceremonias/' + ceremoniaId + '/responsables', {}, true);
   const datos = datosAutorizados(consulta);
@@ -436,14 +491,14 @@ export function PreparacionCeremonia({ actorId, ceremoniaId, ceremonia, alAbrirT
   return <section className="grid gap-3" aria-labelledby="titulo-necesidades">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 id="titulo-necesidades" className="scroll-mt-20 font-heading text-xl font-semibold">Necesidades</h2>
-      <button type="button" className={claseOpcion} aria-expanded={abierta === 'nueva'} onClick={() => fijarAbierta(actual => actual === 'nueva' ? null : 'nueva')}>Agregar necesidad</button>
+      {!cancelada && <button type="button" className={claseOpcion} aria-expanded={abierta === 'nueva'} onClick={() => fijarAbierta(actual => actual === 'nueva' ? null : 'nueva')}>Agregar necesidad</button>}
     </div>
-    <p className="text-sm text-muted-foreground">Inscritos, estimación y prendas confirmadas son cantidades distintas.</p>
+    <p className="text-sm text-muted-foreground">{cancelada ? textoCancelada : 'Inscritos, estimación y prendas confirmadas son cantidades distintas.'}</p>
     <Aviso consulta={consulta} />
     {abierta === 'nueva' && <NuevaNecesidad actorId={actorId} ceremoniaId={ceremoniaId} ceremonia={ceremonia} responsables={personas} alGuardar={() => fijarAbierta(null)} />}
     {datos?.data.length === 0 && <p className="rounded-xl border bg-card p-4">Todavía no hay necesidades en esta ceremonia.</p>}
     <ul className="grid gap-3 lg:grid-cols-2">{datos?.data.map(fila => <li key={fila.id} className={abierta === fila.id ? 'lg:col-span-2' : ''}>
-      <Necesidad actorId={actorId} fila={fila} responsables={personas} abierta={abierta === fila.id} alAbrirTrabajo={alAbrirTrabajo}
+      <Necesidad actorId={actorId} fila={fila} responsables={personas} abierta={!cancelada && abierta === fila.id} alAbrirTrabajo={alAbrirTrabajo}
         alAlternar={abrir => fijarAbierta(abrir ? fila.id : null)} />
     </li>)}</ul>
   </section>;
@@ -549,7 +604,7 @@ function Necesidad({ actorId, fila, responsables, abierta, alAlternar, alAbrirTr
     <p className="text-sm">{estado}</p>
     {confirmada && <p className="text-sm text-muted-foreground">{fila.plazo ? `Plazo ${fechaColombiana(fila.plazo)}` : 'Plazo por definir'} · {fila.responsable ? `Responsable ${fila.responsable}` : 'Sin responsable'}</p>}
     <div className="mt-2 flex flex-wrap gap-2">
-      <button type="button" className={claseOpcion} aria-expanded={abierta} aria-label={(abierta ? 'Cerrar sin guardar ' : confirmada ? 'Editar ' : 'Definir ') + nombreArticulo(fila) + ' · ' + fila.finalidad} onClick={alternar}>{abierta ? 'Cerrar sin guardar' : confirmada ? 'Editar' : 'Definir'}</button>
+      {!fila.cancelada && <button type="button" className={claseOpcion} aria-expanded={abierta} aria-label={(abierta ? 'Cerrar sin guardar ' : confirmada ? 'Editar ' : 'Definir ') + nombreArticulo(fila) + ' · ' + fila.finalidad} onClick={alternar}>{abierta ? 'Cerrar sin guardar' : confirmada ? 'Editar' : 'Definir'}</button>}
       {confirmada && alAbrirTrabajo && <button type="button" className={secundario} aria-label={'Ver trabajo ' + nombreArticulo(fila) + ' · ' + fila.finalidad} onClick={() => alAbrirTrabajo(fila.id)}>Ver trabajo</button>}
     </div>
     {abierta && <>

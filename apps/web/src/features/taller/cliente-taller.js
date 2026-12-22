@@ -19,6 +19,7 @@ const ceremonia = z.object({
   inscritos_efectivos: cantidad,
   inscripciones_provisionales: cantidad,
   estimacion_asistentes: cantidad.nullable(),
+  necesidades: cantidad,
 });
 const pagina = filas => z.object({
   current_page: cantidad, last_page: cantidad, total: cantidad,
@@ -68,6 +69,7 @@ export const trabajoTaller = z.object({
   })),
   corregibles: cantidad.optional(),
   integridad: z.enum(['consistente', 'inconsistente']), diferencias: z.array(z.string()),
+  por_reconocer: z.boolean(), cancelada: z.boolean(),
   avisos: z.array(z.object({ id: cantidad.positive(), texto: z.string(), origen: z.literal('manual') })),
   estimacion, inscritos_efectivos: cantidad, inscripciones_provisionales: cantidad, estimacion_asistentes: cantidad.nullable(),
 });
