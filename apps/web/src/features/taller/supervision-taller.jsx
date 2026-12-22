@@ -8,6 +8,7 @@ import { Paginador } from '@/shared/components/paginador';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { trabajoTaller } from './cliente-taller';
+import { claseOpcion } from './inventario-taller';
 
 const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
 const esquema = z.object({
@@ -82,7 +83,7 @@ export default function SupervisionTaller({ actorId }) {
     </form>
     <div className="flex flex-wrap gap-2">
       {[['', 'Todo'], ['pendiente', 'Pendientes'], ['revision', 'Por revisar'], ['riesgo', 'Riesgo'], ['sin_estimacion', 'Sin estimación']].map(([vista, etiqueta]) =>
-        <button key={etiqueta} type="button" className="min-h-11 rounded-md border px-4 font-semibold" aria-pressed={filtros.vista === vista} onClick={() => fijarFiltros({ ...filtros, vista, page: '1' })}>{etiqueta}</button>)}
+        <button key={etiqueta} type="button" className={claseOpcion} aria-pressed={filtros.vista === vista} onClick={() => fijarFiltros({ ...filtros, vista, page: '1' })}>{etiqueta}</button>)}
     </div>
     {consulta.isPending && <p role="status">Consultando…</p>}
     {retiro && <p role="alert">Esa información ya no está en tu autorización.</p>}

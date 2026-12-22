@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, Boxes, MapPin, PackageCheck, ScrollText } from 'lucide-react';
 import { z } from 'zod';
+import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
@@ -8,11 +9,13 @@ import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { useEstadoConexion } from '@/shared/components/indicador-conexion';
 import { accesoRetirado, datosAutorizados, useTaller, validarCantidad } from './cliente-taller';
-import { Recuperacion, useEscritura } from './escritura-taller';
+import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
 
 const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
 const primario = 'min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-60';
 const secundario = 'min-h-11 rounded-md border px-4 font-semibold disabled:opacity-60';
+/** Opción de un grupo (pestaña, filtro o destinatario): la elegida se ve rellena y lo anuncia su atributo. */
+export const claseOpcion = secundario + ' aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground';
 
 // ---------------------------------------------------------------- Contratos
 
@@ -44,8 +47,12 @@ const renglonFisico = z.object({
   id: n.positive(), revision: n.positive(), finalidad: z.string(), articulo: z.string(), articulo_id: n.positive(), articulo_activo: z.boolean(),
   modalidad: z.string(), retornable: z.boolean(), salida: z.enum(['prestamo', 'entrega']), unidad: z.string(), admite_inventario: z.boolean(),
   especificacion: libre, produccion: z.boolean(), confirmadas: n, listas: n, ingresadas: n, por_ingresar: n, apartadas: n, entregadas: n,
-  prestadas: n, devueltas: n, pendientes_devolucion: n, por_cubrir: n, disponibles: z.number().int(), faltantes: n, listas_sin_salida: n,
-  ubicaciones: z.array(z.object({ ubicacion_id: n.positive(), ubicacion: z.string(), contada: z.boolean(), disponibles: z.number().int(), revision: n.nullable() })),
+  prestadas: n, devueltas: n, pendientes_devolucion: n, por_cubrir: n, disponibles: z.number().int().nullable(), faltantes: n.nullable(),
+  sin_contar: n, listas_sin_salida: n,
+  ubicaciones: z.array(z.object({
+    ubicacion_id: n.positive(), ubicacion: z.string(), contada: z.boolean(), disponibles: z.number().int().nullable(),
+    libres: z.number().int().nullable(), restriccion: z.enum(['dano', 'otro_trabajo']).nullable(), revision: n.nullable(),
+  })),
   apartados: z.array(z.object({
     id: n.positive(), revision: n.positive(), ubicacion_id: n.positive(), ubicacion: z.string(), autorizada: z.boolean(),
     cantidad: n, pendientes: n, entregadas: n, prestadas: n, liberadas: n,
@@ -86,6 +93,8 @@ function piezas(valor) {
   return valor === 1 ? '1 pieza' : `${valor} piezas`;
 }
 
+const cuantas = (valor, una, varias) => `${valor} ${valor === 1 ? una : varias}`;
+
 function detalleCondicion(detalle) {
   if (!detalle || typeof detalle !== 'object') return '';
   const partes = [];
@@ -102,28 +111,77 @@ export function paginaDe(meta) {
 
 // ---------------------------------------------------------------- Piezas compartidas
 
+// ! Las clases se escriben completas: Tailwind no genera las que se arman al ejecutar.
+const tabla = {
+  marco: 'block w-full min-[922px]:[@container(min-width:45rem)]:table min-[922px]:[@container(min-width:45rem)]:table-auto min-[922px]:[@container(min-width:45rem)]:border-separate min-[922px]:[@container(min-width:45rem)]:border-spacing-0 min-[922px]:[@container(min-width:45rem)]:rounded-xl min-[922px]:[@container(min-width:45rem)]:border min-[922px]:[@container(min-width:45rem)]:bg-card',
+  cabecera: 'hidden text-xs text-muted-foreground min-[922px]:[@container(min-width:45rem)]:table-header-group',
+  // * Con ancho de escritorio el encabezado queda fijo bajo la barra del panel al bajar.
+  titulo: 'bg-muted p-3 align-bottom font-semibold first:rounded-tl-xl last:rounded-tr-xl min-[1280px]:sticky min-[1280px]:top-16 min-[1280px]:z-10',
+  cuerpo: 'grid gap-3 min-[922px]:[@container(min-width:45rem)]:table-row-group',
+  // * En tarjeta, las cifras van de a dos por línea (rótulo arriba, valor abajo) y el texto ocupa la línea completa.
+  fila: 'grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border bg-card p-4 min-[922px]:[@container(min-width:45rem)]:table-row min-[922px]:[@container(min-width:45rem)]:border-0',
+  celda: 'flex gap-x-2 gap-y-0.5 min-[922px]:[@container(min-width:45rem)]:table-cell min-[922px]:[@container(min-width:45rem)]:border-t min-[922px]:[@container(min-width:45rem)]:px-3 min-[922px]:[@container(min-width:45rem)]:py-3 min-[922px]:[@container(min-width:45rem)]:align-top',
+  texto: ' col-span-2 flex-wrap items-center justify-between',
+  numero: ' flex-col items-start justify-between tabular-nums min-[922px]:[@container(min-width:45rem)]:text-right',
+  rotulo: 'text-xs text-muted-foreground min-[922px]:[@container(min-width:45rem)]:hidden',
+  filaDetalle: 'block min-[922px]:[@container(min-width:45rem)]:table-row',
+  celdaDetalle: 'block min-[922px]:[@container(min-width:45rem)]:table-cell min-[922px]:[@container(min-width:45rem)]:border-t min-[922px]:[@container(min-width:45rem)]:p-3',
+};
+
 /** Tabla en pantallas amplias; tarjetas con etiqueta por dato en pantallas angostas. */
-export function TablaAdaptable({ etiqueta, columnas, filas, presentar }) {
-  const ancho = 'min-[922px]:[@container(min-width:45rem)]:';
-  return <div className="max-w-full overflow-x-auto [container-type:inline-size]">
-    <table aria-label={etiqueta} className={`block w-full ${ancho}table ${ancho}table-auto ${ancho}border-separate ${ancho}border-spacing-0 ${ancho}overflow-hidden ${ancho}rounded-xl ${ancho}border ${ancho}bg-card`}>
-      <thead className={`hidden bg-muted text-xs text-muted-foreground ${ancho}table-header-group`}>
-        <tr>{columnas.map(([nombre, numero]) => <th key={nombre} scope="col" className={'p-3 font-semibold ' + (numero ? 'text-right' : 'text-left')}>{nombre}</th>)}</tr>
+export function TablaAdaptable({ etiqueta, columnas, filas, presentar, detalle }) {
+  return <div className="max-w-full overflow-x-auto [container-type:inline-size] min-[1280px]:overflow-visible">
+    <table aria-label={etiqueta} className={tabla.marco}>
+      <thead className={tabla.cabecera}>
+        <tr>{columnas.map(([nombre, numero]) => <th key={nombre} scope="col" className={tabla.titulo + (numero ? ' text-right' : ' text-left')}>{nombre}</th>)}</tr>
       </thead>
-      <tbody className={`grid gap-3 ${ancho}table-row-group`}>{filas.map(fila => <tr key={fila.clave} className={`grid gap-2 rounded-xl border bg-card p-4 ${ancho}table-row ${ancho}border-0`}>
-        {presentar(fila).map((valor, i) => <td key={columnas[i][0]} className={`flex flex-wrap items-center justify-between gap-2 ${ancho}table-cell ${ancho}border-t ${ancho}px-3 ${ancho}py-3 ` + (columnas[i][1] ? `${ancho}text-right tabular-nums` : '')}>
-          {columnas[i][0] && i > 0 && <span className={`text-xs text-muted-foreground ${ancho}hidden`} aria-hidden="true">{columnas[i][0]}</span>}
-          <div className="min-w-0 break-words">{valor}</div>
-        </td>)}
-      </tr>)}</tbody>
+      <tbody className={tabla.cuerpo}>{filas.map(fila => {
+        const desplegado = detalle?.(fila);
+        return <Fragment key={fila.clave}>
+          <tr className={tabla.fila}>
+            {presentar(fila).map((valor, i) => <td key={columnas[i][0]} className={tabla.celda + (columnas[i][1] ? tabla.numero : tabla.texto)}>
+              {columnas[i][0] && i > 0 && <span className={tabla.rotulo} aria-hidden="true">{columnas[i][0]}</span>}
+              <div className="min-w-0 break-words">{valor}</div>
+            </td>)}
+          </tr>
+          {desplegado && <tr className={tabla.filaDetalle}><td colSpan={columnas.length} className={tabla.celdaDetalle}>{desplegado}</td></tr>}
+        </Fragment>;
+      })}</tbody>
     </table>
   </div>;
+}
+
+/** Panel que se abre junto a la fila tocada: se lleva a la vista, recibe el foco y se puede cerrar. */
+function Desplegado({ id, titulo, subtitulo, alCerrar, children }) {
+  const marco = useRef(null);
+  useEffect(() => {
+    const elemento = marco.current;
+    if (!elemento) return;
+    const corto = elemento.getBoundingClientRect().height < window.innerHeight * 0.7;
+    elemento.focus({ preventScroll: true });
+    elemento.scrollIntoView({ block: corto ? 'center' : 'start' });
+  }, []);
+  return <div id={id} ref={marco} tabIndex={-1} role="group" aria-labelledby={id + '-titulo'} className="grid scroll-mt-20 gap-3 rounded-xl border-2 border-primary/40 bg-card p-4">
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="min-w-0">
+        <h3 id={id + '-titulo'} className="font-heading text-lg font-semibold">{titulo}</h3>
+        {subtitulo && <p className="text-sm">{subtitulo}</p>}
+      </div>
+      <button type="button" className={secundario} onClick={alCerrar}>Cerrar</button>
+    </div>
+    {children}
+  </div>;
+}
+
+/** Devuelve el foco al botón que abrió el panel, cuando ya se retiró. */
+function volverA(id) {
+  requestAnimationFrame(() => document.getElementById(id)?.focus());
 }
 
 export function AvisoInventario({ consulta, vacio }) {
   const conexion = useEstadoConexion();
   // * Sin red la consulta queda en pausa, no en error: se avisa igual para no dejar «Consultando…» indefinido.
-  if (!conexion.red && consulta.data) return <p role="status" className="rounded-lg border border-aviso bg-aviso-suave px-4 py-3 text-sm">Sin conexión. Esta información puede estar desactualizada. Se consultó {fechaColombiana(consulta.data.generado_en)}.</p>;
+  if (!conexion.red && consulta.data) return <p role="status" className="rounded-lg border border-aviso bg-aviso-suave px-4 py-3 text-sm">Sin conexión. Esta información puede estar desactualizada. Se consultó {fechaColombiana(consulta.data.generado_en)}</p>;
   if (!conexion.red) return <p role="status" className="rounded-lg border border-aviso bg-aviso-suave px-4 py-3 text-sm">Sin conexión. Cuando vuelva la red se consulta de nuevo.</p>;
   if (consulta.isPending) return <p role="status">Consultando…</p>;
   if (consulta.isError) {
@@ -136,7 +194,7 @@ export function AvisoInventario({ consulta, vacio }) {
     if (consulta.error instanceof ErrorSesion && consulta.error.estado === 429) {
       return <p role="status" className="rounded-lg border border-aviso bg-aviso-suave px-4 py-3 text-sm">Hubo muchas consultas seguidas. Espera {consulta.error.espera ? `${Math.ceil(consulta.error.espera)} segundos` : 'un momento'}: se consultará de nuevo sin perder nada.</p>;
     }
-    if (consulta.data) return <p role="status" className="rounded-lg border border-aviso bg-aviso-suave px-4 py-3 text-sm">{red ? 'Sin conexión.' : 'No se pudo actualizar.'} Esta información puede estar desactualizada. Se consultó {fechaColombiana(consulta.data.generado_en)}.</p>;
+    if (consulta.data) return <p role="status" className="rounded-lg border border-aviso bg-aviso-suave px-4 py-3 text-sm">{red ? 'Sin conexión.' : 'No se pudo actualizar.'} Esta información puede estar desactualizada. Se consultó {fechaColombiana(consulta.data.generado_en)}</p>;
     return <div role="alert" className="rounded-lg border border-error px-4 py-3 text-sm">
       <p>{red ? 'Sin conexión. Cuando vuelva la red se consulta de nuevo.' : 'No se pudo consultar. Revisa la conexión y vuelve a intentar.'}</p>
       {!red && <button type="button" className={'mt-3 ' + secundario} onClick={() => void consulta.refetch()}>Reintentar</button>}
@@ -146,13 +204,26 @@ export function AvisoInventario({ consulta, vacio }) {
   return null;
 }
 
-function Indicador({ etiqueta, valor, tono }) {
+function Indicador({ etiqueta, valor, tono, alAbrir }) {
   // * Un valor desconocido (consulta sin terminar, fallida o sin permiso) nunca se muestra como cero confirmado.
   const conocido = valor !== null && valor !== undefined;
-  return <div className={'rounded-xl border bg-card p-4 ' + (tono === 'aviso' && conocido && valor > 0 ? 'border-aviso' : '')}>
+  const clase = 'rounded-xl border bg-card p-4 text-left ' + (tono === 'aviso' && conocido && valor > 0 ? 'border-aviso' : '');
+  const contenido = <>
     <span className="block text-sm text-muted-foreground">{etiqueta}</span>
     <span className="mt-1 block font-heading text-3xl font-bold tabular-nums">{conocido ? valor : <><span aria-hidden="true">—</span><span className="sr-only">Sin dato todavía</span></>}</span>
-  </div>;
+  </>;
+  // * Una cifra solo es un botón cuando hay una lista a la cual llevar.
+  if (alAbrir && conocido && valor > 0) return <button type="button" className={clase} onClick={alAbrir}>{contenido}<span className="mt-1 block text-sm font-semibold underline">Ver lista</span></button>;
+  return <div className={clase}>{contenido}</div>;
+}
+
+/** Lleva a un apartado de la misma pantalla y deja el foco en su título. */
+export function irA(id) {
+  const destino = document.getElementById(id);
+  if (!destino) return;
+  destino.setAttribute('tabindex', '-1');
+  destino.focus({ preventScroll: true });
+  destino.scrollIntoView({ block: 'start' });
 }
 
 function ErrorCampo({ id, texto }) {
@@ -226,8 +297,8 @@ export function InventarioTaller({ actorId, titulo, filtros, actualizar }) {
     {!abierto && <EncabezadoOperativo nivel={1} referencia={titulo} titulo="Inventario" icono={Boxes} ayuda={<AyudaModulo id={vista + '-taller'} />}
       descripcion={vista === 'existencias' ? 'Cuántas piezas hay en cada ubicación y cuántas quedan disponibles.' : vista === 'movimientos' ? 'Todo lo que entró, salió, se apartó o volvió, con quién lo registró.' : 'Los lugares donde guardas prendas y materiales.'} />}
     {!abierto && <nav aria-label="Secciones del inventario" className="flex flex-wrap gap-2">
-      {vistas.map(item => <button key={item.id} type="button" className={'inline-flex items-center gap-2 ' + secundario} aria-current={item.id === vista ? 'page' : undefined}
-        aria-pressed={item.id === vista} onClick={() => actualizar({ vista: item.id === 'existencias' ? '' : item.id, articulo: '', movimiento: '', q: '', tipo: '', pagina: '' })}>
+      {vistas.map(item => <button key={item.id} type="button" className={'inline-flex items-center gap-2 ' + claseOpcion} aria-current={item.id === vista ? 'page' : undefined}
+        onClick={() => actualizar({ vista: item.id === 'existencias' ? '' : item.id, articulo: '', movimiento: '', q: '', tipo: '', pagina: '', de: '' })}>
         <item.icono className="size-4" aria-hidden="true" />{item.etiqueta}
       </button>)}
     </nav>}
@@ -282,8 +353,8 @@ function Existencias({ actorId, ubicaciones, filtros, actualizar }) {
       </form>
     </div>
     <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
-      <Indicador etiqueta="Prestadas, pendientes de devolución" valor={prestadas ? prestadas.reduce((suma, fila) => suma + fila.pendientes, 0) : null} tono="aviso" />
-      <Indicador etiqueta={lista && lista.length >= 50 ? 'Incidencias recientes (las 50 últimas)' : 'Incidencias registradas'} valor={lista ? lista.length : null} tono="aviso" />
+      <Indicador etiqueta="Prestadas, pendientes de devolución" valor={prestadas ? prestadas.reduce((suma, fila) => suma + fila.pendientes, 0) : null} tono="aviso" alAbrir={() => irA('titulo-prestadas')} />
+      <Indicador etiqueta={lista && lista.length >= 50 ? 'Incidencias recientes (las 50 últimas)' : 'Incidencias registradas'} valor={lista ? lista.length : null} tono="aviso" alAbrir={() => irA('titulo-incidencias')} />
       <Indicador etiqueta={hayMasPaginas ? 'Sin conteo inicial en esta página' : filtros.q ? 'Sin conteo inicial en esta búsqueda' : 'Artículos sin conteo inicial'} valor={datos ? datos.data.filter(fila => !fila.contada && fila.admite_inventario).length : null} tono="aviso" />
     </div>
     <AvisoInventario consulta={consulta} vacio={datos?.data.length === 0 ? (filtros.q ? 'No hay artículos con ese nombre.' : 'Todavía no hay artículos. Se crean en Producción, en Artículos.') : ''} />
@@ -305,12 +376,12 @@ function Existencias({ actorId, ubicaciones, filtros, actualizar }) {
     {datos && <Paginador pagina={datos.meta.current_page} ultima={datos.meta.last_page} total={datos.meta.total} desde={rango.desde} hasta={rango.hasta}
       ocupado={consulta.isFetching} etiqueta="Páginas de existencias" cambiar={pagina => actualizar({ pagina: pagina <= 1 ? '' : pagina })} />}
     <section className="grid gap-3" aria-labelledby="titulo-prestadas">
-      <h2 id="titulo-prestadas" className="font-heading text-xl font-semibold">Prestadas, pendientes de devolución</h2>
+      <h2 id="titulo-prestadas" className="scroll-mt-20 font-heading text-xl font-semibold">Prestadas, pendientes de devolución</h2>
       <AvisoInventario consulta={custodias} vacio={prestadas && prestadas.length === 0 ? 'No hay prendas prestadas pendientes de devolución en esta ubicación.' : ''} />
       {prestadas && prestadas.length > 0 && <ListaCustodias actorId={actorId} custodias={prestadas} />}
     </section>
     <section className="grid gap-3" aria-labelledby="titulo-incidencias">
-      <h2 id="titulo-incidencias" className="font-heading text-xl font-semibold">Incidencias</h2>
+      <h2 id="titulo-incidencias" className="scroll-mt-20 font-heading text-xl font-semibold">Incidencias</h2>
       <AvisoInventario consulta={incidencias} vacio={lista && lista.length === 0 ? 'No hay incidencias en esta ubicación.' : ''} />
       {lista && lista.length > 0 && <TablaIncidencias filas={lista} />}
     </section>
@@ -323,20 +394,26 @@ export function TablaIncidencias({ filas }) {
     presentar={fila => [fila.referencia, fechaColombiana(fila.fecha), fila.tipo === 'dano' ? 'Daño' : 'Diferencia', fila.articulo + ' · ' + fila.ubicacion, fila.cantidad, fila.descripcion, fila.actor]} />;
 }
 
-/** Prestadas pendientes de devolución, con la devolución a mano. */
+const paraQuien = custodia => custodia.persona ?? `Grupo de «${custodia.necesidad}»`;
+
+/** Prestadas pendientes de devolución, con la devolución junto a su fila. */
 export function ListaCustodias({ actorId, custodias, soloLectura = false }) {
   const [abierta, fijarAbierta] = useState(null);
-  return <div className="grid gap-3">
-    <TablaAdaptable etiqueta="Prestadas, pendientes de devolución" columnas={[['Prenda'], ['Ceremonia'], ['Para'], ['Prestadas', true], ['Devueltas', true], ['Pendientes', true], ['Desde'], ...(soloLectura ? [] : [['']])]}
-      filas={custodias.map(fila => ({ ...fila, clave: fila.id }))}
-      presentar={fila => [
-        <strong key="a">{fila.articulo}</strong>, fila.ceremonia, fila.persona ?? `Grupo de «${fila.necesidad}»`, fila.prestadas, fila.devueltas,
-        <strong key="p">{fila.pendientes}</strong>, fechaColombiana(fila.desde),
-        ...(soloLectura ? [] : [<button key="b" type="button" className={secundario} aria-expanded={abierta === fila.id} aria-label={'Registrar devolución de ' + fila.articulo + (fila.persona ? ' de ' + fila.persona : '')}
-          onClick={() => fijarAbierta(actual => actual === fila.id ? null : fila.id)}>Registrar devolución</button>]),
-      ]} />
-    {!soloLectura && custodias.filter(fila => fila.id === abierta).map(fila => <Devolucion key={fila.id} actorId={actorId} custodia={fila} />)}
-  </div>;
+  const base = useId();
+  return <TablaAdaptable etiqueta="Prestadas, pendientes de devolución" columnas={[['Prenda'], ['Ceremonia'], ['Para'], ['Prestadas', true], ['Devueltas', true], ['Pendientes', true], ['Desde'], ...(soloLectura ? [] : [['']])]}
+    filas={custodias.map(fila => ({ ...fila, clave: fila.id }))}
+    presentar={fila => [
+      <strong key="a">{fila.articulo}</strong>, fila.ceremonia, paraQuien(fila), fila.prestadas, fila.devueltas,
+      <strong key="p">{fila.pendientes}</strong>, fechaColombiana(fila.desde),
+      ...(soloLectura ? [] : [<button key="b" id={base + fila.id} type="button" className={claseOpcion} aria-expanded={abierta === fila.id}
+        aria-label={'Registrar devolución de ' + fila.articulo + ' · ' + paraQuien(fila) + ' · ' + fila.ceremonia}
+        onClick={() => fijarAbierta(actual => actual === fila.id ? null : fila.id)}>Registrar devolución</button>]),
+    ]}
+    detalle={soloLectura ? undefined : fila => fila.id === abierta && <Desplegado id={base + 'panel' + fila.id} titulo={'Devolución de ' + fila.articulo}
+      subtitulo={resumirContexto(fila.ceremonia, paraQuien(fila), fila.pendientes === 1 ? '1 pendiente' : `${fila.pendientes} pendientes`)}
+      alCerrar={() => { fijarAbierta(null); volverA(base + fila.id); }}>
+      <Devolucion actorId={actorId} custodia={fila} />
+    </Desplegado>} />;
 }
 
 // ---------------------------------------------------------------- Artículo en una ubicación
@@ -370,7 +447,7 @@ function ArticuloInventario({ actorId, titulo, ubicaciones, filtros, actualizar 
           <Indicador etiqueta="Dañadas" valor={articulo.danadas} tono="aviso" />
           <Indicador etiqueta="Por inspeccionar" valor={articulo.por_inspeccionar} tono="aviso" />
         </div>
-        <p className="text-sm text-muted-foreground">Disponibles = aptas − apartadas para ceremonias. Las prestadas están fuera del almacén y no cuentan como existencia. Conteo inicial {fechaColombiana(articulo.conteo_inicial_en)}.</p>
+        <p className="text-sm text-muted-foreground">Disponibles = aptas − apartadas para ceremonias. Las prestadas están fuera del almacén y no cuentan como existencia. Conteo inicial {fechaColombiana(articulo.conteo_inicial_en)}</p>
         {!articulo.activo && <p role="status" className="rounded-xl border bg-card p-4">Este artículo está inactivo: no admite entradas, apartados ni consumo. Puedes separar daños, inspeccionar y reportar diferencias.</p>}
         {articulo.activo && consumible && <Entrada actorId={actorId} articulo={articulo} sitio={sitio} tipo="material" principal />}
         {articulo.activo && !consumible && !elaborado && <Entrada actorId={actorId} articulo={articulo} sitio={sitio} tipo="prendas" principal />}
@@ -379,7 +456,7 @@ function ArticuloInventario({ actorId, titulo, ubicaciones, filtros, actualizar 
         <Seccion titulo="Separar por daño"><Dano actorId={actorId} articulo={articulo} sitio={sitio} /></Seccion>
         {articulo.por_inspeccionar > 0 && <Seccion titulo="Inspeccionar" abierta><Inspeccion actorId={actorId} articulo={articulo} sitio={sitio} /></Seccion>}
         <Seccion titulo="Reportar una diferencia"><Diferencia actorId={actorId} articulo={articulo} sitio={sitio} /></Seccion>
-        <button type="button" className={secundario} onClick={() => actualizar({ vista: 'movimientos', articulo: '', q: articulo.articulo, pagina: '' })}>Ver movimientos de este artículo</button>
+        <button type="button" className={secundario} onClick={() => actualizar({ vista: 'movimientos', articulo: '', de: articulo.articulo_id, q: '', tipo: '', pagina: '' })}>Ver movimientos de este artículo</button>
       </>}
     </>}
   </>;
@@ -402,7 +479,8 @@ function ConteoInicial({ actorId, articulo, sitio }) {
     }
     formulario.fijarErrores(errores);
     if (Object.keys(errores).length) return;
-    void escritura.enviar.mutate({ ruta: '/api/taller/inventario/conteos', cuerpo });
+    void escritura.enviar.mutate({ ruta: '/api/taller/inventario/conteos', cuerpo,
+      contexto: resumirContexto(articulo.articulo, piezas(cuerpo.aptas + cuerpo.danadas + cuerpo.por_inspeccionar), sitio.nombre) });
   };
   const total = ['aptas', 'danadas', 'por_inspeccionar'].map(campo => validarCantidad(valores[campo], { cero: true }).valor).reduce((suma, valor) => valor === null || suma === null ? null : suma + valor, 0);
   return <form className="grid gap-3 rounded-xl border bg-card p-4" onSubmit={enviar} noValidate aria-busy={escritura.ocupada}>
@@ -433,7 +511,7 @@ function Entrada({ actorId, articulo, sitio, tipo, principal }) {
     if (errores.cantidad || errores.motivo) return;
     void escritura.enviar.mutate({ ruta: '/api/taller/inventario/entradas', cuerpo: {
       tipo, articulo_id: articulo.articulo_id, ubicacion_id: sitio.id, cantidad: cantidad.valor, motivo: valores.motivo.trim(),
-    } });
+    }, contexto: resumirContexto(articulo.articulo, piezas(cantidad.valor), sitio.nombre) });
   }}>
     <h2 className="font-heading text-lg font-semibold">{tipo === 'material' ? 'Entrada de material' : 'Entrada de prendas terminadas'}</h2>
     <p className="text-sm">{tipo === 'material' ? 'Registra el material que acaba de llegar.' : 'Registra prendas que llegan listas y no se elaboraron en Taller.'} Entran como aptas a {sitio.nombre}.</p>
@@ -460,9 +538,9 @@ function Consumo({ actorId, articulo, sitio }) {
     if (errores.cantidad || errores.motivo) return;
     void escritura.enviar.mutate({ ruta: '/api/taller/inventario/consumos', cuerpo: {
       revision: articulo.revision, articulo_id: articulo.articulo_id, ubicacion_id: sitio.id, cantidad: cantidad.valor, motivo: valores.motivo.trim(),
-    } });
+    }, contexto: resumirContexto(articulo.articulo, piezas(cantidad.valor), sitio.nombre) });
   }}>
-    <p className="text-sm">Solo materiales. Hay {articulo.disponibles} disponibles.</p>
+    <p className="text-sm">Solo materiales. Hay {unidadesDisponibles(articulo.disponibles)}.</p>
     <CampoCantidad id={base + 'cantidad'} etiqueta="Cantidad usada" valor={valores.cantidad} alCambiar={valor => cambiar('cantidad', valor)} error={errorDe(formulario.errores, escritura, 'cantidad')} />
     <CampoTexto id={base + 'motivo'} etiqueta="¿Para qué se usó?" valor={valores.motivo} alCambiar={valor => cambiar('motivo', valor)} error={errorDe(formulario.errores, escritura, 'motivo')} />
     <button type="submit" className={secundario + ' justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Registrando…' : 'Registrar consumo'}</button>
@@ -484,7 +562,7 @@ function Dano({ actorId, articulo, sitio }) {
     if (errores.cantidad || errores.motivo) return;
     void escritura.enviar.mutate({ ruta: '/api/taller/inventario/danos', cuerpo: {
       revision: articulo.revision, articulo_id: articulo.articulo_id, ubicacion_id: sitio.id, cantidad: cantidad.valor, motivo: valores.motivo.trim(),
-    } });
+    }, contexto: resumirContexto(articulo.articulo, piezas(cantidad.valor), sitio.nombre) });
   }}>
     <p className="text-sm">Pasa piezas aptas sin apartar a dañadas. No se dan de baja: quedan separadas y con una incidencia. Si la dañada está apartada, libera primero ese apartado.</p>
     <CampoCantidad id={base + 'cantidad'} etiqueta="Piezas dañadas" valor={valores.cantidad} alCambiar={valor => cambiar('cantidad', valor)} error={errorDe(formulario.errores, escritura, 'cantidad')} />
@@ -510,7 +588,7 @@ function Inspeccion({ actorId, articulo, sitio }) {
     if (errores.aptas || errores.danadas) return;
     void escritura.enviar.mutate({ ruta: '/api/taller/inventario/inspecciones', cuerpo: {
       revision: articulo.revision, articulo_id: articulo.articulo_id, ubicacion_id: sitio.id, aptas: aptas.valor ?? 0, danadas: danadas.valor ?? 0,
-    } });
+    }, contexto: resumirContexto(articulo.articulo, piezas(suma), sitio.nombre) });
   }}>
     <p className="text-sm">Hay {articulo.por_inspeccionar} por inspeccionar. Indica cómo quedaron.</p>
     <div className="flex flex-wrap gap-3">
@@ -536,7 +614,7 @@ function Diferencia({ actorId, articulo, sitio }) {
     if (errores.cantidad || errores.descripcion) return;
     void escritura.enviar.mutate({ ruta: '/api/taller/inventario/diferencias', cuerpo: {
       articulo_id: articulo.articulo_id, ubicacion_id: sitio.id, cantidad: cantidad.valor, descripcion: valores.descripcion.trim(),
-    } });
+    }, contexto: resumirContexto(articulo.articulo, piezas(cantidad.valor), sitio.nombre) });
   }}>
     <p className="text-sm">Si lo que cuentas no coincide con lo registrado, déjalo anotado. El saldo no cambia: la corrección la decide Administración.</p>
     <CampoCantidad id={base + 'cantidad'} etiqueta="Piezas de diferencia" valor={valores.cantidad} alCambiar={valor => cambiar('cantidad', valor)} error={errorDe(formulario.errores, escritura, 'cantidad')} />
@@ -560,11 +638,18 @@ export function TablaMovimientos({ filas, alAbrir }) {
 
 function Movimientos({ actorId, ubicaciones, filtros, actualizar }) {
   const consulta = useTaller(actorId, 'inventario/movimientos', {
-    ubicacion: filtros.ubicacion, tipo: filtros.tipo, q: filtros.q, page: filtros.pagina || '1',
+    ubicacion: filtros.ubicacion, tipo: filtros.tipo, q: filtros.q, articulo: filtros.de, page: filtros.pagina || '1',
   }, true, esquemas.movimientos);
   const datos = datosAutorizados(consulta);
   const rango = datos ? paginaDe(datos.meta) : null;
+  const [masFiltros, fijarMasFiltros] = useState(false);
+  const activos = [filtros.tipo, ubicaciones.length > 1 ? filtros.ubicacion : ''].filter(Boolean).length;
+  const extra = 'gap-1 text-sm font-semibold sm:grid ' + (masFiltros ? 'grid' : 'hidden');
   return <>
+    {filtros.de && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-primary/40 bg-card p-4">
+      <p className="font-semibold">Solo movimientos de {datos?.data[0]?.articulo ?? 'el artículo elegido'}</p>
+      <button type="button" className={secundario} onClick={() => actualizar({ de: '', pagina: '' })}>Ver todos los movimientos</button>
+    </div>}
     <form className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={evento => {
       evento.preventDefault();
       actualizar({ q: String(new FormData(evento.currentTarget).get('q') ?? '').trim(), pagina: '' });
@@ -572,13 +657,14 @@ function Movimientos({ actorId, ubicaciones, filtros, actualizar }) {
       <label className="grid gap-1 text-sm font-semibold" htmlFor="buscar-movimientos">Artículo, motivo o persona
         <input id="buscar-movimientos" name="q" defaultValue={filtros.q} className={control} autoComplete="off" />
       </label>
-      <label className="grid gap-1 text-sm font-semibold" htmlFor="tipo-movimientos">Movimiento
+      <button type="button" className={secundario + ' sm:hidden'} aria-expanded={masFiltros} onClick={() => fijarMasFiltros(valor => !valor)}>{masFiltros ? 'Ocultar filtros' : 'Más filtros' + (activos ? ` (${activos})` : '')}</button>
+      <label className={extra} htmlFor="tipo-movimientos">Movimiento
         <select id="tipo-movimientos" className={control} value={filtros.tipo} onChange={evento => actualizar({ tipo: evento.target.value, pagina: '' })}>
           <option value="">Todos</option>
           {Object.entries(tiposMovimiento).map(([valor, etiqueta]) => <option key={valor} value={valor}>{etiqueta}</option>)}
         </select>
       </label>
-      {ubicaciones.length > 1 && <label className="grid gap-1 text-sm font-semibold" htmlFor="ubicacion-movimientos">Ubicación
+      {ubicaciones.length > 1 && <label className={extra} htmlFor="ubicacion-movimientos">Ubicación
         <select id="ubicacion-movimientos" className={control} value={filtros.ubicacion} onChange={evento => actualizar({ ubicacion: evento.target.value, pagina: '' })}>
           <option value="">Todas</option>
           {ubicaciones.map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}
@@ -626,15 +712,24 @@ function DetalleMovimiento({ actorId, titulo, id, alVolver }) {
 
 // ---------------------------------------------------------------- Prendas físicas de una ceremonia
 
-export function PrendasFisicas({ actorId, ceremoniaId, alAbrirTrabajo }) {
+function sinDato(texto) {
+  return <><span aria-hidden="true">—</span><span className="sr-only">{texto}</span></>;
+}
+
+export function PrendasFisicas({ actorId, ceremoniaId, ceremonia, alAbrirTrabajo, alContar }) {
   const consulta = useTaller(actorId, 'ceremonias/' + ceremoniaId + '/inventario', {}, Boolean(ceremoniaId), esquemas.ceremonia);
   const datos = datosAutorizados(consulta);
   const [abierta, fijarAbierta] = useState(null);
+  const base = useId();
   const filas = datos?.data.filter(fila => fila.admite_inventario) ?? [];
   const sinUbicaciones = datos && filas.length > 0 && filas[0].ubicaciones.length === 0;
-  const elegida = filas.find(fila => fila.id === abierta);
+  const prestamos = filas.flatMap(fila => fila.custodias);
+  const disponibles = fila => fila.disponibles === null
+    ? <span className="text-sm font-semibold">Sin contar</span>
+    : <>{fila.disponibles}{fila.sin_contar > 0 && <span className="block text-xs text-muted-foreground">{fila.sin_contar === 1 ? '1 ubicación sin contar' : `${fila.sin_contar} ubicaciones sin contar`}</span>}
+      {fila.ubicaciones.some(sitio => sitio.restriccion) && <span className="block text-xs text-muted-foreground">Solo de este trabajo</span>}</>;
   return <section className="grid gap-3" aria-labelledby="titulo-prendas-fisicas">
-    <h2 id="titulo-prendas-fisicas" className="flex items-center font-heading text-xl font-semibold">Prendas físicas<AyudaModulo id="prendas-ceremonia-taller" /></h2>
+    <h2 id="titulo-prendas-fisicas" className="flex scroll-mt-20 items-center font-heading text-xl font-semibold">Prendas físicas<AyudaModulo id="prendas-ceremonia-taller" /></h2>
     <AvisoInventario consulta={consulta} vacio={datos && filas.length === 0 ? 'Esta ceremonia todavía no tiene necesidades confirmadas en piezas.' : ''} />
     {datos?.cancelada && <p role="status" className="rounded-lg border border-error px-4 py-3">La ceremonia está cancelada: no se aparta, no se entrega ni se presta. Las devoluciones siguen permitidas.</p>}
     {sinUbicaciones && <p role="status" className="rounded-lg border border-aviso bg-aviso-suave px-4 py-3">No tienes ubicaciones autorizadas. Pide a Administración acceso a la ubicación de donde salen las prendas.</p>}
@@ -643,40 +738,55 @@ export function PrendasFisicas({ actorId, ceremoniaId, alAbrirTrabajo }) {
       filas={filas.map(fila => ({ ...fila, clave: fila.id }))}
       presentar={fila => [
         <div key="p"><strong className="block">{fila.articulo}</strong><span className="block text-sm text-muted-foreground">{fila.finalidad}</span></div>,
-        fila.confirmadas, fila.apartadas, fila.entregadas, fila.pendientes_devolucion, fila.por_cubrir, fila.disponibles,
-        fila.faltantes > 0 ? <strong key="f" className="text-error">{fila.faltantes}</strong> : 0,
-        <button key="b" type="button" className={abierta === fila.id ? primario : secundario} aria-expanded={abierta === fila.id} aria-controls="detalle-prenda-fisica"
+        fila.confirmadas, fila.apartadas, fila.entregadas, fila.pendientes_devolucion, fila.por_cubrir, <div key="d">{disponibles(fila)}</div>,
+        fila.faltantes === null ? sinDato('Sin contar') : fila.faltantes > 0 ? <strong key="f" className="text-error">{fila.faltantes}</strong> : 0,
+        <button key="b" id={base + fila.id} type="button" className={claseOpcion} aria-expanded={abierta === fila.id}
           aria-label={'Gestionar ' + fila.articulo + ' de ' + fila.finalidad} onClick={() => fijarAbierta(actual => actual === fila.id ? null : fila.id)}>Gestionar</button>,
-      ]} />}
-    {elegida && <DetallePrendaFisica actorId={actorId} fila={elegida} cancelada={datos.cancelada} alAbrirTrabajo={alAbrirTrabajo} />}
-    {datos?.incidencias.length > 0 && <>
-      <h3 className="font-heading text-lg font-semibold">Incidencias de la ceremonia</h3>
-      <TablaIncidencias filas={datos.incidencias} />
+      ]}
+      detalle={fila => fila.id === abierta && <Desplegado id={base + 'panel' + fila.id} titulo={fila.articulo + ' · ' + fila.finalidad} subtitulo={ceremonia}
+        alCerrar={() => { fijarAbierta(null); volverA(base + fila.id); }}>
+        <DetallePrendaFisica actorId={actorId} fila={fila} ceremonia={ceremonia} cancelada={datos.cancelada} alAbrirTrabajo={alAbrirTrabajo} alContar={alContar} />
+      </Desplegado>} />}
+    {prestamos.length > 0 && <>
+      <h3 id="titulo-prestamos-ceremonia" className="scroll-mt-20 font-heading text-lg font-semibold">Prestadas, pendientes de devolución</h3>
+      <ListaCustodias actorId={actorId} custodias={prestamos} />
     </>}
+    {datos?.incidencias.length > 0 && <Seccion titulo={`Incidencias de la ceremonia (${datos.incidencias.length})`}><TablaIncidencias filas={datos.incidencias} /></Seccion>}
   </section>;
 }
 
-function DetallePrendaFisica({ actorId, fila, cancelada, alAbrirTrabajo }) {
+function DetallePrendaFisica({ actorId, fila, ceremonia, cancelada, alAbrirTrabajo, alContar }) {
   const conPendientes = fila.apartados.filter(apartado => apartado.pendientes > 0);
-  return <div id="detalle-prenda-fisica" className="grid gap-3 rounded-xl border-2 border-primary/40 bg-card p-4">
-    <h3 className="font-heading text-lg font-semibold">{fila.articulo} · {fila.finalidad}</h3>
-    <p className="text-sm">Se necesitan {fila.confirmadas}. Apartadas para ceremonias {fila.apartadas}, entregadas {fila.entregadas}, prestadas {fila.prestadas} (devueltas {fila.devueltas}). Faltan {fila.por_cubrir} por cubrir.</p>
-    {fila.produccion && <p className="rounded-lg border p-3 text-sm">
-      Producción: {fila.listas} listas, {fila.ingresadas} ya en el inventario.{fila.por_ingresar > 0 ? ` ${fila.por_ingresar} listas todavía no están en el inventario.` : ''}
-      {fila.por_ingresar > 0 && alAbrirTrabajo && <button type="button" className="ms-2 min-h-11 font-semibold underline" onClick={() => alAbrirTrabajo(fila.id)}>Llevarlas al inventario</button>}
+  const porContar = fila.ubicaciones.filter(sitio => !sitio.contada);
+  return <>
+    <p className="text-sm">{fila.confirmadas === 1 ? 'Se necesita 1.' : `Se necesitan ${fila.confirmadas}.`} Apartadas para ceremonias {fila.apartadas}, entregadas {fila.entregadas}, prestadas {fila.prestadas} (devueltas {fila.devueltas}). {fila.por_cubrir === 1 ? 'Falta 1' : `Faltan ${fila.por_cubrir}`} por cubrir.</p>
+    {fila.produccion && <p className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+      <span>Producción: {fila.listas === 1 ? '1 lista' : `${fila.listas} listas`}, {fila.ingresadas} ya en el inventario.{fila.por_ingresar > 0 ? ` Sin llevar al inventario: ${fila.por_ingresar}.` : ''}</span>
+      {alAbrirTrabajo && <button type="button" className="min-h-11 font-semibold underline" onClick={() => alAbrirTrabajo(fila.id)}>{fila.por_ingresar > 0 ? 'Llevarlas al inventario' : 'Ver trabajo'}</button>}
     </p>}
+    {porContar.length > 0 && alContar && <div className="flex flex-wrap items-center gap-2 rounded-lg border border-aviso bg-aviso-suave p-3 text-sm">
+      <p>Sin contar todavía: no se sabe cuántas hay.</p>
+      {porContar.map(sitio => <button key={sitio.ubicacion_id} type="button" className={secundario} onClick={() => alContar(fila.articulo_id, sitio.ubicacion_id)}>Contar en {sitio.ubicacion}</button>)}
+    </div>}
     {!fila.articulo_activo && <p role="status" className="text-sm">El artículo está inactivo: no se puede apartar más.</p>}
-    {!cancelada && fila.articulo_activo && fila.por_cubrir > 0 && <Apartar actorId={actorId} fila={fila} />}
+    {!cancelada && fila.articulo_activo && fila.por_cubrir > 0 && <Apartar actorId={actorId} fila={fila} ceremonia={ceremonia} />}
     {!cancelada && fila.por_cubrir === 0 && <p role="status" className="text-sm font-semibold">Esta necesidad ya está cubierta.</p>}
-    {conPendientes.map(apartado => <Apartado key={apartado.id} actorId={actorId} fila={fila} apartado={apartado} cancelada={cancelada} />)}
-    {fila.custodias.length > 0 && <>
-      <h4 className="font-semibold">Prestadas, pendientes de devolución</h4>
-      <ListaCustodias actorId={actorId} custodias={fila.custodias} />
-    </>}
-  </div>;
+    {conPendientes.map(apartado => <Apartado key={apartado.id} actorId={actorId} fila={fila} ceremonia={ceremonia} apartado={apartado} cancelada={cancelada} />)}
+    {fila.custodias.length > 0 && <button type="button" className="min-h-11 justify-self-start font-semibold underline" onClick={() => irA('titulo-prestamos-ceremonia')}>Ir a las devoluciones pendientes</button>}
+  </>;
 }
 
-function Apartar({ actorId, fila }) {
+const unidadesDisponibles = valor => valor === 1 ? '1 disponible' : `${valor} disponibles`;
+
+/** Por qué hay menos para este trabajo que piezas libres en la ubicación. */
+function textoRestriccion(sitio) {
+  if (!sitio?.restriccion) return '';
+  const libres = sitio.libres === 1 ? 'hay 1 libre' : `hay ${sitio.libres} libres`;
+  const usables = sitio.disponibles === 0 ? 'ninguna se puede usar en este trabajo' : `para este trabajo solo ${sitio.disponibles === 1 ? 'se puede usar 1' : `se pueden usar ${sitio.disponibles}`}`;
+  return `En ${sitio.ubicacion} ${libres}, pero ${usables}: ${sitio.restriccion === 'dano' ? 'se separaron piezas por daño sin saber de qué trabajo eran.' : 'las demás no son de este trabajo y la prenda es personalizada.'}`;
+}
+
+function Apartar({ actorId, fila, ceremonia }) {
   const opciones = fila.ubicaciones.filter(item => item.contada);
   const escritura = useEscritura(actorId, 'renglon-' + fila.id, 'apartar', 'Apartar prendas para la ceremonia');
   const formulario = useFormulario(escritura, { cantidad: '', ubicacion: String(opciones.find(item => item.disponibles > 0)?.ubicacion_id ?? opciones[0]?.ubicacion_id ?? '') });
@@ -693,36 +803,40 @@ function Apartar({ actorId, fila }) {
     const errores = { cantidad: cantidad.error || (cantidad.valor > fila.por_cubrir ? `Solo faltan ${fila.por_cubrir} por cubrir.` : cantidad.valor > sitio.disponibles ? `Solo hay ${sitio.disponibles} disponibles en ${sitio.ubicacion}.` : '') };
     formulario.fijarErrores(errores);
     if (errores.cantidad) return;
-    void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + fila.id + '/apartados', cuerpo: { revision: sitio.revision, ubicacion_id: sitio.ubicacion_id, cantidad: cantidad.valor } });
+    void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + fila.id + '/apartados', cuerpo: { revision: sitio.revision, ubicacion_id: sitio.ubicacion_id, cantidad: cantidad.valor },
+      contexto: resumirContexto(fila.articulo, piezas(cantidad.valor), ceremonia, fila.finalidad, 'desde ' + sitio.ubicacion) });
   }}>
     <h4 className="font-semibold">Apartar para esta ceremonia</h4>
     <p className="text-sm">Apartar reserva la prenda para esta necesidad. Sigue en el almacén hasta que se entregue o se preste.</p>
     <div className="flex flex-wrap items-start gap-3">
       {opciones.length > 1 ? <label className="grid min-w-[min(100%,12rem)] flex-1 gap-1 text-sm font-semibold" htmlFor={base + 'ubicacion'}>Desde
         <select id={base + 'ubicacion'} className={control} value={valores.ubicacion} onChange={evento => cambiar('ubicacion', evento.target.value)}>
-          {opciones.map(item => <option key={item.ubicacion_id} value={item.ubicacion_id}>{item.ubicacion} · {item.disponibles} disponibles</option>)}
+          {opciones.map(item => <option key={item.ubicacion_id} value={item.ubicacion_id}>{item.ubicacion} · {unidadesDisponibles(item.disponibles)}</option>)}
         </select>
-      </label> : <p className="text-sm font-semibold">Desde {sitio?.ubicacion}: {sitio?.disponibles} disponibles</p>}
+      </label> : <p className="text-sm font-semibold">Desde {sitio?.ubicacion}: {unidadesDisponibles(sitio?.disponibles ?? 0)}</p>}
       <CampoCantidad id={base + 'cantidad'} etiqueta="Cantidad a apartar" valor={valores.cantidad} alCambiar={valor => cambiar('cantidad', valor)}
         error={errorDe(formulario.errores, escritura, 'cantidad')} ayuda={maximo > 0 ? `Puedes apartar hasta ${maximo}.` : 'No hay disponibles en esta ubicación.'} />
     </div>
-    {maximo > 0 && maximo < fila.por_cubrir && <p className="text-sm">Si apartas {maximo}, quedan {fila.por_cubrir - maximo} como faltantes.</p>}
+    {sitio?.restriccion && <p className="text-sm">{textoRestriccion(sitio)}</p>}
+    {maximo > 0 && maximo < fila.por_cubrir && <p className="text-sm">Si apartas {maximo}, {fila.por_cubrir - maximo === 1 ? 'queda 1 como faltante' : `quedan ${fila.por_cubrir - maximo} como faltantes`}.</p>}
     <button type="submit" className={primario + ' justify-self-start'} disabled={escritura.ocupada || maximo === 0}>{escritura.ocupada ? 'Registrando…' : 'Apartar'}</button>
     <Recuperacion escritura={escritura} />
   </form>;
 }
 
-function Apartado({ actorId, fila, apartado, cancelada }) {
+function Apartado({ actorId, fila, ceremonia, apartado, cancelada }) {
   const prestamo = fila.salida === 'prestamo';
   return <div className="grid gap-3 rounded-lg border p-3">
-    <p className="font-semibold">{apartado.pendientes} apartadas en {apartado.ubicacion}{apartado.entregadas ? ` · ${apartado.entregadas} entregadas` : ''}{apartado.prestadas ? ` · ${apartado.prestadas} prestadas` : ''}{apartado.liberadas ? ` · ${apartado.liberadas} liberadas` : ''}</p>
+    <p className="font-semibold">{[cuantas(apartado.pendientes, 'apartada', 'apartadas') + ' en ' + apartado.ubicacion, apartado.entregadas && cuantas(apartado.entregadas, 'entregada', 'entregadas'), apartado.prestadas && cuantas(apartado.prestadas, 'prestada', 'prestadas'), apartado.liberadas && cuantas(apartado.liberadas, 'liberada', 'liberadas')].filter(Boolean).join(' · ')}</p>
     {!apartado.autorizada && <p role="status" className="text-sm">Ya no tienes acceso a {apartado.ubicacion}. Pide a Administración el acceso para despachar o liberar.</p>}
-    {apartado.autorizada && !cancelada && <Salida actorId={actorId} fila={fila} apartado={apartado} prestamo={prestamo} />}
-    {apartado.autorizada && <Seccion titulo="Liberar apartadas"><Liberar actorId={actorId} apartado={apartado} /></Seccion>}
+    {apartado.autorizada && !cancelada && <Salida actorId={actorId} fila={fila} ceremonia={ceremonia} apartado={apartado} prestamo={prestamo} />}
+    {apartado.autorizada && <Seccion titulo="Liberar apartadas"><Liberar actorId={actorId} fila={fila} ceremonia={ceremonia} apartado={apartado} /></Seccion>}
   </div>;
 }
 
-function Salida({ actorId, fila, apartado, prestamo }) {
+function Salida({ actorId, fila, ceremonia, apartado, prestamo }) {
+  // * Una entrega no vuelve: antes de registrarla se muestra qué, cuánto, en qué ceremonia y para quién.
+  const [porConfirmar, fijarPorConfirmar] = useState(null);
   const escritura = useEscritura(actorId, 'apartado-' + apartado.id, 'salida', prestamo ? 'Prestar prendas' : 'Entregar prendas');
   const personas = fila.personas.filter(persona => persona.listas - persona.salidas > 0);
   const formulario = useFormulario(escritura, { destino: fila.listas_sin_salida > 0 || personas.length === 0 ? 'grupo' : 'persona', persona: '', cantidad: '' });
@@ -745,22 +859,25 @@ function Salida({ actorId, fila, apartado, prestamo }) {
     };
     formulario.fijarErrores(errores);
     if (errores.persona || errores.cantidad) return;
-    void escritura.enviar.mutate({ ruta: '/api/taller/apartados/' + apartado.id + '/salidas', cuerpo: {
+    const destino = valores.destino === 'persona' ? elegida.nombre + (elegida.programa ? ` (${elegida.programa})` : '') : `el grupo de «${fila.finalidad}»`;
+    const solicitud = { ruta: '/api/taller/apartados/' + apartado.id + '/salidas', cuerpo: {
       revision: apartado.revision, cantidad: cantidad.valor, registro_id: valores.destino === 'persona' ? elegida.registro_id : null,
-    } });
+    }, contexto: resumirContexto(fila.articulo, piezas(cantidad.valor), ceremonia, 'para ' + destino) };
+    if (prestamo) { void escritura.enviar.mutate(solicitud); return; }
+    fijarPorConfirmar({ solicitud, texto: `Vas a entregar ${piezas(cantidad.valor)} de ${fila.articulo} a ${destino}, en «${ceremonia}». La entrega es definitiva: no vuelve al inventario y no se puede deshacer.` });
   }}>
     <h4 className="font-semibold">{prestamo ? 'Prestar (vuelve después de la ceremonia)' : 'Entregar (es definitiva)'}</h4>
     <p className="text-sm">{prestamo ? 'Esta prenda se presta. Queda pendiente de devolución hasta que vuelva.' : 'Esta prenda se entrega y no vuelve al inventario.'}</p>
     {fila.listas_sin_salida > 0 && personas.length > 0 && <fieldset className="flex flex-wrap gap-2"><legend className="mb-1 text-sm font-semibold">Para</legend>
-      <button type="button" className={secundario} aria-pressed={valores.destino === 'grupo'} onClick={() => cambiar('destino', 'grupo')}>El grupo</button>
-      <button type="button" className={secundario} aria-pressed={valores.destino === 'persona'} onClick={() => cambiar('destino', 'persona')}>Un graduando</button>
+      <button type="button" className={claseOpcion} aria-pressed={valores.destino === 'grupo'} onClick={() => cambiar('destino', 'grupo')}>El grupo</button>
+      <button type="button" className={claseOpcion} aria-pressed={valores.destino === 'persona'} onClick={() => cambiar('destino', 'persona')}>Un graduando</button>
     </fieldset>}
-    {valores.destino === 'grupo' && <p className="text-sm">Del grupo hay {fila.listas_sin_salida} preparadas sin despachar.</p>}
+    {valores.destino === 'grupo' && <p className="text-sm">Del grupo hay {fila.listas_sin_salida === 1 ? '1 preparada' : `${fila.listas_sin_salida} preparadas`} sin despachar.</p>}
     {valores.destino === 'persona' && <label className="grid gap-1 text-sm font-semibold" htmlFor={base + 'persona'}>Graduando
       <select id={base + 'persona'} className={control} value={valores.persona} onChange={evento => cambiar('persona', evento.target.value)}
         aria-invalid={Boolean(errorDe(formulario.errores, escritura, 'persona'))} aria-describedby={errorDe(formulario.errores, escritura, 'persona') ? base + 'persona-error' : undefined}>
         <option value="">Elige el graduando</option>
-        {personas.map(persona => <option key={persona.registro_id} value={persona.registro_id}>{persona.nombre}{persona.programa ? ` · ${persona.programa}` : ''}{persona.distinguible ? '' : ' · nombre repetido'} · {persona.listas - persona.salidas} preparadas</option>)}
+        {personas.map(persona => <option key={persona.registro_id} value={persona.registro_id}>{persona.nombre}{persona.programa ? ` · ${persona.programa}` : ''}{persona.distinguible ? '' : ' · nombre repetido'} · {persona.listas - persona.salidas === 1 ? '1 preparada' : `${persona.listas - persona.salidas} preparadas`}</option>)}
       </select>
       <ErrorCampo id={base + 'persona-error'} texto={errorDe(formulario.errores, escritura, 'persona')} />
     </label>}
@@ -768,10 +885,12 @@ function Salida({ actorId, fila, apartado, prestamo }) {
       error={errorDe(formulario.errores, escritura, 'cantidad')} ayuda={maximo > 0 ? `Hasta ${maximo}: lo apartado y preparado.` : ''} />
     <button type="submit" className={primario + ' justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Registrando…' : verbo}</button>
     <Recuperacion escritura={escritura} />
+    <ConfirmacionAccion abierta={porConfirmar !== null} cambiar={abierta => { if (!abierta) fijarPorConfirmar(null); }} titulo="Confirmar entrega definitiva"
+      descripcion={porConfirmar?.texto ?? ''} accion="Entregar" confirmar={() => { void escritura.enviar.mutate(porConfirmar.solicitud); fijarPorConfirmar(null); }} />
   </form>;
 }
 
-function Liberar({ actorId, apartado }) {
+function Liberar({ actorId, fila, ceremonia, apartado }) {
   const escritura = useEscritura(actorId, 'apartado-' + apartado.id, 'liberar', 'Liberar prendas apartadas');
   const formulario = useFormulario(escritura, { cantidad: '', motivo: '' });
   const base = useId();
@@ -783,7 +902,8 @@ function Liberar({ actorId, apartado }) {
     const errores = { cantidad: cantidad.error || (cantidad.valor > apartado.pendientes ? `Solo quedan ${apartado.pendientes} apartadas.` : ''), motivo: valores.motivo.trim() ? '' : 'Escribe por qué se liberan.' };
     formulario.fijarErrores(errores);
     if (errores.cantidad || errores.motivo) return;
-    void escritura.enviar.mutate({ ruta: '/api/taller/apartados/' + apartado.id + '/liberacion', cuerpo: { revision: apartado.revision, cantidad: cantidad.valor, motivo: valores.motivo.trim() } });
+    void escritura.enviar.mutate({ ruta: '/api/taller/apartados/' + apartado.id + '/liberacion', cuerpo: { revision: apartado.revision, cantidad: cantidad.valor, motivo: valores.motivo.trim() },
+      contexto: resumirContexto(fila.articulo, piezas(cantidad.valor), ceremonia, apartado.ubicacion) });
   }}>
     <p className="text-sm">Las liberadas vuelven a estar disponibles para otras ceremonias. Lo entregado o prestado no cambia.</p>
     <CampoCantidad id={base + 'cantidad'} etiqueta="Cantidad a liberar" valor={valores.cantidad} alCambiar={valor => cambiar('cantidad', valor)} error={errorDe(formulario.errores, escritura, 'cantidad')} />
@@ -800,7 +920,7 @@ function Devolucion({ actorId, custodia }) {
   const { valores, cambiar } = formulario;
   const leidas = ['aptas', 'danadas', 'por_inspeccionar'].map(campo => validarCantidad(valores[campo], { requerida: false, cero: true }));
   const suma = leidas.reduce((total, item) => total + (item.valor ?? 0), 0);
-  return <form className="grid gap-3 rounded-xl border-2 border-primary/40 bg-card p-4" noValidate aria-busy={escritura.ocupada} onSubmit={evento => {
+  return <form className="grid gap-3" noValidate aria-busy={escritura.ocupada} onSubmit={evento => {
     evento.preventDefault();
     if (escritura.ocupada) return;
     const [aptas, danadas, inspeccion] = leidas;
@@ -812,16 +932,15 @@ function Devolucion({ actorId, custodia }) {
     if (errores.aptas || errores.danadas || errores.por_inspeccionar) return;
     void escritura.enviar.mutate({ ruta: '/api/taller/custodias/' + custodia.id + '/devoluciones', cuerpo: {
       revision: custodia.revision, aptas: aptas.valor ?? 0, danadas: danadas.valor ?? 0, por_inspeccionar: inspeccion.valor ?? 0,
-    } });
+    }, contexto: resumirContexto(custodia.articulo, piezas(suma), custodia.ceremonia, paraQuien(custodia)) });
   }}>
-    <h4 className="font-semibold">Devolución de {custodia.articulo}{custodia.persona ? ` de ${custodia.persona}` : ''}</h4>
-    <p className="text-sm">Quedan {custodia.pendientes} pendientes. Cuenta lo que vuelve según su condición; deja en blanco lo que no aplique. Las dañadas no suman a las disponibles.</p>
+    <p className="text-sm">Cuenta lo que vuelve según su condición; deja en blanco lo que no aplique. Las dañadas no suman a las disponibles.</p>
     <div className="flex flex-wrap gap-3">
       <CampoCantidad id={base + 'aptas'} etiqueta="Vuelven aptas" valor={valores.aptas} alCambiar={valor => cambiar('aptas', valor)} error={errorDe(formulario.errores, escritura, 'aptas')} />
       <CampoCantidad id={base + 'danadas'} etiqueta="Vuelven dañadas" valor={valores.danadas} alCambiar={valor => cambiar('danadas', valor)} error={errorDe(formulario.errores, escritura, 'danadas')} />
       <CampoCantidad id={base + 'inspeccion'} etiqueta="Por inspeccionar" valor={valores.por_inspeccionar} alCambiar={valor => cambiar('por_inspeccionar', valor)} error={errorDe(formulario.errores, escritura, 'por_inspeccionar')} />
     </div>
-    <p role="status" className="text-sm">{suma > 0 && suma <= custodia.pendientes ? `Se recibirán ${suma}. Quedarán ${custodia.pendientes - suma} pendientes.` : ''}</p>
+    <p role="status" className="text-sm">{suma > 0 && suma <= custodia.pendientes ? `${suma === 1 ? 'Se recibirá 1' : `Se recibirán ${suma}`}. ${custodia.pendientes - suma === 1 ? 'Quedará 1 pendiente' : `Quedarán ${custodia.pendientes - suma} pendientes`}.` : ''}</p>
     <button type="submit" className={primario + ' justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Registrando…' : 'Registrar devolución'}</button>
     <Recuperacion escritura={escritura} />
   </form>;
@@ -842,7 +961,7 @@ export function LlevarAlInventario({ actorId, trabajo }) {
   const ubicacionElegida = valores.ubicacion || String(opciones[0]?.ubicacion_id ?? '');
   return <section className="grid gap-3 rounded-xl border bg-card p-4" aria-labelledby={base + 'titulo'}>
     <h2 id={base + 'titulo'} className="font-heading text-lg font-semibold">Llevar al inventario</h2>
-    <p className="text-sm">{fila.listas} listas en producción, {fila.ingresadas} ya en el inventario. {fila.por_ingresar > 0 ? `Puedes llevar ${fila.por_ingresar}.` : 'No hay listas pendientes de llevar.'}</p>
+    <p className="text-sm">{fila.listas === 1 ? '1 lista' : `${fila.listas} listas`} en producción, {fila.ingresadas} ya en el inventario. {fila.por_ingresar > 0 ? `Puedes llevar ${fila.por_ingresar}.` : 'No hay listas pendientes de llevar.'}</p>
     {fila.ubicaciones.length === 0 && <p role="status" className="text-sm">No tienes ubicaciones autorizadas. Pide a Administración acceso a la ubicación donde se guardan.</p>}
     {fila.ubicaciones.length > 0 && opciones.length === 0 && <p role="status" className="text-sm">Esta prenda no tiene conteo inicial en tus ubicaciones. Regístralo en Inventario, aunque sea cero, antes de llevar prendas.</p>}
     {fila.por_ingresar > 0 && opciones.length > 0 && <form className="grid gap-3" noValidate aria-busy={escritura.ocupada} onSubmit={evento => {
@@ -852,7 +971,8 @@ export function LlevarAlInventario({ actorId, trabajo }) {
       const errores = { cantidad: cantidad.error || (cantidad.valor > fila.por_ingresar ? `Solo hay ${fila.por_ingresar} listas que todavía no están en el inventario.` : '') };
       formulario.fijarErrores(errores);
       if (errores.cantidad) return;
-      void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + fila.id + '/ingresos', cuerpo: { revision: fila.revision, ubicacion_id: Number(ubicacionElegida), cantidad: cantidad.valor } });
+      void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + fila.id + '/ingresos', cuerpo: { revision: fila.revision, ubicacion_id: Number(ubicacionElegida), cantidad: cantidad.valor },
+        contexto: resumirContexto(fila.articulo, piezas(cantidad.valor), trabajo.ceremonia, 'a ' + (opciones.find(item => String(item.ubicacion_id) === ubicacionElegida)?.ubicacion ?? '')) });
     }}>
       <div className="flex flex-wrap items-start gap-3">
         {opciones.length > 1 ? <label className="grid min-w-[min(100%,12rem)] flex-1 gap-1 text-sm font-semibold" htmlFor={base + 'ubicacion'}>Ubicación

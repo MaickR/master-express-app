@@ -64,7 +64,9 @@ export const trabajoTaller = z.object({
   asignaciones: z.array(z.object({
     registro_id: cantidad.positive(), nombre: z.string(), programa: z.string().nullable(), cantidad: cantidad,
     estado: z.enum(['por_hacer', 'en_elaboracion', 'lista']), especificacion, especificacion_anterior: z.boolean(),
+    entregadas: cantidad.optional(), prestadas: cantidad.optional(), devueltas: cantidad.optional(),
   })),
+  corregibles: cantidad.optional(),
   integridad: z.enum(['consistente', 'inconsistente']), diferencias: z.array(z.string()),
   avisos: z.array(z.object({ id: cantidad.positive(), texto: z.string(), origen: z.literal('manual') })),
   estimacion, inscritos_efectivos: cantidad, inscripciones_provisionales: cantidad, estimacion_asistentes: cantidad.nullable(),

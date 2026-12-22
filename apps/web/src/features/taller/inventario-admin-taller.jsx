@@ -8,7 +8,7 @@ import { Paginador } from '@/shared/components/paginador';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
-import { ListaCustodias, TablaAdaptable, TablaIncidencias, TablaMovimientos, esquemas, paginaDe, tiposMovimiento } from './inventario-taller';
+import { ListaCustodias, TablaAdaptable, TablaIncidencias, TablaMovimientos, claseOpcion, esquemas, paginaDe, tiposMovimiento } from './inventario-taller';
 
 const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
 const primario = 'min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-60';
@@ -251,7 +251,7 @@ export default function InventarioAdminTaller({ actorId }) {
       descripcion="Crea las ubicaciones y supervisa existencias y movimientos. Los movimientos los registra Taller." />
     <nav aria-label="Secciones del inventario de Taller" className="flex flex-wrap gap-2">
       {[['ubicaciones', 'Ubicaciones'], ['existencias', 'Existencias'], ['movimientos', 'Movimientos']].map(([id, etiqueta]) =>
-        <button key={id} type="button" className={secundario} aria-pressed={vista === id} aria-current={vista === id ? 'page' : undefined} onClick={() => fijarVista(id)}>{etiqueta}</button>)}
+        <button key={id} type="button" className={claseOpcion} aria-pressed={vista === id} aria-current={vista === id ? 'page' : undefined} onClick={() => fijarVista(id)}>{etiqueta}</button>)}
     </nav>
     {vista === 'ubicaciones' && <GestionUbicaciones actorId={actorId} />}
     {vista === 'existencias' && (lista.length ? <SupervisionExistencias actorId={actorId} ubicaciones={lista} /> : <p className="rounded-xl border bg-card p-4">Todavía no hay ubicaciones.</p>)}

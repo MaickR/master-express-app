@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
+import { toast } from 'sonner';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
+import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { cerrarEnvio, intencionNueva, operarTaller, prepararEnvio } from './cliente-taller';
 import { guardarPendiente, leerPendiente, listarPendientes, partesDeLlave, quitarPendiente } from './pendientes-taller';
@@ -15,10 +17,57 @@ const montadas = new Map();
 const hidratadas = new Set();
 const textoRecargado = 'Esta operación se envió y no se confirmó el resultado. Compruébala o vuelve a enviarla antes de registrar otra.';
 const textoSinAlmacen = 'Este navegador no permitió guardar la operación antes de enviarla, así que no se envió. Libera espacio o permite el almacenamiento y vuelve a intentar. Lo que escribiste sigue en el formulario.';
+const textoSinConexion = 'No se registró: no hay conexión y no se envió nada. Lo que escribiste sigue en el formulario; envíalo tú cuando vuelva la red.';
+const textoSinReenvio = 'Sin conexión: no se reenvió nada. La operación anterior sigue por comprobar; hazlo cuando vuelva la red.';
+
+// ---------------------------------------------------------------- Confirmación única
+
+let cuentaVisible = null;
+let confirmacion = null;
+
+/** Retira la confirmación a la vista: al cambiar de artículo, ceremonia, sección o cuenta no se arrastra. */
+export function cerrarConfirmacion() {
+  if (confirmacion !== null) toast.dismiss(confirmacion);
+  confirmacion = null;
+}
+
+/** Solo la cuenta que está en pantalla recibe confirmaciones. */
+export function useConfirmacionesDe(actorId) {
+  useEffect(() => {
+    cuentaVisible = String(actorId);
+    return () => { cuentaVisible = null; cerrarConfirmacion(); };
+  }, [actorId]);
+}
+
+// * Sale fuera del formulario: sobrevive aunque el registro lo haga desaparecer. Nunca hay dos a la vez.
+function anunciar(clave, entrada, recibo) {
+  if (clave.split(':')[0] !== cuentaVisible) return;
+  cerrarConfirmacion();
+  const referencias = recibo.referencias?.length ? ' · ' + recibo.referencias.join(', ') : '';
+  confirmacion = 'taller-' + entrada.intencion;
+  toast.success((recibo.recuperada ? 'Resultado comprobado' : 'Registrado') + referencias, {
+    id: confirmacion,
+    description: <>
+      <span className="block">{recibo.resumen}</span>
+      <span className="mt-1 block text-xs">{[entrada.descripcion, entrada.contexto].filter(Boolean).join(' · ')}</span>
+    </>,
+    ...(recibo.recuperada ? { duration: 10000 } : {}),
+  });
+}
+
+/** Operaciones de la cuenta que siguen sin resultado, también las guardadas por otra ventana. */
+export function contarPendientes(actorId) {
+  return listarPendientes(actorId + ':').length;
+}
+
+/** Une las partes de un resumen legible de la operación. */
+export function resumirContexto(...partes) {
+  return partes.filter(Boolean).join(' · ');
+}
 
 const restaurada = guardada => ({
   ruta: guardada.ruta, intencion: guardada.intencion, cuerpo: guardada.cuerpo, descripcion: guardada.descripcion,
-  incierta: true, aviso: textoRecargado, recibo: null,
+  contexto: guardada.contexto, creada: guardada.creada, incierta: true, aviso: textoRecargado, recibo: null,
 });
 
 /** Trae a la memoria la pendiente guardada de un formulario, si la memoria no tiene ya una incierta. */
@@ -94,9 +143,15 @@ export function mensajeEscritura(error) {
 function resolver(clave, entrada, recibo) {
   quitarPendiente(clave, entrada.intencion);
   publicar(clave, { incierta: false, aviso: '', recibo, intencion: entrada.intencion, descripcion: entrada.descripcion });
+  anunciar(clave, entrada, recibo);
 }
 
 async function enviarGuardada(clave, entrada, reintento) {
+  // ! Sin red no se intenta nada: una intención incierta se conserva tal como estaba.
+  if (!navigator.onLine) {
+    publicar(clave, { ...entrada, incierta: true, aviso: textoSinReenvio });
+    throw new ErrorSesion(0);
+  }
   enCurso.add(clave);
   avisar();
   try {
@@ -159,7 +214,9 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
   const refrescar = () => cliente.invalidateQueries({ queryKey: ['taller', actorId] });
   const enviar = useMutation({
     retry: false,
-    mutationFn: async ({ ruta, cuerpo }) => {
+    // ! Sin esto, la librería deja la escritura en pausa y la envía sola al volver la red.
+    networkMode: 'always',
+    mutationFn: async ({ ruta, cuerpo, contexto = '' }) => {
       if (enCurso.has(clave)) throw new ErrorSesion(409, undefined, [], 'Esa solicitud ya se está enviando.');
       const previa = adoptar(clave);
       // ! Una intención ya resuelta (registrada, comprobada o descartada) nunca se usa para otra operación.
@@ -171,8 +228,17 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
         publicar(clave, { ...previa, aviso: texto });
         throw new ErrorSesion(409, undefined, [], texto);
       }
-      const entrada = { ruta, intencion: preparado.intencion, cuerpo: preparado.cuerpo, incierta: true, aviso: '', recibo: null, descripcion };
       const reintento = Boolean(previa?.incierta);
+      const entrada = {
+        ruta, intencion: preparado.intencion, cuerpo: preparado.cuerpo, incierta: true, aviso: '', recibo: null, descripcion,
+        contexto: reintento ? previa.contexto : contexto, creada: reintento ? previa.creada : Date.now(),
+      };
+      // ! Sin red no se guarda ni se encola nada: lo escrito queda en el formulario y la persona decide cuándo enviar.
+      if (!navigator.onLine) {
+        const texto = reintento ? textoSinReenvio : textoSinConexion;
+        publicar(clave, reintento ? { ...previa, aviso: texto } : { incierta: false, aviso: texto, recibo: null, descripcion });
+        throw new ErrorSesion(409, undefined, [], texto);
+      }
       // ! Se guarda antes de enviar. Sin esa copia, una recarga podría registrar dos veces: no se envía.
       if (!guardarPendiente(clave, entrada) && !reintento) {
         publicar(clave, { incierta: false, aviso: textoSinAlmacen, recibo: null, descripcion });
@@ -216,11 +282,12 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
   };
 }
 
-function Constancia({ recibo }) {
-  const referencias = recibo.referencias?.length ? recibo.referencias.join(', ') : null;
-  return <div role="status" className="rounded-lg border border-exito bg-exito-suave p-3 text-sm text-foreground">
-    <p className="font-semibold">{recibo.recuperada ? 'Resultado comprobado' : 'Registrado'}{referencias ? ` · ${referencias}` : ''}</p>
-    <p>{recibo.resumen}</p>
+/** Lo suficiente para reconocer la operación antes de decidir qué hacer con ella. */
+function ResumenPendiente({ entrada }) {
+  return <div className="text-sm">
+    <p className="font-semibold">{entrada.descripcion || 'Operación de Taller'}</p>
+    {entrada.contexto && <p className="break-words">{entrada.contexto}</p>}
+    {entrada.creada > 0 && <p className="text-muted-foreground">Enviada: {fechaColombiana(new Date(entrada.creada).toISOString())}</p>}
   </div>;
 }
 
@@ -238,7 +305,7 @@ function AccionesInciertas({ ocupada, repetir, comprobar, descartar }) {
   </div>;
 }
 
-/** Resultado de un formulario montado: aviso, constancia o recuperación de la misma intención. */
+/** Fallo o recuperación de un formulario montado. La confirmación de éxito sale aparte. */
 export function Recuperacion({ escritura }) {
   const marco = useRef(null);
   const { clave, incierta } = escritura;
@@ -251,7 +318,11 @@ export function Recuperacion({ escritura }) {
       if (resto > 0) montadas.set(clave, resto);
       else montadas.delete(clave);
       // * El aviso global vuelve a mostrar la operación incierta si su formulario desaparece.
-      queueMicrotask(avisar);
+      // * Un aviso ya resuelto no reaparece al volver: se confundiría con la siguiente operación.
+      queueMicrotask(() => {
+        if (!montadas.has(clave) && !enCurso.has(clave) && !memoria.get(clave)?.incierta) memoria.delete(clave);
+        avisar();
+      });
     };
   }, [clave]);
   // * Una operación por comprobar no puede quedar escondida dentro de una sección plegada.
@@ -259,11 +330,11 @@ export function Recuperacion({ escritura }) {
     const seccion = incierta ? marco.current?.closest('details') : null;
     if (seccion) seccion.open = true;
   }, [incierta]);
-  if (!escritura.aviso && !escritura.recibo && !escritura.incierta) return null;
+  if (!escritura.aviso && !escritura.incierta) return null;
   return <div ref={marco} className="grid gap-2">
     {escritura.aviso && <p role="alert" className="flex items-start gap-2 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{escritura.aviso}</p>}
+    {escritura.incierta && memoria.get(clave) && <ResumenPendiente entrada={memoria.get(clave)} />}
     {escritura.incierta && <AccionesInciertas ocupada={escritura.ocupada} repetir={escritura.repetir} comprobar={escritura.comprobar} descartar={escritura.descartar} />}
-    {escritura.recibo && !escritura.incierta && <Constancia recibo={escritura.recibo} />}
   </div>;
 }
 
@@ -271,30 +342,19 @@ export function Recuperacion({ escritura }) {
 export function PendientesDeComprobar({ actorId }) {
   const cliente = useQueryClient();
   useMemoria(actorId);
-  // * Lo resuelto desde este aviso deja su constancia: que desaparezca sin más invita a registrar otra vez.
-  const [resueltas, fijarResueltas] = useState([]);
   const prefijo = actorId + ':';
   const huerfanas = [...memoria.entries()].filter(([clave, entrada]) => clave.startsWith(prefijo) && entrada?.incierta && !montadas.has(clave) && !enCurso.has(clave));
-  const constancias = resueltas.filter(item => item.clave.startsWith(prefijo));
-  if (!huerfanas.length && !constancias.length) return null;
+  if (!huerfanas.length) return null;
   const refrescar = () => cliente.invalidateQueries({ queryKey: ['taller', actorId] });
-  const anotar = async clave => {
-    const recibo = memoria.get(clave)?.recibo;
-    if (recibo) fijarResueltas(lista => [...lista, { clave, recibo }]);
-    await refrescar();
-  };
-  return <div className="grid gap-3">
-    {constancias.map(item => <Constancia key={item.recibo.intencion} recibo={item.recibo} />)}
-    {huerfanas.length > 0 && <section aria-label="Operaciones por comprobar" className="grid gap-3 rounded-xl border border-aviso bg-aviso-suave p-4">
+  return <section aria-label="Operaciones por comprobar" className="grid gap-3 rounded-xl border border-aviso bg-aviso-suave p-4">
     <h2 className="flex items-center gap-2 font-semibold"><AlertTriangle className="size-5 shrink-0" aria-hidden="true" />{huerfanas.length === 1 ? 'Hay una operación por comprobar' : `Hay ${huerfanas.length} operaciones por comprobar`}</h2>
     {huerfanas.map(([clave, entrada]) => <div key={clave} className="grid gap-2 rounded-lg border bg-card p-3">
-      <p className="font-semibold">{entrada.descripcion || 'Operación de Taller'}</p>
+      <ResumenPendiente entrada={entrada} />
       {entrada.aviso && <p className="text-sm">{entrada.aviso}</p>}
       <AccionesInciertas ocupada={enCurso.has(clave)}
-        comprobar={async () => { await comprobarGuardada(clave); await anotar(clave); }}
-        repetir={async () => { try { await enviarGuardada(clave, memoria.get(clave), true); } catch { /* Queda en la memoria. */ } await anotar(clave); }}
+        comprobar={async () => { await comprobarGuardada(clave); await refrescar(); }}
+        repetir={async () => { try { await enviarGuardada(clave, memoria.get(clave), true); } catch { /* Queda en la memoria. */ } await refrescar(); }}
         descartar={() => descartarGuardada(clave)} />
     </div>)}
-    </section>}
-  </div>;
+  </section>;
 }

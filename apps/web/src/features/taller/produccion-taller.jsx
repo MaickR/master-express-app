@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Factory, Shirt } from 'lucide-react';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
@@ -6,8 +6,9 @@ import { Paginador } from '@/shared/components/paginador';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { accesoRetirado, cantidadEntera, datosAutorizados, etiquetasFabricacion, useTaller, validarCantidad } from './cliente-taller';
-import { Recuperacion, useEscritura } from './escritura-taller';
-import { LlevarAlInventario } from './inventario-taller';
+import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
+import { claseOpcion, LlevarAlInventario } from './inventario-taller';
+import { useRegreso } from './regreso-taller';
 
 const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
 // * El selector de calendario nativo toma el foco dentro del campo: el contorno se muestra en todo el control.
@@ -49,12 +50,13 @@ function Barra({ listas, total }) {
   </div>;
 }
 
-export function ColaProduccion({ actorId, filtros, alAbrir, alFiltrar, alPaginar, titulo }) {
+export function ColaProduccion({ actorId, filtros, alAbrir, alFiltrar, alPaginar, titulo, volvioDe }) {
   const consulta = useTaller(actorId, 'produccion', filtros, true);
   const datos = datosAutorizados(consulta);
+  useRegreso(volvioDe && 'abrir-trabajo-' + volvioDe, Boolean(datos));
   return <>
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo="Producción" icono={Factory} ayuda={<AyudaModulo id="produccion-taller" />}
-      descripcion="El trabajo más próximo al plazo aparece primero." acciones={<button type="button" className={secundario} onClick={() => alFiltrar({ vista: 'articulos', trabajo: '', q: '' })}>Artículos</button>} />
+      descripcion="Primero lo que tiene unidades pendientes, desde el plazo más próximo." acciones={<button type="button" className={secundario} onClick={() => alFiltrar({ vista: 'articulos', trabajo: '', q: '' })}>Artículos</button>} />
     <form className="flex flex-wrap items-end gap-3" onSubmit={evento => { evento.preventDefault(); alFiltrar({ q: String(new FormData(evento.currentTarget).get('q') ?? '').trim(), page: '' }); }}>
       <label className="grid min-w-[min(100%,16rem)] flex-1 gap-1 text-sm font-semibold" htmlFor="buscar-produccion">Institución, ceremonia o prenda
         <input id="buscar-produccion" name="q" defaultValue={filtros.q || ''} className={control} autoComplete="off" />
@@ -63,21 +65,59 @@ export function ColaProduccion({ actorId, filtros, alAbrir, alFiltrar, alPaginar
     </form>
     <div className="flex flex-wrap gap-2" role="group" aria-label="Filtros de producción">
       {[['', 'Todo'], ['pendiente', 'Pendientes'], ['listas', 'Listas'], ['revision', 'Por revisar'], ['riesgo', 'Riesgo'], ['sin_estimacion', 'Sin estimación']].map(([vista, etiqueta]) =>
-        <button key={etiqueta} type="button" className={secundario} aria-pressed={(filtros.vista || '') === vista} onClick={() => alFiltrar({ vista, page: '' })}>{etiqueta}</button>)}
+        <button key={etiqueta} type="button" className={claseOpcion} aria-pressed={(filtros.vista || '') === vista} onClick={() => alFiltrar({ vista, page: '' })}>{etiqueta}</button>)}
     </div>
     <Aviso consulta={consulta} />
     {datos?.total === 0 && <p className="rounded-xl border bg-card p-4">No hay trabajos con esos datos.</p>}
-    <div className="grid gap-3">{datos?.data.map(trabajo => <article key={trabajo.id} className="rounded-xl border bg-card p-4">
-      <h2 className="break-words font-heading text-xl font-semibold">{nombreArticulo(trabajo)}</h2>
-      <p className="mt-1">{trabajo.institucion} · {trabajo.ceremonia}</p>
-      <p className="text-sm text-muted-foreground">Ceremonia {fechaColombiana(trabajo.fecha_ceremonia)} · {trabajo.plazo ? `Plazo ${fechaColombiana(trabajo.plazo)}` : 'Plazo por definir'}</p>
-      <p className="mt-3 font-semibold">Avance {trabajo.saldos.avance} · Pendientes {trabajo.saldos.pendientes}</p>
-      {trabajo.estimacion.estado !== 'calculada' && <p className="mt-2 flex items-start gap-2 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{trabajo.estimacion.texto}</p>}
-      {trabajo.estimacion.riesgo_jornadas > 0 && <p className="mt-2 flex items-start gap-2 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{trabajo.estimacion.texto}</p>}
-      <button type="button" className={'mt-4 ' + primario} onClick={() => alAbrir(trabajo.id)}>Abrir trabajo</button>
-    </article>)}</div>
+    <div className="grid gap-3 xl:grid-cols-2">{datos?.data.map(trabajo => {
+      const pendientes = trabajo.saldos.pendientes;
+      const riesgo = trabajo.estimacion.riesgo_jornadas > 0;
+      return <article key={trabajo.id} className={'flex flex-col rounded-xl border bg-card p-4 ' + (pendientes > 0 && (riesgo || trabajo.plazo_estado === 'vencido') ? 'border-aviso' : '')}>
+        <h2 className="break-words font-heading text-xl font-semibold">{nombreArticulo(trabajo)}</h2>
+        {trabajo.articulo && <p className="break-words font-semibold">{trabajo.finalidad}</p>}
+        <p className="mt-1">{trabajo.institucion} · {trabajo.ceremonia}</p>
+        <p className="text-sm text-muted-foreground">Ceremonia {fechaColombiana(trabajo.fecha_ceremonia)} · {trabajo.plazo ? `Plazo ${fechaColombiana(trabajo.plazo)}` : 'Plazo por definir'}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <EstadoOperativo tono={pendientes > 0 ? 'info' : 'exito'}>{pendientes > 0 ? `Pendientes ${pendientes} de ${trabajo.saldos.confirmadas}` : 'Todo listo'}</EstadoOperativo>
+          {pendientes > 0 && trabajo.plazo_estado === 'vencido' && <EstadoOperativo tono="aviso">Plazo vencido</EstadoOperativo>}
+          {riesgo && <EstadoOperativo tono="aviso">Riesgo de retraso</EstadoOperativo>}
+          {trabajo.diferencias.length > 0 && <EstadoOperativo tono="aviso">Por revisar</EstadoOperativo>}
+          {pendientes > 0 && trabajo.estimacion.estado !== 'calculada' && <EstadoOperativo>Sin estimación</EstadoOperativo>}
+        </div>
+        {trabajo.avisos.map(aviso => <p key={aviso.id} className="mt-2 flex items-start gap-2 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />Aviso de material: {aviso.texto}</p>)}
+        <button type="button" id={'abrir-trabajo-' + trabajo.id} className={'mt-auto self-start ' + primario} aria-label={'Abrir trabajo ' + nombreArticulo(trabajo) + ' · ' + trabajo.finalidad + ' · ' + trabajo.ceremonia} onClick={() => alAbrir(trabajo.id)}>Abrir trabajo</button>
+      </article>;
+    })}</div>
     {datos && <Paginador pagina={datos.current_page} ultima={datos.last_page} total={datos.total} desde={datos.from} hasta={datos.to} ocupado={consulta.isFetching} etiqueta="Páginas de producción" cambiar={alPaginar} />}
   </>;
+}
+
+const textoDespacho = persona => {
+  if (persona.prestadas > 0) return `Prestada ${persona.prestadas}${persona.devueltas > 0 ? ` · devuelta ${persona.devueltas}` : ''}`;
+  if (persona.entregadas > 0) return `Entregada ${persona.entregadas}`;
+  return 'Sin entrega registrada a su nombre';
+};
+
+/** Quién espera una prenda de este trabajo y qué hay que hacerle, sin abrir ficha por ficha. */
+function GraduandosDelTrabajo({ trabajo }) {
+  if (trabajo.asignaciones.length === 0) return null;
+  return <section className="grid gap-3" aria-labelledby="titulo-graduandos-trabajo">
+    <h2 id="titulo-graduandos-trabajo" className="font-heading text-lg font-semibold">Graduandos de este trabajo ({trabajo.asignaciones.length})</h2>
+    <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{trabajo.asignaciones.map(persona => {
+      const { bordado, ...resto } = persona.especificacion ?? {};
+      return <li key={persona.registro_id} className="rounded-xl border bg-card p-4">
+        <p className="break-words font-semibold">{persona.nombre}</p>
+        {persona.programa && <p className="text-sm text-muted-foreground">{persona.programa}</p>}
+        {bordado && <p className="mt-2 break-words"><span className="text-sm text-muted-foreground">Bordado </span><strong className="text-lg">{bordado}</strong></p>}
+        {textoEspecificacion(resto) && <p className="mt-1 break-words text-sm">{textoEspecificacion(resto)}</p>}
+        {persona.especificacion_anterior && <p className="mt-2 rounded-lg border border-aviso bg-aviso-suave p-2 text-sm">La especificación cambió después de empezar esta prenda. Revísala.</p>}
+        <div className="mt-2 flex flex-wrap gap-2">
+          <EstadoOperativo tono={persona.estado === 'lista' ? 'exito' : 'info'} continuo>{etiquetasFabricacion[persona.estado]} · {persona.cantidad}</EstadoOperativo>
+          <EstadoOperativo continuo>{textoDespacho(persona)}</EstadoOperativo>
+        </div>
+      </li>;
+    })}</ul>
+  </section>;
 }
 
 /** Una línea del historial en lenguaje de Taller: de dónde sale cada cantidad y quién la movió. */
@@ -93,7 +133,7 @@ function textoHistorial(fila) {
   return `${fila.cantidad} ${grupo} de ${etiquetasFabricacion[fila.origen]} a ${etiquetasFabricacion[fila.destino]}.${fila.causa ? ` ${fila.causa}.` : ''}`;
 }
 
-export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo }) {
+export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo, alAbrirCeremonia, alAbrirArticulo }) {
   const consulta = useTaller(actorId, 'produccion/' + trabajoId, {}, Boolean(trabajoId));
   const historial = useTaller(actorId, 'produccion/' + trabajoId + '/historial', {}, Boolean(trabajoId));
   const trabajo = datosAutorizados(consulta)?.data;
@@ -110,6 +150,10 @@ export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo }) {
         <p>Ceremonia {fechaColombiana(trabajo.fecha_ceremonia)}</p>
         <p>{trabajo.plazo ? `Plazo ${fechaColombiana(trabajo.plazo)}` : 'Plazo por definir'}</p>
         <p>{trabajo.responsable ? `Responsable ${trabajo.responsable}` : 'Sin responsable'}</p>
+        <div className="flex flex-wrap gap-2">
+          {alAbrirCeremonia && <button type="button" className={secundario} onClick={() => alAbrirCeremonia(trabajo.ceremonia_id)}>Ver la ceremonia</button>}
+          {alAbrirArticulo && trabajo.articulo_id && <button type="button" className={secundario} onClick={() => alAbrirArticulo(trabajo.articulo_id)}>Ver existencias del artículo</button>}
+        </div>
       </section>
       <section className="grid gap-3 rounded-xl border bg-card p-4" aria-label="Avance">
         <div className="flex flex-wrap gap-2">
@@ -128,6 +172,7 @@ export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo }) {
         {trabajo.avisos.map(aviso => <AvisoManual key={aviso.id} actorId={actorId} trabajo={trabajo} aviso={aviso} />)}
         {trabajo.diferencias.length > 0 && <Reconocer actorId={actorId} trabajo={trabajo} />}
       </section>
+      <GraduandosDelTrabajo trabajo={trabajo} />
       <section className="grid gap-3 sm:grid-cols-2" aria-label="Distribución">
         <div className="rounded-xl border bg-card p-4">
           <h2 className="font-semibold">Grupo colectivo</h2>
@@ -152,7 +197,9 @@ export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo }) {
         </details>}
         {(trabajo.colectivo.listas > 0 || trabajo.individual.listas > 0) && <details className="rounded-xl border bg-card p-4">
           <summary className="min-h-11 cursor-pointer font-semibold">Corregir una prenda lista</summary>
-          <Retrabajo actorId={actorId} trabajo={trabajo} />
+          {trabajo.corregibles === 0
+            ? <p className="mt-3 text-sm">Las prendas listas de este trabajo ya entraron al inventario o salieron para la ceremonia. Taller todavía no tiene un paso para rehacerlas: avisa a Administración.</p>
+            : <Retrabajo actorId={actorId} trabajo={trabajo} />}
         </details>}
         <details className="rounded-xl border bg-card p-4">
           <summary className="min-h-11 cursor-pointer font-semibold">Capacidad y materiales</summary>
@@ -172,7 +219,7 @@ export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo }) {
   </>;
 }
 
-function Avance({ actorId, trabajo, origen, destino, titulo, nombre, principal, causa = null }) {
+function Avance({ actorId, trabajo, origen, destino, titulo, nombre, principal, causa = null, maximo = null }) {
   const escritura = useEscritura(actorId, trabajo.id, nombre, titulo);
   const elegibles = trabajo.asignaciones.filter(persona => persona.estado === origen);
   const colectivo = trabajo.colectivo[origen === 'lista' ? 'listas' : origen] ?? 0;
@@ -188,7 +235,8 @@ function Avance({ actorId, trabajo, origen, destino, titulo, nombre, principal, 
   const numero = ambito === 'individual'
     ? elegibles.filter(persona => personas.includes(persona.registro_id)).reduce((suma, persona) => suma + persona.cantidad, 0)
     : cantidadEntera(cantidad);
-  const disponible = ambito === 'individual' ? elegibles.reduce((suma, persona) => suma + persona.cantidad, 0) : colectivo;
+  const enGrupo = ambito === 'individual' ? elegibles.reduce((suma, persona) => suma + persona.cantidad, 0) : colectivo;
+  const disponible = maximo === null ? enGrupo : Math.min(enGrupo, maximo);
   const errorCantidad = ambito === 'colectivo' && cantidad !== '' && numero === null ? 'Escribe un número entero mayor que cero, sin puntos ni signos.' : '';
   const valido = numero !== null && numero >= 1 && numero <= disponible && (ambito === 'colectivo' ? colectivo > 0 : personas.length > 0);
   const clase = principal ? primario : secundario;
@@ -197,13 +245,12 @@ function Avance({ actorId, trabajo, origen, destino, titulo, nombre, principal, 
     if (!valido || escritura.ocupada) return;
     void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avances', cuerpo: {
       revision: trabajo.revision, ambito, origen, destino, cantidad: numero, registros: ambito === 'individual' ? personas : [], causa,
-    } });
+    }, contexto: resumirContexto(nombreArticulo(trabajo), `${numero} · ${etiquetasFabricacion[origen]} → ${etiquetasFabricacion[destino]}`, trabajo.ceremonia) });
   }}>
     <h2 className="font-heading text-lg font-semibold">{titulo}</h2>
-    <p className="text-sm">La ceremonia, la prenda y el responsable ya están definidos.</p>
     {colectivo > 0 && elegibles.length > 0 && <div className="flex flex-wrap gap-2">
-      <button type="button" className={secundario} aria-pressed={ambito === 'colectivo'} onClick={() => fijarAmbito('colectivo')}>Del grupo colectivo</button>
-      <button type="button" className={secundario} aria-pressed={ambito === 'individual'} onClick={() => fijarAmbito('individual')}>De graduandos</button>
+      <button type="button" className={claseOpcion} aria-pressed={ambito === 'colectivo'} onClick={() => fijarAmbito('colectivo')}>Del grupo colectivo</button>
+      <button type="button" className={claseOpcion} aria-pressed={ambito === 'individual'} onClick={() => fijarAmbito('individual')}>De graduandos</button>
     </div>}
     {ambito === 'colectivo' && colectivo > 0 && <label className="grid max-w-xs gap-1 text-sm font-semibold" htmlFor={'cantidad-' + nombre}>Cantidad
       <input id={'cantidad-' + nombre} inputMode="numeric" className={control} value={cantidad} onChange={evento => fijarCantidad(evento.target.value)} aria-invalid={Boolean(errorCantidad)} />
@@ -226,7 +273,7 @@ function Asignar({ actorId, trabajo }) {
   const [pagina, fijarPagina] = useState(1);
   const [elegidas, fijarElegidas] = useState([]);
   const [spec, fijarSpec] = useState({});
-  useEffect(() => { if (escritura.recibo) { fijarElegidas([]); fijarSpec({}); } }, [escritura.recibo]);
+  useEffect(() => { if (escritura.recibo) { fijarElegidas([]); fijarSpec({}); fijarBuscar(''); fijarPagina(1); } }, [escritura.recibo]);
   const personas = useTaller(actorId, 'ceremonias/' + trabajo.ceremonia_id + '/inscritos', { q: buscar, page: String(pagina) }, true);
   const disponibles = (datosAutorizados(personas)?.data ?? []).filter(persona => persona.clasificacion === 'efectivo' && persona.coincidencia !== 'indistinguible' && !trabajo.asignaciones.some(item => item.registro_id === persona.id));
   const valido = elegidas.length > 0 && elegidas.length <= trabajo.colectivo.por_hacer;
@@ -235,7 +282,7 @@ function Asignar({ actorId, trabajo }) {
     if (!valido || escritura.ocupada) return;
     void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/asignaciones', cuerpo: {
       revision: trabajo.revision, cantidad: elegidas.length, registros: elegidas, especificacion: spec,
-    } });
+    }, contexto: resumirContexto(nombreArticulo(trabajo), elegidas.length === 1 ? '1 graduando' : `${elegidas.length} graduandos`, trabajo.ceremonia) });
   }}>
     <p className="text-sm">Puedes asignar {trabajo.colectivo.por_hacer} del grupo. Esto no aumenta las confirmadas.</p>
     <label className="grid gap-1 text-sm font-semibold" htmlFor="buscar-asignar">Nombre del graduando
@@ -264,20 +311,22 @@ function CamposEspecificacion({ campos, valor, alCambiar }) {
 function Retrabajo({ actorId, trabajo }) {
   const [causa, fijarCausa] = useState('retrabajo');
   const destino = causa === 'reposicion' ? 'por_hacer' : 'en_elaboracion';
+  const limitadas = trabajo.corregibles !== undefined && trabajo.corregibles < trabajo.saldos.listas;
   return <div className="mt-3 grid gap-3">
+    {limitadas && <p className="text-sm">Solo se {trabajo.corregibles === 1 ? 'puede corregir 1' : `pueden corregir ${trabajo.corregibles}`}: las demás ya entraron al inventario o salieron para la ceremonia.</p>}
     <label className="grid gap-1 text-sm font-semibold" htmlFor="causa-correccion">Motivo
       <select id="causa-correccion" className={control} value={causa} onChange={evento => fijarCausa(evento.target.value)}>
         <option value="retrabajo">Retrabajo: vuelven a elaboración</option>
         <option value="reposicion">Reposición: vuelven a por hacer</option>
       </select>
     </label>
-    <Avance actorId={actorId} trabajo={trabajo} origen="lista" destino={destino} titulo="Confirmar corrección" nombre="retrabajo" principal={false} causa={causa} />
+    <Avance actorId={actorId} trabajo={trabajo} origen="lista" destino={destino} titulo="Confirmar corrección" nombre="retrabajo" principal={false} causa={causa} maximo={trabajo.corregibles ?? null} />
   </div>;
 }
 
 function Reconocer({ actorId, trabajo }) {
   const escritura = useEscritura(actorId, trabajo.id, 'reconocer', 'Revisar un cambio de la ceremonia');
-  return <form onSubmit={evento => { evento.preventDefault(); if (!escritura.ocupada) void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/reconocimiento', cuerpo: { revision: trabajo.revision } }); }}>
+  return <form onSubmit={evento => { evento.preventDefault(); if (!escritura.ocupada) void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/reconocimiento', cuerpo: { revision: trabajo.revision }, contexto: resumirContexto(nombreArticulo(trabajo), trabajo.ceremonia) }); }}>
     <button type="submit" className={secundario} disabled={escritura.ocupada}>Ya revisé el cambio</button>
     <p className="mt-2 text-sm">Revisar el cambio no modifica la cantidad confirmada.</p>
     <Recuperacion escritura={escritura} />
@@ -286,7 +335,7 @@ function Reconocer({ actorId, trabajo }) {
 
 function AvisoManual({ actorId, trabajo, aviso }) {
   const escritura = useEscritura(actorId, trabajo.id, 'cerrar-aviso-' + aviso.id, 'Cerrar un aviso de material');
-  return <form className="rounded-lg border p-3" onSubmit={evento => { evento.preventDefault(); if (!escritura.ocupada) void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avisos/' + aviso.id + '/cierre', cuerpo: { revision: trabajo.revision } }); }}>
+  return <form className="rounded-lg border p-3" onSubmit={evento => { evento.preventDefault(); if (!escritura.ocupada) void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avisos/' + aviso.id + '/cierre', cuerpo: { revision: trabajo.revision }, contexto: resumirContexto(aviso.texto, nombreArticulo(trabajo), trabajo.ceremonia) }); }}>
     <p>Aviso manual: {aviso.texto}</p>
     <button type="submit" className={'mt-2 ' + secundario} disabled={escritura.ocupada}>Cerrar aviso</button>
     <p className="mt-2 text-sm">Cerrar el aviso no cambia cantidades ni existencias.</p>
@@ -302,9 +351,13 @@ function CapacidadYAviso({ actorId, trabajo }) {
   const [fechas, fijarFechas] = useState([]);
   const [dia, fijarDia] = useState('');
   const [recursoId, fijarRecurso] = useState('');
+  const formularioCapacidad = useRef(null);
+  const formularioAviso = useRef(null);
+  useEffect(() => { if (escritura.recibo) { formularioCapacidad.current?.reset(); fijarFechas([]); fijarDia(''); fijarRecurso(''); } }, [escritura.recibo]);
+  useEffect(() => { if (aviso.recibo) formularioAviso.current?.reset(); }, [aviso.recibo]);
   return <div className="mt-3 grid gap-4">
     {trabajo.recurso && <p>Recurso actual: {trabajo.recurso.nombre}. {trabajo.recurso.unidades_por_jornada} por jornada. Jornadas: {trabajo.recurso.jornadas.map(fecha => fechaColombiana(fecha)).join(', ') || 'ninguna'}.</p>}
-    <form className="grid gap-3" onSubmit={evento => {
+    <form ref={formularioCapacidad} className="grid gap-3" onSubmit={evento => {
       evento.preventDefault();
       if (escritura.ocupada) return;
       const datos = new FormData(evento.currentTarget);
@@ -312,7 +365,7 @@ function CapacidadYAviso({ actorId, trabajo }) {
         ? { revision: trabajo.revision, capacidad_id: Number(recursoId) }
         : { revision: trabajo.revision, nombre: String(datos.get('nombre') ?? ''), unidades_por_jornada: cantidadEntera(datos.get('ritmo')), jornadas: fechas };
       if (!recursoId && (cuerpo.unidades_por_jornada === null || fechas.length === 0 || !cuerpo.nombre)) return;
-      void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/capacidad', cuerpo });
+      void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/capacidad', cuerpo, contexto: resumirContexto(nombreArticulo(trabajo), trabajo.ceremonia) });
     }}>
       <h3 className="font-semibold">Capacidad</h3>
       <label className="grid gap-1 text-sm font-semibold" htmlFor="recurso-existente">Usar un recurso ya declarado
@@ -333,14 +386,14 @@ function CapacidadYAviso({ actorId, trabajo }) {
       <button type="submit" className={secundario} disabled={escritura.ocupada}>{recursoId ? 'Usar este recurso' : 'Guardar capacidad'}</button>
       <Recuperacion escritura={escritura} />
     </form>
-    <form className="grid gap-3" onSubmit={evento => {
+    <form ref={formularioAviso} className="grid gap-3" onSubmit={evento => {
       evento.preventDefault();
       const texto = String(new FormData(evento.currentTarget).get('texto') ?? '').trim();
       if (!texto || aviso.ocupada) return;
-      void aviso.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avisos', cuerpo: { revision: trabajo.revision, texto } });
+      void aviso.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avisos', cuerpo: { revision: trabajo.revision, texto }, contexto: resumirContexto(texto, nombreArticulo(trabajo), trabajo.ceremonia) });
     }}>
       <h3 className="font-semibold">Aviso manual de material</h3>
-      <p className="text-sm">No afirma existencias.</p>
+      <p className="text-sm">Es una nota para el equipo: no cambia cantidades ni existencias.</p>
       <label className="grid gap-1 text-sm font-semibold" htmlFor="aviso-material">Qué falta<input id="aviso-material" name="texto" className={control} maxLength={240} /></label>
       <button type="submit" className={secundario} disabled={aviso.ocupada}>Publicar aviso</button>
       <Recuperacion escritura={aviso} />
@@ -373,17 +426,26 @@ function SelectorArticulo({ actorId, id, elegido, alElegir }) {
   </div>;
 }
 
-export function PreparacionCeremonia({ actorId, ceremoniaId }) {
+export function PreparacionCeremonia({ actorId, ceremoniaId, ceremonia, alAbrirTrabajo }) {
   const consulta = useTaller(actorId, 'ceremonias/' + ceremoniaId + '/necesidades', {}, true);
   const responsables = useTaller(actorId, 'ceremonias/' + ceremoniaId + '/responsables', {}, true);
   const datos = datosAutorizados(consulta);
   const personas = datosAutorizados(responsables)?.data ?? [];
-  return <section className="grid gap-3">
-    <h2 className="font-heading text-lg font-semibold">Preparación</h2>
-    <p className="text-sm">Inscritos, estimación y prendas confirmadas son cantidades distintas.</p>
+  // * Una sola edición abierta a la vez: lo demás se lee.
+  const [abierta, fijarAbierta] = useState(null);
+  return <section className="grid gap-3" aria-labelledby="titulo-necesidades">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="titulo-necesidades" className="scroll-mt-20 font-heading text-xl font-semibold">Necesidades</h2>
+      <button type="button" className={claseOpcion} aria-expanded={abierta === 'nueva'} onClick={() => fijarAbierta(actual => actual === 'nueva' ? null : 'nueva')}>Agregar necesidad</button>
+    </div>
+    <p className="text-sm text-muted-foreground">Inscritos, estimación y prendas confirmadas son cantidades distintas.</p>
     <Aviso consulta={consulta} />
-    <ul className="grid gap-3">{datos?.data.map(fila => <li key={fila.id}><Necesidad actorId={actorId} fila={fila} responsables={personas} /></li>)}</ul>
-    <NuevaNecesidad actorId={actorId} ceremoniaId={ceremoniaId} responsables={personas} />
+    {abierta === 'nueva' && <NuevaNecesidad actorId={actorId} ceremoniaId={ceremoniaId} ceremonia={ceremonia} responsables={personas} alGuardar={() => fijarAbierta(null)} />}
+    {datos?.data.length === 0 && <p className="rounded-xl border bg-card p-4">Todavía no hay necesidades en esta ceremonia.</p>}
+    <ul className="grid gap-3 lg:grid-cols-2">{datos?.data.map(fila => <li key={fila.id} className={abierta === fila.id ? 'lg:col-span-2' : ''}>
+      <Necesidad actorId={actorId} fila={fila} responsables={personas} abierta={abierta === fila.id} alAbrirTrabajo={alAbrirTrabajo}
+        alAlternar={abrir => fijarAbierta(abrir ? fila.id : null)} />
+    </li>)}</ul>
   </section>;
 }
 
@@ -408,7 +470,7 @@ function ErrorCampo({ id, texto }) {
  * Corrige o resuelve una necesidad. La edición abierta no se descarta si otra persona cambia la revisión:
  * se avisa y el guardado se comprueba contra la revisión en que se basó la edición.
  */
-function Necesidad({ actorId, fila, responsables }) {
+function Necesidad({ actorId, fila, responsables, abierta, alAlternar, alAbrirTrabajo }) {
   const escritura = useEscritura(actorId, fila.id, 'necesidad', 'Guardar la necesidad');
   const [valores, fijarValores] = useState(() => valoresNecesidad(fila));
   const [base, fijarBase] = useState(fila.revision);
@@ -464,20 +526,33 @@ function Necesidad({ actorId, fila, responsables }) {
     fijarErrores(nuevos);
     // ! Un valor inválido detiene el guardado completo: no se omite para guardar los demás campos.
     if (Object.keys(nuevos).length) return;
-    void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + fila.id, cuerpo }, {
+    void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + fila.id, cuerpo, contexto: resumirContexto(nombreArticulo(fila), fila.finalidad, fila.ceremonia) }, {
       onSuccess: recibo => {
         if (!recibo?.trabajo) return;
         fijarValores(valoresNecesidad(recibo.trabajo));
         fijarBase(recibo.trabajo.revision);
         fijarEditado(false);
         fijarErrores({});
+        alAlternar(false);
       },
     });
   }
+  const alternar = () => {
+    if (abierta) { fijarValores(valoresNecesidad(fila)); fijarBase(fila.revision); fijarEditado(false); fijarErrores({}); }
+    alAlternar(!abierta);
+  };
+  const estado = confirmada ? `Confirmadas ${fila.saldos.confirmadas} · Listas ${fila.saldos.listas}` : fila.estado_necesidad === 'no_requerido' ? 'No requerido' : 'Por definir';
   const idCantidad = 'cantidad-' + fila.id;
   return <article className="rounded-xl border bg-card p-4">
-    <h3 className="font-semibold">{nombreArticulo(fila)}</h3>
-    <p className="text-sm">{confirmada ? `Confirmadas ${fila.saldos.confirmadas}. Listas ${fila.saldos.listas}.` : fila.estado_necesidad === 'no_requerido' ? 'No requerido' : 'Por definir'}</p>
+    <h3 className="break-words font-semibold">{nombreArticulo(fila)}</h3>
+    {fila.articulo && <p className="break-words text-sm">{fila.finalidad}</p>}
+    <p className="text-sm">{estado}</p>
+    {confirmada && <p className="text-sm text-muted-foreground">{fila.plazo ? `Plazo ${fechaColombiana(fila.plazo)}` : 'Plazo por definir'} · {fila.responsable ? `Responsable ${fila.responsable}` : 'Sin responsable'}</p>}
+    <div className="mt-2 flex flex-wrap gap-2">
+      <button type="button" className={claseOpcion} aria-expanded={abierta} aria-label={(abierta ? 'Cerrar sin guardar ' : confirmada ? 'Editar ' : 'Definir ') + nombreArticulo(fila) + ' · ' + fila.finalidad} onClick={alternar}>{abierta ? 'Cerrar sin guardar' : confirmada ? 'Editar' : 'Definir'}</button>
+      {confirmada && alAbrirTrabajo && <button type="button" className={secundario} aria-label={'Ver trabajo ' + nombreArticulo(fila) + ' · ' + fila.finalidad} onClick={() => alAbrirTrabajo(fila.id)}>Ver trabajo</button>}
+    </div>
+    {abierta && <>
     {cambioExterno && <div role="status" className="mt-3 grid gap-2 rounded-lg border border-aviso bg-aviso-suave p-3 text-sm">
       <p>Esta necesidad cambió mientras la editabas. Tus cambios siguen aquí. Al guardar se comprobará si todavía se pueden aplicar.</p>
       <button type="button" className={secundario} onClick={() => { fijarValores(valoresNecesidad(fila)); fijarBase(fila.revision); fijarEditado(false); fijarErrores({}); escritura.limpiar(); }}>Cargar los datos actuales</button>
@@ -516,21 +591,23 @@ function Necesidad({ actorId, fila, responsables }) {
         <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5" checked={valores.cambiarEspecificacion} onChange={evento => cambiar({ cambiarEspecificacion: evento.target.checked })} />Cambiar características</label>
         {valores.cambiarEspecificacion && <CamposEspecificacion campos={fila.campos} valor={valores.especificacion} alCambiar={especificacion => cambiar({ especificacion })} />}
       </>}
-      <button type="submit" className={secundario} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : confirmada ? 'Guardar corrección' : 'Guardar decisión'}</button>
+      <button type="submit" className={primario} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : confirmada ? 'Guardar corrección' : 'Guardar decisión'}</button>
       <Recuperacion escritura={escritura} />
     </form>
+    </>}
   </article>;
 }
 
-function NuevaNecesidad({ actorId, ceremoniaId, responsables }) {
+function NuevaNecesidad({ actorId, ceremoniaId, ceremonia, responsables, alGuardar }) {
   const escritura = useEscritura(actorId, 'ceremonia-' + ceremoniaId, 'nueva-necesidad', 'Guardar una necesidad nueva');
   const [estado, fijarEstado] = useState('por_definir');
   const [articulo, fijarArticulo] = useState(null);
   const [spec, fijarSpec] = useState({});
   const [errores, fijarErrores] = useState({});
-  const [version, fijarVersion] = useState(0);
   const servidor = escritura.campos ?? {};
-  return <form key={version} noValidate className="grid gap-3 rounded-xl border bg-card p-4" onSubmit={evento => {
+  // * Se cierra cuando consta el registro, también si se confirmó al comprobarlo. Un fallo no borra nada.
+  useEffect(() => { if (escritura.recibo) alGuardar(); }, [escritura.recibo]);
+  return <form noValidate className="grid gap-3 rounded-xl border bg-card p-4" onSubmit={evento => {
     evento.preventDefault();
     if (escritura.ocupada) return;
     const formulario = new FormData(evento.currentTarget);
@@ -554,9 +631,7 @@ function NuevaNecesidad({ actorId, ceremoniaId, responsables }) {
       responsable_id: estado === 'confirmado' && formulario.get('responsable') ? Number(formulario.get('responsable')) : null,
     };
     if (estado === 'confirmado' && articulo?.campos?.length) cuerpo.especificacion = spec;
-    void escritura.enviar.mutate({ ruta: '/api/taller/ceremonias/' + ceremoniaId + '/necesidades', cuerpo }, {
-      onSuccess: () => { fijarEstado('por_definir'); fijarArticulo(null); fijarSpec({}); fijarVersion(valor => valor + 1); },
-    });
+    void escritura.enviar.mutate({ ruta: '/api/taller/ceremonias/' + ceremoniaId + '/necesidades', cuerpo, contexto: resumirContexto(finalidad, articulo?.nombre, ceremonia) });
   }}>
     <h3 className="font-semibold">Nueva necesidad</h3>
     <label className="grid gap-1 text-sm font-semibold" htmlFor="finalidad">Para qué se prepara
@@ -592,56 +667,81 @@ function FilaArticulo({ actorId, articulo }) {
     <p className="font-semibold">{articulo.nombre}{articulo.variante ? ` · ${articulo.variante}` : ''}</p>
     <p className="text-sm">Referencia {articulo.referencia} · {articulo.unidad} · {articulo.activo ? 'Activo' : 'Inactivo'}</p>
     <p className="text-sm">{articulo.campos.map(campo => etiquetasCampo[campo] || campo).join(', ') || 'Sin características adicionales'}</p>
-    <button type="button" className={'mt-3 ' + secundario} disabled={estado.ocupada} onClick={() => void estado.enviar.mutate({ ruta: '/api/taller/articulos/' + articulo.id + '/estado', cuerpo: { revision: articulo.revision, activo: !articulo.activo } })}>{articulo.activo ? 'Desactivar' : 'Activar'}</button>
+    <button type="button" className={'mt-3 ' + secundario} disabled={estado.ocupada} onClick={() => void estado.enviar.mutate({ ruta: '/api/taller/articulos/' + articulo.id + '/estado', cuerpo: { revision: articulo.revision, activo: !articulo.activo }, contexto: resumirContexto(articulo.nombre, articulo.referencia) })}>{articulo.activo ? 'Desactivar' : 'Activar'}</button>
     <Recuperacion escritura={estado} />
   </div>;
 }
+
+const modalidades = {
+  personalizado: ['Personalizado', 'Se elabora para una persona, con bordado o medida propios.'],
+  elaborado: ['Elaborado', 'Se fabrica en Taller y sirve para cualquiera.'],
+  reutilizable: ['Reutilizable', 'Se presta y vuelve después de la ceremonia.'],
+  consumible: ['Consumible', 'Material que se gasta al trabajar.'],
+  terminado: ['Terminado', 'Llega listo y se entrega.'],
+};
 
 export function ArticulosPreparacion({ actorId, titulo, alVolver }) {
   const [busqueda, fijarBusqueda] = useState('');
   const [pagina, fijarPagina] = useState(1);
   const consulta = useTaller(actorId, 'articulos', { q: busqueda, estado: 'todos', page: String(pagina) }, true);
-  const escritura = useEscritura(actorId, 'catalogo', 'crear', 'Crear un artículo');
+  const [creando, fijarCreando] = useState(false);
   const datos = datosAutorizados(consulta);
   return <>
     <button type="button" className="min-h-11 font-semibold underline" onClick={alVolver}>Volver a producción</button>
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo="Artículos" icono={Shirt} ayuda={<AyudaModulo id="articulos-taller" />}
-      descripcion="La referencia identifica la prenda. Un artículo inactivo conserva el trabajo ya hecho." />
+      descripcion="La referencia identifica la prenda. Un artículo inactivo conserva el trabajo ya hecho."
+      acciones={<button type="button" className={primario} aria-expanded={creando} onClick={() => fijarCreando(valor => !valor)}>Nuevo artículo</button>} />
+    <NuevoArticulo actorId={actorId} abierto={creando} alGuardar={() => fijarCreando(false)} />
     <form className="flex flex-wrap items-end gap-3" onSubmit={evento => { evento.preventDefault(); fijarBusqueda(String(new FormData(evento.currentTarget).get('q') ?? '').trim()); fijarPagina(1); }}>
       <label className="grid min-w-[min(100%,16rem)] flex-1 gap-1 text-sm font-semibold" htmlFor="buscar-articulo">Nombre o referencia<input id="buscar-articulo" name="q" className={control} /></label>
-      <button type="submit" className={primario}>Buscar</button>
+      <button type="submit" className={secundario}>Buscar</button>
     </form>
     <Aviso consulta={consulta} />
-    <ul className="grid gap-2">{datos?.data.map(articulo => <li key={articulo.id}><FilaArticulo actorId={actorId} articulo={articulo} /></li>)}</ul>
+    <ul className="grid gap-2 lg:grid-cols-2">{datos?.data.map(articulo => <li key={articulo.id}><FilaArticulo actorId={actorId} articulo={articulo} /></li>)}</ul>
     {datos?.last_page > 1 && <Paginador pagina={datos.current_page} ultima={datos.last_page} total={datos.total} desde={datos.from} hasta={datos.to} ocupado={consulta.isFetching} etiqueta="Páginas de artículos" cambiar={fijarPagina} />}
-    <form className="grid gap-3 rounded-xl border bg-card p-4" onSubmit={evento => {
-      evento.preventDefault();
-      if (escritura.ocupada) return;
-      const formulario = new FormData(evento.currentTarget);
-      const campos = ['color', 'talla', 'medida_prenda', 'bordado', 'texto'].filter(campo => formulario.get(campo) === 'on');
-      void escritura.enviar.mutate({ ruta: '/api/taller/articulos', cuerpo: {
-        nombre: String(formulario.get('nombre') ?? ''), referencia: String(formulario.get('referencia') ?? ''),
-        variante: String(formulario.get('variante') ?? ''), unidad_base: String(formulario.get('unidad') ?? 'pieza'),
-        modalidad: String(formulario.get('modalidad')), campos,
-      } });
-    }}>
-      <h2 className="font-semibold">Nuevo artículo</h2>
-      <label className="grid gap-1 text-sm font-semibold" htmlFor="nombre-articulo">Nombre<input id="nombre-articulo" name="nombre" className={control} required /></label>
-      <label className="grid gap-1 text-sm font-semibold" htmlFor="referencia-articulo">Referencia<input id="referencia-articulo" name="referencia" className={control} required /></label>
-      <label className="grid gap-1 text-sm font-semibold" htmlFor="variante-articulo">Variante<input id="variante-articulo" name="variante" className={control} /></label>
-      <label className="grid gap-1 text-sm font-semibold" htmlFor="unidad-articulo">Unidad<input id="unidad-articulo" name="unidad" className={control} defaultValue="pieza" required /></label>
-      <label className="grid gap-1 text-sm font-semibold" htmlFor="modalidad-articulo">Modalidad
-        <select id="modalidad-articulo" name="modalidad" className={control} defaultValue="personalizado">
-          <option value="personalizado">Personalizado</option><option value="elaborado">Elaborado</option><option value="reutilizable">Reutilizable</option><option value="consumible">Consumible</option><option value="terminado">Terminado</option>
-        </select>
-      </label>
-      <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">Campos que aplican</legend>
-        {Object.entries(etiquetasCampo).map(([campo, etiqueta]) => <label key={campo} className="flex min-h-11 items-center gap-2"><input type="checkbox" name={campo} className="size-5" />{etiqueta}</label>)}
-      </fieldset>
-      <button type="submit" className={primario} disabled={escritura.ocupada}>Crear artículo</button>
-      <Recuperacion escritura={escritura} />
-    </form>
   </>;
+}
+
+function NuevoArticulo({ actorId, abierto, alGuardar }) {
+  const escritura = useEscritura(actorId, 'catalogo', 'crear', 'Crear un artículo');
+  const [modalidad, fijarModalidad] = useState('');
+  const [error, fijarError] = useState('');
+  const formularioRef = useRef(null);
+  useEffect(() => { if (abierto) formularioRef.current?.querySelector('input')?.focus(); }, [abierto]);
+  useEffect(() => { if (escritura.recibo) { formularioRef.current?.reset(); fijarModalidad(''); fijarError(''); alGuardar(); } }, [escritura.recibo]);
+  // * Cerrado se oculta sin desmontarse: lo escrito y la recuperación de un envío dudoso se conservan.
+  return <form ref={formularioRef} hidden={!abierto && !escritura.incierta} className="grid gap-3 rounded-xl border-2 border-primary/40 bg-card p-4" onSubmit={evento => {
+    evento.preventDefault();
+    if (escritura.ocupada) return;
+    if (!modalidad) { fijarError('Elige la modalidad.'); return; }
+    const formulario = new FormData(evento.currentTarget);
+    const campos = ['color', 'talla', 'medida_prenda', 'bordado', 'texto'].filter(campo => formulario.get(campo) === 'on');
+    const nombre = String(formulario.get('nombre') ?? '');
+    const referencia = String(formulario.get('referencia') ?? '');
+    void escritura.enviar.mutate({ ruta: '/api/taller/articulos', cuerpo: {
+      nombre, referencia, variante: String(formulario.get('variante') ?? ''), unidad_base: String(formulario.get('unidad') ?? 'pieza'),
+      modalidad, campos,
+    }, contexto: resumirContexto(nombre, referencia) });
+  }}>
+    <h2 className="font-heading text-lg font-semibold">Nuevo artículo</h2>
+    <label className="grid gap-1 text-sm font-semibold" htmlFor="nombre-articulo">Nombre<input id="nombre-articulo" name="nombre" className={control} required /></label>
+    <label className="grid gap-1 text-sm font-semibold" htmlFor="referencia-articulo">Referencia<input id="referencia-articulo" name="referencia" className={control} required /></label>
+    <label className="grid gap-1 text-sm font-semibold" htmlFor="variante-articulo">Variante<input id="variante-articulo" name="variante" className={control} /></label>
+    <label className="grid gap-1 text-sm font-semibold" htmlFor="unidad-articulo">Unidad<input id="unidad-articulo" name="unidad" className={control} defaultValue="pieza" required /></label>
+    <label className="grid gap-1 text-sm font-semibold" htmlFor="modalidad-articulo">Modalidad
+      <select id="modalidad-articulo" className={control} value={modalidad} aria-invalid={Boolean(error)} aria-describedby="ayuda-modalidad"
+        onChange={evento => { fijarModalidad(evento.target.value); fijarError(''); }}>
+        <option value="">Elige la modalidad</option>
+        {Object.entries(modalidades).map(([valor, [etiqueta]]) => <option key={valor} value={valor}>{etiqueta}</option>)}
+      </select>
+      <span id="ayuda-modalidad" className={error ? 'text-error' : 'font-normal text-muted-foreground'}>{error || modalidades[modalidad]?.[1] || 'Define cómo entra, sale y vuelve del inventario.'}</span>
+    </label>
+    <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">Campos que aplican</legend>
+      {Object.entries(etiquetasCampo).map(([campo, etiqueta]) => <label key={campo} className="flex min-h-11 items-center gap-2"><input type="checkbox" name={campo} className="size-5" />{etiqueta}</label>)}
+    </fieldset>
+    <button type="submit" className={primario} disabled={escritura.ocupada}>{escritura.ocupada ? 'Registrando…' : 'Crear artículo'}</button>
+    <Recuperacion escritura={escritura} />
+  </form>;
 }
 
 export function PrendasDePersona({ actorId, ceremoniaId, registroId }) {

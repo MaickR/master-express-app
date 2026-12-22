@@ -39,8 +39,8 @@ const guias = {
   },
   inventario: {
     titulo: 'Taller',
-    proposito: 'Consultas las ceremonias que Administración te autorizó y los graduandos inscritos en ellas.',
-    modulos: ['Próximas ceremonias autorizadas', 'Agenda por institución, fecha y sede', 'Listado y búsqueda de inscritos'],
+    proposito: 'Preparas las prendas de las ceremonias que Administración te autorizó y controlas lo que entra y sale.',
+    modulos: ['Ceremonias: qué se necesita y quiénes están inscritos', 'Producción: elaboración, bordados y listas', 'Inventario: existencias, apartados, entregas y devoluciones'],
   },
 };
 
@@ -116,12 +116,12 @@ const ayudas = {
   vinculacion: ['Ayuda de vinculación', 'Relacionas la cuenta de un graduando con su registro operativo.', 'Confirma la persona antes de vincular. Una vinculación errónea expone datos ajenos.'],
   'portal-graduando': ['Ayuda del portal', 'Consultas tu cuenta y el estado de tu vinculación.', 'La ceremonia se confirma desde MasterExpress.'],
   'portal-institucion': ['Ayuda del portal institucional', 'Consultas las instituciones y la programación que representas.', 'Esta vista no administra dinero ni cuentas internas.'],
-  'panel-taller': ['Ayuda del panel', 'Muestra las ceremonias próximas y el trabajo de producción confirmado.', 'Los inscritos no son prendas. Las prendas salen solo de una necesidad confirmada.'],
+  'panel-taller': ['Ayuda del panel', 'Muestra lo pendiente de producción, lo prestado por recibir y las ceremonias próximas.', 'Los inscritos no son prendas. Las prendas salen solo de una necesidad confirmada.'],
   'produccion-taller': ['Ayuda de producción', 'Abre el trabajo más próximo al plazo y registra lo que acabas de terminar.', 'Una prenda lista no está entregada ni entra sola al inventario.'],
-  'avance-taller': ['Ayuda del avance', 'Indica solo las unidades que acabas de dejar listas.', 'Si te falta la conexión, comprueba el resultado antes de registrar otra vez.'],
+  'avance-taller': ['Ayuda del avance', 'Indica solo las unidades que acabas de dejar listas.', 'Sin conexión no se envía nada. Si se cortó mientras enviabas, comprueba el resultado antes de registrar otra vez.'],
   'articulos-taller': ['Ayuda de artículos', 'Crea la referencia de la prenda antes de confirmar cuántas se preparan.', 'Desactivar un artículo conserva el trabajo ya hecho.'],
   'ceremonias-taller': ['Ayuda de ceremonias', 'Busca una graduación por institución, nombre, fecha o sede.', 'Una ceremonia cancelada sigue visible en su filtro.'],
-  'graduandos-taller': ['Ayuda de graduandos', 'Consulta quién está inscrito en la ceremonia autorizada.', 'Si dos personas no se pueden distinguir, no elijas una al azar.'],
+  'graduandos-taller': ['Ayuda de la ceremonia', 'Revisa las necesidades, las prendas físicas y los graduandos inscritos.', 'Si dos personas no se pueden distinguir, no elijas una al azar.'],
   'concesiones-taller': ['Ayuda de acceso de Taller', 'Concede o retira ceremonias a una cuenta Taller activa.', 'Autorizar una ceremonia no abre ventas, dinero ni otras ceremonias.'],
   'existencias-taller': ['Ayuda de existencias', 'Muestra cuántas piezas hay en cada ubicación y cuántas quedan disponibles.', 'Disponibles son las aptas que no están apartadas. Las prestadas no están en el almacén.'],
   'movimientos-taller': ['Ayuda de movimientos', 'Cada entrada, salida, apartado o devolución queda aquí con quién la hizo.', 'El historial no se edita. Si algo quedó mal, repórtalo como diferencia.'],

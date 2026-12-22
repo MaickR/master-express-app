@@ -1,6 +1,7 @@
 // * Intenciones de Taller sin resultado confirmado. Se guardan antes de enviar para que una recarga
-// * no cambie su identidad. Solo llevan ruta, intención, contenido operativo y descripción: nunca
-// * credenciales. Se borran al conocer el resultado o al dejar de comprobarlas.
+// * no cambie su identidad. Solo llevan ruta, intención, contenido operativo, descripción y un resumen
+// * legible (artículo, cantidad y destino): nunca credenciales. Se borran al conocer el resultado o al
+// * dejar de comprobarlas; hasta entonces quedan en este navegador, sin vencimiento.
 
 export const PREFIJO_PENDIENTE = 'me.taller.pendiente.v1|';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,6 +32,7 @@ function leer(almacen, llave) {
     return valido ? {
       clave: partes.clave, ruta: dato.ruta, intencion: dato.intencion, cuerpo: dato.cuerpo,
       descripcion: typeof dato.descripcion === 'string' ? dato.descripcion : '', creada: Number(dato.creada) || 0,
+      contexto: typeof dato.contexto === 'string' ? dato.contexto.slice(0, 300) : '',
     } : null;
   } catch {
     return null;
@@ -56,11 +58,11 @@ export function leerPendiente(clave, almacen = almacenLocal()) {
 }
 
 /** @returns {boolean} true solo si la intención quedó escrita y se puede volver a leer. */
-export function guardarPendiente(clave, { ruta, intencion, cuerpo, descripcion }, almacen = almacenLocal()) {
+export function guardarPendiente(clave, { ruta, intencion, cuerpo, descripcion, contexto }, almacen = almacenLocal()) {
   try {
     const llave = llaveDe(clave, intencion);
     const previa = leer(almacen, llave);
-    almacen.setItem(llave, JSON.stringify({ ruta, intencion, cuerpo, descripcion, creada: previa?.creada || Date.now() }));
+    almacen.setItem(llave, JSON.stringify({ ruta, intencion, cuerpo, descripcion, contexto, creada: previa?.creada || Date.now() }));
     return leer(almacen, llave) !== null;
   } catch {
     return false;

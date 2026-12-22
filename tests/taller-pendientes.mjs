@@ -71,3 +71,13 @@ test('descarta datos alterados: otra ruta, otra intención o texto ilegible', ()
   }
   assert.equal(partesDeLlave('otra-cosa'), null);
 });
+
+test('conserva el resumen legible de la operación y lo acota', () => {
+  const s = almacen();
+  guardarPendiente('7:x:y', { ...operacion(A), contexto: 'Toga · 3 piezas · Ceremonia de prueba' }, s);
+  assert.equal(leerPendiente('7:x:y', s).contexto, 'Toga · 3 piezas · Ceremonia de prueba');
+  guardarPendiente('7:x:y', { ...operacion(A), contexto: 'a'.repeat(400) }, s);
+  assert.equal(leerPendiente('7:x:y', s).contexto.length, 300);
+  guardarPendiente('7:x:z', operacion(B), s);
+  assert.equal(leerPendiente('7:x:z', s).contexto, '');
+});
