@@ -94,7 +94,7 @@ if ($Iniciar) {
     $api = Proceso-DelPuerto 8011
     $web = Proceso-DelPuerto 5191
     if ($mysql.Name -ne 'mysqld.exe' -or $mysql.CommandLine -notlike '*ME-TAL-F1*') { throw 'El puerto 3391 no es el MySQL de esta revisión.' }
-    if ($api.CommandLine -notlike '*artisan*serve*8011*') { throw 'El puerto 8011 no es la API de esta revisión.' }
+    if ($api.CommandLine -notlike '*artisan*serve*8011*' -and $api.CommandLine -notlike "*-S 127.0.0.1:8011*$repo*server.php*") { throw 'El puerto 8011 no es la API de esta revisión.' }
     if ($web.CommandLine -notlike '*vite*preview*5191*' -and $web.CommandLine -notlike '*vite*5191*') { throw 'El puerto 5191 no sirve la compilación de esta revisión.' }
     $salud = Invoke-WebRequest -Uri 'http://127.0.0.1:8011/api/salud' -UseBasicParsing
     $pagina = Invoke-WebRequest -Uri 'http://127.0.0.1:5191/' -UseBasicParsing

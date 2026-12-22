@@ -229,7 +229,7 @@ Partida `d2b94ea`. Sin migraciones ni dependencias nuevas. Base de revisión `ma
 | F4A-06 | P2 | Un rechazo se perdía si la actualización retiraba el formulario | PASS |
 | F4A-07 | P2 | Una ceremonia cancelada resumía faltantes y repetía avisos | PASS |
 | F4A-08 | P3 | Nombre repetido en movimientos | PASS |
-| F4A-09 | P2 | La revisión local no activaba catálogo de paquetes ni gastos | Script corregido; NOT TESTED el reinicio de 8011 |
+| F4A-09 | P2 | La revisión local no activaba catálogo de paquetes ni gastos, y el script terminaba en error al no reconocer el proceso hijo de `artisan serve` | Script corregido; comprobación del puerto probada contra el proceso activo. NOT TESTED el reinicio de 8011 |
 | F4A-10 | P3 | Administración no ve plazo, fecha ni responsable en sus tarjetas de supervisión, y Acceso de Taller exige buscar | DEFERRED |
 | F4A-11 | P3 | Administración no recibe aviso del trabajo de Taller al cambiar o cancelar | DEFERRED |
 | F4A-12 | P3 | Fuera de Taller: identificadores internos en el detalle de graduando y texto de vinculación contradictorio en el portal | DEFERRED |
