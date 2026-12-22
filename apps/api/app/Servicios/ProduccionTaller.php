@@ -406,7 +406,7 @@ class ProduccionTaller
             $this->revision((int) $fila->id, $revision, (int) $fila->cantidad_confirmada, (int) $fila->cantidad_confirmada, 'confirmado', 'confirmado', $cuenta->id, 'Se asignó cobertura individual sin aumentar la cantidad.', ['registros' => $registros, 'cantidad' => $cantidad]);
             $this->exigirInvariante((int) $fila->id);
 
-            return $this->constanciaDe((int) $fila->id, 'Se asignaron '.$cantidad.' del grupo colectivo. La cantidad confirmada no cambió.', [
+            return $this->constanciaDe((int) $fila->id, ($cantidad === 1 ? 'Se asignó 1' : 'Se asignaron '.$cantidad).' del grupo colectivo a graduandos. La cantidad confirmada no cambió.', [
                 'trabajo' => $this->proyeccion((int) $fila->id, false),
             ]);
         });
@@ -517,7 +517,7 @@ class ProduccionTaller
             DB::table('renglones_preparacion')->where('id', $fila->id)->update(['revision' => $revision, 'updated_at' => now()]);
             $this->revision((int) $fila->id, $revision, (int) $fila->cantidad_confirmada, (int) $fila->cantidad_confirmada, 'confirmado', 'confirmado', $cuenta->id, 'Se registró un aviso manual de material.', ['aviso' => $id]);
 
-            return $this->constanciaDe($id, 'Quedó el aviso manual. No cambia las cantidades ni afirma existencias.', [
+            return $this->constanciaDe($id, 'Quedó publicado el aviso. No cambia cantidades ni existencias.', [
                 'trabajo' => $this->proyeccion((int) $fila->id, false),
             ]);
         });
@@ -683,6 +683,11 @@ class ProduccionTaller
         }
         $trabajo = $this->proyeccion($renglon, true);
         abort_if($trabajo === null, 404);
+        $trabajo['asignaciones'] = $this->conDespachos($renglon, $trabajo['asignaciones']);
+        // * Lo que ya entró al inventario o salió no puede volver a producción: la pantalla no lo ofrece.
+        $ingresadas = (int) DB::table('renglones_preparacion')->where('id', $renglon)->value('ingresadas_inventario');
+        $salidas = (int) DB::table('salidas_taller')->where('renglon_id', $renglon)->sum('cantidad');
+        $trabajo['corregibles'] = max(0, $trabajo['saldos']['listas'] - max($ingresadas, $salidas));
 
         return ['generado_en' => now()->toIso8601String(), 'data' => $trabajo];
     }
@@ -1084,7 +1089,9 @@ class ProduccionTaller
         $recursos = $this->recursosDe($ids);
         $estimaciones = $this->estimaciones($filas->all());
 
-        return $filas->map(fn ($fila) => $this->proyectarFila($fila, $cubiertas, $avisos, $estimaciones[(int) $fila->id], false, $recursos[(int) $fila->id] ?? null))->all();
+        // * Primero lo que tiene unidades pendientes; dentro de cada grupo se conserva el orden por plazo.
+        return $filas->map(fn ($fila) => $this->proyectarFila($fila, $cubiertas, $avisos, $estimaciones[(int) $fila->id], false, $recursos[(int) $fila->id] ?? null))
+            ->sortBy(fn (array $trabajo): int => $trabajo['saldos']['pendientes'] > 0 ? 0 : 1)->values()->all();
     }
 
     /** @return array<string, mixed>|null */
@@ -1203,6 +1210,34 @@ class ProduccionTaller
 
     /** @param array<int, list<object>> $cubiertas @param array<int, list<array<string, mixed>>> $avisos @param array<string, mixed> $estimacion */
     /** @param array<string, mixed>|null $recurso */
+    /**
+     * Añade a cada persona lo que consta que salió a su nombre. Lo despachado al grupo no se atribuye a nadie.
+     *
+     * @param  list<array<string, mixed>>  $asignaciones
+     * @return list<array<string, mixed>>
+     */
+    private function conDespachos(int $renglon, array $asignaciones): array
+    {
+        if ($asignaciones === []) {
+            return [];
+        }
+        $salidas = DB::table('salidas_taller')->where('renglon_id', $renglon)->whereNotNull('registro_id')
+            ->groupBy('registro_id', 'tipo')->selectRaw('registro_id, tipo, SUM(cantidad) as total')->get();
+        $devueltas = DB::table('custodias_taller')->where('renglon_id', $renglon)->whereNotNull('registro_id')
+            ->groupBy('registro_id')->selectRaw('registro_id, SUM(devueltas_aptas + devueltas_danadas + devueltas_inspeccion) as total')
+            ->pluck('total', 'registro_id');
+
+        return array_map(function (array $persona) use ($salidas, $devueltas): array {
+            $propias = $salidas->where('registro_id', $persona['registro_id']);
+
+            return $persona + [
+                'entregadas' => (int) $propias->where('tipo', 'entrega')->sum('total'),
+                'prestadas' => (int) $propias->where('tipo', 'prestamo')->sum('total'),
+                'devueltas' => (int) ($devueltas[$persona['registro_id']] ?? 0),
+            ];
+        }, $asignaciones);
+    }
+
     private function proyectarFila(object $fila, array $cubiertas, array $avisos, array $estimacion, bool $conPersonas, ?array $recurso = null): array
     {
         $propias = $cubiertas[(int) $fila->id] ?? [];
@@ -1404,9 +1439,9 @@ class ProduccionTaller
         $datos = $asignada ?? ['necesarias' => 0, 'disponibles' => 0, 'riesgo' => 0, 'al_vencimiento' => 0];
         $texto = $datos['necesarias'] === 0
             ? 'No hay unidades pendientes.'
-            : 'Hacen falta '.$datos['necesarias'].' jornadas y hay '.$datos['disponibles'].' disponibles. '.($datos['riesgo'] > 0
+            : ($datos['necesarias'] === 1 ? 'Hace falta 1 jornada' : 'Hacen falta '.$datos['necesarias'].' jornadas').' y hay '.$datos['disponibles'].($datos['disponibles'] === 1 ? ' disponible. ' : ' disponibles. ').($datos['riesgo'] > 0
                 ? 'Riesgo estimado de '.$datos['riesgo'].' jornada'.($datos['riesgo'] === 1 ? '' : 's').'.'
-                : 'No hay jornada de retraso estimada.').' Al vencimiento quedarían '.$datos['al_vencimiento'].' unidades.';
+                : 'No hay jornada de retraso estimada.').' Al vencimiento '.($datos['al_vencimiento'] === 1 ? 'quedaría 1 unidad.' : 'quedarían '.$datos['al_vencimiento'].' unidades.');
         if ($plazo < $hoy && $datos['al_vencimiento'] > 0) {
             $texto = 'El plazo ya pasó. '.$texto;
         }
@@ -1621,10 +1656,18 @@ class ProduccionTaller
     /** @param array<string, mixed> $trabajo */
     private function resumenAvance(int $cantidad, string $origen, string $destino, string $ambito, array $trabajo): string
     {
-        $grupo = $ambito === 'colectivo' ? 'del grupo colectivo' : 'de las personas elegidas';
-        $avance = $trabajo['saldos']['avance'];
+        $grupo = $ambito === 'colectivo' ? 'Del grupo colectivo' : 'De las personas elegidas';
+        $una = $cantidad === 1;
+        $hecho = match ($destino) {
+            'lista' => $cantidad.($una ? ' quedó lista' : ' quedaron listas'),
+            'en_elaboracion' => $origen === 'lista'
+                ? $cantidad.($una ? ' volvió a elaboración' : ' volvieron a elaboración')
+                : $cantidad.($una ? ' pasó a elaboración' : ' pasaron a elaboración'),
+            default => $cantidad.($una ? ' volvió a por hacer' : ' volvieron a por hacer'),
+        };
+        [$listas, $confirmadas] = [$trabajo['saldos']['listas'], $trabajo['saldos']['confirmadas']];
 
-        return 'Registraste '.$cantidad.' '.$grupo.'. El avance quedó en '.$avance.'.';
+        return $grupo.', '.$hecho.'. El trabajo tiene '.$listas.' de '.$confirmadas.' listas.';
     }
 
     /** @param array<string, string>|null $nueva */

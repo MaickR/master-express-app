@@ -326,6 +326,12 @@ class TallerInventarioTest extends CasoMySql
         $this->registrar('/api/taller/renglones/'.$uno.'/ingresos', ['revision' => $revision($uno), 'ubicacion_id' => $bodegaA, 'cantidad' => 5])->assertOk();
         $this->registrar('/api/taller/renglones/'.$dos.'/ingresos', ['revision' => $revision($dos), 'ubicacion_id' => $bodegaB, 'cantidad' => 5])->assertOk();
 
+        // La consulta cuenta lo mismo que el apartado aceptará: lo de B es del otro trabajo.
+        $vista = $this->renglonCeremonia($horizonte->id, $uno);
+        $this->assertSame([5, 0, 0], [$vista['disponibles'], $vista['faltantes'], $vista['sin_contar']]);
+        $enB = collect($vista['ubicaciones'])->firstWhere('ubicacion_id', $bodegaB);
+        $this->assertSame([0, 5, 'otro_trabajo'], [$enB['disponibles'], $enB['libres'], $enB['restriccion']]);
+
         // Las cinco de Horizonte están en A: en B solo hay prendas del trabajo del Norte.
         $this->apartar($uno, $bodegaB, 5)->assertStatus(422)->assertJsonPath('message', fn ($t) => str_contains($t, 'personalizada'));
         $this->apartar($dos, $bodegaA, 5)->assertStatus(422)->assertJsonPath('message', fn ($t) => str_contains($t, 'personalizada'));
@@ -356,6 +362,8 @@ class TallerInventarioTest extends CasoMySql
         $this->registrar('/api/taller/inventario/danos', ['articulo_id' => $banda, 'ubicacion_id' => $bodega, 'cantidad' => 2, 'motivo' => 'Bordado roto', 'revision' => (int) $existencia()->revision])->assertOk();
 
         // Quedan 7 aptas: de cada trabajo solo se garantizan 3 y 2.
+        $vista = $this->renglonCeremonia($horizonte->id, $uno);
+        $this->assertSame([3, 2, 'dano'], [$vista['disponibles'], $vista['faltantes'], $vista['ubicaciones'][0]['restriccion']]);
         $this->apartar($uno, $bodega, 4)->assertStatus(422)->assertJsonPath('message', fn ($t) => str_contains($t, 'daño'));
         $this->apartar($dos, $bodega, 3)->assertStatus(422);
         $this->apartar($uno, $bodega, 3)->assertOk();
@@ -366,6 +374,82 @@ class TallerInventarioTest extends CasoMySql
         $ingresar($dos, 1);
         $this->apartar($dos, $bodega, 1)->assertOk();
         $this->assertSame(6, (int) $existencia()->apartadas);
+    }
+
+    /** Sin conteo inicial no se sabe cuántas hay: la consulta no lo presenta como cero ni como faltante. */
+    public function test_una_ubicacion_sin_contar_no_se_muestra_como_cero_confirmado(): void
+    {
+        [$admin, $taller, , , $horizonte] = $this->escenario();
+        $bodega = $this->ubicacion($admin, 'Bodega por contar');
+        $this->conceder($admin, $taller, $bodega);
+        $this->actingAs($taller, 'web');
+        $birrete = $this->articulo('Birrete', 'BIR-SC', null, 'reutilizable');
+        $renglon = $this->confirmar($horizonte->id, $birrete, 'Birretes', 5);
+
+        $vista = $this->renglonCeremonia($horizonte->id, $renglon);
+        $this->assertSame([null, null, 1], [$vista['disponibles'], $vista['faltantes'], $vista['sin_contar']]);
+        $this->assertNull($vista['ubicaciones'][0]['disponibles']);
+
+        $this->registrar('/api/taller/inventario/conteos', ['articulo_id' => $birrete, 'ubicacion_id' => $bodega, 'aptas' => 0, 'danadas' => 0, 'por_inspeccionar' => 0])->assertOk();
+        $vista = $this->renglonCeremonia($horizonte->id, $renglon);
+        $this->assertSame([0, 5, 0], [$vista['disponibles'], $vista['faltantes'], $vista['sin_contar']]);
+    }
+
+    /** El historial de un artículo se filtra por su identificador: un nombre parecido no se mezcla, ni entre páginas. */
+    public function test_los_movimientos_de_un_articulo_no_incluyen_los_de_otro_con_nombre_parecido(): void
+    {
+        [$admin, $taller] = $this->escenario();
+        $bodega = $this->ubicacion($admin, 'Bodega de hilos');
+        $this->conceder($admin, $taller, $bodega);
+        $this->actingAs($taller, 'web');
+        config(['taller.pagina' => 2]);
+        $hilo = $this->articulo('Hilo dorado', 'HIL-1', null, 'consumible');
+        $parecido = $this->articulo('Hilo dorado fino', 'HIL-2', null, 'consumible');
+        foreach ([$hilo, $parecido] as $articulo) {
+            $this->registrar('/api/taller/inventario/conteos', ['articulo_id' => $articulo, 'ubicacion_id' => $bodega, 'aptas' => 4, 'danadas' => 0, 'por_inspeccionar' => 0])->assertOk();
+            foreach ([1, 2] as $cantidad) {
+                $this->registrar('/api/taller/inventario/entradas', ['tipo' => 'material', 'articulo_id' => $articulo, 'ubicacion_id' => $bodega, 'cantidad' => $cantidad, 'motivo' => 'Compra'])->assertOk();
+            }
+        }
+
+        $this->getJson('/api/taller/inventario/movimientos?q=Hilo%20dorado')->assertOk()->assertJsonPath('meta.total', 6);
+        foreach ([1, 2] as $pagina) {
+            $respuesta = $this->getJson('/api/taller/inventario/movimientos?articulo='.$hilo.'&page='.$pagina)->assertOk()->assertJsonPath('meta.total', 3);
+            $this->assertSame(['Hilo dorado · HIL-1'], collect($respuesta->json('data'))->pluck('articulo')->unique()->values()->all());
+        }
+        $this->getJson('/api/taller/inventario/movimientos?articulo=abc')->assertUnprocessable();
+    }
+
+    /** El trabajo dice lo que consta por persona; lo entregado al grupo no se atribuye y lo terminado va al final. */
+    public function test_el_trabajo_muestra_la_entrega_de_cada_persona_y_lo_pendiente_va_primero(): void
+    {
+        [$admin, $taller, , , $horizonte, $norte] = $this->escenario();
+        $bodega = $this->ubicacion($admin, 'Bodega de entregas');
+        $this->conceder($admin, $taller, $bodega);
+        $this->actingAs($taller, 'web');
+        $estola = $this->articulo('Estola', 'EST-P', null, 'personalizado');
+        $this->registrar('/api/taller/inventario/conteos', ['articulo_id' => $estola, 'ubicacion_id' => $bodega, 'aptas' => 0])->assertOk();
+        $renglon = $this->confirmar($horizonte->id, $estola, 'Estolas de Horizonte', 2);
+        $pendiente = $this->confirmar($norte->id, $estola, 'Estolas del Norte', 3);
+        $revision = fn () => (int) DB::table('renglones_preparacion')->where('id', $renglon)->value('revision');
+        $ana = (int) DB::table('registros')->join('graduandos', 'graduandos.id', '=', 'registros.graduando_id')->where('nombre_completo', 'Ana Ruiz')->value('registros.id');
+        $this->registrar('/api/taller/renglones/'.$renglon.'/asignaciones', ['revision' => $revision(), 'cantidad' => 1, 'registros' => [$ana], 'especificacion' => ['color' => 'Azul']])->assertOk();
+        foreach ([['por_hacer', 'en_elaboracion'], ['en_elaboracion', 'lista']] as [$origen, $destino]) {
+            $this->registrar('/api/taller/renglones/'.$renglon.'/avances', ['revision' => $revision(), 'ambito' => 'individual', 'origen' => $origen, 'destino' => $destino, 'cantidad' => 1, 'registros' => [$ana]])->assertOk();
+            $this->registrar('/api/taller/renglones/'.$renglon.'/avances', ['revision' => $revision(), 'ambito' => 'colectivo', 'origen' => $origen, 'destino' => $destino, 'cantidad' => 1])->assertOk();
+        }
+        $this->registrar('/api/taller/renglones/'.$renglon.'/ingresos', ['revision' => $revision(), 'ubicacion_id' => $bodega, 'cantidad' => 2])->assertOk();
+        $this->apartar($renglon, $bodega, 2)->assertOk();
+        $apartado = (int) DB::table('apartados_taller')->where('renglon_id', $renglon)->value('id');
+        $this->despachar($apartado, 1)->assertOk();
+
+        $persona = $this->getJson('/api/taller/produccion/'.$renglon)->assertOk()->json('data.asignaciones.0');
+        $this->assertSame([0, 0, 'Azul'], [$persona['entregadas'], $persona['prestadas'], $persona['especificacion']['color']]);
+        $this->despachar($apartado, 1, null, $ana)->assertOk();
+        $persona = $this->getJson('/api/taller/produccion/'.$renglon)->assertOk()->json('data.asignaciones.0');
+        $this->assertSame([1, 0], [$persona['entregadas'], $persona['prestadas']]);
+
+        $this->assertSame([$pendiente, $renglon], array_column($this->getJson('/api/taller/produccion')->assertOk()->json('data'), 'id'));
     }
 
     private function escenario(): array
