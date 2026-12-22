@@ -461,14 +461,15 @@ class InventarioTaller
                     : 'Solo hay '.$libres.' disponibles en '.$sitio->nombre.'. Aparta esa cantidad y el resto queda como faltante.');
                 if ($articulo->modalidad === 'personalizado') {
                     // ! Una prenda personalizada solo se aparta con lo que este trabajo llevó a ESTA ubicación: no se mezcla con las de otros trabajos.
-                    $ingresadasAqui = (int) DB::table('movimientos_inventario')->where('renglon_id', $renglon->id)->where('ubicacion_id', $sitio->id)
-                        ->where('tipo', 'entrada_produccion')->sum('cantidad');
+                    [$garantizadas, $perdidasPorDano] = $this->garantizadasDelTrabajo((int) $renglon->id, $articulo->id, $sitio->id);
                     $cubiertasAqui = (int) DB::table('apartados_taller')->where('renglon_id', $renglon->id)->where('ubicacion_id', $sitio->id)
                         ->selectRaw('COALESCE(SUM(pendientes + entregadas + prestadas), 0) as total')->value('total');
-                    $propias = $ingresadasAqui - $cubiertasAqui;
-                    abort_if($cantidad > $propias, 422, $propias <= 0
-                        ? 'Esta prenda es personalizada: en '.$sitio->nombre.' no hay prendas de este trabajo. Llévalas al inventario desde Producción o aparta en la ubicación donde están.'
-                        : 'Esta prenda es personalizada: en '.$sitio->nombre.' solo hay '.$propias.' de este trabajo.');
+                    $propias = max(0, $garantizadas - $cubiertasAqui);
+                    abort_if($cantidad > $propias, 422, match (true) {
+                        $perdidasPorDano > 0 => 'Esta prenda es personalizada: en '.$sitio->nombre.' se separaron piezas por daño sin saber de qué trabajo eran. De este trabajo '.($propias > 0 ? 'solo se pueden apartar '.$propias.'.' : 'no queda ninguna que se pueda asegurar.'),
+                        $propias <= 0 => 'Esta prenda es personalizada: en '.$sitio->nombre.' no hay prendas de este trabajo. Llévalas al inventario desde Producción o aparta en la ubicación donde están.',
+                        default => 'Esta prenda es personalizada: en '.$sitio->nombre.' solo hay '.$propias.' de este trabajo.',
+                    });
                 }
                 $this->actualizarExistencia($existencia, ['apartadas' => (int) $existencia->apartadas + $cantidad]);
                 $ahora = now();
@@ -486,6 +487,34 @@ class InventarioTaller
                     ])],
                 ];
             });
+    }
+
+    /**
+     * Piezas personalizadas de un trabajo que siguen garantizadas en una ubicación. Un daño no dice de qué
+     * trabajo era la pieza: se supone, en el peor caso, que era de este. Lo que ingresa después no puede serlo.
+     * ! Restricción provisional mientras siguen abiertas las preguntas 42 y 46.
+     *
+     * @return array{int, int} garantizadas y descontadas por daño
+     */
+    private function garantizadasDelTrabajo(int $renglon, int $articulo, int $ubicacion): array
+    {
+        $movimientos = DB::table('movimientos_inventario')->where('articulo_id', $articulo)->where('ubicacion_id', $ubicacion)
+            ->where(fn ($consulta) => $consulta->where('tipo', 'dano')
+                ->orWhere(fn ($propio) => $propio->where('tipo', 'entrada_produccion')->where('renglon_id', $renglon)))
+            ->orderBy('id')->get(['tipo', 'cantidad']);
+        $garantizadas = $descontadas = 0;
+        foreach ($movimientos as $movimiento) {
+            if ($movimiento->tipo === 'entrada_produccion') {
+                $garantizadas += (int) $movimiento->cantidad;
+
+                continue;
+            }
+            $perdidas = min($garantizadas, (int) $movimiento->cantidad);
+            $garantizadas -= $perdidas;
+            $descontadas += $perdidas;
+        }
+
+        return [$garantizadas, $descontadas];
     }
 
     /** Libera unidades apartadas que todavía están en el almacén. Lo entregado o prestado no cambia. */

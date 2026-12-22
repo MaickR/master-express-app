@@ -334,6 +334,40 @@ class TallerInventarioTest extends CasoMySql
         $this->apartar($dos, $bodegaB, 5)->assertOk();
     }
 
+    /** Un daño no dice de qué trabajo era la pieza: cada trabajo solo aparta lo que tiene garantizado en el peor caso. */
+    public function test_el_dano_no_deja_apartar_prendas_personalizadas_de_otro_trabajo(): void
+    {
+        [$admin, $taller, , , $horizonte, $norte] = $this->escenario();
+        $bodega = $this->ubicacion($admin, 'Bodega de danos');
+        $this->conceder($admin, $taller, $bodega);
+        $this->actingAs($taller, 'web');
+        $banda = $this->articulo('Banda bordada', 'BAN-DAN', null, 'personalizado');
+        $this->registrar('/api/taller/inventario/conteos', ['articulo_id' => $banda, 'ubicacion_id' => $bodega, 'aptas' => 0])->assertOk();
+        $uno = $this->confirmar($horizonte->id, $banda, 'Bandas de Horizonte', 5);
+        $dos = $this->confirmar($norte->id, $banda, 'Bandas del Norte', 5);
+        $this->preparar($uno, 5);
+        $this->preparar($dos, 5);
+        $ingresar = fn (int $renglon, int $cantidad) => $this->registrar('/api/taller/renglones/'.$renglon.'/ingresos', [
+            'revision' => (int) DB::table('renglones_preparacion')->where('id', $renglon)->value('revision'), 'ubicacion_id' => $bodega, 'cantidad' => $cantidad,
+        ])->assertOk();
+        $ingresar($uno, 5);
+        $ingresar($dos, 4);
+        $existencia = fn () => DB::table('existencias_taller')->where('ubicacion_id', $bodega)->where('articulo_id', $banda)->first();
+        $this->registrar('/api/taller/inventario/danos', ['articulo_id' => $banda, 'ubicacion_id' => $bodega, 'cantidad' => 2, 'motivo' => 'Bordado roto', 'revision' => (int) $existencia()->revision])->assertOk();
+
+        // Quedan 7 aptas: de cada trabajo solo se garantizan 3 y 2.
+        $this->apartar($uno, $bodega, 4)->assertStatus(422)->assertJsonPath('message', fn ($t) => str_contains($t, 'daño'));
+        $this->apartar($dos, $bodega, 3)->assertStatus(422);
+        $this->apartar($uno, $bodega, 3)->assertOk();
+        $this->apartar($dos, $bodega, 2)->assertOk();
+        $this->apartar($uno, $bodega, 1)->assertStatus(422);
+
+        // Lo que ingresa después del daño no puede ser lo dañado.
+        $ingresar($dos, 1);
+        $this->apartar($dos, $bodega, 1)->assertOk();
+        $this->assertSame(6, (int) $existencia()->apartadas);
+    }
+
     private function escenario(): array
     {
         $admin = $this->cuenta('admin.f3@example.invalid', 'administrador');
