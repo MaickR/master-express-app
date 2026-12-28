@@ -65,10 +65,10 @@ export default function PortalGraduando({ identidad }: { identidad: Identidad })
                 <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-suave text-primary-suave-foreground">
                   <GraduationCap aria-hidden="true" className="size-5" />
                 </span>
-                <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
+                <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <Titulo><h2 id="titulo-ceremonias" className="text-lg leading-snug">Vinculación de tu cuenta</h2></Titulo>
-                  {verificado && <CorreoVerificado />}
                 </div>
+                {verificado && <CorreoVerificado />}
               </Encabezado>
               <Contenido className="space-y-4 px-4 pb-4 sm:px-5 sm:pb-5">
                 <p role="status" className="text-sm leading-relaxed text-muted-foreground">

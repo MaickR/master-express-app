@@ -2,7 +2,7 @@ import { toast } from 'sonner';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
-import { Building2, Eye } from 'lucide-react';
+import { Building2, CircleCheck, CircleX, Clock, Eye } from 'lucide-react';
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
@@ -16,11 +16,12 @@ import {
   consultarSolicitudInstitucional, decidirSolicitudInstitucional, ErrorSesion,
   listarSolicitudesInstitucionales, mensajeSesion, reintentarAvisoInstitucional,
 } from "@/features/acceso/cliente-sesion";
+import { SelectorVistas } from "@/shared/components/selector-vistas";
 
 const filtros = [
-  { id: "pendiente", etiqueta: "Pendientes" },
-  { id: "aprobada", etiqueta: "Aprobadas" },
-  { id: "rechazada", etiqueta: "Rechazadas" },
+  { id: "pendiente", nombre: "Pendientes", icono: Clock },
+  { id: "aprobada", nombre: "Aprobadas", icono: CircleCheck },
+  { id: "rechazada", nombre: "Rechazadas", icono: CircleX },
 ];
 const decisionEstado = { pendiente: ['Pendiente', 'aviso'], aprobada: ['Aprobada', 'exito'], rechazada: ['Rechazada', 'error'] };
 const avisoEstado = {
@@ -115,21 +116,14 @@ export default function SolicitudesInstitucionales() {
       <EncabezadoOperativo ayuda={<AyudaModulo id="solicitudes" />} titulo="Solicitudes institucionales" icono={Building2}
         descripcion="Revisa los datos de cada institución y consulta el estado de sus decisiones y avisos." />
       <div className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
-        {filtros.map(filtro => (
-          <button key={filtro.id} type="button" aria-pressed={estado === filtro.id}
-            className={buttonVariants({ variant: estado === filtro.id ? "default" : "outline" })}
-            onClick={() => { establecerEstado(filtro.id); establecerPagina(1); establecerSeleccion(null); }}>
-            {filtro.etiqueta}
-          </button>
-        ))}
-      </div>
-      <form aria-label="Filtrar solicitudes" className="flex flex-wrap items-end gap-2" {...formulario}>
-        <label className="grid w-full max-w-md gap-1 text-sm font-medium" htmlFor="buscar-solicitud">
+      <SelectorVistas etiqueta="Filtrar por estado" opciones={filtros} actual={estado}
+        alElegir={id => { establecerEstado(id); establecerPagina(1); establecerSeleccion(null); }} />
+      <form aria-label="Filtrar solicitudes" className="panel-busqueda" {...formulario}>
+        <label htmlFor="buscar-solicitud">
         Buscar solicitudes
         <input id="buscar-solicitud" name="buscar" type="search" maxLength={160}
           placeholder="Institución, NIT, representante o correo"
-          className="h-11 rounded-md border bg-background px-3 text-base" />
+          className="campo-base" />
         </label>
         {modificado && <Button variant="outline" type="reset" className="min-h-11">Limpiar filtros</Button>}
       </form>
@@ -141,22 +135,22 @@ export default function SolicitudesInstitucionales() {
         {visibles.map(solicitud => {
           const [etiqueta, tono] = decisionEstado[solicitud.estado] ?? [solicitud.estado, 'neutro'];
           return <li key={solicitud.id} className="flex min-w-0 flex-col rounded-xl border bg-card">
-            <header className="flex flex-wrap items-start gap-3 border-b bg-muted/30 p-4">
+            <header className="flex items-start gap-3 border-b bg-muted/30 p-4">
               <span className="panel-indicador__icono shrink-0"><Building2 className="size-4" aria-hidden="true" /></span>
-              <div className="min-w-0 flex-1 basis-32">
+              <div className="min-w-0 flex-1">
                 <h3 className="break-words font-heading text-lg font-semibold">{solicitud.razon_social}</h3>
                 <p className="text-sm text-muted-foreground">{[tipos[solicitud.tipo], solicitud.sede].filter(Boolean).join(' · ')}</p>
               </div>
               <EstadoOperativo tono={tono}>{etiqueta}</EstadoOperativo>
             </header>
-            <dl className="grow space-y-2 p-4 text-sm">
+            <dl className="grid grow content-start gap-3 p-4 text-sm sm:grid-cols-2">
               <div><dt className="text-muted-foreground">Representante</dt><dd className="break-words font-medium">{solicitud.representante}</dd></div>
               <div><dt className="text-muted-foreground">Correo</dt><dd className="[overflow-wrap:anywhere]">{solicitud.email}</dd></div>
               <div><dt className="text-muted-foreground">Solicitud recibida</dt><dd>{fecha(solicitud.creada_en)}</dd></div>
               {avisoEstado[solicitud.notificacion_estado] && <div><dt className="text-muted-foreground">Aviso de decisión</dt><dd>{avisoEstado[solicitud.notificacion_estado][0]}</dd></div>}
             </dl>
-            <footer className="flex justify-end border-t px-3 py-2">
-              <Button type="button" variant="ghost" className="min-h-11" aria-haspopup="dialog" aria-label={'Ver solicitud de ' + solicitud.razon_social}
+            <footer className="border-t p-3">
+              <Button type="button" variant="outline" className="sm:w-full" aria-haspopup="dialog" aria-label={'Ver solicitud de ' + solicitud.razon_social}
                 onClick={evento => { activador.current = evento.currentTarget; reintento.reset(); establecerSeleccion(solicitud.id); }}>
                 <Eye aria-hidden="true" /> Ver solicitud
               </Button>

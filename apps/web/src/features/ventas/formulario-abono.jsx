@@ -15,6 +15,8 @@ const campos = [
   ['medio', 'Medio de pago', 50], ['importe_cop', 'Importe', 10],
 ];
 
+const ejemplos = { serie: 'Ejemplo: A', referencia_fisica: 'Ejemplo: 000123', medio: 'Ejemplo: transferencia', importe_cop: 'Ejemplo: 100.000' };
+
 export function validarAbono(datos, maximo) {
   const errores = {};
   for (const [nombre, , limite] of campos) {
@@ -98,14 +100,14 @@ export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, e
 
   const revisarEnLinea = Boolean(ficha && disponible);
   return <form ref={formulario} noValidate onChange={editar} onSubmit={evento => { evento.preventDefault(); preparar(revisarEnLinea); }}
-    className="space-y-3 rounded-xl border bg-card p-4 [&_input]:min-h-11 [&_button]:min-h-11">
+    className="space-y-3 rounded-xl border bg-card p-4">
     <h3 className="font-heading text-lg font-semibold">{revisarEnLinea && !borrador ? 'Registrar abono' : 'Abono provisional'}</h3>
     {ficha && <p aria-live="polite">{disponible ? 'Máximo disponible' : 'Último máximo conocido'} · <strong>{formatoCOP(maximo)}</strong></p>}
     {!disponible && ficha && <p>Sin conexión. Puedes guardar un borrador. El máximo se verificará al enviar.</p>}
     <div className="grid gap-3 sm:grid-cols-2">{campos.map(([name, titulo, limite]) => {
-      const props = { name, required: true, maxLength: limite, defaultValue: entrada?.current[name] ?? borrador?.contenido[name], 'aria-invalid': !!errores[name],
+      const props = { name, required: true, placeholder: ejemplos[name], maxLength: limite, defaultValue: entrada?.current[name] ?? borrador?.contenido[name], 'aria-invalid': !!errores[name],
         'aria-describedby': errores[name] ? 'error-' + name : undefined };
-      return <label key={name} className="grid min-w-0 content-start gap-1 text-sm font-medium">{titulo}
+      return <label key={name} className="grid min-w-0 content-start gap-1.5 text-sm font-medium">{titulo}
         {name === 'importe_cop'
           ? <CampoImporte {...props} onPaste={evento => {
             if (evento.clipboardData.getData('text').length > limite) {

@@ -17,6 +17,9 @@ import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import ImportesVenta from '@/features/ventas/importes-venta';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { mensajeDescarga, useDescargaVigente } from './exportacion-segura';
+import { CampoFecha } from '@/shared/components/campo-fecha';
+import { SelectorVistas } from '@/shared/components/selector-vistas';
+import { ListaMetricas } from '@/shared/components/metrica';
 
 const tiposInforme = [
   ['operativo', 'Resumen operativo', LayoutGrid],
@@ -106,7 +109,7 @@ function ResumenReporte({ actorId }) {
       <p className="text-sm text-muted-foreground">Actualizado · {fechaColombiana(consulta.dataUpdatedAt)}</p>
       <Button className="min-h-11" disabled={descarga.isPending} onClick={() => descarga.mutate()}><Download aria-hidden="true" /> Exportar a Excel</Button>
       </div>
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">{filas.map(([k,v]) => <div className="rounded-lg border bg-card p-4" key={k}><dt className="text-sm text-muted-foreground">{k}</dt><dd className="font-heading text-xl font-bold tabular-nums">{v ?? 'Sin información disponible'}</dd></div>)}</dl>
+      <ListaMetricas className="grid-cols-2 lg:grid-cols-4" filas={filas.map(([nombre, valor]) => [nombre, valor ?? 'Sin información disponible'])} />
       {descarga.isError && <p role="alert">{mensajeDescarga(descarga.error)}</p>}</>}
   </section>;
 }
@@ -158,7 +161,7 @@ function InformeAutoritativo({ actorId, inicial, ruta, titulo, archivo, columnas
   const falloDescarga = mensajeDescarga(descarga.error);
   return <section className="space-y-3">
     {encabezado && <h3 className="font-heading text-xl font-semibold">{titulo}</h3>}
-    <form className="grid items-end gap-3 rounded-lg border bg-card p-3 text-sm sm:grid-cols-2 xl:grid-cols-4 [&_input]:min-h-11 [&_input]:min-w-0 [&_label]:min-w-0 [&_button]:h-auto [&_button]:whitespace-normal"
+    <form className="panel-filtros"
       aria-label={'Filtrar ' + titulo.toLowerCase()} {...formulario} onChange={evento => {
         ajustarFiltros?.(evento);
         formulario.onChange(evento);
@@ -220,8 +223,8 @@ export function InformeVentas({ actorId, inicial, finanzas = false }) {
     presentar={(datos, importeExcel) => datos.filas.map(fila => [fila.folio || fila.id, fila.paquete, fila.registrada_en,
       importeExcel(fila.precio_cop), importeExcel(fila.abonado_cop), importeExcel(fila.recaudado_cop), importeExcel(fila.saldo_cop),
       importeExcel(fila.por_verificar_cop), importeExcel(fila.maximo_cop), fila.id])}>
-    <label>Venta desde<Input name="desde" defaultValue={inicial?.desde} type="date" /></label>
-    <label>Venta hasta<Input name="hasta" defaultValue={inicial?.hasta} type="date" /></label>
+    <label>Venta desde<CampoFecha name="desde" defaultValue={inicial?.desde} /></label>
+    <label>Venta hasta<CampoFecha name="hasta" defaultValue={inicial?.hasta} /></label>
   </InformeAutoritativo>;
 }
 
@@ -231,7 +234,7 @@ function InformeGraduandos({ actorId }) {
   const instituciones = [...new Map(eventos.map(evento => [evento.institucion.id, evento.institucion])).values()];
   const [institucion, cambiarInstitucion] = useState('');
   const [evento, cambiarEvento] = useState('');
-  const estilo = 'block min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-2';
+  const estilo = 'campo-base';
   function ajustar(cambio) {
     const campo = cambio.target.name;
     if (campo === 'institucion_id') {
@@ -248,7 +251,7 @@ function InformeGraduandos({ actorId }) {
       columnas={['Identificador', 'Nombre', 'Vinculado', 'Inscripciones']} consultar={listarGraduandos}
       mostrar={fila => <><p className="break-words font-semibold">{fila.nombre_completo}</p><p className="text-sm text-muted-foreground">{fila.vinculado ? 'Cuenta vinculada' : 'Sin vínculo de cuenta'}</p></>}
       presentar={datos => datos.filas.map(fila => [String(fila.id), fila.nombre, fila.vinculado ? 'Sí' : 'No', fila.inscripciones])}>
-      <label>Buscar graduando<Input name="buscar" type="search" maxLength={150} /></label>
+      <label>Buscar graduando<Input placeholder="Ejemplo: María Gómez" name="buscar" type="search" maxLength={150} /></label>
       <label>Institución<select name="institucion_id" className={estilo}><option value="">Todas</option>
         {instituciones.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre}</option>)}
       </select></label>
@@ -269,11 +272,8 @@ export default function Reportes({ actorId, exportar = false, inicial = 'operati
   return <section className="space-y-5">
     <EncabezadoOperativo ayuda={<AyudaModulo id="reportes" />} titulo={exportar ? 'Exportar a Excel' : 'Reportes'} icono={exportar ? FileSpreadsheet : BarChart3}
       descripcion={exportar ? 'Elige un informe para descargar sus resultados con los filtros aplicados.' : 'Consulta los informes operativos y financieros y descarga sus resultados.'} />
-    <div className="grid grid-cols-2 gap-2 rounded-xl border bg-card p-3 sm:grid-cols-3 xl:grid-cols-5" role="group" aria-label="Seleccionar informe">
-      {tiposInforme.map(([codigo, nombre, Icono]) => <button type="button" key={codigo} aria-pressed={informe === codigo}
-        className="flex min-h-11 items-center gap-2 rounded-lg border border-transparent p-2 text-left text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary/40 aria-pressed:bg-[hsl(var(--primary-suave))] aria-pressed:text-[hsl(var(--primary-suave-foreground))]"
-        onClick={() => elegir(codigo)}><Icono aria-hidden="true" className="size-4 shrink-0" /> <span className="min-w-0 break-words">{nombre}</span></button>)}
-    </div>
+    <SelectorVistas etiqueta="Seleccionar informe" className="max-sm:grid" actual={informe} alElegir={elegir}
+      opciones={tiposInforme.map(([id, nombre, icono]) => ({ id, nombre, icono }))} />
     {informe === 'gastos' && <InformeGastos actorId={actorId} contexto={contexto} />}
     {informe === 'operativo' && <ResumenReporte actorId={actorId} />}
     {informe === 'financiero' && <Conciliacion actorId={actorId} />}

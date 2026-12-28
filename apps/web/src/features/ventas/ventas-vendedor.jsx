@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Clock3, Plus, Receipt } from 'lucide-react';
+import { CheckCircle2, Clock3, Plus, Receipt, ShoppingBag } from 'lucide-react';
 import { AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Button } from '@/shared/ui/button';
@@ -13,6 +13,8 @@ import { EstadoConsulta, FiltrosVendedor, PaginasConsulta, useListado, VolverAlO
 import RevisionVenta, { ResultadoVenta } from './revision-venta';
 import FormularioAbono from './formulario-abono';
 import { porResolver } from './sincronizar-borradores';
+import { CampoFecha } from '@/shared/components/campo-fecha';
+import { EncabezadoTarjeta } from '@/shared/components/composicion-operativa';
 
 export default function VentasVendedor({ actorId, borradores }) {
   const ubicacion = useLocation();
@@ -67,12 +69,12 @@ function Listado({ actorId }) {
   }
 
   return <section className="space-y-4">
-    <div role="tablist" aria-label="Ventas y recibos" className="flex flex-wrap gap-2" onKeyDown={moverPestana}>
-      {[['ventas', 'Ventas'], ['recibos', 'Recibos']].map(([id, etiqueta]) => <button key={id} type="button" role="tab"
+    <div role="tablist" aria-label="Ventas y recibos" className="pestanas" onKeyDown={moverPestana}>
+      {[['ventas', 'Ventas', ShoppingBag], ['recibos', 'Recibos', Receipt]].map(([id, etiqueta, Icono]) => <button key={id} type="button" role="tab"
         id={'pestana-' + id} aria-controls={'panel-' + id} tabIndex={vista === id ? 0 : -1}
-        aria-selected={vista === id} className="min-h-11 rounded-full border px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-primary aria-selected:text-primary-foreground"
+        aria-selected={vista === id} className="pestana"
         onClick={() => cambiarVista(id)}>
-        {etiqueta}
+        <Icono aria-hidden="true" />{etiqueta}
       </button>)}
     </div>
     <div role="tabpanel" id="panel-recibos" aria-labelledby="pestana-recibos" hidden={vista !== 'recibos'}>
@@ -82,25 +84,26 @@ function Listado({ actorId }) {
     {vista === 'ventas' && <>
     <FiltrosVendedor seccion="ventas" listado={listado} opciones={datos?.opciones} />
     <EstadoConsulta consulta={consulta} cargando="Consultando ventas…" vacio="No hay ventas para esta consulta." />
-    {datos?.data.map(fila => <article key={fila.id} className="grid min-w-0 items-center gap-4 rounded-xl border bg-card p-4 text-sm [overflow-wrap:anywhere] xl:grid-cols-[1fr_1fr_auto]">
+    {datos?.data.map(fila => <article key={fila.id} className="grid min-w-0 gap-3 rounded-xl border bg-card p-4 text-sm [overflow-wrap:anywhere]">
       <div className="flex min-w-0 items-start gap-3">
         {fila.nombre && <AvatarIniciales nombre={fila.nombre} />}
-        <div className="min-w-0 space-y-1"><h2 className="font-heading text-lg font-semibold">{fila.nombre ?? 'Inscripción no disponible'}</h2>
-          {fila.nombre && <p>{fila.institucion} · {fila.ceremonia}</p>}
-          <p className="text-muted-foreground">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete} · {fechaColombiana(fila.created_at)}{fila.folio ? ' · ' + fila.folio : ''}</p>
-        </div>
-      </div>
-      <div className="space-y-2">
+        <div className="min-w-0 flex-1 space-y-1"><h2 className="font-heading text-lg font-semibold">{fila.nombre ?? 'Inscripción no disponible'}</h2></div>
         <EstadoOperativo tono={fila.saldo_cop === '0' ? 'exito' : 'aviso'}>
           {fila.saldo_cop === '0' ? 'Recaudo confirmado' : fila.por_verificar_cop !== '0' ? 'Abonos por verificar' : 'Saldo pendiente'}
         </EstadoOperativo>
-        <dl className="flex flex-wrap gap-x-5 gap-y-2 tabular-nums">
+      </div>
+      <div className="space-y-1">
+        {fila.nombre && <p>{fila.institucion} · {fila.ceremonia}</p>}
+        <p className="text-muted-foreground">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete} · {fechaColombiana(fila.created_at)}{fila.folio ? ' · ' + fila.folio : ''}</p>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 tabular-nums">
           <div><dt>Total vendido</dt><dd className="font-semibold">{formatoCOP(fila.precio_cop)}</dd></div>
           <div><dt>Saldo por recaudar</dt><dd className="font-semibold">{formatoCOP(fila.saldo_cop)}</dd></div>
         </dl>
+        <Button asChild variant="outline"><Link to={rutaVendedor('ventas', { venta_id: fila.id })}
+          state={{ origen: { seccion: 'ventas', url: listado.url, estado: listado.estado } }}>Consultar venta</Link></Button>
       </div>
-      <Button asChild variant="outline" className="min-h-11"><Link to={rutaVendedor('ventas', { venta_id: fila.id })}
-        state={{ origen: { seccion: 'ventas', url: listado.url, estado: listado.estado } }}>Consultar venta</Link></Button>
     </article>)}
     <PaginasConsulta listado={listado} datos={datos} ocupado={consulta.isFetching} etiqueta="Páginas de ventas" />
     </>}</div>
@@ -130,33 +133,32 @@ function Recibos({ actorId }) {
   }), true, 20000);
   const datos = consulta.datos;
   return <div className="space-y-4">
-    <form {...formulario} className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 xl:grid-cols-3">
-      <label className="grid gap-1 text-sm font-medium">Buscar graduando, serie o recibo
-        <Input name="buscar" type="search" defaultValue={filtros.buscar} maxLength={150} className="min-h-11" />
+    <form {...formulario} className="panel-filtros">
+      <label>Buscar graduando, serie o recibo
+        <Input name="buscar" placeholder="Ejemplo: María Gómez" type="search" defaultValue={filtros.buscar} maxLength={150} className="min-h-11" />
       </label>
-      <label className="grid gap-1 text-sm font-medium">Estado
-        <select name="estado" defaultValue={filtros.estado} className="min-h-11 rounded-md border bg-background px-2 text-sm">
+      <label>Estado
+        <select name="estado" defaultValue={filtros.estado} className="campo-base">
           <option value="">Todos</option>
           <option value="por-verificar">Por verificar</option>
           <option value="confirmado">Confirmado</option>
         </select>
       </label>
-      <label className="grid gap-1 text-sm font-medium">Desde<Input name="desde" type="date" defaultValue={filtros.desde} className="min-h-11" /></label>
-      <label className="grid gap-1 text-sm font-medium">Hasta<Input name="hasta" type="date" defaultValue={filtros.hasta} className="min-h-11" /></label>
-      <div className="flex items-end"><Button type="submit" variant="outline" className="min-h-11">Aplicar filtros</Button></div>
+      <label>Desde<CampoFecha name="desde" defaultValue={filtros.desde} /></label>
+      <label>Hasta<CampoFecha name="hasta" defaultValue={filtros.hasta} /></label>
+      <Button type="submit" variant="outline">Aplicar filtros</Button>
       {rangoInvalido && <p role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>
     <EstadoConsulta consulta={consulta} cargando="Consultando recibos…" vacio="No hay recibos para esta consulta." />
-    {datos?.data.map(fila => <article key={fila.id} className="grid min-w-0 gap-3 rounded-xl border bg-card p-4 text-sm [overflow-wrap:anywhere] xl:grid-cols-[1fr_auto]">
-      <div className="space-y-1">
+    {datos?.data.map(fila => <article key={fila.id} className="grid min-w-0 gap-3 rounded-xl border bg-card p-4 text-sm [overflow-wrap:anywhere]">
+      <EncabezadoTarjeta className="space-y-1" estado={<EstadoOperativo tono={fila.confirmado_en ? 'exito' : 'aviso'}>{fila.confirmado_en ? 'Confirmado' : 'Por verificar'}</EstadoOperativo>}>
         <h2 className="font-heading text-lg font-semibold">{fila.nombre ?? 'Graduando no disponible'}</h2>
         <p>Serie {fila.serie} · Recibo {fila.referencia_fisica}</p>
         <p className="text-muted-foreground">{fila.ceremonia ?? 'Ceremonia no disponible'} · {fechaColombiana(fila.created_at)}{fila.folio ? ' · Venta ' + fila.folio : ''}</p>
-      </div>
-      <div className="space-y-2">
-        <strong className="block text-lg tabular-nums">{formatoCOP(fila.importe_cop)}</strong>
-        <EstadoOperativo tono={fila.confirmado_en ? 'exito' : 'aviso'} continuo>{fila.confirmado_en ? 'Confirmado' : 'Por verificar'}</EstadoOperativo>
-        <Button asChild variant="outline" className="min-h-11"><Link to={rutaVendedor('ventas', { venta_id: fila.venta_id })}
+      </EncabezadoTarjeta>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+        <strong className="text-lg tabular-nums">{formatoCOP(fila.importe_cop)}</strong>
+        <Button asChild variant="outline"><Link to={rutaVendedor('ventas', { venta_id: fila.venta_id })}
           state={{ origen: { seccion: 'ventas', url: ubicacion.pathname + ubicacion.search, estado: ubicacion.state } }}>Consultar venta</Link></Button>
       </div>
     </article>)}
@@ -217,16 +219,16 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
           <Button ref={activador} className="flex min-h-11" onClick={() => abrir(true)}><Plus />Registrar abono</Button>}
       <h2 className="font-heading text-lg font-semibold">Recibos registrados</h2>
       {!recibos.total && <p className="text-sm text-muted-foreground">Aún no hay recibos registrados.</p>}
-      {recibos.data.map(r => <article key={r.id} className="flex flex-wrap items-start justify-between gap-3 border-t pt-3 text-sm">
+      {recibos.data.map(r => <article key={r.id} className="flex items-start justify-between gap-3 border-t pt-3 text-sm">
         <div className="min-w-0 space-y-1">
           <h3 className="font-semibold">Serie {r.serie} · Recibo {r.referencia_fisica}</h3>
           <p>{r.medio} · {r.registrado_por === actorId ? 'Registrado por ti' : 'Registrado'} el {fechaColombiana(r.created_at)}</p>
           {r.confirmado_en && <p>Finanzas confirmó el {fechaColombiana(r.confirmado_en)}</p>}
         </div>
-        <div className="grid justify-items-start gap-1 sm:justify-items-end">
-          <strong className="text-lg tabular-nums">{formatoCOP(r.importe_cop)}</strong>
-          <EstadoOperativo tono={r.confirmado_en ? 'exito' : 'aviso'} continuo>{r.confirmado_en
+        <div className="grid shrink-0 justify-items-end gap-1">
+          <EstadoOperativo tono={r.confirmado_en ? 'exito' : 'aviso'}>{r.confirmado_en
             ? <><CheckCircle2 className="size-4 shrink-0" />Confirmado</> : <><Clock3 className="size-4 shrink-0" />Por verificar</>}</EstadoOperativo>
+          <strong className="text-lg tabular-nums">{formatoCOP(r.importe_cop)}</strong>
         </div>
       </article>)}
       <PaginasConsulta listado={{ pagina, cambiar: (_, n) => cambiar(n) }} datos={recibos} ocupado={consulta.isFetching} etiqueta="Páginas de recibos" />

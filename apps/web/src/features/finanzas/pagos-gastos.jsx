@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Banknote, Info, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Banknote, Info, RefreshCw, TriangleAlert, Clock, ReceiptText } from 'lucide-react';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
@@ -12,6 +12,7 @@ import { formatoCOP } from './cliente-gastos';
 import { useConsultaFinanciera } from './consultas-finanzas';
 import { Dato, enlace, FalloConsulta, Paginas, Tabla, tarjeta, titulo, useRestaurar } from './movimientos-finanzas';
 import { contenidoPago } from './usar-pago-gasto';
+import { CampoFecha } from '@/shared/components/campo-fecha';
 
 const columnas = [['Concepto', '27%'], ['Categoría', '19%'], ['Fecha del gasto', '19%'], ['Valor', '15%', true], ['Acción', '20%']];
 const hoyBogota = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date());
@@ -43,7 +44,7 @@ function ListaPendientes({ nav }) {
   const presentar = fila => [
     <span key="concepto" className="font-semibold">{fila.concepto}</span>, fila.categoria, fechaColombiana(fechaCivil(fila.fecha)),
     formatoCOP(fila.importe_cop),
-    fila.propio ? <EstadoOperativo key="propio" tono="info">Debe registrarlo otra persona</EstadoOperativo>
+    fila.propio ? <EstadoOperativo key="propio" tono="info" frase>Debe registrarlo otra persona</EstadoOperativo>
       : <button key="pagar" id={fila.id} type="button" className={enlace + ' inline-flex items-center gap-1'} aria-label={'Registrar pago de ' + fila.concepto}
         onClick={() => abrir('gastos', { gasto: fila }, fila.id)}>Registrar pago<ArrowRight aria-hidden className="size-4" /></button>,
   ];
@@ -65,9 +66,9 @@ export function GastosPendientes({ nav }) {
   return <>
     <EncabezadoOperativo nivel={1} titulo="Gastos" icono={Banknote} descripcion="Revisa los gastos pendientes y consulta los pagos que registraste." ayuda={<AyudaModulo id="gastos-finanzas" />} />
     <Tabs value={lista} onValueChange={valor => nav.cambiar(valor === 'propios' ? { lista: 'propios' } : {})}>
-      <TabsList className="h-auto max-w-full" aria-label="Consulta de gastos">
-        <TabsTrigger value="pendientes">Pendientes de pago</TabsTrigger>
-        <TabsTrigger value="propios">Mis pagos registrados</TabsTrigger>
+      <TabsList aria-label="Consulta de gastos">
+        <TabsTrigger value="pendientes"><Clock aria-hidden="true" />Pendientes de pago</TabsTrigger>
+        <TabsTrigger value="propios"><ReceiptText aria-hidden="true" />Mis pagos registrados</TabsTrigger>
       </TabsList>
       <TabsContent value="pendientes" className="mt-4">{lista === 'pendientes' && <ListaPendientes nav={nav} />}</TabsContent>
       <TabsContent value="propios" className="mt-4">{lista === 'propios' && <PagosPropios nav={nav} />}</TabsContent>
@@ -86,10 +87,10 @@ function PagosPropios({ nav }) {
     return <Constancia constancia={elegida} gasto={elegida} volver={<Button variant="outline" onClick={() => elegir(null)}><ArrowLeft aria-hidden />Volver a mis pagos</Button>} />;
   }
   return <div className="space-y-4">
-    <form aria-label="Filtrar mis pagos" {...formulario} className="grid items-end gap-3 rounded-xl border bg-card p-4 text-sm font-medium sm:grid-cols-2 lg:grid-cols-3 [&_input]:mt-1.5 [&_input]:font-normal">
-      <label className="min-w-0">Concepto<Input name="buscar" type="search" maxLength={150} defaultValue={filtros.buscar} /></label>
-      <label className="min-w-0">Pago desde<Input name="desde" type="date" defaultValue={filtros.desde} /></label>
-      <label className="min-w-0">Pago hasta<Input name="hasta" type="date" defaultValue={filtros.hasta} /></label>
+    <form aria-label="Filtrar mis pagos" {...formulario} className="panel-filtros">
+      <label>Concepto<Input placeholder="Ejemplo: transporte" name="buscar" type="search" maxLength={150} defaultValue={filtros.buscar} /></label>
+      <label>Pago desde<CampoFecha name="desde" defaultValue={filtros.desde} /></label>
+      <label>Pago hasta<CampoFecha name="hasta" defaultValue={filtros.hasta} /></label>
       {(modificado || filtros.buscar || filtros.desde || filtros.hasta) && <Button type="reset" variant="outline" onClick={evento => { evento.preventDefault(); for (const campo of evento.currentTarget.form.elements) if ('value' in campo) campo.value = ''; formulario.onReset(); }}>Limpiar filtros</Button>}
       {rangoInvalido && <p role="alert" className="col-span-full text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>
@@ -97,7 +98,7 @@ function PagosPropios({ nav }) {
     {consulta.isError && <FalloConsulta consulta={consulta} />}
     {consulta.isSuccess && !datos && <Aviso tono="info" titulo="Gastos no está disponible">Tus constancias no se pueden consultar en este momento.</Aviso>}
     {datos && (datos.data.length ? <>
-      <Tabla etiqueta="Pagos registrados por tu cuenta" columnas={[['Concepto', '32%'], ['Pago', '22%'], ['Valor', '18%', true], ['Acción', '28%']]}
+      <Tabla etiqueta="Pagos registrados por tu cuenta" columnas={[['Concepto'], ['Pago'], ['Valor', true], ['']]}
         filas={datos.data} presentar={fila => [
           <span key="c" className="font-semibold">{fila.concepto}<span className="block text-xs font-normal text-muted-foreground">{fila.categoria}</span></span>,
           fechaColombiana(fila.fecha_pago), formatoCOP(fila.importe_cop),
@@ -268,15 +269,17 @@ export function PagoGasto({ nav, pago }) {
     </section>
     <form id="pago-gasto" ref={formulario} noValidate onSubmit={revisar} className={tarjeta} aria-labelledby="datos-pago">
       <h2 id="datos-pago" className={titulo}>Datos del pago realizado</h2>
-      <fieldset disabled={!editable} className="grid items-start gap-3 sm:grid-cols-3 [&_input]:mt-1.5">
-        {[['fecha_pago', 'Fecha de pago', { type: 'date', max: hoyBogota(), min: '1000-01-01', required: true }],
-          ['medio', 'Medio (opcional)', { maxLength: 50, autoComplete: 'off' }],
-          ['referencia', 'Referencia (opcional)', { maxLength: 120, autoComplete: 'off', inputMode: 'text' }]].map(([campo, etiqueta, atributos]) =>
-          <label key={campo} className="min-w-0 font-medium">{etiqueta}
-            <Input name={campo} value={mostrado[campo] ?? ''} onChange={escribir} {...atributos}
+      <fieldset disabled={!editable} className="grid items-start gap-3 sm:grid-cols-3">
+        {[['fecha_pago', 'Fecha de pago', { max: hoyBogota(), min: '1000-01-01', required: true }],
+          ['medio', 'Medio (opcional)', { maxLength: 50, autoComplete: 'off', placeholder: 'Ejemplo: transferencia' }],
+          ['referencia', 'Referencia (opcional)', { maxLength: 120, autoComplete: 'off', inputMode: 'text', placeholder: 'Ejemplo: comprobante 45821' }]].map(([campo, etiqueta, atributos]) => {
+          const Control = campo === 'fecha_pago' ? CampoFecha : Input;
+          return <label key={campo} className="grid min-w-0 gap-1.5 font-medium">{etiqueta}
+            <Control name={campo} value={mostrado[campo] ?? ''} onChange={escribir} {...atributos}
               aria-invalid={Boolean(error(campo))} aria-describedby={error(campo) ? 'error-' + campo : undefined} />
             {error(campo) && <span id={'error-' + campo} className="mt-1 block text-sm font-normal text-error">{error(campo)}</span>}
-          </label>)}
+          </label>;
+        })}
       </fieldset>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">

@@ -2,10 +2,10 @@ import FichaComunicacion from './ficha-comunicacion';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { solicitar } from '@/features/acceso/cliente-sesion';
-import { Button } from '@/shared/ui/button';
-import { Input } from '@/shared/ui/input';
+import { Button, buttonVariants } from '@/shared/ui/button';
 import { Paginador } from '@/shared/components/paginador';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
+import { CampoFecha } from '@/shared/components/campo-fecha';
 
 const estados = { encolado: 'Encolado', aceptado: 'Aceptado por el transporte', fallido: 'Fallido', procesado_local: 'Procesado en el entorno local', completada: 'Completada' };
 const tonos = { encolado: 'aviso', aceptado: 'info', entregado: 'exito', fallido: 'error', completada: 'exito' };
@@ -20,17 +20,17 @@ export default function HistorialComunicaciones({ actorId }) {
     queryFn: async ({ signal }) => (await solicitar('/api/administracion/comunicaciones/historial?' + new URLSearchParams({ ...filtros, page: pagina }), signal)).json(),
   });
   return <section className="space-y-3"><h3 className="font-heading text-lg font-semibold">Verificación, activación y recuperación</h3>
-    <form aria-label="Filtrar historial de comunicaciones" className="grid items-end gap-3 rounded-lg border bg-card p-3 text-sm sm:grid-cols-2 [&_input]:min-h-11" {...formulario}>
-      <label>Tipo<select name="tipo" className="block min-h-11 w-full rounded border bg-background"><option value="">Todos</option>{Object.entries(tipos).map(([clave,nombre]) => <option key={clave} value={clave}>{nombre}</option>)}</select></label>
-      <label>Estado<select name="estado" className="block min-h-11 w-full rounded border bg-background"><option value="">Todos</option>{Object.entries(estados).map(([clave,nombre]) => <option key={clave} value={clave}>{nombre}</option>)}</select></label>
-      <label>Desde<Input name="desde" type="date" /></label><label>Hasta<Input name="hasta" type="date" /></label>
+    <form aria-label="Filtrar historial de comunicaciones" className="panel-filtros" {...formulario}>
+      <label>Tipo<select name="tipo" className="campo-base"><option value="">Todos</option>{Object.entries(tipos).map(([clave,nombre]) => <option key={clave} value={clave}>{nombre}</option>)}</select></label>
+      <label>Estado<select name="estado" className="campo-base"><option value="">Todos</option>{Object.entries(estados).map(([clave,nombre]) => <option key={clave} value={clave}>{nombre}</option>)}</select></label>
+      <label>Desde<CampoFecha name="desde" /></label><label>Hasta<CampoFecha name="hasta" /></label>
       {modificado && <Button type="reset" variant="outline">Limpiar filtros</Button>}
       {rangoInvalido && <p role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>
     {consulta.isSuccess && consulta.data.disponible === false && <p>Esta consulta todavía no está habilitada en el entorno.</p>}
     {!rangoInvalido && consulta.isPending && <p role="status">Consultando historial…</p>}
     {consulta.isError && <p role="status">No se pudo consultar el historial.{' '}
-      <button type="button" className="min-h-11 underline" onClick={() => consulta.refetch()}>Reintentar historial</button>
+      <button type="button" className={buttonVariants({ variant: 'link' })} onClick={() => consulta.refetch()}>Reintentar historial</button>
     </p>}
     {!rangoInvalido && consulta.isSuccess && consulta.data.disponible !== false && <>
       {!consulta.data.total && <p className="panel-estado">Sin eventos registrados.</p>}

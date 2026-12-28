@@ -4,7 +4,7 @@ import { Paginador } from '@/shared/components/paginador';
 import type { ComponentProps, ComponentType, HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes } from 'react';
 import { useState, useRef, type FormEvent } from 'react';
 import { Copy, Eye, EyeOff, History, Pencil, Shield, UserPlus, Users } from 'lucide-react';
-import { AccionIcono, AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { AccionIcono, AvatarIniciales, EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Link } from 'react-router-dom';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input as InputBase } from '@/shared/ui/input';
@@ -12,7 +12,6 @@ import { Label as LabelBase } from '@/shared/ui/label';
 import { Dialog, DialogContent as ContenidoDialogo, DialogHeader as EncabezadoDialogo, DialogTitle as TituloDialogo, DialogDescription as DescripcionDialogo } from '@/shared/ui/dialog';
 import { cambiarPersonal, leerFormulario, errorPersonal, rolesPersonal } from './cliente-personal';
 import { buttonVariants } from '@/shared/ui/button';
-import { cn } from '@/shared/lib/utils';
 import { useSesion } from '@/features/acceso/contexto-sesion';
 import { consultarCuentas, ErrorSesion, mensajeSesion } from '@/features/acceso/cliente-sesion';
 import CampoContrasena from '@/features/acceso/campo-contrasena';
@@ -21,6 +20,8 @@ import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import RegistroActividadBase from './registro-actividad';
 import CamposNombre from './campos-nombre';
+import { CampoFecha } from '@/shared/components/campo-fecha';
+import { ListaMetricas } from '@/shared/components/metrica';
 const ConfirmacionAccion = ConfirmacionAccionBase as ComponentType<Omit<ComponentProps<typeof ConfirmacionAccionBase>, 'accion'> & { accion?: string }>;
 type CredencialEmitida = { password_temporal?: string; nombre: string; correo: string; roles: string[] };
 type Cuenta = Awaited<ReturnType<typeof consultarCuentas>>['data'][number];
@@ -45,7 +46,7 @@ const mensajes: Record<string, string> = {
   'clasificar-identificador': 'Clasificación del identificador actualizada.',
 };
 const contadores = [['Cuentas', {}], ['Activas', { estado: 'activa' }], ['Suspendidas', { estado: 'suspendida' }]] as const;
-const estiloCampo = 'min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground';
+const estiloCampo = 'campo-base';
 
 function mensajeError(error: unknown): string {
   if (error instanceof ErrorSesion) {
@@ -167,17 +168,12 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           <button ref={crearBoton} type="button" disabled={!altaDisponible} className={buttonVariants()} onClick={() => { retornoFoco.current = crearBoton.current; setError(undefined); setManual(false); setSinBuzon(false); setFormulario('crear'); }}>
             <UserPlus aria-hidden="true" /> Crear cuenta
           </button>
-          <button type="button" className={cn(buttonVariants({ variant: 'outline' }), 'h-auto min-h-11 whitespace-normal text-left')} aria-haspopup="dialog" onClick={evento => { retornoFoco.current = evento.currentTarget; verActividad(true); }}>
+          <button type="button" className={buttonVariants({ variant: 'outline' })} aria-haspopup="dialog" onClick={evento => { retornoFoco.current = evento.currentTarget; verActividad(true); }}>
             <History aria-hidden="true" /> Registro de actividad
           </button>
         </>} />
-      {totales.some(consulta => consulta.data?.total !== undefined) && <dl aria-label="Totales globales de cuentas" className="grid grid-cols-3 gap-2 sm:gap-3">
-        {contadores.map(([etiqueta], indice) => totales[indice].data?.total !== undefined &&
-          <div key={etiqueta} className="rounded-lg border bg-card px-3 py-3 sm:px-4">
-            <dt className="break-words text-xs font-medium text-muted-foreground sm:text-sm">{etiqueta}</dt>
-            <dd className="mt-1 font-heading text-xl font-bold tabular-nums sm:text-2xl">{totales[indice].data.total}</dd>
-          </div>)}
-      </dl>}
+      {totales.some(consulta => consulta.data?.total !== undefined) && <ListaMetricas etiqueta="Totales globales de cuentas" className="grid-cols-3"
+        filas={contadores.flatMap(([etiqueta], indice) => totales[indice].data?.total === undefined ? [] : [[etiqueta, totales[indice].data.total]])} />}
       {!altaDisponible && <p role="status" className="text-sm text-muted-foreground">El alta con contraseña temporal todavía no está disponible.</p>}
       <Dialog open={Boolean(formulario)} onOpenChange={abierta => { if (!abierta && !ocupado) setFormulario(undefined); }}>
         <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto" onCloseAutoFocus={evento => {
@@ -201,7 +197,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
               </fieldset>
               <div className="space-y-1">
                 <Label htmlFor="crear-correo">{sinBuzon ? 'Identificador de acceso' : 'Correo de acceso'}</Label>
-                <Input id="crear-correo" name="correo" type="email" required maxLength={254} aria-invalid={erroresCampo.includes('cuenta.correo')} aria-describedby={erroresCampo.includes('cuenta.correo') ? 'crear-correo-error' : undefined} />
+                <Input id="crear-correo" placeholder="Ejemplo: nombre@masterexpress.co" name="correo" type="email" required maxLength={254} aria-invalid={erroresCampo.includes('cuenta.correo')} aria-describedby={erroresCampo.includes('cuenta.correo') ? 'crear-correo-error' : undefined} />
                 {erroresCampo.includes('cuenta.correo') && <p id="crear-correo-error" role="alert" className="text-sm text-destructive">Usa un correo válido, disponible y sin identificadores reservados.</p>}
               </div>
               <div className="space-y-1">
@@ -232,7 +228,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
             {cuentaEditada.identificador_sin_buzon && <p className="text-sm text-muted-foreground">El titular cambia este identificador desde Mi perfil. No se envía un código porque la dirección no tiene buzón.</p>}
             {puedeSolicitarCorreo && !cuentaEditada.identificador_sin_buzon && <form className="space-y-2" data-accion="correo" onSubmit={enviar}>
               <Label htmlFor="cuenta-correo-nuevo">Nuevo correo electrónico</Label>
-              <Input id="cuenta-correo-nuevo" name="correo" type="email" maxLength={254} required className="min-h-11"
+              <Input id="cuenta-correo-nuevo" placeholder="Ejemplo: nombre@correo.com" name="correo" type="email" maxLength={254} required
                 aria-invalid={erroresCampo.includes('operacion.correo')} aria-describedby="instruccion-editar-correo" />
               <p id="instruccion-editar-correo" className="text-sm text-muted-foreground">El titular recibirá un código en el buzón vigente y completará el cambio desde Mi perfil.</p>
               {erroresCampo.includes('operacion.correo') && <p role="alert" className="text-sm text-destructive">Usa un correo válido, disponible y sin identificadores reservados.</p>}
@@ -279,10 +275,10 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           <button type="button" className={buttonVariants()} onClick={() => setTemporal(undefined)}>Finalizar</button>
         </DialogContent>
       </Dialog>
-      <form className="grid items-end gap-3 rounded-lg border bg-card p-3 sm:grid-cols-2 xl:grid-cols-4 xl:p-4"
+      <form className="panel-filtros"
         aria-label="Filtrar cuentas internas" {...filtroAutomatico}>
-        <label className="space-y-1 text-sm font-medium">Buscar por nombre o correo
-          <Input className="min-h-11" name="q" type="search" maxLength={255} />
+        <label>Buscar por nombre o correo
+          <Input name="q" placeholder="Ejemplo: María Gómez" type="search" maxLength={255} />
         </label>
         {([
           ['rol', 'Rol', rolesPersonal],
@@ -295,7 +291,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           </select>
         </label>)}
         {(['desde', 'hasta'] as const).map(campo => <label key={campo} className="space-y-1 text-sm font-medium">Creación {campo}
-          <Input className="min-h-11 min-w-0" type="date" name={campo} aria-invalid={rangoInvalido} />
+          <CampoFecha name={campo} aria-invalid={rangoInvalido} />
         </label>)}
         {rangoInvalido && <p role="alert" className="text-sm text-destructive sm:col-span-2">La fecha final debe ser igual o posterior a la inicial.</p>}
         {modificado && <button type="reset" className={buttonVariants({ variant: 'outline' })}>Limpiar filtros</button>}
@@ -327,17 +323,18 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           <ul className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
             {cuentas.data.data.map(cuenta => (
               <li key={cuenta.id} className="flex min-w-0 flex-col rounded-xl border bg-card">
-                <header className="flex flex-wrap items-start gap-3 p-4">
+                <header className="flex items-start gap-3 p-4">
                   <AvatarIniciales nombre={cuenta.nombre} />
-                  <div className="min-w-0 flex-1 basis-32">
+                  <div className="min-w-0 flex-1">
                     <h2 className="break-words font-semibold">{cuenta.nombre}{cuenta.id === actorId && ' (tu cuenta)'}</h2>
-                    <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{cuenta.correo}</p>
                     {cuenta.identificador_sin_buzon && <p className="text-xs text-muted-foreground">Identificador sin buzón</p>}
                     <p className="text-xs text-muted-foreground">Cuenta interna {cuenta.id}</p>
                   </div>
                   <EstadoOperativo tono={cuenta.activa ? 'exito' : 'aviso'}>{cuenta.activa ? 'Activa' : 'Suspendida'}</EstadoOperativo>
                 </header>
-                <dl className="grid grow grid-cols-2 gap-3 px-4 pb-4 text-sm">
+                <dl className="grid grow grid-cols-2 content-start gap-3 px-4 pb-4 text-sm">
+                  <div className="col-span-2"><dt className="text-muted-foreground">Correo</dt>
+                    <dd className="font-medium [overflow-wrap:anywhere]">{cuenta.correo}</dd></div>
                   <div><dt className="text-muted-foreground">Rol</dt>
                     <dd className="font-medium">{cuenta.roles.map(rol => rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol).join(', ')}</dd></div>
                   <div><dt className="text-muted-foreground">Acceso</dt>
@@ -387,9 +384,8 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
               </label>}
             </section>
             <section className="space-y-2 rounded-lg border p-3">
-              <h3 className="font-semibold">Estado de la cuenta</h3>
+              <EncabezadoTarjeta estado={<EstadoOperativo tono={gestion.cuenta.activa ? 'exito' : 'aviso'}>{gestion.cuenta.activa ? 'Activa' : 'Suspendida'}</EstadoOperativo>}><h3 className="font-semibold">Estado de la cuenta</h3></EncabezadoTarjeta>
               <p className="text-sm text-muted-foreground">Suspender impide el ingreso y cierra las sesiones.</p>
-              <p><EstadoOperativo tono={gestion.cuenta.activa ? 'exito' : 'aviso'}>{gestion.cuenta.activa ? 'Activa' : 'Suspendida'}</EstadoOperativo></p>
               {!gestion.cuenta.principal && <button type="button" className={buttonVariants({ variant: 'outline' })}
                 onClick={() => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, gestion.cuenta.activa ? 'suspender' : 'reactivar')}>
                 {gestion.cuenta.activa ? 'Suspender' : 'Reactivar'}
@@ -404,10 +400,9 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
               : <p className="text-sm text-muted-foreground">El acceso está suspendido.</p>}
           </section>
           <section className="space-y-2 rounded-lg border p-3">
-            <h3 className="font-semibold">Contraseña temporal</h3>
-            <p><EstadoOperativo tono={gestion.cuenta.cambio_clave_pendiente ? 'aviso' : 'neutro'}>
-              {gestion.cuenta.cambio_clave_pendiente ? 'Cambio obligatorio pendiente' : 'Sin cambio pendiente'}
-            </EstadoOperativo></p>
+            <EncabezadoTarjeta estado={<EstadoOperativo tono={gestion.cuenta.cambio_clave_pendiente ? 'aviso' : 'neutro'}>
+              {gestion.cuenta.cambio_clave_pendiente ? 'Cambio pendiente' : 'Sin cambio pendiente'}
+            </EstadoOperativo>}><h3 className="font-semibold">Contraseña temporal</h3></EncabezadoTarjeta>
             <dl className="text-sm">
               <dt className="text-muted-foreground">Última actualización registrada</dt>
               <dd className="font-medium">{fechaColombiana(gestion.cuenta.ultima_credencial_en) || 'Sin fecha registrada'}</dd>

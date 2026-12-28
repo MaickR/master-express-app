@@ -90,7 +90,7 @@ function FichaInstitucion({ institucion, actorId, navegar }) {
         <section className="space-y-2">
           <h3 className="font-semibold">Representantes registrados</h3>
           <ul className="space-y-2">{datos.representantes.map(fila =>
-            <li key={fila.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border p-3 text-sm">
+            <li key={fila.id} className="flex items-start justify-between gap-2 rounded-lg border border-border p-3 text-sm">
               <div><p className="font-semibold">{fila.nombre}</p><p>{fila.correo}</p>
                 <p className="text-muted-foreground">{fila.sede ?? 'Ámbito institucional'}</p></div>
               <EstadoOperativo tono={estados[fila.estado_acceso][1]}>{estados[fila.estado_acceso][0]}</EstadoOperativo>
@@ -122,10 +122,10 @@ export default function InstitucionesActivas({ actorId, navegar }) {
   return <section className="space-y-4">
     <EncabezadoOperativo ayuda={<AyudaModulo id="instituciones" />} titulo="Instituciones activas" icono={Building2}
       descripcion="Consulta instituciones aprobadas, sus sedes y el acceso de sus representantes." />
-    <form aria-label="Buscar instituciones" {...formulario} className="max-w-lg space-y-1">
+    <form aria-label="Buscar instituciones" {...formulario} className="rounded-xl border bg-card p-4"><div className="grid max-w-lg gap-1.5">
       <Label htmlFor="instituciones-buscar">Buscar por nombre</Label>
-      <Input id="instituciones-buscar" name="buscar" type="search" maxLength={120} />
-    </form>
+      <Input id="instituciones-buscar" placeholder="Ejemplo: Colegio San José" name="buscar" type="search" maxLength={120} />
+    </div></form>
     <EstadoConsulta consulta={consulta} cargando="Cargando instituciones…" />
     {listado && (!listado.data.length ? <p className="rounded-xl border border-border bg-card p-4 text-muted-foreground">No se encontraron instituciones aprobadas.</p> :
       <ul className="grid gap-3 lg:grid-cols-2">{listado.data.map(institucion => <li key={institucion.id}>

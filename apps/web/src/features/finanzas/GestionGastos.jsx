@@ -15,17 +15,19 @@ import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { Textarea } from '@/shared/ui/textarea';
 import { formatoCOP, importeValido, operarGasto, usarListaGastos, usarOpcionesGastos } from './cliente-gastos';
+import { CampoFecha } from '@/shared/components/campo-fecha';
+import { ListaMetricas } from '@/shared/components/metrica';
 
 const campos = { concepto: '', categoria: '', descripcion: '', importe_cop: '', fecha: '', evento_id: '', ceremonia_id: '' };
 const sinOpciones = { instituciones: [], eventos: [], categorias: [] };
-const claseSelect = 'min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const claseSelect = 'campo-base';
 const escucharConexion = actualizar => onlineManager.subscribe(actualizar);
 const leerConexion = () => onlineManager.isOnline();
 
 function Campo({ etiqueta, error, children }) {
   const idError = useId();
   return (
-    <label className="min-w-0 space-y-1 text-sm font-medium">
+    <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
       <span className="block">{etiqueta}</span>
       {cloneElement(children, { 'aria-describedby': error ? idError : undefined })}
       {error && <span id={idError} className="block text-error" role="alert">{error}</span>}
@@ -63,13 +65,13 @@ export function FiltrosGastos({ cambiar, opciones, contexto }) {
   }
 
   return (
-    <form className="grid gap-3 rounded-lg border bg-card p-3 sm:grid-cols-2 xl:grid-cols-4" {...formulario} onChange={cambiarAmbito}
+    <form className="panel-filtros" {...formulario} onChange={cambiarAmbito}
       onReset={() => { elegirAmbito({}); formulario.onReset(); }} aria-label="Filtros de gastos">
       <Campo etiqueta="Concepto o referencia">
-        <Input name="buscar" type="search" maxLength={160} className="min-h-11" />
+        <Input name="buscar" placeholder="Ejemplo: transporte" type="search" maxLength={160} />
       </Campo>
-      <Campo etiqueta="Desde"><Input className="min-h-11" type="date" name="desde" /></Campo>
-      <Campo etiqueta="Hasta"><Input className="min-h-11" type="date" name="hasta" aria-invalid={rangoInvalido} /></Campo>
+      <Campo etiqueta="Desde"><CampoFecha name="desde" /></Campo>
+      <Campo etiqueta="Hasta"><CampoFecha name="hasta" aria-invalid={rangoInvalido} /></Campo>
       <Selector cambiar={() => {}} valor={ambito.institucion_id ?? ""} nombre="institucion_id" etiqueta="Institución" opciones={opciones.instituciones} inicial="Todas" />
       <Selector cambiar={() => {}} valor={ambito.evento_id ?? ""} nombre="evento_id" etiqueta="Evento" opciones={eventos} inicial="Todos" />
       <Selector cambiar={() => {}} valor={ambito.ceremonia_id ?? ""} nombre="ceremonia_id" etiqueta="Ceremonia" opciones={ceremonias} inicial="Todas" />
@@ -164,23 +166,23 @@ function EditorGasto({ actorId, operacion, cerrar, opciones, conectado }) {
               <p className="break-words font-semibold sm:col-span-2">{gasto.concepto} · {formatoCOP(gasto.importe_cop)}</p>
               <div className="sm:col-span-2">
                 <Campo etiqueta="Motivo de anulación" error={errores.motivo}>
-                  <Textarea required value={motivo} onChange={e => setMotivo(e.target.value)} maxLength={500}
+                  <Textarea required placeholder="Ejemplo: el gasto se registró dos veces" value={motivo} onChange={e => setMotivo(e.target.value)} maxLength={500}
                     aria-invalid={Boolean(errores.motivo)} />
                 </Campo>
               </div>
             </> : <>
               {[['concepto', 'Concepto', 160], ['categoria', 'Categoría', 80]].map(([clave, etiqueta, maximo]) => (
                 <Campo key={clave} etiqueta={etiqueta} error={errores[clave]}>
-                  <Input required className="min-h-11" value={datos[clave]} onChange={e => cambiar(clave, e.target.value)}
+                  <Input required placeholder={'Ejemplo: ' + (clave === 'concepto' ? 'transporte de togas' : 'transporte')} value={datos[clave]} onChange={e => cambiar(clave, e.target.value)}
                     maxLength={maximo} aria-invalid={Boolean(errores[clave])} />
                 </Campo>
               ))}
               <Campo etiqueta="Importe" error={errores.importe_cop}>
-                <CampoImporte required ref={importe} className="min-h-11" value={datos.importe_cop}
+                <CampoImporte required placeholder="Ejemplo: 150.000" ref={importe} value={datos.importe_cop}
                   cambiar={valor => cambiar('importe_cop', valor)} aria-invalid={Boolean(errores.importe_cop)} />
               </Campo>
               <Campo etiqueta="Fecha del gasto" error={errores.fecha}>
-                <Input required className="min-h-11" type="date" min="1000-01-01" max="9999-12-31" value={datos.fecha}
+                <CampoFecha required min="1000-01-01" max="9999-12-31" value={datos.fecha}
                   onChange={e => cambiar('fecha', e.target.value)} aria-invalid={Boolean(errores.fecha)} />
               </Campo>
               <Selector etiqueta="Evento del gasto" inicial="Gasto general" valor={datos.evento_id} error={errores.evento_id}
@@ -189,7 +191,7 @@ function EditorGasto({ actorId, operacion, cerrar, opciones, conectado }) {
                 opciones={seleccion?.ceremonias ?? []} cambiar={valor => cambiar('ceremonia_id', valor)} />
               <div className="sm:col-span-2">
                 <Campo etiqueta="Descripción (opcional)" error={errores.descripcion}>
-                  <Textarea value={datos.descripcion} maxLength={500} onChange={e => cambiar('descripcion', e.target.value)}
+                  <Textarea placeholder="Ejemplo: viaje a la sede norte" value={datos.descripcion} maxLength={500} onChange={e => cambiar('descripcion', e.target.value)}
                     aria-invalid={Boolean(errores.descripcion)} />
                 </Campo>
               </div>
@@ -198,8 +200,8 @@ function EditorGasto({ actorId, operacion, cerrar, opciones, conectado }) {
           {!conectado && <p role="status">Sin conexión. Podrás guardar cuando vuelvas a estar en línea.</p>}
           {aviso && <p role="alert" className="text-sm text-error">{aviso}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="outline" className="min-h-11" disabled={mutacion.isPending} onClick={() => cerrar()}>Cancelar</Button>
-            <Button type="submit" variant={anulando ? 'destructive' : 'default'} className="min-h-11"
+            <Button type="button" variant="outline" disabled={mutacion.isPending} onClick={() => cerrar()}>Cancelar</Button>
+            <Button type="submit" variant={anulando ? 'destructive' : 'default'}
               disabled={mutacion.isPending || !conectado}>{mutacion.isPending ? 'Procesando…' : anulando ? 'Confirmar anulación' : 'Guardar gasto'}</Button>
           </div>
         </form>
@@ -238,26 +240,21 @@ export default function GestionGastos({ actorId, contexto }) {
   return (
     <div className="space-y-4">
       <EncabezadoOperativo ayuda={<AyudaModulo id="gastos-admin" />} titulo="Gastos" icono={Wallet} descripcion="Consulta los gastos de la operación y su estado de pago."
-        acciones={!indisponible && <Button ref={nuevo} className="min-h-11" disabled={!datos || !consultaOpciones.data || !conectado}
+        acciones={!indisponible && <Button ref={nuevo} disabled={!datos || !consultaOpciones.data || !conectado}
           onClick={e => abrir(e, 'crear')}><Plus aria-hidden="true" /> Registrar gasto</Button>} />
       {datos && <section aria-labelledby="totales-gastos" className="space-y-2">
         <h3 id="totales-gastos" className="font-semibold">Resumen general</h3>
-        <dl className="grid grid-cols-2 gap-2 xl:grid-cols-4">
-          {[
-            ['Registrados vigentes', datos.general.registrados_cop, 'border-t-primary'],
-            ['Pagados', corte?.gastos_pagados_cop, 'border-t-exito'],
-            ['Pendientes de pago', corte?.gastos_pendientes_cop, 'border-t-aviso'],
-            ['Anulados', datos.general.anulados_cop, 'border-t-muted-foreground'],
-          ].map(([etiqueta, valor, clase]) => <div key={etiqueta} className={'min-w-0 rounded-lg border border-t-2 bg-card p-3 sm:p-4 ' + clase}>
-            <dt className="text-sm text-muted-foreground">{etiqueta}</dt>
-            <dd className="mt-1 break-words font-heading text-lg font-bold tabular-nums">{valor == null ? 'Sin información' : formatoCOP(valor)}</dd>
-          </div>)}
-        </dl>
+        <ListaMetricas className="grid-cols-2 xl:grid-cols-4" filas={[
+          ['Registrados vigentes', datos.general.registrados_cop],
+          ['Pagados', corte?.gastos_pagados_cop],
+          ['Pendientes de pago', corte?.gastos_pendientes_cop],
+          ['Anulados', datos.general.anulados_cop],
+        ].map(([etiqueta, valor]) => [etiqueta, valor == null ? 'Sin información' : formatoCOP(valor)])} />
       </section>}
       {!conectado && <p role="status">Sin conexión. La información visible puede estar desactualizada.</p>}
       {!indisponible && <FiltrosGastos opciones={opciones} contexto={contexto} cambiar={nuevos => { setFiltros(nuevos); setPagina(1); }} />}
       {consultaOpciones.isError && <p role="alert">No se pudieron consultar las opciones de gastos. <Button variant="link"
-        className="min-h-11" onClick={() => consultaOpciones.refetch()}>Volver a intentar</Button></p>}
+        onClick={() => consultaOpciones.refetch()}>Volver a intentar</Button></p>}
       {lista.isError && <div role="alert">
         <p>{indisponible ? 'Los gastos todavía no están disponibles.' : 'No se pudieron consultar los gastos. Revisa el rango de fechas y vuelve a intentar.'}</p>
         <Button variant="outline" className="mt-2 min-h-11" onClick={() => lista.refetch()}>Volver a intentar</Button>
@@ -275,18 +272,18 @@ export default function GestionGastos({ actorId, contexto }) {
         <ul className="grid gap-3 lg:grid-cols-2">
           {datos.data.map(gasto => (
             <li key={gasto.id} className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card">
-              <header className="flex flex-wrap items-start gap-3 border-b bg-muted/30 p-4">
+              <header className="flex items-start gap-3 border-b bg-muted/30 p-4">
                 <span className="panel-indicador__icono shrink-0"><Receipt aria-hidden="true" className="size-4" /></span>
-                <div className="min-w-0 flex-1 basis-32">
+                <div className="min-w-0 flex-1">
                   <h4 className="break-words font-heading font-semibold">{gasto.concepto}</h4>
                   <p className="break-words text-sm text-muted-foreground">{gasto.categoria}</p>
                 </div>
-                <p className="break-words font-heading text-lg font-bold tabular-nums">{formatoCOP(gasto.importe_cop)}</p>
-              </header>
-              <div className="grow space-y-2 p-4">
                 <EstadoOperativo tono={gasto.estado === 'anulado' ? 'neutro' : gasto.fecha_pago ? 'exito' : 'aviso'}>
                   {gasto.estado === 'anulado' ? 'Anulado' : gasto.fecha_pago ? 'Pagado' : 'Pendiente de pago'}
                 </EstadoOperativo>
+              </header>
+              <div className="grow space-y-2 p-4">
+                <p className="break-words font-heading text-lg font-bold tabular-nums">{formatoCOP(gasto.importe_cop)}</p>
                 <p className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays className="size-4 shrink-0" aria-hidden="true" />
                   <time dateTime={gasto.fecha}>{fechaColombiana(gasto.fecha)}</time></p>
                 <dl className="grid gap-2 break-words text-sm sm:grid-cols-2">

@@ -6,9 +6,9 @@ import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 
 export default function FichaComunicacion({ titulo, estado, tono, fecha, referencia, correo, detalle, acciones }) {
   return <article className="flex min-w-0 flex-col rounded-xl border bg-card">
-    <header className="flex flex-wrap items-start gap-3 p-4">
+    <header className="flex items-start gap-3 p-4">
       <span className="panel-indicador__icono shrink-0"><Mail aria-hidden="true" className="size-4" /></span>
-      <div className="min-w-0 flex-1 basis-32">
+      <div className="min-w-0 flex-1">
         <h4 className="break-words font-heading font-semibold">{titulo}</h4>
         <time className="block text-sm text-muted-foreground" dateTime={fecha ?? undefined}>{fechaColombiana(fecha) || 'Fecha sin registrar'}</time>
       </div>
@@ -19,8 +19,8 @@ export default function FichaComunicacion({ titulo, estado, tono, fecha, referen
       {correo && <div><dt className="inline font-medium">Destinatario </dt><dd className="inline break-all text-muted-foreground">{correo}</dd></div>}
     </dl>
     <Dialog>
-      <footer className="flex flex-wrap justify-end gap-2 border-t px-3 py-1">
-        <DialogTrigger asChild><Button type="button" variant="ghost" className="min-h-11"><Eye aria-hidden="true" /> Ver detalle</Button></DialogTrigger>
+      <footer className="border-t p-3">
+        <DialogTrigger asChild><Button type="button" variant="outline" className="sm:w-full"><Eye aria-hidden="true" /> Ver detalle</Button></DialogTrigger>
       </footer>
       <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl">
         <DialogHeader><DialogTitle>{titulo}</DialogTitle><DialogDescription>Referencia {referencia}</DialogDescription></DialogHeader>

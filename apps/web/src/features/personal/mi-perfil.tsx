@@ -26,7 +26,6 @@ const CardTitle = CardTitleBase as ComponentType<HTMLAttributes<HTMLDivElement>>
 const CardContent = CardContentBase as ComponentType<HTMLAttributes<HTMLDivElement>>;
 const Label = LabelBase as ComponentType<LabelHTMLAttributes<HTMLLabelElement>>;
 const Button = ButtonBase as ComponentType<ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'outline' }>;
-const estiloPestana = 'flex min-h-11 grow basis-auto items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm';
 const inicial = { password: '', password_confirmation: '' };
 const camposClave = [
   ['password', 'Nueva contraseña', 'new-password'],
@@ -171,9 +170,9 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
               escribirClave(inicial); escribirActual(''); marcarIntento(false); marcarRepetida(false); avisarActual(''); avisarSeguridad('');
             }
           }}>
-            <Tabs.List aria-label="Opciones de Mi perfil" className="mb-4 flex flex-wrap gap-1 rounded-lg bg-muted p-1 sm:w-fit">
-              <Tabs.Trigger className={estiloPestana} value="personal"><UserRound aria-hidden="true" className="size-4 shrink-0" /> Información personal</Tabs.Trigger>
-              <Tabs.Trigger className={estiloPestana} value="seguridad"><LockKeyhole aria-hidden="true" className="size-4 shrink-0" /> Seguridad de acceso</Tabs.Trigger>
+            <Tabs.List aria-label="Opciones de Mi perfil" className="pestanas mb-4">
+              <Tabs.Trigger className="pestana" value="personal"><UserRound aria-hidden="true" className="size-4 shrink-0" /> Información personal</Tabs.Trigger>
+              <Tabs.Trigger className="pestana" value="seguridad"><LockKeyhole aria-hidden="true" className="size-4 shrink-0" /> Seguridad de acceso</Tabs.Trigger>
             </Tabs.List>
             <Tabs.Content value="personal" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <Card><CardHeader><CardTitle>Información personal</CardTitle></CardHeader><CardContent className="space-y-5">

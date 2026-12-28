@@ -9,7 +9,7 @@ import { enviarAltaOperativa, prepararAltaLocal, recuperarAltaLocal } from './al
 import { useCopiaDisponible } from './copia-vendedor';
 import { ErrorOperacion } from './sincronizar-borradores';
 
-const estilo = 'min-h-11 w-full rounded-md border border-input bg-background px-2 text-sm';
+const estilo = 'campo-base';
 
 const vacio = ceremonia => ({
   nombres: '', apellidos: '', tipo_documento: '', numero_documento: '', correo: '', ceremonia_id: ceremonia ? String(ceremonia) : '',
@@ -164,10 +164,10 @@ export function RegistroOperativo({ actorId, ceremonias, ceremoniaId, enLinea, a
           : !alta && autorizadas.length === 0 ? <p>El registro de un graduando nuevo requiere autorización de la ceremonia. Las asignaciones individuales se atienden desde el listado.</p>
           : <form className="grid gap-3" onSubmit={enviar} noValidate={false}>
             <label className="grid gap-1 text-sm font-medium">Nombres
-              <Input name="nombres" value={formulario.nombres} onChange={cambiar} required maxLength={150} autoComplete="given-name" aria-invalid={invalidos.includes('nombres')} className="min-h-11" />
+              <Input name="nombres" placeholder="Ejemplo: María Fernanda" value={formulario.nombres} onChange={cambiar} required maxLength={150} autoComplete="given-name" aria-invalid={invalidos.includes('nombres')} className="min-h-11" />
             </label>
             <label className="grid gap-1 text-sm font-medium">Apellidos
-              <Input name="apellidos" value={formulario.apellidos} onChange={cambiar} required maxLength={150} autoComplete="family-name" aria-invalid={invalidos.includes('apellidos')} className="min-h-11" />
+              <Input name="apellidos" placeholder="Ejemplo: Gómez Ruiz" value={formulario.apellidos} onChange={cambiar} required maxLength={150} autoComplete="family-name" aria-invalid={invalidos.includes('apellidos')} className="min-h-11" />
             </label>
             <label className="grid gap-1 text-sm font-medium">Tipo de documento
               <select name="tipo_documento" value={formulario.tipo_documento} onChange={cambiar} className={estilo} aria-invalid={invalidos.includes('tipo_documento')}>
@@ -177,11 +177,11 @@ export function RegistroOperativo({ actorId, ceremonias, ceremoniaId, enLinea, a
               </select>
             </label>
             <label className="grid gap-1 text-sm font-medium">Número de identificación
-              <Input name="numero_documento" value={formulario.numero_documento} onChange={cambiar} inputMode="numeric" maxLength={30}
+              <Input name="numero_documento" placeholder="Ejemplo: 1023456789" value={formulario.numero_documento} onChange={cambiar} inputMode="numeric" maxLength={30}
                 pattern="[0-9]{1,30}" required={Boolean(formulario.tipo_documento)} aria-invalid={invalidos.includes('numero_documento')} className="min-h-11" />
             </label>
             <label className="grid gap-1 text-sm font-medium">Correo de contacto
-              <Input name="correo" type="email" value={formulario.correo} onChange={cambiar} maxLength={254} autoComplete="email" aria-invalid={invalidos.includes('correo')} className="min-h-11" />
+              <Input name="correo" placeholder="Ejemplo: nombre@correo.com" type="email" value={formulario.correo} onChange={cambiar} maxLength={254} autoComplete="email" aria-invalid={invalidos.includes('correo')} className="min-h-11" />
             </label>
             {!alta && <label className="grid gap-1 text-sm font-medium">Ceremonia
               <select name="ceremonia_id" value={formulario.ceremonia_id} onChange={cambiar} required className={estilo} aria-invalid={invalidos.includes('ceremonia_id')}>

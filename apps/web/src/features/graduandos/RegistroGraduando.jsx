@@ -15,6 +15,7 @@ import { Badge } from "@/shared/ui/badge";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { sendRegistroGraduandoEmail } from "@/integrations/emailjs/emailService";
+import { CampoFecha } from "@/shared/components/campo-fecha";
 
 const MEDIO_PAGO_LABELS = {
   efectivo: "Efectivo",
@@ -387,7 +388,7 @@ export default function RegistroGraduando({ colaboradorId }) {
 
                 <div className="space-y-2">
                   <Label>Fecha de registro</Label>
-                  <Input type="date" value={form.fecha}
+                  <CampoFecha value={form.fecha}
                     onChange={e => setForm({ ...form, fecha: e.target.value })} />
                 </div>
               </div>

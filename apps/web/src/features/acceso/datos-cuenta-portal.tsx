@@ -15,7 +15,7 @@ const Insignia = Badge as ComponentType<HTMLAttributes<HTMLDivElement> & { varia
 
 export function CorreoVerificado() {
   return (
-    <Insignia variant="outline" className="gap-1.5 border-exito/30 bg-exito-suave text-exito">
+    <Insignia variant="outline" className="shrink-0 gap-1.5 whitespace-nowrap border-exito/30 bg-exito-suave text-exito">
       <BadgeCheck aria-hidden="true" className="size-4 shrink-0" /> Correo verificado
     </Insignia>
   );

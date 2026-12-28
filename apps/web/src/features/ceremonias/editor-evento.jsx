@@ -9,10 +9,11 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shar
 import { Textarea } from "@/shared/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { actualizarEvento, camposAlta, crearEvento, mensajeEventos } from "./cliente-eventos";
+import { CampoFecha } from "@/shared/components/campo-fecha";
 
 const formatoOperativo = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Bogota", dateStyle: "short" });
 export const fechaOperativa = (ahora = new Date()) => formatoOperativo.format(ahora);
-const estiloSelector = "w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground min-h-11";
+const estiloSelector = "campo-base";
 
 export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonias, catalogo, conectado, clave, alGuardar, alVencerSesion, children }) {
   const [abierto, setAbierto] = useState(false);
@@ -183,12 +184,12 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
             {!ceremoniaId && <>
               <div className="space-y-1">
                 <Label htmlFor="fecha">Fecha en Colombia</Label>
-                <Input id="fecha" name="fecha" required type="date" min={fechaOperativa()} defaultValue={edicion?.fecha} {...atributos("fecha")} />
+                <CampoFecha id="fecha" name="fecha" required min={fechaOperativa()} defaultValue={edicion?.fecha} {...atributos("fecha")} />
                 {avisoCampo("fecha")}
               </div>
               <div className="space-y-1">
                 <Label htmlFor="lugar">Lugar</Label>
-                <Input id="lugar" name="lugar" maxLength={255} defaultValue={edicion?.lugar ?? ""} {...atributos("lugar")} />
+                <Input id="lugar" placeholder="Ejemplo: Auditorio principal" name="lugar" maxLength={255} defaultValue={edicion?.lugar ?? ""} {...atributos("lugar")} />
                 {avisoCampo("lugar")}
               </div>
             </>}
@@ -197,22 +198,22 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
                 {!ceremoniaId && <>
                   <div className="space-y-1">
                     <Label htmlFor="previstos">Graduandos previstos</Label>
-                    <Input id="previstos" name="previstos" type="number" min={0} max={4294967295} defaultValue={edicion.graduandos_previstos ?? ""} />
+                    <Input id="previstos" placeholder="Ejemplo: 120" name="previstos" type="number" min={0} max={4294967295} defaultValue={edicion.graduandos_previstos ?? ""} />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="responsable">Responsable operativo del evento</Label>
-                    <Input id="responsable" name="responsable" maxLength={120} defaultValue={edicion.responsable ?? ""} />
+                    <Input id="responsable" placeholder="Ejemplo: María Gómez" name="responsable" maxLength={120} defaultValue={edicion.responsable ?? ""} />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="observaciones">Observaciones de operación</Label>
-                    <Textarea id="observaciones" name="observaciones" maxLength={2000} defaultValue={edicion.observaciones ?? ""} />
+                    <Textarea id="observaciones" placeholder="Ejemplo: llegada del equipo a las 7:00 a. m." name="observaciones" maxLength={2000} defaultValue={edicion.observaciones ?? ""} />
                   </div>
                 </>}
                 {ceremoniaId && edicion.ceremonias.filter(fila => fila.id === ceremoniaId).map(ceremonia => (
                   <fieldset key={ceremonia.id} className="min-w-0 space-y-2 rounded-md border border-border p-3">
                     <legend className="px-1 text-sm font-semibold">Ceremonia {ceremonia.orden}</legend>
                     <Label htmlFor={"nombre-" + ceremonia.id}>Nombre</Label>
-                    <Input id={"nombre-" + ceremonia.id} name={"nombre-" + ceremonia.id} required maxLength={255} defaultValue={ceremonia.nombre}
+                    <Input id={"nombre-" + ceremonia.id} placeholder="Ejemplo: Ceremonia de Derecho" name={"nombre-" + ceremonia.id} required maxLength={255} defaultValue={ceremonia.nombre}
                       {...atributos("nombre-" + ceremonia.id)} />
                     {avisoCampo("nombre-" + ceremonia.id)}
                     <Label htmlFor={"hora-" + ceremonia.id}>Hora</Label>
@@ -261,14 +262,14 @@ function DatosParticulares({ sufijo, datos }) {
   const campo = nombre => nombre + '-ceremonia-' + sufijo;
   return <div className="grid gap-2">
     <Label htmlFor={campo('lugar')}>Lugar o auditorio de la ceremonia</Label>
-    <Input id={campo('lugar')} name={campo('lugar')} maxLength={255} defaultValue={datos?.lugar ?? ''} />
+    <Input id={campo('lugar')} placeholder="Ejemplo: Auditorio principal" name={campo('lugar')} maxLength={255} defaultValue={datos?.lugar ?? ''} />
     <Label htmlFor={campo('previstos')}>Graduandos previstos en esta ceremonia</Label>
-    <Input id={campo('previstos')} name={campo('previstos')} type="number" min={0} max={4294967295} defaultValue={datos?.graduandos_previstos ?? ''} />
+    <Input id={campo('previstos')} placeholder="Ejemplo: 120" name={campo('previstos')} type="number" min={0} max={4294967295} defaultValue={datos?.graduandos_previstos ?? ''} />
     <Label htmlFor={campo('responsable')}>Responsable operativo de la ceremonia</Label>
-    <Input id={campo('responsable')} name={campo('responsable')} maxLength={120} defaultValue={datos?.responsable ?? ''}
+    <Input id={campo('responsable')} placeholder="Ejemplo: María Gómez" name={campo('responsable')} maxLength={120} defaultValue={datos?.responsable ?? ''}
       aria-describedby={campo('ayuda-responsable')} />
     <p id={campo('ayuda-responsable')} className="text-xs text-muted-foreground">Nombre para coordinar la ceremonia. No concede acceso.</p>
     <Label htmlFor={campo('observaciones')}>Observaciones de la ceremonia</Label>
-    <Textarea id={campo('observaciones')} name={campo('observaciones')} maxLength={2000} defaultValue={datos?.observaciones ?? ''} />
+    <Textarea id={campo('observaciones')} placeholder="Ejemplo: ensayo una hora antes" name={campo('observaciones')} maxLength={2000} defaultValue={datos?.observaciones ?? ''} />
   </div>;
 }

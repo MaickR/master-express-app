@@ -167,7 +167,7 @@ export default function PortalInstitucion({ identidad }) {
                 <label htmlFor="ambito-institucional" className="text-sm font-semibold">Institución y sede</label>
                 <select id="ambito-institucional" value={seleccionado ? String(seleccionado.vinculo_id) : ""}
                   onChange={evento => elegirVinculo(evento.target.value)}
-                  className="min-h-11 w-full min-w-0 truncate rounded-md border border-input bg-card px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  className="campo-base truncate">
                   <option value="" disabled>Selecciona una institución y sede</option>
                   {instituciones.map(item => (
                     <option key={item.vinculo_id} value={item.vinculo_id}>

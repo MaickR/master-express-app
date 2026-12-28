@@ -5,7 +5,7 @@ import { listarInscritosEnCeremonia, mensajeGraduandos } from '@/features/gradua
 import { Paginador } from '@/shared/components/paginador';
 import { useContext, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Ellipsis, Eye, GraduationCap, Link2, Pencil, Plus, Receipt, BarChart3 } from "lucide-react";
+import { CalendarDays, Ellipsis, Eye, GraduationCap, History, Link2, Pencil, Plus, Receipt, BarChart3 } from "lucide-react";
 import { ContextoSesion } from "@/features/acceso/contexto-sesion";
 import { ErrorSesion } from "@/features/acceso/cliente-sesion";
 import { Badge } from "@/shared/ui/badge";
@@ -25,6 +25,8 @@ import DatosEvento from "./datos-evento";
 import { EditorEvento } from "./editor-evento";
 import TrabajoDeEvento from "@/features/taller/trabajo-de-evento";
 import { cancelarEvento, consultarEvento, consultarEventos, consultarInstituciones, mensajeEventos } from "./cliente-eventos";
+import { CampoFecha } from '@/shared/components/campo-fecha';
+import { SelectorVistas } from "@/shared/components/selector-vistas";
 
 const estados = {
   proximo: { texto: "Próximo", estilo: "bg-info-suave text-info" },
@@ -32,7 +34,7 @@ const estados = {
   finalizado: { texto: "Finalizado", estilo: "bg-exito-suave text-exito" },
   cancelado: { texto: "Cancelado", estilo: "bg-error-suave text-error" },
 };
-const selector = "block w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground min-h-11";
+const selector = "campo-base";
 
 function escucharConexion(callback) {
   window.addEventListener("online", callback);
@@ -54,7 +56,7 @@ function EstadoConsulta({ consulta, alReintentar = consulta.refetch }) {
   if (consulta.isError) return (
     <div className="space-y-2">
       <p role="alert" className="text-sm text-error">{mensajeEventos(consulta.error)}</p>
-      <Button type="button" variant="outline" className="min-h-11" onClick={() => alReintentar()}>Volver a intentar</Button>
+      <Button type="button" variant="outline" onClick={() => alReintentar()}>Volver a intentar</Button>
     </div>
   );
   if (consulta.isPending && consulta.fetchStatus !== "paused") {
@@ -116,15 +118,11 @@ export default function GestionEventos({ actorId, estadoInicial, ambitoInicial, 
       <EncabezadoOperativo ayuda={<AyudaModulo id="eventos" />} titulo="Eventos y ceremonias" icono={CalendarDays} referencia={encabezado}
         descripcion="Organiza la programación, consulta los horarios y revisa el historial de eventos."
         acciones={<EditorEvento datosCeremonias={listado?.datosCeremonias} catalogo={catalogo} conectado={conectado} clave={clave} alGuardar={actualizar} alVencerSesion={revisarSesion}>
-          <Button type="button" className="min-h-11"><Plus aria-hidden="true" /> Crear evento</Button>
+          <Button type="button"><Plus aria-hidden="true" /> Crear evento</Button>
         </EditorEvento>} />
       {!conectado && <p role="status" className="rounded-md bg-aviso-suave p-3 text-sm text-aviso">Sin conexión. Puedes consultar la información que ya está abierta. Conéctate para actualizarla o guardar cambios.</p>}
-      <div role="group" aria-label="Vista de eventos" className="flex flex-wrap gap-2">
-        <Button type="button" aria-pressed={vista === "activa"} className="min-h-11" variant={vista === "activa" ? "default" : "outline"}
-          onClick={() => cambiarVista("activa")}>Programación activa</Button>
-        <Button type="button" aria-pressed={vista === "historial"} className="min-h-11" variant={vista === "historial" ? "default" : "outline"}
-          onClick={() => cambiarVista("historial")}>Historial</Button>
-      </div>
+      <SelectorVistas etiqueta="Programación de eventos" actual={vista} alElegir={cambiarVista}
+        opciones={[{ id: "activa", nombre: "Programación activa", icono: CalendarDays }, { id: "historial", nombre: "Historial", icono: History }]} />
       <form aria-label="Filtrar eventos" {...formulario} onChange={evento => {
         if (evento.target.name === "institucion_id") {
           escribirInstitucion(evento.target.value);
@@ -132,26 +130,26 @@ export default function GestionEventos({ actorId, estadoInicial, ambitoInicial, 
         }
         formulario.onChange(evento);
       }} onReset={() => { escribirEstado(""); escribirInstitucion(""); formulario.onReset(); }}
-        className="grid min-w-0 gap-3 rounded-xl border border-border bg-card p-3 sm:grid-cols-2 xl:grid-cols-3">
-        <div className="min-w-0 space-y-1">
-          <Label htmlFor="eventos-buscar">Buscar por institución, ceremonia o lugar</Label>
-          <Input id="eventos-buscar" name="buscar" type="search" maxLength={120} className="min-h-11" />
+        className="panel-filtros items-start">
+        <div className="grid min-w-0 gap-1.5">
+          <Label htmlFor="eventos-buscar">Institución, ceremonia o lugar</Label>
+          <Input id="eventos-buscar" placeholder="Ejemplo: Colegio San José" name="buscar" type="search" maxLength={120} />
         </div>
-        <div className="min-w-0 space-y-1">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="eventos-institucion">Institución</Label>
           <select id="eventos-institucion" name="institucion_id" className={selector} value={institucionVisible} disabled={!catalogo.data}>
             <option value="">Todas</option>
             {catalogo.data?.map(opcion => <option key={opcion.id} value={opcion.id}>{opcion.nombre}</option>)}
           </select>
         </div>
-        <div className="min-w-0 space-y-1">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="eventos-sede">Sede</Label>
           <select id="eventos-sede" name="sede_id" className={selector} disabled={!sedes?.length}>
             <option value="">Todas</option>
             {sedes?.map(sede => <option key={sede.id} value={sede.id}>{sede.etiqueta}</option>)}
           </select>
         </div>
-        <div className="min-w-0 space-y-1">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="eventos-estado">Estado</Label>
           <select id="eventos-estado" name="estado" className={selector} value={estadoVisible}
             onChange={evento => escribirEstado(evento.target.value)}>
@@ -160,18 +158,18 @@ export default function GestionEventos({ actorId, estadoInicial, ambitoInicial, 
               .map(estado => <option key={estado} value={estado}>{estados[estado].texto}</option>)}
           </select>
         </div>
-        <div className="min-w-0 space-y-1">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="eventos-desde">Desde</Label>
-          <Input id="eventos-desde" name="desde" type="date" className="min-h-11 min-w-0" />
+          <CampoFecha id="eventos-desde" name="desde" />
         </div>
-        <div className="min-w-0 space-y-1">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="eventos-hasta">Hasta</Label>
-          <Input id="eventos-hasta" name="hasta" type="date" className="min-h-11 min-w-0"
+          <CampoFecha id="eventos-hasta" name="hasta"
             aria-invalid={rangoInvalido || undefined} aria-describedby={rangoInvalido ? "eventos-error-rango" : undefined} />
           {rangoInvalido && <p id="eventos-error-rango" role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
         </div>
-        <div className="flex flex-wrap items-end gap-2">
-          {(modificado || filtros.estado || filtros.evento_id || filtros.institucion_id) && <Button type="reset" variant="outline" className="min-h-11">Limpiar filtros</Button>}
+        <div className="self-end empty:hidden">
+          {(modificado || filtros.estado || filtros.evento_id || filtros.institucion_id) && <Button type="reset" variant="outline">Limpiar filtros</Button>}
         </div>
       </form>
       {filtros.evento_id && <p className="text-sm text-muted-foreground">Mostrando el evento desde el que abriste la consulta.</p>}
@@ -232,13 +230,13 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, regre
   return (
     <Card className="h-full overflow-hidden transition-shadow hover:shadow-md">
       <CardContent className="flex h-full flex-col p-0">
-        <header className="flex flex-wrap items-start gap-3 border-b bg-muted/35 p-4 sm:p-5">
+        <header className="flex items-start gap-3 border-b bg-muted/35 p-4 sm:p-5">
           <span className="panel-indicador__icono shrink-0"><GraduationCap aria-hidden="true" className="size-5" /></span>
-          <div className="min-w-0 flex-1 basis-36">
+          <div className="min-w-0 flex-1">
             <h3 className="break-words font-heading text-lg font-bold">{evento.institucion.nombre}</h3>
             <p className="break-words text-sm text-muted-foreground">{[evento.sede?.nombre, tipo].filter(Boolean).join(' · ')}</p>
           </div>
-          <Badge variant="outline" className={"border-transparent " + estado.estilo}>{estado.texto}</Badge>
+          <Badge variant="outline" className={"shrink-0 whitespace-nowrap border-transparent " + estado.estilo}>{estado.texto}</Badge>
         </header>
         <div className="grow space-y-2 p-4 sm:px-5">
           <DatosEvento fecha={evento.fecha} lugar={evento.lugar} />
@@ -248,7 +246,7 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, regre
         <Dialog open={abierto} onOpenChange={valor => { setAbierto(valor); if (!valor) elegirCeremonia(null); }}>
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 sm:px-5">
             <span className="text-sm font-medium">{evento.numero_ceremonias} {evento.numero_ceremonias === 1 ? "ceremonia" : "ceremonias"}</span>
-            <DialogTrigger asChild><Button type="button" variant="ghost" className="min-h-11">
+            <DialogTrigger asChild><Button type="button" variant="outline">
               <Eye aria-hidden="true" /> Ver detalles
             </Button></DialogTrigger>
           </footer>
@@ -267,7 +265,7 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, regre
                   {editable && <div className="flex flex-wrap gap-2">
                     <EditorEvento evento={datos} catalogo={catalogo} conectado={conectado} clave={clave} alGuardar={alGuardar} alVencerSesion={alVencerSesion}
                       aviso={<TrabajoDeEvento actorId={clave[1]} eventoId={datos.id} />}>
-                      <Button type="button" variant="outline" className="min-h-11">Editar evento</Button>
+                      <Button type="button" variant="outline">Editar evento</Button>
                     </EditorEvento>
                     {datos.estado === "proximo" && <ConfirmarCancelacion evento={datos} actorId={clave[1]} conectado={conectado} alGuardar={alGuardar} alVencerSesion={alVencerSesion} />}
                   </div>}
@@ -308,10 +306,9 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, regre
                     <InscritosCeremonia key={ceremonia.id} ceremoniaId={ceremonia.id} clave={clave} />
                 </div>
                 <div className="hidden max-h-56 flex-col gap-1 overflow-y-auto sm:flex" role="group" aria-label="Ceremonias">
-                  {datos.ceremonias.map(fila => <Button key={fila.id} type="button"
-                    variant={fila.id === ceremonia.id ? "secondary" : "ghost"} aria-pressed={fila.id === ceremonia.id}
-                    className="h-auto min-h-11 justify-start whitespace-normal break-words text-left"
-                    onClick={() => elegirCeremonia(fila.id)}>{fila.nombre}</Button>)}
+                  {datos.ceremonias.map(fila => <button key={fila.id} type="button" aria-pressed={fila.id === ceremonia.id}
+                    className="pestana !justify-start !whitespace-normal break-words text-left"
+                    onClick={() => elegirCeremonia(fila.id)}><GraduationCap aria-hidden="true" />{fila.nombre}</button>)}
                 </div>
               </div>}
               {ceremonia && <div className="flex flex-wrap items-center gap-1 rounded-lg border bg-card p-2" role="group" aria-label="Acciones de la ceremonia">
@@ -329,8 +326,8 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, regre
                     <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="ml-auto size-11"
                       aria-label="Más consultas de la ceremonia"><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem className="min-h-11" onSelect={() => abrirConsulta('gastos')}><Receipt aria-hidden="true" /> Consultar gastos</DropdownMenuItem>
-                      <DropdownMenuItem className="min-h-11" onSelect={() => abrirConsulta('reportes')}><BarChart3 aria-hidden="true" /> Ver informe de gastos</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => abrirConsulta('gastos')}><Receipt aria-hidden="true" /> Consultar gastos</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => abrirConsulta('reportes')}><BarChart3 aria-hidden="true" /> Ver informe de gastos</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </>}
@@ -355,7 +352,7 @@ function InscritosCeremonia({ ceremoniaId, clave }) {
     <h4 className="font-semibold">Graduandos inscritos</h4>
     {consulta.isPending && <p role="status">Consultando inscripciones…</p>}
     {consulta.isError && <p role="alert">{mensajeGraduandos(consulta.error)} <Button type="button" variant="outline"
-      className="min-h-11" onClick={() => consulta.refetch()}>Reintentar</Button></p>}
+      onClick={() => consulta.refetch()}>Reintentar</Button></p>}
     {consulta.data && <>
       {consulta.data.data.length ? <ul className="max-h-36 space-y-1 overflow-y-auto">
         {consulta.data.data.map(fila => <li key={fila.id} className="break-words">{fila.graduando.nombre_completo}
@@ -400,7 +397,7 @@ function ConfirmarCancelacion({ evento, actorId, conectado, alGuardar, alVencerS
         <TrabajoDeEvento actorId={actorId} eventoId={evento.id} alCancelar />
         {(!conectado || cancelacion.isError) && <p role="alert" className="text-sm text-error">{!conectado ? "Recupera la conexión para confirmar la cancelación." : mensajeEventos(cancelacion.error)}</p>}
         <AlertDialogFooter>
-          <AlertDialogCancel className="min-h-11" disabled={cancelacion.isPending}>Volver</AlertDialogCancel>
+          <AlertDialogCancel disabled={cancelacion.isPending}>Volver</AlertDialogCancel>
           <Button type="button" variant="destructive" className="min-h-11 whitespace-normal" disabled={!conectado || cancelacion.isPending} onClick={confirmar}>
             {cancelacion.isPending ? "Cancelando…" : "Confirmar cancelación"}
           </Button>

@@ -21,6 +21,10 @@ const Etiqueta = Label as ComponentType<ComponentProps<'label'>>;
 const autocompletado: Partial<Record<CampoRegistro['id'], string>> = {
   nombres: 'given-name', apellidos: 'family-name', correo: 'email', telefono: 'tel',
 };
+const ejemplos: Partial<Record<CampoRegistro['id'], string>> = {
+  nombres: 'María Fernanda', apellidos: 'Gómez Ruiz', correo: 'nombre@correo.com', telefono: '3001234567',
+  numeroDocumento: '1023456789', razonSocial: 'Colegio San José', nit: '900123456-7', sede: 'Sede Norte', responsable: 'María Gómez',
+};
 const erroresDeAlta: Partial<Record<CampoRegistro['id'], string>> = {
   correo: 'Ingresa un correo electrónico válido.',
   nombres: 'Usa letras y signos propios del nombre.',
@@ -353,6 +357,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
             autoComplete={vista.registroPublico ? 'new-password' : 'off'} />
         ) : (
           <Campo {...props} type={campo.tipo === 'tel' || campo.tipo === 'email' ? campo.tipo : 'text'}
+            placeholder={ejemplos[campo.id] && 'Ejemplo: ' + ejemplos[campo.id]}
             readOnly={campo.id === 'correo' && Boolean(sesion)}
             autoComplete={vista.registroPublico || institucional ? autocompletado[campo.id] : undefined}
             inputMode={esNumeroDocumento ? 'numeric' : undefined}
@@ -456,7 +461,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
           </p>}
           <form className="grid gap-2" onSubmit={confirmarCodigo} noValidate>
             <Etiqueta htmlFor="codigo-registro">Código de verificación</Etiqueta>
-            <Campo ref={campoCodigo} id="codigo-registro" type="text" inputMode="numeric" autoComplete="one-time-code"
+            <Campo ref={campoCodigo} id="codigo-registro" type="text" placeholder="Ejemplo: 123456" inputMode="numeric" autoComplete="one-time-code"
               maxLength={6} value={codigo} disabled={registro.ocupado} aria-invalid={Boolean(errorCodigo)}
               aria-describedby={errorCodigo ? 'error-codigo-registro' : undefined}
               className="acceso__campo h-12 px-3.5 md:text-base"

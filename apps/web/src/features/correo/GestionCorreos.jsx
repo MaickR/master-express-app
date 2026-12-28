@@ -1,5 +1,5 @@
 import { toast } from 'sonner';
-import { Mail } from 'lucide-react';
+import { Building2, Mail, ShieldCheck } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
@@ -12,18 +12,18 @@ import { Paginador } from '@/shared/components/paginador';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
+import { CampoFecha } from '@/shared/components/campo-fecha';
 
 const estados = { pendiente: 'Pendiente de procesamiento', enviando: 'En procesamiento', enviada: 'Aceptado por el transporte', fallida: 'Fallido' };
 const tonos = { pendiente: 'aviso', enviando: 'aviso', enviada: 'info', fallida: 'error' };
 export default function GestionCorreos({ actorId }) {
-  const estilo = 'h-auto min-h-11 flex-1 whitespace-normal text-center';
   return <section className="space-y-4">
     <EncabezadoOperativo titulo="Comunicaciones" icono={Mail}
       descripcion="Consulta los avisos institucionales y el estado de las comunicaciones de acceso." />
     <Tabs defaultValue="avisos">
-      <TabsList aria-label="Tipos de comunicaciones" className="mb-2 flex h-auto flex-wrap gap-1 sm:w-fit">
-        <TabsTrigger className={estilo} value="avisos">Avisos institucionales</TabsTrigger>
-        <TabsTrigger className={estilo} value="acceso">Verificación y acceso</TabsTrigger>
+      <TabsList aria-label="Tipos de comunicaciones">
+        <TabsTrigger value="avisos"><Building2 aria-hidden="true" />Avisos institucionales</TabsTrigger>
+        <TabsTrigger value="acceso"><ShieldCheck aria-hidden="true" />Verificación y acceso</TabsTrigger>
       </TabsList>
       <TabsContent value="avisos"><AvisosInstitucionales actorId={actorId} /></TabsContent>
       <TabsContent value="acceso"><HistorialComunicaciones actorId={actorId} /></TabsContent>
@@ -47,11 +47,11 @@ function AvisosInstitucionales({ actorId }) {
     return cache.invalidateQueries({ queryKey: ['comunicaciones', actorId] });
   } });
   return <section className="space-y-4"><h3 className="font-heading text-xl font-semibold">Avisos de aprobación y rechazo</h3>
-    <form className="grid items-end gap-3 rounded-lg border bg-card p-3 text-sm sm:grid-cols-3 [&_input]:min-h-11" aria-label="Filtrar avisos institucionales" {...formulario}>
-      <label>Tipo de aviso<select className="block min-h-11 w-full rounded border bg-background" name="tipo"><option value="">Todos</option><option value="aprobada">Aprobación</option><option value="rechazada">Rechazo</option></select></label>
-      <label>Estado<select name="estado" className="block min-h-11 w-full rounded border bg-background"><option value="">Todos</option>{Object.entries(estados).map(([k,v]) => <option value={k} key={k}>{v}</option>)}</select></label>
-      <label>Referencia de solicitud<Input name="referencia" type="number" min="1" step="1" /></label>
-      <label>Decisión desde<Input name="desde" type="date" /></label><label>Decisión hasta<Input name="hasta" type="date" /></label>
+    <form className="panel-filtros xl:!grid-cols-3" aria-label="Filtrar avisos institucionales" {...formulario}>
+      <label>Tipo de aviso<select className="campo-base" name="tipo"><option value="">Todos</option><option value="aprobada">Aprobación</option><option value="rechazada">Rechazo</option></select></label>
+      <label>Estado<select name="estado" className="campo-base"><option value="">Todos</option>{Object.entries(estados).map(([k,v]) => <option value={k} key={k}>{v}</option>)}</select></label>
+      <label>Referencia de solicitud<Input placeholder="Ejemplo: 15" name="referencia" type="number" min="1" step="1" /></label>
+      <label>Decisión desde<CampoFecha name="desde" /></label><label>Decisión hasta<CampoFecha name="hasta" /></label>
       {modificado && <Button type="reset" className="self-end" variant="outline">Limpiar filtros</Button>}
       {rangoInvalido && <p className="text-sm text-error" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>

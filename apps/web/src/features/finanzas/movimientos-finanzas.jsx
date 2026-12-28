@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, CircleCheck, Clock, FileSpreadsheet, Receipt, Search, Wallet } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleCheck, Clock, FileSpreadsheet, Receipt, Search, Wallet, History } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
@@ -12,13 +12,14 @@ import ConfirmacionRecaudo, { AvisoResultado } from './confirmacion-recaudo.jsx'
 import ImportesVenta from '@/features/ventas/importes-venta';
 import { formatoCOP } from './cliente-gastos';
 import { useConsultaFinanciera } from './consultas-finanzas';
+import { CampoFecha } from '@/shared/components/campo-fecha';
+import { TablaAdaptable } from '@/shared/components/tabla-adaptable';
 
 export const tarjeta = 'min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5';
-export const enlace = 'min-h-11 text-left font-semibold text-interactivo hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring';
-const selector = 'min-h-11 w-full rounded-md border border-input bg-background px-3 text-base font-normal md:text-sm';
+export const enlace = 'min-h-11 font-semibold [text-align:inherit] text-interactivo hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring';
+const selector = 'campo-base font-normal';
 export const titulo = 'text-lg font-bold';
 export const apoyo = 'block text-xs font-normal text-muted-foreground';
-const totales = 'text-right font-semibold tabular-nums';
 
 export function FalloConsulta({ consulta }) {
   const codigo = consulta.error?.estado;
@@ -33,7 +34,7 @@ export function FalloConsulta({ consulta }) {
 function Estado({ recibo }) {
   const confirmado = !!recibo.confirmado_en;
   const Icono = confirmado ? CircleCheck : Clock;
-  return <EstadoOperativo tono={confirmado ? 'exito' : 'aviso'} continuo><Icono aria-hidden className="size-4 shrink-0" />
+  return <EstadoOperativo tono={confirmado ? 'exito' : 'aviso'}><Icono aria-hidden className="size-4 shrink-0" />
     {confirmado ? 'Confirmado' : 'Por verificar'}</EstadoOperativo>;
 }
 
@@ -59,25 +60,25 @@ function Filtros({ recibos, filtros, aplicar, invalidar }) {
       invalidar(false);
       formulario.onReset();
     }}
-    className="grid items-end gap-3 rounded-xl border bg-card p-4 font-medium sm:grid-cols-2 md:grid-cols-3 [&_input]:mt-1.5 [&_input]:w-full [&_input]:min-w-0 [&_input]:max-w-full [&_input]:font-normal">
-    <label className="min-w-0">{recibos ? 'Graduando, serie o número' : 'Vendedor'}
+    className="panel-filtros">
+    <label>{recibos ? 'Graduando, serie o número' : 'Vendedor'}
       <span className="relative block"><Input name={nombre} type="search" defaultValue={filtros[nombre]} maxLength={150}
-        className="pr-9" placeholder={recibos ? 'Buscar' : 'Buscar nombre'} /><Search className="absolute right-3 top-3.5 size-4 text-muted-foreground" aria-hidden /></span>
+        className="pr-9" placeholder={recibos ? 'Ejemplo: María Gómez' : 'Ejemplo: Carlos Ruiz'} /><Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden /></span>
     </label>
-    <label className="min-w-0">Folio de venta<Input name="folio" type="search" maxLength={13} pattern="([Vv]-?)?[0-9]{1,10}"
+    <label>Folio de venta<Input name="folio" type="search" maxLength={13} pattern="([Vv]-?)?[0-9]{1,10}"
       aria-invalid={folioInvalido} aria-describedby={folioInvalido ? 'error-folio-finanzas' : undefined}
-      defaultValue={filtros.folio} placeholder="V-000003" autoComplete="off" /></label>
+      defaultValue={filtros.folio} placeholder="Ejemplo: V-000003" autoComplete="off" /></label>
     {!recibos && <>
-      <label className="min-w-0">Cuenta interna<Input name="vendedor_id" inputMode="numeric" maxLength={19} pattern="[1-9][0-9]*"
+      <label>Cuenta interna<Input name="vendedor_id" inputMode="numeric" maxLength={19} pattern="[1-9][0-9]*"
         aria-invalid={cuentaInvalida} aria-describedby={cuentaInvalida ? 'error-cuenta-finanzas' : undefined}
-        defaultValue={filtros.vendedor_id} placeholder="Número" /></label>
-      <label>Estado<select name="atencion" defaultValue={filtros.atencion} className={selector + ' mt-1.5'}>
+        defaultValue={filtros.vendedor_id} placeholder="Ejemplo: 12" /></label>
+      <label>Estado<select name="atencion" defaultValue={filtros.atencion} className={selector}>
         <option value="">Todas las ventas</option><option value="saldo-pendiente">Con saldo</option>
         <option value="abonos-por-confirmar">Con abonos por verificar</option><option value="pagada">Pagadas</option>
       </select></label>
     </>}
-    <label className="min-w-0">{recibos ? 'Registro' : 'Venta'} · Desde<Input type="date" name="desde" defaultValue={filtros.desde} /></label>
-    <label className="min-w-0">{recibos ? 'Registro' : 'Venta'} · Hasta<Input type="date" name="hasta" defaultValue={filtros.hasta} /></label>
+    <label>{recibos ? 'Registro' : 'Venta'} · Desde<CampoFecha name="desde" defaultValue={filtros.desde} /></label>
+    <label>{recibos ? 'Registro' : 'Venta'} · Hasta<CampoFecha name="hasta" defaultValue={filtros.hasta} /></label>
     {(activo || modificado) && <Button type="reset" variant="outline">Limpiar filtros</Button>}
     {rangoInvalido && <p className="col-span-full text-error" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
     {cuentaInvalida && <p id="error-cuenta-finanzas" className="col-span-full text-error" role="alert">Escribe la cuenta sin letras ni ceros iniciales.</p>}
@@ -85,21 +86,8 @@ function Filtros({ recibos, filtros, aplicar, invalidar }) {
   </form>;
 }
 
-export function Tabla({ etiqueta, columnas, filas, presentar, ajuste = 'fijo' }) {
-  const fijo = ajuste !== 'contenido';
-  return <div className="max-w-full overflow-x-auto"><table className={'block w-full min-[922px]:[@container(min-width:45rem)]:table min-[922px]:[@container(min-width:45rem)]:border-separate min-[922px]:[@container(min-width:45rem)]:border-spacing-0 min-[922px]:[@container(min-width:45rem)]:overflow-hidden min-[922px]:[@container(min-width:45rem)]:rounded-xl min-[922px]:[@container(min-width:45rem)]:border min-[922px]:[@container(min-width:45rem)]:bg-card ' + (fijo ? 'min-[922px]:[@container(min-width:45rem)]:table-fixed' : 'min-[922px]:[@container(min-width:45rem)]:table-auto')} aria-label={etiqueta}>
-    <thead className="hidden bg-muted text-xs text-muted-foreground min-[922px]:[@container(min-width:45rem)]:table-header-group">
-      <tr>{columnas.map(([nombre, ancho, numero]) => <th key={nombre} scope="col" style={{ width: ancho }}
-        className={'p-3 font-semibold ' + (numero ? 'text-right' : 'text-left')}>{nombre}</th>)}</tr>
-    </thead>
-    <tbody className="grid gap-3 min-[922px]:[@container(min-width:45rem)]:table-row-group">{filas.map(fila =>
-      <tr key={fila.id} className="grid gap-3 rounded-xl border bg-card p-4 min-[922px]:[@container(min-width:45rem)]:table-row min-[922px]:[@container(min-width:45rem)]:border-0">
-        {presentar(fila).map((valor, i) => <td key={columnas[i][0]} className="flex flex-wrap items-center justify-between gap-2 min-[922px]:[@container(min-width:45rem)]:table-cell min-[922px]:[@container(min-width:45rem)]:border-t min-[922px]:[@container(min-width:45rem)]:px-3 min-[922px]:[@container(min-width:45rem)]:py-4">
-          {i > 0 && <span className="text-xs text-muted-foreground min-[922px]:[@container(min-width:45rem)]:hidden" aria-hidden>{columnas[i][0]}</span>}
-          <div className={(columnas[i][3] === 'linea' ? 'w-max whitespace-nowrap ' : 'min-w-0 ') + (columnas[i][2] ? totales : '')}>{valor}</div>
-        </td>)}
-      </tr>)}</tbody>
-  </table></div>;
+export function Tabla({ etiqueta, columnas, filas, presentar }) {
+  return <TablaAdaptable etiqueta={etiqueta} columnas={columnas} filas={filas.map(fila => ({ ...fila, clave: fila.id }))} presentar={presentar} />;
 }
 
 export function Paginas({ datos, cambiar, etiqueta }) {
@@ -121,8 +109,8 @@ export function useRestaurar(nav, listo) {
   }, [retorno, listo]);
 }
 
-const columnasRecibos = [['Recibo', '16%'], ['Graduando', '20%'], ['Vendedor', '16%'], ['Medio', '13%'], ['Registro', '14%'], ['Valor', '11%', true], ['Estado', '1%', false, 'linea']];
-const columnasVentas = [['Venta', '29%'], ['Vendedor', '23%'], ['Vendido', '16%', true], ['Por verificar', '16%', true], ['Saldo', '16%', true]];
+const columnasRecibos = [['Recibo'], ['Graduando'], ['Vendedor'], ['Medio'], ['Registro'], ['Valor', true], ['Estado']];
+const columnasVentas = [['Venta'], ['Vendedor'], ['Vendido', true], ['Por verificar', true], ['Saldo', true]];
 
 function Listado({ nav, recibos }) {
   const { filtros, actorId, vista, cambiar, abrir } = nav;
@@ -159,7 +147,7 @@ function Listado({ nav, recibos }) {
     {!invalido && consulta.isPending && <p role="status">Consultando movimientos…</p>}
     {!invalido && consulta.isError && <FalloConsulta consulta={consulta} />}
     {datos && (datos.data.length ? <>
-      <Tabla etiqueta={recibos ? 'Recibos' : 'Ventas'} columnas={recibos ? columnasRecibos : columnasVentas} filas={datos.data} presentar={presentar} ajuste={recibos ? 'contenido' : 'fijo'} />
+      <Tabla etiqueta={recibos ? 'Recibos' : 'Ventas'} columnas={recibos ? columnasRecibos : columnasVentas} filas={datos.data} presentar={presentar} />
       <Paginas datos={datos} cambiar={cambiarPagina} />
     </> : <div role="status" className="space-y-2 rounded-xl border bg-card p-8 text-center">
       {conFiltros ? <><Search className="mx-auto size-6 text-muted-foreground" aria-hidden /><h2 className={titulo}>Sin coincidencias</h2>
@@ -183,10 +171,10 @@ export function BandejaFinanciera({ nav }) {
   return <>
     <EncabezadoOperativo nivel={1} icono={Receipt} titulo="Recaudos" descripcion="Busca el recibo y compara los datos con el pago recibido." ayuda={<AyudaModulo id="recaudos" />} />
     <Tabs value={filtros.estado} onValueChange={elegir}>
-      <TabsList className="h-auto max-w-full" aria-label="Estado del recaudo">
-        <TabsTrigger value="por-verificar">Por verificar</TabsTrigger>
-        <TabsTrigger value="confirmado">Confirmados</TabsTrigger>
-        <TabsTrigger value="historial">Historial</TabsTrigger>
+      <TabsList aria-label="Estado del recaudo">
+        <TabsTrigger value="por-verificar"><Clock aria-hidden="true" />Por verificar</TabsTrigger>
+        <TabsTrigger value="confirmado"><CircleCheck aria-hidden="true" />Confirmados</TabsTrigger>
+        <TabsTrigger value="historial"><History aria-hidden="true" />Historial</TabsTrigger>
       </TabsList>
       {['por-verificar', 'confirmado', 'historial'].map(estado => <TabsContent key={estado} value={estado} className="mt-4">
         {estado === filtros.estado && <Listado nav={nav} recibos />}
@@ -264,10 +252,10 @@ function FichaVenta({ venta, nav, volver }) {
     <ImportesVenta venta={venta} alcance="finanzas" />
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className={titulo}>Recibos de la venta</h2>
-        <select className={selector + ' !w-auto max-w-full'} aria-label="Estado de recibos de la venta" value={filtros.atencion ?? ''}
+        <label className="grid w-full gap-1.5 text-sm font-medium sm:w-52">Estado<select className={selector} aria-label="Estado de recibos de la venta" value={filtros.atencion ?? ''}
           onChange={e => cambiar(e.target.value ? { atencion: e.target.value } : {})}>
           <option value="">Todos los recibos</option><option value="abonos-por-confirmar">Por verificar</option>
-        </select>
+        </select></label>
       </div>
       {!recibos.total ? <p role="status">{filtros.atencion ? 'Sin abonos por verificar.' : 'Sin abonos registrados.'}</p> :
         <Tabla etiqueta="Recibos de la venta" columnas={[['Recibo', '22%'], ['Medio', '20%'], ['Importe', '16%', true], ['Estado', '21%'], ['Acción', '21%']]}
