@@ -279,6 +279,7 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, regre
                     ['Fecha', fechaColombiana(datos.fecha)], ['Lugar', datos.lugar], ['Estado', estados[datos.estado].texto],
                     ['Responsable operativo', datos.responsable], ['Ceremonias', datos.numero_ceremonias],
                     ['Graduandos previstos', datos.graduandos_previstos], ['Inscripciones', datos.total_inscripciones],
+                    ['Origen', datos.peticion ? 'La pidió la institución (solicitud ' + datos.peticion.numero + ')' : 'La creó Master Express'],
                     ...(datos.cancelado_en ? [['Fecha de cancelación', fechaColombiana(datos.cancelado_en)]] : []),
                   ].map(([etiqueta, valor]) => <div key={etiqueta} className="min-w-0">
                     <dt className="text-muted-foreground">{etiqueta}</dt><dd className="break-words font-medium">{valor ?? 'Sin registrar'}</dd>
@@ -302,6 +303,7 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, regre
                       {datos.datos_ceremonias_habilitados && <>
                         <div><dt className="font-semibold">Lugar o auditorio</dt><dd>{ceremonia.lugar ?? 'Sin registrar'}</dd></div>
                         <div><dt className="font-semibold">Graduandos previstos</dt><dd>{ceremonia.graduandos_previstos ?? 'Sin registrar'}</dd></div>
+                        {ceremonia.programas_previstos && <div><dt className="font-semibold">Grados o programas previstos</dt><dd>{ceremonia.programas_previstos}</dd></div>}
                         <div><dt className="font-semibold">Responsable operativo de la ceremonia</dt><dd>{ceremonia.responsable ?? 'Sin registrar'}</dd></div>
                         {ceremonia.observaciones && <div><dt className="font-semibold">Observaciones de la ceremonia</dt><dd className="whitespace-pre-wrap">{ceremonia.observaciones}</dd></div>}
                       </>}

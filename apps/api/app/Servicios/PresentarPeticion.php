@@ -35,7 +35,7 @@ final class PresentarPeticion
     {
         return self::resumen($peticion) + [
             'revision' => $peticion->revision,
-            'datos' => self::datos($peticion),
+            'datos' => (object) self::datos($peticion),
             'antes' => self::antes($peticion),
             'autor' => $peticion->autor->name,
             'mensajes' => self::mensajes($peticion, interna: false),
@@ -53,7 +53,7 @@ final class PresentarPeticion
         return self::resumen($peticion) + [
             'sede_id' => $peticion->sede_id,
             'institucion' => $peticion->institucion->ficha() + ['sedes' => $peticion->institucion->sedes->map->only(['id', 'nombre'])->values()],
-            'datos' => self::datos($peticion),
+            'datos' => (object) self::datos($peticion),
             'antes' => self::antes($peticion),
             'autor' => ['nombre' => $peticion->autor->name, 'correo' => $peticion->autor->email, 'telefono' => $peticion->autor->telefono],
             'mensajes' => self::mensajes($peticion, interna: true),

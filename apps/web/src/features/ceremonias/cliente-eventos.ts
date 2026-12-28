@@ -14,6 +14,7 @@ const contratoCeremonia = z.object({
   programas: z.array(z.string()).optional(),
   lugar: z.string().nullish(),
   graduandos_previstos: z.number().int().nullish(),
+  programas_previstos: z.string().nullish(),
   responsable: z.string().nullish(),
   observaciones: z.string().nullish(),
 });
@@ -36,6 +37,7 @@ const contratoDetalle = contratoEventoConCeremonias.extend({
   revision: z.number().int(),
   datos_ceremonias_habilitados: z.boolean().optional(),
   total_inscripciones: z.number().int().optional(),
+  peticion: z.object({ id: z.number().int(), numero: z.string() }).nullable(),
   graduandos_previstos: z.number().int().nullable(),
   responsable: z.string().nullable(),
   observaciones: z.string().nullable(),

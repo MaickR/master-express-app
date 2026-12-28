@@ -41,14 +41,14 @@ class Evento extends Model
     /**
      * Qué cambió entre dos programaciones, campo por campo.
      *
-     * @return list<array{campo: string, ceremonia: ?string, antes: mixed, despues: mixed}>
+     * @return list<array{campo: string, ceremonia: ?string, ceremonia_id: ?int, antes: mixed, despues: mixed}>
      */
     public static function cambios(array $antes, array $despues): array
     {
         $cambios = [];
         foreach (['fecha', 'lugar'] as $campo) {
             if ($antes[$campo] !== $despues[$campo]) {
-                $cambios[] = ['campo' => $campo, 'ceremonia' => null, 'antes' => $antes[$campo], 'despues' => $despues[$campo]];
+                $cambios[] = ['campo' => $campo, 'ceremonia' => null, 'ceremonia_id' => null, 'antes' => $antes[$campo], 'despues' => $despues[$campo]];
             }
         }
         $previas = array_column($antes['ceremonias'], null, 'id');
@@ -56,7 +56,7 @@ class Evento extends Model
             foreach (['nombre', 'hora', 'lugar', 'graduandos_previstos', 'programas_previstos'] as $campo) {
                 $previo = $previas[$fila['id']][$campo] ?? null;
                 if ($previo !== $fila[$campo]) {
-                    $cambios[] = ['campo' => $campo, 'ceremonia' => $fila['nombre'], 'antes' => $previo, 'despues' => $fila[$campo]];
+                    $cambios[] = ['campo' => $campo, 'ceremonia' => $fila['nombre'], 'ceremonia_id' => $fila['id'], 'antes' => $previo, 'despues' => $fila[$campo]];
                 }
             }
         }

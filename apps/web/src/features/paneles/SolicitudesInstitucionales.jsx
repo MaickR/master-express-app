@@ -1,7 +1,6 @@
 import { toast } from 'sonner';
-import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
-import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Building2, CircleCheck, CircleX, Clock, Eye } from 'lucide-react';
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -48,7 +47,7 @@ function mensajeError(error) {
   return mensajeSesion(error);
 }
 
-export default function SolicitudesInstitucionales({ incluida = false }) {
+export default function SolicitudesInstitucionales() {
   const activador = useRef(null);
   const [estado, establecerEstado] = useState("pendiente");
   const [pagina, establecerPagina] = useState(1);
@@ -115,8 +114,6 @@ export default function SolicitudesInstitucionales({ incluida = false }) {
 
   return (
     <section aria-label="Registros nuevos" className="space-y-4">
-      {!incluida && <EncabezadoOperativo ayuda={<AyudaModulo id="solicitudes" />} titulo="Registros nuevos" icono={Building2}
-        descripcion="Instituciones que pidieron una cuenta." />}
       <div className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
       <SelectorVistas etiqueta="Filtrar por estado" opciones={filtros} actual={estado}
         alElegir={id => { establecerEstado(id); establecerPagina(1); establecerSeleccion(null); }} />

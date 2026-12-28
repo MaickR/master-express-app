@@ -66,6 +66,7 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
       return {
         lugar: leer('lugar-ceremonia-' + sufijo) || null,
         graduandos_previstos: previstos === '' ? null : Number(previstos),
+        programas_previstos: leer('programas-ceremonia-' + sufijo) || null,
         responsable: leer('responsable-ceremonia-' + sufijo) || null,
         observaciones: leer('observaciones-ceremonia-' + sufijo) || null,
       };
@@ -273,6 +274,8 @@ function DatosParticulares({ sufijo, datos }) {
     <Input id={campo('lugar')} placeholder="Ejemplo: Auditorio principal" name={campo('lugar')} maxLength={255} defaultValue={datos?.lugar ?? ''} />
     <Label htmlFor={campo('previstos')}>Graduandos previstos en esta ceremonia</Label>
     <Input id={campo('previstos')} placeholder="Ejemplo: 120" name={campo('previstos')} type="number" min={0} max={4294967295} defaultValue={datos?.graduandos_previstos ?? ''} />
+    <Label htmlFor={campo('programas')}>Grados o programas</Label>
+    <Input id={campo('programas')} placeholder="Ejemplo: 11 A y 11 B" name={campo('programas')} maxLength={255} defaultValue={datos?.programas_previstos ?? ''} />
     <Label htmlFor={campo('responsable')}>Responsable operativo de la ceremonia</Label>
     <Input id={campo('responsable')} placeholder="Ejemplo: María Gómez" name={campo('responsable')} maxLength={120} defaultValue={datos?.responsable ?? ''}
       aria-describedby={campo('ayuda-responsable')} />
