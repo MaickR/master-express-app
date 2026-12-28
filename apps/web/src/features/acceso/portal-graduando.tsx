@@ -8,7 +8,7 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Separator } from '@/shared/ui/separator';
 import type { Identidad } from './cliente-sesion';
-import GestionGraduandos from '@/features/graduandos/gestion-graduandos';
+import MiGraduacion from '@/features/graduandos/mi-graduacion';
 import { listarGraduandos } from '@/features/graduandos/cliente-graduandos';
 import DatosCuentaPortal, { CorreoVerificado } from './datos-cuenta-portal';
 
@@ -37,8 +37,9 @@ export default function PortalGraduando({ identidad }: { identidad: Identidad })
   // * Laravel incluye graduando en la sesión de una cuenta activa con correo verificado.
   const verificado = identidad.roles.includes('graduando');
   // * El rol no dice que haya vínculo: para una cuenta graduando la API solo devuelve sus registros vinculados.
-  const vinculo = useQuery({ queryKey: ['portal-graduando', identidad.id, 'vinculo'], enabled: verificado,
+  const vinculo = useQuery({ queryKey: ['portal-graduando', identidad.id, 'vinculo'], enabled: verificado, refetchOnWindowFocus: true,
     queryFn: ({ signal }) => listarGraduandos(1, {}, signal) });
+  const vinculados = vinculo.isError ? [] : vinculo.data?.data ?? [];
 
   return (
     <PanelOperativo grupos={grupos} activo={seccion} rol="Graduando" codigoRol="graduando" nombre={identidad.nombre}
@@ -53,40 +54,46 @@ export default function PortalGraduando({ identidad }: { identidad: Identidad })
                   inicio ? <AyudaModulo id="portal-graduando" /> : undefined,
                 )}
               </h1>
-              {inicio && <p>Consulta el estado de tu cuenta y tus datos de perfil.</p>}
+              {inicio && <p>{vinculados.length ? 'Aquí ves tus ceremonias y tus datos.' : 'Aquí ves el estado de tu cuenta.'}</p>}
             </div>
           </div>
         </header>
-        {inicio ? (
-          <section aria-labelledby="titulo-ceremonias" className="space-y-4">
-            <GestionGraduandos actorId={identidad.id} lectura />
-            <Tarjeta className="shadow-none">
-              <Encabezado className="flex-row items-start gap-3 space-y-0 p-4 sm:p-5">
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-suave text-primary-suave-foreground">
-                  <GraduationCap aria-hidden="true" className="size-5" />
-                </span>
-                <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  <Titulo><h2 id="titulo-ceremonias" className="text-lg leading-snug">Vinculación de tu cuenta</h2></Titulo>
-                </div>
-                {verificado && <CorreoVerificado />}
-              </Encabezado>
-              <Contenido className="space-y-4 px-4 pb-4 sm:px-5 sm:pb-5">
-                <p role="status" className="text-sm leading-relaxed text-muted-foreground">
-                  {!verificado ? 'Tu cuenta está creada.'
-                    : vinculo.isError ? 'No pudimos consultar si tu cuenta está vinculada a un registro de graduando.'
-                      : !vinculo.data ? 'Consultando la vinculación de tu cuenta…'
-                        : vinculo.data.total > 0 ? 'Tu cuenta está vinculada a tu registro de graduando. Sus inscripciones aparecen en el detalle.'
-                          : 'Tu cuenta todavía no está vinculada a un registro de graduando. MasterExpress confirma la vinculación.'}
-                </p>
-                <Separator />
-                <BotonPerfil type="button" variant="outline"
-                  className="min-h-11 h-auto whitespace-normal shadow-none motion-reduce:transition-none"
-                  onClick={() => elegirSeccion('perfil')}>
-                  Ver mi perfil <ArrowRight aria-hidden="true" />
-                </BotonPerfil>
-              </Contenido>
-            </Tarjeta>
-          </section>
+        {inicio ? vinculados.length ? (
+          vinculados.map(perfil => <MiGraduacion key={perfil.id} actorId={identidad.id} perfil={perfil} />)
+        ) : (
+          <Tarjeta className="shadow-none">
+            <Encabezado className="flex-row flex-wrap items-start gap-3 space-y-0 p-4 sm:p-5">
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-suave text-primary-suave-foreground">
+                <GraduationCap aria-hidden="true" className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <Titulo><h2 className="text-lg leading-snug">Estado de tu cuenta</h2></Titulo>
+              </div>
+              {verificado && <CorreoVerificado />}
+            </Encabezado>
+            <Contenido className="space-y-4 px-4 pb-4 sm:px-5 sm:pb-5">
+              {!verificado ? <p role="status">Tu cuenta está creada.</p>
+                : vinculo.isError ? (
+                  <div role="alert" className="space-y-3">
+                    <p>No pudimos consultar el estado de tu cuenta. Revisa la conexión.</p>
+                    <BotonPerfil type="button" variant="outline" className="min-h-11 h-auto whitespace-normal shadow-none"
+                      onClick={() => void vinculo.refetch()}>Volver a intentar</BotonPerfil>
+                  </div>
+                ) : vinculo.isPending ? <p role="status">Consultando el estado de tu cuenta…</p>
+                  : (
+                    <div role="status" className="space-y-2 leading-relaxed">
+                      <p className="font-medium">Tu cuenta está lista, pero todavía no está unida a tu graduación.</p>
+                      <p><strong>Qué sigue:</strong> MasterExpress revisa quién eres y une tu cuenta. Desde aquí no tienes que hacer nada más. Cuando esté lista, en esta pantalla verás tus ceremonias.</p>
+                    </div>
+                  )}
+              <Separator />
+              <BotonPerfil type="button" variant="outline"
+                className="min-h-11 h-auto whitespace-normal shadow-none motion-reduce:transition-none"
+                onClick={() => elegirSeccion('perfil')}>
+                Ver mi perfil <ArrowRight aria-hidden="true" />
+              </BotonPerfil>
+            </Contenido>
+          </Tarjeta>
         ) : (
           <DatosCuentaPortal nombre={identidad.nombre} correo={identidad.correo} verificado={verificado || null} />
         )}

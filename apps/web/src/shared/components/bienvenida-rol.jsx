@@ -114,7 +114,7 @@ const ayudas = {
   instituciones: ['Ayuda de instituciones', 'Consultas las instituciones aprobadas, sus sedes y representantes.', 'Los eventos y graduandos se abren con el filtro de la institución.'],
   solicitudes: ['Ayuda de solicitudes', 'Revisas las solicitudes de acceso de instituciones.', 'Comprueba la institución y la persona antes de resolver la solicitud.'],
   vinculacion: ['Ayuda de vinculación', 'Relacionas la cuenta de un graduando con su registro operativo.', 'Confirma la persona antes de vincular. Una vinculación errónea expone datos ajenos.'],
-  'portal-graduando': ['Ayuda del portal', 'Consultas tu cuenta y el estado de tu vinculación.', 'La ceremonia se confirma desde MasterExpress.'],
+  'portal-graduando': ['Ayuda del portal', 'Ves el estado de tu cuenta y, cuando esté unida a tu graduación, tus ceremonias.', 'MasterExpress une la cuenta y hace la inscripción.'],
   'portal-institucion': ['Ayuda del portal institucional', 'Consultas las instituciones y la programación que representas.', 'Esta vista no administra dinero ni cuentas internas.'],
   'panel-taller': ['Ayuda de Hoy', 'Toca una cifra para ver solo esas tareas. Cada tarea tiene un botón que te lleva al lugar exacto.', 'Los graduandos no son prendas. Solo suman las prendas que ya se decidió que se necesitan.'],
   'produccion-taller': ['Ayuda de producción', 'Los filtros dicen cuántos trabajos trae cada uno. Abre el que sea para antes.', 'Una prenda terminada todavía no está entregada: eso se hace en su ceremonia.'],
