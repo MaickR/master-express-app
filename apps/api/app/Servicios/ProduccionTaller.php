@@ -853,14 +853,16 @@ class ProduccionTaller
         $this->exigirLectura($actor);
         $this->exigirConcesionLectura($actor->id, $ceremonia);
         $filas = $this->consultaBase(false)->where('ceremonia.id', $ceremonia)->orderBy('renglon.id')->get();
+        // * Se consulta una vez para toda la ceremonia: hacerlo por renglón multiplicaba las consultas con cada fila.
+        $ids = $filas->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $cubiertas = $this->cubiertas($ids);
+        $avisos = $this->avisos($ids);
+        $recursos = $this->recursosDe($ids);
+        $estimaciones = $this->estimaciones($filas->all());
 
         return [
             'generado_en' => now()->toIso8601String(),
-            'data' => $filas->map(function ($fila) {
-                $recursos = $this->recursosDe([(int) $fila->id]);
-
-                return $this->proyectarFila($fila, $this->cubiertas([(int) $fila->id]), $this->avisos([(int) $fila->id]), $this->estimaciones([$fila])[(int) $fila->id] ?? $this->sinCapacidad(), false, $recursos[(int) $fila->id] ?? null);
-            })->all(),
+            'data' => $filas->map(fn ($fila) => $this->proyectarFila($fila, $cubiertas, $avisos, $estimaciones[(int) $fila->id], false, $recursos[(int) $fila->id] ?? null))->all(),
         ];
     }
 
@@ -955,6 +957,35 @@ class ProduccionTaller
         return [
             'pendientes' => $pendientes, 'listas' => $listas, 'revisiones' => $revisiones,
             'con_riesgo' => $riesgo, 'sin_estimacion' => $sinEstimacion,
+        ];
+    }
+
+    /**
+     * Lo que Taller tiene entre manos para un evento, para que Administración lo sepa antes de cambiarlo o cancelarlo.
+     * Solo informa: no bloquea ninguna operación.
+     *
+     * @return array<string, mixed>
+     */
+    public function trabajoDeEvento(User $actor, int $evento): array
+    {
+        $this->exigirAdministracion($actor);
+        abort_if(DB::table('eventos')->where('id', $evento)->doesntExist(), 404);
+        $filas = $this->consultaBase(true)->where('evento.id', $evento)->get();
+        $cubiertas = $this->cubiertas($filas->pluck('id')->map(fn ($id) => (int) $id)->all());
+        $saldos = $filas->map(fn ($fila) => $this->proyectarFila($fila, $cubiertas, [], [], false)['saldos']);
+        $ceremonias = DB::table('ceremonias')->where('evento_id', $evento)->pluck('id');
+
+        return [
+            'generado_en' => now()->toIso8601String(),
+            'data' => [
+                'trabajos' => $filas->count(),
+                'por_hacer' => (int) $saldos->sum('por_hacer'),
+                'en_elaboracion' => (int) $saldos->sum('en_elaboracion'),
+                'listas' => (int) $saldos->sum('listas'),
+                'apartadas' => (int) DB::table('apartados_taller')->whereIn('ceremonia_id', $ceremonias)->sum('pendientes'),
+                'prestadas' => (int) DB::table('custodias_taller')->whereIn('ceremonia_id', $ceremonias)
+                    ->selectRaw('COALESCE(SUM(prestadas - devueltas_aptas - devueltas_danadas - devueltas_inspeccion), 0) as total')->value('total'),
+            ],
         ];
     }
 
@@ -1538,12 +1569,6 @@ class ProduccionTaller
             'estado' => 'calculada', 'jornadas_necesarias' => $datos['necesarias'], 'jornadas_disponibles' => $datos['disponibles'],
             'riesgo_jornadas' => $datos['riesgo'], 'unidades_al_vencimiento' => $datos['al_vencimiento'], 'texto' => $texto,
         ];
-    }
-
-    /** @return array<string, mixed> */
-    private function sinCapacidad(): array
-    {
-        return $this->vacioEstimacion('sin_capacidad', 'Falta la capacidad configurada. Sin estimación.');
     }
 
     /** @return array<string, mixed> */

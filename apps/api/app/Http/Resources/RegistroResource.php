@@ -7,6 +7,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class RegistroResource extends JsonResource
 {
+    public const array RELACIONES = ['graduando', 'ceremonia.evento.institucion', 'ceremonia.evento.sede'];
+
     public function toArray(Request $request): array
     {
         return [
@@ -17,6 +19,14 @@ class RegistroResource extends JsonResource
             ],
             'evento_id' => $this->ceremonia->evento_id,
             'ceremonia_id' => $this->ceremonia_id,
+            // * Los identificadores relacionan y filtran; a la persona se le muestran estos nombres.
+            'ceremonia' => [
+                'nombre' => $this->ceremonia->nombre,
+                'fecha' => $this->ceremonia->evento->fecha->toDateString(),
+                'institucion' => $this->ceremonia->evento->institucion->nombre,
+                'sede' => $this->ceremonia->evento->sede?->nombre,
+                'cancelada' => $this->ceremonia->evento->cancelado_en !== null,
+            ],
             'programa_academico' => $this->programa_academico,
             'created_at' => $this->created_at->toISOString(),
         ];

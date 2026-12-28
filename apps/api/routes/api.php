@@ -141,6 +141,7 @@ Route::middleware(['auth:web', 'throttle:30,1,taller-administracion:'])->prefix(
     Route::post('/concesiones/{concesion}/revocacion', 'revocar')->whereNumber('concesion');
     Route::get('/produccion', [ProduccionTallerController::class, 'supervision']);
     Route::get('/produccion/{renglon}', [ProduccionTallerController::class, 'supervisionDetalle'])->whereNumber('renglon');
+    Route::get('/eventos/{evento}/trabajo', [ProduccionTallerController::class, 'trabajoDeEvento'])->whereNumber('evento');
 });
 Route::get('/administracion/actividad', ActividadAdministrativaController::class)->middleware(['auth:web', 'throttle:60,1']);
 Route::middleware('auth:web')->prefix('mi-institucion')->controller(MiInstitucionController::class)

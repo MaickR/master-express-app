@@ -118,6 +118,11 @@ class TallerInventarioTest extends CasoMySql
         $vista = $this->renglonCeremonia($horizonte->id, $renglon);
         $this->assertTrue($vista['cancelada']);
         $this->assertSame(2, $vista['custodias'][0]['pendientes']);
+        // Administración ve lo que queda por cerrar del evento.
+        $this->actingAs($admin, 'web');
+        $this->getJson('/api/administracion/taller/eventos/'.$horizonte->evento_id.'/trabajo')->assertOk()
+            ->assertJsonPath('data.apartadas', 10)->assertJsonPath('data.prestadas', 2);
+        $this->actingAs($taller, 'web');
         $this->registrar('/api/taller/custodias/'.$custodia['id'].'/devoluciones', ['revision' => $vista['custodias'][0]['revision'], 'aptas' => 1, 'por_inspeccionar' => 1])->assertOk();
         $this->registrar('/api/taller/apartados/'.$apartado.'/liberacion', ['revision' => (int) $apartadoFila->revision, 'cantidad' => 10, 'motivo' => 'Ceremonia cancelada'])->assertOk();
         $this->assertSaldo($bodega, $toga, 36, 0, 36, 1, 1, 0);
@@ -374,6 +379,62 @@ class TallerInventarioTest extends CasoMySql
         $ingresar($dos, 1);
         $this->apartar($dos, $bodega, 1)->assertOk();
         $this->assertSame(6, (int) $existencia()->apartadas);
+    }
+
+    /** Cargar una ceremonia no cuesta más consultas por tener más renglones, y cada ubicación conserva su regla. */
+    public function test_las_consultas_de_una_ceremonia_no_crecen_con_sus_renglones(): void
+    {
+        [$admin, $taller, , , $horizonte, $norte] = $this->escenario();
+        $bodegaA = $this->ubicacion($admin, 'Bodega A de consultas');
+        $bodegaB = $this->ubicacion($admin, 'Bodega B de consultas');
+        $this->conceder($admin, $taller, $bodegaA);
+        $this->conceder($admin, $taller, $bodegaB);
+        $this->actingAs($taller, 'web');
+        $ingresar = fn (int $renglon, int $ubicacion, int $cantidad) => $this->registrar('/api/taller/renglones/'.$renglon.'/ingresos', [
+            'revision' => (int) DB::table('renglones_preparacion')->where('id', $renglon)->value('revision'), 'ubicacion_id' => $ubicacion, 'cantidad' => $cantidad,
+        ])->assertOk();
+        $banda = $this->articulo('Banda bordada', 'BAN-CON', null, 'personalizado');
+        foreach ([$bodegaA, $bodegaB] as $sitio) {
+            $this->registrar('/api/taller/inventario/conteos', ['articulo_id' => $banda, 'ubicacion_id' => $sitio, 'aptas' => 0])->assertOk();
+        }
+        $uno = $this->confirmar($horizonte->id, $banda, 'Bandas de Horizonte', 5);
+        $dos = $this->confirmar($norte->id, $banda, 'Bandas del Norte', 4);
+        $this->preparar($uno, 5);
+        $this->preparar($dos, 4);
+        $ingresar($uno, $bodegaA, 3);
+        $ingresar($uno, $bodegaB, 2);
+        $ingresar($dos, $bodegaB, 4);
+        $revision = (int) DB::table('existencias_taller')->where('ubicacion_id', $bodegaB)->where('articulo_id', $banda)->value('revision');
+        $this->registrar('/api/taller/inventario/danos', ['articulo_id' => $banda, 'ubicacion_id' => $bodegaB, 'cantidad' => 1, 'motivo' => 'Bordado roto', 'revision' => $revision])->assertOk();
+
+        $sitios = collect($this->renglonCeremonia($horizonte->id, $uno)['ubicaciones'])->keyBy('ubicacion_id');
+        $this->assertSame([3, 3, null], [$sitios[$bodegaA]['disponibles'], $sitios[$bodegaA]['libres'], $sitios[$bodegaA]['restriccion']]);
+        $this->assertSame([1, 5, 'dano'], [$sitios[$bodegaB]['disponibles'], $sitios[$bodegaB]['libres'], $sitios[$bodegaB]['restriccion']]);
+
+        $contar = function (string $ruta) use ($taller): int {
+            $this->actingAs($taller->fresh(), 'web');
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->getJson($ruta)->assertOk();
+            $consultas = count(DB::getQueryLog());
+            DB::disableQueryLog();
+
+            return $consultas;
+        };
+        $rutas = ['/api/taller/ceremonias/'.$horizonte->id.'/necesidades', '/api/taller/ceremonias/'.$horizonte->id.'/inventario'];
+        $conUnRenglon = array_map($contar, $rutas);
+
+        $this->actingAs($taller, 'web');
+        foreach (['CON-2', 'CON-3', 'CON-4'] as $referencia) {
+            $articulo = $this->articulo('Estola', $referencia, null, 'personalizado');
+            $this->registrar('/api/taller/inventario/conteos', ['articulo_id' => $articulo, 'ubicacion_id' => $bodegaA, 'aptas' => 0])->assertOk();
+            $renglon = $this->confirmar($horizonte->id, $articulo, 'Estolas '.$referencia, 2);
+            $this->preparar($renglon, 2);
+            $ingresar($renglon, $bodegaA, 2);
+            $this->apartar($renglon, $bodegaA, 1)->assertOk();
+        }
+
+        $this->assertSame($conUnRenglon, array_map($contar, $rutas));
     }
 
     /** Sin conteo inicial no se sabe cuántas hay: la consulta no lo presenta como cero ni como faltante. */

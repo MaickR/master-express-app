@@ -500,6 +500,15 @@ class TallerProduccionTest extends CasoMySql
         $id = $this->confirmar($ceremonia->id, $articulo['id'], 'Estolas', 4, '2027-06-14', null);
         $this->conContrato()->getJson('/api/taller/panel')->assertOk()->assertJsonPath('produccion.pendientes', 4)->assertJsonPath('ceremonias.0.necesidades', 1);
         $revision = (int) DB::table('renglones_preparacion')->where('id', $id)->value('revision');
+        // Antes de cancelar, Administración ve lo que Taller tiene en curso. Solo ella.
+        $trabajo = '/api/administracion/taller/eventos/'.$ceremonia->evento_id.'/trabajo';
+        $this->getJson($trabajo)->assertForbidden();
+        $this->actingAs($admin, 'web');
+        $this->getJson($trabajo)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('data.trabajos', 1)->assertJsonPath('data.por_hacer', 4)->assertJsonPath('data.en_elaboracion', 0)
+            ->assertJsonPath('data.listas', 0)->assertJsonPath('data.apartadas', 0)->assertJsonPath('data.prestadas', 0);
+        $this->getJson('/api/administracion/taller/eventos/999999/trabajo')->assertNotFound();
+        $this->actingAs($taller, 'web');
         DB::table('eventos')->where('id', $ceremonia->evento_id)->update(['cancelado_en' => now()]);
 
         $this->avanzar($id, $revision, 'colectivo', 'por_hacer', 'en_elaboracion', 1)->assertUnprocessable();

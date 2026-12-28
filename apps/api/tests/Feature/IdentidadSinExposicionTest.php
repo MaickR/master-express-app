@@ -58,6 +58,7 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/administracion/taller/concesiones', ['POST']],
             ['api/administracion/taller/concesiones/{concesion}/revocacion', ['POST']],
             ['api/administracion/taller/cuentas', ['GET', 'HEAD']],
+            ['api/administracion/taller/eventos/{evento}/trabajo', ['GET', 'HEAD']],
             ['api/administracion/taller/inventario/existencias', ['GET', 'HEAD']],
             ['api/administracion/taller/inventario/movimientos', ['GET', 'HEAD']],
             ['api/administracion/taller/produccion', ['GET', 'HEAD']],

@@ -140,8 +140,21 @@ class InventarioTaller
         $personas = $ids === [] ? collect() : $this->personasListas($ids);
         $salidas = $ids === [] ? collect() : DB::table('salidas_taller')->whereIn('renglon_id', $ids)
             ->groupBy('renglon_id', 'registro_id')->selectRaw('renglon_id, registro_id, SUM(cantidad) as total')->get()->groupBy('renglon_id');
+        // * Existencias, movimientos y custodias se leen una vez para la ceremonia, no una vez por renglón y ubicación.
+        $par = fn ($fila): string => $fila->articulo_id.'|'.$fila->ubicacion_id;
+        $existencias = $ids === [] || $idsUbicacion === [] ? collect() : DB::table('existencias_taller')
+            ->whereIn('articulo_id', $renglones->pluck('articulo_id')->unique()->all())->whereIn('ubicacion_id', $idsUbicacion)
+            ->get()->keyBy($par);
+        $personalizados = $renglones->where('modalidad', 'personalizado');
+        $movimientos = $personalizados->isEmpty() || $idsUbicacion === [] ? collect() : DB::table('movimientos_inventario')
+            ->whereIn('articulo_id', $personalizados->pluck('articulo_id')->unique()->all())->whereIn('ubicacion_id', $idsUbicacion)
+            ->where(fn ($consulta) => $consulta->where('tipo', 'dano')
+                ->orWhere(fn ($propio) => $propio->where('tipo', 'entrada_produccion')->whereIn('renglon_id', $ids)))
+            ->orderBy('id')->get(['articulo_id', 'ubicacion_id', 'renglon_id', 'tipo', 'cantidad'])->groupBy($par);
+        $custodias = $ids === [] ? collect() : DB::table('custodias_taller')->whereIn('renglon_id', $ids)->get()->groupBy('renglon_id');
+        $abiertas = $ids === [] ? collect() : $this->filasCustodiasPendientes(fn ($consulta) => $consulta->whereIn('custodia.renglon_id', $ids))->groupBy('renglon_id');
 
-        $data = $renglones->map(function ($fila) use ($apartados, $listasIndividuales, $personas, $salidas, $ubicaciones, $idsUbicacion, $cancelada) {
+        $data = $renglones->map(function ($fila) use ($apartados, $listasIndividuales, $personas, $salidas, $ubicaciones, $idsUbicacion, $cancelada, $existencias, $movimientos, $custodias, $abiertas) {
             $propios = $apartados->get($fila->id, collect());
             $pendientes = (int) $propios->sum('pendientes');
             $entregadas = (int) $propios->sum('entregadas');
@@ -151,14 +164,19 @@ class InventarioTaller
             $porCubrir = max(0, $confirmadas - $pendientes - $entregadas - $prestadas);
             $disponibles = [];
             foreach ($ubicaciones as $ubicacion) {
-                $existencia = DB::table('existencias_taller')->where('articulo_id', $fila->articulo_id)->where('ubicacion_id', $ubicacion->id)->first();
+                $clave = $fila->articulo_id.'|'.$ubicacion->id;
+                $existencia = $existencias->get($clave);
                 $contada = $existencia !== null && $existencia->conteo_inicial_en !== null;
                 $libres = $contada ? (int) $existencia->aptas - (int) $existencia->apartadas : null;
                 $usables = $libres;
                 $restriccion = null;
                 // ! Lo que se muestra usa la misma regla que al apartar: nunca se ofrece lo que se va a rechazar.
                 if ($contada && $fila->modalidad === 'personalizado') {
-                    [$propias, $perdidasPorDano] = $this->propiasDelTrabajo((int) $fila->id, (int) $fila->articulo_id, (int) $ubicacion->id);
+                    [$garantizadas, $perdidasPorDano] = $this->saldoGarantizado($movimientos->get($clave, collect())
+                        ->filter(fn ($movimiento) => $movimiento->tipo === 'dano' || (int) $movimiento->renglon_id === (int) $fila->id));
+                    $usadas = (int) $propios->where('ubicacion_id', $ubicacion->id)
+                        ->sum(fn ($apartado) => $apartado->pendientes + $apartado->entregadas + $apartado->prestadas);
+                    $propias = max(0, $garantizadas - $usadas);
                     if ($propias < $libres) {
                         $usables = $propias;
                         $restriccion = $perdidasPorDano > 0 ? 'dano' : 'otro_trabajo';
@@ -180,8 +198,7 @@ class InventarioTaller
             $salidasRenglon = $salidas->get($fila->id, collect());
             $salidasColectivas = (int) $salidasRenglon->whereNull('registro_id')->sum('total');
             $porPersona = $salidasRenglon->whereNotNull('registro_id')->mapWithKeys(fn ($s) => [(int) $s->registro_id => (int) $s->total]);
-            $custodias = DB::table('custodias_taller')->where('renglon_id', $fila->id)->get();
-            $devueltas = (int) $custodias->sum(fn ($c) => $c->devueltas_aptas + $c->devueltas_danadas + $c->devueltas_inspeccion);
+            $devueltas = (int) $custodias->get($fila->id, collect())->sum(fn ($c) => $c->devueltas_aptas + $c->devueltas_danadas + $c->devueltas_inspeccion);
 
             return [
                 'id' => (int) $fila->id,
@@ -233,7 +250,7 @@ class InventarioTaller
                     'salidas' => $porPersona[(int) $persona->registro_id] ?? 0,
                     'distinguible' => ! $persona->homonimo,
                 ])->values()->all(),
-                'custodias' => $this->custodiasPendientes(fn ($consulta) => $consulta->where('custodia.renglon_id', $fila->id))->all(),
+                'custodias' => $abiertas->get($fila->id, collect())->map(fn ($custodia) => $this->proyectarCustodia($custodia))->values()->all(),
                 'cancelada' => $cancelada,
             ];
         })->values()->all();
@@ -530,6 +547,18 @@ class InventarioTaller
             ->where(fn ($consulta) => $consulta->where('tipo', 'dano')
                 ->orWhere(fn ($propio) => $propio->where('tipo', 'entrada_produccion')->where('renglon_id', $renglon)))
             ->orderBy('id')->get(['tipo', 'cantidad']);
+
+        return $this->saldoGarantizado($movimientos);
+    }
+
+    /**
+     * Regla única para consultar y para apartar.
+     *
+     * @param  iterable<object>  $movimientos  entradas del trabajo y daños de la ubicación, en orden de registro
+     * @return array{int, int} garantizadas y descontadas por daño
+     */
+    private function saldoGarantizado(iterable $movimientos): array
+    {
         $garantizadas = $descontadas = 0;
         foreach ($movimientos as $movimiento) {
             if ($movimiento->tipo === 'entrada_produccion') {
@@ -1277,6 +1306,11 @@ class InventarioTaller
 
     private function custodiasPendientes(callable $filtro)
     {
+        return $this->filasCustodiasPendientes($filtro)->map(fn ($fila) => $this->proyectarCustodia($fila))->values();
+    }
+
+    private function filasCustodiasPendientes(callable $filtro)
+    {
         $consulta = DB::table('custodias_taller as custodia')
             ->join('renglones_preparacion as renglon', 'renglon.id', '=', 'custodia.renglon_id')
             ->join('ceremonias as ceremonia', 'ceremonia.id', '=', 'custodia.ceremonia_id')
@@ -1290,7 +1324,12 @@ class InventarioTaller
         return $consulta->orderBy('custodia.id')->get([
             'custodia.*', 'renglon.finalidad', 'ceremonia.nombre as ceremonia', 'articulo.nombre', 'articulo.variante', 'articulo.referencia',
             'ubicacion.nombre as ubicacion', 'graduando.nombre_completo as persona',
-        ])->map(fn ($fila) => [
+        ]);
+    }
+
+    private function proyectarCustodia(object $fila): array
+    {
+        return [
             'id' => (int) $fila->id,
             'revision' => (int) $fila->revision,
             'ceremonia' => $fila->ceremonia,
@@ -1304,7 +1343,7 @@ class InventarioTaller
             'devueltas' => (int) $fila->devueltas_aptas + (int) $fila->devueltas_danadas + (int) $fila->devueltas_inspeccion,
             'pendientes' => (int) $fila->prestadas - (int) $fila->devueltas_aptas - (int) $fila->devueltas_danadas - (int) $fila->devueltas_inspeccion,
             'desde' => Carbon::parse($fila->created_at)->timezone('America/Bogota')->toIso8601String(),
-        ])->values();
+        ];
     }
 
     private function listaIncidencias(array $ubicaciones, ?int $ceremonia): array

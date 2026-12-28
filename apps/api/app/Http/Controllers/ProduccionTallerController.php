@@ -226,6 +226,11 @@ class ProduccionTallerController extends Controller
         return $this->responder($this->produccion->listar($this->administrador($request), $this->filtros($request), true));
     }
 
+    public function trabajoDeEvento(Request $request, int $evento): JsonResponse
+    {
+        return $this->responder($this->produccion->trabajoDeEvento($this->administrador($request), $evento));
+    }
+
     public function supervisionDetalle(Request $request, int $renglon): JsonResponse
     {
         return $this->responder($this->produccion->detalle($this->administrador($request), $renglon, true));

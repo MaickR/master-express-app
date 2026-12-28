@@ -45,7 +45,7 @@ class RegistrosTest extends CasoMySql
             ->assertJsonPath('data.ceremonias.0.programas.0', 'Programa ficticio');
 
         $this->actingAs($operador, 'web');
-        $this->getJson('/api/registros/'.$registro)->assertOk();
+        $this->getJson('/api/registros/'.$registro)->assertOk()->assertJsonPath('data.ceremonia.cancelada', true);
         $this->postJson($ruta, $entrada)->assertCreated()->assertJsonPath('data.id', $registro);
         $this->postJson($ruta, $this->entrada($ceremonia))->assertConflict();
         $this->assertDatabaseCount('registros', 1);
@@ -67,6 +67,10 @@ class RegistrosTest extends CasoMySql
             ->assertJsonPath('data.programa_academico', 'Programa ficticio')
             ->assertJsonPath('data.evento_id', $ceremonia->evento_id)
             ->assertJsonPath('data.ceremonia_id', $ceremonia->id)
+            ->assertJsonPath('data.ceremonia.nombre', $ceremonia->nombre)
+            ->assertJsonPath('data.ceremonia.institucion', $ceremonia->evento->institucion->nombre)
+            ->assertJsonPath('data.ceremonia.fecha', $ceremonia->evento->fecha->toDateString())
+            ->assertJsonPath('data.ceremonia.cancelada', false)
             ->assertJsonMissingPath('data.actor_id')
             ->assertJsonMissingPath('data.operation_id')
             ->assertJsonMissingPath('data.huella_solicitud');
