@@ -2,10 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\AdministrarInstitucion;
 use App\Actions\DecidirSolicitudInstitucional;
+use App\Http\Requests\AprobacionInstitucional;
 use App\Http\Requests\CuerpoVacio;
 use App\Http\Requests\RechazoInstitucional;
+use App\Models\Institucion;
 use App\Models\SolicitudInstitucional;
+use App\Models\VinculoInstitucional;
+use App\Servicios\Nit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -25,10 +30,10 @@ class DecisionInstitucionalController extends Controller
             'page' => ['sometimes', 'integer', 'between:1,1000000'],
         ]);
         $estado = $filtros['estado'] ?? SolicitudInstitucional::PENDIENTE;
-        $consulta = SolicitudInstitucional::query()->where('estado', $estado);
+        $consulta = SolicitudInstitucional::query()->with('institucionDelNit')->where('estado', $estado);
         $buscar = trim($filtros['buscar'] ?? '');
         if ($buscar !== '') {
-            $patron = '%'.strtr($buscar, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $patron = '%'.strtr(preg_match('/\A[0-9.\s-]+\z/', $buscar) === 1 ? substr(str_replace(['.', ' '], '', explode('-', $buscar)[0]), 0, 9) : $buscar, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
             $consulta->where(function ($filtro) use ($patron): void {
                 $filtro->whereRaw("razon_social LIKE ? ESCAPE '!'", [$patron])
                     ->orWhereRaw("nit LIKE ? ESCAPE '!'", [$patron])
@@ -124,7 +129,7 @@ class DecisionInstitucionalController extends Controller
                 'estado' => $solicitud->estado,
                 'tipo' => $solicitud->tipo,
                 'razon_social' => $solicitud->razon_social,
-                'nit' => $solicitud->nit,
+                'nit' => Nit::mostrar($solicitud->nit),
                 'sede' => $solicitud->sede_nombre,
                 'email' => $solicitud->email,
                 'en' => $solicitud->decidida_en?->toIso8601String(),
@@ -144,12 +149,33 @@ class DecisionInstitucionalController extends Controller
         $fila = SolicitudInstitucional::query()->find($solicitud);
         abort_unless($fila, 404, 'La solicitud no existe.');
 
-        return response()->json(['data' => $fila->detalle()], headers: ['Cache-Control' => 'no-store']);
+        return response()->json(['data' => $fila->detalle() + ['comparacion' => $this->comparacion($fila)]], headers: ['Cache-Control' => 'no-store']);
     }
 
-    public function aprobar(CuerpoVacio $request, int $solicitud, DecidirSolicitudInstitucional $decision): JsonResponse
+    /** Lo guardado junto a lo recibido. Con el mismo NIT solo se puede unir; un nombre parecido es un aviso. */
+    private function comparacion(SolicitudInstitucional $solicitud): array
     {
-        $fila = $decision->aprobar($request->user(), $solicitud);
+        if ($solicitud->estado !== SolicitudInstitucional::PENDIENTE) {
+            return ['mismo_nit' => null, 'parecidas' => []];
+        }
+        $ficha = fn (Institucion $fila): array => $fila->ficha() + [
+            'sedes' => $fila->sedes->map->only(['id', 'nombre'])->values(),
+            'graduaciones' => $fila->eventos()->whereNull('cancelado_en')->count(),
+            'tiene_principal' => $fila->vinculos()->where('nivel', VinculoInstitucional::PRINCIPAL)
+                ->where('estado', '<>', VinculoInstitucional::SUSPENDIDO)->exists(),
+        ];
+        $misma = $solicitud->institucionDelNit;
+
+        return [
+            'mismo_nit' => $misma ? $ficha($misma) : null,
+            'parecidas' => $misma ? [] : app(AdministrarInstitucion::class)
+                ->parecidas($solicitud->razon_social, $solicitud->nit)->take(5)->map($ficha)->values(),
+        ];
+    }
+
+    public function aprobar(AprobacionInstitucional $request, int $solicitud, DecidirSolicitudInstitucional $decision): JsonResponse
+    {
+        $fila = $decision->aprobar($request->user(), $solicitud, $request->validated('aprobacion'));
 
         return response()->json(['data' => $fila->detalle()], headers: ['Cache-Control' => 'no-store']);
     }

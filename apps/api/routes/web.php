@@ -32,6 +32,8 @@ Route::prefix('api/registro-institucion')->name('registro-institucion.')->contro
         Route::post('/confirmacion', 'confirmar')->middleware('throttle:registro-institucion-verificar')->name('confirmar');
         Route::post('/solicitud', 'crear')->middleware('throttle:registro-institucion-verificar')->name('crear');
         Route::post('/representacion', 'representar')->middleware(['auth:web', 'throttle:registro-institucion-verificar'])->name('representar');
+        Route::post('/estado', 'estado')->middleware('throttle:30,1,estado-institucional:')->name('estado');
+        Route::post('/invitacion', 'invitacion')->middleware('throttle:20,1,invitacion-institucional:')->name('invitacion');
         Route::post('/activacion', 'activar')->middleware('throttle:activar-institucion')->name('activar');
     });
 

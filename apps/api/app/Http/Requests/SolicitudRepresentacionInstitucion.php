@@ -12,7 +12,7 @@ class SolicitudRepresentacionInstitucion extends SolicitudRegistroInstitucion
             return;
         }
         $ajustes = [];
-        foreach (['razon_social', 'nit', 'sede', 'representante', 'telefono', 'tipo'] as $campo) {
+        foreach (['razon_social', 'nit', 'sede', 'representante', 'telefono', 'tipo', 'cargo', 'ciudad'] as $campo) {
             if (is_string($valor = $this->json($campo))) {
                 $ajustes[$campo] = trim($valor);
             }

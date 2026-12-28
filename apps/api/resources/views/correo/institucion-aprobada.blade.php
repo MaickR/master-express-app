@@ -13,9 +13,8 @@
     </tr>
 </table>
 <p style="margin:0 0 12px;">Si el botón no funciona, usa el <a href="{{ $url }}" style="color:#8C602A;text-decoration:underline;">enlace directo de activación</a>.</p>
-<p style="margin:0 0 12px;">El enlace vence {{ $vigencia }} minutos después de este mensaje y solo puede usarse una vez.</p>
+<p style="margin:0 0 12px;">El enlace vence {{ $vigencia }} días después de este mensaje y solo puede usarse una vez.</p>
 @else
-<p style="margin:0 0 12px;">Ya puedes ingresar con la cuenta de este correo. El acceso institucional queda limitado a la institución y la sede aprobadas.</p>
+<p style="margin:0 0 12px;">Ya puedes ingresar con la cuenta de este correo. Solo verás la información de tu institución.</p>
 @endif
-<p style="margin:0;">Hasta que el vínculo esté activo, la cuenta no consulta eventos, graduandos, ventas ni información de otras instituciones.</p>
 @endsection

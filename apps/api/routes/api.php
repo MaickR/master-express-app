@@ -195,8 +195,18 @@ Route::get('/administracion/resumen', ResumenOperativoController::class)->middle
 Route::get('/instituciones', [InstitucionesController::class, 'index'])->middleware('auth:web')->name('instituciones.index');
 Route::middleware(['auth:web', 'throttle:60,1'])->prefix('administracion/instituciones')
     ->controller(InstitucionesController::class)->group(function (): void {
-        Route::get('/', 'aprobadas')->name('instituciones.aprobadas');
+        Route::get('/', 'listado')->name('instituciones.listado');
         Route::get('/{institucion}', 'detalle')->whereNumber('institucion')->name('instituciones.detalle');
+    });
+Route::middleware(['auth:web', 'throttle:30,1,institucion-administracion:'])->prefix('administracion/instituciones')
+    ->controller(InstitucionesController::class)->group(function (): void {
+        Route::post('/', 'store');
+        Route::post('/{institucion}', 'update')->whereNumber('institucion');
+        Route::post('/{institucion}/sedes', 'agregarSede')->whereNumber('institucion');
+        Route::post('/{institucion}/invitaciones', 'invitar')->whereNumber('institucion');
+        Route::post('/representantes/{vinculo}/suspension', 'suspender')->whereNumber('vinculo');
+        Route::post('/representantes/{vinculo}/reactivacion', 'reactivar')->whereNumber('vinculo');
+        Route::post('/representantes/{vinculo}/alcance', 'alcance')->whereNumber('vinculo');
     });
 
 Route::middleware(['auth:web', 'throttle:120,1'])->prefix('administracion/gastos')

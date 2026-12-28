@@ -18,8 +18,11 @@ class CeremoniaResource extends JsonResource
             $this->mergeWhen(array_key_exists('observaciones', $this->resource->getAttributes()), fn () => [
                 'lugar' => $this->lugar,
                 'graduandos_previstos' => $this->graduandos_previstos,
-                'responsable' => $this->responsable,
-                'observaciones' => $this->observaciones,
+                // * Notas internas de Master Express: solo en las rutas de Administración.
+                $this->mergeWhen($request->routeIs('eventos.*'), fn () => [
+                    'responsable' => $this->responsable,
+                    'observaciones' => $this->observaciones,
+                ]),
             ]),
             'graduandos_vinculados' => $this->whenLoaded('registros', fn () => $this->registros->count()),
             'programas' => $this->whenLoaded('registros', fn () => $this->registros->pluck('programa_academico')->filter()->unique()->sort()->values()),

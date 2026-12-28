@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Actions\Autenticacion\ConexionResend;
 use App\Actions\Autenticacion\OrigenPublico;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Models\SolicitudInstitucional;
@@ -15,7 +16,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use RuntimeException;
-use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Throwable;
 
 class NotificarDecisionInstitucional implements ShouldBeEncrypted, ShouldQueue
@@ -51,19 +51,21 @@ class NotificarDecisionInstitucional implements ShouldBeEncrypted, ShouldQueue
                 if ($usuario === null) {
                     throw new RuntimeException;
                 }
-                $token = Password::broker()->createToken($usuario);
+                $token = Password::broker('representantes')->createToken($usuario);
                 $url = $origen->enlace('/activar-institucion', $solicitud->email, [
                     'token' => $token, 'email' => $solicitud->email,
                 ]);
-                $vigencia = (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire');
+                $vigencia = (int) config('auth.passwords.representantes.expire') / 1440;
             }
 
             $aprobada = $solicitud->estado === SolicitudInstitucional::APROBADA;
+            $invitacion = $solicitud->origen === SolicitudInstitucional::INVITACION;
+            $vista = $invitacion ? 'correo.institucion-invitacion' : ($aprobada ? 'correo.institucion-aprobada' : 'correo.institucion-rechazada');
             $envioIniciado = true;
             $enviado = Mail::send(
                 [
-                    'html' => $aprobada ? 'correo.institucion-aprobada' : 'correo.institucion-rechazada',
-                    'text' => $aprobada ? 'correo.institucion-aprobada-texto' : 'correo.institucion-rechazada-texto',
+                    'html' => $vista,
+                    'text' => $vista.'-texto',
                 ],
                 [
                     'razonSocial' => $solicitud->razon_social,
@@ -74,9 +76,11 @@ class NotificarDecisionInstitucional implements ShouldBeEncrypted, ShouldQueue
                     'motivo' => $solicitud->motivo_rechazo,
                 ],
                 fn (Message $mensaje) => $mensaje->to($solicitud->email)->subject(
-                    $aprobada
-                        ? 'Tu solicitud institucional fue aprobada'
-                        : 'Tu solicitud institucional no fue aprobada',
+                    match (true) {
+                        $invitacion => 'Master Express te invitó',
+                        $aprobada => 'Tu solicitud institucional fue aprobada',
+                        default => 'Tu solicitud institucional no fue aprobada',
+                    },
                 ),
             );
             if ($enviado === null) {
@@ -84,8 +88,8 @@ class NotificarDecisionInstitucional implements ShouldBeEncrypted, ShouldQueue
                 throw new RuntimeException;
             }
         } catch (Throwable $error) {
-            $codigo = $error instanceof UnexpectedResponseException ? (int) $error->getCode() : 0;
-            $rechazado = $codigo >= 400 && $codigo <= 599;
+            $codigo = ConexionResend::rechazo($error);
+            $rechazado = $codigo !== null;
             $detalle = match (true) {
                 $rechazado => SolicitudInstitucional::RECHAZO_SMTP,
                 ! $envioIniciado => SolicitudInstitucional::FALLO_PREPARACION,
@@ -94,7 +98,7 @@ class NotificarDecisionInstitucional implements ShouldBeEncrypted, ShouldQueue
             Log::warning('Aviso institucional sin aceptación confirmada.', [
                 'solicitud' => $this->solicitudId,
                 'motivo' => $detalle,
-                'respuesta_smtp' => $rechazado ? $codigo : null,
+                'respuesta_smtp' => $codigo,
             ]);
             $this->cerrar(SolicitudInstitucional::AVISO_FALLIDA, $detalle);
             throw new RuntimeException($detalle);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Servicios\Nit;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Validator;
@@ -17,7 +18,7 @@ class SolicitudRegistroInstitucion extends FormRequest
         if (is_string($correo = $this->json('email'))) {
             $ajustes['email'] = Str::lower(trim($correo));
         }
-        foreach (['razon_social', 'nit', 'sede', 'representante', 'telefono', 'tipo'] as $campo) {
+        foreach (['razon_social', 'nit', 'sede', 'representante', 'telefono', 'tipo', 'cargo', 'ciudad'] as $campo) {
             if (is_string($valor = $this->json($campo))) {
                 $ajustes[$campo] = trim($valor);
             }
@@ -64,6 +65,14 @@ class SolicitudRegistroInstitucion extends FormRequest
         ];
     }
 
+    protected function passedValidation(): void
+    {
+        $datos = $this->validator->validated();
+        if (isset($datos['nit'])) {
+            $this->validator->setData(['nit' => Nit::normalizar($datos['nit'])] + $datos);
+        }
+    }
+
     /** @return array<string, mixed> */
     protected function datosInstitucionales(): array
     {
@@ -74,6 +83,8 @@ class SolicitudRegistroInstitucion extends FormRequest
             'sede' => ReglasDeContacto::textoInstitucional(150, obligatorio: false),
             'representante' => ReglasDeContacto::nombre(),
             'telefono' => ReglasDeContacto::telefono(),
+            'cargo' => ReglasDeContacto::textoInstitucional(100),
+            'ciudad' => ReglasDeContacto::textoInstitucional(100),
         ];
     }
 
@@ -83,7 +94,9 @@ class SolicitudRegistroInstitucion extends FormRequest
         return [
             'tipo.*' => 'Selecciona Colegio o Universidad.',
             'razon_social.*' => 'Ingresa la razón social (hasta 200 caracteres).',
-            'nit.*' => 'Ingresa el NIT con dígitos. Si usas un guion, debe separar dos grupos.',
+            'nit.required' => 'Escribe el NIT, con o sin puntos y guion.',
+            'cargo.*' => 'Escribe tu cargo (hasta 100 caracteres).',
+            'ciudad.*' => 'Escribe la ciudad (hasta 100 caracteres).',
             'sede.*' => 'Verifica la sede (hasta 150 caracteres).',
             'representante.*' => 'Ingresa el nombre completo con letras y signos propios del nombre (hasta 150 caracteres).',
             'telefono.*' => 'Ingresa entre 7 y 15 dígitos. Puedes incluir el indicativo.',

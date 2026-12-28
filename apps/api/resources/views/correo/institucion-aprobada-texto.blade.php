@@ -8,10 +8,9 @@ Para ingresar, define tu contraseña con este enlace de un solo uso:
 
 {!! $url !!}
 
-El enlace vence {{ $vigencia }} minutos después de este mensaje y solo puede usarse una vez.
+El enlace vence {{ $vigencia }} días después de este mensaje y solo puede usarse una vez.
 @else
-Ya puedes ingresar con la cuenta de este correo. El acceso institucional queda limitado a la institución y la sede aprobadas.
+Ya puedes ingresar con la cuenta de este correo. Solo verás la información de tu institución.
 @endif
-Hasta que el vínculo esté activo, la cuenta no consulta eventos, graduandos, ventas ni información de otras instituciones.
 
 Equipo de MasterExpress Control
