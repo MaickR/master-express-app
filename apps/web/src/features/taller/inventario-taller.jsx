@@ -147,7 +147,7 @@ function PrendaEnBodega({ actorId, titulo, lugares, filtros, actualizar }) {
     <AvisoConsulta consulta={consulta} />
     {consulta.data && !fila && <p role="alert" className="rounded-xl border bg-card p-4 text-base">Esa prenda no aparece en este lugar. Vuelve a Existencias y búscala por su nombre.</p>}
     {fila && !fila.admite_inventario && <p role="status" className="rounded-xl border bg-card p-4 text-base">Se mide en {fila.unidad}. La bodega solo lleva la cuenta de lo que se cuenta en piezas enteras.</p>}
-    {fila?.admite_inventario && !fila.contada && <div className="rounded-xl border-2 border-primary/40 bg-card p-4 sm:p-5"><ContarAqui key={sitio.id} actorId={actorId} articuloId={fila.articulo_id} articulo={fila.articulo} sitio={sitio} /></div>}
+    {fila?.admite_inventario && !fila.contada && <div className="rounded-xl border-2 border-primary/40 bg-card p-4 sm:p-5"><ContarAqui key={sitio.id} actorId={actorId} articuloId={fila.articulo_id} articulo={fila.articulo} sitio={sitio} seHace={['elaborado', 'personalizado'].includes(fila.modalidad)} /></div>}
     {fila?.contada && <div key={sitio.id} className="grid gap-4">
       <section aria-label="Cuántas hay" className="grid gap-3">
         <div className="grid grid-cols-2 gap-3 max-lg:[&>:last-child:nth-child(odd)]:col-span-2 lg:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">

@@ -16,7 +16,7 @@ const faltaSalir = fila => Math.max(0, fila.confirmadas - fila.entregadas - fila
 
 /** Por qué no se pueden entregar todas. Cada razón sale de las mismas cifras con las que el servidor acepta la entrega. */
 function razonesDe(fila) {
-  const sinTerminar = Math.max(0, fila.confirmadas - fila.listas);
+  const sinTerminar = fila.de_bodega ? 0 : Math.max(0, fila.confirmadas - fila.listas);
   const razones = [];
   if (sinTerminar > 0) razones.push(`${sinTerminar === 1 ? 'Falta 1' : `Faltan ${sinTerminar}`} por terminar.`);
   const enBodega = fila.por_salir - fila.entregables;
@@ -35,7 +35,7 @@ function razonesDe(fila) {
   }
   // * Con lugares sin contar no se sabe cuántas faltan de verdad.
   if (fila.sin_contar > 0) return razones;
-  return [...razones, `${enBodega === 1 ? 'Falta 1' : `Faltan ${enBodega}`} en la bodega para completar las terminadas.`];
+  return [...razones, `${enBodega === 1 ? 'Falta 1' : `Faltan ${enBodega}`} en la bodega para completar las ${fila.de_bodega ? 'que se necesitan' : 'terminadas'}.`];
 }
 
 function PorQueFaltan({ fila }) {
@@ -69,14 +69,14 @@ function Entregar({ actorId, fila, ceremonia, alAbrirTrabajo }) {
   const sinContar = fila.ubicaciones.filter(({ contada }) => !contada);
   const cambiar = fijar => valor => { fijar(valor); escritura.olvidar(); };
   const paraQuien = persona ? `${persona.nombre}${persona.programa ? ` (${persona.programa})` : ''}` : `el grupo de «${fila.finalidad}»`;
-  const contar = lugarSinContar => <ContarAqui key={lugarSinContar.ubicacion_id} actorId={actorId} articuloId={fila.articulo_id} articulo={fila.articulo} sitio={sitioDe(lugarSinContar)} recien={fila.por_ingresar} />;
+  const contar = lugarSinContar => <ContarAqui key={lugarSinContar.ubicacion_id} actorId={actorId} articuloId={fila.articulo_id} articulo={fila.articulo} sitio={sitioDe(lugarSinContar)} seHace={fila.produccion} recien={fila.por_ingresar} />;
   if (fila.entregables === 0) {
     return <div data-paso={sinContar.length > 0 && fila.por_salir > 0 ? undefined : 'faltan'} className="grid gap-4">
       <Guardado escritura={escritura} />
       <Recuperacion escritura={escritura} />
       <PorQueFaltan fila={fila} />
       {fila.por_salir > 0 && fila.articulo_activo && sinContar.map(contar)}
-      {fila.listas < fila.confirmadas && alAbrirTrabajo && <button type="button" className={sinContar.length > 0 && fila.por_salir > 0 ? secundarioTarjeta : primarioTarjeta} onClick={() => alAbrirTrabajo(fila.id)}>{fila.produccion ? 'Ir a hacerlas' : 'Ir a alistarlas'}</button>}
+      {!fila.de_bodega && fila.listas < fila.confirmadas && alAbrirTrabajo && <button type="button" className={sinContar.length > 0 && fila.por_salir > 0 ? secundarioTarjeta : primarioTarjeta} onClick={() => alAbrirTrabajo(fila.id)}>{fila.produccion ? 'Ir a hacerlas' : 'Ir a alistarlas'}</button>}
     </div>;
   }
   return <div data-paso="entregar" className="grid gap-5">
@@ -126,7 +126,7 @@ function Separar({ actorId, fila, ceremonia }) {
   const sitios = fila.ubicaciones.filter(sitio => sitio.contada && sitio.disponibles > 0);
   const sitio = sitios.find(({ ubicacion_id }) => String(ubicacion_id) === lugar) ?? sitios[0];
   const maximo = Math.min(fila.por_cubrir, sitio?.disponibles ?? 0);
-  if (!sitio) return <div className="grid gap-3"><p className="text-base">No hay guardadas para separar. Las terminadas que faltan por guardar se separan solas al {fila.salida === 'prestamo' ? 'prestarlas' : 'entregarlas'}.</p><Guardado escritura={escritura} /><Recuperacion escritura={escritura} /></div>;
+  if (!sitio) return <div className="grid gap-3"><p className="text-base">No hay guardadas para separar.{!fila.de_bodega && ` Las terminadas que faltan por guardar se separan solas al ${fila.salida === 'prestamo' ? 'prestarlas' : 'entregarlas'}.`}</p><Guardado escritura={escritura} /><Recuperacion escritura={escritura} /></div>;
   return <FormularioCantidades key={sitio.ubicacion_id} escritura={escritura} tope={maximo} excede={`Ahora solo se pueden separar ${maximo}.`}
     contadores={[{ campo: 'cantidad', nombre: '¿Cuántas quieres separar?', maximo, propuesta: maximo, ayuda: `${fila.por_cubrir === 1 ? 'Falta 1' : `Faltan ${fila.por_cubrir}`} por separar.` }]}
     boton={total => total ? `Separar ${total}` : 'Separar'}
@@ -160,7 +160,7 @@ function accionDe(fila, cancelada) {
   if (cancelada) return recibir;
   if (fila.entregables > 0) return { id: 'abrir', nombre: fila.salida === 'prestamo' ? 'Prestar' : 'Entregar' };
   if (fila.por_salir > 0) return { id: 'abrir', nombre: fila.sin_contar > 0 ? 'Contar' : 'Ver qué falta' };
-  if (fila.listas < fila.confirmadas) return { id: 'hacer', nombre: 'Terminar primero' };
+  if (!fila.de_bodega && fila.listas < fila.confirmadas) return { id: 'hacer', nombre: 'Terminar primero' };
   return recibir;
 }
 
@@ -211,7 +211,7 @@ export function PrendasFisicas({ actorId, ceremoniaId, ceremonia, alAbrirTrabajo
         const visible = abierta !== fila.id;
         return [
           <div key="p"><strong className="block text-base">{fila.articulo}</strong>{fila.finalidad !== fila.articulo && <span className="block text-base text-muted-foreground">{fila.finalidad}</span>}</div>,
-          <EstadoPrenda key="e" fila={fila} cancelada={cancelada} />, fila.confirmadas, fila.listas, fila.entregadas, fila.pendientes_devolucion,
+          <EstadoPrenda key="e" fila={fila} cancelada={cancelada} />, fila.confirmadas, fila.de_bodega ? 'Ya vienen hechas' : fila.listas, fila.entregadas, fila.pendientes_devolucion,
           <div key="b" className="grid gap-2">
             {visible && accion && <button id={abre ? base + fila.id : undefined} type="button" className={primarioTarjeta} aria-expanded={abre ? false : undefined} aria-label={accion.nombre + ' ' + fila.articulo + ' de ' + fila.finalidad} onClick={() => pulsar(accion, fila)}>{accion.nombre}</button>}
             {visible && !abre && <button id={base + fila.id} type="button" className={secundarioTarjeta} aria-expanded={false} aria-label={'Ver ' + fila.articulo + ' de ' + fila.finalidad} onClick={() => fijarAbierta(fila.id)}>Ver</button>}
@@ -235,16 +235,17 @@ function DetallePrenda({ actorId, fila, ceremonia, cancelada, alAbrirTrabajo, al
   const separables = !cancelada && fila.articulo_activo && fila.por_cubrir > 0 && fila.ubicaciones.some(sitio => sitio.contada);
   const salieron = fila.salida === 'prestamo' ? cuantas(fila.prestadas, 'prestada', 'prestadas') + (fila.devueltas > 0 ? ` y ${fila.devueltas === 1 ? 'volvió 1' : `volvieron ${fila.devueltas}`}` : '') : cuantas(fila.entregadas, 'entregada', 'entregadas');
   const falta = faltaSalir(fila);
+  const hay = enLista([
+      !fila.de_bodega && cuantas(fila.listas, 'terminada', 'terminadas'), fila.prestadas + fila.entregadas > 0 && salieron, fila.apartadas > 0 && cuantas(fila.apartadas, 'separada', 'separadas'),
+  ]);
   return <>
-    <p className="text-base">{cancelada ? `Se necesitaban ${fila.confirmadas}` : fila.confirmadas === 1 ? 'Se necesita 1' : `Se necesitan ${fila.confirmadas}`}. Hay {enLista([
-      cuantas(fila.listas, 'terminada', 'terminadas'), fila.prestadas + fila.entregadas > 0 && salieron, fila.apartadas > 0 && cuantas(fila.apartadas, 'separada', 'separadas'),
-    ])}.</p>
+    <p className="text-base">{cancelada ? `Se necesitaban ${fila.confirmadas}` : fila.confirmadas === 1 ? 'Se necesita 1' : `Se necesitan ${fila.confirmadas}`}.{hay && ` Hay ${hay}.`}</p>
     {!cancelada && falta > 0 && <Entregar actorId={actorId} fila={fila} ceremonia={ceremonia} alAbrirTrabajo={alAbrirTrabajo} />}
     {!cancelada && falta === 0 && <p role="status" className="confirma flex items-start gap-2 rounded-lg bg-exito-suave p-3 text-base font-semibold text-exito"><PackageCheck className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{fila.salida === 'prestamo' ? 'Ya se prestaron todas.' : 'Ya se entregaron todas.'}</p>}
     {cancelada && <p role="status" className="text-base">La ceremonia está cancelada: ya no se entrega ni se presta. Lo prestado sí se puede recibir.</p>}
     <div className="flex flex-wrap gap-3">
       {fila.pendientes_devolucion > 0 && <button type="button" className={(cancelada || falta === 0 ? primario : secundario) + ' max-sm:w-full'} onClick={alRecibir}>Recibir las prestadas</button>}
-      {alAbrirTrabajo && <button type="button" className={secundario + ' max-sm:w-full'} onClick={() => alAbrirTrabajo(fila.id)}>Ver el trabajo</button>}
+      {alAbrirTrabajo && <button type="button" className={secundario + ' max-sm:w-full'} onClick={() => alAbrirTrabajo(fila.id)}>{fila.de_bodega ? 'Ver nombres e historial' : 'Ver el trabajo'}</button>}
     </div>
     {(separables || separadas.length > 0) && <Plegable titulo="Más opciones">{() => <div className="grid gap-6">
       {separables && <section className="grid gap-3" aria-label="Separar para esta ceremonia"><h4 className="text-lg font-semibold">Separar para esta ceremonia</h4><Separar actorId={actorId} fila={fila} ceremonia={ceremonia} /></section>}
@@ -256,20 +257,24 @@ function DetallePrenda({ actorId, fila, ceremonia, cancelada, alAbrirTrabajo, al
 
 // ---------------------------------------------------------------- De Producción a la bodega
 
-/** Qué hacer con las terminadas: entregarlas de una vez o guardarlas para después. Nada entra ni sale solo. */
+/** Qué hacer con las que pueden salir: entregarlas de una vez o, si se hicieron aquí, guardarlas para después. Nada entra ni sale solo. */
 export function Terminadas({ actorId, trabajo, alEntregar }) {
   const consulta = useTaller(actorId, 'ceremonias/' + trabajo.ceremonia_id + '/inventario', {}, true, esquemas.ceremonia);
   const fila = datosAutorizados(consulta)?.data.find(item => item.id === trabajo.id);
   const base = useId();
-  if (!fila || !fila.admite_inventario || fila.listas === 0) return null;
+  if (fila?.de_bodega && !fila.admite_inventario) return <p role="status" className="rounded-xl border bg-card p-4 text-base">Esta prenda se cuenta en «{fila.unidad}» y la bodega solo lleva la cuenta de piezas. Para prestarla o entregarla desde aquí, agrégala en Bodega como «pieza».</p>;
+  if (!fila || !fila.admite_inventario || (!fila.de_bodega && fila.listas === 0)) return null;
   const verbo = fila.salida === 'prestamo' ? 'Prestarlas' : 'Entregarlas';
   const guardar = fila.produccion && fila.por_ingresar > 0;
   const entregar = !fila.cancelada && fila.por_salir > 0;
-  if (!guardar && !entregar) return null;
+  if (!guardar && !entregar) {
+    return fila.de_bodega && !fila.cancelada ? <p role="status" className="flex items-start gap-2 rounded-xl border border-exito bg-exito-suave p-4 text-base font-semibold text-exito"><PackageCheck className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{fila.salida === 'prestamo' ? 'Ya se prestaron todas.' : 'Ya se entregaron todas.'}</p> : null;
+  }
   return <div className="grid items-start gap-4 lg:grid-cols-[repeat(auto-fit,minmax(20rem,1fr))]">
     {entregar && <section className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby={base + 'entregar'}>
       <h2 id={base + 'entregar'} className="font-heading text-xl font-semibold">{verbo}</h2>
-      <p className="text-base">Hay {cuantas(fila.por_salir, 'terminada', 'terminadas')} que todavía no {fila.por_salir === 1 ? 'ha' : 'han'} salido para la ceremonia.</p>
+      <p className="text-base">{fila.de_bodega ? `${fila.por_salir === 1 ? 'Falta 1' : `Faltan ${fila.por_salir}`} de ${fila.confirmadas} por salir para la ceremonia.`
+        : `Hay ${cuantas(fila.por_salir, 'terminada', 'terminadas')} que todavía no ${fila.por_salir === 1 ? 'ha' : 'han'} salido para la ceremonia.`}</p>
       <button type="button" className={trabajo.saldos.pendientes > 0 ? secundarioTarjeta : primarioTarjeta} onClick={() => alEntregar(trabajo)}>{fila.entregables > 0 ? verbo : fila.sin_contar > 0 ? 'Contar y ' + verbo.toLowerCase() : 'Ver qué falta para ' + verbo.toLowerCase()}</button>
     </section>}
     {guardar && <GuardarEnBodega actorId={actorId} trabajo={trabajo} fila={fila} />}
@@ -287,7 +292,7 @@ function GuardarEnBodega({ actorId, trabajo, fila }) {
     <h2 id={base + 'titulo'} className="font-heading text-xl font-semibold">Guardar en la bodega</h2>
     <p className="text-base">{fila.ingresadas > 0 ? `De las ${fila.listas} terminadas, ${fila.ingresadas === 1 ? '1 ya se guardó' : `${fila.ingresadas} ya se guardaron`} y ${maximo === 1 ? '1 no' : `${maximo} no`}.` : `${maximo === 1 ? 'Hay 1 terminada' : `Hay ${maximo} terminadas`} sin guardar.`} Es opcional: al {fila.salida === 'prestamo' ? 'prestarlas' : 'entregarlas'} se anota solo.</p>
     {fila.ubicaciones.length === 0 && <p role="status" className="rounded-lg border border-aviso bg-aviso-suave p-3 text-base">Todavía no tienes permiso para guardar en ningún lugar. Pídeselo a Administración.</p>}
-    {!sitio && fila.ubicaciones.map(item => <ContarAqui key={item.ubicacion_id} actorId={actorId} articuloId={fila.articulo_id} articulo={fila.articulo} sitio={sitioDe(item)} recien={maximo} />)}
+    {!sitio && fila.ubicaciones.map(item => <ContarAqui key={item.ubicacion_id} actorId={actorId} articuloId={fila.articulo_id} articulo={fila.articulo} sitio={sitioDe(item)} seHace recien={maximo} />)}
     {sitio && <FormularioCantidades key={sitio.ubicacion_id} escritura={escritura} tope={maximo} excede={`Solo hay ${cuantas(maximo, 'terminada', 'terminadas')} sin guardar.`}
       contadores={[{ campo: 'cantidad', nombre: '¿Cuántas vas a guardar?', maximo, propuesta: maximo, ayuda: `Hay ${maximo} sin guardar.` }]}
       boton={total => total ? `Guardar ${total}` : 'Guardar'}

@@ -140,7 +140,7 @@ function SeccionFisica({ actorId, ceremoniaId, ceremonia, cifra, alElegirCifra, 
   const opciones = [
     ...(cancelada ? [] : [
       { id: 'cubrir', nombre: 'Faltan por salir', valor: porSalir, icono: PackageOpen, explica: 'De todas las que se necesitan, las que todavía no se han entregado ni prestado.' },
-      { id: 'listas', nombre: 'Se pueden sacar ya', valor: suma('entregables'), icono: CircleCheck, explica: 'Están terminadas y se pueden entregar o prestar ahora.' },
+      { id: 'listas', nombre: 'Se pueden sacar ya', valor: suma('entregables'), icono: CircleCheck, explica: 'Están listas y se pueden entregar o prestar ahora.' },
     ]),
     { id: 'prestadas', nombre: 'Prestadas por recibir', valor: prestadas, icono: Undo2, alerta: true, explica: 'Prendas que se prestaron para esta ceremonia y todavía no han vuelto.' },
   ];
@@ -225,11 +225,11 @@ function DetalleGraduando({ actorId, ceremoniaId, registroId }) {
     {datos.aviso && <p role="status" className="rounded-lg border border-aviso bg-aviso-suave p-3">{datos.aviso}</p>}
     {datos.prendas.length === 0 && !datos.aviso && <p>Todavía no tiene una prenda a su nombre.</p>}
     {datos.prendas.length > 0 && <ul className="grid gap-3 lg:grid-cols-2">{datos.prendas.map(prenda => <li key={prenda.id} className="grid content-start gap-2 rounded-lg border p-4">
-      <EncabezadoTarjeta estado={<EstadoOperativo tono={prenda.estado === 'lista' ? 'exito' : 'info'}>{etiquetasFabricacion[prenda.estado]}</EstadoOperativo>}>
+      <EncabezadoTarjeta estado={!prenda.de_bodega && <EstadoOperativo tono={prenda.estado === 'lista' ? 'exito' : 'info'}>{etiquetasFabricacion[prenda.estado]}</EstadoOperativo>}>
         <p className="font-semibold">{[prenda.articulo, prenda.variante].filter(Boolean).join(' ')}{prenda.cantidad > 1 ? ` (${prenda.cantidad})` : ''}</p>
       </EncabezadoTarjeta>
       {textoEspecificacion(prenda.especificacion) && <p className="break-words">{textoEspecificacion(prenda.especificacion)}</p>}
-      {prenda.estado !== 'lista' && <p>{prenda.plazo ? `Debe estar terminada el ${fechaColombiana(prenda.plazo)}.` : 'Todavía no tiene fecha para estar terminada.'}</p>}
+      {!prenda.de_bodega && prenda.estado !== 'lista' && <p>{prenda.plazo ? `Debe estar terminada el ${fechaColombiana(prenda.plazo)}.` : 'Todavía no tiene fecha para estar terminada.'}</p>}
       <p>{entregaDe(prenda)}</p>
     </li>)}</ul>}
   </div>;

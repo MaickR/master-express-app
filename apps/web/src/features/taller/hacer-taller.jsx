@@ -11,7 +11,7 @@ import { cantidadEntera, datosAutorizados, etiquetasFabricacion, useTaller, vali
 import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
 import { Terminadas } from './entregar-taller';
 import {
-  accionDe, avance, AvisoConsulta, Barra, CamposEspecificacion, Contador, control, enFrase, enlace, ErrorCampo, etiqueta, Guardado, nombreArticulo, nombreCampo, OpcionesClaras,
+  accionDe, avance, AvisoConsulta, Barra, CamposEspecificacion, comoSale, Contador, control, enFrase, enlace, ErrorCampo, etiqueta, Guardado, nombreArticulo, nombreCampo, OpcionesClaras,
   Plegable, prendas, primario, primarioTarjeta, secundario, secundarioTarjeta, seHizo, textoEspecificacion,
 } from './piezas-taller';
 import { useLlegada } from './regreso-taller';
@@ -28,8 +28,8 @@ export function HacerPrenda({ actorId, trabajoId, desde, paso, titulo, alVolver,
   useLlegada(paso, trabajoId);
   return <>
     <button type="button" className={secundario} onClick={() => alVolver(trabajo)}><ArrowLeft aria-hidden="true" />{regresos[desde] ?? 'Volver a Producción'}</button>
-    <EncabezadoOperativo nivel={1} referencia={titulo} titulo={trabajo ? accionDe(trabajo) : 'Trabajo'} icono={Shirt} ayuda={<AyudaModulo id="avance-taller" />}
-      descripcion={trabajo ? `${trabajo.ceremonia} · ${trabajo.institucion}` : 'Anota lo que empezaste y lo que terminaste.'} />
+    <EncabezadoOperativo nivel={1} referencia={titulo} titulo={trabajo ? accionDe(trabajo) : 'Trabajo'} icono={Shirt} ayuda={trabajo && !trabajo.de_bodega && <AyudaModulo id="avance-taller" />}
+      descripcion={trabajo ? `${trabajo.ceremonia} · ${trabajo.institucion}` : 'La prenda de una ceremonia.'} />
     <AvisoConsulta consulta={consulta} noExiste="Ese trabajo no existe o no tienes permiso para verlo." />
     {trabajo && <Trabajo actorId={actorId} trabajo={trabajo} alAbrirPrenda={alAbrirPrenda} alAbrirArticulo={alAbrirArticulo} alEntregar={alEntregar} />}
   </>;
@@ -40,6 +40,7 @@ function Trabajo({ actorId, trabajo, alAbrirPrenda, alAbrirArticulo, alEntregar 
   const vigente = trabajo.situacion === 'vigente';
   const consistente = trabajo.integridad !== 'inconsistente';
   const activo = consistente && !trabajo.cancelada;
+  const seHaceAqui = !trabajo.de_bodega;
   return <>
     <Avance trabajo={trabajo} />
     {trabajo.cancelada && <p role="status" className="rounded-xl border border-error p-4 text-base font-semibold">La ceremonia está cancelada: no se prepara nada nuevo. Lo prestado todavía se puede recibir.</p>}
@@ -49,16 +50,16 @@ function Trabajo({ actorId, trabajo, alAbrirPrenda, alAbrirArticulo, alEntregar 
     {vigente && trabajo.estimacion.riesgo_jornadas > 0 && <Alerta>{trabajo.estimacion.texto}</Alerta>}
     {trabajo.avisos.map(aviso => <AvisoMaterial key={aviso.id} actorId={actorId} trabajo={trabajo} aviso={aviso} />)}
     {!consistente && <p role="alert" className="rounded-xl border border-error p-4 text-base font-semibold">Las cantidades de este trabajo no cuadran. No anotes nada más y avisa a Administración.</p>}
-    {activo && <Acciones actorId={actorId} trabajo={trabajo} />}
+    {activo && seHaceAqui && <Acciones actorId={actorId} trabajo={trabajo} />}
     {consistente && <Terminadas actorId={actorId} trabajo={trabajo} alEntregar={alEntregar} />}
     {trabajo.asignaciones.length > 0 && <Plegable titulo={`Prendas con nombre (${trabajo.asignaciones.length})`}><PersonasDelTrabajo actorId={actorId} trabajo={trabajo} /></Plegable>}
-    {activo && trabajo.colectivo.por_hacer > 0 && <Plegable titulo="Poner nombre a una prenda">{() => <Asignar actorId={actorId} trabajo={trabajo} />}</Plegable>}
+    {activo && porNombrar(trabajo) > 0 && <Plegable titulo="Poner nombre a una prenda">{() => <Asignar actorId={actorId} trabajo={trabajo} />}</Plegable>}
     {activo && saldos.listas > 0 && <Plegable titulo="Corregir una prenda terminada">
       {trabajo.corregibles === 0
         ? <p className="text-base">Las terminadas ya se guardaron en la bodega o salieron para la ceremonia. Desde aquí no se pueden corregir: avisa a Administración.</p>
         : <Corregir actorId={actorId} trabajo={trabajo} />}
     </Plegable>}
-    {activo && <Plegable titulo="Tiempo y materiales">{() => <TiempoYMateriales actorId={actorId} trabajo={trabajo} />}</Plegable>}
+    {activo && seHaceAqui && <Plegable titulo="Tiempo y materiales">{() => <TiempoYMateriales actorId={actorId} trabajo={trabajo} />}</Plegable>}
     <Plegable titulo="Historial">{() => <Historial actorId={actorId} trabajoId={trabajo.id} />}</Plegable>
     <Plegable titulo="Más datos">
       <div className="grid gap-3 text-base">
@@ -79,16 +80,24 @@ function Alerta({ children }) {
   return <p className="flex items-start gap-2 rounded-xl border border-aviso bg-aviso-suave p-4 text-base"><AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{children}</p>;
 }
 
+/** A cuántas se les puede poner nombre. El servidor lo dice en el detalle. */
+const porNombrar = trabajo => trabajo.asignables ?? trabajo.colectivo.por_hacer;
+
 function Avance({ trabajo }) {
   const { listas, por_hacer: sinEmpezar, en_elaboracion: empezadas } = trabajo.saldos;
   const total = trabajo.saldos.confirmadas ?? 0;
   const resto = [sinEmpezar > 0 && `${sinEmpezar} sin empezar`, empezadas > 0 && `${empezadas} ${empezadas === 1 ? 'empezada' : 'empezadas'}`].filter(Boolean).join(' y ');
   return <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-label="Cuánto va">
-    <p className="font-heading text-2xl font-bold" role="status">{avance(trabajo.saldos)}</p>
-    <Barra listas={listas} total={total} />
-    <p className="text-base">{resto ? (trabajo.cancelada ? `Al cancelar quedaron ${resto}.` : `${(sinEmpezar || empezadas) === 1 ? 'Queda' : 'Quedan'} ${resto}.`) : 'No falta ninguna.'}</p>
+    {trabajo.de_bodega ? <>
+      <p className="font-heading text-2xl font-bold" role="status">{trabajo.cancelada ? `Se necesitaban ${total}` : total === 1 ? 'Se necesita 1' : `Se necesitan ${total}`}</p>
+      <p className="text-base">{comoSale(trabajo)}</p>
+    </> : <>
+      <p className="font-heading text-2xl font-bold" role="status">{avance(trabajo.saldos)}</p>
+      <Barra listas={listas} total={total} />
+      <p className="text-base">{resto ? (trabajo.cancelada ? `Al cancelar quedaron ${resto}.` : `${(sinEmpezar || empezadas) === 1 ? 'Queda' : 'Quedan'} ${resto}.`) : 'No falta ninguna.'}</p>
+    </>}
     <dl className="grid gap-3 border-t pt-3 text-base sm:grid-cols-2">
-      <div><dt className="text-muted-foreground">Para cuándo</dt><dd className="font-semibold">{trabajo.plazo ? fechaColombiana(trabajo.plazo) : `Falta la fecha. La ceremonia es el ${fechaColombiana(trabajo.fecha_ceremonia)}`}</dd></div>
+      <div><dt className="text-muted-foreground">Para cuándo</dt><dd className="font-semibold">{trabajo.plazo ? fechaColombiana(trabajo.plazo) : `${trabajo.de_bodega ? '' : 'Falta la fecha. '}La ceremonia es el ${fechaColombiana(trabajo.fecha_ceremonia)}`}</dd></div>
       <div><dt className="text-muted-foreground">Quién se encarga</dt><dd className="font-semibold">{trabajo.responsable || 'Todavía nadie'}</dd></div>
     </dl>
   </section>;
@@ -266,17 +275,19 @@ function Corregir({ actorId, trabajo }) {
 
 function textoSalida(persona) {
   if (persona.prestadas > 0) return persona.devueltas >= persona.prestadas ? 'Prestada y devuelta.' : 'Prestada: falta que la devuelva.';
-  return persona.entregadas > 0 ? 'Ya se le entregó.' : 'Todavía no ha salido del Taller.';
+  return persona.entregadas > 0 ? 'Ya se le entregó.' : 'Todavía no ha salido para la ceremonia.';
 }
+
+const salio = persona => (persona.prestadas ?? 0) + (persona.entregadas ?? 0) > 0;
 
 /** Quién espera una prenda de este trabajo y cómo es la suya, sin abrir persona por persona. */
 function PersonasDelTrabajo({ actorId, trabajo }) {
   const [abierta, fijarAbierta] = useState(null);
   return <ul className="grid gap-3 lg:grid-cols-2">{trabajo.asignaciones.map(persona => {
-    const corregible = !trabajo.cancelada && trabajo.integridad !== 'inconsistente' && persona.estado !== 'lista';
+    const corregible = !trabajo.cancelada && trabajo.integridad !== 'inconsistente' && (trabajo.de_bodega ? !salio(persona) : persona.estado !== 'lista');
     const editando = corregible && abierta === persona.registro_id;
     return <li key={persona.registro_id} className={'flex flex-col gap-2 rounded-lg border p-4 text-base' + (editando ? ' lg:col-span-2' : '')}>
-      <EncabezadoTarjeta estado={<EstadoOperativo tono={persona.estado === 'lista' ? 'exito' : 'info'}>{etiquetasFabricacion[persona.estado]}</EstadoOperativo>}>
+      <EncabezadoTarjeta estado={!trabajo.de_bodega && <EstadoOperativo tono={persona.estado === 'lista' ? 'exito' : 'info'}>{etiquetasFabricacion[persona.estado]}</EstadoOperativo>}>
         <p className="font-semibold">{persona.nombre}{persona.cantidad > 1 ? ` (${persona.cantidad})` : ''}</p>
         {persona.programa && <p className="text-muted-foreground">{persona.programa}</p>}
       </EncabezadoTarjeta>
@@ -343,7 +354,8 @@ function Asignar({ actorId, trabajo }) {
   const consulta = useTaller(actorId, 'ceremonias/' + trabajo.ceremonia_id + '/inscritos', { q: buscar, clasificacion: 'efectivo', page: String(pagina) }, true);
   const lista = datosAutorizados(consulta);
   const disponibles = (lista?.data ?? []).filter(persona => persona.coincidencia !== 'indistinguible' && !trabajo.asignaciones.some(item => item.registro_id === persona.id));
-  const tope = trabajo.colectivo.por_hacer;
+  const tope = porNombrar(trabajo);
+  const sinNombre = trabajo.de_bodega ? 'sin nombre por salir' : 'sin empezar y sin nombre';
   const repetidas = elegidas.length > 1 ? camposPersonales.filter(campo => trabajo.campos.includes(campo) && (spec[campo] ?? '').trim()) : [];
   const nombres = elegidas.map(id => nombrados[id] ?? '');
   const enviar = () => void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/asignaciones', cuerpo: {
@@ -353,13 +365,13 @@ function Asignar({ actorId, trabajo }) {
   return <form className="grid gap-5" noValidate onSubmit={evento => {
     evento.preventDefault();
     if (escritura.ocupada) return;
-    const nuevo = elegidas.length === 0 ? 'Marca al menos una persona.' : elegidas.length > tope ? `Solo hay ${tope} sin empezar y sin nombre.` : '';
+    const nuevo = elegidas.length === 0 ? 'Marca al menos una persona.' : elegidas.length > tope ? `Solo hay ${tope} ${sinNombre}.` : '';
     fijarError(nuevo);
     if (nuevo) return;
     if (repetidas.length) fijarPorConfirmar(true);
     else enviar();
   }}>
-    <p className="text-base">Hay {tope} sin empezar y sin nombre. Poner un nombre no aumenta la cantidad.</p>
+    <p className="text-base">Hay {tope} {sinNombre}. Poner un nombre no aumenta la cantidad.</p>
     <label className={etiqueta} htmlFor="buscar-asignar">Nombre del graduando
       <input id="buscar-asignar" type="search" placeholder="Ejemplo: María Gómez" autoComplete="off" className={control} value={buscar} onChange={evento => { fijarBuscar(evento.target.value); fijarPagina(1); }} />
     </label>

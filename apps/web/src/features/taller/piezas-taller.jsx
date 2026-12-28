@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronDown, CircleDashed, Minus, Plus, Scissors, Shirt } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, CircleDashed, Minus, PackageOpen, Plus, Scissors, Shirt } from 'lucide-react';
 import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { useEstadoConexion } from '@/shared/components/indicador-conexion';
 import { Metrica } from '@/shared/components/metrica';
@@ -142,24 +142,33 @@ const cifras = [
   { id: 'por_hacer', nombre: 'Sin empezar', icono: CircleDashed },
   { id: 'en_elaboracion', nombre: 'Empezadas', icono: Scissors },
   { id: 'listas', nombre: 'Terminadas', icono: CheckCircle2 },
+  { id: 'ya_hechas', nombre: 'Ya vienen hechas', icono: PackageOpen },
 ];
 export const cifraValida = cifra => cifras.some(({ id }) => id === cifra) ? cifra : 'total';
 
+/** Si un trabajo suma en la cifra elegida. Es la misma regla con la que se cuentan. */
+export const enCifra = (trabajo, cifra) => trabajo.estado_necesidad === 'confirmado' && trabajo.modalidad !== 'consumible'
+  && (cifra === 'total' || (cifra === 'ya_hechas' ? !seHace(trabajo) : trabajo.saldos[cifra] > 0));
+
+/** Las prestadas y las que llegan hechas no tienen avance: se dice de dónde salen. */
+export const comoSale = trabajo => `${trabajo.saldos.confirmadas === 1 ? 'Ya viene hecha: se' : 'Ya vienen hechas: se'} ${trabajo.se_presta ? (trabajo.saldos.confirmadas === 1 ? 'presta' : 'prestan') : trabajo.saldos.confirmadas === 1 ? 'entrega' : 'entregan'} desde la bodega.`;
+
 function queCuenta(datos, cifra, ambito) {
-  const origen = `De las ${datos.total} en total, ${datos.se_hacen} se hacen en el Taller y ${datos.ya_hechas} ya vienen hechas, para prestar o entregar.`;
+  const origen = `Son de las ${datos.se_hacen} que se hacen en el Taller.`;
   return {
     total: `Todas las prendas que se necesitan ${ambito}. ${datos.se_hacen} se hacen en el Taller y ${datos.ya_hechas} ya vienen hechas, para prestar o entregar. No cuenta materiales como tela o hilo.`,
     por_hacer: `Prendas ${ambito} que nadie ha empezado a preparar. ${origen}`,
     en_elaboracion: `Prendas ${ambito} que ya se empezaron y todavía no están terminadas. ${origen}`,
-    listas: `Prendas ${ambito} que ya están terminadas, también las que ya se entregaron o prestaron. ${origen}`,
+    listas: `Prendas ${ambito} que ya están terminadas, también las que ya se entregaron. ${origen}`,
+    ya_hechas: `Prendas ${ambito} que se prestan o llegan hechas. Salen de la bodega: no hay que empezarlas ni terminarlas.`,
   }[cifra];
 }
 
-/** Las cuatro cifras de prendas, iguales en Hoy, la ficha, Producción y Administración. Sin empezar + Empezadas + Terminadas = total. */
+/** Las cifras de prendas, iguales en Hoy, la ficha, Producción y Administración. Sin empezar + Empezadas + Terminadas + Ya vienen hechas = total. */
 export function CifrasPrendas({ datos, actual, alElegir, ambito }) {
   const elegida = cifraValida(actual);
   return <section aria-label="Cuántas prendas" className="grid gap-3">
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 max-lg:[&>:first-child]:col-span-2 lg:grid-cols-5">
       {cifras.map(({ id, nombre, icono }) => <Metrica key={id} etiqueta={nombre} icono={icono} valor={datos?.[id]} sinDato="Consultando…"
         seleccionada={alElegir ? id === elegida : undefined} alAbrir={alElegir ? () => alElegir(id) : undefined} />)}
     </div>

@@ -22,6 +22,9 @@ class ProduccionTaller
     /** @var list<string> */
     public const MODALIDADES = ['reutilizable', 'elaborado', 'personalizado', 'consumible', 'terminado'];
 
+    /** @var list<string> Se prestan o llegan hechas: salen de lo contado en la bodega, sin pasar por Producción. */
+    public const DE_BODEGA = ['reutilizable', 'terminado'];
+
     /** @var array<string, string|null> */
     private const TRANSICIONES = [
         'por_hacer|en_elaboracion' => null,
@@ -217,9 +220,11 @@ class ProduccionTaller
             $plazo = array_key_exists('plazo', $datos) ? $datos['plazo'] : $fila->plazo_preparacion;
             $anterior = (int) $fila->cantidad_confirmada;
             $saldos = $this->saldosDe($fila);
-            $piso = $saldos['en_elaboracion'] + $saldos['listas'] + ($saldos['individual_por_hacer']);
+            $deBodega = self::saleDeBodega($articulo->modalidad);
+            $piso = $deBodega ? $saldos['individual'] : $saldos['en_elaboracion'] + $saldos['listas'] + $saldos['individual_por_hacer'];
             if ($cantidad < $piso) {
-                abort(422, 'No se puede dejar la cantidad por debajo del trabajo ya repartido o empezado.');
+                abort(422, $deBodega ? 'No se puede dejar la cantidad por debajo de las que ya tienen nombre ('.$piso.').'
+                    : 'No se puede dejar la cantidad por debajo del trabajo ya repartido o empezado.');
             }
             // ! Lo apartado, entregado o prestado para la ceremonia es un compromiso físico: la necesidad no baja de ahí.
             $comprometidas = (int) DB::table('apartados_taller')->where('renglon_id', $fila->id)->lockForUpdate()
@@ -228,15 +233,14 @@ class ProduccionTaller
                 abort(422, 'No se puede dejar la cantidad por debajo de lo ya separado, entregado o prestado ('.$comprometidas.'). Primero deja de separar las que sobran.');
             }
             $porHacer = (int) $fila->colectivo_por_hacer + ($cantidad - $anterior);
-            if ($porHacer < 0) {
+            if (! $deBodega && $porHacer < 0) {
                 abort(422, 'No hay suficientes unidades por hacer para ese cambio.');
             }
             $this->conservarEspecificacionYaTrabajada($fila, $especificacion);
             $revision = (int) $fila->revision + 1;
             $cambiaSpec = $this->decodificar($fila->especificacion) != $especificacion;
-            DB::table('renglones_preparacion')->where('id', $fila->id)->update([
+            DB::table('renglones_preparacion')->where('id', $fila->id)->update(($deBodega ? $this->ajustarColectivo($fila, $cantidad - $anterior) : ['colectivo_por_hacer' => $porHacer]) + [
                 'cantidad_confirmada' => $cantidad,
-                'colectivo_por_hacer' => $porHacer,
                 'plazo_preparacion' => $plazo,
                 'responsable_id' => $responsable,
                 'especificacion' => $especificacion === null ? null : json_encode($especificacion, JSON_THROW_ON_ERROR),
@@ -317,6 +321,7 @@ class ProduccionTaller
         ], null, $renglon, function (User $cuenta, object $fila) use ($capacidad): array {
             $this->exigirVigente($this->ceremoniaDe($fila));
             $this->exigirTrabajo($fila);
+            $this->exigirQueSeHaga($fila);
             $articulo = $this->articuloParaNecesidad((int) $fila->articulo_id, false);
             $recurso = DB::table('capacidades_preparacion')->where('id', $capacidad)->lockForUpdate()->first();
             abort_if($recurso === null, 404);
@@ -360,8 +365,10 @@ class ProduccionTaller
             }
             $cantidad = (int) $datos['cantidad'];
             $this->validarCantidad($cantidad);
-            if ((int) $fila->colectivo_por_hacer < $cantidad) {
-                abort(422, 'Solo hay '.$fila->colectivo_por_hacer.' sin empezar y sin nombre.');
+            $deBodega = $this->renglonDeBodega($fila);
+            $libres = $deBodega ? $this->sinNombrePorSalir($fila) : (int) $fila->colectivo_por_hacer;
+            if ($libres < $cantidad) {
+                abort(422, 'Solo hay '.$libres.($deBodega ? ' sin nombre por salir.' : ' sin empezar y sin nombre.'));
             }
             $ceremonia = $this->ceremoniaDe($fila);
             $personas = DB::table('registros as registro')
@@ -406,8 +413,7 @@ class ProduccionTaller
                 ]);
             }
             $revision = (int) $fila->revision + 1;
-            DB::table('renglones_preparacion')->where('id', $fila->id)->update([
-                'colectivo_por_hacer' => (int) $fila->colectivo_por_hacer - $cantidad,
+            DB::table('renglones_preparacion')->where('id', $fila->id)->update($this->ajustarColectivo($fila, -$cantidad) + [
                 'revision' => $revision, 'updated_at' => $ahora,
             ]);
             $this->revision((int) $fila->id, $revision, (int) $fila->cantidad_confirmada, (int) $fila->cantidad_confirmada, 'confirmado', 'confirmado', $cuenta->id, 'Se asignó cobertura individual sin aumentar la cantidad.', ['registros' => $registros, 'cantidad' => $cantidad]);
@@ -445,12 +451,18 @@ class ProduccionTaller
                 ->where('cubierta.renglon_id', $fila->id)->where('cubierta.registro_id', $registro)
                 ->lockForUpdate()->first(['cubierta.id', 'cubierta.estado', 'cubierta.cantidad', 'cubierta.especificacion', 'graduando.nombre_completo']);
             abort_if($cubierta === null, 422, 'Esa persona no tiene esta prenda asignada.');
-            abort_if($cubierta->estado === 'lista', 422, 'La prenda ya está lista. Devuélvela primero a elaboración en «Corregir una prenda lista».');
+            $deBodega = $this->renglonDeBodega($fila);
+            if ($deBodega) {
+                abort_if(DB::table('salidas_taller')->where('renglon_id', $fila->id)->where('registro_id', $registro)->exists(), 422,
+                    'La prenda de '.$cubierta->nombre_completo.' ya salió de la bodega. Ya no se puede cambiar.');
+            } else {
+                abort_if($cubierta->estado === 'lista', 422, 'La prenda ya está lista. Devuélvela primero a elaboración en «Corregir una prenda lista».');
+            }
             $anterior = $this->decodificar($cubierta->especificacion) ?? $this->decodificar($fila->especificacion);
             $revision = (int) $fila->revision + 1;
             $cambios = ['revision' => $revision, 'updated_at' => now()];
             if ($accion === 'quitar') {
-                abort_unless($cubierta->estado === 'por_hacer', 422, 'La prenda ya se empezó: no se puede quitar. Corrige sus características.');
+                abort_unless($deBodega || $cubierta->estado === 'por_hacer', 422, 'La prenda ya se empezó: no se puede quitar. Corrige sus características.');
                 DB::table('cubiertas_preparacion')->where('id', $cubierta->id)->delete();
                 $cambios['colectivo_por_hacer'] = (int) $fila->colectivo_por_hacer + (int) $cubierta->cantidad;
                 $nueva = null;
@@ -512,6 +524,7 @@ class ProduccionTaller
         ], null, $renglon, function (User $cuenta, object $fila) use ($datos, $registros, $origen, $destino, $causa): array {
             $this->exigirVigente($this->ceremoniaDe($fila));
             $this->exigirTrabajo($fila);
+            $this->exigirQueSeHaga($fila);
             $cantidad = (int) $datos['cantidad'];
             $this->validarCantidad($cantidad);
             $ambito = $datos['ambito'];
@@ -632,6 +645,7 @@ class ProduccionTaller
         ], null, $renglon, function (User $cuenta, object $fila) use ($datos, $fechas): array {
             $this->exigirVigente($this->ceremoniaDe($fila));
             $this->exigirTrabajo($fila);
+            $this->exigirQueSeHaga($fila);
             $articulo = $this->articuloParaNecesidad((int) $fila->articulo_id, false);
             $ritmo = (int) $datos['unidades_por_jornada'];
             if ($ritmo < 1) {
@@ -765,6 +779,10 @@ class ProduccionTaller
         $ingresadas = (int) DB::table('renglones_preparacion')->where('id', $renglon)->value('ingresadas_inventario');
         $salidas = (int) DB::table('salidas_taller')->where('renglon_id', $renglon)->sum('cantidad');
         $trabajo['corregibles'] = max(0, $trabajo['saldos']['listas'] - max($ingresadas, $salidas));
+        // * A cuántas se les puede poner nombre: en las de bodega, las del grupo que todavía no han salido.
+        $trabajo['asignables'] = $trabajo['de_bodega']
+            ? $this->sinNombrePorSalir(DB::table('renglones_preparacion')->where('id', $renglon)->first())
+            : $trabajo['colectivo']['por_hacer'];
 
         return ['generado_en' => now()->toIso8601String(), 'data' => $trabajo];
     }
@@ -929,6 +947,7 @@ class ProduccionTaller
                     'renglon_id' => (int) $prenda->renglon_id,
                     'plazo' => $prenda->plazo_preparacion === null ? null : substr((string) $prenda->plazo_preparacion, 0, 10),
                     'se_presta' => $prenda->modalidad === 'reutilizable' || (bool) $prenda->reutilizable,
+                    'de_bodega' => self::saleDeBodega($prenda->modalidad),
                     'articulo' => $prenda->nombre,
                     'referencia' => $prenda->referencia,
                     'variante' => $prenda->variante,
@@ -983,7 +1002,7 @@ class ProduccionTaller
     }
 
     /**
-     * Sin empezar + empezadas + terminadas = total. Las que se hacen en Taller y las que ya vienen hechas también suman el total.
+     * Sin empezar + empezadas + terminadas = las que se hacen en Taller. Con las que ya vienen hechas suman el total.
      *
      * @param  list<array<string, mixed>>  $trabajos
      * @return array<string, int>
@@ -1084,7 +1103,8 @@ class ProduccionTaller
                 $tareas[] = ['tipo' => 'terminar', 'paso' => $trabajo['saldos']['en_elaboracion'] > 0 ? 'terminar' : 'empezar', 'cantidad' => $pendientes,
                     'urgente' => $fecha <= $hoy || ($trabajo['estimacion']['riesgo_jornadas'] ?? 0) > 0] + $base;
             }
-            $porSalir = $trabajo['saldos']['listas'] - (int) ($salidas[$trabajo['id']] ?? 0);
+            // * De lo que se hace sale lo terminado; lo que ya viene hecho sale directo de la bodega.
+            $porSalir = ($trabajo['de_bodega'] ? (int) $trabajo['saldos']['confirmadas'] : $trabajo['saldos']['listas']) - (int) ($salidas[$trabajo['id']] ?? 0);
             if ($porSalir <= 0 || ! isset($bodega[$trabajo['id']]) || $this->claves->plegar((string) $trabajo['unidad']) !== 'pieza') {
                 continue;
             }
@@ -1165,6 +1185,7 @@ class ProduccionTaller
         $filas = $this->consultaBase(true)->where('evento.id', $evento)->get();
         $cubiertas = $this->cubiertas($filas->pluck('id')->map(fn ($id) => (int) $id)->all());
         $saldos = $filas->map(fn ($fila) => $this->proyectarFila($fila, $cubiertas, [], [], false)['saldos']);
+        $yaHechas = $filas->filter(fn ($fila) => self::saleDeBodega($fila->modalidad))->sum('cantidad_confirmada');
         $ceremonias = DB::table('ceremonias')->where('evento_id', $evento)->pluck('id');
 
         return [
@@ -1174,6 +1195,7 @@ class ProduccionTaller
                 'por_hacer' => (int) $saldos->sum('por_hacer'),
                 'en_elaboracion' => (int) $saldos->sum('en_elaboracion'),
                 'listas' => (int) $saldos->sum('listas'),
+                'ya_hechas' => (int) $yaHechas,
                 'apartadas' => (int) DB::table('apartados_taller')->whereIn('ceremonia_id', $ceremonias)->sum('pendientes'),
                 'prestadas' => (int) DB::table('custodias_taller')->whereIn('ceremonia_id', $ceremonias)
                     ->selectRaw('COALESCE(SUM(prestadas - devueltas_aptas - devueltas_danadas - devueltas_inspeccion), 0) as total')->value('total'),
@@ -1194,6 +1216,7 @@ class ProduccionTaller
             ->join('eventos as evento', 'evento.id', '=', 'ceremonia.evento_id')
             ->join('articulos_taller as articulo', 'articulo.id', '=', 'renglon.articulo_id')
             ->whereIn('vinculo.capacidad_id', $capacidadIds)
+            ->whereNotIn('articulo.modalidad', self::DE_BODEGA)
             ->where('renglon.estado', 'confirmado')
             ->whereNull('evento.cancelado_en')
             ->get([
@@ -1289,15 +1312,18 @@ class ProduccionTaller
 
     private function reintentar(callable $operacion): mixed
     {
-        try {
-            return $operacion();
-        } catch (QueryException $error) {
-            $mensaje = $error->getMessage();
-            if (! str_contains($mensaje, '1213') && ! str_contains($mensaje, 'Deadlock') && ! str_contains($mensaje, 'operaciones_taller_intencion')) {
-                throw $error;
+        // * Dos personas registrando a la vez pueden chocar más de una vez seguida. Cada intento es una transacción completa.
+        for ($intento = 1; ; $intento++) {
+            try {
+                return $operacion();
+            } catch (QueryException $error) {
+                $mensaje = $error->getMessage();
+                $choque = str_contains($mensaje, '1213') || str_contains($mensaje, 'Deadlock') || str_contains($mensaje, 'operaciones_taller_intencion');
+                if (! $choque || $intento === 4) {
+                    throw $error;
+                }
+                usleep(random_int(10, 40) * 1000 * $intento);
             }
-
-            return $operacion();
         }
     }
 
@@ -1546,10 +1572,13 @@ class ProduccionTaller
     private function proyectarFila(object $fila, array $cubiertas, array $avisos, array $estimacion, bool $conPersonas, ?array $recurso = null): array
     {
         $propias = $cubiertas[(int) $fila->id] ?? [];
+        $deBodega = self::saleDeBodega($fila->modalidad);
         $individual = ['por_hacer' => 0, 'en_elaboracion' => 0, 'listas' => 0, 'personas' => count($propias)];
         $personas = [];
         foreach ($propias as $cubierta) {
-            $clave = $cubierta->estado === 'lista' ? 'listas' : $cubierta->estado;
+            // * Una prenda de bodega no tiene pasos: lo que se haya anotado antes solo queda en el historial.
+            $estado = $deBodega ? 'por_hacer' : $cubierta->estado;
+            $clave = $estado === 'lista' ? 'listas' : $estado;
             $individual[$clave] += (int) $cubierta->cantidad;
             if ($conPersonas) {
                 $personas[] = [
@@ -1557,18 +1586,21 @@ class ProduccionTaller
                     'nombre' => $cubierta->nombre_completo,
                     'programa' => $cubierta->programa_academico,
                     'cantidad' => (int) $cubierta->cantidad,
-                    'estado' => $cubierta->estado,
+                    'estado' => $estado,
                     'especificacion' => $this->decodificar($cubierta->especificacion) ?? $this->decodificar($fila->especificacion),
-                    'especificacion_anterior' => $cubierta->estado !== 'por_hacer' && (int) $cubierta->revision_especificacion < (int) $fila->revision_especificacion,
+                    'especificacion_anterior' => $estado !== 'por_hacer' && (int) $cubierta->revision_especificacion < (int) $fila->revision_especificacion,
                 ];
             }
         }
-        $porHacer = (int) $fila->colectivo_por_hacer + $individual['por_hacer'];
-        $elaboracion = (int) $fila->colectivo_en_elaboracion + $individual['en_elaboracion'];
-        $listas = (int) $fila->colectivo_listas + $individual['listas'];
+        $colectivo = $deBodega
+            ? ['por_hacer' => $this->colectivoTotal($fila), 'en_elaboracion' => 0, 'listas' => 0]
+            : ['por_hacer' => (int) $fila->colectivo_por_hacer, 'en_elaboracion' => (int) $fila->colectivo_en_elaboracion, 'listas' => (int) $fila->colectivo_listas];
+        $porHacer = $colectivo['por_hacer'] + $individual['por_hacer'];
+        $elaboracion = $colectivo['en_elaboracion'] + $individual['en_elaboracion'];
+        $listas = $colectivo['listas'] + $individual['listas'];
         $confirmadas = $fila->cantidad_confirmada === null ? null : (int) $fila->cantidad_confirmada;
         $consistente = $confirmadas !== null && $porHacer + $elaboracion + $listas === $confirmadas;
-        $pendientes = $confirmadas === null ? 0 : $confirmadas - $listas;
+        $pendientes = $confirmadas === null || $deBodega ? 0 : $confirmadas - $listas;
         $hoy = Evento::fechaOperativa();
         $plazo = $fila->plazo_preparacion === null ? null : substr((string) $fila->plazo_preparacion, 0, 10);
         $fecha = substr((string) $fila->fecha, 0, 10);
@@ -1606,17 +1638,14 @@ class ProduccionTaller
             'especificacion' => $this->decodificar($fila->especificacion),
             'saldos' => [
                 'confirmadas' => $confirmadas,
-                'por_hacer' => $porHacer,
+                // ! Lo que ya viene hecho no es trabajo por hacer ni terminado: solo suma en la cantidad confirmada.
+                'por_hacer' => $deBodega ? 0 : $porHacer,
                 'en_elaboracion' => $elaboracion,
                 'listas' => $listas,
                 'pendientes' => max(0, $pendientes),
-                'avance' => $confirmadas === null ? null : $listas.'/'.$confirmadas,
+                'avance' => $confirmadas === null || $deBodega ? null : $listas.'/'.$confirmadas,
             ],
-            'colectivo' => [
-                'por_hacer' => (int) $fila->colectivo_por_hacer,
-                'en_elaboracion' => (int) $fila->colectivo_en_elaboracion,
-                'listas' => (int) $fila->colectivo_listas,
-            ],
+            'colectivo' => $colectivo,
             'individual' => $individual,
             'asignaciones' => $personas,
             'integridad' => $confirmadas === null || $consistente ? 'consistente' : 'inconsistente',
@@ -1626,6 +1655,7 @@ class ProduccionTaller
             'situacion' => $fila->cancelado_en !== null ? 'cancelada' : ($fecha !== '' && $fecha < $hoy ? 'realizada' : 'vigente'),
             'modalidad' => $fila->modalidad,
             'se_presta' => $fila->modalidad === 'reutilizable' || (bool) $fila->reutilizable,
+            'de_bodega' => $deBodega,
             'ingresadas' => (int) $fila->ingresadas_inventario,
             'cambios' => $cambios,
             'avisos' => $avisos[(int) $fila->id] ?? [],
@@ -1656,7 +1686,9 @@ class ProduccionTaller
             $antes = $this->fechaHumana((string) ($corte['fecha'] ?? ''));
             $cambios[] = [
                 'que' => 'Cambió la fecha de la ceremonia: antes era el '.$antes.' y ahora es el '.$this->fechaHumana($fecha).'.',
-                'hacer' => 'Mira si alcanzas a terminar. Si hace falta, cambia la fecha para tenerlas listas en «Qué prendas». Después toca «Ya lo revisé».',
+                'hacer' => self::saleDeBodega($fila->modalidad)
+                    ? 'Mira si las prendas estarán en la bodega para esa fecha. Después toca «Ya lo revisé».'
+                    : 'Mira si alcanzas a terminar. Si hace falta, cambia la fecha para tenerlas listas en «Qué prendas». Después toca «Ya lo revisé».',
             ];
         }
         if ((int) ($corte['inscritos_efectivos'] ?? -1) !== (int) $fila->inscritos_efectivos) {
@@ -1767,6 +1799,9 @@ class ProduccionTaller
         }
         if ($fila->estado !== 'confirmado') {
             return $this->vacioEstimacion('sin_capacidad', 'Todavía no se ha decidido cuántas se necesitan.');
+        }
+        if (self::saleDeBodega($fila->modalidad)) {
+            return $this->vacioEstimacion('sin_datos', 'Ya viene hecha: sale de la bodega y no hay tiempo de trabajo que calcular.');
         }
         $plazo = $fila->plazo_preparacion === null ? null : substr((string) $fila->plazo_preparacion, 0, 10);
         if ($plazo === null && $vinculo === null) {
@@ -1960,7 +1995,51 @@ class ProduccionTaller
         }
     }
 
-    /** @return array{por_hacer: int, en_elaboracion: int, listas: int, individual_por_hacer: int} */
+    public static function saleDeBodega(?string $modalidad): bool
+    {
+        return in_array($modalidad, self::DE_BODEGA, true);
+    }
+
+    private function renglonDeBodega(object $fila): bool
+    {
+        return $fila->articulo_id !== null
+            && self::saleDeBodega(DB::table('articulos_taller')->where('id', $fila->articulo_id)->value('modalidad'));
+    }
+
+    private function exigirQueSeHaga(object $fila): void
+    {
+        abort_if($this->renglonDeBodega($fila), 422, 'Esta prenda ya viene hecha: no se empieza ni se termina. Sale de la bodega, en «Entregar y recibir».');
+    }
+
+    private function colectivoTotal(object $fila): int
+    {
+        return (int) $fila->colectivo_por_hacer + (int) $fila->colectivo_en_elaboracion + (int) $fila->colectivo_listas;
+    }
+
+    private function sinNombrePorSalir(object $fila): int
+    {
+        return max(0, $this->colectivoTotal($fila) - (int) DB::table('salidas_taller')->where('renglon_id', $fila->id)->whereNull('registro_id')->sum('cantidad'));
+    }
+
+    /**
+     * Suma o resta prendas sin nombre. Al restar toma primero las que están sin empezar. Solo una prenda de bodega
+     * con anotaciones anteriores llega a las otras columnas: sus pasos ya no cuentan, pero la suma debe cuadrar.
+     *
+     * @return array<string, int>
+     */
+    private function ajustarColectivo(object $fila, int $cambio): array
+    {
+        $columnas = [];
+        foreach (['colectivo_por_hacer', 'colectivo_en_elaboracion', 'colectivo_listas'] as $columna) {
+            $valor = (int) $fila->{$columna} + $cambio;
+            $columnas[$columna] = max(0, $valor);
+            $cambio = min(0, $valor);
+        }
+
+        return $columnas;
+    }
+
+    /** @return array{por_hacer: int, en_elaboracion: int, listas: int, individual_por_hacer: int, individual: int} */
     private function saldosDe(object $fila): array
     {
         $individual = ['por_hacer' => 0, 'en_elaboracion' => 0, 'lista' => 0];
@@ -1973,6 +2052,7 @@ class ProduccionTaller
             'en_elaboracion' => (int) $fila->colectivo_en_elaboracion + $individual['en_elaboracion'],
             'listas' => (int) $fila->colectivo_listas + $individual['lista'],
             'individual_por_hacer' => $individual['por_hacer'],
+            'individual' => array_sum($individual),
         ];
     }
 
@@ -1982,9 +2062,14 @@ class ProduccionTaller
         $saldos = $this->saldosDe($fila);
         abort_unless((int) $fila->cantidad_confirmada === $saldos['por_hacer'] + $saldos['en_elaboracion'] + $saldos['listas'], 422, 'La operación dejaría las cantidades inconsistentes.');
         abort_unless($saldos['por_hacer'] >= 0 && $saldos['en_elaboracion'] >= 0 && $saldos['listas'] >= 0, 422, 'Una cantidad no puede quedar negativa.');
+        $salidas = DB::table('salidas_taller')->where('renglon_id', $renglon)->groupBy('registro_id')->selectRaw('registro_id, SUM(cantidad) as total')->get();
+        if ($this->renglonDeBodega($fila)) {
+            abort_if($this->colectivoTotal($fila) < (int) $salidas->whereNull('registro_id')->sum('total'), 422, 'Las prendas sin nombre no pueden ser menos que las que ya salieron para el grupo.');
+
+            return;
+        }
         // ! Lo que ya entró al inventario o salió hacia la ceremonia no puede volver a producción.
         abort_if($saldos['listas'] < (int) ($fila->ingresadas_inventario ?? 0), 422, 'Esas prendas ya están guardadas en la bodega. Ya no pueden volver a Producción.');
-        $salidas = DB::table('salidas_taller')->where('renglon_id', $renglon)->groupBy('registro_id')->selectRaw('registro_id, SUM(cantidad) as total')->get();
         abort_if((int) $fila->colectivo_listas < (int) $salidas->whereNull('registro_id')->sum('total'), 422, 'Esas prendas ya se entregaron o prestaron. No pueden volver a producción.');
         foreach ($salidas->whereNotNull('registro_id') as $salida) {
             $lista = (int) DB::table('cubiertas_preparacion')->where('renglon_id', $renglon)->where('registro_id', $salida->registro_id)->where('estado', 'lista')->value('cantidad');

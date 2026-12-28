@@ -561,12 +561,12 @@ class TallerProduccionTest extends CasoMySql
         DB::table('eventos')->where('id', $cancelada->evento_id)->update(['cancelado_en' => now()]);
         $this->actingAs($taller, 'web');
 
-        // Hoy: 5 + 10 + 6. Ni la pasada, ni la cancelada, ni la ajena, ni el material.
-        $prendas = ['total' => 21, 'por_hacer' => 14, 'en_elaboracion' => 2, 'listas' => 5, 'se_hacen' => 15, 'ya_hechas' => 6];
+        // Hoy: 5 + 10 + 6. Ni la pasada, ni la cancelada, ni la ajena, ni el material. Las togas prestadas no son trabajo por hacer.
+        $prendas = ['total' => 21, 'por_hacer' => 8, 'en_elaboracion' => 2, 'listas' => 5, 'se_hacen' => 15, 'ya_hechas' => 6];
         $panel = $this->conContrato()->getJson('/api/taller/panel')->assertOk()->json('produccion');
         $this->assertSame($prendas, $panel['prendas']);
-        $this->assertSame($prendas['total'], $prendas['por_hacer'] + $prendas['en_elaboracion'] + $prendas['listas']);
-        $this->assertSame([16, 5], [$panel['pendientes'], $panel['listas']]);
+        $this->assertSame($prendas['total'], $prendas['por_hacer'] + $prendas['en_elaboracion'] + $prendas['listas'] + $prendas['ya_hechas']);
+        $this->assertSame([10, 5], [$panel['pendientes'], $panel['listas']]);
         $this->assertSame([[$hoy->id, 5], [$futura->id, 16]], array_map(fn ($fila) => [$fila['id'], $fila['total']], $panel['por_ceremonia']));
 
         // La que ya pasó se avisa aparte, con lo que quedó sin terminar.

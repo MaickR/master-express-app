@@ -117,7 +117,7 @@ const ayudas = {
   'portal-graduando': ['Ayuda del portal', 'Ves el estado de tu cuenta y, cuando esté unida a tu graduación, tus ceremonias.', 'MasterExpress une la cuenta y hace la inscripción.'],
   'portal-institucion': ['Ayuda del portal institucional', 'Consultas las instituciones y la programación que representas.', 'Esta vista no administra dinero ni cuentas internas.'],
   'panel-taller': ['Ayuda de Hoy', 'Toca una cifra para ver solo esas tareas. Cada tarea tiene un botón que te lleva al lugar exacto.', 'Los graduandos no son prendas. Solo suman las prendas que ya se decidió que se necesitan.'],
-  'produccion-taller': ['Ayuda de producción', 'Los filtros dicen cuántos trabajos trae cada uno. Abre el que sea para antes.', 'Una prenda terminada todavía no está entregada: eso se hace en su ceremonia.'],
+  'produccion-taller': ['Ayuda de producción', 'Los filtros dicen cuántos trabajos trae cada uno. Las que se prestan o llegan hechas no se empiezan ni se terminan: salen de la bodega.', 'Una prenda terminada todavía no está entregada: eso se hace en su ceremonia.'],
   'avance-taller': ['Ayuda para anotar', 'Anota solo las que acabas de empezar o de terminar, no el total.', 'Sin conexión no se envía nada. Si se cortó mientras enviabas, comprueba el resultado antes de registrar otra vez.'],
   'prendas-taller': ['Ayuda de prendas', 'Aquí está la lista de prendas y materiales que se pueden pedir en una ceremonia.', '«Dejar de usar» no borra nada: lo anotado se conserva y la puedes volver a usar.'],
   'ceremonias-taller': ['Ayuda de ceremonias', 'Busca una graduación por institución, nombre, fecha o sede.', 'Una ceremonia cancelada sigue visible en su filtro.'],

@@ -59,7 +59,6 @@ class TallerInventarioConcurrenciaTest extends TestCase
 
             // Doble toque en «Entregar»: una sola salida, un solo préstamo y la misma constancia.
             $this->reiniciar();
-            DB::table('renglones_preparacion')->whereIn('id', [$r1, $r2])->update(['colectivo_por_hacer' => 0, 'colectivo_listas' => 10]);
             $pedido = ['accion' => 'entregas', 'actor' => $uno, 'renglon' => $r1, 'revision' => 1, 'revision_existencia' => $revision(), 'cantidad' => 3, 'intencion' => (string) Str::uuid()];
             $salidas = $this->competir($pedido, $pedido, 'operaciones_taller', 'users', 'compitiendo');
             $this->assertSame([200, 200], [$this->http($salidas[0]), $this->http($salidas[1])], $salidas[0].$salidas[1]);

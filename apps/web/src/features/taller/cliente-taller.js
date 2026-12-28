@@ -67,10 +67,10 @@ export const trabajoTaller = z.object({
     estado: z.enum(['por_hacer', 'en_elaboracion', 'lista']), especificacion, especificacion_anterior: z.boolean(),
     entregadas: cantidad.optional(), prestadas: cantidad.optional(), devueltas: cantidad.optional(),
   })),
-  corregibles: cantidad.optional(),
+  corregibles: cantidad.optional(), asignables: cantidad.optional(),
   integridad: z.enum(['consistente', 'inconsistente']), diferencias: z.array(z.string()),
   por_reconocer: z.boolean(), cancelada: z.boolean(), situacion: z.enum(['vigente', 'realizada', 'cancelada']),
-  modalidad: z.string().nullable(), se_presta: z.boolean(), ingresadas: cantidad,
+  modalidad: z.string().nullable(), se_presta: z.boolean(), de_bodega: z.boolean(), ingresadas: cantidad,
   cambios: z.array(z.object({ que: z.string(), hacer: z.string() })),
   avisos: z.array(z.object({ id: cantidad.positive(), texto: z.string(), origen: z.literal('manual') })),
   estimacion, inscritos_efectivos: cantidad, inscripciones_provisionales: cantidad, estimacion_asistentes: cantidad.nullable(),
@@ -157,7 +157,7 @@ export function useTaller(actorId, recurso, filtros, habilitada = true, esquema 
         prendas: z.array(z.object({
           id: cantidad.positive(), articulo: z.string(), referencia: z.string(), variante: z.string().nullable(),
           cantidad: cantidad, estado: z.enum(['por_hacer', 'en_elaboracion', 'lista']), especificacion, renglon_id: cantidad.positive(), plazo: z.string().nullable(),
-          se_presta: z.boolean(), entregadas: cantidad, prestadas: cantidad, devueltas: cantidad, salida_en: z.string().nullable(),
+          se_presta: z.boolean(), de_bodega: z.boolean(), entregadas: cantidad, prestadas: cantidad, devueltas: cantidad, salida_en: z.string().nullable(),
         })),
       }) }).parse(datos);
       if (recurso.endsWith('/inscritos') && !/\/inscritos\/\d+$/.test(recurso)) return pagina(inscrito).extend({ generado_en: z.string() }).parse(datos);

@@ -7,13 +7,13 @@ import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { datosAutorizados, useTaller, validarCantidad } from './cliente-taller';
 import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
 import {
-  accionDe, avance, AvisoConsulta, Barra, CamposEspecificacion, CifrasPrendas, cifraValida, control, enFrase, ErrorCampo, etiqueta,
+  accionDe, avance, AvisoConsulta, Barra, CamposEspecificacion, CifrasPrendas, cifraValida, comoSale, control, enCifra, enFrase, ErrorCampo, etiqueta,
   Guardado, nombreArticulo, OpcionesClaras, primarioTarjeta, secundario, secundarioTarjeta, seHizo, sumarPrendas, textoEspecificacion,
 } from './piezas-taller';
 import { useLlegada, useRegreso } from './regreso-taller';
 
 const decisiones = [
-  ['confirmado', 'Sí se necesita', 'Suma en las cifras y se puede empezar a preparar.'],
+  ['confirmado', 'Sí se necesita', 'Suma en las cifras de la ceremonia.'],
   ['por_definir', 'Todavía no sé', 'Queda anotada para decidirla después. No suma.'],
   ['no_requerido', 'No se necesita', 'Queda anotado que esta ceremonia no la lleva.'],
 ];
@@ -66,7 +66,7 @@ export function PreparacionCeremonia({ actorId, ceremoniaId, ceremonia, cifra, a
   useRegreso(volvioDe && 'abrir-trabajo-' + volvioDe, Boolean(datos));
   const filas = datos?.data ?? [];
   const actual = cifraValida(cifra);
-  const visibles = cancelada || actual === 'total' ? filas : filas.filter(fila => fila.estado_necesidad === 'confirmado' && fila.modalidad !== 'consumible' && fila.saldos[actual] > 0);
+  const visibles = cancelada || actual === 'total' ? filas : filas.filter(fila => enCifra(fila, actual));
   const porDecidir = filas.filter(fila => fila.estado_necesidad === 'por_definir').length;
   return <section className="grid gap-4" aria-labelledby="titulo-necesidades">
     <h2 id="titulo-necesidades" className="scroll-mt-20 font-heading text-xl font-semibold">Qué prendas</h2>
@@ -111,6 +111,7 @@ const estados = {
 
 function EstadoPrenda({ fila }) {
   if (fila.estado_necesidad === 'confirmado' && fila.situacion === 'vigente') {
+    if (fila.de_bodega) return <EstadoOperativo>Sale de la bodega</EstadoOperativo>;
     const { pendientes } = fila.saldos;
     return <EstadoOperativo tono={pendientes > 0 ? 'info' : 'exito'}>{pendientes === 0 ? 'Terminadas' : pendientes === 1 ? 'Falta 1' : `Faltan ${pendientes}`}</EstadoOperativo>;
   }
@@ -171,7 +172,7 @@ function Prenda({ actorId, fila, responsables, abierta, alAlternar, alAbrirTraba
     if (confirmada || valores.estado === 'confirmado') {
       const { valor, error: problema } = validarCantidad(valores.cantidad);
       if (problema) nuevos.cantidad = problema;
-      else if (confirmada && valor < piso) nuevos.cantidad = `No puede ser menor que ${piso}: ya hay prendas empezadas, terminadas o con nombre.`;
+      else if (confirmada && valor < piso) nuevos.cantidad = `No puede ser menor que ${piso}: ${fila.de_bodega ? 'son las que ya tienen nombre' : 'ya hay prendas empezadas, terminadas o con nombre'}.`;
       else cuerpo.cantidad = valor;
     }
     if (confirmada) {
@@ -217,14 +218,14 @@ function Prenda({ actorId, fila, responsables, abierta, alAlternar, alAbrirTraba
     {confirmada && !abierta && <>
       <dl>
         <Dato nombre="Cuántas">{fila.saldos.confirmadas}</Dato>
-        <Dato nombre="Para cuándo">{fila.plazo ? fechaColombiana(fila.plazo) : 'Falta la fecha'}</Dato>
+        <Dato nombre="Para cuándo">{fila.plazo ? fechaColombiana(fila.plazo) : fila.de_bodega ? 'Para la ceremonia' : 'Falta la fecha'}</Dato>
         <Dato nombre="Quién se encarga">{fila.responsable || 'Todavía nadie'}</Dato>
         {textoEspecificacion(fila.especificacion) && <Dato nombre="Cómo es">{textoEspecificacion(fila.especificacion)}</Dato>}
       </dl>
-      <div className="grid gap-2">
+      {fila.de_bodega ? <p className="text-base">{comoSale(fila)}</p> : <div className="grid gap-2">
         <Barra listas={fila.saldos.listas} total={fila.saldos.confirmadas ?? 0} />
         <p className="text-base">{avance(fila.saldos)}</p>
-      </div>
+      </div>}
     </>}
     {/* * Sin formulario a la vista, la tarjeta conserva la confirmación o lo que falte comprobar. */}
     {!abierta && <><Guardado escritura={escritura} /><Recuperacion escritura={escritura} /></>}

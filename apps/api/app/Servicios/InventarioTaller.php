@@ -158,7 +158,7 @@ class InventarioTaller
             ->where('renglon.estado', 'confirmado')
             ->orderBy('renglon.id')
             ->get([
-                'renglon.id', 'renglon.finalidad', 'renglon.cantidad_confirmada', 'renglon.colectivo_listas', 'renglon.ingresadas_inventario',
+                'renglon.id', 'renglon.finalidad', 'renglon.cantidad_confirmada', 'renglon.colectivo_por_hacer', 'renglon.colectivo_en_elaboracion', 'renglon.colectivo_listas', 'renglon.ingresadas_inventario',
                 'renglon.revision', 'renglon.especificacion', 'articulo.id as articulo_id', 'articulo.nombre as articulo', 'articulo.referencia',
                 'articulo.variante', 'articulo.unidad_base', 'articulo.unidad_normalizada', 'articulo.modalidad', 'articulo.reutilizable',
                 'articulo.activo',
@@ -193,7 +193,9 @@ class InventarioTaller
             $entregadas = (int) $propios->sum('entregadas');
             $prestadas = (int) $propios->sum('prestadas');
             $confirmadas = (int) $fila->cantidad_confirmada;
-            $listas = (int) $fila->colectivo_listas + (int) ($listasIndividuales[$fila->id] ?? 0);
+            // * Lo que ya viene hecho no se cuenta como terminado: puede salir todo lo confirmado que esté en la bodega.
+            $deBodega = ProduccionTaller::saleDeBodega($fila->modalidad);
+            $listas = $deBodega ? 0 : (int) $fila->colectivo_listas + (int) ($listasIndividuales[$fila->id] ?? 0);
             $porCubrir = max(0, $confirmadas - $pendientes - $entregadas - $prestadas);
             $porIngresar = $this->seHaceEnTaller($fila) ? max(0, $listas - (int) $fila->ingresadas_inventario) : 0;
             // * Tope de una entrega en un paso: lo ya separado más lo que todavía se puede separar.
@@ -238,7 +240,7 @@ class InventarioTaller
             $contadas = count(array_filter($disponibles, fn (array $sitio): bool => $sitio['contada']));
             $visibles = $contadas === 0 ? null : array_sum(array_column($disponibles, 'disponibles'));
             $salidasRenglon = $salidas->get($fila->id, collect());
-            $porSalir = max(0, $listas - (int) $salidasRenglon->sum('total'));
+            $porSalir = max(0, ($deBodega ? $confirmadas : $listas) - (int) $salidasRenglon->sum('total'));
             $salidasColectivas = (int) $salidasRenglon->whereNull('registro_id')->sum('total');
             $porPersona = $salidasRenglon->whereNotNull('registro_id')->mapWithKeys(fn ($s) => [(int) $s->registro_id => (int) $s->total]);
             $devueltas = (int) $custodias->get($fila->id, collect())->sum(fn ($c) => $c->devueltas_aptas + $c->devueltas_danadas + $c->devueltas_inspeccion);
@@ -256,7 +258,8 @@ class InventarioTaller
                 'unidad' => $fila->unidad_base,
                 'admite_inventario' => $fila->unidad_normalizada === self::UNIDAD,
                 'especificacion' => $this->decodificar($fila->especificacion),
-                'produccion' => in_array($fila->modalidad, ['elaborado', 'personalizado'], true),
+                'produccion' => $this->seHaceEnTaller($fila),
+                'de_bodega' => $deBodega,
                 'confirmadas' => $confirmadas,
                 'listas' => $listas,
                 'ingresadas' => (int) $fila->ingresadas_inventario,
@@ -272,8 +275,8 @@ class InventarioTaller
                 'disponibles' => $visibles,
                 'faltantes' => $porCubrir === 0 ? 0 : ($visibles === null ? null : max(0, $porCubrir - $visibles)),
                 'sin_contar' => count($disponibles) - $contadas,
-                // Salidas posibles: lo listo en producción que aún no salió.
-                'listas_sin_salida' => max(0, (int) $fila->colectivo_listas - $salidasColectivas),
+                // Salidas posibles para el grupo: lo terminado o, si ya viene hecho, lo pedido sin nombre que aún no salió.
+                'listas_sin_salida' => max(0, $this->colectivoQuePuedeSalir($fila, $deBodega) - $salidasColectivas),
                 'ubicaciones' => $disponibles,
                 'apartados' => $propios->map(fn ($apartado) => [
                     'id' => (int) $apartado->id,
@@ -677,7 +680,7 @@ class InventarioTaller
         $existencia = $this->existenciaBloqueada($articulo->id, $sitio->id);
         $apartado = $this->apartado($apartadoId, $revision);
         abort_if($cantidad > (int) $apartado->pendientes, 422, $this->plural((int) $apartado->pendientes, 'Solo queda ', 'Solo quedan ').$apartado->pendientes.$this->plural((int) $apartado->pendientes, ' separada', ' separadas').' para entregar.');
-        $persona = $this->exigirListasParaSalir($renglon, $registro, $cantidad);
+        $persona = $this->exigirListasParaSalir($renglon, $articulo, $registro, $cantidad);
         $prestamo = $this->retornable($articulo);
         $this->actualizarExistencia($existencia, [
             'aptas' => (int) $existencia->aptas - $cantidad,
@@ -735,7 +738,7 @@ class InventarioTaller
                 abort_if($this->ceremoniaCancelada($this->ceremoniaDe($renglon)), 422, 'La ceremonia está cancelada: no se entrega ni se presta. Lo prestado sí se puede recibir.');
                 $articulo = $this->articulo((int) $renglon->articulo_id, false);
                 $existencia = $this->existenciaContada($articulo->id, $sitio->id, (int) $datos['revision_existencia']);
-                $persona = $this->exigirListasParaSalir($renglon, $registro, $cantidad);
+                $persona = $this->exigirListasParaSalir($renglon, $articulo, $registro, $cantidad);
                 $separadas = DB::table('apartados_taller')->where('renglon_id', $renglon->id)->where('ubicacion_id', $sitio->id)
                     ->where('pendientes', '>', 0)->orderBy('id')->lockForUpdate()->get();
                 $movimientos = [];
@@ -796,21 +799,38 @@ class InventarioTaller
             ? min($libres, $this->propiasDelTrabajo((int) $renglon->id, (int) $articulo->id, $ubicacion)[0]) : $libres;
     }
 
-    /** Solo sale lo terminado: del grupo o de la persona. @return object|null la persona, si es para una */
-    private function exigirListasParaSalir(object $renglon, ?int $registro, int $cantidad): ?object
+    /** Unidades sin nombre que pueden salir, sin descontar las que ya salieron. */
+    private function colectivoQuePuedeSalir(object $renglon, bool $deBodega): int
     {
+        return (int) $renglon->colectivo_listas + ($deBodega ? (int) $renglon->colectivo_por_hacer + (int) $renglon->colectivo_en_elaboracion : 0);
+    }
+
+    /**
+     * De lo que se hace en Taller solo sale lo terminado. Lo que ya viene hecho sale hasta la cantidad pedida.
+     *
+     * @return object|null la persona, si es para una
+     */
+    private function exigirListasParaSalir(object $renglon, object $articulo, ?int $registro, int $cantidad): ?object
+    {
+        $deBodega = ProduccionTaller::saleDeBodega($articulo->modalidad);
         if ($registro === null) {
             $salidas = (int) DB::table('salidas_taller')->where('renglon_id', $renglon->id)->whereNull('registro_id')->sum('cantidad');
-            $listas = (int) $renglon->colectivo_listas - $salidas;
+            $listas = $this->colectivoQuePuedeSalir($renglon, $deBodega) - $salidas;
+            abort_if($deBodega && $cantidad > $listas, 422, $listas <= 0
+                ? 'Ya salieron todas las del grupo.'
+                : 'Para el grupo solo '.$this->plural($listas, 'falta', 'faltan').' '.$listas.' por salir.');
             abort_if($cantidad > $listas, 422, $listas <= 0
                 ? 'No hay prendas del grupo terminadas. Primero márcalas como terminadas en Producción.'
                 : 'Del grupo solo hay '.$listas.$this->plural($listas, ' terminada', ' terminadas').' por entregar. Las demás todavía no están terminadas.');
 
             return null;
         }
-        $persona = $this->personaLista((int) $renglon->id, $registro);
+        $persona = $this->personaLista((int) $renglon->id, $registro, $deBodega);
         $salidas = (int) DB::table('salidas_taller')->where('renglon_id', $renglon->id)->where('registro_id', $registro)->sum('cantidad');
         $listas = (int) $persona->cantidad - $salidas;
+        abort_if($deBodega && $cantidad > $listas, 422, $listas <= 0
+            ? $persona->nombre_completo.' ya recibió su prenda.'
+            : 'Para '.$persona->nombre_completo.' solo '.$this->plural($listas, 'falta', 'faltan').' '.$listas.' por salir.');
         abort_if($cantidad > $listas, 422, $listas <= 0
             ? 'A '.$persona->nombre_completo.' ya se le entregó lo que estaba terminado.'
             : 'Para '.$persona->nombre_completo.' solo hay '.$listas.$this->plural($listas, ' terminada', ' terminadas').' por entregar.');
@@ -1101,16 +1121,19 @@ class InventarioTaller
 
     private function reintentar(callable $operacion): mixed
     {
-        try {
-            return $operacion();
-        } catch (QueryException $error) {
-            $mensaje = $error->getMessage();
-            if (! str_contains($mensaje, '1213') && ! str_contains($mensaje, 'Deadlock') && ! str_contains($mensaje, 'operaciones_taller_intencion')
-                && ! str_contains($mensaje, 'existencias_taller_unicas')) {
-                throw $error;
+        // * Dos personas registrando a la vez pueden chocar más de una vez seguida. Cada intento es una transacción completa.
+        for ($intento = 1; ; $intento++) {
+            try {
+                return $operacion();
+            } catch (QueryException $error) {
+                $mensaje = $error->getMessage();
+                $choque = str_contains($mensaje, '1213') || str_contains($mensaje, 'Deadlock') || str_contains($mensaje, 'operaciones_taller_intencion')
+                    || str_contains($mensaje, 'existencias_taller_unicas');
+                if (! $choque || $intento === 4) {
+                    throw $error;
+                }
+                usleep(random_int(10, 40) * 1000 * $intento);
             }
-
-            return $operacion();
         }
     }
 
@@ -1183,22 +1206,25 @@ class InventarioTaller
             + (int) DB::table('cubiertas_preparacion')->where('renglon_id', $renglon->id)->where('estado', 'lista')->sum('cantidad');
     }
 
-    private function personaLista(int $renglon, int $registro): object
+    private function personaLista(int $renglon, int $registro, bool $deBodega): object
     {
         $persona = $this->personasListas([$renglon])->get($renglon, collect())->firstWhere('registro_id', $registro);
-        abort_if($persona === null, 422, 'Esa persona no tiene prendas terminadas en este trabajo. Revísalo en Producción.');
+        abort_if($persona === null, 422, $deBodega ? 'Esa persona no tiene esta prenda a su nombre.' : 'Esa persona no tiene prendas terminadas en este trabajo. Revísalo en Producción.');
         abort_if($persona->homonimo, 422, 'Hay otra persona con el mismo nombre y programa en este trabajo. Pide a Administración que confirme cuál es antes de entregar.');
 
         return $persona;
     }
 
-    /** Personas con prendas listas, marcando las que no se pueden distinguir por nombre y programa. */
+    /** Personas con prendas que pueden salir: terminadas o de las que ya vienen hechas, marcando las que no se pueden distinguir por nombre y programa. */
     private function personasListas(array $renglones)
     {
         $filas = DB::table('cubiertas_preparacion as cubierta')
             ->join('registros as registro', 'registro.id', '=', 'cubierta.registro_id')
             ->join('graduandos as graduando', 'graduando.id', '=', 'registro.graduando_id')
-            ->whereIn('cubierta.renglon_id', $renglones)->where('cubierta.estado', 'lista')
+            ->join('renglones_preparacion as renglon', 'renglon.id', '=', 'cubierta.renglon_id')
+            ->join('articulos_taller as articulo', 'articulo.id', '=', 'renglon.articulo_id')
+            ->whereIn('cubierta.renglon_id', $renglones)
+            ->where(fn ($sale) => $sale->where('cubierta.estado', 'lista')->orWhereIn('articulo.modalidad', ProduccionTaller::DE_BODEGA))
             ->orderBy('graduando.nombre_completo')->orderBy('registro.id')
             ->get(['cubierta.renglon_id', 'cubierta.registro_id', 'cubierta.cantidad', 'graduando.nombre_completo', 'registro.programa_academico']);
         $todas = DB::table('cubiertas_preparacion as cubierta')

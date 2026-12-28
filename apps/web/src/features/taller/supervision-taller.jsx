@@ -9,16 +9,17 @@ import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { conteosProduccion, prendasTaller, trabajoTaller } from './cliente-taller';
 import { filtrosConCantidad } from './filtros-produccion';
-import { CifrasPrendas } from './piezas-taller';
+import { CifrasPrendas, comoSale } from './piezas-taller';
 import { AvisosTrabajo, SituacionTrabajo } from './produccion-taller';
 import { buttonVariants } from '@/shared/ui/button';
 import { SelectorVistas } from '@/shared/components/selector-vistas';
 
 const responsableDe = trabajo => trabajo.responsable ? `Se encarga ${trabajo.responsable}` : 'Nadie se encarga todavía';
-const plazoDe = trabajo => trabajo.plazo ? `Para el ${fechaColombiana(trabajo.plazo)}` : 'Falta la fecha para terminar';
+const plazoDe = trabajo => trabajo.plazo ? `Para el ${fechaColombiana(trabajo.plazo)}` : trabajo.de_bodega ? 'Sin fecha propia' : 'Falta la fecha para terminar';
 
 function cantidades(trabajo) {
   const { por_hacer, en_elaboracion, listas, confirmadas } = trabajo.saldos;
+  if (trabajo.de_bodega) return `Se ${trabajo.cancelada ? 'necesitaban' : 'necesitan'} ${confirmadas}. ${comoSale(trabajo)}`;
   return trabajo.cancelada ? `${listas} de ${confirmadas} terminadas · ${por_hacer + en_elaboracion} sin terminar al cancelar`
     : `${listas} de ${confirmadas} terminadas · ${en_elaboracion} empezadas · ${por_hacer} sin empezar`;
 }

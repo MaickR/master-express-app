@@ -6,7 +6,7 @@ import { SelectorVistas } from '@/shared/components/selector-vistas';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { datosAutorizados, useTaller } from './cliente-taller';
 import { filtrosConCantidad } from './filtros-produccion';
-import { accionDe, avance, AvisoConsulta, Barra, CifrasPrendas, control, nombreArticulo, primario, primarioTarjeta, secundario } from './piezas-taller';
+import { accionDe, avance, AvisoConsulta, Barra, CifrasPrendas, comoSale, control, nombreArticulo, primario, primarioTarjeta, secundario } from './piezas-taller';
 import { useRegreso } from './regreso-taller';
 
 /** Situación de un trabajo en una palabra. La comparte la supervisión de Administración. */
@@ -14,6 +14,7 @@ export function SituacionTrabajo({ trabajo }) {
   const { pendientes, confirmadas } = trabajo.saldos;
   if (trabajo.situacion === 'cancelada') return <EstadoOperativo tono="error">Ceremonia cancelada</EstadoOperativo>;
   if (trabajo.situacion === 'realizada') return <EstadoOperativo>Ya pasó</EstadoOperativo>;
+  if (trabajo.de_bodega) return <EstadoOperativo>Sale de la bodega</EstadoOperativo>;
   return <EstadoOperativo tono={pendientes > 0 ? 'info' : 'exito'}>{pendientes > 0 ? `${pendientes === 1 ? 'Falta' : 'Faltan'} ${pendientes} de ${confirmadas}` : 'Todo terminado'}</EstadoOperativo>;
 }
 
@@ -36,7 +37,7 @@ export function ColaProduccion({ actorId, filtros, alAbrir, alFiltrar, alPaginar
   useRegreso(volvioDe && 'abrir-trabajo-' + volvioDe, Boolean(datos));
   return <>
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo="Producción" icono={Factory} ayuda={<AyudaModulo id="produccion-taller" />}
-      descripcion="Todas las prendas que se preparan. Primero lo que falta terminar y es para antes." acciones={<button type="button" className={secundario} onClick={alVerPrendas}><Shirt aria-hidden="true" />Prendas</button>} />
+      descripcion="Las prendas que se hacen y, al final, las que ya vienen hechas. Primero lo que falta terminar y es para antes." acciones={<button type="button" className={secundario} onClick={alVerPrendas}><Shirt aria-hidden="true" />Prendas</button>} />
     <CifrasPrendas datos={datos?.prendas} ambito={filtros.q ? `en lo que buscaste («${filtros.q}»)` : 'para tus ceremonias de hoy y las que vienen'} />
     <form className="panel-busqueda" onSubmit={evento => { evento.preventDefault(); alFiltrar({ q: String(new FormData(evento.currentTarget).get('q') ?? '').trim(), pagina: '' }); }}>
       <label className="!text-base" htmlFor="buscar-produccion">Institución, ceremonia o prenda
@@ -60,10 +61,10 @@ export function ColaProduccion({ actorId, filtros, alAbrir, alFiltrar, alPaginar
         </EncabezadoTarjeta>
         <p className="mt-2 break-words">{trabajo.ceremonia} · {trabajo.institucion}</p>
         <p className="mt-1 font-semibold">{trabajo.plazo ? `Para el ${fechaColombiana(trabajo.plazo)}` : `La ceremonia es el ${fechaColombiana(trabajo.fecha_ceremonia)}`}</p>
-        <div className="mt-3 grid gap-2">
+        {trabajo.de_bodega ? <p className="mt-3">Se {trabajo.saldos.confirmadas === 1 ? 'necesita' : 'necesitan'} {trabajo.saldos.confirmadas}. {comoSale(trabajo)}</p> : <div className="mt-3 grid gap-2">
           <Barra listas={trabajo.saldos.listas} total={trabajo.saldos.confirmadas ?? 0} />
           <p>{avance(trabajo.saldos)}</p>
-        </div>
+        </div>}
         <AvisosTrabajo trabajo={trabajo} />
         {trabajo.avisos.map(aviso => <p key={aviso.id} className="mt-3 flex items-start gap-2"><AlertTriangle className="mt-1 size-4 shrink-0" aria-hidden="true" />Falta material: {aviso.texto}</p>)}
         <div className="mt-auto pt-4"><button type="button" id={'abrir-trabajo-' + trabajo.id} className={primarioTarjeta} aria-label={accion + ' · ' + trabajo.finalidad + ' · ' + trabajo.ceremonia} onClick={() => alAbrir(trabajo.id)}>{accion}</button></div>

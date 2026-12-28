@@ -38,7 +38,7 @@ export const incidenciaInventario = z.object({
 const renglonFisico = z.object({
   id: n.positive(), revision: n.positive(), finalidad: z.string(), articulo: z.string(), articulo_id: n.positive(), articulo_activo: z.boolean(),
   modalidad: z.string(), retornable: z.boolean(), salida: z.enum(['prestamo', 'entrega']), unidad: z.string(), admite_inventario: z.boolean(),
-  especificacion: libre, produccion: z.boolean(), confirmadas: n, listas: n, ingresadas: n, por_ingresar: n, apartadas: n, entregadas: n,
+  especificacion: libre, produccion: z.boolean(), de_bodega: z.boolean(), confirmadas: n, listas: n, ingresadas: n, por_ingresar: n, apartadas: n, entregadas: n,
   prestadas: n, devueltas: n, pendientes_devolucion: n, por_cubrir: n, disponibles: z.number().int().nullable(), faltantes: n.nullable(),
   sin_contar: n, listas_sin_salida: n, por_salir: n, entregables: n,
   ubicaciones: z.array(z.object({
@@ -218,13 +218,13 @@ export function FormularioCantidades({ escritura, contadores, tope = CANTIDAD_MA
 const estadosContados = [['aptas', 'Buenas'], ['danadas', 'Dañadas'], ['por_inspeccionar', 'Por revisar']];
 
 /** Cuenta en el mismo lugar donde hacía falta. Nunca se supone un cero: lo dice quien cuenta. */
-export function ContarAqui({ actorId, articuloId, articulo, sitio, recien = 0 }) {
+export function ContarAqui({ actorId, articuloId, articulo, sitio, seHace, recien = 0 }) {
   const escritura = useEscritura(actorId, `inv-${sitio.id}-${articuloId}`, 'conteo', 'Contar por primera vez');
   const nombre = enFrase(articulo);
-  const aparte = recien > 0 ? `${recien === 1 ? 'la que acabas' : `las ${recien} que acabas`} de terminar` : 'las que siguen en Producción';
+  const aparte = recien > 0 ? `${recien === 1 ? 'la que acabas' : `las ${recien} que acabas`} de terminar` : seHace ? 'las que siguen en Producción' : '';
   const resto = recien > 0 ? `aparte hay ${cuantas(recien, 'recién terminada', 'recién terminadas')}` : '';
   return <section data-paso="contar" className="grid gap-4" aria-label={'Contar en ' + sitio.nombre}>
-    <p className="rounded-lg bg-info-suave p-3 text-base text-info">Todavía no se ha contado {nombre} en {sitio.nombre}. Cuenta solo lo que ya está guardado allí: no cuentes {aparte}.</p>
+    <p className="rounded-lg bg-info-suave p-3 text-base text-info">Todavía no se ha contado {nombre} en {sitio.nombre}. Cuenta solo lo que ya está guardado allí{aparte && `: no cuentes ${aparte}`}.</p>
     <FormularioCantidades escritura={escritura} principal
       contadores={[{ campo: 'aptas', nombre: '¿Cuántas hay buenas?' }, { campo: 'danadas', nombre: '¿Cuántas hay dañadas?' }, { campo: 'por_inspeccionar', nombre: '¿Cuántas faltan por revisar?', ayuda: 'Las que no sabes si sirven.' }]} ninguna
       pie={(total, conocida) => conocida ? `Anotarás ${cuantas(total, 'guardada', 'guardadas')}${resto && `; ${resto}`}.` : 'Si no hay ninguna, escribe 0.'}

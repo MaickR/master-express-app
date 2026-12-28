@@ -9,6 +9,7 @@ use App\Models\Institucion;
 use App\Models\Registro;
 use App\Models\Rol;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -71,11 +72,8 @@ class TallerInventarioTest extends CasoMySql
         $norteRenglon = $this->confirmar($norte->id, $toga, 'Togas del Norte', 10);
         $this->apartar($norteRenglon, $bodega, 9)->assertStatus(422)->assertJsonPath('message', fn ($t) => str_contains($t, 'Solo hay 8'));
 
-        // Sin preparación registrada no sale nada.
+        // Contadas y separadas, salen sin haber pasado por Producción.
         $apartado = (int) DB::table('apartados_taller')->where('renglon_id', $renglon)->value('id');
-        $this->despachar($apartado, 20)->assertStatus(422)->assertJsonPath('message', fn ($t) => str_contains($t, 'terminadas'));
-        $this->preparar($renglon, 20);
-
         $prestamo = $this->despachar($apartado, 20)->assertOk();
         $this->assertStringContainsString('por recibir cuando vuelvan', $prestamo->json('resumen'));
         $this->assertSaldo($bodega, $toga, 18, 10, 8, 0, 0, 20);
@@ -523,9 +521,9 @@ class TallerInventarioTest extends CasoMySql
         $estolas = $this->confirmar($horizonte->id, $estola, 'Estolas', 4);
         $togas = $this->confirmar($horizonte->id, $toga, 'Togas', 2);
         $tareas = fn (string $tipo) => collect($this->getJson('/api/taller/panel')->assertOk()->json('produccion.tareas'))->where('tipo', $tipo)->values();
-        $this->assertSame(['empezar', 'empezar'], $tareas('terminar')->pluck('paso')->all());
+        // Las togas se prestan: no son trabajo por hacer.
+        $this->assertSame([[$estolas, 'empezar']], $tareas('terminar')->map(fn ($tarea) => [$tarea['renglon_id'], $tarea['paso']])->all());
         $this->preparar($estolas, 3);
-        $this->preparar($togas, 2);
         // Sin ubicación autorizada no se ofrece un formulario que se va a rechazar.
         $this->assertCount(0, $tareas('entregar'));
         $this->conceder($admin, $taller, $bodega);
@@ -619,6 +617,29 @@ class TallerInventarioTest extends CasoMySql
         $this->registrar('/api/taller/renglones/'.$renglon.'/entregas', $cuerpo, $intencion)->assertOk()->assertJsonPath('recuperada', false);
     }
 
+    /** Dos entregas a la vez pueden chocar más de una vez en la base: se reintenta un número limitado de veces y se anota una sola. */
+    public function test_la_entrega_se_repite_si_choca_con_otra_y_se_anota_una_sola_vez(): void
+    {
+        [$bodega, , $renglon] = $this->paraEntregar(10, 0, 8);
+        $choques = 2;
+        DB::connection()->beforeExecuting(function (string $sql) use (&$choques): void {
+            if ($choques > 0 && str_contains(strtolower($sql), 'insert into `operaciones_taller`')) {
+                $choques--;
+                throw new QueryException('mysql_pruebas', $sql, [], new \RuntimeException('1213 choque provocado'));
+            }
+        });
+        $cuerpo = $this->cuerpoEntrega($renglon, $bodega, 5);
+        $this->registrar('/api/taller/renglones/'.$renglon.'/entregas', $cuerpo)->assertOk()->assertJsonPath('recuperada', false);
+        $this->assertSame(0, $choques);
+        $this->assertSame([1, 5], [DB::table('salidas_taller')->where('renglon_id', $renglon)->count(), (int) DB::table('salidas_taller')->where('renglon_id', $renglon)->sum('cantidad')]);
+
+        // Si no deja de chocar, falla sin guardar nada.
+        $choques = 50;
+        $this->registrar('/api/taller/renglones/'.$renglon.'/entregas', $this->cuerpoEntrega($renglon, $bodega, 3))->assertStatus(500);
+        $this->assertSame(46, $choques);
+        $this->assertSame(5, (int) DB::table('salidas_taller')->where('renglon_id', $renglon)->sum('cantidad'));
+    }
+
     public function test_la_entrega_en_un_paso_respeta_permisos_existencias_y_cancelacion(): void
     {
         [$bodega, $estola, $renglon, $horizonte, $admin, $taller, $otra, $vendedor] = $this->paraEntregar(10, 0, 4);
@@ -643,11 +664,10 @@ class TallerInventarioTest extends CasoMySql
         $this->registrar($ruta, ['revision' => $cuerpo['revision'] - 1] + $cuerpo)->assertStatus(409);
         $this->registrar($ruta, ['revision_existencia' => $cuerpo['revision_existencia'] + 1] + $cuerpo)->assertStatus(409);
 
-        // Terminadas en Producción pero sin prendas guardadas: dice cuántas se pueden y no guarda nada.
+        // Más de las que hay en la bodega: dice cuántas se pueden y no guarda nada.
         $toga = $this->articulo('Toga', 'TOG-ENT', null, 'reutilizable');
         $this->registrar('/api/taller/inventario/conteos', ['articulo_id' => $toga, 'ubicacion_id' => $bodega, 'aptas' => 3])->assertOk();
         $togas = $this->confirmar($horizonte, $toga, 'Togas', 6);
-        $this->preparar($togas, 6);
         $vista = $this->renglonCeremonia($horizonte, $togas);
         $this->assertSame([3, 6], [$vista['entregables'], $vista['por_salir']]);
         $this->registrar('/api/taller/renglones/'.$togas.'/entregas', $this->cuerpoEntrega($togas, $bodega, 6))
@@ -665,6 +685,90 @@ class TallerInventarioTest extends CasoMySql
         $this->registrar($ruta, $cuerpo)->assertStatus(422)->assertJsonPath('message', fn ($t) => str_contains($t, 'cancelada'));
         $this->assertSame(0, DB::table('salidas_taller')->where('renglon_id', $renglon)->count());
         $this->assertSame(0, $this->renglonCeremonia($horizonte, $renglon)['entregables']);
+    }
+
+    /** Prestadas y ya hechas: de lo contado en la bodega a la ceremonia, sin «Empecé» ni «Terminé». */
+    public function test_lo_que_ya_viene_hecho_sale_de_la_bodega_sin_pasar_por_produccion(): void
+    {
+        [$admin, $taller, , , $horizonte] = $this->escenario();
+        $bodega = $this->ubicacion($admin, 'Bodega de ya hechas');
+        $this->conceder($admin, $taller, $bodega);
+        $this->actingAs($taller, 'web');
+        $toga = $this->articulo('Toga', 'TOG-HEC', null, 'reutilizable');
+        $medalla = $this->articulo('Medalla', 'MED-HEC', null, 'terminado');
+        $togas = $this->confirmar($horizonte->id, $toga, 'Togas', 8);
+        $medallas = $this->confirmar($horizonte->id, $medalla, 'Medallas', 4);
+        foreach ([[$toga, 10], [$medalla, 6]] as [$articulo, $aptas]) {
+            $this->registrar('/api/taller/inventario/conteos', ['articulo_id' => $articulo, 'ubicacion_id' => $bodega, 'aptas' => $aptas])->assertOk();
+        }
+
+        // Suman en el total y no son trabajo por hacer, ni empezado, ni terminado.
+        $panel = $this->getJson('/api/taller/panel')->assertOk()->json('produccion');
+        $this->assertSame(['total' => 12, 'por_hacer' => 0, 'en_elaboracion' => 0, 'listas' => 0, 'se_hacen' => 0, 'ya_hechas' => 12], $panel['prendas']);
+        $this->assertSame([0, 0], [$panel['pendientes'], $panel['listas']]);
+        $this->assertSame(['entregar' => 2], collect($panel['tareas'])->countBy('tipo')->all());
+        foreach (['pendiente', 'listas', 'riesgo', 'sin_estimacion'] as $vista) {
+            $this->getJson('/api/taller/produccion?vista='.$vista)->assertOk()->assertJsonPath('total', 0);
+        }
+        $this->getJson('/api/taller/produccion')->assertOk()->assertJsonPath('total', 2);
+
+        foreach ([$togas, $medallas] as $renglon) {
+            $this->getJson('/api/taller/produccion/'.$renglon)->assertOk()->assertJsonPath('data.de_bodega', true)->assertJsonPath('data.saldos.pendientes', 0);
+            $this->registrar('/api/taller/renglones/'.$renglon.'/avances', ['revision' => $this->revisionDe($renglon), 'ambito' => 'colectivo',
+                'origen' => 'por_hacer', 'destino' => 'en_elaboracion', 'cantidad' => 1])
+                ->assertStatus(422)->assertJsonPath('message', fn ($t) => str_contains($t, 'ya viene hecha'));
+        }
+
+        // Una con nombre, sin haberla empezado, y el resto para el grupo; nunca más de lo confirmado.
+        $ana = (int) DB::table('registros')->join('graduandos', 'graduandos.id', '=', 'registros.graduando_id')->where('nombre_completo', 'Ana Ruiz')->value('registros.id');
+        $this->registrar('/api/taller/renglones/'.$togas.'/asignaciones', ['revision' => $this->revisionDe($togas), 'cantidad' => 1, 'registros' => [$ana]])->assertOk();
+        $ruta = '/api/taller/renglones/'.$togas.'/entregas';
+        $this->registrar($ruta, $this->cuerpoEntrega($togas, $bodega, 8))->assertStatus(422)->assertJsonPath('message', fn ($t) => str_contains($t, '7'));
+        $this->registrar($ruta, ['registro_id' => $ana] + $this->cuerpoEntrega($togas, $bodega, 1))->assertOk()
+            ->assertJsonPath('guardadas', 0)->assertJsonPath('resumen', fn ($t) => str_contains($t, 'Ana Ruiz'));
+        $this->registrar($ruta, $this->cuerpoEntrega($togas, $bodega, 7))->assertOk()->assertJsonPath('resumen', fn ($t) => str_contains($t, 'Se prestaron 7'));
+        $this->registrar($ruta, $this->cuerpoEntrega($togas, $bodega, 1))->assertStatus(422);
+        $this->registrar('/api/taller/renglones/'.$medallas.'/entregas', $this->cuerpoEntrega($medallas, $bodega, 4))->assertOk()
+            ->assertJsonPath('resumen', fn ($t) => str_contains($t, 'Se entregaron 4'));
+        $this->assertSaldo($bodega, $toga, 2, 0, 2, 0, 0, 8);
+        $this->assertSaldo($bodega, $medalla, 2, 0, 2, 0, 0, 0);
+        $this->assertSame(['recibir'], collect($this->getJson('/api/taller/panel')->json('produccion.tareas'))->pluck('tipo')->unique()->values()->all());
+
+        // Las prestadas vuelven completas y Producción no registró ningún paso.
+        foreach (DB::table('custodias_taller')->where('renglon_id', $togas)->get() as $custodia) {
+            $this->registrar('/api/taller/custodias/'.$custodia->id.'/devoluciones', ['revision' => (int) $custodia->revision, 'aptas' => (int) $custodia->prestadas])->assertOk();
+        }
+        $this->assertSaldo($bodega, $toga, 10, 0, 10, 0, 0, 0);
+        $this->assertSame(0, DB::table('movimientos_produccion')->whereIn('renglon_id', [$togas, $medallas])->count());
+    }
+
+    /** Lo que se anotó en Producción antes de esta regla ni estorba ni se borra. */
+    public function test_los_pasos_anotados_antes_no_impiden_prestar_y_siguen_en_el_historial(): void
+    {
+        [$admin, $taller, , , $horizonte] = $this->escenario();
+        $bodega = $this->ubicacion($admin, 'Bodega con historia');
+        $this->conceder($admin, $taller, $bodega);
+        $this->actingAs($taller, 'web');
+        $toga = $this->articulo('Toga', 'TOG-HIS', null, 'elaborado');
+        $renglon = $this->confirmar($horizonte->id, $toga, 'Togas', 6);
+        $this->preparar($renglon, 2);
+        $this->registrar('/api/taller/renglones/'.$renglon.'/avances', ['revision' => $this->revisionDe($renglon), 'ambito' => 'colectivo',
+            'origen' => 'por_hacer', 'destino' => 'en_elaboracion', 'cantidad' => 3])->assertOk();
+        DB::table('articulos_taller')->where('id', $toga)->update(['modalidad' => 'reutilizable', 'reutilizable' => true]);
+        $historia = fn () => DB::table('movimientos_produccion')->where('renglon_id', $renglon)->orderBy('id')->get()->all();
+        $antes = $historia();
+        $this->assertCount(3, $antes);
+
+        $this->registrar('/api/taller/inventario/conteos', ['articulo_id' => $toga, 'ubicacion_id' => $bodega, 'aptas' => 9])->assertOk();
+        $this->getJson('/api/taller/panel')->assertOk()->assertJsonPath('produccion.prendas.ya_hechas', 6)->assertJsonPath('produccion.pendientes', 0);
+        $corregir = fn (int $cantidad) => $this->registrar('/api/taller/renglones/'.$renglon, ['revision' => $this->revisionDe($renglon), 'causa' => 'Cambia el grupo', 'cantidad' => $cantidad]);
+        $corregir(4)->assertOk();
+        $this->registrar('/api/taller/renglones/'.$renglon.'/entregas', $this->cuerpoEntrega($renglon, $bodega, 4))->assertOk();
+        $corregir(3)->assertStatus(422);
+        $corregir(5)->assertOk();
+        $this->assertSame([5, 1], [$this->getJson('/api/taller/produccion/'.$renglon)->json('data.saldos.confirmadas'), $this->renglonCeremonia($horizonte->id, $renglon)['por_salir']]);
+        $this->assertEquals($antes, $historia());
+        $this->assertCount(3, collect($this->getJson('/api/taller/produccion/'.$renglon.'/historial')->assertOk()->json('data'))->where('tipo', 'avance'));
     }
 
     /** Entregar en un paso no abre la puerta a las personalizadas de otro trabajo ni a otra persona. */
