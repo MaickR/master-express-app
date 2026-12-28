@@ -228,6 +228,18 @@ F4B cierra los hallazgos que F4A dejó diferidos, sin reglas de negocio nuevas. 
 
 Las obligaciones de ME-TAL-F4 que siguen abiertas no cambian.
 
+## Rediseño de las pantallas de Taller
+
+La usuaria principal es una persona mayor que trabaja desde el celular. Estas reglas mandan sobre los nombres de pantalla descritos en fases anteriores.
+
+- **Hoy** reemplaza al Panel Principal. Muestra Prendas en total, Sin empezar, Empezadas y Terminadas. Las tres últimas suman el total.
+- Una prenda cuenta cuando su ceremonia es de hoy o posterior en Bogotá, no está cancelada, ya se confirmó cuántas se necesitan y no es material. Incluye las que se hacen en Taller y las que ya vienen hechas. Hoy, la ficha, Producción y Administración usan esa misma suma. La ficha de una ceremonia ya realizada muestra sus prendas con el aviso de que no suman en Hoy.
+- Las ceremonias realizadas con prendas sin terminar se avisan aparte y dicen qué quedó. Las canceladas no suman, pero piden revisar el cambio.
+- Cada tarea de Hoy lleva a un único formulario mediante la dirección (`trabajo` y `paso`, `abrir` o `recibir`). La dirección no concede nada: el servidor autoriza cada consulta y cada registro, y una fila inexistente o ajena recibe el mismo mensaje.
+- En la ficha, la dirección guarda la sección y la cifra elegida. Las secciones son Qué prendas, Prendas físicas y Graduandos.
+- **Hacer** reemplaza a Ver trabajo. Las prendas sin nombre y las que tienen nombre se registran por separado. Para terminar una prenda hay que marcarla antes como empezada; la [pregunta 50](ME-PREGUNTAS-ERNESTO.md#decisiones-abiertas-tras-me-tal-f4a) revisa esa regla.
+- Entregar, Recibir, Prendas físicas e Inventario conservan su diseño anterior. Solo se añadió la apertura en el formulario exacto.
+
 ## Evidencia de cierre F0A
 
 | Punto de control y nivel | Resultado |

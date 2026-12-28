@@ -20,10 +20,10 @@ Diseñe desde móvil con objetivos táctiles de 44 px según el estándar del pr
 
 - **Botones.** Miden al menos 44 px. En teléfono ocupan todo el ancho con el texto centrado. Si dos no caben, se apilan. En tarjetas de una misma fila quedan a la misma altura.
 - **Búsqueda y filtros.** `panel-filtros` y `panel-busqueda` ponen la etiqueta arriba y alinean botón y campo. Cada campo tiene etiqueta visible y un ejemplo que empieza por «Ejemplo:» o dice qué dato sirve.
-- **Métricas.** `Metrica` y `ListaMetricas` centran el nombre sobre la cifra. La seleccionada lleva borde dorado, fondo suave y `aria-pressed` o `aria-current`. La alerta usa icono y color de aviso. No use el dorado para alertar.
-- **Pestañas.** `Tabs` y `SelectorVistas` comparten aspecto, llevan icono Lucide y muestran la selección con fondo dorado.
+- **Métricas.** `Metrica` y `ListaMetricas` centran el nombre sobre la cifra. La seleccionada lleva borde dorado, fondo suave y `aria-pressed` o `aria-current`. La alerta usa icono y color de aviso. No use el dorado para alertar. Una cifra que se elige dice debajo qué cuenta. `sinDato` reemplaza la raya cuando se sabe por qué falta el valor.
+- **Pestañas.** `Tabs` y `SelectorVistas` comparten aspecto, llevan icono Lucide y muestran la selección con fondo dorado. En un filtro, `cantidad` dice cuántos resultados trae cada opción.
 - **Tablas.** `TablaAdaptable` centra encabezados y valores. Si no caben, cada fila pasa a tarjeta con el nombre a la izquierda y el valor a la derecha.
-- **Movimiento.** Las transiciones duran cerca de 150 ms y confirman pasar, pulsar, seleccionar o cambiar de vista. Se suspenden con movimiento reducido.
+- **Movimiento.** Las transiciones duran cerca de 150 ms y confirman pasar, pulsar, seleccionar o cambiar de vista. Se suspenden con movimiento reducido. `aparece` acompaña el cambio de sección, cifra o filtro; `confirma`, un guardado con éxito, y `plegable`, el abrir y cerrar de un `details`.
 
  En teléfono, tableta y escritorio inspeccione alineación, espaciado, iconos, jerarquía y reflujo con texto al 200 %, nombres largos e importes altos. Compruebe foco visible, teclado, contraste y restitución del foco en controles, menús y diálogos. Inspeccione las superficies renderizadas en Claro, Oscuro y Sistema, incluidas la cabecera y la barra lateral o el menú móvil. Reutilice búsqueda automática, filtros contextuales y paginación donde el recorrido lo requiera. El control geométrico y la comparación visual se registran por separado según [ME-REG-QA-01](STANDARDS.md#me-reg-qa-01).
 
