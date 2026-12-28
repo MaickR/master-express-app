@@ -187,7 +187,7 @@ class RegistroGraduandoTest extends CasoMySql
         }
         $this->enviar('codigo', ['email' => strtoupper(self::CORREO)], $sesion, '127.0.0.2')
             ->assertTooManyRequests()->assertHeader('Retry-After');
-        for ($i = 0; $i < 12; $i++) {
+        for ($i = 0; $i < 117; $i++) {
             $this->enviar('codigo', ['email' => "limite$i@example.invalid"], $sesion)->assertNoContent(202);
         }
         $this->enviar('codigo', ['email' => 'adicional@example.invalid'], $sesion)
@@ -199,7 +199,7 @@ class RegistroGraduandoTest extends CasoMySql
     #[TestWith(['nombres', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'nombres'])]
     #[TestWith(['telefono', 3101234567, 'telefono'])]
     #[TestWith(['telefono', '123456', 'telefono'])]
-    #[TestWith(['tipo_documento', 'pasaporte', 'tipo_documento'])]
+    #[TestWith(['tipo_documento', 'licencia', 'tipo_documento'])]
     #[TestWith(['tipo_documento', null, 'tipo_documento'])]
     #[TestWith(['numero_documento', null, 'numero_documento'])]
     #[TestWith(['numero_documento', '１２３', 'numero_documento'])]

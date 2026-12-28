@@ -71,23 +71,24 @@ class FortifyServiceProvider extends ServiceProvider
 
         RateLimiter::for('restablecer-contrasena', fn (Request $request) => Limit::perMinute(8)->by($request->ip()));
 
+        // * Un salón entero comparte la misma conexión: el límite estricto es por correo y el de la conexión solo frena abusos.
         RateLimiter::for('registro-graduando-solicitar', fn (Request $request): array => [
-            Limit::perMinutes(15, 15)->by('ip:'.$request->ip()),
+            Limit::perMinutes(15, 120)->by('ip:'.$request->ip()),
             Limit::perMinutes(15, 3)->by($this->claveDeCorreo($request, 'limite-registro-graduando')),
         ]);
 
         RateLimiter::for('registro-graduando-verificar', fn (Request $request): array => [
-            Limit::perMinute(30)->by('ip:'.$request->ip()),
+            Limit::perMinute(120)->by('ip:'.$request->ip()),
             Limit::perMinutes(15, 20)->by($this->claveDeCorreo($request, 'limite-registro-graduando')),
         ]);
 
         RateLimiter::for('registro-institucion-solicitar', fn (Request $request): array => [
-            Limit::perMinutes(15, 15)->by('ip:'.$request->ip()),
+            Limit::perMinutes(15, 120)->by('ip:'.$request->ip()),
             Limit::perMinutes(15, 3)->by($this->claveDeCorreo($request, 'limite-registro-institucion')),
         ]);
 
         RateLimiter::for('registro-institucion-verificar', fn (Request $request): array => [
-            Limit::perMinute(30)->by('ip:'.$request->ip()),
+            Limit::perMinute(120)->by('ip:'.$request->ip()),
             Limit::perMinutes(15, 20)->by($this->claveDeCorreo($request, 'limite-registro-institucion')),
         ]);
 

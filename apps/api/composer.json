@@ -9,7 +9,8 @@
         "php": "^8.3",
         "laravel/fortify": "^1.44",
         "laravel/framework": "^13.17",
-        "laravel/sanctum": "^4.5"
+        "laravel/sanctum": "^4.5",
+        "resend/resend-php": "^1.23"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

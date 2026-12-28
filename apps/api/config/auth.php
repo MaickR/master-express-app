@@ -103,6 +103,14 @@ return [
             'expire' => 30,
             'throttle' => 60,
         ],
+
+        // * Invitaciones y activaciones: la secretaria puede abrir el correo al día siguiente. Solo sirve para un acceso pendiente.
+        'representantes' => [
+            'provider' => 'users',
+            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 4320,
+            'throttle' => 60,
+        ],
     ],
 
     /*
