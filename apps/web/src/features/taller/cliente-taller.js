@@ -206,7 +206,7 @@ export async function operarTaller(ruta, cuerpo) {
     const respuesta = await solicitar(ruta, signal, cuerpo, [
       'cantidad', 'articulo_id', 'finalidad', 'referencia', 'registros', 'plazo', 'jornadas', 'texto', 'causa', 'nombre',
       'especificacion', 'responsable_id', 'estado', 'ubicacion_id', 'condicion', 'motivo', 'aptas', 'danadas', 'por_inspeccionar',
-      'tipo', 'registro_id', 'devolucion', 'destino', 'descripcion', 'variante', 'unidad_base', 'modalidad',
+      'tipo', 'registro_id', 'devolucion', 'destino', 'descripcion', 'variante', 'unidad_base', 'modalidad', 'unidades_por_jornada',
     ]);
     return respuesta.json();
   } finally {

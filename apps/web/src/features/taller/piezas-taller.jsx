@@ -21,6 +21,10 @@ const paso = boton('size-14 [&_svg]:size-6', { variant: 'outline', size: 'icon' 
 export const etiqueta = 'grid gap-2 text-base font-semibold';
 
 export const prendas = cantidad => cantidad === 1 ? '1 prenda' : `${cantidad} prendas`;
+/** «Se prestaron 3 prendas de toga negra»: el título de un aviso, con la acción en singular y en plural. */
+export const seHizo = (cantidad, una, varias, nombre) => `${cantidad === 1 ? una : varias} ${prendas(cantidad)} de ${enFrase(nombre)}`;
+/** Termina en punto lo que alguien escribió, sin repetirlo. */
+export const conPunto = texto => /[.!?]$/.test(texto) ? texto : texto + '.';
 export const avance = ({ listas, confirmadas }) => `${listas} de ${confirmadas ?? 0} ${confirmadas === 1 ? 'terminada' : 'terminadas'}`;
 
 export function nombreArticulo(trabajo) {
@@ -83,13 +87,16 @@ export function Plegable({ titulo, children, abierto = false, id, paso }) {
   </details>;
 }
 
-/** Confirmación junto al formulario que se acaba de enviar. El aviso flotante la anuncia a los lectores de pantalla. */
+/** Marca junto al botón que se acaba de tocar. Qué se hizo, con qué prenda y para quién lo dice el aviso. */
 export function Guardado({ escritura }) {
   if (!escritura.recibo || escritura.incierta) return null;
-  return <p key={escritura.recibo.constancia ?? escritura.recibo.resumen} className="confirma flex items-start gap-2 rounded-lg bg-exito-suave p-3 font-semibold text-exito"><CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />Guardado. {escritura.recibo.resumen}</p>;
+  return <p key={escritura.recibo.constancia ?? escritura.recibo.resumen} className="confirma flex items-start gap-2 rounded-lg bg-exito-suave p-3 font-semibold text-exito"><CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />Guardado</p>;
 }
 
-/** Cantidad con botones grandes para sumar y restar. También se puede escribir. Sin máximo conocido no ofrece «Todas». */
+/**
+ * Cantidad con botones grandes para sumar y restar. También se puede escribir. Sin máximo conocido no ofrece «Todas».
+ * Vacío se ve vacío: la indicación nunca es una cifra, porque parecería ya escrita.
+ */
 export function Contador({ id, nombre, valor, alCambiar, maximo, cero = false, error, ayuda }) {
   const numero = /^\d+$/.test(valor) ? Number(valor) : 0;
   const tope = maximo ?? CANTIDAD_MAXIMA;
@@ -98,7 +105,7 @@ export function Contador({ id, nombre, valor, alCambiar, maximo, cero = false, e
     <label className="text-base font-semibold" htmlFor={id}>{nombre}</label>
     <div className="flex items-center gap-3">
       <button type="button" className={paso} aria-label="Quitar una" disabled={numero <= 0 && !(cero && valor === '')} onClick={() => poner(numero - 1)}><Minus aria-hidden="true" /></button>
-      <input id={id} inputMode="numeric" autoComplete="off" placeholder="0" className={control + ' !min-h-14 max-w-32 flex-1 text-center !text-2xl font-bold tabular-nums'} value={valor}
+      <input id={id} inputMode="numeric" autoComplete="off" placeholder="Vacío" className={control + ' !min-h-14 max-w-36 flex-1 px-2 text-center !text-2xl font-bold tabular-nums placeholder:text-base placeholder:font-normal'} value={valor}
         onChange={evento => alCambiar(evento.target.value)} aria-invalid={Boolean(error)} aria-describedby={id + '-ayuda'} />
       <button type="button" className={paso} aria-label="Sumar una" disabled={numero >= tope} onClick={() => poner(numero + 1)}><Plus aria-hidden="true" /></button>
       {maximo > 1 && <button type="button" className={boton('min-h-14 w-auto px-2 text-base', { variant: 'link' })} onClick={() => poner(maximo)}>Todas ({maximo})</button>}

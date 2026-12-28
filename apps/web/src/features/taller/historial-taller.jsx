@@ -8,11 +8,10 @@ import { TablaAdaptable } from '@/shared/components/tabla-adaptable';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
 import { comoEstan, cuantas, esquemas, motivoClaro, paginaDe, piezas, tiposMovimiento } from './bodega-piezas';
 import { datosAutorizados, useTaller } from './cliente-taller';
-import { AvisoConsulta, control, enFrase, etiqueta, prendas, primarioTarjeta, secundario, textoEspecificacion } from './piezas-taller';
+import { AvisoConsulta, conPunto, control, enFrase, etiqueta, prendas, primarioTarjeta, secundario, textoEspecificacion } from './piezas-taller';
 
 // * El artículo llega como «Nombre · REFERENCIA»: en una frase sobra la referencia.
 const nombreDe = articulo => articulo.includes(' · ') ? articulo.slice(0, articulo.lastIndexOf(' · ')) : articulo;
-const conPunto = texto => /[.!?]$/.test(texto) ? texto : texto + '.';
 
 /** Qué pasó, en una frase: «entregó 27 prendas de estola azul al grupo de «Grado 11»». */
 function fraseDe(fila) {
@@ -109,7 +108,7 @@ export function DetalleMovimiento({ actorId, titulo, id, alVolver }) {
       {[
         ['Prenda', fila.articulo], ['Cuántas', cuantas(fila.cantidad, fila.unidad, fila.unidad === 'pieza' ? 'piezas' : fila.unidad)], ['Dónde', fila.ubicacion],
         ['Ceremonia', fila.ceremonia], ['Para qué', fila.necesidad], ['Para quién', fila.persona], ['Cómo es', textoEspecificacion(fila.especificacion)],
-        ['Lo que se anotó', motivoClaro(fila.motivo)], ['Número de constancia', fila.referencia],
+        ['Lo que se anotó', motivoClaro(fila.motivo)], ['Comprobante', fila.referencia],
       ].filter(([, valor]) => valor).map(([nombre, valor]) => <div key={nombre}><dt className="text-muted-foreground">{nombre}</dt><dd className="break-words font-semibold">{valor}</dd></div>)}
     </dl>}
     {saldo && typeof saldo === 'object' && <section aria-labelledby="titulo-saldo" className="grid gap-3">
@@ -124,7 +123,7 @@ export function DetalleMovimiento({ actorId, titulo, id, alVolver }) {
 
 /** La supervisión de Administración lee los mismos datos en tabla. */
 export function TablaMovimientos({ filas }) {
-  return <TablaAdaptable etiqueta="Movimientos" columnas={[['Constancia'], ['Fecha'], ['Qué pasó'], ['Prenda'], ['Cantidad', true], ['Detalle'], ['Quién lo anotó']]}
+  return <TablaAdaptable etiqueta="Movimientos" columnas={[['Comprobante'], ['Fecha'], ['Qué pasó'], ['Prenda'], ['Cantidad', true], ['Detalle'], ['Quién lo anotó']]}
     filas={filas.map(fila => ({ ...fila, clave: fila.id }))}
     presentar={fila => [
       fila.referencia, fechaColombiana(fila.fecha), tiposMovimiento[fila.tipo] ?? 'Cambio', fila.articulo + ' · ' + fila.ubicacion, fila.cantidad,

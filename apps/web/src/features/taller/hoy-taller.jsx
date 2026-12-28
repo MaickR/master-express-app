@@ -80,9 +80,19 @@ function urgencia(tarea, hoy) {
   return 'Puede no alcanzar el tiempo';
 }
 
-function TarjetaTarea({ tarea, hoy, alAbrir }) {
+// * Una ceremonia puede pedir la misma prenda dos veces: sin el nombre del pedido las tarjetas serían iguales.
+const mismaPrenda = tarea => [tarea.tipo, tarea.articulo, tarea.ceremonia_id].join('|');
+function tareasRepetidas(tareas) {
+  const vistas = new Map();
+  for (const tarea of tareas) vistas.set(mismaPrenda(tarea), (vistas.get(mismaPrenda(tarea)) ?? new Set()).add(tarea.renglon_id));
+  return tarea => vistas.get(mismaPrenda(tarea)).size > 1;
+}
+
+function TarjetaTarea({ tarea, hoy, repetida, alAbrir }) {
   const { titulo, texto, boton } = textosDe(tarea);
   const prisa = urgencia(tarea, hoy);
+  // * Al recibir de un grupo, el texto ya nombra el pedido.
+  const pedido = repetida && !(tarea.paso === 'recibir' && !tarea.persona) ? tarea.finalidad : '';
   return <article className={'aparece flex h-full flex-col gap-3 rounded-xl border bg-card p-4 ' + (prisa ? 'border-aviso' : '')}>
     <EncabezadoTarjeta className={prisa ? 'max-sm:flex-col-reverse' : ''} estado={prisa && <EstadoOperativo tono="aviso">{prisa}</EstadoOperativo>}>
       <h3 className="font-heading text-lg font-semibold">{titulo}</h3>
@@ -90,10 +100,11 @@ function TarjetaTarea({ tarea, hoy, alAbrir }) {
     <p className="text-base">{texto}</p>
     <div className="grid gap-1 text-base text-muted-foreground">
       <p className="font-semibold text-foreground">{cuando(tarea)}</p>
+      {pedido && <p className="break-words text-foreground">{pedido}</p>}
       <p className="break-words">{[tarea.ceremonia, tarea.institucion].filter(Boolean).join(' · ')}</p>
     </div>
     <div className="mt-auto pt-1">
-      <button type="button" className={primarioTarjeta} aria-label={`${boton}: ${tarea.articulo}, ${tarea.ceremonia}`} onClick={() => alAbrir(tarea)}>{boton}</button>
+      <button type="button" className={primarioTarjeta} aria-label={`${boton}: ${[tarea.articulo, repetida && tarea.finalidad, tarea.ceremonia].filter(Boolean).join(', ')}`} onClick={() => alAbrir(tarea)}>{boton}</button>
     </div>
   </article>;
 }
@@ -101,11 +112,12 @@ function TarjetaTarea({ tarea, hoy, alAbrir }) {
 function GrupoTareas({ grupo, tareas, hoy, alAbrir }) {
   const [visibles, mostrar] = useState(POR_GRUPO);
   if (tareas.length === 0) return null;
+  const repetida = tareasRepetidas(tareas);
   const quedan = tareas.length - visibles;
   return <section className="grid gap-3" aria-labelledby={'tareas-' + grupo.tipo}>
     <h3 id={'tareas-' + grupo.tipo} className="text-lg font-semibold">{grupo.titulo} ({tareas.length})</h3>
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{tareas.slice(0, visibles).map(tarea => <li key={tarea.clave}>
-      <TarjetaTarea tarea={tarea} hoy={hoy} alAbrir={alAbrir} />
+      <TarjetaTarea tarea={tarea} hoy={hoy} repetida={repetida(tarea)} alAbrir={alAbrir} />
     </li>)}</ul>
     {quedan > 0 && <button type="button" className={secundario + ' sm:justify-self-start'} onClick={() => mostrar(visibles + 6)}>
       <ChevronDown aria-hidden="true" />Ver más ({quedan})

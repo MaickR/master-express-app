@@ -1,6 +1,6 @@
 // * Intenciones de Taller sin resultado confirmado. Se guardan antes de enviar para que una recarga
 // * no cambie su identidad. Solo llevan ruta, intención, contenido operativo, descripción y un resumen
-// * legible (artículo, cantidad y destino): nunca credenciales. Se borran al conocer el resultado o al
+// * legible (qué se hizo, artículo, cantidad y destino): nunca credenciales. Se borran al conocer el resultado o al
 // * dejar de comprobarlas; hasta entonces quedan en este navegador, sin vencimiento.
 
 export const PREFIJO_PENDIENTE = 'me.taller.pendiente.v1|';
@@ -22,6 +22,8 @@ export function partesDeLlave(llave) {
   return clave && UUID.test(intencion ?? '') && !resto.length ? { clave, intencion } : null;
 }
 
+const texto = valor => typeof valor === 'string' ? valor.slice(0, 300) : '';
+
 function leer(almacen, llave) {
   const partes = partesDeLlave(llave);
   if (!partes) return null;
@@ -32,7 +34,7 @@ function leer(almacen, llave) {
     return valido ? {
       clave: partes.clave, ruta: dato.ruta, intencion: dato.intencion, cuerpo: dato.cuerpo,
       descripcion: typeof dato.descripcion === 'string' ? dato.descripcion : '', creada: Number(dato.creada) || 0,
-      contexto: typeof dato.contexto === 'string' ? dato.contexto.slice(0, 300) : '',
+      contexto: texto(dato.contexto), titulo: texto(dato.titulo), detalle: texto(dato.detalle),
     } : null;
   } catch {
     return null;
@@ -58,11 +60,11 @@ export function leerPendiente(clave, almacen = almacenLocal()) {
 }
 
 /** @returns {boolean} true solo si la intención quedó escrita y se puede volver a leer. */
-export function guardarPendiente(clave, { ruta, intencion, cuerpo, descripcion, contexto }, almacen = almacenLocal()) {
+export function guardarPendiente(clave, { ruta, intencion, cuerpo, descripcion, contexto, titulo, detalle }, almacen = almacenLocal()) {
   try {
     const llave = llaveDe(clave, intencion);
     const previa = leer(almacen, llave);
-    almacen.setItem(llave, JSON.stringify({ ruta, intencion, cuerpo, descripcion, contexto, creada: previa?.creada || Date.now() }));
+    almacen.setItem(llave, JSON.stringify({ ruta, intencion, cuerpo, descripcion, contexto, titulo, detalle, creada: previa?.creada || Date.now() }));
     return leer(almacen, llave) !== null;
   } catch {
     return false;

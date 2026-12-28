@@ -6,12 +6,13 @@ import { EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo } from '@/share
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { Paginador } from '@/shared/components/paginador';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
+import { enLista } from './bodega-piezas';
 import { cantidadEntera, datosAutorizados, etiquetasFabricacion, useTaller, validarCantidad } from './cliente-taller';
 import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
 import { Terminadas } from './entregar-taller';
 import {
-  accionDe, avance, AvisoConsulta, Barra, CamposEspecificacion, Contador, control, enlace, ErrorCampo, etiqueta, Guardado, nombreArticulo, nombreCampo, OpcionesClaras,
-  Plegable, prendas, primario, primarioTarjeta, secundario, secundarioTarjeta, textoEspecificacion,
+  accionDe, avance, AvisoConsulta, Barra, CamposEspecificacion, Contador, control, enFrase, enlace, ErrorCampo, etiqueta, Guardado, nombreArticulo, nombreCampo, OpcionesClaras,
+  Plegable, prendas, primario, primarioTarjeta, secundario, secundarioTarjeta, seHizo, textoEspecificacion,
 } from './piezas-taller';
 import { useLlegada } from './regreso-taller';
 
@@ -85,7 +86,7 @@ function Avance({ trabajo }) {
   return <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-label="Cuánto va">
     <p className="font-heading text-2xl font-bold" role="status">{avance(trabajo.saldos)}</p>
     <Barra listas={listas} total={total} />
-    <p className="text-base">{resto ? (trabajo.cancelada ? `Al cancelar quedaron ${resto}.` : `Quedan ${resto}.`) : 'No falta ninguna.'}</p>
+    <p className="text-base">{resto ? (trabajo.cancelada ? `Al cancelar quedaron ${resto}.` : `${(sinEmpezar || empezadas) === 1 ? 'Queda' : 'Quedan'} ${resto}.`) : 'No falta ninguna.'}</p>
     <dl className="grid gap-3 border-t pt-3 text-base sm:grid-cols-2">
       <div><dt className="text-muted-foreground">Para cuándo</dt><dd className="font-semibold">{trabajo.plazo ? fechaColombiana(trabajo.plazo) : `Falta la fecha. La ceremonia es el ${fechaColombiana(trabajo.fecha_ceremonia)}`}</dd></div>
       <div><dt className="text-muted-foreground">Quién se encarga</dt><dd className="font-semibold">{trabajo.responsable || 'Todavía nadie'}</dd></div>
@@ -104,7 +105,8 @@ function Cambios({ actorId, trabajo, alAbrirPrenda }) {
     </li>)}</ul>
     <form className="flex flex-wrap gap-3" onSubmit={evento => {
       evento.preventDefault();
-      if (!escritura.ocupada) void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/reconocimiento', cuerpo: { revision: trabajo.revision }, contexto: resumirContexto(nombreArticulo(trabajo), trabajo.ceremonia) });
+      if (!escritura.ocupada) void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/reconocimiento', cuerpo: { revision: trabajo.revision }, contexto: resumirContexto(nombreArticulo(trabajo), trabajo.ceremonia),
+        titulo: `Quedó revisado el cambio de ${enFrase(nombreArticulo(trabajo))}`, detalle: `Para «${trabajo.ceremonia}».` });
     }}>
       {trabajo.por_reconocer && <button type="submit" className={primario} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Ya lo revisé'}</button>}
       {!trabajo.cancelada && <button type="button" className={secundario} onClick={() => alAbrirPrenda(trabajo, true)}>Ir a «Qué prendas»</button>}
@@ -117,7 +119,8 @@ function AvisoMaterial({ actorId, trabajo, aviso }) {
   const escritura = useEscritura(actorId, trabajo.id, 'cerrar-aviso-' + aviso.id, 'Cerrar un aviso de material');
   return <form className="grid gap-3 rounded-xl border border-aviso bg-card p-4 text-base" onSubmit={evento => {
     evento.preventDefault();
-    if (!escritura.ocupada) void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avisos/' + aviso.id + '/cierre', cuerpo: { revision: trabajo.revision }, contexto: resumirContexto(aviso.texto, nombreArticulo(trabajo), trabajo.ceremonia) });
+    if (!escritura.ocupada) void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avisos/' + aviso.id + '/cierre', cuerpo: { revision: trabajo.revision }, contexto: resumirContexto(aviso.texto, nombreArticulo(trabajo), trabajo.ceremonia),
+      titulo: `Ya se consiguió: ${aviso.texto}`, detalle: `Para ${enFrase(nombreArticulo(trabajo))}, en «${trabajo.ceremonia}».` });
   }}>
     <p><strong>Falta material:</strong> {aviso.texto}</p>
     {!trabajo.cancelada && <button type="submit" className={secundario + ' sm:justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Ya se consiguió'}</button>}
@@ -128,8 +131,8 @@ function AvisoMaterial({ actorId, trabajo, aviso }) {
 // ---------------------------------------------------------------- Terminé y Empecé
 
 const pasos = {
-  terminar: { origen: 'en_elaboracion', destino: 'lista', nombre: 'listas', operacion: 'Anotar prendas terminadas', titulo: 'Terminé', pregunta: '¿Cuántas terminaste?', hecho: ['terminada', 'terminadas'], hay: ['empezada', 'empezadas'] },
-  empezar: { origen: 'por_hacer', destino: 'en_elaboracion', nombre: 'elaborar', operacion: 'Anotar prendas empezadas', titulo: 'Empecé', pregunta: '¿Cuántas empezaste?', hecho: ['empezada', 'empezadas'], hay: ['sin empezar', 'sin empezar'] },
+  terminar: { origen: 'en_elaboracion', destino: 'lista', nombre: 'listas', operacion: 'Anotar prendas terminadas', titulo: 'Terminé', pregunta: '¿Cuántas terminaste?', hecho: ['terminada', 'terminadas'], seHizo: ['Se terminó', 'Se terminaron'], hay: ['empezada', 'empezadas'] },
+  empezar: { origen: 'por_hacer', destino: 'en_elaboracion', nombre: 'elaborar', operacion: 'Anotar prendas empezadas', titulo: 'Empecé', pregunta: '¿Cuántas empezaste?', hecho: ['empezada', 'empezadas'], seHizo: ['Se empezó', 'Se empezaron'], hay: ['sin empezar', 'sin empezar'] },
 };
 
 function Acciones({ actorId, trabajo }) {
@@ -167,15 +170,22 @@ function Paso({ actorId, trabajo, paso, principal = false, causa = null, maximo 
   </div>;
 }
 
+/** Con pocas personas se dicen los nombres; con muchas, cuántas son. */
+function paraQuienes(nombres) {
+  if (nombres.length === 0) return '';
+  return (nombres.length <= 3 ? enLista(nombres) : `${nombres.length} personas`) + ', en ';
+}
+
 function useAvance({ actorId, trabajo, paso, causa }, sufijo) {
   const escritura = useEscritura(actorId, trabajo.id, paso.nombre + sufijo, paso.operacion);
-  const enviar = (ambito, cantidad, registros) => {
+  const enviar = (ambito, cantidad, registros, nombres = []) => {
     if (escritura.ocupada) return;
     void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avances', cuerpo: {
       revision: trabajo.revision, ambito, origen: paso.origen, destino: paso.destino, cantidad, registros, causa,
-    }, contexto: resumirContexto(nombreArticulo(trabajo), prendas(cantidad) + ' ' + paso.hecho[cantidad === 1 ? 0 : 1], trabajo.ceremonia) });
+    }, contexto: resumirContexto(nombreArticulo(trabajo), prendas(cantidad) + ' ' + paso.hecho[cantidad === 1 ? 0 : 1], trabajo.ceremonia),
+      titulo: seHizo(cantidad, ...paso.seHizo, nombreArticulo(trabajo)), detalle: `Para ${paraQuienes(nombres)}«${trabajo.ceremonia}».` });
   };
-  return { escritura, enviar, olvidar: () => { if (escritura.recibo && !escritura.incierta) escritura.limpiar(); } };
+  return { escritura, enviar, olvidar: escritura.olvidar };
 }
 
 function PasoGrupo({ disponibles, conPersonas, ...datos }) {
@@ -218,7 +228,7 @@ function PasoPersonas({ personas, aparte, ...datos }) {
     evento.preventDefault();
     const nuevo = cantidad === 0 ? 'Marca al menos una persona.' : maximo !== null && cantidad > maximo ? `Solo se pueden corregir ${maximo}.` : '';
     fijarError(nuevo);
-    if (!nuevo) enviar('individual', cantidad, actuales.map(persona => persona.registro_id));
+    if (!nuevo) enviar('individual', cantidad, actuales.map(persona => persona.registro_id), actuales.map(persona => persona.nombre));
   }}>
     <fieldset className="grid gap-2" aria-describedby={id + '-error'}><legend className="mb-2 text-base font-semibold">Prendas con nombre: marca cuáles</legend>
       {personas.map(persona => <label key={persona.registro_id} className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 transition duration-150 hover:bg-muted">
@@ -242,7 +252,8 @@ function PasoPersonas({ personas, aparte, ...datos }) {
 function Corregir({ actorId, trabajo }) {
   const [causa, fijarCausa] = useState('retrabajo');
   const limitadas = trabajo.corregibles !== undefined && trabajo.corregibles < trabajo.saldos.listas;
-  const paso = { origen: 'lista', destino: causa === 'reposicion' ? 'por_hacer' : 'en_elaboracion', nombre: 'retrabajo', operacion: 'Corregir prendas terminadas', titulo: 'Corregir', pregunta: '¿Cuántas hay que corregir?', hecho: ['por corregir', 'por corregir'], hay: ['terminada', 'terminadas'] };
+  const paso = { origen: 'lista', destino: causa === 'reposicion' ? 'por_hacer' : 'en_elaboracion', nombre: 'retrabajo', operacion: 'Corregir prendas terminadas', titulo: 'Corregir', pregunta: '¿Cuántas hay que corregir?', hecho: ['por corregir', 'por corregir'],
+    seHizo: causa === 'reposicion' ? ['Se mandó a hacer de nuevo', 'Se mandaron a hacer de nuevo'] : ['Se mandó a arreglar', 'Se mandaron a arreglar'], hay: ['terminada', 'terminadas'] };
   return <div className="grid gap-5">
     {limitadas && <p className="text-base">Solo se {trabajo.corregibles === 1 ? 'puede corregir 1' : `pueden corregir ${trabajo.corregibles}`}: las demás ya se guardaron en la bodega o salieron para la ceremonia.</p>}
     <OpcionesClaras id="causa-correccion" nombre="causa-correccion" titulo="¿Qué hay que hacer?" valor={causa} alCambiar={fijarCausa} className="lg:grid-cols-2"
@@ -295,7 +306,8 @@ function CorregirPersona({ actorId, trabajo, persona, alCerrar }) {
     if (escritura.ocupada || !conCausa()) return;
     void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/asignaciones/' + persona.registro_id, cuerpo: {
       revision: trabajo.revision, accion, causa: causa.trim(), especificacion: accion === 'especificacion' ? spec : {},
-    }, contexto: resumirContexto(nombreArticulo(trabajo), persona.nombre, trabajo.ceremonia) });
+    }, contexto: resumirContexto(nombreArticulo(trabajo), persona.nombre, trabajo.ceremonia),
+      titulo: accion === 'quitar' ? `Se quitó el nombre de ${persona.nombre} de su prenda` : `Se cambió la prenda de ${persona.nombre}`, detalle: `Es ${enFrase(nombreArticulo(trabajo))}, en «${trabajo.ceremonia}».` });
   };
   const idCausa = 'causa-asignacion-' + persona.registro_id;
   const servidor = escritura.campos ?? {};
@@ -303,7 +315,7 @@ function CorregirPersona({ actorId, trabajo, persona, alCerrar }) {
     <CamposEspecificacion campos={trabajo.campos} valor={spec} alCambiar={fijarSpec} prefijo={'corregir-' + persona.registro_id + '-'} />
     <ErrorCampo id={'error-especificacion-' + persona.registro_id} texto={servidor.especificacion} />
     <label className={etiqueta} htmlFor={idCausa}>Por qué cambia
-      <input id={idCausa} placeholder="Ejemplo: cambió la talla" className={control} value={causa} maxLength={120} autoComplete="off" onChange={evento => { fijarCausa(evento.target.value); fijarError(''); }} aria-invalid={Boolean(error || servidor.causa)} aria-describedby={'error-' + idCausa} />
+      <input id={idCausa} placeholder="Ejemplo: cambió la talla" className={control} value={causa} maxLength={120} autoComplete="off" onChange={evento => { fijarCausa(evento.target.value); fijarError(''); escritura.olvidar(); }} aria-invalid={Boolean(error || servidor.causa)} aria-describedby={'error-' + idCausa} />
       <ErrorCampo id={'error-' + idCausa} texto={error || servidor.causa} />
     </label>
     <div className="flex flex-wrap gap-3">
@@ -313,7 +325,7 @@ function CorregirPersona({ actorId, trabajo, persona, alCerrar }) {
     <ConfirmacionAccion abierta={quitar} cambiar={fijarQuitar} titulo="Quitar el nombre de la prenda" accion="Quitar el nombre"
       descripcion={`${persona.nombre} dejará de tener una prenda a su nombre. La prenda sigue contando y se le puede poner el nombre de otra persona.`}
       confirmar={() => { fijarQuitar(false); enviar('quitar'); }} />
-    <Recuperacion escritura={escritura} />
+    <Recuperacion escritura={escritura} marcados={['especificacion', 'causa']} />
   </form>;
 }
 
@@ -324,6 +336,8 @@ function Asignar({ actorId, trabajo }) {
   const [elegidas, fijarElegidas] = useState([]);
   const [spec, fijarSpec] = useState({});
   const [error, fijarError] = useState('');
+  // * Los nombres elegidos en otra página ya no están en la lista visible.
+  const [nombrados, fijarNombrados] = useState({});
   const [porConfirmar, fijarPorConfirmar] = useState(false);
   useEffect(() => { if (escritura.recibo) { fijarElegidas([]); fijarSpec({}); fijarBuscar(''); fijarPagina(1); fijarError(''); } }, [escritura.recibo]);
   const consulta = useTaller(actorId, 'ceremonias/' + trabajo.ceremonia_id + '/inscritos', { q: buscar, clasificacion: 'efectivo', page: String(pagina) }, true);
@@ -331,9 +345,11 @@ function Asignar({ actorId, trabajo }) {
   const disponibles = (lista?.data ?? []).filter(persona => persona.coincidencia !== 'indistinguible' && !trabajo.asignaciones.some(item => item.registro_id === persona.id));
   const tope = trabajo.colectivo.por_hacer;
   const repetidas = elegidas.length > 1 ? camposPersonales.filter(campo => trabajo.campos.includes(campo) && (spec[campo] ?? '').trim()) : [];
+  const nombres = elegidas.map(id => nombrados[id] ?? '');
   const enviar = () => void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/asignaciones', cuerpo: {
     revision: trabajo.revision, cantidad: elegidas.length, registros: elegidas, especificacion: spec,
-  }, contexto: resumirContexto(nombreArticulo(trabajo), elegidas.length === 1 ? '1 graduando' : `${elegidas.length} graduandos`, trabajo.ceremonia) });
+  }, contexto: resumirContexto(nombreArticulo(trabajo), elegidas.length === 1 ? '1 graduando' : `${elegidas.length} graduandos`, trabajo.ceremonia),
+    titulo: `Se puso nombre a ${prendas(elegidas.length)} de ${enFrase(nombreArticulo(trabajo))}`, detalle: `Para ${paraQuienes(nombres)}«${trabajo.ceremonia}».` });
   return <form className="grid gap-5" noValidate onSubmit={evento => {
     evento.preventDefault();
     if (escritura.ocupada) return;
@@ -353,8 +369,9 @@ function Asignar({ actorId, trabajo }) {
       <input type="checkbox" className="size-6 shrink-0 accent-primary" checked={elegidas.includes(persona.id)} onChange={evento => {
         const { checked } = evento.target;
         fijarElegidas(actual => checked ? [...actual, persona.id] : actual.filter(id => id !== persona.id));
+        fijarNombrados(actual => ({ ...actual, [persona.id]: persona.nombre }));
         fijarError('');
-        if (escritura.recibo && !escritura.incierta) escritura.limpiar();
+        escritura.olvidar();
       }} />
       <span className="min-w-0 break-words text-base"><strong className="block">{persona.nombre}</strong><span className="block text-muted-foreground">{persona.programa || 'Sin programa'}</span></span>
     </label></li>)}</ul>
@@ -367,7 +384,7 @@ function Asignar({ actorId, trabajo }) {
       descripcion={`Las ${elegidas.length} personas quedarán con ${repetidas.map(campo => `${nombreCampo(campo)}: ${spec[campo].trim()}`).join(' · ')}. Si alguna es distinta, cancela y hazlo de a una.`}
       confirmar={() => { fijarPorConfirmar(false); enviar(); }} />
     <Guardado escritura={escritura} />
-    <Recuperacion escritura={escritura} />
+    <Recuperacion escritura={escritura} marcados={['registros']} />
   </form>;
 }
 
@@ -397,6 +414,7 @@ function Tiempo({ actorId, trabajo }) {
     fijarErrores(actual => ({ ...actual, dias: '' }));
   };
   const servidor = escritura.campos ?? {};
+  const corregir = campo => { fijarErrores(actual => ({ ...actual, [campo]: '' })); escritura.olvidar(); };
   return <form ref={formulario} noValidate className="grid gap-5" onSubmit={evento => {
     evento.preventDefault();
     if (escritura.ocupada) return;
@@ -410,7 +428,8 @@ function Tiempo({ actorId, trabajo }) {
       if (nuevos.nombre || nuevos.ritmo || nuevos.dias) return;
       cuerpo = { revision: trabajo.revision, nombre, unidades_por_jornada: ritmo.valor, jornadas: fechas };
     }
-    void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/capacidad', cuerpo, contexto: resumirContexto(nombreArticulo(trabajo), trabajo.ceremonia) });
+    void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/capacidad', cuerpo, contexto: resumirContexto(nombreArticulo(trabajo), trabajo.ceremonia),
+      titulo: `Se guardó cuánto tiempo toma ${enFrase(nombreArticulo(trabajo))}`, detalle: `Para «${trabajo.ceremonia}».` });
   }}>
     <h3 className="font-heading text-lg font-semibold">Cuánto tiempo toma</h3>
     <p className="text-base">{trabajo.estimacion.texto}</p>
@@ -422,8 +441,8 @@ function Tiempo({ actorId, trabajo }) {
       </select>
     </label>}
     {!recursoId && <>
-      <label className={etiqueta} htmlFor="equipo">Nombre de la persona o el equipo<input id="equipo" placeholder="Ejemplo: Costura" name="nombre" autoComplete="off" className={control} aria-invalid={Boolean(errores.nombre)} /><ErrorCampo id="error-equipo" texto={errores.nombre || servidor.nombre} /></label>
-      <label className={etiqueta} htmlFor="ritmo">Cuántas hace al día<input id="ritmo" placeholder="Ejemplo: 20" name="ritmo" inputMode="numeric" autoComplete="off" className={control} aria-invalid={Boolean(errores.ritmo)} /><ErrorCampo id="error-ritmo" texto={errores.ritmo} /></label>
+      <label className={etiqueta} htmlFor="equipo">Nombre de la persona o el equipo<input id="equipo" placeholder="Ejemplo: Costura" name="nombre" autoComplete="off" className={control} onChange={() => corregir('nombre')} aria-invalid={Boolean(errores.nombre)} /><ErrorCampo id="error-equipo" texto={errores.nombre || servidor.nombre} /></label>
+      <label className={etiqueta} htmlFor="ritmo">Cuántas hace al día<input id="ritmo" placeholder="Ejemplo: 20" name="ritmo" inputMode="numeric" autoComplete="off" className={control} onChange={() => corregir('ritmo')} aria-invalid={Boolean(errores.ritmo)} /><ErrorCampo id="error-ritmo" texto={errores.ritmo || servidor.unidades_por_jornada} /></label>
       <div className="grid gap-2">
         <label className={etiqueta} htmlFor="dia-jornada">Qué días va a trabajar<CampoFecha id="dia-jornada" value={dia} placeholder="Elige un día" onChange={evento => agregarDia(evento.target.value)} /></label>
         <ErrorCampo id="error-dias" texto={errores.dias || servidor.jornadas} />
@@ -433,7 +452,7 @@ function Tiempo({ actorId, trabajo }) {
     </>}
     <button type="submit" className={secundario + ' sm:justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Guardar el tiempo'}</button>
     <Guardado escritura={escritura} />
-    <Recuperacion escritura={escritura} />
+    <Recuperacion escritura={escritura} marcados={recursoId ? [] : ['nombre', 'unidades_por_jornada', 'jornadas']} />
   </form>;
 }
 
@@ -448,15 +467,16 @@ function FaltaMaterial({ actorId, trabajo }) {
     const limpio = texto.trim();
     fijarError(limpio ? '' : 'Escribe qué falta.');
     if (!limpio) return;
-    void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avisos', cuerpo: { revision: trabajo.revision, texto: limpio }, contexto: resumirContexto(limpio, nombreArticulo(trabajo), trabajo.ceremonia) });
+    void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avisos', cuerpo: { revision: trabajo.revision, texto: limpio }, contexto: resumirContexto(limpio, nombreArticulo(trabajo), trabajo.ceremonia),
+      titulo: `Se avisó que falta: ${limpio}`, detalle: `Para ${enFrase(nombreArticulo(trabajo))}, en «${trabajo.ceremonia}».` });
   }}>
     <h3 className="font-heading text-lg font-semibold">Falta material</h3>
     <p className="text-base">Es una nota para el equipo: no cambia ninguna cantidad.</p>
     <label className={etiqueta} htmlFor="aviso-material">Qué falta<input id="aviso-material" placeholder="Ejemplo: tela azul" className={control} maxLength={240} autoComplete="off" value={texto}
-      onChange={evento => { fijarTexto(evento.target.value); fijarError(''); if (escritura.recibo && !escritura.incierta) escritura.limpiar(); }} aria-invalid={Boolean(error)} /><ErrorCampo id="error-material" texto={error || escritura.campos?.texto} /></label>
+      onChange={evento => { fijarTexto(evento.target.value); fijarError(''); escritura.olvidar(); }} aria-invalid={Boolean(error)} /><ErrorCampo id="error-material" texto={error || escritura.campos?.texto} /></label>
     <button type="submit" className={secundario + ' sm:justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Avisar que falta'}</button>
     <Guardado escritura={escritura} />
-    <Recuperacion escritura={escritura} />
+    <Recuperacion escritura={escritura} marcados={['texto']} />
   </form>;
 }
 

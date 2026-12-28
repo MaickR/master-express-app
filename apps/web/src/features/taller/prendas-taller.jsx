@@ -7,8 +7,8 @@ import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { datosAutorizados, useTaller, validarCantidad } from './cliente-taller';
 import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
 import {
-  accionDe, avance, AvisoConsulta, Barra, CamposEspecificacion, CifrasPrendas, cifraValida, control, ErrorCampo, etiqueta,
-  Guardado, nombreArticulo, OpcionesClaras, primarioTarjeta, secundario, secundarioTarjeta, sumarPrendas, textoEspecificacion,
+  accionDe, avance, AvisoConsulta, Barra, CamposEspecificacion, CifrasPrendas, cifraValida, control, enFrase, ErrorCampo, etiqueta,
+  Guardado, nombreArticulo, OpcionesClaras, primarioTarjeta, secundario, secundarioTarjeta, seHizo, sumarPrendas, textoEspecificacion,
 } from './piezas-taller';
 import { useLlegada, useRegreso } from './regreso-taller';
 
@@ -73,7 +73,7 @@ export function PreparacionCeremonia({ actorId, ceremoniaId, ceremonia, cifra, a
     {!cancelada && filas.length > 0 && <CifrasPrendas datos={sumarPrendas(filas)} actual={actual} alElegir={id => alElegirCifra(id === 'total' ? '' : id)} ambito="para esta ceremonia" />}
     <AvisoConsulta consulta={consulta} />
     {!cancelada && <button type="button" className={secundario + ' sm:justify-self-start'} aria-expanded={abierta === 'nueva'} onClick={() => fijarAbierta(previa => previa === 'nueva' ? null : 'nueva')}>
-      <Plus aria-hidden="true" />{abierta === 'nueva' ? 'Cerrar sin guardar' : 'Agregar una prenda'}</button>}
+      {abierta !== 'nueva' && <Plus aria-hidden="true" />}{abierta === 'nueva' ? 'Cerrar sin guardar' : 'Agregar una prenda'}</button>}
     {abierta === 'nueva' && <NuevaPrenda actorId={actorId} ceremoniaId={ceremoniaId} ceremonia={ceremonia.nombre} responsables={personas} alGuardar={() => fijarAbierta(null)} />}
     {!cancelada && porDecidir > 0 && actual === 'total' && <p role="status" className="rounded-lg border border-aviso bg-aviso-suave p-3 text-base">{porDecidir === 1 ? 'Falta decidir 1 prenda.' : `Falta decidir ${porDecidir} prendas.`} Mientras no se decida, no suma en las cifras.</p>}
     {datos && abrirId && !filas.some(fila => String(fila.id) === abrirId) && <p role="alert" className="rounded-lg border border-error p-4 text-base">Esa prenda ya no está en esta ceremonia o no tienes permiso para verla.</p>}
@@ -119,6 +119,17 @@ function EstadoPrenda({ fila }) {
   return <EstadoOperativo tono={fila.situacion === 'vigente' ? tono : 'neutro'}>{nombre}</EstadoOperativo>;
 }
 
+const nombreElegido = articulo => articulo ? [articulo.nombre, articulo.variante].filter(Boolean).join(' ') : '';
+
+/** Título y detalle del aviso según lo que se decidió. */
+function queQuedo(estado, cantidad, articulo, finalidad, ceremonia) {
+  const donde = `Para «${finalidad}», en «${ceremonia}».`;
+  if (estado === 'cambio') return { titulo: `Se cambió ${enFrase(articulo)}: ahora ${cantidad === 1 ? 'se necesita 1' : `se necesitan ${cantidad}`}`, detalle: donde };
+  if (estado === 'confirmado') return { titulo: seHizo(cantidad, 'Se pidió', 'Se pidieron', articulo), detalle: donde };
+  if (estado === 'no_requerido') return { titulo: `Se anotó que no se necesita ${articulo ? enFrase(articulo) : `«${finalidad}»`}`, detalle: `En «${ceremonia}».` };
+  return { titulo: `Se anotó «${finalidad}» para decidir después`, detalle: `En «${ceremonia}».` };
+}
+
 function Dato({ nombre, children }) {
   return <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t py-2 text-base"><dt className="text-muted-foreground">{nombre}</dt><dd className="font-semibold">{children}</dd></div>;
 }
@@ -142,7 +153,7 @@ function Prenda({ actorId, fila, responsables, abierta, alAlternar, alAbrirTraba
   }, [fila.revision, propia]);
   const cambiar = cambios => {
     // * Una constancia anterior no se muestra junto a una edición nueva.
-    if (escritura.recibo && !escritura.incierta) escritura.limpiar();
+    escritura.olvidar();
     fijarValores(actual => ({ ...actual, ...cambios }));
     // * El error se retira al corregir ese dato; los demás siguen marcados.
     fijarErrores(actual => ({ ...actual, ...Object.fromEntries(Object.keys(cambios).map(campo => [campo === 'articulo' ? 'articulo_id' : campo, ''])) }));
@@ -181,7 +192,8 @@ function Prenda({ actorId, fila, responsables, abierta, alAlternar, alAbrirTraba
     fijarErrores(nuevos);
     // ! Un valor inválido detiene el guardado completo: no se omite para guardar los demás campos.
     if (Object.keys(nuevos).length) return;
-    void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + fila.id, cuerpo, contexto: resumirContexto(nombreArticulo(fila), fila.finalidad, fila.ceremonia) }, {
+    void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + fila.id, cuerpo, contexto: resumirContexto(nombreArticulo(fila), fila.finalidad, fila.ceremonia),
+      ...queQuedo(confirmada ? 'cambio' : valores.estado, cuerpo.cantidad, confirmada ? nombreArticulo(fila) : nombreElegido(valores.articulo), fila.finalidad, fila.ceremonia) }, {
       onSuccess: recibo => {
         if (!recibo?.trabajo) return;
         cargar(recibo.trabajo);
@@ -191,7 +203,7 @@ function Prenda({ actorId, fila, responsables, abierta, alAlternar, alAbrirTraba
   }
   const alternar = () => {
     if (abierta) cargar(fila);
-    else if (escritura.recibo && !escritura.incierta) escritura.limpiar();
+    else escritura.olvidar();
     alAlternar(!abierta);
   };
   const nombre = nombreArticulo(fila);
@@ -257,7 +269,7 @@ function Prenda({ actorId, fila, responsables, abierta, alAlternar, alAbrirTraba
           </label>
         </>}
         <button type="submit" className={primarioTarjeta} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Guardar'}</button>
-        <Recuperacion escritura={escritura} />
+        <Recuperacion escritura={escritura} marcados={['articulo_id', 'cantidad', 'plazo', 'responsable_id', ...(confirmada ? ['causa'] : [])]} />
       </form>
     </>}
   </article>;
@@ -270,6 +282,8 @@ function NuevaPrenda({ actorId, ceremoniaId, ceremonia, responsables, alGuardar 
   const [spec, fijarSpec] = useState({});
   const [errores, fijarErrores] = useState({});
   const servidor = escritura.campos ?? {};
+  // * El error se retira al corregir ese dato; los demás siguen marcados.
+  const corregir = campo => { fijarErrores(actual => ({ ...actual, [campo]: '' })); escritura.olvidar(); };
   // * Se cierra cuando consta el registro, también si se confirmó al comprobarlo. Un fallo no borra nada.
   useEffect(() => { if (escritura.recibo) alGuardar(); }, [escritura.recibo]);
   return <form noValidate className="aparece grid gap-5 rounded-xl border-2 border-primary/40 bg-card p-4" onSubmit={evento => {
@@ -296,30 +310,31 @@ function NuevaPrenda({ actorId, ceremoniaId, ceremonia, responsables, alGuardar 
       responsable_id: estado === 'confirmado' && formulario.get('responsable') ? Number(formulario.get('responsable')) : null,
     };
     if (estado === 'confirmado' && articulo?.campos?.length) cuerpo.especificacion = spec;
-    void escritura.enviar.mutate({ ruta: '/api/taller/ceremonias/' + ceremoniaId + '/necesidades', cuerpo, contexto: resumirContexto(finalidad, articulo?.nombre, ceremonia) });
+    void escritura.enviar.mutate({ ruta: '/api/taller/ceremonias/' + ceremoniaId + '/necesidades', cuerpo, contexto: resumirContexto(finalidad, articulo?.nombre, ceremonia),
+      ...queQuedo(estado, cantidad, nombreElegido(articulo), finalidad, ceremonia) });
   }}>
     <h3 className="font-heading text-lg font-semibold">Agregar una prenda</h3>
     <label className={etiqueta} htmlFor="finalidad">¿Para qué es?
-      <input id="finalidad" placeholder="Ejemplo: togas de los graduandos" name="finalidad" autoComplete="off" className={control} maxLength={120} aria-invalid={Boolean(errores.finalidad || servidor.finalidad)} />
+      <input id="finalidad" placeholder="Ejemplo: togas de los graduandos" name="finalidad" autoComplete="off" className={control} maxLength={120} onChange={() => corregir('finalidad')} aria-invalid={Boolean(errores.finalidad || servidor.finalidad)} />
       <ErrorCampo id="error-finalidad" texto={errores.finalidad || servidor.finalidad} />
     </label>
-    <OpcionesClaras id="estado-necesidad" nombre="estado" titulo="¿Se necesita?" opciones={decisiones} valor={estado} alCambiar={fijarEstado} />
+    <OpcionesClaras id="estado-necesidad" nombre="estado" titulo="¿Se necesita?" opciones={decisiones} valor={estado} alCambiar={valor => { fijarEstado(valor); fijarErrores({}); escritura.olvidar(); }} />
     {estado !== 'por_definir' && <div className="grid gap-2">
-      <SelectorArticulo actorId={actorId} id="articulo-necesidad" elegido={articulo} alElegir={fijarArticulo} />
+      <SelectorArticulo actorId={actorId} id="articulo-necesidad" elegido={articulo} alElegir={valor => { fijarArticulo(valor); corregir('articulo_id'); }} />
       <ErrorCampo id="error-articulo-necesidad" texto={errores.articulo_id || servidor.articulo_id} />
     </div>}
     {estado === 'confirmado' && <>
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         <label className={etiqueta + ' content-start'} htmlFor="cantidad-necesidad">Cuántas
-          <input id="cantidad-necesidad" placeholder="Ejemplo: 50" name="cantidad" inputMode="numeric" autoComplete="off" className={control} aria-invalid={Boolean(errores.cantidad || servidor.cantidad)} />
+          <input id="cantidad-necesidad" placeholder="Ejemplo: 50" name="cantidad" inputMode="numeric" autoComplete="off" className={control} onChange={() => corregir('cantidad')} aria-invalid={Boolean(errores.cantidad || servidor.cantidad)} />
           <ErrorCampo id="error-cantidad-necesidad" texto={errores.cantidad || servidor.cantidad} />
         </label>
-        <label className={etiqueta + ' content-start'} htmlFor="plazo-necesidad">Para cuándo<CampoFecha id="plazo-necesidad" name="plazo" /><ErrorCampo id="error-plazo-necesidad" texto={servidor.plazo} /></label>
+        <label className={etiqueta + ' content-start'} htmlFor="plazo-necesidad">Para cuándo<CampoFecha id="plazo-necesidad" name="plazo" onChange={() => corregir('plazo')} /><ErrorCampo id="error-plazo-necesidad" texto={servidor.plazo} /></label>
         <CampoQuien id="responsable-necesidad" name="responsable" responsables={responsables} />
       </div>
       <CamposEspecificacion campos={articulo?.campos} valor={spec} alCambiar={fijarSpec} />
     </>}
     <button type="submit" className={primarioTarjeta} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Guardar la prenda'}</button>
-    <Recuperacion escritura={escritura} />
+    <Recuperacion escritura={escritura} marcados={['finalidad', 'articulo_id', ...(estado === 'confirmado' ? ['cantidad', 'plazo'] : [])]} />
   </form>;
 }

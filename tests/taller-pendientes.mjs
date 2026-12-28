@@ -81,3 +81,12 @@ test('conserva el resumen legible de la operación y lo acota', () => {
   guardarPendiente('7:x:z', operacion(B), s);
   assert.equal(leerPendiente('7:x:z', s).contexto, '');
 });
+
+test('conserva qué se hizo para decirlo igual después de recargar', () => {
+  const s = almacen();
+  guardarPendiente('7:x:y', { ...operacion(A), titulo: 'Se prestaron 3 prendas de toga', detalle: 'd'.repeat(400) }, s);
+  assert.equal(leerPendiente('7:x:y', s).titulo, 'Se prestaron 3 prendas de toga');
+  assert.equal(leerPendiente('7:x:y', s).detalle.length, 300);
+  s.datos.set([...s.datos.keys()][0], JSON.stringify({ ...operacion(A), titulo: { html: 'x' } }));
+  assert.equal(leerPendiente('7:x:y', s).titulo, '');
+});

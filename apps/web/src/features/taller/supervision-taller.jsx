@@ -72,7 +72,8 @@ export default function SupervisionTaller({ actorId }) {
       {detalle.isPending && <p role="status">Consultando…</p>}
       {detalleRetirado && <p role="alert">Esa información ya no está en tu autorización.</p>}
       {trabajo && <article className="space-y-2 rounded-xl border bg-card p-4">
-        <EncabezadoTarjeta estado={<SituacionTrabajo trabajo={trabajo} />}><p className="font-semibold">{trabajo.institucion} · {trabajo.ceremonia}</p></EncabezadoTarjeta>
+        <EncabezadoTarjeta estado={<SituacionTrabajo trabajo={trabajo} />}><p className="font-semibold">{trabajo.institucion} · {trabajo.ceremonia}</p>
+          {trabajo.articulo && <p className="text-muted-foreground">{trabajo.finalidad}</p>}</EncabezadoTarjeta>
         <p>Ceremonia {fechaColombiana(trabajo.fecha_ceremonia)} · {plazoDe(trabajo)} · {responsableDe(trabajo)}</p>
         <p>{cantidades(trabajo)}</p>
         <p>{trabajo.estimacion.texto}</p>
@@ -99,12 +100,13 @@ export default function SupervisionTaller({ actorId }) {
     {consulta.isError && !retiro && <p role="alert">No se pudo consultar la producción.</p>}
     {listado?.total === 0 && <p className="rounded-xl border bg-card p-4">No hay trabajos con esos datos.</p>}
     <div className="grid gap-3 lg:grid-cols-2">{listado?.data.map(trabajo => <article key={trabajo.id} className="flex flex-col rounded-xl border bg-card p-4">
-      <EncabezadoTarjeta estado={<SituacionTrabajo trabajo={trabajo} />}><h2 className="font-heading text-xl font-semibold">{[trabajo.articulo, trabajo.variante].filter(Boolean).join(' ') || trabajo.finalidad}</h2></EncabezadoTarjeta>
+      <EncabezadoTarjeta estado={<SituacionTrabajo trabajo={trabajo} />}><h2 className="font-heading text-xl font-semibold">{[trabajo.articulo, trabajo.variante].filter(Boolean).join(' ') || trabajo.finalidad}</h2>
+        {trabajo.articulo && <p className="text-muted-foreground">{trabajo.finalidad}</p>}</EncabezadoTarjeta>
       <p className="mt-1 text-sm">{trabajo.institucion} · {trabajo.ceremonia}</p>
       <p className="text-sm text-muted-foreground">Ceremonia {fechaColombiana(trabajo.fecha_ceremonia)} · {plazoDe(trabajo)} · {responsableDe(trabajo)}</p>
       <p className="mt-2 font-semibold">{cantidades(trabajo)}</p>
       <AvisosTrabajo trabajo={trabajo} />
-      <div className="mt-auto pt-4"><button type="button" className={buttonVariants({ variant: 'outline', className: 'sm:w-full' })} onClick={() => fijarTrabajo(trabajo.id)}>Ver detalle</button></div>
+      <div className="mt-auto pt-4"><button type="button" className={buttonVariants({ variant: 'outline', className: 'sm:w-full' })} aria-label={'Ver detalle · ' + [trabajo.articulo, trabajo.finalidad, trabajo.ceremonia].filter(Boolean).join(' · ')} onClick={() => fijarTrabajo(trabajo.id)}>Ver detalle</button></div>
     </article>)}</div>
     {listado && <Paginador pagina={listado.current_page} ultima={listado.last_page} total={listado.total}
       desde={listado.from} hasta={listado.to} ocupado={consulta.isFetching} etiqueta="Páginas de supervisión"

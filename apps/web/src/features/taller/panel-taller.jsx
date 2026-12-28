@@ -4,7 +4,7 @@ import { Boxes, CalendarDays, Factory, Home } from 'lucide-react';
 import PanelOperativo from '@/shared/components/PanelOperativo';
 import { Agenda, FichaCeremonia } from './ceremonias-taller';
 import { useTaller } from './cliente-taller';
-import { cerrarConfirmacion, contarPendientes, PendientesDeComprobar, useConfirmacionesDe } from './escritura-taller';
+import { AvisoEnPagina, cerrarConfirmacion, contarPendientes, PendientesDeComprobar, useConfirmacionesDe } from './escritura-taller';
 import { HacerPrenda } from './hacer-taller';
 import { HoyTaller } from './hoy-taller';
 import { BodegaTaller } from './inventario-taller';
@@ -87,6 +87,7 @@ export default function PanelTaller({ identidad }) {
   return <PanelOperativo grupos={grupos} activo={seccion} rol="Taller" codigoRol="inventario" nombre={identidad.nombre} avisoAlCerrar={avisoAlCerrar}
     alSeleccionar={id => { origen.current = {}; ir({ seccion: id === 'panel' ? '' : id }); }}>
     <div className="panel-pagina space-y-4">
+      <AvisoEnPagina />
       <PendientesDeComprobar actorId={identidad.id} />
       <div key={destinoActual} className="aparece space-y-4">
         {seccion === 'panel' && <HoyTaller identidad={identidad} consulta={panel} titulo={titulo} cifra={leer('cifra')} ir={ir} actualizar={actualizar} />}

@@ -91,6 +91,7 @@ export default function ConcesionesTaller({ actorId }) {
       fijarElegidas([]);
       await cliente.invalidateQueries({ queryKey: ['taller-admin', actorId, 'concesiones', cuentaId] });
     },
+    onError: error => fijarAviso(mensaje(error)),
   });
   const revocar = useMutation({
     mutationFn: id => enviar('/api/administracion/taller/concesiones/' + id + '/revocacion', {}),
@@ -99,6 +100,8 @@ export default function ConcesionesTaller({ actorId }) {
       fijarRevocacion(null);
       await cliente.invalidateQueries({ queryKey: ['taller-admin', actorId, 'concesiones', cuentaId] });
     },
+    // * Sin esto, un fallo al retirar dejaba a la vista el aviso de la acción anterior.
+    onError: error => { fijarAviso(mensaje(error)); fijarRevocacion(null); },
   });
   const cuentaElegida = cuentas.data?.data.find(item => item.id === cuentaId) ?? null;
 
@@ -184,7 +187,7 @@ export default function ConcesionesTaller({ actorId }) {
       {!cuentaElegida?.disponible && <p>Reactiva la cuenta antes de conceder acceso.</p>}
       <UbicacionesDeCuenta actorId={actorId} cuentaId={cuentaId} nombre={cuentaElegida?.nombre ?? 'Esta cuenta'} disponible={Boolean(cuentaElegida?.disponible)} />
     </>}
-    {(aviso || conceder.isError || revocar.isError) && <p role="status">{aviso || mensaje(conceder.error || revocar.error)}</p>}
+    {aviso && <p role="status">{aviso}</p>}
     <ConfirmacionAccion abierta={revocacion !== null} cambiar={abierta => { if (!abierta) fijarRevocacion(null); }}
       titulo="Retirar autorización" accion="Retirar autorización"
       descripcion={revocacion ? `${revocacion.nombre} dejará de verse en Taller para esta cuenta.` : ''}

@@ -7,7 +7,7 @@ import { TablaAdaptable } from '@/shared/components/tabla-adaptable';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { CANTIDAD_MAXIMA, validarCantidad } from './cliente-taller';
 import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
-import { Contador, control, enFrase, ErrorCampo, etiqueta, Guardado, Plegable, prendas, primarioTarjeta, secundario, secundarioTarjeta } from './piezas-taller';
+import { Contador, control, enFrase, ErrorCampo, etiqueta, Guardado, Plegable, prendas, primarioTarjeta, secundario, secundarioTarjeta, seHizo } from './piezas-taller';
 
 // ---------------------------------------------------------------- Contratos
 
@@ -156,7 +156,8 @@ export function Lugar({ id, nombre, opciones, valor, alCambiar, detalle }) {
 
 /**
  * Formulario de la bodega: una o varias cantidades, a veces una explicación corta y un solo botón a todo el ancho.
- * La cantidad propuesta sigue a los datos hasta que la persona la cambia. confirmar arma la pregunta final, si hace falta.
+ * La cantidad propuesta sigue a los datos hasta que la persona la cambia. confirmar arma la pregunta final, si hace falta, y recibe
+ * cuáles cantidades se dejaron vacías.
  */
 export function FormularioCantidades({ escritura, contadores, tope = CANTIDAD_MAXIMA, excede, ninguna = false, texto, boton, principal = false, confirmar, alEnviar, children, pie }) {
   const [valores, fijarValores] = useState({});
@@ -166,9 +167,8 @@ export function FormularioCantidades({ escritura, contadores, tope = CANTIDAD_MA
   const base = useId();
   const varias = contadores.length > 1;
   const valorDe = ({ campo, propuesta }) => valores[campo] ?? (propuesta ? String(propuesta) : '');
-  const errorDe = campo => errores[campo] || (escritura.campos?.[campo]?.[0] ?? '');
+  const errorDe = campo => errores[campo] || (escritura.campos?.[campo] ?? '');
   useEffect(() => { if (escritura.recibo && !escritura.incierta) { fijarValores({}); fijarNota(''); fijarErrores({}); } }, [escritura.recibo]);
-  const tocar = () => { if (escritura.recibo && !escritura.incierta) escritura.limpiar(); };
   const leidas = contadores.map(contador => validarCantidad(valorDe(contador), { requerida: !varias, cero: varias || contador.cero }));
   const total = leidas.reduce((suma, { valor }) => suma + (valor ?? 0), 0);
   const conocida = leidas.some(({ valor }) => valor !== null) && leidas.every(({ error }) => !error);
@@ -186,7 +186,7 @@ export function FormularioCantidades({ escritura, contadores, tope = CANTIDAD_MA
     if (Object.keys(nuevos).length) return;
     const cuerpo = Object.fromEntries(contadores.map(({ campo }, i) => [campo, leidas[i].valor ?? 0]));
     if (texto) cuerpo[texto.campo] = nota.trim();
-    if (confirmar) fijarPorConfirmar({ cuerpo, total, pregunta: confirmar(cuerpo, total) });
+    if (confirmar) fijarPorConfirmar({ cuerpo, total, pregunta: confirmar(cuerpo, total, contadores.filter((_, i) => leidas[i].valor === null).map(({ campo }) => campo)) });
     else alEnviar(cuerpo, total);
   }
   return <form className="grid gap-5" noValidate aria-busy={escritura.ocupada} onSubmit={enviar}>
@@ -196,24 +196,26 @@ export function FormularioCantidades({ escritura, contadores, tope = CANTIDAD_MA
         error={errorDe(contador.campo)} ayuda={contador.ayuda} alCambiar={valor => {
           fijarValores(actual => ({ ...actual, [contador.campo]: valor }));
           fijarErrores(actual => ({ ...actual, ...Object.fromEntries(contadores.map(({ campo }) => [campo, ''])) }));
-          tocar();
+          escritura.olvidar();
         }} />)}
     </div>
     {texto && <label className={etiqueta} htmlFor={base + 'nota'}>{texto.nombre}
       <input id={base + 'nota'} className={control} value={nota} maxLength={texto.maximo ?? 180} placeholder={'Ejemplo: ' + texto.ejemplo} autoComplete="off" aria-invalid={Boolean(errorDe(texto.campo))} aria-describedby={base + 'nota-error'}
-        onChange={evento => { fijarNota(evento.target.value); fijarErrores(actual => ({ ...actual, [texto.campo]: '' })); tocar(); }} />
+        onChange={evento => { fijarNota(evento.target.value); fijarErrores(actual => ({ ...actual, [texto.campo]: '' })); escritura.olvidar(); }} />
       <ErrorCampo id={base + 'nota-error'} texto={errorDe(texto.campo)} />
     </label>}
     {pie && <p role="status" className="text-base">{pie(total, conocida)}</p>}
     <button type="submit" className={principal ? primarioTarjeta : secundarioTarjeta} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : boton(conocida && total <= tope ? total : null)}</button>
     <Guardado escritura={escritura} />
-    <Recuperacion escritura={escritura} />
+    <Recuperacion escritura={escritura} marcados={[...contadores.map(({ campo }) => campo), texto?.campo]} />
     <ConfirmacionAccion amplia abierta={porConfirmar !== null} cambiar={abierta => { if (!abierta) fijarPorConfirmar(null); }} titulo={porConfirmar?.pregunta.titulo ?? ''} descripcion={porConfirmar?.pregunta.descripcion ?? ''}
       detalle={porConfirmar?.pregunta.detalle} accion={porConfirmar?.pregunta.accion ?? ''} confirmar={() => { const { cuerpo, total: cantidad } = porConfirmar; fijarPorConfirmar(null); alEnviar(cuerpo, cantidad); }} />
   </form>;
 }
 
 // ---------------------------------------------------------------- Contar por primera vez
+
+const estadosContados = [['aptas', 'Buenas'], ['danadas', 'Dañadas'], ['por_inspeccionar', 'Por revisar']];
 
 /** Cuenta en el mismo lugar donde hacía falta. Nunca se supone un cero: lo dice quien cuenta. */
 export function ContarAqui({ actorId, articuloId, articulo, sitio, recien = 0 }) {
@@ -227,12 +229,16 @@ export function ContarAqui({ actorId, articuloId, articulo, sitio, recien = 0 })
       contadores={[{ campo: 'aptas', nombre: '¿Cuántas hay buenas?' }, { campo: 'danadas', nombre: '¿Cuántas hay dañadas?' }, { campo: 'por_inspeccionar', nombre: '¿Cuántas faltan por revisar?', ayuda: 'Las que no sabes si sirven.' }]} ninguna
       pie={(total, conocida) => conocida ? `Anotarás ${cuantas(total, 'guardada', 'guardadas')}${resto && `; ${resto}`}.` : 'Si no hay ninguna, escribe 0.'}
       boton={total => total === null ? 'Guardar el conteo' : total === 0 ? 'Anotar que no hay ninguna' : `Anotar ${cuantas(total, 'guardada', 'guardadas')}`}
-      confirmar={(_, total) => ({
+      confirmar={(cuerpo, total, vacios) => ({
         titulo: total === 0 ? `¿Anotar que no hay ${nombre}?` : `¿Anotar ${cuantas(total, 'guardada', 'guardadas')}?`,
         descripcion: `Anotarás ${cuantas(total, 'guardada', 'guardadas')} en ${sitio.nombre}${resto && `; ${resto}`}. ${recien > 0 ? 'Si contaste las recién terminadas, cancela y corrige: se sumarían dos veces.' : 'Este conteo se hace una sola vez.'}`,
+        detalle: <dl className="grid gap-2 rounded-lg border p-3 text-base">{estadosContados.map(([campo, titulo]) => <div key={campo} className="flex flex-wrap justify-between gap-x-4">
+          <dt>{titulo}</dt><dd className="font-semibold">{vacios.includes(campo) ? 'Lo dejaste vacío: se anota que no hay' : cuerpo[campo] || 'Ninguna'}</dd></div>)}</dl>,
         accion: total === 0 ? 'Sí, no hay ninguna' : `Sí, anotar ${total}`,
       })}
-      alEnviar={(cuerpo, total) => void escritura.enviar.mutate({ ruta: '/api/taller/inventario/conteos', cuerpo: { articulo_id: articuloId, ubicacion_id: sitio.id, ...cuerpo }, contexto: resumirContexto(articulo, piezas(total), sitio.nombre) })} />
+      alEnviar={(cuerpo, total) => void escritura.enviar.mutate({ ruta: '/api/taller/inventario/conteos', cuerpo: { articulo_id: articuloId, ubicacion_id: sitio.id, ...cuerpo }, contexto: resumirContexto(articulo, piezas(total), sitio.nombre),
+        titulo: total === 0 ? `Se anotó que no hay ${nombre}` : `${total === 1 ? 'Se anotó' : 'Se anotaron'} ${cuantas(total, 'guardada', 'guardadas')} de ${nombre}`,
+        detalle: total === 0 ? `En ${sitio.nombre}.` : `En ${sitio.nombre}: ${comoEstan(cuerpo)}.` })} />
   </section>;
 }
 
@@ -245,12 +251,16 @@ const comoLlegaron = [
 
 export const paraQuien = custodia => custodia.persona ?? `Grupo de «${custodia.necesidad}»`;
 
-function Recibir({ actorId, custodia }) {
+// * Separar antes de prestar parte el préstamo en varias filas, cada una con su propia cuenta.
+const mismoPrestamo = custodia => [custodia.ceremonia_id, custodia.necesidad, custodia.articulo, custodia.persona].join('|');
+
+function Recibir({ actorId, custodia, enOtraFila }) {
   const escritura = useEscritura(actorId, 'custodia-' + custodia.id, 'devolucion', 'Recibir prendas prestadas');
   const [forma, fijarForma] = useState('bien');
   const { pendientes } = custodia;
   const bien = forma === 'bien';
   return <div data-paso="recibir" className="grid gap-5">
+    {enOtraFila > 0 && <p className="rounded-lg bg-info-suave p-3 text-base text-info">Se prestaron en varias partes. Aquí {pendientes === 1 ? 'se recibe 1' : `se reciben ${pendientes}`}; {enOtraFila === 1 ? 'la otra tiene su propia fila' : `las otras ${enOtraFila} tienen su propia fila`} en esta lista.</p>}
     <div className="grid gap-2">
       <p className="text-base font-semibold" id={'forma-' + custodia.id}>¿Cómo llegaron?</p>
       <SelectorVistas etiqueta="¿Cómo llegaron?" opciones={comoLlegaron} actual={forma} alElegir={fijarForma} className="sm:!w-full [&>button]:min-h-14 [&>button]:flex-1" />
@@ -264,7 +274,9 @@ function Recibir({ actorId, custodia }) {
       pie={(total, conocida) => !conocida || total > pendientes ? `${pendientes === 1 ? 'Falta 1' : `Faltan ${pendientes}`} por recibir.` : total === pendientes ? 'Con estas ya vuelven todas.' : `${pendientes - total === 1 ? 'Seguirá 1 prestada' : `Seguirán ${pendientes - total} prestadas`}.`}
       boton={total => total ? `Recibir ${total}` : 'Recibir'}
       alEnviar={(cuerpo, total) => void escritura.enviar.mutate({ ruta: '/api/taller/custodias/' + custodia.id + '/devoluciones', cuerpo: { revision: custodia.revision, aptas: 0, danadas: 0, por_inspeccionar: 0, ...cuerpo },
-        contexto: resumirContexto(custodia.articulo, prendas(total), custodia.ceremonia, paraQuien(custodia)) })} /></div>
+        contexto: resumirContexto(custodia.articulo, prendas(total), custodia.ceremonia, paraQuien(custodia)),
+        titulo: seHizo(total, 'Se recibió', 'Se recibieron', custodia.articulo),
+        detalle: `${total === 1 ? 'La' : 'Las'} tenía ${custodia.persona ?? `el grupo de «${custodia.necesidad}»`}, en «${custodia.ceremonia}».${bien ? '' : ` Llegaron: ${comoEstan(cuerpo)}.`}` })} /></div>
   </div>;
 }
 
@@ -282,7 +294,7 @@ export function ListaCustodias({ actorId, custodias, soloLectura = false, abrirI
     ]}
     detalle={soloLectura ? undefined : fila => fila.id === abierta && <Desplegado id={base + 'panel' + fila.id} titulo={'Recibir ' + enFrase(fila.articulo)}
       subtitulo={resumirContexto(fila.ceremonia, paraQuien(fila))} alCerrar={() => { fijarAbierta(null); volverA(base + fila.id); }}>
-      <Recibir actorId={actorId} custodia={fila} />
+      <Recibir actorId={actorId} custodia={fila} enOtraFila={custodias.filter(otra => otra.id !== fila.id && mismoPrestamo(otra) === mismoPrestamo(fila)).reduce((suma, otra) => suma + otra.pendientes, 0)} />
     </Desplegado>} />;
 }
 

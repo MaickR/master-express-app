@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
@@ -18,7 +18,7 @@ const montadas = new Map();
 const hidratadas = new Set();
 const renovando = new Map();
 const TOPE_RENOVAR = 5000;
-const textoRecargado = 'Esta operación se envió y no se confirmó el resultado. Compruébala o vuelve a enviarla antes de registrar otra.';
+const textoRecargado = 'Se envió, pero no se sabe si quedó guardado. Toca «Comprobar resultado» antes de anotar otra vez.';
 const textoSinAlmacen = 'Este navegador no permitió guardar la operación antes de enviarla, así que no se envió. Libera espacio o permite el almacenamiento y vuelve a intentar. Lo que escribiste sigue en el formulario.';
 const textoSinConexion = 'No se registró: no hay conexión y no se envió nada. Lo que escribiste sigue en el formulario; envíalo tú cuando vuelva la red.';
 const textoSinReenvio = 'Sin conexión: no se reenvió nada. La operación anterior sigue por comprobar; hazlo cuando vuelva la red.';
@@ -27,11 +27,21 @@ const textoSinReenvio = 'Sin conexión: no se reenvió nada. La operación anter
 
 let cuentaVisible = null;
 let confirmacion = null;
+// * En el celular el aviso ocupa su propio lugar en la página. Flotando taparía los botones y los campos.
+let avisoEnPagina = null;
+const oyentesAviso = new Set();
+const ANCHO_CELULAR = '(max-width: 921px)';
+
+function fijarAvisoEnPagina(aviso) {
+  avisoEnPagina = aviso;
+  oyentesAviso.forEach(oir => oir());
+}
 
 /** Retira la confirmación a la vista: al cambiar de artículo, ceremonia, sección o cuenta no se arrastra. */
 export function cerrarConfirmacion() {
   if (confirmacion !== null) toast.dismiss(confirmacion);
   confirmacion = null;
+  if (avisoEnPagina) fijarAvisoEnPagina(null);
 }
 
 /** Solo la cuenta que está en pantalla recibe confirmaciones. */
@@ -43,31 +53,67 @@ export function useConfirmacionesDe(actorId) {
 }
 
 // * Sale fuera del formulario: sobrevive aunque el registro lo haga desaparecer. Nunca hay dos a la vez.
+function mostrarAviso(id, tono, titulo, detalle, duracion) {
+  cerrarConfirmacion();
+  confirmacion = id;
+  if (window.matchMedia(ANCHO_CELULAR).matches) fijarAvisoEnPagina({ id, tono, titulo, detalle });
+  else toast[tono === 'exito' ? 'success' : 'error'](titulo, { id, description: detalle || undefined, ...(duracion ? { duration: duracion } : {}) });
+}
+
+// * Dice qué se hizo, con qué prenda, cuántas y para quién. El comprobante se consulta en el Historial.
 function anunciar(clave, entrada, recibo) {
   if (clave.split(':')[0] !== cuentaVisible) return;
-  cerrarConfirmacion();
-  const referencias = recibo.referencias?.length ? ' · ' + recibo.referencias.join(', ') : '';
-  confirmacion = 'taller-' + entrada.intencion;
-  toast.success((recibo.recuperada ? 'Resultado comprobado' : 'Registrado') + referencias, {
-    id: confirmacion,
-    description: <>
-      <span className="block">{recibo.resumen}</span>
-      <span className="mt-1 block text-xs">{[entrada.descripcion, entrada.contexto].filter(Boolean).join(' · ')}</span>
-    </>,
-    ...(recibo.recuperada ? { duration: 10000 } : {}),
-  });
+  // * Una pendiente guardada por una versión anterior no trae título: habla el resumen del servidor.
+  const detalle = entrada.titulo ? entrada.detalle : recibo.resumen;
+  mostrarAviso('taller-' + entrada.intencion, 'exito', entrada.titulo || entrada.descripcion || 'Guardado',
+    [recibo.recuperada && 'Ya estaba guardado: no se anotó dos veces.', detalle].filter(Boolean).join(' '), recibo.recuperada ? 10000 : 0);
 }
 
 // * Un rechazo se lee dentro del formulario. Si la actualización lo retira de la pantalla, se avisa fuera.
 function avisarRechazo(clave, error, descripcion) {
   if (montadas.has(clave) || memoria.get(clave)?.incierta || clave.split(':')[0] !== cuentaVisible) return;
-  cerrarConfirmacion();
-  confirmacion = 'taller-rechazo-' + clave;
-  toast.error('No se registró', {
-    id: confirmacion,
-    description: [descripcion, Object.values(error.mensajes ?? {})[0] ?? mensajeEscritura(error)].filter(Boolean).join(' · '),
-    duration: 10000,
-  });
+  mostrarAviso('taller-rechazo-' + clave, 'error', 'No se guardó',
+    [descripcion, Object.values(error.mensajes ?? {})[0] ?? mensajeEscritura(error)].filter(Boolean).join(': '), 10000);
+}
+
+/**
+ * El aviso en el celular: una franja pegada a la cabecera que empuja la pantalla en vez de cubrirla. Se queda a la
+ * vista al desplazarse y no se cierra sola: al quitarse movería los botones justo cuando se van a tocar.
+ */
+export function AvisoEnPagina() {
+  const [, refrescar] = useState(0);
+  const marco = useRef(null);
+  useEffect(() => {
+    const oir = () => refrescar(valor => valor + 1);
+    oyentesAviso.add(oir);
+    return () => { oyentesAviso.delete(oir); };
+  }, []);
+  // ! El navegador compensa por su cuenta lo que aparece más arriba. Aquí lo impediría: la franja taparía lo que se veía.
+  useLayoutEffect(() => {
+    const raiz = document.documentElement;
+    raiz.style.overflowAnchor = 'none';
+    return () => { raiz.style.overflowAnchor = ''; };
+  }, []);
+  const aviso = avisoEnPagina;
+  const id = aviso?.id;
+  useLayoutEffect(() => {
+    if (!id || !marco.current) return undefined;
+    const raiz = document.documentElement;
+    const cabecera = document.querySelector('.panel-cabecera')?.getBoundingClientRect().height ?? 0;
+    marco.current.style.top = cabecera + 'px';
+    // * Lo que se lleve a la vista mientras tanto queda debajo del aviso, no detrás.
+    raiz.style.scrollPaddingTop = marco.current.offsetHeight + 'px';
+    return () => { raiz.style.scrollPaddingTop = ''; };
+  }, [id]);
+  const exito = aviso?.tono === 'exito';
+  const Icono = exito ? CheckCircle2 : AlertTriangle;
+  return <div role="status" aria-label="Avisos" ref={marco} data-aviso-taller={aviso ? '' : undefined} className={aviso ? 'sticky z-10 -mx-4 !-mt-4 mb-8 sm:-mx-6 sm:!-mt-6 sm:mb-10' : 'sr-only'}>
+    {aviso && <div key={id} className={'flex items-start gap-2 border-b-2 py-1 pl-4 pr-2 text-base sm:pl-6 ' + (exito ? 'border-exito bg-exito-suave' : 'border-error bg-card')}>
+      <Icono className={'mt-2.5 size-5 shrink-0 ' + (exito ? 'text-exito' : 'text-error')} aria-hidden="true" />
+      <div className="min-w-0 flex-1 py-2 [overflow-wrap:anywhere]"><p className="font-semibold">{aviso.titulo}</p>{aviso.detalle && <p>{aviso.detalle}</p>}</div>
+      <button type="button" className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-muted" aria-label="Cerrar aviso" onClick={cerrarConfirmacion}><X className="size-5" aria-hidden="true" /></button>
+    </div>}
+  </div>;
 }
 
 /** Operaciones de la cuenta que siguen sin resultado, también las guardadas por otra ventana. */
@@ -82,7 +128,7 @@ export function resumirContexto(...partes) {
 
 const restaurada = guardada => ({
   ruta: guardada.ruta, intencion: guardada.intencion, cuerpo: guardada.cuerpo, descripcion: guardada.descripcion,
-  contexto: guardada.contexto, creada: guardada.creada, incierta: true, aviso: textoRecargado, recibo: null,
+  contexto: guardada.contexto, titulo: guardada.titulo, detalle: guardada.detalle, creada: guardada.creada, incierta: true, aviso: textoRecargado, recibo: null,
 });
 
 /** Trae a la memoria la pendiente guardada de un formulario, si la memoria no tiene ya una incierta. */
@@ -159,18 +205,19 @@ function useMemoria(actorId) {
   }, []);
 }
 
-const textoIncierto = 'No se pudo confirmar el resultado. Eso no demuestra que la operación no se haya guardado.';
+const textoMarcados = 'Revisa los datos marcados.';
+const textoIncierto = 'No se sabe si quedó guardado.';
 
 export function mensajeEscritura(error) {
   if (!(error instanceof ErrorSesion)) return 'No se pudo registrar.';
   if ([401, 419].includes(error.estado)) return 'Tu sesión terminó. ' + textoIncierto;
   if ([403, 404].includes(error.estado)) return 'Puede que tu autorización haya cambiado. ' + textoIncierto;
-  if (error.estado === 0 || error.estado >= 500) return 'Sin respuesta del servidor. ' + textoIncierto + ' Comprueba el resultado antes de registrar otra vez.';
+  if (error.estado === 0 || error.estado >= 500) return 'Sin respuesta del servidor. ' + textoIncierto + ' Toca «Comprobar resultado» antes de anotar otra vez.';
   if (error.estado === 429) {
     const espera = error.espera ? ` Espera ${error.espera} segundos y vuelve a intentar.` : ' Espera un momento y vuelve a intentar.';
     return 'Se hicieron muchos registros seguidos y este no se guardó.' + espera + ' Lo que escribiste sigue en el formulario.';
   }
-  if (error.estado === 422 && Object.keys(error.mensajes ?? {}).length) return 'Revisa los datos marcados.';
+  if (error.estado === 422 && Object.keys(error.mensajes ?? {}).length) return textoMarcados;
   return error.aviso || 'No se pudo registrar. Revisa los datos y vuelve a intentar.';
 }
 
@@ -209,7 +256,7 @@ async function enviarGuardada(clave, entrada, reintento) {
   }
 }
 
-/** Lee la constancia de la intención guardada. No vuelve a enviar nada. */
+/** Pregunta si la intención guardada quedó anotada. No vuelve a enviar nada. */
 async function comprobarGuardada(clave) {
   const entrada = memoria.get(clave);
   if (!entrada?.intencion || enCurso.has(clave)) return;
@@ -222,7 +269,7 @@ async function comprobarGuardada(clave) {
     const ausente = error instanceof ErrorSesion && error.estado === 404;
     const sesion = error instanceof ErrorSesion && [401, 403, 419].includes(error.estado);
     publicar(clave, { ...entrada, aviso: ausente
-      ? 'No aparece una constancia de esa operación. Si sigues autorizado, repite la misma operación: no se registrará dos veces.'
+      ? 'No aparece guardado. Si todavía lo necesitas, toca «Volver a enviar la misma operación»: no se anotará dos veces.'
       : sesion ? 'Tu sesión o tu autorización ya no permiten comprobarlo. Vuelve a ingresar con la misma cuenta.'
         : 'Todavía no se pudo comprobar el resultado. Revisa la conexión.' });
   } finally {
@@ -251,7 +298,7 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
     retry: false,
     // ! Sin esto, la librería deja la escritura en pausa y la envía sola al volver la red.
     networkMode: 'always',
-    mutationFn: async ({ ruta, cuerpo, contexto = '' }) => {
+    mutationFn: async ({ ruta, cuerpo, contexto = '', titulo = '', detalle = '' }) => {
       if (enCurso.has(clave)) throw new ErrorSesion(409, undefined, [], 'Esa solicitud ya se está enviando.');
       const previa = adoptar(clave);
       // ! Una intención ya resuelta (registrada, comprobada o descartada) nunca se usa para otra operación.
@@ -259,14 +306,15 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
       const preparado = prepararEnvio(nueva.current, previa, ruta, cuerpo);
       if (preparado.bloqueada) {
         // ! No se marca como ocupada: el formulario sigue disponible para repetir o comprobar.
-        const texto = 'Hay una operación anterior por comprobar. Compruébala o vuelve a enviar esa misma operación antes de registrar otros datos.';
+        const texto = 'Hay una operación anterior por comprobar. Toca «Comprobar resultado» antes de anotar otra cosa.';
         publicar(clave, { ...previa, aviso: texto });
         throw new ErrorSesion(409, undefined, [], texto);
       }
       const reintento = Boolean(previa?.incierta);
       const entrada = {
         ruta, intencion: preparado.intencion, cuerpo: preparado.cuerpo, incierta: true, aviso: '', recibo: null, descripcion,
-        contexto: reintento ? previa.contexto : contexto, creada: reintento ? previa.creada : Date.now(),
+        // * Al repetir se conserva lo que decía la operación original, no lo que haya ahora en el formulario.
+        contexto: reintento ? previa.contexto : contexto, titulo: reintento ? previa.titulo : titulo, detalle: reintento ? previa.detalle : detalle, creada: reintento ? previa.creada : Date.now(),
       };
       // ! Sin red no se guarda ni se encola nada: lo escrito queda en el formulario y la persona decide cuándo enviar.
       if (!navigator.onLine) {
@@ -296,7 +344,7 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
     clave,
     enviar,
     ocupada: enviar.isPending || enCurso.has(clave) || (renovando.get(String(actorId)) ?? 0) > 0,
-    aviso: entrada?.aviso || (enviar.error && !entrada?.incierta ? mensajeEscritura(enviar.error) : ''),
+    aviso: entrada?.aviso || (enviar.error && !entrada?.incierta && !entrada?.recibo ? mensajeEscritura(enviar.error) : ''),
     campos: entrada?.campos ?? {},
     recibo: entrada?.recibo ?? null,
     // * Mientras se envía no se ofrece comprobar ni repetir: todavía puede llegar la respuesta.
@@ -314,6 +362,8 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
       await refrescar();
     },
     descartar: () => { descartarGuardada(clave); nueva.current = intencionNueva(); },
+    // * Al corregir un dato se retiran la confirmación anterior y los errores que devolvió el servidor.
+    olvidar: () => { const actual = memoria.get(clave); if (actual && !actual.incierta && (actual.recibo || Object.keys(actual.campos ?? {}).length)) { publicar(clave, null); enviar.reset(); } },
     limpiar: () => { if (!memoria.get(clave)?.incierta) publicar(clave, null); enviar.reset(); },
   };
 }
@@ -339,9 +389,13 @@ function AccionesInciertas({ ocupada, repetir, comprobar, descartar }) {
   </div>;
 }
 
-/** Fallo o recuperación de un formulario montado. La confirmación de éxito sale aparte. */
-export function Recuperacion({ escritura }) {
+/**
+ * Fallo o recuperación de un formulario montado. La confirmación de éxito sale aparte.
+ * marcados son los datos que el formulario señala por su cuenta: el motivo de cualquier otro se lee aquí.
+ */
+export function Recuperacion({ escritura, marcados = [] }) {
   const marco = useRef(null);
+  const primera = useRef(true);
   const { clave, incierta } = escritura;
   // * Solo cuenta como «en pantalla» el formulario que muestra su recuperación.
   useEffect(() => {
@@ -364,9 +418,18 @@ export function Recuperacion({ escritura }) {
     const seccion = incierta ? marco.current?.closest('details') : null;
     if (seccion) seccion.open = true;
   }, [incierta]);
+  // * En celular el motivo podía quedar bajo el borde de la pantalla. No se mueve nada al abrir la página.
+  useEffect(() => {
+    const inicial = primera.current;
+    primera.current = false;
+    if (!inicial && (incierta || (escritura.aviso && escritura.aviso !== textoMarcados))) marco.current?.scrollIntoView({ block: 'nearest' });
+  }, [escritura.aviso, incierta]);
   if (!escritura.aviso && !escritura.incierta) return null;
-  return <div ref={marco} className="grid gap-2">
-    {escritura.aviso && <p role="alert" className="flex items-start gap-2 text-base"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{escritura.aviso}</p>}
+  const sueltos = escritura.aviso === textoMarcados ? Object.entries(escritura.campos).filter(([campo]) => !marcados.includes(campo)).map(([, motivo]) => motivo) : [];
+  const texto = sueltos.length === 0 ? escritura.aviso
+    : [sueltos.length < Object.keys(escritura.campos).length && textoMarcados, ...new Set(sueltos)].filter(Boolean).join(' ');
+  return <div ref={marco} className="grid scroll-mb-6 gap-2">
+    {escritura.aviso && <p role="alert" className="flex items-start gap-2 text-base"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{texto}</p>}
     {escritura.incierta && memoria.get(clave) && <ResumenPendiente entrada={memoria.get(clave)} />}
     {escritura.incierta && <AccionesInciertas ocupada={escritura.ocupada} repetir={escritura.repetir} comprobar={escritura.comprobar} descartar={escritura.descartar} />}
   </div>;

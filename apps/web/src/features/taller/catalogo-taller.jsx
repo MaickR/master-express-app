@@ -4,7 +4,7 @@ import { EncabezadoTarjeta, EstadoOperativo } from '@/shared/components/composic
 import { Paginador } from '@/shared/components/paginador';
 import { datosAutorizados, useTaller } from './cliente-taller';
 import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
-import { AvisoConsulta, control, ErrorCampo, etiqueta, Guardado, nombreCampo, OpcionesClaras, primario, primarioTarjeta, secundario, secundarioTarjeta } from './piezas-taller';
+import { AvisoConsulta, control, enFrase, ErrorCampo, etiqueta, Guardado, nombreCampo, OpcionesClaras, primario, primarioTarjeta, secundario, secundarioTarjeta } from './piezas-taller';
 
 const modalidades = [
   ['elaborado', 'Se hace en el Taller', 'Es igual para todos. Ejemplo: estolas de un mismo color.'],
@@ -32,7 +32,8 @@ function FilaPrenda({ actorId, articulo }) {
     <Guardado escritura={escritura} />
     <Recuperacion escritura={escritura} />
     <div className="mt-auto"><button type="button" className={secundarioTarjeta} disabled={escritura.ocupada} aria-label={(activo ? 'Dejar de usar ' : 'Volver a usar ') + articulo.nombre}
-      onClick={() => void escritura.enviar.mutate({ ruta: '/api/taller/articulos/' + articulo.id + '/estado', cuerpo: { revision: articulo.revision, activo: !activo }, contexto: resumirContexto(articulo.nombre, articulo.referencia) })}>
+      onClick={() => void escritura.enviar.mutate({ ruta: '/api/taller/articulos/' + articulo.id + '/estado', cuerpo: { revision: articulo.revision, activo: !activo }, contexto: resumirContexto(articulo.nombre, articulo.referencia),
+        titulo: `${activo ? 'Se dejó de usar' : 'Se vuelve a usar'} ${enFrase([articulo.nombre, articulo.variante].filter(Boolean).join(' '))}`, detalle: activo ? 'Ya no se puede pedir en una ceremonia.' : 'Ya se puede pedir en una ceremonia.' })}>
       {escritura.ocupada ? 'Guardando…' : activo ? 'Dejar de usar' : 'Volver a usar'}</button></div>
   </article>;
 }
@@ -63,7 +64,7 @@ export function CatalogoPrendas({ actorId, filtros, actualizar }) {
 const camposNuevos = [
   { nombre: 'nombre', titulo: 'Nombre', ejemplo: 'Toga', ayuda: 'Como la llaman en el Taller.', maximo: 120, falta: 'Escribe el nombre.' },
   { nombre: 'variante', titulo: 'Cuál es (opcional)', ejemplo: 'azul, talla M', ayuda: 'Para distinguirla de otras con el mismo nombre.', maximo: 80 },
-  { nombre: 'referencia', titulo: 'Código', ejemplo: 'TOG-AZU', ayuda: 'Un código corto que inventas tú. No se puede repetir.', maximo: 40, falta: 'Escribe un código corto.' },
+  { nombre: 'referencia', titulo: 'Código', ejemplo: 'TOG-AZU', ayuda: 'Un código corto que inventas tú. Solo se puede repetir si cambia «Cuál es».', maximo: 40, falta: 'Escribe un código corto.' },
   { nombre: 'unidad', titulo: 'Cómo se cuenta', ejemplo: 'pieza', ayuda: 'Deja «pieza» si se cuenta de a una. La bodega solo lleva la cuenta de piezas.', maximo: 24, inicial: 'pieza', falta: 'Escribe cómo se cuenta. Casi siempre es pieza.' },
 ];
 const servidorDe = { unidad: 'unidad_base' };
@@ -76,7 +77,7 @@ function PrendaNueva({ actorId, abierto, alGuardar }) {
   useEffect(() => { if (abierto) formulario.current?.querySelector('input')?.focus(); }, [abierto]);
   useEffect(() => { if (escritura.recibo) { formulario.current?.reset(); fijarModalidad(''); fijarErrores({}); alGuardar(); } }, [escritura.recibo]);
   const errorDe = campo => errores[campo] || escritura.campos?.[servidorDe[campo] ?? campo] || '';
-  const olvidar = campo => fijarErrores(actual => ({ ...actual, [campo]: '' }));
+  const olvidar = campo => { fijarErrores(actual => ({ ...actual, [campo]: '' })); escritura.olvidar(); };
   // * Cerrado se oculta sin desmontarse: lo escrito y la recuperación de un envío dudoso se conservan.
   return <>
     <Guardado escritura={escritura} />
@@ -92,7 +93,8 @@ function PrendaNueva({ actorId, abierto, alGuardar }) {
       if (primero) { evento.currentTarget.querySelector(`[name="${primero}"]`)?.focus(); return; }
       void escritura.enviar.mutate({ ruta: '/api/taller/articulos', cuerpo: {
         nombre: leer('nombre'), referencia: leer('referencia'), variante: leer('variante'), unidad_base: leer('unidad'), modalidad, campos: datosPrenda.map(([campo]) => campo).filter(campo => datos.get(campo) === 'on'),
-      }, contexto: resumirContexto(leer('nombre'), leer('referencia')) });
+      }, contexto: resumirContexto(leer('nombre'), leer('referencia')),
+        titulo: `Se agregó «${[leer('nombre'), leer('variante')].filter(Boolean).join(' ')}» a la lista`, detalle: 'Ya se puede pedir en una ceremonia.' });
     }}>
       <h2 className="font-heading text-xl font-semibold">Prenda nueva</h2>
       <div className="grid gap-5 lg:grid-cols-2">{camposNuevos.map(({ nombre, titulo, ejemplo, ayuda, maximo, inicial }) => <label key={nombre} className={etiqueta + ' content-start'} htmlFor={nombre + '-articulo'}>{titulo}
@@ -108,7 +110,7 @@ function PrendaNueva({ actorId, abierto, alGuardar }) {
         </label>)}</div>
       </fieldset>
       <button type="submit" className={primarioTarjeta} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Guardar la prenda'}</button>
-      <Recuperacion escritura={escritura} />
+      <Recuperacion escritura={escritura} marcados={['nombre', 'variante', 'referencia', 'unidad_base', 'modalidad']} />
     </form>
   </>;
 }

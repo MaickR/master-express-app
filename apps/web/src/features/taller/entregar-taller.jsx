@@ -7,7 +7,7 @@ import { TablaAdaptable } from '@/shared/components/tabla-adaptable';
 import { Avisos, ContarAqui, cuantas, Desplegado, enLista, esquemas, FormularioCantidades, irA, ListaCustodias, Lugar, volverA } from './bodega-piezas';
 import { datosAutorizados, useTaller } from './cliente-taller';
 import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
-import { AvisoConsulta, control, enFrase, etiqueta, Guardado, Plegable, prendas, primario, primarioTarjeta, secundario, secundarioTarjeta } from './piezas-taller';
+import { AvisoConsulta, control, enFrase, etiqueta, Guardado, Plegable, prendas, primario, primarioTarjeta, secundario, secundarioTarjeta, seHizo } from './piezas-taller';
 
 const sitioDe = ({ ubicacion_id: id, ubicacion: nombre }) => ({ id, nombre });
 const faltaSalir = fila => Math.max(0, fila.confirmadas - fila.entregadas - fila.prestadas);
@@ -67,7 +67,7 @@ function Entregar({ actorId, fila, ceremonia, alAbrirTrabajo }) {
   const maximo = Math.min(terminadas, sitio?.alcanzan ?? 0);
   const nombre = enFrase(fila.articulo);
   const sinContar = fila.ubicaciones.filter(({ contada }) => !contada);
-  const cambiar = fijar => valor => { fijar(valor); if (escritura.recibo && !escritura.incierta) escritura.limpiar(); };
+  const cambiar = fijar => valor => { fijar(valor); escritura.olvidar(); };
   const paraQuien = persona ? `${persona.nombre}${persona.programa ? ` (${persona.programa})` : ''}` : `el grupo de «${fila.finalidad}»`;
   const contar = lugarSinContar => <ContarAqui key={lugarSinContar.ubicacion_id} actorId={actorId} articuloId={fila.articulo_id} articulo={fila.articulo} sitio={sitioDe(lugarSinContar)} recien={fila.por_ingresar} />;
   if (fila.entregables === 0) {
@@ -109,7 +109,9 @@ function Entregar({ actorId, fila, ceremonia, alAbrirTrabajo }) {
         })}
         alEnviar={({ cantidad }) => void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + fila.id + '/entregas', cuerpo: {
           revision: fila.revision, revision_existencia: sitio.revision, ubicacion_id: sitio.ubicacion_id, cantidad, registro_id: persona?.registro_id ?? null,
-        }, contexto: resumirContexto(fila.articulo, prendas(cantidad), ceremonia, 'para ' + paraQuien) })} />}
+        }, contexto: resumirContexto(fila.articulo, prendas(cantidad), ceremonia, 'para ' + paraQuien),
+          titulo: prestamo ? seHizo(cantidad, 'Se prestó', 'Se prestaron', fila.articulo) : seHizo(cantidad, 'Se entregó', 'Se entregaron', fila.articulo),
+          detalle: `Para ${paraQuien}, en «${ceremonia}».` })} />}
     <PorQueFaltan fila={fila} />
     {sinContar.length > 0 && fila.por_salir > fila.entregables && <Plegable titulo={sinContar.length === 1 ? `Contar en ${sinContar[0].ubicacion}` : 'Contar en otros lugares'}>{() => <div className="grid gap-6">{sinContar.map(contar)}</div>}</Plegable>}
   </div>;
@@ -129,7 +131,8 @@ function Separar({ actorId, fila, ceremonia }) {
     contadores={[{ campo: 'cantidad', nombre: '¿Cuántas quieres separar?', maximo, propuesta: maximo, ayuda: `${fila.por_cubrir === 1 ? 'Falta 1' : `Faltan ${fila.por_cubrir}`} por separar.` }]}
     boton={total => total ? `Separar ${total}` : 'Separar'}
     alEnviar={({ cantidad }) => void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + fila.id + '/apartados', cuerpo: { revision: sitio.revision, ubicacion_id: sitio.ubicacion_id, cantidad },
-      contexto: resumirContexto(fila.articulo, prendas(cantidad), ceremonia, 'de ' + sitio.ubicacion) })}>
+      contexto: resumirContexto(fila.articulo, prendas(cantidad), ceremonia, 'de ' + sitio.ubicacion),
+      titulo: seHizo(cantidad, 'Se separó', 'Se separaron', fila.articulo), detalle: `Para «${ceremonia}». ${cantidad === 1 ? 'Sigue' : 'Siguen'} en ${sitio.ubicacion}.` })}>
     <p className="text-base">Separarlas evita que se usen en otra ceremonia. Siguen en {sitios.length === 1 ? sitio.ubicacion : 'la bodega'}. No hace falta para {fila.salida === 'prestamo' ? 'prestarlas' : 'entregarlas'}.</p>
     <Lugar id={base + 'lugar'} nombre="¿Dónde están?" opciones={sitios.map(sitioDe)} valor={String(sitio.ubicacion_id)} alCambiar={fijarLugar} />
   </FormularioCantidades>;
@@ -143,7 +146,8 @@ function DejarDeSeparar({ actorId, fila, ceremonia, apartado }) {
     texto={{ campo: 'motivo', nombre: '¿Por qué?', ejemplo: 'cambió la cantidad de graduandos', falta: 'Escribe por qué ya no se separan.' }}
     boton={total => total ? `Dejar de separar ${total}` : 'Dejar de separar'}
     alEnviar={cuerpo => void escritura.enviar.mutate({ ruta: '/api/taller/apartados/' + apartado.id + '/liberacion', cuerpo: { revision: apartado.revision, ...cuerpo },
-      contexto: resumirContexto(fila.articulo, prendas(cuerpo.cantidad), ceremonia, apartado.ubicacion) })}>
+      contexto: resumirContexto(fila.articulo, prendas(cuerpo.cantidad), ceremonia, apartado.ubicacion),
+      titulo: seHizo(cuerpo.cantidad, 'Se dejó de separar', 'Se dejaron de separar', fila.articulo), detalle: `${cuerpo.cantidad === 1 ? 'Estaba separada' : 'Estaban separadas'} para «${ceremonia}» en ${apartado.ubicacion}.` })}>
     <p className="text-base">Se podrán usar en otras ceremonias. Las que ya salieron no cambian.</p>
   </FormularioCantidades>;
 }
@@ -175,13 +179,19 @@ export function PrendasFisicas({ actorId, ceremoniaId, ceremonia, alAbrirTrabajo
   const consulta = useTaller(actorId, 'ceremonias/' + ceremoniaId + '/inventario', {}, Boolean(ceremoniaId), esquemas.ceremonia);
   const datos = datosAutorizados(consulta);
   const [abierta, fijarAbierta] = useState(() => Number(abrirId) || null);
+  const [prestamo, fijarPrestamo] = useState({ id: '', vez: 0 });
   const base = useId();
   const filas = datos?.data.filter(fila => fila.admite_inventario) ?? [];
   const cancelada = Boolean(datos?.cancelada);
   const sinLugares = filas.length > 0 && filas[0].ubicaciones.length === 0;
   const prestamos = filas.flatMap(fila => fila.custodias);
+  // * Con un solo préstamo se abre su formulario de una vez. Con varios, la persona elige en la lista cuál recibe.
+  const recibirDe = fila => {
+    if (fila.custodias.length === 1) fijarPrestamo(({ vez }) => ({ id: fila.custodias[0].id, vez: vez + 1 }));
+    else irA('titulo-prestamos-ceremonia');
+  };
   const pulsar = (accion, fila) => {
-    if (accion.id === 'recibir') irA('titulo-prestamos-ceremonia');
+    if (accion.id === 'recibir') recibirDe(fila);
     else if (accion.id === 'hacer') alAbrirTrabajo(fila.id);
     else fijarAbierta(fila.id);
   };
@@ -210,17 +220,17 @@ export function PrendasFisicas({ actorId, ceremoniaId, ceremonia, alAbrirTrabajo
       }}
       detalle={fila => fila.id === abierta && <Desplegado id={base + 'panel' + fila.id} titulo={fila.articulo} subtitulo={resumirContexto(fila.finalidad !== fila.articulo && fila.finalidad, ceremonia)}
         alCerrar={() => { fijarAbierta(null); volverA(base + fila.id); }}>
-        <DetallePrenda actorId={actorId} fila={fila} ceremonia={ceremonia} cancelada={cancelada} alAbrirTrabajo={alAbrirTrabajo} />
+        <DetallePrenda actorId={actorId} fila={fila} ceremonia={ceremonia} cancelada={cancelada} alAbrirTrabajo={alAbrirTrabajo} alRecibir={() => recibirDe(fila)} />
       </Desplegado>} />}
     {prestamos.length > 0 && <>
       <h3 id="titulo-prestamos-ceremonia" className="scroll-mt-20 font-heading text-lg font-semibold">Prestadas por recibir</h3>
-      <ListaCustodias actorId={actorId} custodias={prestamos} />
+      <ListaCustodias key={prestamo.vez} actorId={actorId} custodias={prestamos} abrirId={prestamo.id} />
     </>}
     <Avisos filas={datos?.incidencias} />
   </section>;
 }
 
-function DetallePrenda({ actorId, fila, ceremonia, cancelada, alAbrirTrabajo }) {
+function DetallePrenda({ actorId, fila, ceremonia, cancelada, alAbrirTrabajo, alRecibir }) {
   const separadas = fila.apartados.filter(apartado => apartado.pendientes > 0);
   const separables = !cancelada && fila.articulo_activo && fila.por_cubrir > 0 && fila.ubicaciones.some(sitio => sitio.contada);
   const salieron = fila.salida === 'prestamo' ? cuantas(fila.prestadas, 'prestada', 'prestadas') + (fila.devueltas > 0 ? ` y ${fila.devueltas === 1 ? 'volvió 1' : `volvieron ${fila.devueltas}`}` : '') : cuantas(fila.entregadas, 'entregada', 'entregadas');
@@ -233,7 +243,7 @@ function DetallePrenda({ actorId, fila, ceremonia, cancelada, alAbrirTrabajo }) 
     {!cancelada && falta === 0 && <p role="status" className="confirma flex items-start gap-2 rounded-lg bg-exito-suave p-3 text-base font-semibold text-exito"><PackageCheck className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{fila.salida === 'prestamo' ? 'Ya se prestaron todas.' : 'Ya se entregaron todas.'}</p>}
     {cancelada && <p role="status" className="text-base">La ceremonia está cancelada: ya no se entrega ni se presta. Lo prestado sí se puede recibir.</p>}
     <div className="flex flex-wrap gap-3">
-      {fila.pendientes_devolucion > 0 && <button type="button" className={(cancelada || falta === 0 ? primario : secundario) + ' max-sm:w-full'} onClick={() => irA('titulo-prestamos-ceremonia')}>Recibir las prestadas</button>}
+      {fila.pendientes_devolucion > 0 && <button type="button" className={(cancelada || falta === 0 ? primario : secundario) + ' max-sm:w-full'} onClick={alRecibir}>Recibir las prestadas</button>}
       {alAbrirTrabajo && <button type="button" className={secundario + ' max-sm:w-full'} onClick={() => alAbrirTrabajo(fila.id)}>Ver el trabajo</button>}
     </div>
     {(separables || separadas.length > 0) && <Plegable titulo="Más opciones">{() => <div className="grid gap-6">
@@ -282,7 +292,8 @@ function GuardarEnBodega({ actorId, trabajo, fila }) {
       contadores={[{ campo: 'cantidad', nombre: '¿Cuántas vas a guardar?', maximo, propuesta: maximo, ayuda: `Hay ${maximo} sin guardar.` }]}
       boton={total => total ? `Guardar ${total}` : 'Guardar'}
       alEnviar={({ cantidad }) => void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + fila.id + '/ingresos', cuerpo: { revision: fila.revision, ubicacion_id: sitio.ubicacion_id, cantidad },
-        contexto: resumirContexto(fila.articulo, prendas(cantidad), trabajo.ceremonia, 'en ' + sitio.ubicacion) })}>
+        contexto: resumirContexto(fila.articulo, prendas(cantidad), trabajo.ceremonia, 'en ' + sitio.ubicacion),
+        titulo: seHizo(cantidad, 'Se guardó', 'Se guardaron', fila.articulo), detalle: `En ${sitio.ubicacion}. ${cantidad === 1 ? 'Es' : 'Son'} para «${trabajo.ceremonia}».` })}>
       {contadas.length === 1 ? <p className="text-base">Se guardan en <strong>{sitio.ubicacion}</strong>.</p>
         : <Lugar id={base + 'lugar'} nombre="¿Dónde las guardas?" opciones={contadas.map(sitioDe)} valor={String(sitio.ubicacion_id)} alCambiar={fijarLugar} />}
     </FormularioCantidades>}

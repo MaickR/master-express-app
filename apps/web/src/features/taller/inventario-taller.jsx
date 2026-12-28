@@ -7,12 +7,12 @@ import { Paginador } from '@/shared/components/paginador';
 import { SelectorVistas } from '@/shared/components/selector-vistas';
 import { TablaAdaptable } from '@/shared/components/tabla-adaptable';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
-import { Avisos, ContarAqui, cuantas, enLista, esquemas, FormularioCantidades, irA, ListaCustodias, Lugar, paginaDe, piezas } from './bodega-piezas';
+import { Avisos, comoEstan, ContarAqui, cuantas, enLista, esquemas, FormularioCantidades, irA, ListaCustodias, Lugar, paginaDe, piezas } from './bodega-piezas';
 import { CatalogoPrendas } from './catalogo-taller';
 import { datosAutorizados, useTaller } from './cliente-taller';
 import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
 import { DetalleMovimiento, HistorialBodega } from './historial-taller';
-import { AvisoConsulta, control, enFrase, etiqueta, Guardado, Plegable, primario, primarioTarjeta, seHace, secundario, secundarioTarjeta } from './piezas-taller';
+import { AvisoConsulta, conPunto, control, enFrase, etiqueta, Guardado, Plegable, prendas, primario, primarioTarjeta, seHace, secundario, secundarioTarjeta } from './piezas-taller';
 import { useLlegada } from './regreso-taller';
 
 const vistas = [
@@ -172,15 +172,16 @@ function PrendaEnBodega({ actorId, titulo, lugares, filtros, actualizar }) {
 }
 
 /** Todas las escrituras de la ficha hablan de la misma prenda en el mismo lugar. */
-function useBodega({ actorId, fila, sitio }, nombre, descripcion) {
+function useBodega({ actorId, fila, sitio }, nombre, descripcion, contar) {
   const escritura = useEscritura(actorId, `inv-${sitio.id}-${fila.articulo_id}`, nombre, descripcion);
   const enviar = (ruta, cuerpo, total) => void escritura.enviar.mutate({ ruta: '/api/taller/inventario/' + ruta, cuerpo: { articulo_id: fila.articulo_id, ubicacion_id: sitio.id, ...cuerpo },
-    contexto: resumirContexto(fila.articulo, piezas(total), sitio.nombre) });
+    contexto: resumirContexto(fila.articulo, piezas(total), sitio.nombre), ...contar(cuerpo, total, `${(fila.modalidad === 'consumible' ? piezas : prendas)(total)} de ${enFrase(fila.articulo)}`, sitio.nombre) });
   return { escritura, enviar };
 }
 
 function Llego({ material, ...datos }) {
-  const { escritura, enviar } = useBodega(datos, 'entrada-' + (material ? 'material' : 'prendas'), material ? 'Anotar material que llegó' : 'Anotar prendas que llegaron');
+  const { escritura, enviar } = useBodega(datos, 'entrada-' + (material ? 'material' : 'prendas'), material ? 'Anotar material que llegó' : 'Anotar prendas que llegaron',
+    (cuerpo, total, cuantasSon, lugar) => ({ titulo: `${total === 1 ? 'Se sumó' : 'Se sumaron'} ${cuantasSon}`, detalle: `En ${lugar}. De dónde llegaron: ${conPunto(cuerpo.motivo)}` }));
   return <section className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="titulo-llego">
     <h2 id="titulo-llego" className="font-heading text-xl font-semibold">Llegaron más</h2>
     <p className="text-base">{material ? 'Suma el material que acaba de llegar.' : 'Suma las que llegaron nuevas y buenas. Las prestadas que vuelven se anotan en «Recibir».'}</p>
@@ -195,7 +196,8 @@ function SinNinguna({ escritura, children }) {
 }
 
 function Usar(datos) {
-  const { escritura, enviar } = useBodega(datos, 'consumo', 'Anotar material usado');
+  const { escritura, enviar } = useBodega(datos, 'consumo', 'Anotar material usado',
+    (cuerpo, total, cuantasSon, lugar) => ({ titulo: `${total === 1 ? 'Se usó' : 'Se usaron'} ${cuantasSon}`, detalle: `Salieron de ${lugar}. Para qué: ${conPunto(cuerpo.motivo)}` }));
   const { revision, disponibles } = datos.fila;
   if (disponibles <= 0) return <SinNinguna escritura={escritura}>No queda para usar.</SinNinguna>;
   return <FormularioCantidades escritura={escritura} tope={disponibles} excede={`Solo hay ${disponibles} para usar.`}
@@ -205,7 +207,8 @@ function Usar(datos) {
 }
 
 function Danadas(datos) {
-  const { escritura, enviar } = useBodega(datos, 'dano', 'Poner aparte prendas dañadas');
+  const { escritura, enviar } = useBodega(datos, 'dano', 'Poner aparte prendas dañadas',
+    (cuerpo, total, cuantasSon, lugar) => ({ titulo: `${total === 1 ? 'Se puso aparte' : 'Se pusieron aparte'} ${cuantasSon} por daño`, detalle: `En ${lugar}. Qué les pasó: ${conPunto(cuerpo.motivo)}` }));
   const { revision, disponibles, apartadas } = datos.fila;
   if (disponibles <= 0) return <SinNinguna escritura={escritura}>No hay ninguna libre para poner aparte.{apartadas > 0 && ' Si la dañada está separada para una ceremonia, ábrela en Ceremonias y toca «Dejar de separar».'}</SinNinguna>;
   return <FormularioCantidades escritura={escritura} tope={disponibles} excede={`Solo hay ${disponibles} para usar.`}
@@ -217,7 +220,8 @@ function Danadas(datos) {
 }
 
 function Revisar(datos) {
-  const { escritura, enviar } = useBodega(datos, 'inspeccion', 'Anotar prendas revisadas');
+  const { escritura, enviar } = useBodega(datos, 'inspeccion', 'Anotar prendas revisadas',
+    (cuerpo, total, cuantasSon, lugar) => ({ titulo: `${total === 1 ? 'Se revisó' : 'Se revisaron'} ${cuantasSon}`, detalle: `En ${lugar}: ${comoEstan(cuerpo)}.` }));
   const { revision, por_inspeccionar: faltan } = datos.fila;
   return <FormularioCantidades escritura={escritura} principal tope={faltan} excede={faltan === 1 ? 'Solo hay 1 por revisar.' : `Solo hay ${faltan} por revisar.`}
     contadores={[{ campo: 'aptas', nombre: 'Están bien', maximo: faltan }, { campo: 'danadas', nombre: 'Están dañadas', maximo: faltan }]}
@@ -227,9 +231,10 @@ function Revisar(datos) {
 }
 
 function NoCuadran(datos) {
-  const { escritura, enviar } = useBodega(datos, 'diferencia', 'Avisar que no cuadran las cuentas');
+  const { escritura, enviar } = useBodega(datos, 'diferencia', 'Avisar que no cuadran las cuentas',
+    (cuerpo, _, cuantasSon, lugar) => ({ titulo: `Se avisó a Administración una diferencia de ${cuantasSon}`, detalle: `En ${lugar}: ${conPunto(cuerpo.descripcion)}` }));
   return <FormularioCantidades escritura={escritura} contadores={[{ campo: 'cantidad', nombre: '¿Cuántas de diferencia?' }]}
-    texto={{ campo: 'descripcion', nombre: '¿Qué encontraste?', ejemplo: 'hay 2 togas menos en el estante', falta: 'Escribe qué encontraste.', maximo: 240 }}
+    texto={{ campo: 'descripcion', nombre: '¿Qué encontraste?', ejemplo: 'hay 2 togas menos', falta: 'Escribe qué encontraste.', maximo: 240 }}
     boton={() => 'Avisar a Administración'} alEnviar={(cuerpo, total) => enviar('diferencias', cuerpo, total)}>
     <p className="text-base">Si cuentas y no da lo mismo que aquí, déjalo anotado. Las cifras no cambian: Administración decide la corrección.</p>
   </FormularioCantidades>;
