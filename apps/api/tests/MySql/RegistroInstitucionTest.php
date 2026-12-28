@@ -188,8 +188,8 @@ class RegistroInstitucionTest extends CasoMySql
             ->assertJsonPath('data.representantes.0.estado_acceso', 'habilitado');
         $ingreso = $this->enviar('login', ['email' => self::CORREO, 'password' => self::CLAVE], $this->sesionNueva())->assertNoContent();
         $this->llamar('GET', '/api/mi-sesion', [], $ingreso)->assertOk()->assertJsonPath('data.roles', ['institucion']);
-        $this->llamar('GET', '/api/registros', [], $ingreso)->assertOk()->assertJsonCount(0, 'data');
-        foreach (['/api/instituciones', '/api/eventos', '/api/eventos/1/ceremonias', '/api/administracion/cuentas', self::ADMIN, $catalogo, $catalogo.'/'.$institucionId] as $ruta) {
+        $this->llamar('GET', "/api/mi-institucion/$institucionId/graduandos", [], $ingreso)->assertOk()->assertJsonCount(0, 'data');
+        foreach (['/api/registros', '/api/graduandos', '/api/mi-institucion/'.($institucionId + 1).'/graduandos', '/api/instituciones', '/api/eventos', '/api/eventos/1/ceremonias', '/api/administracion/cuentas', self::ADMIN, $catalogo, $catalogo.'/'.$institucionId] as $ruta) {
             $this->llamar('GET', $ruta, [], $ingreso)->assertForbidden();
         }
         $this->llamar('POST', '/api/eventos', ['institucion_id' => $institucionId], $ingreso)->assertForbidden();
@@ -309,8 +309,8 @@ class RegistroInstitucionTest extends CasoMySql
         $vinculo = VinculoInstitucional::query()->where('user_id', $titular->id)
             ->where('estado', VinculoInstitucional::ACTIVO)->sole();
         $this->llamar('GET', '/api/mi-institucion', [], $sesion)->assertOk()
-            ->assertJsonPath('data.0.institucion_id', $vinculo->institucion_id)
-            ->assertJsonPath('data.0.sede.id', $vinculo->sede_id);
+            ->assertJsonPath('data.0.id', $vinculo->institucion_id)
+            ->assertJsonPath('data.0.sedes.0.id', $vinculo->sede_id);
         if ($rolesOriginales === ['graduando']) {
             $nuevoIngreso = $this->ingresar($titular);
             $this->llamar('GET', '/api/mi-sesion', [], $nuevoIngreso)->assertOk()

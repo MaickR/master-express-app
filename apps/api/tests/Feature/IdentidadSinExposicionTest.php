@@ -29,8 +29,10 @@ class IdentidadSinExposicionTest extends TestCase
         config(['cors.allowed_origins' => [$origen]]);
 
         foreach ([
-            '/api/mi-institucion/vinculos/1/eventos',
-            '/api/mi-institucion/vinculos/1/eventos/2',
+            '/api/mi-institucion/1/graduaciones',
+            '/api/mi-institucion/1/graduaciones/2',
+            '/api/mi-institucion/1/solicitudes',
+            '/api/administracion/peticiones',
             '/api/administracion/instituciones',
             '/api/administracion/instituciones/1',
         ] as $ruta) {
@@ -178,8 +180,11 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/administracion/peticiones/{peticion}/aprobacion', ['POST']],
             ['api/administracion/peticiones/{peticion}/pregunta', ['POST']],
             ['api/administracion/peticiones/{peticion}/rechazo', ['POST']],
-            ['api/mi-institucion/vinculos/{vinculo}/eventos', ['GET', 'HEAD']],
-            ['api/mi-institucion/vinculos/{vinculo}/eventos/{evento}', ['GET', 'HEAD']],
+            ['api/mi-institucion/{institucion}/inicio', ['GET', 'HEAD']],
+            ['api/mi-institucion/{institucion}/graduaciones', ['GET', 'HEAD']],
+            ['api/mi-institucion/{institucion}/graduaciones/{evento}', ['GET', 'HEAD']],
+            ['api/mi-institucion/{institucion}/graduandos', ['GET', 'HEAD']],
+            ['api/mi-institucion/{institucion}/datos', ['GET', 'HEAD']],
             ['api/registro-graduando/codigo', ['POST']],
             ['api/registro-graduando/confirmacion', ['POST']],
             ['api/registro-graduando/cuenta', ['POST']],

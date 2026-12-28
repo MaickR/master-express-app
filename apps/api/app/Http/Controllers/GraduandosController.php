@@ -9,7 +9,6 @@ use App\Models\Evento;
 use App\Models\Graduando;
 use App\Policies\GraduandoPolicy;
 use App\Policies\RegistroPolicy;
-use App\Servicios\DocumentoDeIdentidad;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -101,13 +100,9 @@ class GraduandosController extends Controller
         }
         $buscar = trim((string) $request->validated('buscar', ''));
         if ($buscar !== '') {
-            $consulta->where(function ($filtro) use ($buscar, $request): void {
+            $consulta->where(function ($filtro) use ($buscar): void {
                 $patron = '%'.addcslashes($buscar, '%_\\').'%';
-                $filtro->where('nombre_completo', 'like', $patron);
-                // * Buscar por un dato que no se muestra permitiría averiguarlo.
-                if (! $this->esInstitucion($request)) {
-                    $filtro->orWhere('correo', 'like', $patron)->orWhere('numero_documento', $buscar);
-                }
+                $filtro->where('nombre_completo', 'like', $patron)->orWhere('correo', 'like', $patron)->orWhere('numero_documento', $buscar);
             });
         }
         $estado = $request->validated('vinculacion');
@@ -132,21 +127,8 @@ class GraduandosController extends Controller
         return $consulta;
     }
 
-    private function esInstitucion(Request $request): bool
-    {
-        return in_array('institucion', $request->user()->codigosDeSesion(), true);
-    }
-
     private function recurso(Graduando $fila, Request $request, ?bool $puedeEditar = null): array
     {
-        if ($this->esInstitucion($request) && ! $fila->vinculos()->where('user_id', $request->user()->id)->where('estado', 'activo')->exists()) {
-            $terminacion = DocumentoDeIdentidad::terminacion($fila->numero_documento);
-
-            return ['id' => $fila->id, 'nombre_completo' => $fila->nombre_completo,
-                'tipo_documento' => $fila->tipo_documento, 'numero_documento' => $terminacion === null ? null : '•••• '.$terminacion,
-                'correo' => null, 'telefono' => null, 'revision' => $fila->revision, 'puede_editar' => false, 'vinculado' => false];
-        }
-
         return ['id' => $fila->id, 'nombre_completo' => $fila->nombre_completo,
             'tipo_documento' => $fila->tipo_documento, 'numero_documento' => $fila->numero_documento,
             'correo' => $fila->correo, 'telefono' => $fila->telefono, 'revision' => $fila->revision,

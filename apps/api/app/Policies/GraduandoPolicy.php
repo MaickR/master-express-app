@@ -5,7 +5,6 @@ namespace App\Policies;
 use App\Models\Graduando;
 use App\Models\User;
 use App\Models\VinculoGraduando;
-use App\Models\VinculoInstitucional;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -22,7 +21,7 @@ class GraduandoPolicy
     public function viewAny(User $actor): bool
     {
         return $this->disponible($actor) && Schema::hasColumn('graduandos', 'revision')
-            && array_intersect($actor->codigosDeSesion(), ['administrador', 'colaborador', 'institucion', 'graduando']) !== [];
+            && array_intersect($actor->codigosDeSesion(), ['administrador', 'colaborador', 'graduando']) !== [];
     }
 
     public function rolDeGestion(User $actor): ?string
@@ -69,30 +68,8 @@ class GraduandoPolicy
             return $consulta->where('creado_por', $actor->id);
         }
 
-        return $consulta->where(function (Builder $ambito) use ($actor, $roles): void {
-            $ambito->whereRaw('1 = 0');
-            if (in_array('graduando', $roles, true)) {
-                $ambito->orWhereHas('vinculos', fn (Builder $vinculos) => $vinculos
-                    ->where('user_id', $actor->id)->where('estado', VinculoGraduando::ACTIVO));
-            }
-            if (in_array('institucion', $roles, true)) {
-                $ambito->orWhereHas('registros.ceremonia.evento', function (Builder $eventos) use ($actor): void {
-                    $this->limitarEventosInstitucionales($eventos, $actor);
-                });
-            }
-        });
-    }
-
-    public function limitarEventosInstitucionales(Builder $eventos, User $actor): void
-    {
-        $eventos->whereExists(function ($vinculos) use ($actor): void {
-            $vinculos->selectRaw('1')->from('vinculos_institucionales')
-                ->join('sedes', 'sedes.id', '=', 'vinculos_institucionales.sede_id')
-                ->where('vinculos_institucionales.user_id', $actor->id)
-                ->where('vinculos_institucionales.estado', VinculoInstitucional::ACTIVO)
-                ->whereColumn('sedes.institucion_id', 'vinculos_institucionales.institucion_id')
-                ->whereColumn('eventos.institucion_id', 'vinculos_institucionales.institucion_id')
-                ->whereColumn('eventos.sede_id', 'vinculos_institucionales.sede_id');
-        });
+        // * La institución lee a sus graduandos solo por su portal, que no entrega contacto ni documento completo.
+        return $consulta->whereHas('vinculos', fn (Builder $vinculos) => $vinculos
+            ->where('user_id', $actor->id)->where('estado', VinculoGraduando::ACTIVO));
     }
 }

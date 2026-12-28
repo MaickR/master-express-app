@@ -11,10 +11,10 @@ use App\Http\Controllers\DecisionInstitucionalController;
 use App\Http\Controllers\EventosController;
 use App\Http\Controllers\GastosController;
 use App\Http\Controllers\GraduandosController;
+use App\Http\Controllers\Institucion\PortalController;
 use App\Http\Controllers\Institucion\SolicitudesController;
 use App\Http\Controllers\InstitucionesController;
 use App\Http\Controllers\InventarioTallerController;
-use App\Http\Controllers\MiInstitucionController;
 use App\Http\Controllers\MiPerfilController;
 use App\Http\Controllers\MiSesionController;
 use App\Http\Controllers\PagosGastosController;
@@ -147,15 +147,15 @@ Route::middleware(['auth:web', 'throttle:30,1,taller-administracion:'])->prefix(
     Route::get('/eventos/{evento}/trabajo', [ProduccionTallerController::class, 'trabajoDeEvento'])->whereNumber('evento');
 });
 Route::get('/administracion/actividad', ActividadAdministrativaController::class)->middleware(['auth:web', 'throttle:60,1']);
-Route::middleware('auth:web')->prefix('mi-institucion')->controller(MiInstitucionController::class)
-    ->group(function (): void {
-        Route::get('/', '__invoke')->name('mi-institucion');
-        Route::get('/vinculos/{vinculo}/eventos', 'eventos')
-            ->whereNumber('vinculo')->name('mi-institucion.eventos.index');
-        Route::get('/vinculos/{vinculo}/eventos/{evento}', 'evento')
-            ->whereNumber(['vinculo', 'evento'])->name('mi-institucion.eventos.show');
+Route::get('/mi-institucion', [PortalController::class, 'contextos'])->middleware(['auth:web', 'throttle:120,1,institucion-portal:'])->name('mi-institucion');
+Route::middleware(['auth:web', 'throttle:120,1,institucion-portal:'])->prefix('mi-institucion/{institucion}')->whereNumber('institucion')
+    ->controller(PortalController::class)->group(function (): void {
+        Route::get('/inicio', 'inicio')->name('mi-institucion.inicio');
+        Route::get('/graduaciones', 'graduaciones')->name('mi-institucion.graduaciones');
+        Route::get('/graduaciones/{evento}', 'graduacion')->whereNumber('evento')->name('mi-institucion.graduacion');
+        Route::get('/graduandos', 'graduandos')->name('mi-institucion.graduandos');
+        Route::get('/datos', 'institucion')->name('mi-institucion.datos');
     });
-
 // * Solicitudes del portal. El número de institución solo elige cuál, si la cuenta tiene varias.
 Route::middleware('auth:web')->prefix('mi-institucion/{institucion}')->whereNumber('institucion')->controller(SolicitudesController::class)
     ->group(function (): void {

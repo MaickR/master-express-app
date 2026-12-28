@@ -64,6 +64,14 @@ class Evento extends Model
         return $cambios;
     }
 
+    /** Por ceremonia, o el total del evento si ninguna lo tiene. Nunca se suma a lo inscrito. */
+    public function esperados(): ?int
+    {
+        $porCeremonia = $this->ceremonias->pluck('graduandos_previstos')->filter(fn ($valor) => $valor !== null);
+
+        return $porCeremonia->isEmpty() ? $this->graduandos_previstos : (int) $porCeremonia->sum();
+    }
+
     public function estado(string $hoy): string
     {
         if ($this->cancelado_en !== null) {

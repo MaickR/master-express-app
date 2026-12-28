@@ -23,6 +23,8 @@ class SolicitudesController extends Controller
         'revision' => [Peticion::EN_REVISION],
         'resueltas' => Peticion::RESUELTAS,
         'borradores' => [Peticion::BORRADOR],
+        // * Las graduaciones pedidas que todavía no tienen fecha firme.
+        'abiertas' => [Peticion::BORRADOR, Peticion::FALTA_DATO, Peticion::EN_REVISION],
     ];
 
     public function __construct(private readonly AmbitoInstitucional $ambito, private readonly PedirAMasterExpress $pedir) {}

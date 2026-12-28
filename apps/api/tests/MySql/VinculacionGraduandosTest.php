@@ -383,7 +383,7 @@ class VinculacionGraduandosTest extends CasoMySql
 
         $this->actingAs($primera, 'web');
         $this->getJson('/api/mi-institucion')->assertForbidden();
-        $this->getJson('/api/mi-institucion/vinculos/1/eventos')->assertForbidden();
+        $this->getJson('/api/mi-institucion/1/graduaciones')->assertForbidden();
         foreach ($registros as $id) {
             $this->getJson('/api/registros/'.$id)->assertOk();
         }

@@ -132,20 +132,20 @@ class GestionGraduandosTest extends CasoMySql
             ])->assertCreated();
         }
         $ajenoId = $respuesta->json('data.id');
-        $this->actingAs($institucional)->getJson('/api/graduandos')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.puede_editar', false);
-        $this->getJson('/api/registros?graduando_id='.$id)->assertOk()->assertJsonCount(1, 'data');
-        $this->getJson('/api/registros/'.$ajenoId)->assertNotFound();
-        $this->getJson('/api/graduandos/filtros')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.institucion.id', $evento->institucion_id);
-        $this->getJson('/api/graduandos?institucion_id='.$evento->institucion_id.'&sede_id='.$evento->sede_id.'&evento_id='.$evento->id.'&ceremonia_id='.$evento->ceremonias->first()->id)->assertOk()->assertJsonCount(1, 'data');
-        $this->getJson('/api/graduandos?institucion_id='.$ajeno->institucion_id)->assertOk()->assertJsonCount(0, 'data');
+        // * La institución lee por su portal: estas rutas entregan contacto y documento completo.
+        $this->actingAs($institucional);
+        foreach (['/api/graduandos', '/api/graduandos/'.$id, '/api/graduandos/filtros', '/api/graduandos/informe', '/api/registros', '/api/registros/'.$ajenoId] as $ruta) {
+            $this->getJson($ruta)->assertForbidden();
+        }
         $this->postJson('/api/graduandos/'.$id, ['nombre_completo' => 'Ataque', 'revision' => 1])->assertForbidden();
+        $portal = '/api/mi-institucion/'.$evento->institucion_id.'/graduandos';
+        $this->getJson($portal)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.evento.id', $evento->id);
         $sedeAjena = $evento->institucion->sedes()->create(['nombre' => 'Otra sede QA']);
-        DB::table('vinculos_institucionales')->where('id', $vinculo)->update(['sede_id' => $sedeAjena->id]);
-        $this->getJson('/api/graduandos')->assertOk()->assertJsonCount(0, 'data');
-        $this->getJson('/api/registros')->assertOk()->assertJsonCount(0, 'data');
-        DB::table('vinculos_institucionales')->where('id', $vinculo)->update(['sede_id' => $evento->sede_id]);
-        DB::table('vinculos_institucionales')->where('id', $vinculo)->update(['estado' => 'pendiente']);
-        $this->getJson('/api/graduandos/'.$id)->assertForbidden();
+        DB::table('vinculo_institucional_sede')->insert(['vinculo_id' => $vinculo, 'sede_id' => $sedeAjena->id]);
+        DB::table('vinculos_institucionales')->where('id', $vinculo)->update(['nivel' => 'apoyo', 'sede_id' => $sedeAjena->id]);
+        $this->getJson($portal)->assertOk()->assertJsonCount(0, 'data');
+        DB::table('vinculos_institucionales')->where('id', $vinculo)->update(['estado' => 'pendiente_activacion']);
+        $this->getJson($portal)->assertForbidden();
     }
 
     public function test_activacion_explicita_fuera_del_ensayo_y_validacion_de_filtros(): void
