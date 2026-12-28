@@ -115,6 +115,13 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/administracion/reportes/{reporte}', ['GET', 'HEAD']],
             ['api/comercial/resumen', ['GET', 'HEAD']],
             ['api/comercial/conciliacion', ['GET', 'HEAD']],
+            // Finanzas V1. Solo lectura, con sesión y cuenta activa sin contraseña temporal:
+            // * ambitos: nombres de instituciones, eventos y ceremonias con movimiento, para filtrar. Solo administrador y finanzas.
+            ['api/comercial/conciliacion/ambitos', ['GET', 'HEAD']],
+            // * gastos/propios: pagos que registró la misma cuenta de finanzas. Nunca los de otra persona.
+            ['api/comercial/gastos/propios', ['GET', 'HEAD']],
+            // * panel-finanzas: totales de Inicio de Finanzas. Solo finanzas.
+            ['api/comercial/panel-finanzas', ['GET', 'HEAD']],
             ['api/comercial/asignaciones', ['GET', 'HEAD']],
             ['api/comercial/asignaciones', ['POST']],
             ['api/comercial/asignaciones/ceremonias', ['GET', 'HEAD']],
@@ -145,6 +152,11 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/mi-sesion', ['GET', 'HEAD']],
             ['api/mi-perfil', ['GET', 'HEAD']],
             ['api/mi-perfil', ['POST']],
+            // Actúan solo sobre la cuenta de la sesión:
+            // * guia: recuerda que la cuenta ya vio la ayuda de uno de sus roles. Rechaza otra cuenta (409) o un rol ajeno (403).
+            ['api/mi-perfil/guia', ['POST']],
+            // * identidad: confirma la contraseña actual antes de un cambio sensible. Tiene límite de intentos.
+            ['api/mi-perfil/identidad', ['POST']],
             ['api/mi-perfil/contrasena', ['POST']],
             ['api/mi-perfil/contrasena-inicial', ['POST']],
             ['api/mi-perfil/identificador', ['POST']],
@@ -221,7 +233,12 @@ class IdentidadSinExposicionTest extends TestCase
             ['reset-password', ['POST']],
         ], $rutasApi);
 
-        $this->getJson('/api/comercial/recibos')->assertUnauthorized();
+        foreach (['conciliacion/ambitos', 'gastos/propios', 'panel-finanzas', 'recibos'] as $consulta) {
+            $this->getJson('/api/comercial/'.$consulta)->assertUnauthorized();
+        }
+        foreach (['guia', 'identidad'] as $accion) {
+            $this->postJson('/api/mi-perfil/'.$accion)->assertUnauthorized();
+        }
         $this->getJson('/api/comercial/inscripciones/alta-operativa/989e465e-ba70-4791-a6ea-4f3e5f307713')->assertUnauthorized();
         $this->postJson('/register')->assertNotFound();
     }
