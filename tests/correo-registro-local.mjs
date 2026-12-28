@@ -6,16 +6,22 @@ const smtpPuerto = Number(process.env.ME_QA_SMTP_PUERTO || 2526);
 const webPuerto = Number(process.env.ME_QA_CORREO_PUERTO || 8026);
 const direccion = '127.0.0.1';
 
-function decisionInstitucional(cuerpo) {
-  const asunto = cuerpo.match(/^Subject: (Tu solicitud institucional (?:fue aprobada|no fue aprobada))\r?$/m)?.[1];
-  if (!asunto) return {};
+const decodificar = texto => Buffer.from(
+  texto.replace(/=\r\n/g, '').replace(/=([a-f0-9]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))), 'latin1',
+).toString('utf8');
+const entidades = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#039;': "'" };
 
-  const parte = cuerpo.match(/^Content-Type: text\/plain[^\r\n]*\r\n[\s\S]*?\r\n\r\n([\s\S]*?)\r\n--/m)?.[1] ?? '';
-  const bytes = parte.replace(/=\r\n/g, '').replace(/=([a-f0-9]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-  const texto = Buffer.from(bytes, 'latin1').toString('utf8');
-  const motivo = texto.match(/^Motivo:\r?\n([^\r\n]+)/m)?.[1];
-  const entidades = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#039;': "'" };
-  return { asunto, motivo: motivo?.replace(/&(?:amp|lt|gt|quot|#039);/g, entidad => entidades[entidad]) };
+function leerMensaje(cuerpo) {
+  const cabecera = cuerpo.match(/^Subject: ([^\r\n]*(?:\r\n[ \t][^\r\n]*)*)/m)?.[1] ?? '';
+  const asunto = cabecera.replace(/\?=\r\n[ \t]+=\?/g, '?==?').replace(/\r\n[ \t]+/g, ' ')
+    .replace(/=\?utf-8\?Q\?(.*?)\?=/gi, (_, parte) => decodificar(parte.replaceAll('_', ' ')));
+  const parte = cuerpo.match(/^Content-Type: text\/plain[^\r\n]*\r\n[\s\S]*?\r\n\r\n([\s\S]*?)\r\n--/m)?.[1] ?? cuerpo;
+  const texto = decodificar(parte).replace(/&(?:amp|lt|gt|quot|#039);/g, entidad => entidades[entidad]);
+  const enlace = ruta => texto.match(new RegExp(`http://127\\.0\\.0\\.1:\\d+/${ruta}[^\\s<>"]*`, 'i'))?.[0];
+  return {
+    asunto, motivo: texto.match(/^Motivo:\r?\n([^\r\n]+)/m)?.[1], codigo: texto.match(/es\s+([0-9]{6})\./)?.[1],
+    enlace: enlace('restablecer-contrasena#'), activacion: enlace('activar-institucion#'), seguimiento: enlace('estado-solicitud#'),
+  };
 }
 
 const correo = smtp(socket => {
@@ -33,14 +39,7 @@ const correo = smtp(socket => {
       if (cuerpo !== null) {
         if (linea === '.') {
           if (destinatario) {
-            const contenido = cuerpo.replace(/=\r\n/g, '').replace(/=3D/gi, '=');
-            mensajes.unshift({
-              destinatario,
-              ...decisionInstitucional(cuerpo),
-              codigo: contenido.match(/(?:es|es=20)\s*([0-9]{6})\./)?.[1],
-              enlace: contenido.match(/http:\/\/127\.0\.0\.1:5173\/restablecer-contrasena#token=[0-9a-f]{64}&(?:amp;)?email=[a-z0-9.%_+-]+/i)?.[0].replace('&amp;', '&'),
-              activacion: contenido.match(/http:\/\/127\.0\.0\.1:5173\/activar-institucion#token=[0-9a-f]{64}&(?:amp;)?email=[a-z0-9.%_+-]+/i)?.[0].replaceAll('&amp;', '&'),
-            });
+            mensajes.unshift({ destinatario, ...leerMensaje(cuerpo) });
             mensajes.splice(100);
           }
           cuerpo = null;
@@ -85,16 +84,19 @@ const bandeja = http((req, res) => {
     res.writeHead(404).end();
     return;
   }
-  const lista = mensajes.map(({ destinatario, codigo, enlace, activacion, asunto, motivo }) => '<li><strong>' + escapar(destinatario) + '</strong> · '
-    + (codigo ? 'Código de registro <code>' + escapar(codigo) + '</code>'
-      : activacion ? escapar(asunto || 'Activación institucional') + ' · <a href="' + escapar(activacion) + '" rel="noreferrer">Activar cuenta</a>'
-      : asunto ? escapar(asunto) + (motivo ? '<p>Motivo: ' + escapar(motivo) + '</p>' : '')
-      : enlace ? '<a href="' + escapar(enlace) + '" rel="noreferrer">Restablecer contraseña</a>' : 'Mensaje de prueba') + '</li>').join('');
+  const boton = (direccionDelEnlace, texto) => ' · <a href="' + escapar(direccionDelEnlace) + '" rel="noreferrer">' + texto + '</a>';
+  const lista = mensajes.map(({ destinatario, codigo, enlace, activacion, seguimiento, asunto, motivo }) => '<li><strong>'
+    + escapar(destinatario) + '</strong> · ' + escapar(asunto || 'Mensaje de prueba')
+    + (codigo ? ' · Código <code>' + escapar(codigo) + '</code>' : '')
+    + (activacion ? boton(activacion, 'Activar cuenta') : '')
+    + (seguimiento ? boton(seguimiento, 'Ver la solicitud') : '')
+    + (enlace ? boton(enlace, 'Restablecer contraseña') : '')
+    + (motivo ? '<p>Motivo: ' + escapar(motivo) + '</p>' : '') + '</li>').join('');
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(
-    '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    '<!doctype html><html lang="es"><meta charset="utf-8"><meta http-equiv="refresh" content="5"><meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<title>Correo de pruebas MasterExpress</title><h1>Correo de pruebas MasterExpress</h1>'
-    + '<p>Destinatarios ficticios <code>@example.invalid</code>. Los mensajes se conservan en memoria.</p>'
-    + '<p><a href="/">Actualizar bandeja</a></p>' + (lista ? '<ul>' + lista + '</ul>' : '<p>Todavía no hay mensajes.</p>'),
+    + '<p>Destinatarios ficticios <code>@example.invalid</code>. Los mensajes se conservan en memoria y la lista se renueva sola.</p>'
+    + (lista ? '<ul>' + lista + '</ul>' : '<p>Todavía no hay mensajes.</p>'),
   );
 });
 

@@ -23,16 +23,35 @@ const abrirNavegador = process.platform === 'win32' && process.argv.includes('--
 const raiz = fileURLToPath(new URL('../', import.meta.url));
 const vite = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url));
 const api = fileURLToPath(new URL('../apps/api/public/', import.meta.url));
+const buzon = fileURLToPath(new URL('../tests/correo-registro-local.mjs', import.meta.url));
+const puertoBuzon = 8026;
+const puertoSmtp = 2526;
+const urlBuzon = `http://${host}:${puertoBuzon}/`;
+const colas = 'registro-institucion,registro-graduando,cambio-correo,recuperacion';
+// Los correos de desarrollo se quedan en el equipo, aunque apps/api/.env tenga otro proveedor.
+const correoLocal = {
+  MAIL_MAILER: 'smtp', MAIL_SCHEME: 'smtp', MAIL_URL: 'null', MAIL_HOST: host, MAIL_PORT: String(puertoSmtp),
+  MAIL_USERNAME: 'null', MAIL_PASSWORD: 'null', MAIL_FROM_ADDRESS: 'no-reply@example.invalid',
+};
 const enrutador = '../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php';
 const servicios = [
   { nombre: 'Laravel', puerto: 8000, ruta: '/api/salud', ejecutable: 'php',
     comprobar: contenido => contenido.servicio === 'masterexpress-api' && contenido.estado === 'correcto',
-    argumentos: ['-S', host + ':8000', enrutador], cwd: api, silencioso: true },
+    argumentos: ['-S', host + ':8000', enrutador], cwd: api, silencioso: true, entorno: correoLocal },
   { nombre: 'Vite', puerto: 5173, ruta: '/', ejecutable: process.execPath,
     comprobar: contenido => contenido.includes('<title>MasterExpress Control</title>'),
     argumentos: [vite, '--config', 'apps/web/vite.config.js', '--host', host, '--port', '5173', '--strictPort'],
     cwd: raiz },
+  { nombre: 'Buzón de prueba', puerto: puertoBuzon, ruta: '/', ejecutable: process.execPath,
+    comprobar: contenido => contenido.includes('Correo de pruebas MasterExpress'), argumentos: [buzon], cwd: raiz,
+    silencioso: true, entorno: { ME_QA_SMTP_PUERTO: String(puertoSmtp), ME_QA_CORREO_PUERTO: String(puertoBuzon) } },
 ];
+// Sin base de datos la cola termina sola: se avisa y el resto sigue abierto.
+const trabajador = {
+  nombre: 'El envío de correos', ejecutable: 'php', cwd: fileURLToPath(new URL('../apps/api/', import.meta.url)),
+  argumentos: ['artisan', 'queue:work', 'database', `--queue=${colas}`, '--sleep=1', '--tries=1', '--timeout=30', '--no-ansi'],
+  silencioso: true, entorno: correoLocal, prescindible: true,
+};
 
 const control = new AbortController();
 const procesos = [];
@@ -76,9 +95,9 @@ function comprobarPuerto({ nombre, puerto }) {
   });
 }
 
-function iniciar({ nombre, ejecutable, argumentos, cwd, silencioso }) {
+function iniciar({ nombre, ejecutable, argumentos, cwd, silencioso, entorno, prescindible }) {
   // Con un solo worker de PHP, cada servidor es hijo directo y se puede cerrar por su PID.
-  const env = { ...process.env };
+  const env = { ...process.env, ...entorno };
   if (silencioso) delete env.PHP_CLI_SERVER_WORKERS;
   const proceso = spawn(ejecutable, argumentos, {
     cwd, env, windowsHide: true, stdio: silencioso ? 'ignore' : ['ignore', 'inherit', 'inherit'],
@@ -86,7 +105,10 @@ function iniciar({ nombre, ejecutable, argumentos, cwd, silencioso }) {
   const cierre = new Promise(resolver => {
     proceso.once('error', error => detener(new Error(`No se pudo iniciar ${nombre} (${error.code}).`)));
     proceso.once('close', (codigo, senal) => {
-      detener(new Error(`${nombre} se detuvo (${codigo ?? senal}).`));
+      if (!prescindible) detener(new Error(`${nombre} se detuvo (${codigo ?? senal}).`));
+      else if (!control.signal.aborted) {
+        console.error(`${nombre} se detuvo (${codigo ?? senal}): los códigos no llegarán al buzón. Revisa la base de datos y vuelve a iniciar.`);
+      }
       resolver();
     });
   });
@@ -117,22 +139,24 @@ for (const senal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) {
 
 try {
   if (process.platform === 'win32') await reservarInstancia();
-  await Promise.all(servicios.map(comprobarPuerto));
+  await Promise.all([...servicios, { nombre: 'El correo de prueba', puerto: puertoSmtp }].map(comprobarPuerto));
   control.signal.throwIfAborted();
   servicios.forEach(iniciar);
   await Promise.all(servicios.map(esperarServicio));
   control.signal.throwIfAborted();
+  iniciar(trabajador);
   console.log(`MasterExpress Control · ${urlWeb}`);
   console.log(`Laravel · http://${host}:8000/api/salud`);
+  console.log(`Buzón de prueba · ${urlBuzon} (códigos y enlaces de los correos @example.invalid)`);
   if (abrirNavegador) {
     execFile('rundll32.exe', ['url.dll,FileProtocolHandler', urlWeb], { windowsHide: true }, error => {
       if (error) console.error(`No se pudo abrir el navegador. Abre ${urlWeb} manualmente.`);
     });
     entrada = createInterface({ input: process.stdin });
     entrada.once('line', () => detener());
-    console.log('Presiona Enter en esta ventana para detener ambos servidores.');
+    console.log('Presiona Enter en esta ventana para cerrar todo.');
   } else {
-    console.log('Presiona Ctrl+C para detener ambos servidores.');
+    console.log('Presiona Ctrl+C para cerrar todo.');
   }
 } catch (error) {
   detener(error);
