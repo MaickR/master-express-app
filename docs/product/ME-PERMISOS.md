@@ -42,7 +42,7 @@ El rol `institucion` no alcanza por sí solo: hace falta un vínculo activo con 
 | Agregar sedes y proponer representantes | Sí | No | Crea sedes, invita y aprueba |
 | Agregar, corregir, quitar, subir y confirmar el listado | Sí | En sus sedes | Decide las filas en revisión |
 | Quitar a quien tiene venta, prenda o cuenta | Se pide como solicitud | Se pide como solicitud | Decide |
-| Cambiar nombre o NIT | Se pide como solicitud | No | Sí |
+| Cambiar nombre, NIT o ciudad | Se pide como solicitud | Se pide como solicitud | Sí |
 | Crear una institución o suspender, limitar y reactivar un acceso | No | No | Sí. Aplica en la siguiente consulta |
 | Ver ventas, saldos, pagos, prendas, responsable, observaciones, correo o teléfono | No | No | Según su matriz |
 
