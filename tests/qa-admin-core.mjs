@@ -174,7 +174,7 @@ echo 'PASS Identidad sintética creada exclusivamente en instancia nueva; buzón
     }
     const servidorApi = iniciar('php', ['-S', '127.0.0.1:8018', '../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php'], { cwd: join(api, 'public') });
     const servidorWeb = iniciar(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'apps/web/vite.config.js', '--host', '127.0.0.1', '--port', '5189', '--strictPort'],
-      { cwd: raiz, env: { ...env, VITE_BASE44_DATOS_LOCALES: 'true', VITE_API_LOCAL_PORT: '8018', ME_QA_VITE_CACHE_DIR: join(carpeta, 'vite-cache') } });
+      { cwd: raiz, env: { ...env, VITE_API_LOCAL_PORT: '8018', ME_QA_VITE_CACHE_DIR: join(carpeta, 'vite-cache') } });
     let preparados = false;
     const limite = performance.now() + 60000;
     while (!preparados && performance.now() < limite) {

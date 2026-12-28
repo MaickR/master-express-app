@@ -128,7 +128,6 @@ try {
   await dimensiones(1440);
   await ingresar('qa.eventos@example.invalid', clave);
   assert.equal((await solicitud('/api/mi-sesion')).datos.data.roles[0], 'administrador');
-  assert.equal(await texto('Datos de Base44'), false);
   await leer(() => {
     localStorage.setItem('master-express:local:Gasto', JSON.stringify([{ id: 'qa', tipo_gasto: 'Auditorio ficticio', fecha: '2099-02-25', valor: 540000, descripcion: 'Muestra visual QA' }]));
     localStorage.setItem('master-express:local:Graduando', JSON.stringify([{ id: 'qa', estado_pago: 'pendiente', valor_total: 850000, abono: 200000, saldo: 650000 }]));

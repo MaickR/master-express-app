@@ -1,7 +1,8 @@
+// Pantalla de ingreso: tipografía, temas, contraste, teclado y anchos. No necesita la API.
 // node tests/interfaz-base.mjs "ruta al ejecutable de Chrome o Edge" ["carpeta de capturas"]
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { crearDirectorioQA, limpiarDirectorioQA } from "./directorio-qa.mjs";
@@ -27,65 +28,13 @@ const [css, html, logo, fuente] = await Promise.all([
 const estilos = await postcss([tailwindcss({ config: join(web, "tailwind.config.js") })])
   .process(css, { from: archivoCss });
 
-const clienteLocal = `
-  import { createLocalEntities } from "@/integrations/base44/localEntities";
-  const entidades = createLocalEntities();
-  const fecha = new Date().toISOString().slice(0, 10);
-  const eliminacion = new Date(Date.now() - 12 * 86400000).toISOString();
-  const datos = {
-    Colaborador: [
-      { id: "col-qa", email: "qa-colaborador@example.invalid", nombre_completo: "Camila Ruiz", activo: true },
-      { id: "col-vacio", email: "qa-vacio@example.invalid", nombre_completo: "Daniel Ortiz", activo: true },
-    ],
-    Evento: [{ id: "evento-qa", nombre_institucion: "Institución de prueba", tipo_institucion: "universidad",
-      fecha, activo: true }],
-    Ceremonia: [{ id: "ceremonia-qa", evento_id: "evento-qa", nombre: "Ceremonia de prueba", orden: 1 }],
-    Graduando: [
-      { id: "g1", nombre_completo: "Mariana Silva", colaborador_id: "col-qa", evento_id: "evento-qa",
-        ceremonia_id: "ceremonia-qa", estado_pago: "completo", valor_total: 100000, abono: 100000,
-        saldo: 0, fecha, paquete: "digital", medio_pago: "transferencia", telefono: "3000000000",
-        programa_academico: "Ingeniería de sistemas", eliminado: false },
-      { id: "g2", nombre_completo: "Mateo Pardo", colaborador_id: "col-qa", estado_pago: "pendiente",
-        valor_total: 55000, abono: 20000, saldo: 35000, fecha, paquete: "fisico", medio_pago: "efectivo", eliminado: false },
-      { id: "g3", nombre_completo: "Andrea Rojas", colaborador_id: "otro", estado_pago: "pendiente",
-        valor_total: 70000, abono: 0, saldo: 70000, fecha, paquete: "digital", eliminado: false },
-      { id: "papelera-qa", nombre_completo: "Histórico de papelera", eliminado: true, fecha_eliminacion: eliminacion },
-    ],
-    Gasto: [{ id: "gasto-qa", valor: 35000, fecha, concepto: "Insumos de prueba" }],
-  };
-  if (!sessionStorage.getItem("fixtures-ui")) {
-    for (const [entidad, filas] of Object.entries(datos)) {
-      localStorage.setItem("master-express:local:" + entidad, JSON.stringify(filas));
-    }
-    sessionStorage.setItem("fixtures-ui", "true");
-  }
-  const listar = entidades.Graduando.list;
-  const filtrar = entidades.Graduando.filter;
-  const falla = (rol) => {
-    if (sessionStorage.getItem("fallo-ui") !== rol) return false;
-    sessionStorage.removeItem("fallo-ui");
-    return true;
-  };
-  entidades.Graduando.list = (...args) => falla("admin")
-    ? Promise.reject(new Error("Fallo ficticio de indicadores")) : listar(...args);
-  entidades.Graduando.filter = (...args) => falla("colaborador")
-    ? Promise.reject(new Error("Fallo ficticio de registros")) : filtrar(...args);
-  export const base44 = { entities: entidades }; export const useLocalEntities = true;
-`;
-
 const { outputFiles: [bundle] } = await build({
   absWorkingDir: proyecto, entryPoints: ["apps/web/src/app/main.tsx"], bundle: true, write: false, jsx: "automatic",
   loader: { ".css": "empty" },
   define: { "import.meta.env": "{}", "import.meta.hot": "undefined", "process.env.NODE_ENV": '"production"' },
   plugins: [{
-    name: "aislamiento-base44",
+    name: "alias-web",
     setup(contexto) {
-      contexto.onResolve({ filter: /base44Client$/ }, ({ path }) => ({
-        path, namespace: "prueba",
-      }));
-      contexto.onLoad({ filter: /base44Client$/, namespace: "prueba" }, () => ({
-        resolveDir: proyecto, contents: clienteLocal,
-      }));
       contexto.onResolve({ filter: /^@\// }, ({ path }) =>
         contexto.resolve("./apps/web/src/" + path.slice(2), { resolveDir: proyecto, kind: "import-statement" }));
     },
@@ -102,34 +51,9 @@ const recursos = {
   [rutaFuente]: ["font/woff2", fuente],
   "/master-express.png": ["image/png", logo],
 };
-const claveFicticia = randomBytes(16).toString("hex");
-const cuentas = {
-  "qa-admin@example.invalid": { id: 1, nombre: "Laura Moreno", roles: ["administrador"] },
-  "qa-colaborador@example.invalid": { id: 2, nombre: "Camila Ruiz", roles: ["colaborador"] },
-  "qa-vacio@example.invalid": { id: 3, nombre: "Daniel Ortiz", roles: ["colaborador"] },
-};
-const servidor = createServer(async (peticion, respuesta) => {
-  const cookie = (peticion.headers.cookie || "").split("; ").find(valor => valor.startsWith("sesion-qa="));
-  const correo = cookie?.slice("sesion-qa=".length);
-  if (peticion.url === "/api/mi-sesion") {
-    respuesta.setHeader("Content-Type", "application/json");
-    if (!cuentas[correo]) return respuesta.writeHead(401).end("{}");
-    return respuesta.end(JSON.stringify({ data: { ...cuentas[correo], correo } }));
-  }
-  if (peticion.url === "/sanctum/csrf-cookie") {
-    return respuesta.writeHead(204, { "Set-Cookie": "XSRF-TOKEN=csrf-qa; Path=/" }).end();
-  }
-  if (["/login", "/logout"].includes(peticion.url)) {
-    if (peticion.headers["x-xsrf-token"] !== "csrf-qa") return respuesta.writeHead(419).end();
-    if (peticion.url === "/logout") {
-      return respuesta.writeHead(204, { "Set-Cookie": "sesion-qa=; Max-Age=0; Path=/; HttpOnly" }).end();
-    }
-    let cuerpo = "";
-    for await (const parte of peticion) cuerpo += parte;
-    const { email, password } = JSON.parse(cuerpo);
-    if (!cuentas[email] || password !== claveFicticia) return respuesta.writeHead(422).end();
-    return respuesta.writeHead(204, { "Set-Cookie": "sesion-qa=" + email + "; Path=/; HttpOnly" }).end();
-  }
+const servidor = createServer((peticion, respuesta) => {
+  // Sin sesión: la pantalla de ingreso es lo único que se comprueba aquí.
+  if (peticion.url === "/api/mi-sesion") return respuesta.writeHead(401).end("{}");
   const recurso = recursos[peticion.url];
   const documento = peticion.url === "/?sin-react"
     ? pagina.replace('<script defer src="/prueba.js"></script>', '')
@@ -200,7 +124,6 @@ try {
   };
   const verificar = (resultado, detalle) => { assert(resultado, detalle); console.log(`PASS ${detalle}`); };
   const texto = (valor, selector = "body") => leer((v, s) => document.querySelector(s)?.textContent.includes(v), valor, selector);
-  const clic = (selector) => leer(s => document.querySelector(s)?.click(), selector);
   const clicTexto = (valor, selector = "button") => leer((v, s) => {
     [...document.querySelectorAll(s)].find(e => e.textContent.trim().includes(v))?.click();
   }, valor, selector);
@@ -261,16 +184,6 @@ try {
     const documento = document.documentElement;
     return window.innerWidth === w && documento.scrollWidth <= documento.clientWidth;
   }, esperado);
-  const iniciar = async (correo) => {
-    await hasta(() => texto("Iniciar sesión"), "No apareció el formulario de ingreso.");
-    await leer(({ email, clave }) => {
-      document.querySelector("#correo").value = email;
-      document.querySelector("#contrasena").value = clave;
-    }, { email: correo, clave: claveFicticia });
-    await clic('form button[type="submit"]');
-  };
-  const indicadores = () => leer(() => Object.fromEntries([...document.querySelectorAll("main dl dt")]
-    .map(etiqueta => [etiqueta.textContent, Number(etiqueta.nextElementSibling.textContent.replace(/\D/g, ""))])));
   const contraste = () => leer(() => {
     const luminancia = (color) => {
       const canales = color.match(/[\d.]+/g).slice(0, 3).map(valor => Number(valor) / 255)
@@ -285,14 +198,6 @@ try {
       [".acceso header", ".acceso header .text-primary"],
       ["[role='menu']", "[role='menuitemradio']"],
       ["[role='menuitemradio'][data-highlighted]", "[role='menuitemradio'][data-highlighted]"],
-      ["[role='dialog']", "[role='dialog'] h2"],
-      ["[role='listbox']", "[role='option']"],
-      ["[role='listbox']", "[role='option'][data-highlighted]"],
-      ["aside", ".panel-navegacion__grupo"], ["aside [aria-current]", "aside [aria-current]"],
-      [".panel-menu-movil", ".panel-menu-movil .panel-navegacion__destino:not([aria-current])"],
-      [".panel-menu-movil", ".panel-menu-movil .panel-navegacion__grupo"],
-      [".panel-indicador", ".panel-indicador dt"], [".panel-cabecera", ".panel-cabecera p"],
-      [".panel-resultado", ".panel-resultado"], [".panel-accion", ".panel-accion"],
     ];
     return muestras.filter(([fondo, texto]) => document.querySelector(fondo) && document.querySelector(texto))
       .map(([fondo, texto]) => {
@@ -308,21 +213,6 @@ try {
     const fallos = muestras.filter(muestra => !(muestra.proporcion >= 4.5));
     assert.deepEqual(fallos, [], detalle);
     console.log(`PASS ${detalle}`);
-  };
-  const comprobarDialogo = async (tema) => {
-    await clicTexto("Administradores", "aside button");
-    await hasta(() => texto("Nuevo Administrador", "main button"), "No cargó el formulario de administradores.");
-    await clicTexto("Nuevo Administrador", "main button");
-    await hasta(() => texto("Nuevo Administrador", '[role="dialog"]'), "No abrió el diálogo.");
-    await enfoque('[role="dialog"] [role="combobox"]');
-    await tecla("Enter", 13);
-    await hasta(() => texto("Presidente", '[role="listbox"]'), "No abrió el Select del diálogo.");
-    await comprobarContraste(`Los portales Dialog y Select mantienen el contraste del tema ${tema}`);
-    await tecla("Escape", 27);
-    await hasta(() => leer(() => !document.querySelector('[role="listbox"]')), "Escape no cerró el Select.");
-    await clicTexto("Cancelar", '[role="dialog"] button');
-    await hasta(() => leer(() => !document.querySelector('[role="dialog"]')), "Cancelar no cerró el diálogo.");
-    await clicTexto("Panel Principal", "aside button");
   };
   const comprobarIngreso = async (tema) => {
     await comprobarContraste(`Contraste de las muestras de acceso en ${tema} ≥ 4.5:1`);
@@ -480,129 +370,6 @@ try {
   await hasta(() => texto("Iniciar sesión"), "La recarga en Sistema no mostró el ingreso.");
   verificar(await leer(() => localStorage.getItem("theme") === "system"
     && Boolean(document.querySelector('[aria-label="Tema visual: Sistema"]'))), "Sistema persiste al recargar");
-  await ajustar(1440, 1050);
-  await iniciar("qa-admin@example.invalid");
-  await hasta(() => texto("Panel de administración", "main"), "No abrió el panel de administrador.");
-  await hasta(() => leer(() => document.querySelector("aside img")?.naturalWidth > 0),
-    "No se pudo cargar el logotipo local.");
-  verificar(await leer(() => location.pathname === "/AdminDashboard" && document.title === "MasterExpress Control"
-    && document.querySelector("aside img")?.naturalWidth > 0), "Ingreso de administrador, ruta y logotipo auténtico");
-  assert.deepEqual(await indicadores(), {
-    Graduandos: 3, Colaboradores: 2, Eventos: 1, "Pagos completos": 1, "Pagos pendientes": 2, Ingresos: 225000, Gastos: 35000,
-  });
-  verificar(await texto("190.000", "main"), "Indicadores y ganancia neta de administrador conservan los valores");
-  verificar(await ancho(1440), "Administrador sin desbordamiento a 1440 px");
-  await comprobarContraste("Muestras de texto del administrador en tema claro alcanzan 4.5:1");
-  await pantalla("03-administrador-claro");
-  await comprobarDialogo("claro");
-  for (const [acceso, destino] of [
-    ["Gestionar colaboradores", "Colaboradores"], ["Gestionar eventos", "Eventos"],
-    ["Gestionar gastos", "Gastos"], ["Ver registros de graduandos", "Registros de Graduandos"],
-  ]) {
-    await clicTexto(acceso, "main button");
-    verificar(await hasta(() => texto(destino, 'aside [aria-current="page"]'), destino), `Acceso real a ${destino}`);
-    await clicTexto("Panel Principal", "aside button");
-  }
-  verificar(await leer(() => document.querySelector(".panel-avatar")?.textContent === "LM"
-    && document.querySelector(".panel-cabecera").textContent.includes("Laura Moreno")
-    && !document.querySelector('[aria-label="Cambiar foto de perfil"]')),
-  "La cabecera muestra la identidad de sesión sin habilitar un perfil Base44 sin vínculo");
-  await cambiarTema("Oscuro", "dark");
-  verificar(await texto("Laura Moreno", ".panel-cabecera") && await texto("Panel de administración", "main"),
-    "La sesión y la vista del administrador siguen activas al cambiar de tema");
-  await comprobarContraste("El control de tema funciona y las muestras en oscuro alcanzan 4.5:1");
-  await pantalla("04-administrador-oscuro");
-  await comprobarDialogo("oscuro");
-  await ajustar(320, 760);
-  verificar(await ancho(320), "Administrador oscuro sin desbordamiento a 320 px");
-
-  await ajustar(390, 844);
-  verificar(await ancho(390), "Administrador sin desbordamiento a 390 px");
-  const disparador = '[aria-label="Abrir menú del panel"]';
-  await enfoque(disparador);
-  assert(await leer(s => document.activeElement.matches(s), disparador), "El disparador móvil no recibió el foco.");
-  await tecla("Enter", 13);
-  await hasta(() => leer(() => Boolean(document.querySelector('[role="dialog"]'))), "El menú móvil no abrió con Enter.");
-  await hasta(() => leer(() => Boolean(document.activeElement.closest('[role="dialog"]'))), "No entró el foco al diálogo.");
-  await tecla("Tab", 9);
-  verificar(await leer(() => Boolean(document.activeElement.closest('[role="dialog"]'))),
-    "Menú móvil abre con Enter y el foco permanece dentro al pulsar Tab");
-  verificar(await leer(() => getComputedStyle(document.querySelector(".panel-menu-movil")).animationName === "none"),
-    "El menú respeta la preferencia de movimiento reducido");
-  await comprobarContraste("Los destinos y encabezados del menú móvil alcanzan 4.5:1");
-  await pantalla("07-menu-movil-oscuro");
-  await tecla("Escape", 27);
-  verificar(await hasta(() => leer(s => !document.querySelector('[role="dialog"]')
-    && document.activeElement.matches(s), disparador), "Escape no devuelve el foco."),
-  "Escape cierra el menú y devuelve el foco al disparador");
-  await clic(disparador);
-  await hasta(() => texto("Papelera", '[role="dialog"]'), "No apareció Papelera en el menú.");
-  await clicTexto("Papelera", '[role="dialog"] nav button');
-  await hasta(() => texto("Histórico de papelera", "main"), "No cargó el histórico de papelera.");
-  verificar(await leer(() => !document.querySelector('[role="dialog"]')
-    && [...document.querySelectorAll("main button")].find(b => b.textContent.trim() === "Eliminar")?.disabled),
-  "Menú móvil abre Papelera y mantiene el borrado definitivo deshabilitado");
-  verificar(await ancho(390), "Papelera sin desbordamiento a 390 px");
-
-  await ajustar(768);
-  await leer(() => sessionStorage.setItem("fallo-ui", "admin"));
-  await ir("/AdminDashboard?estado=error");
-  await hasta(() => texto("No se pudieron cargar los indicadores", '[role="alert"]'), "No apareció el error de indicadores.");
-  await clicTexto("Volver a intentar", "main button");
-  await hasta(() => texto("Panel de administración", "main"), "No se recuperaron los indicadores al reintentar.");
-  verificar(await ancho(768), "Administrador recupera los indicadores y se adapta a 768 px");
-  await clic('[aria-label="Cerrar sesión"]');
-  await hasta(() => leer(() => location.pathname === "/" && Boolean(document.querySelector("#correo"))), "No cerró la sesión de administrador.");
-  verificar(await aplicado("dark"), "Cerrar sesión conserva la preferencia visual");
-
-  await ajustar(1440, 1000);
-  await cambiarTema("Claro", "light");
-  await iniciar("qa-colaborador@example.invalid");
-  await hasta(() => texto("Mariana Silva", "main"), "No abrió el panel de colaborador.");
-  verificar(await leer(() => location.pathname === "/ColaboradorDashboard"
-    && document.querySelector('aside [aria-current="page"]')?.getAttribute("href") === "/ColaboradorDashboard"),
-  "Ingreso de colaborador, ruta y estado activo");
-  assert.deepEqual(await indicadores(), {
-    "Mis graduandos": 2, "Pagos completos": 1, "Pagos pendientes": 1, "Total abonado": 120000,
-  });
-  verificar(!(await texto("Andrea Rojas", "main")), "Indicadores y registros del colaborador conservan su alcance");
-  verificar(await ancho(1440), "Colaborador sin desbordamiento a 1440 px");
-  await comprobarContraste("Muestras de texto del colaborador y su acción principal alcanzan 4.5:1");
-  await pantalla("05-colaborador-claro");
-  await cambiarTema("Oscuro", "dark");
-  await comprobarContraste("Colaborador oscuro alcanza 4.5:1 en las muestras principales");
-  verificar(await texto("Camila Ruiz", ".panel-cabecera") && await texto("Mariana Silva", "main"),
-    "La sesión y los registros del colaborador se conservan al cambiar de tema");
-  await pantalla("06-colaborador-oscuro");
-  await ajustar(768);
-  verificar(await ancho(768), "Colaborador sin desbordamiento a 768 px");
-  await ajustar(390, 844);
-  verificar(await ancho(390), "Colaborador sin desbordamiento a 390 px");
-  await ajustar(320, 760);
-  await clicTexto("Ver más", "main button");
-  verificar(await ancho(320) && await texto("Ocultar", "main"), "El detalle abre sin desbordamiento a 320 px");
-  await clic(disparador);
-  await hasta(() => texto("Registrar graduando", '[role="dialog"]'), "No apareció el acceso a registro.");
-  await clicTexto("Registrar graduando", '[role="dialog"] nav a');
-  await hasta(() => texto("Registrar Nuevo Graduando", "main"), "No abrió el registro.");
-  verificar(await leer(() => location.pathname === "/RegistroGraduando" && !document.querySelector('[role="dialog"]'))
-    && await ancho(320), "Ruta de registro accesible desde el menú móvil y sin desbordamiento");
-  await clicTexto("Volver al panel", "main a");
-  await hasta(() => texto("Mariana Silva", "main"), "El registro no regresó al panel anterior.");
-  await leer(() => sessionStorage.setItem("fallo-ui", "colaborador"));
-  await ir("/ColaboradorDashboard?estado=error");
-  await hasta(() => texto("No se pudieron cargar tus registros", '[role="alert"]'), "No se mostró el error de registros.");
-  await clicTexto("Volver a intentar", "main button");
-  verificar(await hasta(() => texto("Mariana Silva", "main"), "El reintento no recuperó los registros."),
-    "Colaborador conserva sesión y recupera su lista tras un fallo de consulta");
-  await clic('[aria-label="Cerrar sesión"]');
-  await iniciar("qa-vacio@example.invalid");
-  await ir("/ColaboradorDashboard?estado=vacio");
-  verificar(await hasta(() => texto("Aún no tiene graduandos registrados", "main"), "No apareció el estado vacío."),
-    "Colaborador sin registros muestra un estado vacío y conserva el acceso al registro");
-  await clic('[aria-label="Cerrar sesión"]');
-  verificar(await hasta(() => leer(() => location.pathname === "/" && Boolean(document.querySelector("#correo"))),
-    "No cerró la sesión de colaborador."), "Los controles de cierre de sesión regresan al inicio");
   await ir("/Home");
   verificar(await hasta(() => texto("Iniciar sesión"), "La ruta /Home no abrió."), "La ruta /Home conserva el inicio existente");
   assert.deepEqual(errores, []);

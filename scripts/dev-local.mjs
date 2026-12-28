@@ -31,7 +31,7 @@ const servicios = [
   { nombre: 'Vite', puerto: 5173, ruta: '/', ejecutable: process.execPath,
     comprobar: contenido => contenido.includes('<title>MasterExpress Control</title>'),
     argumentos: [vite, '--config', 'apps/web/vite.config.js', '--host', host, '--port', '5173', '--strictPort'],
-    cwd: raiz, entorno: { VITE_BASE44_DATOS_LOCALES: 'true' } },
+    cwd: raiz },
 ];
 
 const control = new AbortController();
@@ -76,9 +76,9 @@ function comprobarPuerto({ nombre, puerto }) {
   });
 }
 
-function iniciar({ nombre, ejecutable, argumentos, cwd, silencioso, entorno }) {
+function iniciar({ nombre, ejecutable, argumentos, cwd, silencioso }) {
   // Con un solo worker de PHP, cada servidor es hijo directo y se puede cerrar por su PID.
-  const env = { ...process.env, ...entorno };
+  const env = { ...process.env };
   if (silencioso) delete env.PHP_CLI_SERVER_WORKERS;
   const proceso = spawn(ejecutable, argumentos, {
     cwd, env, windowsHide: true, stdio: silencioso ? 'ignore' : ['ignore', 'inherit', 'inherit'],
