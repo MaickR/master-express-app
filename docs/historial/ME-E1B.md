@@ -19,7 +19,7 @@ El ensayo se activa solo cuando Vite corre en desarrollo, en `127.0.0.1` y con `
 
 La base `masterexpress_control_test` debe tener aplicadas todas las migraciones. Desde `apps/api/`, con `APP_ENV=testing`, `DB_CONNECTION=mysql_pruebas` y una contraseña ficticia de 12 caracteres a 72 bytes en `ME_QA_CLAVE` solo en el proceso, ejecute `php artisan qa:ensayo-eventos preparar`. El comando confirma la base aislada, crea tres instituciones ficticias de forma idempotente y activa la cuenta Administrador `qa.eventos@example.invalid`.
 
-Sirva Laravel en `127.0.0.1:8000` con esas mismas variables y los valores SPA de [AUTENTICACION.md](AUTENTICACION.md#entorno-local). Sirva Vite con `VITE_BASE44_DATOS_LOCALES=true` y `--mode ensayo-laravel`. Al terminar, ejecute `php artisan qa:ensayo-eventos cerrar` para suspender la cuenta ficticia y revocar sus sesiones. Las pruebas MySQL esperan que no queden administradores activos ajenos a cada caso.
+Sirva Laravel en `127.0.0.1:8000` con esas mismas variables y los valores SPA de [AUTENTICACION.md](../engineering/AUTENTICACION.md#entorno-local). Sirva Vite con `VITE_BASE44_DATOS_LOCALES=true` y `--mode ensayo-laravel`. Al terminar, ejecute `php artisan qa:ensayo-eventos cerrar` para suspender la cuenta ficticia y revocar sus sesiones. Las pruebas MySQL esperan que no queden administradores activos ajenos a cada caso.
 
 ## Evidencia de ME-E1B-QA
 

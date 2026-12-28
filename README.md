@@ -4,23 +4,26 @@ Aplicación web para apoyar la operación de ceremonias de grado. El frontend us
 
 ## Roles y módulos
 
-| Rol | Qué tiene hoy | Origen de los datos |
-| --- | --- | --- |
-| Administrador | Eventos, paquetes, gastos, resumen financiero, registros, reportes y Excel, cuentas, instituciones, vendedores, vínculos de graduandos, comunicaciones, papelera y supervisión de Taller | Laravel; quedan pantallas heredadas de Base44 |
-| Vendedor | Graduandos asignados, ventas de uno o varios paquetes, abonos, recibos y registro sin conexión | Laravel |
-| Finanzas | Panel, confirmación de recaudos y de pagos de gastos, ventas, corte y cartera, Excel | Laravel |
-| Taller (`inventario`) | Hoy, Ceremonias, Producción y Bodega: preparar, contar, entregar, prestar y recibir | Laravel |
-| Graduando | Registro, y portal con su estado y sus ceremonias | Laravel |
-| Institución | Solicitud y activación, y portal con sus eventos y la programación propuesta | Laravel |
-| Colaborador | Panel y registro de graduandos | Base44 heredado |
+| Rol | Qué tiene hoy |
+| --- | --- |
+| Administrador | Eventos, paquetes, gastos, resumen financiero, registros, reportes y Excel, cuentas, instituciones, vendedores, vínculos de graduandos, comunicaciones, papelera de paquetes y supervisión de Taller |
+| Vendedor | Graduandos asignados, ventas de uno o varios paquetes, abonos, recibos y registro sin conexión |
+| Finanzas | Panel, confirmación de recaudos y de pagos de gastos, ventas, corte y cartera, Excel |
+| Taller (`inventario`) | Hoy, Ceremonias, Producción y Bodega: preparar, contar, entregar, prestar y recibir |
+| Graduando | Registro, y portal con su estado y sus ceremonias |
+| Institución | Solicitud y activación, y portal con sus eventos y la programación propuesta |
+| Colaborador | Consulta y registro de graduandos e inscripciones |
+
+Todos los roles leen y escriben en Laravel. La carpeta `base44/` guarda la integración anterior como referencia y la aplicación no la usa.
 
 El detalle y lo pendiente están en el [alcance V1](docs/product/ME-SCOPE-V1.md), los [permisos](docs/product/ME-PERMISOS.md) y las [preguntas abiertas](docs/product/ME-PREGUNTAS-ERNESTO.md).
 
 ```text
 apps/web/  Frontend, configuración web y recursos públicos
 apps/api/  Backend Laravel y pruebas de la API
-base44/    Configuración y esquemas de la integración heredada
-docs/      Documentación de producto e ingeniería
+base44/    Archivo de la integración anterior; no se compila
+docs/      Producto, ingeniería e historial de fases
+.claude/   Reglas por zona para agentes de IA
 tests/     Pruebas de Node y de navegador
 scripts/   Arranque local, aceptación y pruebas MySQL
 ```
@@ -37,7 +40,7 @@ Ejecute los comandos desde la raíz, con las dependencias del proyecto disponibl
 | `npm run preview` | Servir la compilación localmente. |
 | `npm run lint` | Ejecutar ESLint. |
 | `npm run typecheck` | Comprobar en modo estricto los archivos TS y TSX bajo `apps/web/src`. |
-| `npm run typecheck:legacy` | Ejecutar la revisión heredada con `checkJs` y su alcance original. |
+| `npm run typecheck:legacy` | Revisar también JS y JSX con `checkJs`. Tiene errores heredados y no bloquea. |
 
 ### Lanzador en Windows
 
@@ -57,11 +60,13 @@ npm run dev:local
 
 Abra [MasterExpress Control](http://127.0.0.1:5173/) cuando la terminal confirme que ambos servicios están listos. Laravel responde en `127.0.0.1:8000`. El comando avisa si alguno de estos puertos está ocupado. Presione Ctrl+C en la misma terminal para detener los dos procesos. Si cambia la configuración de Laravel, reinicie el comando.
 
-Use cuentas ficticias de Laravel. El modo local de Base44 conserva únicamente los datos operativos ficticios del navegador. Vite limita las variables públicas a la configuración de Base44. Consulte el [contrato de autenticación](docs/engineering/AUTENTICACION.md) para conocer el alcance de la operación de Colaborador.
+Use cuentas ficticias de Laravel. La única variable que Vite entrega al navegador es `VITE_API_LOCAL_PORT`, que cambia el puerto local de la API (8000 por defecto).
+
+Si el equipo tiene registrada la instancia de aceptación, `npm run dev:local` la abre en su lugar. Para forzar el entorno de desarrollo, agregue `-- --desarrollo`.
 
 ### Backend Laravel
 
-La base se verificó con Laravel 13.44.1, PHP 8.3.14 y Composer 2.8.4. Desde la raíz, en PowerShell:
+Requiere PHP 8.3 o posterior y Composer 2. Desde la raíz, en PowerShell:
 
 ```powershell
 Set-Location apps/api
@@ -77,7 +82,7 @@ Si Composer informa que falta soporte para descomprimir paquetes en Windows, use
 
 Desde otra terminal, ejecute `curl.exe -i http://127.0.0.1:8000/api/salud`. La respuesta esperada es HTTP 200 con `{"estado":"correcto","servicio":"masterexpress-api"}`. La plantilla usa `APP_DEBUG=false` y habilita CORS para los endpoints de sesión desde `http://127.0.0.1:5173`.
 
-El entorno de desarrollo usa `masterexpress_control_dev` en MySQL local. En `apps/api/.env`, configure `DB_CONNECTION=mysql`, `DB_HOST=127.0.0.1`, `DB_PORT`, `DB_DATABASE=masterexpress_control_dev`, `DB_USERNAME` y `DB_PASSWORD`. Guarde las credenciales locales únicamente en el entorno excluido de Git. La instalación con Composer y la ruta de salud funcionan sin MySQL. React usa Laravel para la sesión y conserva Base44 para los módulos operativos heredados.
+El entorno de desarrollo usa `masterexpress_control_dev` en MySQL local. En `apps/api/.env`, configure `DB_CONNECTION=mysql`, `DB_HOST=127.0.0.1`, `DB_PORT`, `DB_DATABASE=masterexpress_control_dev`, `DB_USERNAME` y `DB_PASSWORD`. Guarde las credenciales locales únicamente en el entorno excluido de Git. La instalación con Composer y la ruta de salud funcionan sin MySQL.
 
 Desde `apps/api/`, ejecute `php artisan auth:crear-cuenta-prueba` para aprovisionar una cuenta ficticia interactiva. Consulte la [configuración y el contrato de autenticación](docs/engineering/AUTENTICACION.md).
 
@@ -111,23 +116,21 @@ Desde la raíz:
 | `composer --working-dir=apps/api test` | API sin SQL |
 | `npm run test:mysql` | API con MySQL: cada clase sobre una base temporal recién sembrada |
 | `npm run test:mysql -- Taller` | Solo las clases cuyo nombre contiene ese texto |
-| `node --test tests/taller-pendientes.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel-y-cola.mjs` | Lógica del frontend, sin navegador |
+| `node --test tests/taller-pendientes.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel.mjs` | Lógica del frontend, sin navegador |
 
 `npm run test:mysql` necesita PHP y los programas de MySQL 8.4, no un servidor encendido ni un `.env.testing`. Crea instancias propias en puertos libres y en la carpeta temporal, siembra, corre y las borra al terminar; no se conecta a ninguna instancia existente. Si no encuentra `mysqld`, indique su carpeta en `ME_MYSQL_BIN`. `ME_PRUEBAS_CARRILES` cambia cuántas instancias corren a la vez.
 
 ### Pruebas en navegador
 
-Consulte el [contrato de identidad y roles](docs/engineering/IDENTIDAD.md) para las reglas de asignación y los pendientes de ME-AUTH1.
-
-Ejecute cada comando con la ruta al ejecutable de Chrome o Edge. Las suites usan datos ficticios y aíslan Base44. Para autenticación, inicie Vite en `127.0.0.1:5173` con `VITE_BASE44_DATOS_LOCALES=true`. Sirva Laravel en `127.0.0.1:8000` con `--env=testing`, `DB_CONNECTION=mysql_pruebas`, `SESSION_DRIVER=database` y `CACHE_LIMITER=database`. Use una `APP_KEY` exclusiva de QA compartida por la API y el trabajador de correo, y configure los orígenes locales de CORS y Sanctum descritos en el [contrato de autenticación](docs/engineering/AUTENTICACION.md). La suite crea y elimina cuentas ficticias en MySQL aislado y utiliza un sumidero SMTP local.
+Ejecute cada comando con la ruta al ejecutable de Chrome o Edge. Las suites usan datos ficticios. `interfaz-base` no necesita servicios. Para `autenticacion`, inicie Vite en `127.0.0.1:5173` y sirva Laravel en `127.0.0.1:8000` con `--env=testing`, `DB_CONNECTION=mysql_pruebas`, `SESSION_DRIVER=database` y `CACHE_LIMITER=database`. Use una `APP_KEY` exclusiva de QA compartida por la API y el trabajador de correo, y configure los orígenes locales de CORS y Sanctum descritos en el [contrato de autenticación](docs/engineering/AUTENTICACION.md). La suite crea y elimina cuentas ficticias en MySQL aislado y utiliza un sumidero SMTP local.
 
 Verifique que el proceso HTTP use `masterexpress_control_test` antes de ejecutar la suite. El lanzador habitual usa la base de desarrollo y las cuentas creadas por la suite quedan en la base de pruebas. El endpoint de salud comprueba que Laravel responde. Compruebe además que `/sanctum/csrf-cookie` devuelve `204` para validar que la instancia puede emitir cookies. Reserve la cola de recuperación para la ejecución de QA y mantenga la misma clave de cifrado hasta que terminen sus trabajos.
 
 ```text
-node tests/papelera-graduandos.mjs "<ruta al navegador>"
-node tests/vinculo-ceremonias.mjs "<ruta al navegador>"
 node tests/interfaz-base.mjs "<ruta al navegador>" "<carpeta de capturas>"
 node tests/autenticacion.mjs "<ruta al navegador>" "<carpeta de capturas>"
 ```
+
+Las suites de Administrador, eventos, graduandos y paquetes las coordina `tests/qa-admin-core.mjs`, que crea su propia base temporal. La de registro se describe en [ME-REG1B](docs/historial/ME-REG1B.md).
 
 Consulte la [línea base técnica](docs/engineering/BASELINE.md), el [alcance V1](docs/product/ME-SCOPE-V1.md), los [estándares de ingeniería](docs/engineering/STANDARDS.md) y la [guía para agentes](AGENTS.md).

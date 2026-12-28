@@ -1,4 +1,4 @@
-// Requiere los servicios de QA temporal descritos en ME-REG1B.md.
+// Requiere los servicios de QA temporal descritos en docs/historial/ME-REG1B.md.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';

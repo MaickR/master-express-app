@@ -126,7 +126,7 @@ F2 aplicó, sin cerrarlas, estas alternativas provisionales: la 22 no proyecta v
 
 ## Avance provisional en ME-TAL-F3
 
-[Entrega de F3](../engineering/ME-TAL-F3.md). F3 aplica estas alternativas conservadoras. Ninguna queda aprobada por Ernesto y todas se revisan en F4.
+[Entrega de F3](../historial/ME-TAL-F3.md). F3 aplica estas alternativas conservadoras. Ninguna queda aprobada por Ernesto y todas se revisan en F4.
 
 | ID | Regla provisional aplicada en F3 | Estado |
 | --- | --- | --- |

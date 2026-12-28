@@ -6,7 +6,7 @@ Esta revisión define el alcance vigente de planificación. El nombre visible de
 
 - **PASS.** En `D:/Documentos/Dev/master-express-app`, `git status --short --branch` y `git worktree list` confirmaron un checkout limpio de `feat/inventario-base` en `48234c3a0b2f2f00a83fe60c3a2b72f456c9f49f`, igual al upstream. `git ls-remote --heads origin main develop feat/inventario-base` confirmó `main` en `ba611a5fcef26381cd71b1a02d556eb76bb5b507` y `develop` en `c933405ddb1ae3839bbf7bb5fa56c8159551282a`. `gh pr view 32 --repo MaickR/master-express-app --json state,baseRefName,mergeCommit,url` confirmó el merge de Finanzas al mismo SHA. [PR #32](https://github.com/MaickR/master-express-app/pull/32)
 - **PASS de alcance.** AGENTS raíz es la única guía aplicable versionada. `git check-ignore` identificó entorno, dependencias y QA histórico. Rutas escribibles limitadas a esta especificación, el visor, alcance, permisos, preguntas, identidad y AGENTS. Evidencia sintética fuera del checkout. El preflight no leyó configuración privada ni accedió a SQL.
-- **REUSED.** Se contrastó el [diagnóstico técnico F0](#diagnóstico-y-reutilización--inv-f0-02) con el código y con [alcance](ME-SCOPE-V1.md), [línea base](../engineering/BASELINE.md), [estándares](../engineering/STANDARDS.md), [diseño](../engineering/DESIGN.md), [aprendizajes](../engineering/ME-LESSONS.md), [protocolo QA](../engineering/ME-QA-PROTOCOL.md), [permisos](ME-PERMISOS.md), [reglas](ME-BUSINESS-RULES.md), [PWA](ME-PWA.md), [identidad](../engineering/IDENTIDAD.md), [autenticación](../engineering/AUTENTICACION.md), [Administrador](../engineering/ME-ADMIN-FINAL.md), [Colaborador e inscripciones](../engineering/ME-OPS2C.md), [Graduando](../engineering/ME-REG1B.md), [Institución](../engineering/ME-REG2A.md), [Vendedor](ME-VENDEDOR.md) y [Finanzas](ME-FINANZAS.md).
+- **REUSED.** Se contrastó el [diagnóstico técnico F0](#diagnóstico-y-reutilización--inv-f0-02) con el código y con [alcance](ME-SCOPE-V1.md), [línea base](../engineering/BASELINE.md), [estándares](../engineering/STANDARDS.md), [diseño](../engineering/DESIGN.md), [aprendizajes](../engineering/ME-LESSONS.md), [protocolo QA](../engineering/ME-QA-PROTOCOL.md), [permisos](ME-PERMISOS.md), [reglas](ME-BUSINESS-RULES.md), [PWA](ME-PWA.md), [identidad](../engineering/IDENTIDAD.md), [autenticación](../engineering/AUTENTICACION.md), [Administrador](../historial/ME-ADMIN-FINAL.md), [Colaborador e inscripciones](../historial/ME-OPS2C.md), [Graduando](../historial/ME-REG1B.md), [Institución](../historial/ME-REG2A.md), [Vendedor](ME-VENDEDOR.md) y [Finanzas](ME-FINANZAS.md).
 - **Fuente histórica no localizada.** `git ls-files`, `git log --all --grep` y `rg` no localizaron el documento ME-B1.5 en el material accesible. Se recupera el objetivo indicado explícitamente por el propietario para F0A: prevenir retrasos en estolas y prendas. Los detalles de un flujo original, sus rendimientos y sus calendarios siguen sin evidencia.
 
 | Origen | Necesidad recuperada | Decisión F0A y evidencia exigida |
@@ -106,7 +106,7 @@ Alertas de proximidad usan umbrales configurables. 7, 3 y 2 días son ejemplos s
 
 ## Conectividad, versiones y prevención de regresiones
 
-El núcleo opera en línea. Un fallo antes del envío conserva entrada en memoria, sin caché de personas ni stock. Si el servidor pudo confirmar, se muestra «Resultado por verificar» y se recupera la constancia de la intención antes de repetir. Volver a conectar revalida cuenta, ámbito y revisión. Al cambiar de cuenta o revocarse acceso, se retira el contenido privado y se limpia la entrada de esa sesión. Evitar recarga automática del bundle mientras haya una entrada no enviada o un envío en curso. Posponer la recarga, avisar y ofrecer finalizar o abandonar explícitamente. Tras reinicio inesperado, el formulario no enviado guardado solo en memoria no es recuperable. El avance confirmado se coteja mediante historial o constancia propia autorizada. Preservar worker, caché pública y borradores de Vendedor. La [regla de versión servida](../engineering/STANDARDS.md#me-reg-qa-version-01) exige cotejar SHA, URL, HTML y bundle realmente abierto en navegador habitual, además de la pestaña antigua y el despliegue desfasado.
+El núcleo opera en línea. Un fallo antes del envío conserva entrada en memoria, sin caché de personas ni stock. Si el servidor pudo confirmar, se muestra «Resultado por verificar» y se recupera la constancia de la intención antes de repetir. Volver a conectar revalida cuenta, ámbito y revisión. Al cambiar de cuenta o revocarse acceso, se retira el contenido privado y se limpia la entrada de esa sesión. Evitar recarga automática del bundle mientras haya una entrada no enviada o un envío en curso. Posponer la recarga, avisar y ofrecer finalizar o abandonar explícitamente. Tras reinicio inesperado, el formulario no enviado guardado solo en memoria no es recuperable. El avance confirmado se coteja mediante historial o constancia propia autorizada. Preservar worker, caché pública y borradores de Vendedor. La [regla de versión servida](../../.claude/rules/pruebas.md#me-reg-qa-version-01) exige cotejar SHA, URL, HTML y bundle realmente abierto en navegador habitual, además de la pestaña antigua y el despliegue desfasado.
 
 | Lección y norma vigente | Prevención aplicada | Prueba que detectaría la regresión |
 | --- | --- | --- |
@@ -156,7 +156,7 @@ Se mantienen los requisitos **INV-01–INV-17** y escenarios **S01–S15** ínte
 
 ## Contrato implementado en ME-TAL-F1
 
-La autorización del propietario para iniciar F1 no cierra la aceptación estética ni de producción. El detalle de pruebas está en [ME-TAL-F1](../engineering/ME-TAL-F1.md).
+La autorización del propietario para iniciar F1 no cierra la aceptación estética ni de producción. El detalle de pruebas está en [ME-TAL-F1](../historial/ME-TAL-F1.md).
 
 - El código sigue siendo `inventario` y el nombre visible es Taller. No hay un octavo rol.
 - Administración crea la cuenta con el flujo interno vigente y concede ceremonias en Acceso de Taller. La concesión vive en `concesiones_taller`, separada de `autorizaciones_ceremonia` y de `asignaciones_comerciales`.
@@ -167,13 +167,13 @@ La autorización del propietario para iniciar F1 no cierra la aceptación estét
 
 ## Contrato implementado en ME-TAL-F2
 
-La entrega y la evidencia están en [ME-TAL-F2](../engineering/ME-TAL-F2.md). F2 confirma necesidades, abre un solo trabajo por renglón y registra avance colectivo o individual. `por hacer + en elaboración + listas = confirmadas`. Una prenda lista no entra al inventario ni mueve dinero. El faltante de material, antes de F3, es un aviso manual. La capacidad se declara; si falta el plazo o la capacidad, la pantalla dice «Sin estimación».
+La entrega y la evidencia están en [ME-TAL-F2](../historial/ME-TAL-F2.md). F2 confirma necesidades, abre un solo trabajo por renglón y registra avance colectivo o individual. `por hacer + en elaboración + listas = confirmadas`. Una prenda lista no entra al inventario ni mueve dinero. El faltante de material, antes de F3, es un aviso manual. La capacidad se declara; si falta el plazo o la capacidad, la pantalla dice «Sin estimación».
 
 **P0.** Panel por capacidades disponibles, Ceremonias y graduandos autorizados, necesidades configurables, producción transversal con avance y supervisión, alertas simples y operación física trazable por Inventario. **P1.** Refinar capacidad con historia suficiente, semáforos ajustables por contexto y habilitar colaboración puntual si aporta y se autoriza. **P2.** Exportaciones contextuales, transferencias, etiquetas por pieza o captura local persistente cuando la operación demuestre que las necesita. **P3.** Compras, proveedores, valuación, contabilidad, editor gráfico y automatización industrial fuera del núcleo.
 
 ## Contrato implementado en ME-TAL-F3
 
-La entrega y la evidencia están en [ME-TAL-F3](../engineering/ME-TAL-F3.md). Las reglas provisionales están en [ME-PREGUNTAS-ERNESTO](ME-PREGUNTAS-ERNESTO.md#avance-provisional-en-me-tal-f3).
+La entrega y la evidencia están en [ME-TAL-F3](../historial/ME-TAL-F3.md). Las reglas provisionales están en [ME-PREGUNTAS-ERNESTO](ME-PREGUNTAS-ERNESTO.md#avance-provisional-en-me-tal-f3).
 
 - **Navegación.** Panel Principal, Ceremonias, Producción e Inventario. Inventario tiene tres destinos: Existencias, Movimientos y Ubicaciones. Cada ceremonia muestra sus Prendas físicas: necesarias, apartadas para ceremonias, entregadas, prestadas pendientes de devolución, por cubrir, disponibles, faltantes e incidencias. La ficha de la ceremonia abre con un resumen y separa Necesidades, Prendas físicas y Graduandos; la edición de una necesidad se abre de una en una.
 - **Saldo.** El saldo existe por artículo y ubicación (`existencias_taller`). Disponibles = aptas − apartadas. Las dañadas y las que están por inspeccionar no son disponibles. Las prestadas están fuera del almacén, viven en `custodias_taller` y no cuentan como existencia. Solo se controlan piezas enteras; un artículo con otra unidad se muestra, pero no admite movimientos.
@@ -187,7 +187,7 @@ La entrega y la evidencia están en [ME-TAL-F3](../engineering/ME-TAL-F3.md). La
 
 ## Integración verificada en ME-TAL-F4A
 
-F4A audita el recorrido entre roles y corrige lo que impedía operar. No sustituye a ME-TAL-F4: sus [obligaciones pendientes](#obligaciones-de-f4-que-siguen-abiertas) continúan. La evidencia está en [ME-TAL-F3](../engineering/ME-TAL-F3.md#auditoría-de-integración-me-tal-f4a).
+F4A audita el recorrido entre roles y corrige lo que impedía operar. No sustituye a ME-TAL-F4: sus [obligaciones pendientes](#obligaciones-de-f4-que-siguen-abiertas) continúan. La evidencia está en [ME-TAL-F3](../historial/ME-TAL-F3.md#auditoría-de-integración-me-tal-f4a).
 
 ### Fuentes de verdad y responsabilidades
 
@@ -220,7 +220,7 @@ UX con personas de la operación, dispositivos físicos, lector de pantalla y am
 
 ## Estabilización ME-TAL-F4B
 
-F4B cierra los hallazgos que F4A dejó diferidos, sin reglas de negocio nuevas. La [evidencia](../engineering/ME-TAL-F3.md#estabilización-me-tal-f4b) está con el resto de Taller.
+F4B cierra los hallazgos que F4A dejó diferidos, sin reglas de negocio nuevas. La [evidencia](../historial/ME-TAL-F3.md#estabilización-me-tal-f4b) está con el resto de Taller.
 
 - **Supervisión.** Administración ve de cada trabajo la fecha de la ceremonia, el plazo, el responsable, los saldos y si quedó cancelado.
 - **Cambiar o cancelar un evento.** Antes de decidir, Administración ve el trabajo de Taller afectado. El aviso informa; no impide ni agrega una aprobación.
@@ -283,7 +283,7 @@ Propuesta para revisión sobre `c933405ddb1ae3839bbf7bb5fa56c8159551282a`. La [r
 | Repositorio y base | PASS. `git rev-parse --show-toplevel`, `git status --short --branch` y `git worktree list` identificaron la raíz `D:/Documentos/Dev/master-express-app`, un checkout y `develop` limpio. `git ls-remote --heads origin develop main feat/inventario-base` confirmó el SHA esperado, main en `ba611a5` y ausencia de rama homónima. |
 | Integración financiera | PASS. `gh pr view 32 --repo MaickR/master-express-app --json state,baseRefName,mergeCommit,url` confirmó MERGED a develop con el mismo SHA. [PR #32](https://github.com/MaickR/master-express-app/pull/32) |
 | Alcance escribible | PASS. Se creó `feat/inventario-base` sobre el SHA esperado. Escritura limitada a esta especificación, su visor, el registro de Ernesto, AGENTS y el estándar de ingeniería. QA sintético fuera del repositorio. `git check-ignore` confirmó exclusiones de entorno, dependencias y QA histórico. |
-| Requisitos y materiales | PASS en las fuentes versionadas y la orden F0. Se consultaron [alcance](ME-SCOPE-V1.md), [reglas](ME-BUSINESS-RULES.md), [permisos](ME-PERMISOS.md), [dominio histórico](ME-DOMINIO-V1.md), [preguntas](ME-PREGUNTAS-ERNESTO.md), [PWA](ME-PWA.md), [Vendedor](ME-VENDEDOR.md), [Finanzas](ME-FINANZAS.md), [base](../engineering/BASELINE.md), [estándar](../engineering/STANDARDS.md), [diseño](../engineering/DESIGN.md), [identidad](../engineering/IDENTIDAD.md), [autenticación](../engineering/AUTENTICACION.md), [aprendizajes](../engineering/ME-LESSONS.md), [protocolo](../engineering/ME-QA-PROTOCOL.md), [Vendedor 08](../engineering/ME-VEN-08.md), [cierre VEN](../engineering/ME-CLOSE-VEN.md), [cierre FIN](../engineering/ME-CLOSE-FIN.md), [auditoría FIN](../engineering/ME-FIN-05.md) y el AGENTS raíz. |
+| Requisitos y materiales | PASS en las fuentes versionadas y la orden F0. Se consultaron [alcance](ME-SCOPE-V1.md), [reglas](ME-BUSINESS-RULES.md), [permisos](ME-PERMISOS.md), [dominio histórico](ME-DOMINIO-V1.md), [preguntas](ME-PREGUNTAS-ERNESTO.md), [PWA](ME-PWA.md), [Vendedor](ME-VENDEDOR.md), [Finanzas](ME-FINANZAS.md), [base](../engineering/BASELINE.md), [estándar](../engineering/STANDARDS.md), [diseño](../engineering/DESIGN.md), [identidad](../engineering/IDENTIDAD.md), [autenticación](../engineering/AUTENTICACION.md), [aprendizajes](../engineering/ME-LESSONS.md), [protocolo](../engineering/ME-QA-PROTOCOL.md), [Vendedor 08](../historial/ME-VEN-08.md), [cierre VEN](../historial/ME-CLOSE-VEN.md), [cierre FIN](../historial/ME-CLOSE-FIN.md), [auditoría FIN](../historial/ME-FIN-05.md) y el AGENTS raíz. |
 | Evidencia original | NOT TESTED. La búsqueda de archivos y del historial Git accesible no localizó PDF, hoja de cálculo ni manual de almacén, ni un hito versionado específicamente de Inventario, Taller o Producción. El levantamiento histórico consultable está en alcance, dominio, permisos, identidad y preguntas. La rutina física de la empresa sigue pendiente de observación. |
 | Entorno efectivo | NOT TESTED. El esquema se deduce de migraciones y código del SHA. Estado de migraciones, flags activos, entorno persistente de aceptación y producción quedan sin sondeo. No se consultaron valores de entorno ni se abrió una conexión SQL. |
 

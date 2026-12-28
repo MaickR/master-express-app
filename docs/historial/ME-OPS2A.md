@@ -2,7 +2,7 @@
 
 En ME-ADMIN-REFINEMENT, el alta admite un arreglo posicional opcional `ceremonias` con nombre y hora en formato `HH:mm` por cada ceremonia. Si falta un dato se conserva el contrato anterior de nombre por orden y hora por definir. La huella del alta anterior se conserva para los valores predeterminados. El listado admite filtro por sede. El modal presenta una ceremonia a la vez y la edición conserva sus identificadores.
 
-El baseline es `1bb25970c6cc98b54062af365f86d7b0eb92f9bd`, el squash de ME-ADMIN-CORE en `develop`. El contrato de ME-OPS1A aparece resumido en [Autenticación](AUTENTICACION.md) y se conserva en las pruebas de alta y consulta. El [dominio V1](../product/ME-DOMINIO-V1.md) dejaba pendiente el ciclo de cancelación. Para esta fase el responsable aprobó cancelar solo eventos futuros, preservar sus relaciones, bloquear nuevas inscripciones y guardar el actor y el momento de cancelación.
+El baseline es `1bb25970c6cc98b54062af365f86d7b0eb92f9bd`, el squash de ME-ADMIN-CORE en `develop`. El contrato de ME-OPS1A aparece resumido en [Autenticación](../engineering/AUTENTICACION.md) y se conserva en las pruebas de alta y consulta. El [dominio V1](../product/ME-DOMINIO-V1.md) dejaba pendiente el ciclo de cancelación. Para esta fase el responsable aprobó cancelar solo eventos futuros, preservar sus relaciones, bloquear nuevas inscripciones y guardar el actor y el momento de cancelación.
 
 La secuencia documentada permite usar ME-OPS2A para completar la programación administrativa. El plan operativo consultable en el repositorio está distribuido entre el alcance V1, el dominio y las notas de ME-ADMIN-CORE. El corte de consumidores heredados sigue pendiente.
 
@@ -18,7 +18,7 @@ La secuencia documentada permite usar ME-OPS2A para completar la programación a
 
 ## Calidad y conectividad
 
-La auditoría encontró usos de colores de superficie como texto, sobrescrituras oscuras con paletas fijas y botones con iconos sin nombre accesible. Se aplicaron los [tokens semánticos](DESIGN.md), se conservaron las fórmulas de finanzas y se reutilizaron los diálogos de confirmación. Los mensajes visibles describen la acción, los errores recuperables y la disponibilidad del módulo.
+La auditoría encontró usos de colores de superficie como texto, sobrescrituras oscuras con paletas fijas y botones con iconos sin nombre accesible. Se aplicaron los [tokens semánticos](../engineering/DESIGN.md), se conservaron las fórmulas de finanzas y se reutilizaron los diálogos de confirmación. Los mensajes visibles describen la acción, los errores recuperables y la disponibilidad del módulo.
 
 TanStack Query distingue el identificador de cada cuenta y revalida al guardar, al volver al foco o al reconectar. El módulo conserva temporalmente las vistas que siguen abiertas y requiere conexión para escribir. El [contrato PWA](../product/ME-PWA.md) mantiene en fases posteriores la instalación, Service Worker, IndexedDB, los borradores persistentes y la sincronización para Vendedor.
 

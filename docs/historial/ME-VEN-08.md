@@ -8,11 +8,11 @@ La guía de la fase A está en `qa.local/ven08a/revision.md` y la de la fase B e
 
 | Regla | Fuente |
 | --- | --- |
-| ME-REG-UX-01 | [STANDARDS](STANDARDS.md#lenguaje-operativo-navegación-e-integridad) |
-| ME-REG-PERSONA-01 | [STANDARDS](STANDARDS.md#lenguaje-operativo-navegación-e-integridad) y [IDENTIDAD](IDENTIDAD.md#identidad-operativa-en-me-ven-08a) |
-| ME-REG-REUSE-01 | [STANDARDS](STANDARDS.md#lenguaje-operativo-navegación-e-integridad) |
-| ME-REG-DESIGN-01 | [DESIGN](DESIGN.md#me-reg-design-01) |
-| ME-REG-QA-HANDOFF-01 | [ME-QA-PROTOCOL](ME-QA-PROTOCOL.md) |
+| ME-REG-UX-01 | [STANDARDS](../engineering/STANDARDS.md#dónde-vive-cada-regla) |
+| ME-REG-PERSONA-01 | [STANDARDS](../engineering/STANDARDS.md#dónde-vive-cada-regla) y [IDENTIDAD](../engineering/IDENTIDAD.md#identidad-operativa-en-me-ven-08a) |
+| ME-REG-REUSE-01 | [STANDARDS](../engineering/STANDARDS.md#dónde-vive-cada-regla) |
+| ME-REG-DESIGN-01 | [DESIGN](../engineering/DESIGN.md#me-reg-design-01) |
+| ME-REG-QA-HANDOFF-01 | [ME-QA-PROTOCOL](../engineering/ME-QA-PROTOCOL.md) |
 
 ## Fase A
 
@@ -168,7 +168,7 @@ ME-VEN-08C dejó el alta operativa sin conexión para D. Los borradores comercia
 ### Evidencia del cierre C
 
 - Preflight PASS. Rama `feat/vendedor-base`, HEAD y remoto en `29f6547`. Árbol limpio al inicio. Se usaron puertos y datadirs nuevos bajo `qa.local/ven08-integral`, fuera de Git. Laravel y Chrome se conectaron a MySQL 8.4.9 aislado en 3358. PHPUnit usó el mismo esquema en la instancia 3359. Ambos ejecutaron migraciones aditivas sobre datadirs nuevos.
-- Reglas aplicadas. C01–C28 siguen los contratos de [varios paquetes, dinero e idempotencia](../product/ME-BUSINESS-RULES.md#varios-paquetes-en-una-venta). C29–C32 siguen [PWA](../product/ME-PWA.md#borradores-cola-y-sincronización) y C33–C35, [QA](ME-QA-PROTOCOL.md) y [diseño](DESIGN.md#me-reg-design-01).
+- Reglas aplicadas. C01–C28 siguen los contratos de [varios paquetes, dinero e idempotencia](../product/ME-BUSINESS-RULES.md#varios-paquetes-en-una-venta). C29–C32 siguen [PWA](../product/ME-PWA.md#borradores-cola-y-sincronización) y C33–C35, [QA](../engineering/ME-QA-PROTOCOL.md) y [diseño](../engineering/DESIGN.md#me-reg-design-01).
 - Hallazgos corregidos. La búsqueda omitió el filtro de ceremonia vacío. Las líneas indisponibles recibieron una acción de retiro. La venta y su abono inicial quedaron reservados en la misma transacción local antes del primer POST. El abono depende del resultado oficial, preserva su UUID y vuelve a borrador editable si se rechaza la venta. El ingreso espera el cierre y la limpieza de la cuenta anterior. El inventario de rutas incluyó Recibos y prueba que exige sesión.
 - Pruebas nuevas. PHPUnit Feature 18 pruebas y 144 aserciones, PASS tras corregir el inventario. PHPUnit MySQL sin las clases de concurrencia 188 pruebas y 5.354 aserciones, PASS. La corrida de todas las clases de concurrencia en 3359 tuvo tres fallos por aserciones de puerto fijo 3338 y una prueba omitida. Alta operativa e identificador sin buzón pasaron en una corrida acotada de dos pruebas y 24 aserciones. Las carreras comerciales de esta etapa pasaron por HTTP en dos procesos independientes.
 - Node 13/13, TypeScript, build y Pint PASS. ESLint de la aplicación PASS con `--ignore-pattern 'qa.local/**'`. La ejecución sin esa exclusión falla por tres directivas de herramientas externas en la caché histórica de Vite de QA. Se preservó esa carpeta.

@@ -1,49 +1,76 @@
 # Guía para agentes de MasterExpress Control
 
-## Inicio y fuentes de verdad
+MasterExpress Control apoya la operación de ceremonias de grado: eventos, graduandos, ventas, dinero y prendas. Tiene siete roles. La web es React con Vite; la API es Laravel con MySQL y es la única que escribe datos. Todavía no está en producción.
 
-- Lea este archivo al inicio de cada tarea. La instrucción vigente del responsable define el alcance y la autorización. Antes de planificar o implementar, consulte y aplique las reglas pertinentes del [alcance V1](docs/product/ME-SCOPE-V1.md), la [línea base técnica](docs/engineering/BASELINE.md) y los [estándares de ingeniería](docs/engineering/STANDARDS.md). Verifique las afirmaciones sobre la aplicación actual con el código correspondiente. Para recorridos nuevos, complete [ME-REG-PLAN-01](docs/engineering/STANDARDS.md#lenguaje-operativo-navegación-e-integridad) antes de escribir código.
-- Aplique el [procedimiento acumulativo de preguntas comerciales](docs/product/ME-PREGUNTAS-ERNESTO.md#procedimiento-acumulativo). Conserve IDs y decisiones, continúe con la regla vigente o una alternativa conservadora identificada como provisional y agrupe la revisión por hito. Difiera y oculte solo la acción que no pueda ejecutarse con seguridad.
-- Si las fuentes difieren, documente la discrepancia y confirme la decisión con el responsable antes de implementar la parte afectada. Distinga capacidad implementada, habilitada, verificada y propuesta. Base44 sigue como legado donde el código todavía lo use. Laravel y React son la operación vigente de las capacidades ya migradas.
-- Los informes de fase (`docs/engineering/ME-*.md`, salvo ME-LESSONS y ME-QA-PROTOCOL) son historial: conserve todos y léalos solo si la tarea lo necesita.
+La instrucción vigente del responsable define el alcance y la autorización. Verifique en el código cualquier afirmación sobre lo que existe.
+
+## Mapa
+
+| Ruta | Qué hay |
+| --- | --- |
+| `apps/web/src/app` | Entrada, rutas y estilos globales |
+| `apps/web/src/features/<módulo>` | Pantallas por módulo |
+| `apps/web/src/shared` | Componentes, hooks y utilidades comunes |
+| `apps/api` | Laravel: `app/Actions`, `app/Servicios`, `app/Policies`, `routes/api.php`, migraciones y pruebas |
+| `tests/` | Pruebas de Node y de navegador |
+| `scripts/` | Arranque local, aceptación y pruebas MySQL |
+| `docs/` | `product` (negocio), `engineering` (reglas) e `historial` (informes de fase) |
+| `base44/` | Archivo de la integración anterior. La aplicación no lo usa: no lo importe |
+| `dist/` | Compilación, fuera de Git. Puede estar sirviéndose para la revisión del propietario |
+
+## Comandos
+
+Desde la raíz:
+
+| Para | Comando |
+| --- | --- |
+| Trabajar en local | `npm run dev:local` (Laravel en 8000 y Vite en 5173) |
+| Revisar la web | `npm run lint`, `npm run typecheck`, `npm run build` |
+| Probar la API sin SQL | `composer --working-dir=apps/api test` |
+| Probar la API con MySQL | `npm run test:mysql`, o `npm run test:mysql -- Taller` para unas clases |
+| Probar la lógica de la web | `node --test tests/<archivo>.mjs` |
+
+Los demás, en el [README](README.md#pruebas).
 
 ## Modo de trabajo
 
-- Trabaje en modo automático dentro de lo autorizado, sin pedir confirmaciones intermedias. Deténgase solo ante una discrepancia del repositorio (rama, commit, cambios ajenos o fuentes que se contradicen) o antes de un paso irreversible.
-- Las pruebas en navegador usan una sola ventana visible y una sola pestaña, que se reutiliza. Cambie de cuenta cerrando sesión y de tamaño redimensionando. No abra otras ventanas ni contextos visibles.
-- Al terminar, borre lo temporal que usted creó e informe cuánto ocupaba, según [ME-REG-STORAGE-01](docs/engineering/STANDARDS.md#me-reg-storage-01).
-- El informe final es corto y tiene dos partes: un resumen sencillo y un [informe técnico para el asesor](docs/engineering/STANDARDS.md#entrega-estructurada-por-fase).
+- Trabaje en modo automático dentro de lo autorizado. Deténgase solo ante una discrepancia del repositorio (rama, commit, cambios ajenos o fuentes que se contradicen) o antes de un paso irreversible.
+- Lea lo necesario, haga el cambio más pequeño que resuelva la tarea y reutilice lo que existe. No amplíe funciones.
+- Si falta una decisión comercial, no la invente: siga el [procedimiento de preguntas](docs/product/ME-PREGUNTAS-ERNESTO.md#procedimiento-acumulativo).
+- Al terminar, borre lo temporal que usted creó e informe cuánto ocupaba ([ME-REG-STORAGE-01](docs/engineering/STANDARDS.md#me-reg-storage-01)).
 
-## Alcance, seguridad y Git
+## Seguridad y Git
 
-- Confirme raíz, estado de Git, archivos existentes y exclusiones. Defina las rutas escribibles para la tarea. Trate el resto como solo lectura y preserve los archivos y cambios del usuario. Detenga la operación afectada si hay riesgo de pérdida, exposición o conflicto.
-- Evite scaffolding innecesario. No amplíe funcionalidades, instale paquetes o herramientas, cambie dependencias, ejecute migraciones ni reemplace archivos sin autorización explícita. No ejecute acciones destructivas.
-- Mantenga secretos y datos personales fuera del código, las muestras, los logs y los informes. No lea, copie ni imprima valores de archivos de entorno durante el preflight. Use datos ficticios en QA y compruebe las exclusiones antes de proponer archivos para Git.
-- Trate la inicialización, la creación de ramas, el staging, el commit, la configuración de remotos, el push, el PR, el merge y el deploy como autorizaciones separadas. Use rutas explícitas para el staging autorizado.
+- Conserve los archivos y cambios del usuario. Fuera del alcance autorizado, todo es de solo lectura.
+- No lea ni imprima valores de archivos `.env`. Nada de secretos ni datos personales en código, registros o informes. En pruebas, solo datos ficticios.
+- No toque las bases MySQL de los puertos 3328 y 3391, los respaldos ni los worktrees.
+- Cada una necesita su propia autorización: instalar o cambiar dependencias, migrar, crear ramas, commit, push, PR, merge y despliegue.
+- Agregue a Git con rutas explícitas y revise el diff completo antes del commit.
 
-## Convenciones, QA y cierre
+## Cómo se verifica
 
-- Aplique [ME-REG-DESIGN-01](docs/engineering/DESIGN.md#me-reg-design-01) en las vistas de todos los roles, incluidos los futuros.
-- Aplique [ME-REG-QA-01](docs/engineering/STANDARDS.md#me-reg-qa-01) y declare la evidencia y el resultado por requisito.
-- Aplique las [reglas de lenguaje operativo, navegación e integridad](docs/engineering/STANDARDS.md#lenguaje-operativo-navegación-e-integridad) en las vistas, los contratos y los informes de todos los roles.
-- Consulte las [reglas de recorrido e identidad](docs/engineering/STANDARDS.md#lenguaje-operativo-navegación-e-integridad), el [contrato de identidad](docs/engineering/IDENTIDAD.md) y la [entrega de QA](docs/engineering/ME-QA-PROTOCOL.md) cuando cambien la interacción, los datos de cuenta o el acceso.
-- Use español de Colombia para el dominio y aplique los principios y convenciones de [STANDARDS](docs/engineering/STANDARDS.md). Reutilice patrones existentes cuando resuelvan la tarea.
-- Registre puntos de control al cerrar el preflight, después de ejecutar las operaciones autorizadas y al verificar la entrega. Compare los cambios observados con el alcance permitido.
-- Registre comandos, resultados y limitaciones con PASS, FAIL, BLOCKED o NOT TESTED. Mantenga visibles los fallos y distinga funciones probadas de las pendientes.
-- Separe hechos, hallazgos heredados, supuestos, propuestas y decisiones pendientes. Informe cambios, pruebas, riesgos y estado Git. Cierre con GO, NO-GO o BLOCKED y deténgase en el punto de control solicitado.
+- Pruebe lo que cambió, con el caso permitido y el denegado. Informe **PASS**, **FAIL**, **BLOCKED** o **NOT TESTED** por requisito, sin ocultar fallos.
+- Un cambio de interfaz se mira en el navegador, en la compilación realmente servida ([ME-REG-QA-VERSION-01](.claude/rules/pruebas.md#me-reg-qa-version-01)).
+- Use una sola ventana visible y una sola pestaña. Cambie de cuenta cerrando sesión y de tamaño redimensionando.
+- El informe final es corto: un resumen sencillo y un [informe técnico para el asesor](docs/engineering/STANDARDS.md#entrega-estructurada-por-fase). Cierre con GO, NO-GO o BLOCKED.
 
-## Índice
+## Cuándo leer cada documento
 
-La instrucción vigente manda. Estas fuentes se consultan solo en la parte que aplica:
+| Si va a | Lea |
+| --- | --- |
+| Tocar `apps/web` | [Reglas de la web](.claude/rules/web.md) |
+| Crear o cambiar algo visible | [DESIGN](docs/engineering/DESIGN.md) |
+| Tocar `apps/api` | [Reglas de la API](.claude/rules/api.md) |
+| Escribir o correr pruebas | [Reglas de pruebas](.claude/rules/pruebas.md) |
+| Planificar un módulo, cerrar una fase, nombrar algo o preparar un commit | [STANDARDS](docs/engineering/STANDARDS.md) |
+| Saber qué existe hoy | [BASELINE](docs/engineering/BASELINE.md) |
+| Tocar sesión, contraseñas, correo o datos de cuenta | [AUTENTICACION](docs/engineering/AUTENTICACION.md) e [IDENTIDAD](docs/engineering/IDENTIDAD.md) |
+| Aplicar una regla de negocio, de dinero o de permisos | [ME-BUSINESS-RULES](docs/product/ME-BUSINESS-RULES.md) y [ME-PERMISOS](docs/product/ME-PERMISOS.md) |
+| Decidir si algo entra en V1 | [ME-SCOPE-V1](docs/product/ME-SCOPE-V1.md) |
+| Trabajar en un rol | [Vendedor](docs/product/ME-VENDEDOR.md), [Finanzas](docs/product/ME-FINANZAS.md) o [Taller](docs/product/ME-INVENTARIO.md#rediseño-de-las-pantallas-de-taller) |
+| Tocar el modo sin conexión o el Service Worker | [ME-PWA](docs/product/ME-PWA.md) |
+| Preparar una entrega para el propietario | [ME-QA-PROTOCOL](docs/engineering/ME-QA-PROTOCOL.md) |
+| Investigar un fallo de acceso, dinero, inventario o reintentos | [ME-LESSONS](docs/engineering/ME-LESSONS.md) |
+| Saber por qué se decidió algo en una fase | [Historial](docs/historial/README.md) |
 
-- Planificación, reutilización, roles, contratos, entorno, finanzas, operación sin conexión, cierre, eficiencia y almacenamiento: [STANDARDS](docs/engineering/STANDARDS.md).
-- Composición visual: [DESIGN](docs/engineering/DESIGN.md).
-- Aprendizajes de acceso, correo, integridad y QA: [ME-LESSONS](docs/engineering/ME-LESSONS.md).
-- Cómo se acredita una prueba y la versión realmente servida: [ME-QA-PROTOCOL](docs/engineering/ME-QA-PROTOCOL.md) y [ME-REG-QA-VERSION-01](docs/engineering/STANDARDS.md#me-reg-qa-version-01).
-- Reglas de negocio y permisos: [ME-BUSINESS-RULES](docs/product/ME-BUSINESS-RULES.md) y [ME-PERMISOS](docs/product/ME-PERMISOS.md).
-- Vendedor: [alcance](docs/product/ME-VENDEDOR.md), [autorización provisional por ceremonia](docs/product/ME-BUSINESS-RULES.md#asignación-por-ceremonia-provisional-de-me-ven-08b), la [venta de varios paquetes](docs/product/ME-BUSINESS-RULES.md#varios-paquetes-en-una-venta) y la [preparación acotada sin conexión](docs/product/ME-PWA.md#preparación-de-registros-de-graduandos-en-me-ven-08d).
-- Finanzas: [ME-FINANZAS](docs/product/ME-FINANZAS.md).
-- Historial de cierres: Vendedor en [ME-VEN-08](docs/engineering/ME-VEN-08.md) y [ME-CLOSE-VEN](docs/engineering/ME-CLOSE-VEN.md); Finanzas en [ME-CLOSE-FIN](docs/engineering/ME-CLOSE-FIN.md) y [ME-FIN-05](docs/engineering/ME-FIN-05.md); Taller en [ME-TAL-F1](docs/engineering/ME-TAL-F1.md), [F2](docs/engineering/ME-TAL-F2.md) y [F3](docs/engineering/ME-TAL-F3.md).
-- PWA: [ME-PWA](docs/product/ME-PWA.md).
-- Taller (código `inventario`): [especificación ME-TAL-F0A](docs/product/ME-INVENTARIO.md), [referencias de Taller](docs/product/inventario-f0.html) y [decisiones pendientes](docs/product/ME-PREGUNTAS-ERNESTO.md#refinamiento-me-tal-f0a).
-- Decisiones abiertas: [ME-PREGUNTAS-ERNESTO](docs/product/ME-PREGUNTAS-ERNESTO.md).
+Los agentes que no cargan `.claude/rules/` de forma automática deben abrir la regla de la zona antes de tocarla.

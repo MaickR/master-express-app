@@ -34,7 +34,7 @@ F0 a F4 exigían referencias legibles, pesos con `$` y composición sencilla, pe
 
 ## Reglas
 
-Quedan en [STANDARDS](STANDARDS.md#reglas-de-me-fin-05): ONBOARDING-01, HELP-01, AUTOUPDATE-01, REFERENCE-01, DATA-01, CURRENCY-01, EXPORT-02, FINANCE-02, DRILLDOWN-01 y OWNER-01. La referencia visual no aprobada está en [finanzas-05.html](../product/finanzas-05.html).
+Quedan en [STANDARDS](../engineering/STANDARDS.md#dónde-vive-cada-regla): ONBOARDING-01, HELP-01, AUTOUPDATE-01, REFERENCE-01, DATA-01, CURRENCY-01, EXPORT-02, FINANCE-02, DRILLDOWN-01 y OWNER-01. La referencia visual no aprobada está en [finanzas-05.html](../product/finanzas-05.html).
 
 ## Matriz
 
