@@ -19,6 +19,11 @@ const ESQUEMA = 'masterexpress_control_test';
 const RESERVADOS = [3306, 3328, 3391];
 const MINUTOS_POR_CLASE = 15;
 const EXE = process.platform === 'win32' ? '.exe' : '';
+/** Laravel lee apps/api/.env también en las pruebas. Lo que ese archivo encienda en el equipo no cambia el punto de partida. */
+const SIN_ENV_LOCAL = {
+  ME_EVENTOS_HABILITADOS: 'false', ME_GRADUANDOS_HABILITADOS: 'false', ME_CATALOGO_PAQUETES_HABILITADO: 'false',
+  ME_COMERCIAL_HABILITADO: 'false', ME_GASTOS_HABILITADOS: 'false', ME_TALLER_HABILITADO: 'true', ME_CORREO_REAL_LOCAL: 'false', MAIL_MAILER: 'array',
+};
 
 const filtros = process.argv.slice(2).map((texto) => texto.toLowerCase());
 const clases = readdirSync(PRUEBAS)
@@ -151,7 +156,7 @@ async function correr(clase, instancia) {
 function entorno({ puerto, datos }) {
   const limpio = Object.fromEntries(Object.entries(process.env).filter(([nombre]) => !/^(ME|DB|APP|MAIL|SESSION|CACHE|QUEUE|LOG)_/i.test(nombre)));
   return {
-    ...limpio,
+    ...limpio, ...SIN_ENV_LOCAL,
     APP_ENV: 'testing', APP_KEY: `base64:${randomBytes(32).toString('base64')}`, LOG_CHANNEL: 'null',
     DB_CONNECTION: 'mysql_pruebas', ME_MYSQL_TEST_PORT: String(puerto), ME_MYSQL_TEST_DATABASE: ESQUEMA,
     ME_MYSQL_TEST_USERNAME: 'me_pruebas', ME_MYSQL_TEST_PASSWORD: claves.pruebas, ME_REGISTRO_MYSQL_TEMPORAL: datos,
