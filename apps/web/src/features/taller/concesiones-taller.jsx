@@ -85,7 +85,7 @@ export default function ConcesionesTaller({ actorId }) {
       const nuevas = resultado.concedidas?.length ?? 0;
       const previas = resultado.ya_autorizadas?.length ?? 0;
       fijarAviso(nuevas && previas ? `Se concedieron ${nuevas}. ${previas} ya estaban autorizadas.`
-        : nuevas ? `Se concedieron ${nuevas} ceremonia${nuevas === 1 ? '' : 's'}.`
+        : nuevas ? (nuevas === 1 ? 'Se concedió 1 ceremonia.' : `Se concedieron ${nuevas} ceremonias.`)
           : 'Esas ceremonias ya estaban autorizadas.');
       fijarElegidas([]);
       await cliente.invalidateQueries({ queryKey: ['taller-admin', actorId, 'concesiones', cuentaId] });
@@ -116,6 +116,7 @@ export default function ConcesionesTaller({ actorId }) {
       </label>
       <button type="submit" className="min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground">Buscar cuenta</button>
     </form>
+    {busquedaCuenta.trim().length === 0 && <p className="rounded-xl border bg-card p-4">Busca la cuenta por nombre o correo, con al menos dos letras, para ver y cambiar sus autorizaciones.</p>}
     {busquedaCuenta.trim().length > 0 && busquedaCuenta.trim().length < 2 && <p>Escribe al menos dos letras.</p>}
     {cuentas.isPending && busquedaCuenta.trim().length >= 2 && <p role="status">Buscando cuentas…</p>}
     {cuentas.isError && <p role="alert">{mensaje(cuentas.error)}</p>}

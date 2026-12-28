@@ -44,13 +44,13 @@ function textoEspecificacion(especificacion) {
   return Object.entries(especificacion).map(([clave, valor]) => `${etiquetasCampo[clave] || clave}: ${valor}`).join(' · ');
 }
 
-function Barra({ listas, total }) {
+function Barra({ listas, total, cancelada }) {
   const porcentaje = total > 0 ? Math.round((listas / total) * 100) : 0;
   return <div>
     <div className="h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${listas} de ${total} listas`}>
       <div className="h-full bg-exito" style={{ width: `${porcentaje}%` }} />
     </div>
-    <p className="mt-2 text-sm">{listas} de {total} listas. {total - listas <= 0 ? 'No falta ninguna' : total - listas === 1 ? 'Falta 1' : `Faltan ${total - listas}`}.</p>
+    <p className="mt-2 text-sm">{listas} de {total} listas.{!cancelada && (total - listas <= 0 ? ' No falta ninguna.' : total - listas === 1 ? ' Falta 1.' : ` Faltan ${total - listas}.`)}</p>
   </div>;
 }
 
@@ -205,15 +205,15 @@ export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo, alAbri
         <div className="flex flex-wrap gap-2">
           <EstadoOperativo tono="info">Confirmadas {trabajo.saldos.confirmadas ?? 0}</EstadoOperativo>
           <EstadoOperativo tono="exito">Listas {trabajo.saldos.listas}</EstadoOperativo>
-          <EstadoOperativo>Pendientes {trabajo.saldos.pendientes}</EstadoOperativo>
+          {!trabajo.cancelada && <EstadoOperativo>Pendientes {trabajo.saldos.pendientes}</EstadoOperativo>}
         </div>
-        <Barra listas={trabajo.saldos.listas} total={trabajo.saldos.confirmadas ?? 0} />
-        <p className="text-sm">Por hacer {trabajo.saldos.por_hacer}. En elaboración {trabajo.saldos.en_elaboracion}.</p>
+        <Barra listas={trabajo.saldos.listas} total={trabajo.saldos.confirmadas ?? 0} cancelada={trabajo.cancelada} />
+        <p className="text-sm">{trabajo.cancelada ? 'Al cancelar quedaban sin terminar: ' : ''}Por hacer {trabajo.saldos.por_hacer}. En elaboración {trabajo.saldos.en_elaboracion}.</p>
       </section>
       {trabajo.cancelada && <p role="status" className="rounded-lg border border-error p-3 font-semibold">{textoCancelada}</p>}
       <section className="grid gap-2" aria-label="Avisos">
         {trabajo.estimacion.riesgo_jornadas > 0 && <p className="flex gap-2 rounded-lg border border-aviso bg-aviso-suave p-3"><AlertTriangle className="size-5 shrink-0" aria-hidden="true" />{trabajo.estimacion.texto}</p>}
-        {trabajo.plazo_estado === 'vencido' && trabajo.saldos.pendientes > 0 && <p className="rounded-lg border border-aviso bg-aviso-suave p-3">El plazo de preparación ya pasó.</p>}
+        {!trabajo.cancelada && trabajo.plazo_estado === 'vencido' && trabajo.saldos.pendientes > 0 && <p className="rounded-lg border border-aviso bg-aviso-suave p-3">El plazo de preparación ya pasó.</p>}
         {!trabajo.cancelada && trabajo.estimacion.estado !== 'calculada' && <p className="rounded-lg border p-3">{trabajo.estimacion.texto}</p>}
         {trabajo.diferencias.map(texto => <p key={texto} className="rounded-lg border p-3" role="status">{texto}</p>)}
         {trabajo.avisos.map(aviso => <AvisoManual key={aviso.id} actorId={actorId} trabajo={trabajo} aviso={aviso} />)}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type HTMLAttributes } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, CircleUserRound, GraduationCap, House } from 'lucide-react';
 import PanelOperativo from '@/shared/components/PanelOperativo';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
@@ -8,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Separator } from '@/shared/ui/separator';
 import type { Identidad } from './cliente-sesion';
 import GestionGraduandos from '@/features/graduandos/gestion-graduandos';
+import { listarGraduandos } from '@/features/graduandos/cliente-graduandos';
 import DatosCuentaPortal, { CorreoVerificado } from './datos-cuenta-portal';
 
 type PropsBloque = ComponentType<HTMLAttributes<HTMLDivElement>>;
@@ -34,6 +36,9 @@ export default function PortalGraduando({ identidad }: { identidad: Identidad })
   const nombre = identidad.nombre.trim();
   // * Laravel incluye graduando en la sesión de una cuenta activa con correo verificado.
   const verificado = identidad.roles.includes('graduando');
+  // * El rol no dice que haya vínculo: para una cuenta graduando la API solo devuelve sus registros vinculados.
+  const vinculo = useQuery({ queryKey: ['portal-graduando', identidad.id, 'vinculo'], enabled: verificado,
+    queryFn: ({ signal }) => listarGraduandos(1, {}, signal) });
 
   return (
     <PanelOperativo grupos={grupos} activo={seccion} rol="Graduando" codigoRol="graduando" nombre={identidad.nombre}
@@ -61,14 +66,17 @@ export default function PortalGraduando({ identidad }: { identidad: Identidad })
                   <GraduationCap aria-hidden="true" className="size-5" />
                 </span>
                 <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
-                  <Titulo><h2 id="titulo-ceremonias" className="text-lg leading-snug">Vinculación con una ceremonia</h2></Titulo>
+                  <Titulo><h2 id="titulo-ceremonias" className="text-lg leading-snug">Vinculación de tu cuenta</h2></Titulo>
                   {verificado && <CorreoVerificado />}
                 </div>
               </Encabezado>
               <Contenido className="space-y-4 px-4 pb-4 sm:px-5 sm:pb-5">
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {verificado ? 'Tu cuenta está creada y verificada.' : 'Tu cuenta está creada.'}{' '}
-                  La vinculación con una ceremonia requiere confirmación de MasterExpress.
+                <p role="status" className="text-sm leading-relaxed text-muted-foreground">
+                  {!verificado ? 'Tu cuenta está creada.'
+                    : vinculo.isError ? 'No pudimos consultar si tu cuenta está vinculada a un registro de graduando.'
+                      : !vinculo.data ? 'Consultando la vinculación de tu cuenta…'
+                        : vinculo.data.total > 0 ? 'Tu cuenta está vinculada a tu registro de graduando. Sus inscripciones aparecen en el detalle.'
+                          : 'Tu cuenta todavía no está vinculada a un registro de graduando. MasterExpress confirma la vinculación.'}
                 </p>
                 <Separator />
                 <BotonPerfil type="button" variant="outline"

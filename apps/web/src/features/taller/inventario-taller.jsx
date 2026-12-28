@@ -724,6 +724,8 @@ export function PrendasFisicas({ actorId, ceremoniaId, ceremonia, alAbrirTrabajo
   const filas = datos?.data.filter(fila => fila.admite_inventario) ?? [];
   const sinUbicaciones = datos && filas.length > 0 && filas[0].ubicaciones.length === 0;
   const prestamos = filas.flatMap(fila => fila.custodias);
+  // * Una ceremonia cancelada no tiene nada por cubrir ni faltantes: solo lo confirmado y lo que falta cerrar.
+  const vigente = !datos?.cancelada;
   const disponibles = fila => fila.disponibles === null
     ? <span className="text-sm font-semibold">Sin contar</span>
     : <>{fila.disponibles}{fila.sin_contar > 0 && <span className="block text-xs text-muted-foreground">{fila.sin_contar === 1 ? '1 ubicación sin contar' : `${fila.sin_contar} ubicaciones sin contar`}</span>}
@@ -734,15 +736,15 @@ export function PrendasFisicas({ actorId, ceremoniaId, ceremonia, alAbrirTrabajo
     {datos?.cancelada && <p role="status" className="rounded-lg border border-error px-4 py-3">La ceremonia está cancelada: no se aparta, no se entrega ni se presta. Las devoluciones siguen permitidas.</p>}
     {sinUbicaciones && <p role="status" className="rounded-lg border border-aviso bg-aviso-suave px-4 py-3">No tienes ubicaciones autorizadas. Pide a Administración acceso a la ubicación de donde salen las prendas.</p>}
     {filas.length > 0 && <TablaAdaptable etiqueta="Prendas físicas de la ceremonia"
-      columnas={[['Prenda'], ['Necesarias', true], ['Apartadas para ceremonias', true], ['Entregadas', true], ['Prestadas, pendientes de devolución', true], ['Por cubrir', true], ['Disponibles', true], ['Faltantes', true], ['']]}
+      columnas={[['Prenda'], [vigente ? 'Necesarias' : 'Confirmadas', true], ['Apartadas para ceremonias', true], ['Entregadas', true], ['Prestadas, pendientes de devolución', true], vigente && ['Por cubrir', true], ['Disponibles', true], vigente && ['Faltantes', true], ['']].filter(Boolean)}
       filas={filas.map(fila => ({ ...fila, clave: fila.id }))}
       presentar={fila => [
         <div key="p"><strong className="block">{fila.articulo}</strong><span className="block text-sm text-muted-foreground">{fila.finalidad}</span></div>,
-        fila.confirmadas, fila.apartadas, fila.entregadas, fila.pendientes_devolucion, fila.por_cubrir, <div key="d">{disponibles(fila)}</div>,
-        fila.faltantes === null ? sinDato('Sin contar') : fila.faltantes > 0 ? <strong key="f" className="text-error">{fila.faltantes}</strong> : 0,
+        fila.confirmadas, fila.apartadas, fila.entregadas, fila.pendientes_devolucion, vigente && fila.por_cubrir, <div key="d">{disponibles(fila)}</div>,
+        vigente && (fila.faltantes === null ? sinDato('Sin contar') : fila.faltantes > 0 ? <strong key="f" className="text-error">{fila.faltantes}</strong> : 0),
         <button key="b" id={base + fila.id} type="button" className={claseOpcion} aria-expanded={abierta === fila.id}
           aria-label={'Gestionar ' + fila.articulo + ' de ' + fila.finalidad} onClick={() => fijarAbierta(actual => actual === fila.id ? null : fila.id)}>Gestionar</button>,
-      ]}
+      ].filter(valor => valor !== false)}
       detalle={fila => fila.id === abierta && <Desplegado id={base + 'panel' + fila.id} titulo={fila.articulo + ' · ' + fila.finalidad} subtitulo={ceremonia}
         alCerrar={() => { fijarAbierta(null); volverA(base + fila.id); }}>
         <DetallePrendaFisica actorId={actorId} fila={fila} ceremonia={ceremonia} cancelada={datos.cancelada} alAbrirTrabajo={alAbrirTrabajo} alContar={alContar} />
@@ -759,7 +761,7 @@ function DetallePrendaFisica({ actorId, fila, ceremonia, cancelada, alAbrirTraba
   const conPendientes = fila.apartados.filter(apartado => apartado.pendientes > 0);
   const porContar = fila.ubicaciones.filter(sitio => !sitio.contada);
   return <>
-    <p className="text-sm">{fila.confirmadas === 1 ? 'Se necesita 1.' : `Se necesitan ${fila.confirmadas}.`} Apartadas para ceremonias {fila.apartadas}, entregadas {fila.entregadas}, prestadas {fila.prestadas} (devueltas {fila.devueltas}). {fila.por_cubrir === 1 ? 'Falta 1' : `Faltan ${fila.por_cubrir}`} por cubrir.</p>
+    <p className="text-sm">{cancelada ? `Se habían confirmado ${fila.confirmadas}.` : fila.confirmadas === 1 ? 'Se necesita 1.' : `Se necesitan ${fila.confirmadas}.`} Apartadas para ceremonias {fila.apartadas}, entregadas {fila.entregadas}, prestadas {fila.prestadas} (devueltas {fila.devueltas}).{!cancelada && (fila.por_cubrir === 1 ? ' Falta 1 por cubrir.' : ` Faltan ${fila.por_cubrir} por cubrir.`)}</p>
     {fila.produccion && <p className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
       <span>Producción: {fila.listas === 1 ? '1 lista' : `${fila.listas} listas`}, {fila.ingresadas} ya en el inventario.{fila.por_ingresar > 0 ? ` Sin llevar al inventario: ${fila.por_ingresar}.` : ''}</span>
       {alAbrirTrabajo && <button type="button" className="min-h-11 font-semibold underline" onClick={() => alAbrirTrabajo(fila.id)}>{fila.por_ingresar > 0 ? 'Llevarlas al inventario' : 'Ver trabajo'}</button>}
@@ -768,7 +770,7 @@ function DetallePrendaFisica({ actorId, fila, ceremonia, cancelada, alAbrirTraba
       <p>Sin contar todavía: no se sabe cuántas hay.</p>
       {porContar.map(sitio => <button key={sitio.ubicacion_id} type="button" className={secundario} onClick={() => alContar(fila.articulo_id, sitio.ubicacion_id)}>Contar en {sitio.ubicacion}</button>)}
     </div>}
-    {!fila.articulo_activo && <p role="status" className="text-sm">El artículo está inactivo: no se puede apartar más.</p>}
+    {!cancelada && !fila.articulo_activo && <p role="status" className="text-sm">El artículo está inactivo: no se puede apartar más.</p>}
     {!cancelada && fila.articulo_activo && fila.por_cubrir > 0 && <Apartar actorId={actorId} fila={fila} ceremonia={ceremonia} />}
     {!cancelada && fila.por_cubrir === 0 && <p role="status" className="text-sm font-semibold">Esta necesidad ya está cubierta.</p>}
     {conPendientes.map(apartado => <Apartado key={apartado.id} actorId={actorId} fila={fila} ceremonia={ceremonia} apartado={apartado} cancelada={cancelada} alAbrirTrabajo={alAbrirTrabajo} />)}
@@ -862,12 +864,12 @@ function Salida({ actorId, fila, ceremonia, apartado, prestamo, alAbrirTrabajo }
     };
     formulario.fijarErrores(errores);
     if (errores.persona || errores.cantidad) return;
-    const destino = valores.destino === 'persona' ? elegida.nombre + (elegida.programa ? ` (${elegida.programa})` : '') : `el grupo de «${fila.finalidad}»`;
+    const destino = valores.destino === 'persona' ? 'a ' + elegida.nombre + (elegida.programa ? ` (${elegida.programa})` : '') : `al grupo de «${fila.finalidad}»`;
     const solicitud = { ruta: '/api/taller/apartados/' + apartado.id + '/salidas', cuerpo: {
       revision: apartado.revision, cantidad: cantidad.valor, registro_id: valores.destino === 'persona' ? elegida.registro_id : null,
     }, contexto: resumirContexto(fila.articulo, piezas(cantidad.valor), ceremonia, 'para ' + destino) };
     if (prestamo) { void escritura.enviar.mutate(solicitud); return; }
-    fijarPorConfirmar({ solicitud, texto: `Vas a entregar ${piezas(cantidad.valor)} de ${fila.articulo} a ${destino}, en «${ceremonia}». La entrega es definitiva: no vuelve al inventario y no se puede deshacer.` });
+    fijarPorConfirmar({ solicitud, texto: `Vas a entregar ${piezas(cantidad.valor)} de ${fila.articulo} ${destino}, en «${ceremonia}». La entrega es definitiva: no vuelve al inventario y no se puede deshacer.` });
   }}>
     <h4 className="font-semibold">{prestamo ? 'Prestar (vuelve después de la ceremonia)' : 'Entregar (es definitiva)'}</h4>
     <p className="text-sm">{prestamo ? 'Esta prenda se presta. Queda pendiente de devolución hasta que vuelva.' : 'Esta prenda se entrega y no vuelve al inventario.'}</p>

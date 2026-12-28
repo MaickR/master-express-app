@@ -23,6 +23,7 @@ import {
 } from "@/shared/ui/alert-dialog";
 import DatosEvento from "./datos-evento";
 import { EditorEvento } from "./editor-evento";
+import TrabajoDeEvento from "@/features/taller/trabajo-de-evento";
 import { cancelarEvento, consultarEvento, consultarEventos, consultarInstituciones, mensajeEventos } from "./cliente-eventos";
 
 const estados = {
@@ -264,10 +265,11 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, regre
                 <header className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-semibold">Datos generales del evento</h3>
                   {editable && <div className="flex flex-wrap gap-2">
-                    <EditorEvento evento={datos} catalogo={catalogo} conectado={conectado} clave={clave} alGuardar={alGuardar} alVencerSesion={alVencerSesion}>
+                    <EditorEvento evento={datos} catalogo={catalogo} conectado={conectado} clave={clave} alGuardar={alGuardar} alVencerSesion={alVencerSesion}
+                      aviso={<TrabajoDeEvento actorId={clave[1]} eventoId={datos.id} />}>
                       <Button type="button" variant="outline" className="min-h-11">Editar evento</Button>
                     </EditorEvento>
-                    {datos.estado === "proximo" && <ConfirmarCancelacion evento={datos} conectado={conectado} alGuardar={alGuardar} alVencerSesion={alVencerSesion} />}
+                    {datos.estado === "proximo" && <ConfirmarCancelacion evento={datos} actorId={clave[1]} conectado={conectado} alGuardar={alGuardar} alVencerSesion={alVencerSesion} />}
                   </div>}
                 </header>
                 <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
@@ -364,7 +366,7 @@ function InscritosCeremonia({ ceremoniaId, clave }) {
   </div>;
 }
 
-function ConfirmarCancelacion({ evento, conectado, alGuardar, alVencerSesion }) {
+function ConfirmarCancelacion({ evento, actorId, conectado, alGuardar, alVencerSesion }) {
   const [abierto, setAbierto] = useState(false);
   const procesando = useRef(false);
   const cancelacion = useMutation({ mutationFn: () => cancelarEvento(evento.id), networkMode: "always", gcTime: 0 });
@@ -395,6 +397,7 @@ function ConfirmarCancelacion({ evento, conectado, alGuardar, alVencerSesion }) 
           <AlertDialogTitle>¿Cancelar este evento?</AlertDialogTitle>
           <AlertDialogDescription>El evento pasará al historial. Sus ceremonias e inscripciones se conservarán y se cerrarán nuevas inscripciones.</AlertDialogDescription>
         </AlertDialogHeader>
+        <TrabajoDeEvento actorId={actorId} eventoId={evento.id} alCancelar />
         {(!conectado || cancelacion.isError) && <p role="alert" className="text-sm text-error">{!conectado ? "Recupera la conexión para confirmar la cancelación." : mensajeEventos(cancelacion.error)}</p>}
         <AlertDialogFooter>
           <AlertDialogCancel className="min-h-11" disabled={cancelacion.isPending}>Volver</AlertDialogCancel>

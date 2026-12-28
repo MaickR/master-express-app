@@ -158,7 +158,7 @@ export default function GestionGraduandos({ actorId, lectura = false, contexto, 
       desde={datosLista.desde} hasta={datosLista.hasta} ocupado={lista.isFetching} cambiar={cambiarPagina} /> }
     <Dialog open={abierto} onOpenChange={(valor: boolean) => { if (!ocupado) cambiarAbierto(valor); }}>
       <ContenidoDialogo onCloseAutoFocus={evento => { evento.preventDefault(); (activador.current?.isConnected ? activador.current : document.getElementById('gestion-buscar-graduando'))?.focus(); }} aria-busy={ocupado} className="max-h-[90dvh] min-w-0 overflow-y-auto [overflow-wrap:anywhere] [&>*]:min-w-0 sm:max-w-2xl">
-        <EncabezadoDialogo><TituloDialogo>{editar ? seleccion ? 'Editar perfil operativo' : 'Registrar graduando' : 'Detalle del graduando'}</TituloDialogo><DescripcionDialogo>Los históricos se conservan. Revisa la identidad antes de confirmar.</DescripcionDialogo></EncabezadoDialogo>
+        <EncabezadoDialogo><TituloDialogo>{editar ? seleccion ? 'Editar perfil operativo' : 'Registrar graduando' : 'Detalle del graduando'}</TituloDialogo><DescripcionDialogo>{lectura ? 'Los históricos se conservan.' : 'Los históricos se conservan. Revisa la identidad antes de confirmar.'}</DescripcionDialogo></EncabezadoDialogo>
         {editar ? <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (confirmado && conectado && !ocupado) guardar.mutate(); }}>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-medium sm:col-span-2">Nombre completo<input autoFocus className={estiloCampo} required maxLength={255} {...erroresCampo('nombre_completo')} value={datos.nombre_completo} onChange={e => cambiarDatos({ ...datos, nombre_completo: e.target.value })} /></label>
@@ -184,7 +184,8 @@ export default function GestionGraduandos({ actorId, lectura = false, contexto, 
           {registros.isError && <p role="alert">{mensajeGraduandos(registros.error)}</p>}
           {datosRegistros?.data.length === 0 && <p>No hay inscripciones autorizadas.</p>}
           <ul className="space-y-2">{datosRegistros?.data.map(fila => <li key={fila.id} className="rounded-md border border-border p-3"><span className="block font-semibold">{fila.programa_academico || 'Sin programa académico'}</span>
-            <span className="block text-sm text-muted-foreground">Inscripción {fila.id} · Evento {fila.evento_id} · Ceremonia {fila.ceremonia_id}</span></li>)}</ul>
+            <span className="block text-sm text-muted-foreground">{[fila.ceremonia.institucion, fechaColombiana(fila.ceremonia.fecha), fila.ceremonia.sede, fila.ceremonia.nombre].filter(Boolean).join(' · ')}</span>
+            {fila.ceremonia.cancelada && <span className="block text-sm text-aviso">Ceremonia cancelada</span>}</li>)}</ul>
           <div className="flex flex-wrap gap-2"><button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={paginaRegistros === 1 || registros.isFetching} onClick={() => cambiarPaginaRegistros(paginaRegistros - 1)}>Inscripciones anteriores</button><button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={!datosRegistros?.links.next || registros.isFetching} onClick={() => cambiarPaginaRegistros(paginaRegistros + 1)}>Más inscripciones</button></div>
           {!lectura && actual?.puede_editar && !detalle.isError && <form className="space-y-3 border-t border-border pt-4" onSubmit={e => { e.preventDefault(); if (confirmado && conectado && !ocupado) inscribir.mutate(); }}>
             <h3 className="font-semibold">Inscribir en ceremonia</h3>

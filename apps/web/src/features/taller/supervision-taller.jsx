@@ -10,6 +10,26 @@ import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { trabajoTaller } from './cliente-taller';
 import { claseOpcion } from './inventario-taller';
 
+const responsableDe = trabajo => trabajo.responsable ? `Responsable ${trabajo.responsable}` : 'Sin responsable';
+const plazoDe = trabajo => trabajo.plazo ? `Plazo ${fechaColombiana(trabajo.plazo)}` : 'Plazo por definir';
+
+// * Una ceremonia cancelada no tiene trabajo pendiente: se dice que está cancelada, no cuánto falta.
+function Situacion({ trabajo }) {
+  const pendientes = trabajo.cancelada ? 0 : trabajo.saldos.pendientes;
+  return <div className="flex flex-wrap gap-2">
+    {trabajo.cancelada ? <EstadoOperativo tono="error">Ceremonia cancelada</EstadoOperativo>
+      : <EstadoOperativo tono={pendientes > 0 ? 'info' : 'exito'}>{pendientes > 0 ? `Pendientes ${pendientes} de ${trabajo.saldos.confirmadas}` : 'Todo listo'}</EstadoOperativo>}
+    {pendientes > 0 && trabajo.plazo_estado === 'vencido' && <EstadoOperativo tono="aviso">Plazo vencido</EstadoOperativo>}
+    {trabajo.diferencias.length > 0 && <EstadoOperativo tono="aviso">Por revisar</EstadoOperativo>}
+  </div>;
+}
+
+function cantidades(trabajo) {
+  const { por_hacer, en_elaboracion, listas, confirmadas } = trabajo.saldos;
+  return trabajo.cancelada ? `Confirmadas ${confirmadas} · Listas ${listas} · Sin terminar al cancelar ${por_hacer + en_elaboracion}`
+    : `Por hacer ${por_hacer} · En elaboración ${en_elaboracion} · Listas ${listas} de ${confirmadas}`;
+}
+
 const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
 const esquema = z.object({
   generado_en: z.string(), current_page: z.number(), last_page: z.number(), total: z.number(),
@@ -59,13 +79,9 @@ export default function SupervisionTaller({ actorId }) {
       {detalleRetirado && <p role="alert">Esa información ya no está en tu autorización.</p>}
       {trabajo && <>
         <p>{trabajo.institucion} · {trabajo.ceremonia}</p>
-        <p>Ceremonia {fechaColombiana(trabajo.fecha_ceremonia)} · {trabajo.plazo ? `Plazo ${fechaColombiana(trabajo.plazo)}` : 'Plazo por definir'}</p>
-        <div className="flex flex-wrap gap-2">
-          <EstadoOperativo tono="info">Confirmadas {trabajo.saldos.confirmadas}</EstadoOperativo>
-          <EstadoOperativo tono="exito">Listas {trabajo.saldos.listas}</EstadoOperativo>
-          <EstadoOperativo>Pendientes {trabajo.saldos.pendientes}</EstadoOperativo>
-        </div>
-        <p>Avance {trabajo.saldos.avance}. Por hacer {trabajo.saldos.por_hacer}. En elaboración {trabajo.saldos.en_elaboracion}.</p>
+        <p>Ceremonia {fechaColombiana(trabajo.fecha_ceremonia)} · {plazoDe(trabajo)} · {responsableDe(trabajo)}</p>
+        <Situacion trabajo={trabajo} />
+        <p>{cantidades(trabajo)}</p>
         <p>{trabajo.estimacion.texto}</p>
         {trabajo.diferencias.map(texto => <p key={texto}>{texto}</p>)}
         {trabajo.avisos.map(aviso => <p key={aviso.id}>Aviso manual: {aviso.texto}</p>)}
@@ -92,7 +108,9 @@ export default function SupervisionTaller({ actorId }) {
     <div className="grid gap-3">{listado?.data.map(trabajo => <article key={trabajo.id} className="rounded-xl border bg-card p-4">
       <h2 className="break-words font-heading text-xl font-semibold">{[trabajo.articulo, trabajo.variante].filter(Boolean).join(' ') || trabajo.finalidad}</h2>
       <p className="mt-1 text-sm">{trabajo.institucion} · {trabajo.ceremonia}</p>
-      <p className="mt-2 font-semibold">Avance {trabajo.saldos.avance}. Pendientes {trabajo.saldos.pendientes}.</p>
+      <p className="text-sm text-muted-foreground">Ceremonia {fechaColombiana(trabajo.fecha_ceremonia)} · {plazoDe(trabajo)} · {responsableDe(trabajo)}</p>
+      <p className="my-2 font-semibold">{cantidades(trabajo)}</p>
+      <Situacion trabajo={trabajo} />
       <button type="button" className="mt-3 min-h-11 rounded-md border px-4 font-semibold" onClick={() => fijarTrabajo(trabajo.id)}>Ver detalle</button>
     </article>)}</div>
     {listado && <Paginador pagina={listado.current_page} ultima={listado.last_page} total={listado.total}

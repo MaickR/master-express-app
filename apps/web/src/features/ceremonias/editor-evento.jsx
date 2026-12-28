@@ -14,7 +14,7 @@ const formatoOperativo = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/B
 export const fechaOperativa = (ahora = new Date()) => formatoOperativo.format(ahora);
 const estiloSelector = "w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground min-h-11";
 
-export function EditorEvento({ evento, ceremoniaId, ayuda, datosCeremonias, catalogo, conectado, clave, alGuardar, alVencerSesion, children }) {
+export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonias, catalogo, conectado, clave, alGuardar, alVencerSesion, children }) {
   const [abierto, setAbierto] = useState(false);
   const [institucion, setInstitucion] = useState("");
   const [sede, setSede] = useState("");
@@ -154,6 +154,7 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, datosCeremonias, cata
             <Button variant="outline" type="button" onClick={() => catalogo.refetch()}>Volver a cargar instituciones</Button>
           </div>
         )}
+        {aviso}
         <form ref={formulario} className="space-y-4" noValidate onSubmit={guardar}>
           <fieldset disabled={guardado.isPending} className="min-w-0 space-y-4">
             {!evento && (
