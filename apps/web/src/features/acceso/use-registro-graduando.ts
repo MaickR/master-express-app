@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ErrorSesion, solicitar } from './cliente-sesion';
+import { tiposDocumentoIdentidad } from '@/shared/utils/documento-identidad';
 import type { DatosRegistro } from './vistas-registro';
 
 export const camposDelServidor = {
@@ -11,7 +12,7 @@ export const camposDelServidor = {
 export const normalizarCorreo = (correo = '') => correo.trim().toLowerCase();
 
 export function datosDeCuenta(datos: DatosRegistro) {
-  const tipo = datos.tipoDocumento === 'Cédula de ciudadanía' ? 'cedula_ciudadania' : 'tarjeta_identidad';
+  const tipo = tiposDocumentoIdentidad.find(opcion => opcion.nombre === datos.tipoDocumento)?.registro;
   return {
     email: normalizarCorreo(datos.correo),
     nombres: datos.nombres?.trim(),
@@ -19,7 +20,7 @@ export function datosDeCuenta(datos: DatosRegistro) {
     telefono: datos.telefono?.trim(),
     password: datos.contrasena,
     password_confirmation: datos.confirmacion,
-    ...(datos.tipoDocumento ? { tipo_documento: tipo, numero_documento: datos.numeroDocumento } : {}),
+    ...(tipo ? { tipo_documento: tipo, numero_documento: datos.numeroDocumento } : {}),
   };
 }
 
@@ -38,7 +39,7 @@ const rutasInstitucion: RutasRegistro = {
   solicitud: '/api/registro-institucion/solicitud',
   representacion: '/api/registro-institucion/representacion',
 };
-const camposInstitucion = ['tipo', 'razon_social', 'nit', 'sede', 'representante', 'telefono', 'email', 'codigo', 'solicitud'] as const;
+const camposInstitucion = ['tipo', 'razon_social', 'nit', 'ciudad', 'sede', 'representante', 'cargo', 'telefono', 'email', 'codigo', 'solicitud'] as const;
 
 function useDesafioCorreo(rutas: RutasRegistro, camposExtra: readonly string[]) {
   const activa = useRef<AbortController | null>(null);
@@ -46,6 +47,7 @@ function useDesafioCorreo(rutas: RutasRegistro, camposExtra: readonly string[]) 
   const [esperas, cambiarEsperas] = useState<Esperas>({});
   const [reenvio, cambiarReenvio] = useState<{ correo: string; hasta: number }>();
   const [solicitado, cambiarSolicitado] = useState('');
+  const [recibo, establecerRecibo] = useState<unknown>(null);
   const [reloj, avanzarReloj] = useState(0);
 
   useEffect(() => () => activa.current?.abort(), []);
@@ -80,12 +82,13 @@ function useDesafioCorreo(rutas: RutasRegistro, camposExtra: readonly string[]) 
     cambiarOcupada(operacion);
     try {
       await solicitar('/sanctum/csrf-cookie', controlador.signal);
-      await solicitar(ruta, controlador.signal, cuerpo, [...Object.keys(camposDelServidor), ...camposExtra]);
+      const respuesta = await solicitar(ruta, controlador.signal, cuerpo, [...Object.keys(camposDelServidor), ...camposExtra]);
       if (operacion === 'codigo') {
         cambiarSolicitado(correo);
         cambiarReenvio({ correo, hasta: Date.now() + 60000 });
         cambiarEsperas(actual => ({ ...actual, confirmacion: 0 }));
       }
+      if (operacion === 'solicitud') establecerRecibo(await respuesta.json().catch(() => null));
       return true;
     } catch (fallo) {
       if (controlador.signal.aborted) return null;
@@ -110,7 +113,7 @@ function useDesafioCorreo(rutas: RutasRegistro, camposExtra: readonly string[]) 
     return despachar('solicitud', correo, rutas.representacion, cuerpo);
   }
 
-  return { operar, representar, ocupado: ocupada !== null, enviandoCodigo: ocupada === 'codigo', espera, solicitado, cambiarCorreo };
+  return { operar, representar, ocupado: ocupada !== null, enviandoCodigo: ocupada === 'codigo', espera, solicitado, cambiarCorreo, recibo };
 }
 
 export function useRegistroGraduando() {

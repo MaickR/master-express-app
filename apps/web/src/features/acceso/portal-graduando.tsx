@@ -83,7 +83,8 @@ export default function PortalGraduando({ identidad }: { identidad: Identidad })
                   : (
                     <div role="status" className="space-y-2 leading-relaxed">
                       <p className="font-medium">Tu cuenta está lista, pero todavía no está unida a tu graduación.</p>
-                      <p><strong>Qué sigue:</strong> MasterExpress revisa quién eres y une tu cuenta. Desde aquí no tienes que hacer nada más. Cuando esté lista, en esta pantalla verás tus ceremonias.</p>
+                      <p><strong>Qué sigue:</strong> Master Express busca tu nombre y tu documento en el listado que envía tu colegio o universidad, y une tu cuenta. Si todavía no han enviado el listado, puede tardar unos días. Aquí mismo verás tu ceremonia cuando esté lista.</p>
+                      <p>Si te gradúas pronto y sigue igual, pregunta en tu institución si ya enviaron el listado con tu nombre.</p>
                     </div>
                   )}
               <Separator />
