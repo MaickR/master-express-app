@@ -14,6 +14,7 @@ import { CampoLista, EstadoConsulta } from './piezas';
 import { CLAVE_PORTAL, type Portal, type Valores } from './portal-comun';
 import { contextos } from './portal-contrato';
 import { Solicitudes } from './solicitudes';
+import { SubirListado } from './subir-listado';
 
 const secciones = [{ id: 'portal', destinos: [
   { id: 'inicio', label: 'Inicio', icon: House },
@@ -48,7 +49,7 @@ export default function PortalInstitucion({ identidad }: { identidad: Identidad 
   const ir = (destino: Valores) => fijar(conValores(new URLSearchParams(valor('de') ? { de: valor('de') } : {}), { ...destino, seccion: destino.seccion === 'inicio' ? '' : destino.seccion }));
 
   // * Un filtro no es otra pantalla: el foco se queda en lo que se tocó.
-  const pantalla = [institucion?.id, seccion, valor('graduacion'), valor('solicitud'), valor('pedir')].join('|');
+  const pantalla = [institucion?.id, seccion, valor('graduacion'), valor('solicitud'), valor('pedir'), valor('subir')].join('|');
   const lista = Boolean(institucion);
   useEffect(() => { titulo.current?.focus(); }, [pantalla, lista]);
 
@@ -62,7 +63,7 @@ export default function PortalInstitucion({ identidad }: { identidad: Identidad 
       {portal && <div key={pantalla} className="aparece grid gap-4">
         {valor('pedir')
           ? <PedirGraduacion portal={portal} guardado={pedido} />
-          : <>
+          : valor('subir') ? <SubirListado portal={portal} /> : <>
             {seccion === 'inicio' && <Inicio portal={portal} nombre={identidad.nombre} />}
             {seccion === 'graduaciones' && <Graduaciones portal={portal} />}
             {seccion === 'graduandos' && <Graduandos portal={portal} />}

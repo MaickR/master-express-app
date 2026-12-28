@@ -5,6 +5,7 @@ import { EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo } from '@/share
 import { Paginador } from '@/shared/components/paginador';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { cuantasCeremonias, fechaLarga, horaCorta, hoyEnColombia } from './fechas';
+import { ConfirmarListado } from './confirmar-listado';
 import { ListaGraduandos } from './graduandos';
 import { dondeYCuando } from './inicio';
 import { ComoQueda } from './pedido';
@@ -58,7 +59,7 @@ function Listado({ portal, vista }: { portal: Portal; vista: string }) {
     <ul key={vista} className="aparece grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {!enRevision && programadas.vigentes?.data.map(fila => {
         const estado = estadosGraduacion[fila.estado];
-        return <TarjetaGraduacion key={fila.id} estado={estado} esquina={fila.sede} titulo={fechaLarga(fila.fecha)} detalle={dondeYCuando(fila)} accion={fila.estado === 'realizado' ? 'Ver resumen' : 'Ver graduación'} abrir={() => portal.ir({ seccion: 'graduaciones', graduacion: fila.id })}>
+        return <TarjetaGraduacion key={fila.id} estado={estado} esquina={fila.sede} titulo={fechaLarga(fila.fecha)} detalle={dondeYCuando(fila)} accion={fila.estado === 'finalizado' ? 'Ver resumen' : 'Ver graduación'} abrir={() => portal.ir({ seccion: 'graduaciones', graduacion: fila.id })}>
           <Avance hay={fila.inscritos} esperados={fila.esperados} etiqueta="en el listado" />
         </TarjetaGraduacion>;
       })}
@@ -103,7 +104,7 @@ function FichaGraduacion({ portal, id }: { portal: Portal; id: string }) {
   const agrupa = agrupacion(institucion.tipo);
 
   return <>
-    <Boton variante="ghost" icono={ChevronLeft} className="justify-self-start sm:w-auto" onClick={() => portal.ir({ seccion: 'graduaciones', vista: datos?.estado === 'realizado' ? 'realizadas' : datos?.estado === 'cancelado' ? 'canceladas' : '' })}>Graduaciones</Boton>
+    <Boton variante="ghost" icono={ChevronLeft} className="justify-self-start sm:w-auto" onClick={() => portal.ir({ seccion: 'graduaciones', vista: datos?.estado === 'finalizado' ? 'realizadas' : datos?.estado === 'cancelado' ? 'canceladas' : '' })}>Graduaciones</Boton>
     <EstadoConsulta consulta={consulta} cargando="Abriendo la graduación…" />
     {datos && <>
       <EncabezadoOperativo nivel={1} titulo={fechaLarga(datos.fecha)} referencia={titulo} icono={CalendarDays}
@@ -126,7 +127,7 @@ function FichaGraduacion({ portal, id }: { portal: Portal; id: string }) {
             {institucion.nivel === 'principal' && <Boton variante="outline" icono={Ban} onClick={() => pedir('cancelacion')}>Pedir cancelación</Boton>}
           </div>}
         </>}
-        {parte === 'graduandos' && <ListaGraduandos portal={portal} evento={id} />}
+        {parte === 'graduandos' && <><ConfirmarListado portal={portal} graduacion={datos} /><ListaGraduandos portal={portal} evento={id} /></>}
         {parte === 'movimientos' && <Movimientos filas={datos.movimientos} abrir={abrirSolicitud} />}
       </div>
       {pidiendo && <PedirCambio portal={portal} graduacion={datos} tipo={pidiendo} cerrar={() => pedir(null)} alEnviar={solicitud => { pedir(null); actualizar({}); toast.success(`Solicitud ${solicitud.numero} enviada.`); }} />}
@@ -138,11 +139,22 @@ const acciones: Record<string, string> = {
   creada: 'creó la graduación', pedida: 'pidió la graduación', cambiada: 'cambió la graduación', cancelada: 'canceló la graduación', unida: 'unió la solicitud con esta graduación',
   cambio_pedida: 'pidió un cambio', cancelacion_pedida: 'pidió cancelarla', solicitud_retirada: 'retiró su solicitud', aprobada: 'aprobó lo pedido', no_aprobada: 'no aprobó lo pedido',
 };
+const personas = (cuantas: number) => cuantas === 1 ? 'un graduando' : `${cuantas} graduandos`;
+function queHizo({ accion, cantidad, ceremonia }: Movimiento): string {
+  const cuantos = personas(cantidad ?? 0);
+  switch (accion) {
+    case 'listado_agregado': return `agregó ${cuantos} a ${ceremonia}`;
+    case 'listado_corregido': return `corrigió ${cuantos} de ${ceremonia}`;
+    case 'listado_quitado': return `quitó ${cuantos} de ${ceremonia}`;
+    case 'listado_confirmado': return `confirmó el listado con ${cuantos}`;
+    default: return acciones[accion] ?? 'hizo un cambio';
+  }
+}
 
 function Movimientos({ filas, abrir }: { filas: readonly Movimiento[]; abrir: (id: number) => void }) {
   return <ol className="grid gap-3">{filas.map(fila => <li key={fila.id} className="grid gap-3 rounded-xl border border-border bg-card p-4">
     <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-      <p className="text-base"><strong>{fila.quien}</strong> {acciones[fila.accion] ?? 'hizo un cambio'}<span className="block text-sm text-muted-foreground">{fechaColombiana(fila.fecha)}</span></p>
+      <p className="text-base"><strong>{fila.quien}</strong> {queHizo(fila)}<span className="block text-sm text-muted-foreground">{fechaColombiana(fila.fecha)}</span></p>
       {fila.peticion && <Boton variante="outline" onClick={() => abrir(fila.peticion?.id ?? 0)}>Ver solicitud {fila.peticion.numero}</Boton>}
     </div>
     {fila.detalle.length > 0 && <ComoQueda cambios={fila.detalle} titulos={['Antes', 'Después']} />}

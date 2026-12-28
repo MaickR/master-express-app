@@ -64,18 +64,26 @@ function hoja(filas, estiloPrimeraFila) {
   return ws;
 }
 
+/** Plantilla para llenar: la hoja «Listado» va vacía y el ejemplo queda aparte para que nadie lo suba. */
+export function crearPlantilla({ encabezados, ejemplo }) {
+  const libro = utils.book_new();
+  utils.book_append_sheet(libro, hoja([encabezados], encabezado), 'Listado');
+  utils.book_append_sheet(libro, hoja([encabezados, ...ejemplo], encabezado), 'Ejemplo');
+  return write(libro, { type: 'array', bookType: 'xlsx' });
+}
+
 /**
  * Hoja Registros con encabezado, anchos, autofiltro y formato de pesos. Hoja Resumen con período, filtros y totales.
  * SheetJS 0.18 no escribe paneles congelados: el encabezado no queda fijo al desplazarse.
  */
-export function crearLibro({ titulo, generado, filtros, encabezados, filas, totales }) {
+export function crearLibro({ titulo, generado, filtros, encabezados, filas, totales, conImportes = true }) {
   const libro = utils.book_new();
   const registros = hoja([encabezados, ...filas], encabezado);
   registros['!autofilter'] = { ref: utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(filas.length, 1), c: encabezados.length - 1 } }) };
   utils.book_append_sheet(libro, registros, 'Registros');
   const resumen = hoja([
     ['Informe', titulo], ['Generado en Bogotá', generado], ...Object.entries(filtros),
-    ['Valores', 'Importes con símbolo $. Los enteros de más de quince dígitos se conservan como texto exacto.'],
+    ...(conImportes ? [['Valores', 'Importes con símbolo $. Los enteros de más de quince dígitos se conservan como texto exacto.']] : []),
     ...totales,
   ]);
   resumen['!cols'] = [{ wch: Math.min(32, resumen['!cols'][0].wch) }, { wch: 60 }];

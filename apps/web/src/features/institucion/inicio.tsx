@@ -19,8 +19,13 @@ function queHacer(tarea: Tarea): { clave: string; titulo: string; detalle: strin
   switch (tarea.tipo) {
     case 'responder': return { clave: 'r' + tarea.peticion_id, titulo: 'Responder a Master Express', detalle: tarea.texto ? `«${tarea.texto}»` : 'Solicitud ' + tarea.numero, accion: 'Responder', destino: { seccion: 'solicitudes', solicitud: tarea.peticion_id } };
     case 'subir': return {
-      clave: 's' + tarea.ceremonia_id, titulo: 'Subir el listado de ' + tarea.ceremonia, detalle: [fechaLarga(tarea.fecha), tarea.esperados && `se esperan ${tarea.esperados} graduandos`].filter(Boolean).join(' · '),
-      accion: 'Ver', destino: { seccion: 'graduaciones', graduacion: tarea.evento_id, parte: 'graduandos', ceremonia: tarea.ceremonia_id },
+      clave: 's' + tarea.ceremonia_id, titulo: 'Subir el listado de ' + tarea.ceremonia, detalle: [tarea.faltan === null ? 'Todavía no tiene graduandos' : tarea.faltan === 1 ? 'Falta un graduando de los esperados' : `Faltan ${tarea.faltan} graduandos de los esperados`, fechaLarga(tarea.fecha)].join(' · '),
+      accion: 'Subir', destino: { seccion: 'graduaciones', graduacion: tarea.evento_id, parte: 'graduandos', subir: tarea.ceremonia_id },
+    };
+    case 'confirmar': case 'reconfirmar': return {
+      clave: 'c' + tarea.evento_id, titulo: tarea.tipo === 'confirmar' ? 'Confirmar el listado' : 'Confirmar el listado otra vez',
+      detalle: [tarea.tipo === 'confirmar' ? 'Ya están los graduandos esperados' : 'Cambió después de confirmar', fechaLarga(tarea.fecha)].join(' · '),
+      accion: 'Revisar', destino: { seccion: 'graduaciones', graduacion: tarea.evento_id, parte: 'graduandos' },
     };
     case 'documentos': return {
       clave: 'd' + tarea.evento_id, titulo: tarea.cantidad === 1 ? 'Completar un documento' : `Completar ${tarea.cantidad} documentos`,

@@ -12,10 +12,10 @@ export type Contexto = z.infer<typeof contexto>;
 export const contextos = z.object({ data: z.array(contexto).min(1) });
 
 export const estadosGraduacion = {
-  proximo: { nombre: 'Programada', tono: 'exito' }, en_ejecucion: { nombre: 'Es hoy', tono: 'info' }, realizado: { nombre: 'Realizada', tono: 'neutro' }, cancelado: { nombre: 'Cancelada', tono: 'error' },
+  proximo: { nombre: 'Programada', tono: 'exito' }, en_ejecucion: { nombre: 'Es hoy', tono: 'info' }, finalizado: { nombre: 'Realizada', tono: 'neutro' }, cancelado: { nombre: 'Cancelada', tono: 'error' },
 } as const;
 const resumen = z.object({
-  id: numero, fecha: z.string(), estado: z.enum(['proximo', 'en_ejecucion', 'realizado', 'cancelado']), sede: z.string().nullable(), lugar: z.string().nullable(),
+  id: numero, fecha: z.string(), estado: z.enum(['proximo', 'en_ejecucion', 'finalizado', 'cancelado']), sede: z.string().nullable(), lugar: z.string().nullable(),
   horas: z.array(z.string().nullable()), inscritos: numero, esperados: numero.nullable(), sin_documento: numero, origen: z.enum(['institucion', 'master_express']),
 });
 export type Graduacion = z.infer<typeof resumen>;
@@ -23,7 +23,8 @@ export type Graduacion = z.infer<typeof resumen>;
 const deEvento = { evento_id: numero, fecha: z.string() };
 const tarea = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('responder'), peticion_id: numero, numero: z.string(), texto: z.string().nullable() }),
-  z.object({ tipo: z.literal('subir'), ceremonia_id: numero, ceremonia: z.string(), esperados: numero.nullable(), ...deEvento }),
+  z.object({ tipo: z.literal('subir'), ceremonia_id: numero, ceremonia: z.string(), faltan: numero.nullable(), ...deEvento }),
+  z.object({ tipo: z.enum(['confirmar', 'reconfirmar']), cantidad: numero, ...deEvento }),
   z.object({ tipo: z.literal('documentos'), cantidad: numero, ...deEvento }),
   z.object({ tipo: z.literal('representante'), cantidad: numero }),
 ]);
@@ -41,16 +42,19 @@ const ceremonia = z.object({
   id: numero, nombre: z.string(), hora: z.string().nullable(), lugar: z.string().nullable(), inscritos: numero, esperados: numero.nullable(),
   programas_previstos: z.string().nullable(), programas: z.array(z.string()),
 });
-const movimiento = z.object({ id: numero, accion: z.string(), detalle: cambios, fecha: z.string(), quien: z.string(), peticion: z.object({ id: numero, numero: z.string() }).nullable() });
+const movimiento = z.object({ id: numero, accion: z.string(), detalle: cambios, cantidad: numero.nullable(), ceremonia: z.string().nullable(), fecha: z.string(), quien: z.string(), peticion: z.object({ id: numero, numero: z.string() }).nullable() });
 export type Movimiento = z.infer<typeof movimiento>;
+const listado = z.object({ estado: z.enum(['sin_confirmar', 'confirmado', 'cambio']), huella: z.string(), cantidad: numero.nullable(), quien: z.string().nullable(), fecha: z.string().nullable(), abierto: z.boolean() });
+const revision = z.object({ id: numero, nombre: z.string(), ceremonia: z.string(), estado: z.enum(['pendiente', 'descartada']), respuesta: z.string().nullable() });
 export const graduacion = z.object({ data: resumen.extend({
+  listado, revisiones: z.array(revision),
   revision: numero, ceremonias: z.array(ceremonia), movimientos: z.array(movimiento),
   cambio_abierto: z.object({ id: numero, numero: z.string(), tipo: z.string() }).nullable(),
 }) });
 export type DetalleGraduacion = z.infer<typeof graduacion>['data'];
 
 const inscrito = z.object({
-  id: numero, nombre: z.string(), documento: z.object({ tipo: z.string(), terminacion: z.string() }).nullable(), programa: z.string().nullable(),
+  id: numero, nombre: z.string(), nombres: z.string().nullable(), apellidos: z.string().nullable(), revision: z.string(), editable: z.boolean(), identidad_editable: z.boolean(), documento: z.object({ tipo: z.string(), terminacion: z.string() }).nullable(), programa: z.string().nullable(),
   ceremonia: z.object({ id: numero, nombre: z.string() }), evento: z.object({ id: numero, fecha: z.string() }), agregado_por: z.enum(['institucion', 'master_express']),
 });
 export type Inscrito = z.infer<typeof inscrito>;
@@ -58,6 +62,16 @@ export const graduandos = z.object({
   data: z.array(inscrito), ...paginado, conteos: z.object({ todos: numero, sin_documento: numero }), programas: z.array(z.string()),
   graduaciones: z.array(z.object({ id: numero, fecha: z.string(), sede: z.string().nullable(), ceremonias: z.array(z.object({ id: numero, nombre: z.string(), hora: z.string().nullable() })) })),
 });
+
+export const unGraduando = z.object({ data: inscrito });
+export const informe = z.object({ institucion: z.string(), data: z.array(inscrito) });
+const resultadoFila = z.object({
+  estado: z.enum(['lista', 'error', 'inscrita', 'correccion', 'confirmar', 'revision']), mensaje: z.string(), errores: z.record(z.string()), opciones: z.array(z.enum(['corregir', 'otra'])),
+});
+export type ResultadoFila = z.infer<typeof resultadoFila>;
+export const revisionListado = z.object({ data: z.array(resultadoFila) });
+export const listadoGuardado = z.object({ data: z.object({ agregados: numero, corregidos: numero, en_revision: numero, ya_estaban: numero }) });
+export type ListadoGuardado = z.infer<typeof listadoGuardado>['data'];
 
 export const solicitudes = z.object({
   data: z.array(resumenSolicitud), ...paginado,
@@ -70,4 +84,5 @@ export const datosInstitucion = z.object({ data: z.object({
 
 /** El mismo dato con la palabra de cada tipo de institución. */
 export const agrupacion = (de: Contexto['tipo']) => de === 'colegio'
-  ? { nombre: 'Grado y grupo', plural: 'Todos los grados', ejemplo: '11 A y 11 B' } : { nombre: 'Programa', plural: 'Todos los programas', ejemplo: 'Enfermería y Derecho' };
+  ? { nombre: 'Grado y grupo', plural: 'Todos los grados', ejemplo: '11 A y 11 B', uno: '11 A', el: 'el grado', documento: 'TI' }
+  : { nombre: 'Programa', plural: 'Todos los programas', ejemplo: 'Enfermería y Derecho', uno: 'Enfermería', el: 'el programa', documento: 'CC' };
