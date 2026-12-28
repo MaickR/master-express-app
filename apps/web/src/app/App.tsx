@@ -5,7 +5,6 @@ import Button from '@/features/acceso/BotonAcceso';
 import { Toaster } from '@/shared/ui/toaster';
 import { Toaster as AvisosOperativos } from '@/shared/ui/sonner';
 import { queryClientInstance } from '@/shared/lib/query-client';
-import VisualEditAgent from '@/integrations/base44/VisualEditAgent';
 import Home, { MarcoAcceso } from '@/features/acceso/Home';
 import ProveedorSesion from '@/features/acceso/ProveedorSesion';
 import Recuperacion from '@/features/acceso/recuperacion';
@@ -70,7 +69,6 @@ export default function App() {
       </BrowserRouter>
       <Toaster />
       <AvisosOperativos />
-      <VisualEditAgent />
     </QueryClientProvider>
   );
 }
