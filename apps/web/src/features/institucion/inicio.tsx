@@ -50,7 +50,7 @@ export function Inicio({ portal, nombre }: { portal: Portal; nombre: string }) {
     {contenido && <>
       {contenido.proxima ? <Proxima graduacion={contenido.proxima} abrir={() => ir({ seccion: 'graduaciones', graduacion: contenido.proxima?.id })} />
         : <Vacio icono={CalendarDays} titulo={contenido.primera_vez ? 'Pide tu primera graduación' : 'No tienes graduaciones próximas'}>
-          <p>{contenido.primera_vez ? 'Dinos la fecha, cuántas ceremonias son y qué necesitan. Master Express revisa y te responde aquí y por correo.' : contenido.cifras.en_revision ? 'Hay una solicitud en revisión. Cuando se apruebe, la verás aquí.' : 'Cuando Master Express apruebe una, la verás aquí.'}</p>
+          <p>{contenido.primera_vez ? 'Dinos la fecha, cuántas ceremonias son y qué necesitan. Master Express revisa y te responde aquí y por correo.' : contenido.cifras.en_revision ? (contenido.cifras.en_revision > 1 ? 'Hay solicitudes' : 'Hay una solicitud') + ' en revisión. Cuando Master Express apruebe la graduación, la verás aquí.' : 'Cuando Master Express apruebe una, la verás aquí.'}</p>
         </Vacio>}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Metrica etiqueta="Próximas ceremonias" valor={contenido.cifras.ceremonias} icono={CalendarDays} alAbrir={() => ir({ seccion: 'graduaciones' })} />

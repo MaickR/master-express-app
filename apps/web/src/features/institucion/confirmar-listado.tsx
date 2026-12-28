@@ -18,7 +18,7 @@ export function ConfirmarListado({ portal, graduacion }: { portal: Portal; gradu
   const { listado, inscritos, esperados, revisiones } = graduacion;
   const confirmado = listado.estado === 'confirmado';
   const faltan = esperados === null ? 0 : esperados - inscritos;
-  const quien = listado.cantidad !== null && `${listado.quien} lo confirmó con ${cuantos(listado.cantidad)} el ${fechaColombiana(listado.fecha)}.`;
+  const quien = listado.cantidad !== null && `${listado.quien} lo confirmó con ${cuantos(listado.cantidad)} el ${fechaColombiana(listado.fecha)}`;
   const pendientes = revisiones.filter(fila => fila.estado === 'pendiente');
   const descartadas = revisiones.filter(fila => fila.estado === 'descartada');
 
