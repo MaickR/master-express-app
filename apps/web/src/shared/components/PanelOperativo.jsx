@@ -101,6 +101,15 @@ export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre,
     return Boolean(titulo);
   }
 
+  // * Un fundido breve avisa del cambio de sección sin volver a montar la pantalla.
+  const seccionVista = useRef(activo);
+  useEffect(() => {
+    if (seccionVista.current === activo) return;
+    seccionVista.current = activo;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    contenido.current?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
+  }, [activo]);
+
   useEffect(() => {
     const escritorio = window.matchMedia("(min-width: 1024px)");
     const cerrarAlAmpliar = () => {

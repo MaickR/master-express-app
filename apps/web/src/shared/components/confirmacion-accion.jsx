@@ -18,9 +18,9 @@ export default function ConfirmacionAccion({ abierta, cambiar, titulo, descripci
         <AlertDialogDescription>{descripcion}</AlertDialogDescription>
       </AlertDialogHeader>
       {detalle}
-      <AlertDialogFooter className={detalle ? 'flex-col gap-2 sm:flex-row sm:space-x-0' : undefined}>
-        <AlertDialogCancel className={'h-auto min-h-11 max-w-full whitespace-normal' + (detalle ? ' mt-0' : '')}>Cancelar</AlertDialogCancel>
-        <AlertDialogAction className="h-auto min-h-11 max-w-full whitespace-normal" onClick={confirmar}>{accion}</AlertDialogAction>
+      <AlertDialogFooter>
+        <AlertDialogCancel className="max-w-full">Cancelar</AlertDialogCancel>
+        <AlertDialogAction className="max-w-full" onClick={confirmar}>{accion}</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>;
