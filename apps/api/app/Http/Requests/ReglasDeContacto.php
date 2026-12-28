@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Servicios\Nit;
+use InvalidArgumentException;
+
 final class ReglasDeContacto
 {
     public static function correo(): array
@@ -25,9 +28,17 @@ final class ReglasDeContacto
             }];
     }
 
-    public static function nit(): array
+    /** Acepta puntos, espacios, guion y dígito final. El controlador guarda el número solo. */
+    public static function nit(bool $obligatorio = true): array
     {
-        return ['bail', 'required', 'string', 'max:30', 'regex:/\A[0-9]+(?:-[0-9]+)?\z/'];
+        return ['bail', $obligatorio ? 'required' : 'nullable', 'string', 'max:30',
+            function (string $campo, mixed $valor, \Closure $fallar): void {
+                try {
+                    Nit::normalizar((string) $valor);
+                } catch (InvalidArgumentException $error) {
+                    $fallar($error->getMessage());
+                }
+            }];
     }
 
     public static function textoInstitucional(int $maximo, bool $obligatorio = true): array

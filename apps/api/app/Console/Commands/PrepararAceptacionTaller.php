@@ -73,8 +73,8 @@ class PrepararAceptacionTaller extends Command
         $this->usuario('qa.taller.graduando@example.invalid', 'Gloria', 'Portal', ['graduando'], $registrar('qa.taller.graduando@example.invalid', 'Graduando'));
         $institucional = $this->usuario('qa.taller.institucion@example.invalid', 'Irene', 'Portal', ['institucion'], $registrar('qa.taller.institucion@example.invalid', 'Institución'));
 
-        $horizonte = Institucion::query()->create(['nombre' => 'Instituto Horizonte F1', 'tipo' => 'universidad', 'nit' => '9001112223']);
-        $norte = Institucion::query()->create(['nombre' => 'Colegio del Norte F1', 'tipo' => 'colegio', 'nit' => '9001112224']);
+        $horizonte = Institucion::query()->create(['nombre' => 'Instituto Horizonte F1', 'tipo' => 'universidad', 'nit' => '900111222']);
+        $norte = Institucion::query()->create(['nombre' => 'Colegio del Norte F1', 'tipo' => 'colegio', 'nit' => '900111223']);
         $sedeHorizonte = $horizonte->sedes()->create(['nombre' => 'Sede Norte']);
         $sedeSur = $horizonte->sedes()->create(['nombre' => 'Sede Sur']);
         $sedeNorte = $norte->sedes()->create(['nombre' => 'Campus Principal']);
