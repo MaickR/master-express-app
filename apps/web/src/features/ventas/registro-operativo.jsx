@@ -5,6 +5,7 @@ import { Button } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import { escribirDocumento, tiposDocumentoIdentidad } from '@/shared/utils/documento-identidad';
 import { enviarAltaOperativa, prepararAltaLocal, recuperarAltaLocal } from './altas-operativas-locales';
 import { useCopiaDisponible } from './copia-vendedor';
 import { ErrorOperacion } from './sincronizar-borradores';
@@ -73,7 +74,7 @@ export function RegistroOperativo({ actorId, ceremonias, ceremoniaId, enLinea, a
 
   function cambiar(evento) {
     const campo = evento.target;
-    editar(actual => ({ ...actual, [campo.name]: campo.value }));
+    editar(actual => ({ ...actual, [campo.name]: campo.name === 'numero_documento' ? escribirDocumento(actual.tipo_documento, campo.value) : campo.value }));
     marcar(actual => actual.filter(nombre => nombre !== campo.name));
   }
 
@@ -172,13 +173,12 @@ export function RegistroOperativo({ actorId, ceremonias, ceremoniaId, enLinea, a
             <label className="grid gap-1 text-sm font-medium">Tipo de documento
               <select name="tipo_documento" value={formulario.tipo_documento} onChange={cambiar} className={estilo} aria-invalid={invalidos.includes('tipo_documento')}>
                 <option value="">Sin documento</option>
-                <option value="CC">Cédula de ciudadanía</option>
-                <option value="TI">Tarjeta de identidad</option>
+                {tiposDocumentoIdentidad.map(tipo => <option key={tipo.codigo} value={tipo.codigo}>{tipo.nombre}</option>)}
               </select>
             </label>
             <label className="grid gap-1 text-sm font-medium">Número de identificación
-              <Input name="numero_documento" placeholder="Ejemplo: 1023456789" value={formulario.numero_documento} onChange={cambiar} inputMode="numeric" maxLength={30}
-                pattern="[0-9]{1,30}" required={Boolean(formulario.tipo_documento)} aria-invalid={invalidos.includes('numero_documento')} className="min-h-11" />
+              <Input name="numero_documento" placeholder="Ejemplo: 1023456789" value={formulario.numero_documento} onChange={cambiar} inputMode={formulario.tipo_documento === 'PA' ? 'text' : 'numeric'} maxLength={30}
+                pattern={formulario.tipo_documento === 'PA' ? '[A-Z0-9]{1,30}' : '[0-9]{1,30}'} required={Boolean(formulario.tipo_documento)} aria-invalid={invalidos.includes('numero_documento')} className="min-h-11" />
             </label>
             <label className="grid gap-1 text-sm font-medium">Correo de contacto
               <Input name="correo" placeholder="Ejemplo: nombre@correo.com" type="email" value={formulario.correo} onChange={cambiar} maxLength={254} autoComplete="email" aria-invalid={invalidos.includes('correo')} className="min-h-11" />

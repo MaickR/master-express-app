@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ErrorSesion, mensajeSesion, solicitar } from '@/features/acceso/cliente-sesion';
 
-const contratoInstitucion = z.object({ id: z.number().int(), nombre: z.string(), tipo: z.string() });
+const contratoInstitucion = z.object({ id: z.number().int(), nombre: z.string(), tipo: z.string(), nit: z.string().nullish(), ciudad: z.string().nullish() });
 const contratoSede = z.object({ id: z.number().int(), nombre: z.string() });
 const contratoCatalogo = contratoInstitucion.extend({ sedes: z.array(contratoSede) });
 const contratoCeremonia = z.object({
@@ -63,7 +63,12 @@ export type AltaEvento = {
   numero_ceremonias: number;
   ceremonias?: { nombre: string | null; hora: string | null }[];
   operation_id: string;
+  confirmar_repetida?: true;
 };
+
+/** Dos colegios pueden llamarse igual: el NIT y la ciudad los distinguen al elegir. */
+export const nombreConSenas = (institucion: { nombre: string; nit?: string | null; ciudad?: string | null }) =>
+  [institucion.nombre, institucion.nit ? 'NIT ' + institucion.nit : 'sin NIT', institucion.ciudad].filter(Boolean).join(' · ');
 
 async function leer<T>(respuesta: Response, contrato: z.ZodType<T>): Promise<T> {
   const resultado = contrato.safeParse(await respuesta.json().catch(() => null));

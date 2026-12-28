@@ -28,11 +28,12 @@ export function listarGraduandos(pagina: number, filtros: Record<string, string>
 export function consultarGraduando(id: number, signal: AbortSignal) {
   return solicitar('/api/graduandos/' + id, signal).then(respuesta => leer(respuesta, z.object({ data: perfil })));
 }
-export async function guardarGraduando(datos: DatosGraduando, operacion: string, previo: PerfilGraduando | null) {
+export async function guardarGraduando(datos: DatosGraduando, operacion: string, previo: PerfilGraduando | null, confirmarDocumento = false) {
   if (!navigator.onLine) throw new ErrorSesion(0);
   const signal = AbortSignal.timeout(15000);
   await solicitar('/sanctum/csrf-cookie', signal);
-  const cuerpo = { ...datos, ...(previo ? { revision: previo.revision } : { operation_id: operacion }) };
+  const cuerpo = { ...datos, ...(previo ? { revision: previo.revision } : { operation_id: operacion }),
+    ...(confirmarDocumento ? { confirmar_documento: true } : {}) };
   return leer(await solicitar('/api/graduandos' + (previo ? '/' + previo.id : ''), signal, cuerpo,
     Object.keys(datos).map(campo => 'graduando.' + campo)), z.object({ data: perfil }));
 }
@@ -50,12 +51,13 @@ export function listarProgramacion(pagina: number, signal: AbortSignal) {
     z.object({ data: z.array(z.object({ id: z.number().int(), nombre: z.string(),
       ceremonias: z.array(z.object({ id: z.number().int(), nombre: z.string() })) })), hayMas: z.boolean() })));
 }
-export async function inscribirGraduando(id: number, evento: number, ceremonia: number, programa: string, operacion: string) {
+export async function inscribirGraduando(id: number, evento: number, ceremonia: number, programa: string, operacion: string, confirmarMismoDia = false) {
   if (!navigator.onLine) throw new ErrorSesion(0);
   const signal = AbortSignal.timeout(15000);
   await solicitar('/sanctum/csrf-cookie', signal);
   return leer(await solicitar(`/api/ceremonias/${ceremonia}/registros`, signal, {
     graduando_id: id, evento_id: evento, programa_academico: programa || null, operation_id: operacion,
+    ...(confirmarMismoDia ? { confirmar_mismo_dia: true } : {}),
   }), z.object({ data: inscripcion }));
 }
 export function mensajeGraduandos(error: unknown) {

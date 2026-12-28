@@ -24,7 +24,7 @@ import {
 import DatosEvento from "./datos-evento";
 import { EditorEvento } from "./editor-evento";
 import TrabajoDeEvento from "@/features/taller/trabajo-de-evento";
-import { cancelarEvento, consultarEvento, consultarEventos, consultarInstituciones, mensajeEventos } from "./cliente-eventos";
+import { cancelarEvento, consultarEvento, consultarEventos, consultarInstituciones, mensajeEventos, nombreConSenas } from "./cliente-eventos";
 import { CampoFecha } from '@/shared/components/campo-fecha';
 import { SelectorVistas } from "@/shared/components/selector-vistas";
 
@@ -65,7 +65,10 @@ function EstadoConsulta({ consulta, alReintentar = consulta.refetch }) {
   return null;
 }
 
-export default function GestionEventos({ actorId, estadoInicial, ambitoInicial, navegar, regreso }) {
+export default function GestionEventos({ actorId, estadoInicial, ambitoInicial: ambito, navegar, regreso }) {
+  // * «nueva» abre el alta con esa institución ya elegida; no es un filtro.
+  const [{ nueva, ...contexto }] = useState(ambito ?? {});
+  const ambitoInicial = ambito && contexto;
   const [vista, setVista] = useState(regreso?.vista ?? "activa");
   const [pagina, setPagina] = useState(1);
   const [filtros, setFiltros] = useState(() => regreso ? { evento_id: String(regreso.id) } : ambitoInicial ?? (estadoInicial ? { estado: estadoInicial } : {}));
@@ -117,7 +120,7 @@ export default function GestionEventos({ actorId, estadoInicial, ambitoInicial, 
     <div className="space-y-6">
       <EncabezadoOperativo ayuda={<AyudaModulo id="eventos" />} titulo="Eventos y ceremonias" icono={CalendarDays} referencia={encabezado}
         descripcion="Organiza la programación, consulta los horarios y revisa el historial de eventos."
-        acciones={<EditorEvento datosCeremonias={listado?.datosCeremonias} catalogo={catalogo} conectado={conectado} clave={clave} alGuardar={actualizar} alVencerSesion={revisarSesion}>
+        acciones={<EditorEvento institucionInicial={nueva && contexto.institucion_id} datosCeremonias={listado?.datosCeremonias} catalogo={catalogo} conectado={conectado} clave={clave} alGuardar={actualizar} alVencerSesion={revisarSesion}>
           <Button type="button"><Plus aria-hidden="true" /> Crear evento</Button>
         </EditorEvento>} />
       {!conectado && <p role="status" className="rounded-md bg-aviso-suave p-3 text-sm text-aviso">Sin conexión. Puedes consultar la información que ya está abierta. Conéctate para actualizarla o guardar cambios.</p>}
@@ -139,7 +142,7 @@ export default function GestionEventos({ actorId, estadoInicial, ambitoInicial, 
           <Label htmlFor="eventos-institucion">Institución</Label>
           <select id="eventos-institucion" name="institucion_id" className={selector} value={institucionVisible} disabled={!catalogo.data}>
             <option value="">Todas</option>
-            {catalogo.data?.map(opcion => <option key={opcion.id} value={opcion.id}>{opcion.nombre}</option>)}
+            {catalogo.data?.map(opcion => <option key={opcion.id} value={opcion.id}>{nombreConSenas(opcion)}</option>)}
           </select>
         </div>
         <div className="grid min-w-0 gap-1.5">

@@ -8,13 +8,16 @@ import { EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Paginador } from '@/shared/components/paginador';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
+import { escribirDocumento, tiposDocumentoIdentidad } from '@/shared/utils/documento-identidad';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
 
 const RUTA = '/api/comercial/asignaciones';
+
 const motivos = {
   alta_provisional: 'Alta con documento',
   sin_identificacion: 'Sin documento suficiente',
   fuera_ambito: 'Coincidencia fuera del ámbito',
+  otro_tipo: 'El número ya existe con otro tipo de documento',
 };
 
 export function AsignacionPorCeremonia({ actorId, filtros }) {
@@ -161,13 +164,12 @@ function RevisionesPendientes({ revisiones, ocupado, resolver }) {
           <label className="grid gap-1.5 text-sm font-medium">Tipo
             <select className="campo-base" value={documento.tipo_documento}
               onChange={evento => editar(actual => ({ ...actual, [fila.id]: { ...documento, tipo_documento: evento.target.value } }))}>
-              <option value="CC">Cédula de ciudadanía</option>
-              <option value="TI">Tarjeta de identidad</option>
+              {tiposDocumentoIdentidad.map(tipo => <option key={tipo.codigo} value={tipo.codigo}>{tipo.nombre}</option>)}
             </select>
           </label>
           <label className="grid gap-1.5 text-sm font-medium">Número
-            <Input value={documento.numero_documento} placeholder="Ejemplo: 1023456789" inputMode="numeric" maxLength={30} className="min-h-11"
-              onChange={evento => editar(actual => ({ ...actual, [fila.id]: { ...documento, numero_documento: evento.target.value } }))} />
+            <Input value={documento.numero_documento} placeholder="Ejemplo: 1023456789" inputMode={documento.tipo_documento === 'PA' ? 'text' : 'numeric'} maxLength={30} className="min-h-11"
+              onChange={evento => editar(actual => ({ ...actual, [fila.id]: { ...documento, numero_documento: escribirDocumento(documento.tipo_documento, evento.target.value) } }))} />
           </label>
         </div>}
         <div className="flex flex-wrap gap-2">

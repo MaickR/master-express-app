@@ -8,16 +8,17 @@ import { Label } from "@/shared/ui/label";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
 import { Textarea } from "@/shared/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
-import { actualizarEvento, camposAlta, crearEvento, mensajeEventos } from "./cliente-eventos";
+import { actualizarEvento, camposAlta, crearEvento, mensajeEventos, nombreConSenas } from "./cliente-eventos";
 import { CampoFecha } from "@/shared/components/campo-fecha";
 
 const formatoOperativo = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Bogota", dateStyle: "short" });
 export const fechaOperativa = (ahora = new Date()) => formatoOperativo.format(ahora);
 const estiloSelector = "campo-base";
 
-export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonias, catalogo, conectado, clave, alGuardar, alVencerSesion, children }) {
-  const [abierto, setAbierto] = useState(false);
-  const [institucion, setInstitucion] = useState("");
+export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonias, catalogo, conectado, clave, alGuardar, alVencerSesion, institucionInicial, children }) {
+  const [abierto, setAbierto] = useState(Boolean(institucionInicial));
+  const [institucion, setInstitucion] = useState(institucionInicial ?? "");
+  const [repetida, setRepetida] = useState(null);
   const [sede, setSede] = useState("");
   const [cantidad, setCantidad] = useState(1);
   const [errores, setErrores] = useState({});
@@ -42,6 +43,7 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
       setSede("");
       setCantidad(1);
       setErrores({});
+      setRepetida(null);
       setEdicion(evento);
       guardado.reset();
     }
@@ -52,10 +54,11 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
     formulario.current?.elements.namedItem(Object.keys(campos)[0])?.focus();
   }
 
-  async function guardar(e) {
+  async function guardar(e, otraMismoDia = false) {
     e.preventDefault();
     if (!conectado || procesando.current) return;
-    const datos = new FormData(e.currentTarget);
+    setRepetida(null);
+    const datos = new FormData(formulario.current);
     const leer = campo => String(datos.get(campo) ?? "").trim();
     const fecha = ceremoniaId ? edicion.fecha : leer("fecha");
     const leerParticulares = sufijo => {
@@ -76,7 +79,7 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
       marcar({ fecha: "Selecciona hoy o una fecha futura en Colombia." });
       return;
     }
-    if (!e.currentTarget.reportValidity()) return;
+    if (!formulario.current.reportValidity()) return;
     setErrores({});
     let entrada = { fecha, lugar: leer("lugar") || null };
     if (ceremoniaId) {
@@ -101,7 +104,7 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
         nombre: leer("nueva-ceremonia-" + indice) || null, hora: leer("nueva-hora-" + indice) || null,
         ...(datosCeremonias && leerParticulares("alta-" + indice)),
       }));
-      const alta = { ...entrada, institucion_id: Number(institucion), sede_id: Number(sede), numero_ceremonias: cantidad, ceremonias };
+      const alta = { ...entrada, institucion_id: Number(institucion), sede_id: Number(sede), numero_ceremonias: cantidad, ceremonias, ...(otraMismoDia ? { confirmar_repetida: true } : {}) };
       const huella = JSON.stringify(alta);
       if (operacion.current && operacion.current.huella !== huella) {
         marcar({ general: "Ya se envió un intento sin confirmación. Revisa la lista y vuelve a ingresar los datos originales para reintentar." });
@@ -127,6 +130,7 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
         }
         if (error.estado === 409) {
           if (!evento) operacion.current = null;
+          if (error.codigo === "graduacion_repetida") setRepetida(error.datos.evento);
           void consultaCliente.invalidateQueries({ queryKey: clave });
         }
       }
@@ -165,7 +169,7 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
                   <select required id="institucion" name="institucion" className={estiloSelector} value={institucion} {...atributos("institucion")}
                     onChange={e => { setInstitucion(e.target.value); setSede(""); }}>
                     <option value="">{catalogo.isPending ? "Cargando instituciones…" : "Selecciona una institución"}</option>
-                    {opciones.map(opcion => <option key={opcion.id} value={opcion.id}>{opcion.nombre}</option>)}
+                    {opciones.map(opcion => <option key={opcion.id} value={opcion.id}>{nombreConSenas(opcion)}</option>)}
                   </select>
                   {!catalogo.isPending && !catalogo.isError && opciones.length === 0 && <p className="text-sm text-muted-foreground">Aún no hay instituciones disponibles para programar.</p>}
                   {avisoCampo("institucion")}
@@ -246,8 +250,12 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
               {!conectado ? "Recupera la conexión para guardar el evento." : errores.general || mensajeEventos(guardado.error)}
             </p>
           )}
+          {repetida && <div className="aparece grid gap-2 rounded-md border bg-card p-3 text-sm">
+            <p>Ese día ya está programada {repetida.lugar ? "en " + repetida.lugar : "sin lugar definido"}: {repetida.ceremonias?.join(", ")}.</p>
+            <Button type="button" className="min-h-11" disabled={guardado.isPending} onClick={e => guardar(e, true)}>Sí, es otra: crearla</Button>
+          </div>}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="outline" className="min-h-11" disabled={guardado.isPending} onClick={() => alternar(false)}>Cerrar</Button>
+            <Button type="button" variant="outline" className="min-h-11" disabled={guardado.isPending} onClick={() => alternar(false)}>{repetida ? "No, es la misma" : "Cerrar"}</Button>
             <Button type="submit" className="min-h-11" disabled={guardado.isPending || !conectado || (!evento && !sede)}>
               {guardado.isPending ? "Guardando…" : evento ? "Guardar cambios" : "Crear evento"}
             </Button>
