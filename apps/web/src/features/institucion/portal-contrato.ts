@@ -1,0 +1,73 @@
+import { z } from 'zod';
+import { cambios, paginado, resumenSolicitud } from './solicitudes-contrato';
+
+const numero = z.number().int();
+const sede = z.object({ id: numero, nombre: z.string() });
+const tipo = z.enum(['colegio', 'universidad']);
+const nivel = z.enum(['principal', 'apoyo']);
+const ficha = { id: numero, nombre: z.string(), tipo, nit: z.string().nullable(), ciudad: z.string().nullable(), nivel, sedes: z.array(sede) };
+
+const contexto = z.object({ ...ficha, whatsapp: z.string().nullable() });
+export type Contexto = z.infer<typeof contexto>;
+export const contextos = z.object({ data: z.array(contexto).min(1) });
+
+export const estadosGraduacion = {
+  proximo: { nombre: 'Programada', tono: 'exito' }, en_ejecucion: { nombre: 'Es hoy', tono: 'info' }, realizado: { nombre: 'Realizada', tono: 'neutro' }, cancelado: { nombre: 'Cancelada', tono: 'error' },
+} as const;
+const resumen = z.object({
+  id: numero, fecha: z.string(), estado: z.enum(['proximo', 'en_ejecucion', 'realizado', 'cancelado']), sede: z.string().nullable(), lugar: z.string().nullable(),
+  horas: z.array(z.string().nullable()), inscritos: numero, esperados: numero.nullable(), sin_documento: numero, origen: z.enum(['institucion', 'master_express']),
+});
+export type Graduacion = z.infer<typeof resumen>;
+
+const deEvento = { evento_id: numero, fecha: z.string() };
+const tarea = z.discriminatedUnion('tipo', [
+  z.object({ tipo: z.literal('responder'), peticion_id: numero, numero: z.string(), texto: z.string().nullable() }),
+  z.object({ tipo: z.literal('subir'), ceremonia_id: numero, ceremonia: z.string(), esperados: numero.nullable(), ...deEvento }),
+  z.object({ tipo: z.literal('documentos'), cantidad: numero, ...deEvento }),
+  z.object({ tipo: z.literal('representante'), cantidad: numero }),
+]);
+export type Tarea = z.infer<typeof tarea>;
+export const inicio = z.object({ data: z.object({
+  proxima: resumen.nullable(), cifras: z.object({ ceremonias: numero, graduandos: numero, en_revision: numero, por_atender: numero }),
+  por_atender: z.array(tarea), primera_vez: z.boolean(),
+}) });
+
+export const graduaciones = z.object({
+  data: z.array(resumen), ...paginado, conteos: z.object({ proximas: numero, realizadas: numero, canceladas: numero }), anios: z.array(numero),
+});
+
+const ceremonia = z.object({
+  id: numero, nombre: z.string(), hora: z.string().nullable(), lugar: z.string().nullable(), inscritos: numero, esperados: numero.nullable(),
+  programas_previstos: z.string().nullable(), programas: z.array(z.string()),
+});
+const movimiento = z.object({ id: numero, accion: z.string(), detalle: cambios, fecha: z.string(), quien: z.string(), peticion: z.object({ id: numero, numero: z.string() }).nullable() });
+export type Movimiento = z.infer<typeof movimiento>;
+export const graduacion = z.object({ data: resumen.extend({
+  revision: numero, ceremonias: z.array(ceremonia), movimientos: z.array(movimiento),
+  cambio_abierto: z.object({ id: numero, numero: z.string(), tipo: z.string() }).nullable(),
+}) });
+export type DetalleGraduacion = z.infer<typeof graduacion>['data'];
+
+const inscrito = z.object({
+  id: numero, nombre: z.string(), documento: z.object({ tipo: z.string(), terminacion: z.string() }).nullable(), programa: z.string().nullable(),
+  ceremonia: z.object({ id: numero, nombre: z.string() }), evento: z.object({ id: numero, fecha: z.string() }), agregado_por: z.enum(['institucion', 'master_express']),
+});
+export type Inscrito = z.infer<typeof inscrito>;
+export const graduandos = z.object({
+  data: z.array(inscrito), ...paginado, conteos: z.object({ todos: numero, sin_documento: numero }), programas: z.array(z.string()),
+  graduaciones: z.array(z.object({ id: numero, fecha: z.string(), sede: z.string().nullable(), ceremonias: z.array(z.object({ id: numero, nombre: z.string(), hora: z.string().nullable() })) })),
+});
+
+export const solicitudes = z.object({
+  data: z.array(resumenSolicitud), ...paginado,
+  conteos: z.object({ responder: numero, revision: numero, resueltas: numero, borradores: numero, abiertas: numero }),
+});
+
+export const datosInstitucion = z.object({ data: z.object({
+  ...ficha, representantes: z.array(z.object({ id: numero, nombre: z.string(), cargo: z.string().nullable(), nivel, soy_yo: z.boolean(), activo: z.boolean(), sedes: z.array(z.string()) })),
+}) });
+
+/** El mismo dato con la palabra de cada tipo de institución. */
+export const agrupacion = (de: Contexto['tipo']) => de === 'colegio'
+  ? { nombre: 'Grado y grupo', plural: 'Todos los grados', ejemplo: '11 A y 11 B' } : { nombre: 'Programa', plural: 'Todos los programas', ejemplo: 'Enfermería y Derecho' };

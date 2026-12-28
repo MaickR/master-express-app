@@ -234,18 +234,6 @@ export type UnionInstitucional = {
   nivel?: 'principal' | 'apoyo';
   sedes?: number[];
 };
-export type AmbitoInstitucional = {
-  vinculo_id: number;
-  institucion_id: number;
-  nombre: string | null;
-  tipo: string | null;
-  nit: string | null;
-  sede: { id: number; nombre: string } | null;
-  representante: string | null;
-  correo: string;
-  correo_verificado: boolean;
-};
-
 async function leerJson<T>(respuesta: Response, esquema: { safeParse: (dato: unknown) => { success: boolean; data?: T } }): Promise<T> {
   const resultado = esquema.safeParse(await respuesta.json().catch(() => null));
   if (!resultado.success || resultado.data === undefined) throw new ErrorSesion(0);
@@ -309,20 +297,6 @@ const detalleSolicitud = z.object({
     comparacion: z.object({ mismo_nit: institucionComparada.nullable(), parecidas: z.array(institucionComparada) }).optional(),
   }),
 });
-const ambitoInstitucional = z.object({
-  data: z.array(z.object({
-    vinculo_id: z.number().int().positive(),
-    institucion_id: z.number().int(),
-    nombre: z.string().nullable(),
-    tipo: z.string().nullable(),
-    nit: z.string().nullable(),
-    sede: z.object({ id: z.number().int(), nombre: z.string() }).nullable(),
-    representante: z.string().nullable(),
-    correo: z.string(),
-    correo_verificado: z.boolean(),
-  })),
-});
-
 export async function listarSolicitudesInstitucionales(
   estado: EstadoSolicitud, pagina: number, signal: AbortSignal, buscar = '',
 ) {
@@ -476,11 +450,6 @@ export async function corregirVinculoGraduando(id: number, cuentaId: number, mot
   await solicitar('/sanctum/csrf-cookie', signal);
   const respuesta = await solicitar(`${rutaVinculos}/${id}/correccion`, signal, { motivo, cuenta_id: cuentaId });
   return leerJson(respuesta, correccionVinculo);
-}
-
-export async function consultarMiInstitucion(signal: AbortSignal) {
-  const respuesta = await solicitar('/api/mi-institucion', signal);
-  return leerJson(respuesta, ambitoInstitucional);
 }
 
 export function mensajeSesion(error: unknown): string {

@@ -52,6 +52,7 @@ export const detalleSolicitud = resumenSolicitud.extend({
   revision: numero, datos, antes, autor: z.string(), mensajes: z.array(mensaje), respuesta: z.string().nullable(), decidida_en: z.string().nullable(),
 });
 export type DetalleSolicitud = z.infer<typeof detalleSolicitud>;
+export const respuestaSolicitud = z.object({ data: detalleSolicitud });
 
 const institucion = z.object({ id: numero, nombre: z.string(), tipo: z.enum(['colegio', 'universidad']), nit: z.string().nullable(), ciudad: z.string().nullable() });
 const sede = z.object({ id: numero, nombre: z.string() });

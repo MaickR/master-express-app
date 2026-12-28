@@ -6,19 +6,19 @@ import { Fila } from './piezas';
 import { nombreCampo, servicios, valorCampo, type Cambio, type DatosSolicitud, type MensajeSolicitud, type TipoSolicitud } from './solicitudes-contrato';
 
 /** Cada cambio con lo de hoy al lado de lo pedido. */
-export function ComoQueda({ cambios }: { cambios: readonly Cambio[] }) {
+export function ComoQueda({ cambios, titulos: [hoy, nuevo] = ['Como está hoy', 'Lo que piden'] }: { cambios: readonly Cambio[]; titulos?: readonly [string, string] }) {
   return <ul className="grid gap-3">{cambios.map(cambio => <li key={cambio.campo + (cambio.ceremonia_id ?? '')} className="rounded-lg border border-border p-3">
     <p className="mb-2 font-semibold">{nombreCampo(cambio.campo)}{cambio.ceremonia && <span className="font-normal text-muted-foreground"> · {cambio.ceremonia}</span>}</p>
     <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-      <div className="min-w-0"><p className="text-sm text-muted-foreground">Como está hoy</p><p className="text-base">{valorCampo(cambio.campo, cambio.antes)}</p></div>
+      <div className="min-w-0"><p className="text-sm text-muted-foreground">{hoy}</p><p className="text-base">{valorCampo(cambio.campo, cambio.antes)}</p></div>
       <ArrowRight aria-hidden="true" className="hidden size-5 text-muted-foreground sm:block" />
-      <div className="min-w-0"><p className="text-sm text-muted-foreground">Lo que piden</p><p className="text-base font-semibold">{valorCampo(cambio.campo, cambio.despues)}</p></div>
+      <div className="min-w-0"><p className="text-sm text-muted-foreground">{nuevo}</p><p className="text-base font-semibold">{valorCampo(cambio.campo, cambio.despues)}</p></div>
     </div>
   </li>)}</ul>;
 }
 
-export function Pedido({ tipo, datos, antes, sede, agrupa = 'Grado o programa' }: {
-  tipo: TipoSolicitud; datos: DatosSolicitud; antes: Record<string, unknown> | null; sede: string | null; agrupa?: string;
+export function Pedido({ tipo, datos, antes, sede, agrupa = 'Grado o programa', titulos }: {
+  tipo: TipoSolicitud; datos: DatosSolicitud; antes: Record<string, unknown> | null; sede: string | null; agrupa?: string; titulos?: readonly [string, string];
 }) {
   if (tipo === 'graduacion') {
     const pedidos = servicios.filter(servicio => datos.servicios?.includes(servicio.id)).map(servicio => servicio.id === 'otro' && datos.servicio_otro ? datos.servicio_otro : servicio.nombre);
@@ -54,7 +54,7 @@ export function Pedido({ tipo, datos, antes, sede, agrupa = 'Grado o programa' }
     .map(campo => ({ campo, ceremonia: null, ceremonia_id: null, antes: (antes?.[campo] as string | null | undefined) ?? null, despues: datos[campo] ?? null }));
   return <div className="grid gap-3">
     {datos.graduando && <dl className="grid gap-3 sm:grid-cols-2"><Fila titulo="Graduando">{datos.graduando}</Fila><Fila titulo="Ceremonia">{datos.ceremonia}</Fila></dl>}
-    {cambios.length > 0 && <ComoQueda cambios={cambios} />}
+    {cambios.length > 0 && <ComoQueda cambios={cambios} titulos={titulos} />}
     {datos.mensaje && <p className="whitespace-pre-line rounded-lg bg-muted p-3 text-base [overflow-wrap:anywhere]">{datos.mensaje}</p>}
   </div>;
 }

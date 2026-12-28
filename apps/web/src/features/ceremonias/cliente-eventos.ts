@@ -32,7 +32,6 @@ const contratoListado = z.object({
   links: z.object({ next: z.string().nullable() }),
 });
 const contratoEventoConCeremonias = contratoEvento.extend({ ceremonias: z.array(contratoCeremonia) });
-const contratoProgramacionInstitucional = contratoListado.extend({ data: z.array(contratoEventoConCeremonias) });
 const contratoDetalle = contratoEventoConCeremonias.extend({
   revision: z.number().int(),
   datos_ceremonias_habilitados: z.boolean().optional(),
@@ -90,12 +89,6 @@ export async function consultarEventos(pagina: number, signal: AbortSignal, filt
     await solicitar('/api/eventos?' + parametros, signal), contratoListaOperativa,
   );
   return { eventos: data, hayMas: links.next !== null, total: meta.total, desde: meta.from, hasta: meta.to, fechaOperativa: fecha_operativa, datosCeremonias: datos_ceremonias_habilitados };
-}
-
-export async function consultarProgramacionInstitucional(vinculoId: number, pagina: number, signal: AbortSignal) {
-  const ruta = `/api/mi-institucion/vinculos/${vinculoId}/eventos?page=${pagina}`;
-  const { data, links } = await leer(await solicitar(ruta, signal), contratoProgramacionInstitucional);
-  return { eventos: data, hayMas: links.next !== null };
 }
 
 export async function consultarEvento(eventoId: number, signal: AbortSignal) {

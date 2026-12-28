@@ -142,7 +142,7 @@ function Decidir({ id, actorId, navegar, volver }: { id: number; actorId: number
         {solicitud.mensajes.length > 0 && <Tarjeta titulo="Conversación"><Conversacion mensajes={solicitud.mensajes} lado="master_express" /></Tarjeta>}
         {!abierta && <Tarjeta titulo={estado.nombre}>
           {solicitud.respuesta && <p className="whitespace-pre-line text-base">{solicitud.respuesta}</p>}
-          <p className="text-base text-muted-foreground">{solicitud.decidida_por ? `La decidió ${solicitud.decidida_por} el ` : 'La institución la retiró el '}{fechaColombiana(solicitud.decidida_en)}.</p>
+          <p className="text-base text-muted-foreground">{solicitud.decidida_por ? `La decidió ${solicitud.decidida_por} el ` : 'La institución la retiró el '}{fechaColombiana(solicitud.decidida_en)}</p>
         </Tarjeta>}
         {solicitud.aviso === 'fallido' && <Aviso tono="aviso">El correo no salió. La institución ve la respuesta en su portal; si es urgente, llámala.</Aviso>}
       </div>

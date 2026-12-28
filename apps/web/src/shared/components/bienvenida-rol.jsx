@@ -34,8 +34,12 @@ const guias = {
   },
   institucion: {
     titulo: 'Institución',
-    proposito: 'Consultas la programación y los eventos de tu institución.',
-    modulos: ['Tu portal institucional'],
+    proposito: 'Aquí preparas tus graduaciones con Master Express. Son tres pasos:',
+    pasos: [
+      ['Pide', 'Dinos la fecha, las ceremonias y qué necesitan. Master Express revisa y te responde.'],
+      ['Sube el listado', 'Cuando la graduación esté programada, sube tus graduandos en Excel o uno por uno.'],
+      ['Confirma', 'Con el listado completo, confírmalo. En Inicio siempre ves lo que falta.'],
+    ],
   },
   inventario: {
     titulo: 'Taller',
@@ -78,7 +82,11 @@ export function BienvenidaRol({ codigo, identidad, voluntaria = false, alCerrar,
         <DialogTitle>{nombre ? `Hola, ${nombre}` : 'Hola'}</DialogTitle>
         <DialogDescription>{guia.proposito}</DialogDescription>
       </DialogHeader>
-      <ul className="list-disc space-y-1 pl-5 text-sm">{guia.modulos.map(item => <li key={item}>{item}</li>)}</ul>
+      {guia.pasos ? <ol className="grid gap-4">{guia.pasos.map(([paso, detalle], indice) => <li key={paso} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 text-base">
+        <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-[hsl(var(--primary-suave))] font-heading font-bold text-[hsl(var(--primary-suave-foreground))]">{indice + 1}</span>
+        <span><strong className="block">{paso}</strong>{detalle}</span>
+      </li>)}</ol>
+        : <ul className="list-disc space-y-1 pl-5 text-sm">{guia.modulos.map(item => <li key={item}>{item}</li>)}</ul>}
       <Button className="min-h-11" onClick={cerrar}>Comenzar</Button>
     </DialogContent>
   </Dialog>;
@@ -115,7 +123,12 @@ const ayudas = {
   solicitudes: ['Ayuda de solicitudes', 'Reúnes lo que piden las instituciones: cuentas nuevas, graduaciones y cambios.', 'Antes de dar acceso, comprueba a la persona por un teléfono público, no por el que vino en la solicitud.'],
   vinculacion: ['Ayuda de vinculación', 'Relacionas la cuenta de un graduando con su registro operativo.', 'Confirma la persona antes de vincular. Una vinculación errónea expone datos ajenos.'],
   'portal-graduando': ['Ayuda del portal', 'Ves el estado de tu cuenta y, cuando esté unida a tu graduación, tus ceremonias.', 'MasterExpress une la cuenta y hace la inscripción.'],
-  'portal-institucion': ['Ayuda del portal institucional', 'Consultas las instituciones y la programación que representas.', 'Esta vista no administra dinero ni cuentas internas.'],
+  'portal-institucion': ['Ayuda de Inicio', 'Aquí ves tu próxima graduación y lo que falta por hacer. Toca una cifra para abrir su lista.', 'Empieza por «Por atender»: cada fila te lleva al lugar exacto.'],
+  'graduaciones-institucion': ['Ayuda de graduaciones', 'Una graduación es el día. Cada acto de ese día es una ceremonia.', 'Las que están «En revisión» todavía no tienen fecha firme.'],
+  'pedir-graduacion': ['Ayuda para pedir una graduación', 'Son cuatro pasos cortos. Si te falta un dato, guarda el borrador y sigue después.', 'Enviar no aparta la fecha: queda firme cuando Master Express la apruebe.'],
+  'graduandos-institucion': ['Ayuda de graduandos', 'Aquí están las personas del listado de tus ceremonias.', '«Falta documento» no impide que la persona se gradúe, pero conviene completarlo.'],
+  'solicitudes-institucion': ['Ayuda de solicitudes', 'Aquí queda todo lo que pides y lo que responde Master Express.', 'Mira primero «Te toca responder»: Master Express espera un dato para seguir.'],
+  'mi-institucion': ['Ayuda de Mi institución', 'Muestra los datos, las sedes y quién representa a tu institución.', 'El representante principal agrega sedes y propone a otras personas. El de apoyo ve solo sus sedes.'],
   'panel-taller': ['Ayuda de Hoy', 'Toca una cifra para ver solo esas tareas. Cada tarea tiene un botón que te lleva al lugar exacto.', 'Los graduandos no son prendas. Solo suman las prendas que ya se decidió que se necesitan.'],
   'produccion-taller': ['Ayuda de producción', 'Los filtros dicen cuántos trabajos trae cada uno. Las que se prestan o llegan hechas no se empiezan ni se terminan: salen de la bodega.', 'Una prenda terminada todavía no está entregada: eso se hace en su ceremonia.'],
   'avance-taller': ['Ayuda para anotar', 'Anota solo las que acabas de empezar o de terminar, no el total.', 'Sin conexión no se envía nada. Si se cortó mientras enviabas, comprueba el resultado antes de registrar otra vez.'],

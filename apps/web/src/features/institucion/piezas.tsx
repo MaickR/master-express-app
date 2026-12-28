@@ -91,7 +91,7 @@ export function CampoFecha({ etiqueta, ayuda, error, opcional, className, ...pro
   const id = useId();
   const { valor, alCambiar, ...resto } = props;
   return <Marco {...{ id, etiqueta, ayuda, error, opcional, className }}>
-    <Fecha {...resto} id={id} defaultValue={valor} onChange={(evento: { target: { value: string } }) => alCambiar?.(evento.target.value)}
+    <Fecha {...resto} id={id} className="[&_[data-campo-fecha]]:min-h-12 [&_[data-campo-fecha]]:!text-base" defaultValue={valor} onChange={(evento: { target: { value: string } }) => alCambiar?.(evento.target.value)}
       aria-invalid={Boolean(error)} aria-describedby={describe(id, error, ayuda)} />
   </Marco>;
 }

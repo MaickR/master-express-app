@@ -20,7 +20,7 @@ const ContenidoDialogo = DialogContent as ComponentType<ComponentProps<'div'> & 
 const estiloCampo = 'campo-base';
 const vacio: DatosGraduando = { nombre_completo: '', tipo_documento: '', numero_documento: '', correo: '', telefono: '' };
 
-export default function GestionGraduandos({ actorId, lectura = false, contexto, etiquetasContexto }: { actorId: number; lectura?: boolean; contexto?: Record<string, string>; etiquetasContexto?: Record<string, string> }) {
+export default function GestionGraduandos({ actorId, contexto, etiquetasContexto }: { actorId: number; contexto?: Record<string, string>; etiquetasContexto?: Record<string, string> }) {
   const [pagina, cambiarPagina] = useState(1);
   const [filtros, cambiarFiltros] = useState<Record<string, string>>(() => contexto ?? {});
   const [busqueda, escribirBusqueda] = useState('');
@@ -58,7 +58,7 @@ export default function GestionGraduandos({ actorId, lectura = false, contexto, 
   const catalogo = useQuery({ queryKey: [...clave, 'filtros'], queryFn: ({ signal }) => listarFiltrosGraduandos(signal), ...opciones });
   const detalle = useQuery({ queryKey: [...clave, 'detalle', seleccion?.id], queryFn: ({ signal }) => consultarGraduando(seleccion!.id, signal), enabled: abierto && !!seleccion, ...opciones });
   const registros = useQuery({ queryKey: [...clave, 'inscripciones', seleccion?.id, paginaRegistros], queryFn: ({ signal }) => listarInscripciones(seleccion!.id, paginaRegistros, signal), enabled: abierto && !!seleccion && !editar, ...opciones });
-  const programacion = useQuery({ queryKey: [...clave, 'programacion', paginaEventos], queryFn: ({ signal }) => listarProgramacion(paginaEventos, signal), enabled: abierto && !!seleccion?.puede_editar && !editar && !lectura, ...opciones });
+  const programacion = useQuery({ queryKey: [...clave, 'programacion', paginaEventos], queryFn: ({ signal }) => listarProgramacion(paginaEventos, signal), enabled: abierto && !!seleccion?.puede_editar && !editar, ...opciones });
   async function invalidar() {
     await cliente.invalidateQueries({ queryKey: clave });
     await cliente.invalidateQueries({ queryKey: ['vinculos-graduandos'] });
@@ -112,9 +112,9 @@ export default function GestionGraduandos({ actorId, lectura = false, contexto, 
   const ceremoniaVisible = eventoVisible?.ceremonias.find(fila => fila.id === Number(ceremonia));
   const nombreEvento = (nombre: string) => nombre.replace(/ · (\d{4}-\d{2}-\d{2})(?= · |$)/, (_, fecha) => ' · ' + fechaColombiana(fecha));
   return <section aria-label="Gestión de graduandos" className="space-y-4 [overflow-wrap:anywhere]">
-    <EncabezadoOperativo titulo="Graduandos e inscripciones" icono={GraduationCap} ayuda={lectura ? undefined : <AyudaModulo id="graduandos-admin" />}
+    <EncabezadoOperativo titulo="Graduandos e inscripciones" icono={GraduationCap} ayuda={<AyudaModulo id="graduandos-admin" />}
       descripcion="Consulta datos personales y la participación del graduando en cada ceremonia."
-      acciones={!lectura && <button type="button" className="panel-accion disabled:cursor-not-allowed disabled:opacity-50"
+      acciones={<button type="button" className="panel-accion disabled:cursor-not-allowed disabled:opacity-50"
         disabled={!conectado} onClick={evento => abrir(null, true, evento.currentTarget)}>Registrar graduando</button>} />
     {!conectado && <p role="status" className="rounded-md border border-border bg-muted p-3">Sin conexión. Los datos visibles pueden estar desactualizados. Conéctate para guardar o confirmar inscripciones.</p>}
     <div className="panel-filtros">
@@ -161,7 +161,7 @@ export default function GestionGraduandos({ actorId, lectura = false, contexto, 
         <footer className="flex justify-end gap-1 border-t px-2 py-1">
           <AccionIcono etiqueta="Ver detalle" aria-label={'Ver detalle de ' + fila.nombre_completo} icono={Eye} aria-haspopup="dialog"
             onClick={evento => abrir(fila, false, evento.currentTarget)} />
-          {!lectura && fila.puede_editar && <AccionIcono etiqueta="Editar perfil" aria-label={'Editar perfil de ' + fila.nombre_completo} icono={Pencil}
+          {fila.puede_editar && <AccionIcono etiqueta="Editar perfil" aria-label={'Editar perfil de ' + fila.nombre_completo} icono={Pencil}
             aria-haspopup="dialog" disabled={!conectado} onClick={evento => abrir(fila, true, evento.currentTarget)} />}
         </footer>
       </li>)}</ul>
@@ -169,7 +169,7 @@ export default function GestionGraduandos({ actorId, lectura = false, contexto, 
       desde={datosLista.desde} hasta={datosLista.hasta} ocupado={lista.isFetching} cambiar={cambiarPagina} /> }
     <Dialog open={abierto} onOpenChange={(valor: boolean) => { if (!ocupado) cambiarAbierto(valor); }}>
       <ContenidoDialogo onCloseAutoFocus={evento => { evento.preventDefault(); (activador.current?.isConnected ? activador.current : document.getElementById('gestion-buscar-graduando'))?.focus(); }} aria-busy={ocupado} className="max-h-[90dvh] min-w-0 overflow-y-auto [overflow-wrap:anywhere] [&>*]:min-w-0 sm:max-w-2xl">
-        <EncabezadoDialogo><TituloDialogo>{editar ? seleccion ? 'Editar perfil operativo' : 'Registrar graduando' : 'Detalle del graduando'}</TituloDialogo><DescripcionDialogo>{lectura ? 'Los históricos se conservan.' : 'Los históricos se conservan. Revisa la identidad antes de confirmar.'}</DescripcionDialogo></EncabezadoDialogo>
+        <EncabezadoDialogo><TituloDialogo>{editar ? seleccion ? 'Editar perfil operativo' : 'Registrar graduando' : 'Detalle del graduando'}</TituloDialogo><DescripcionDialogo>Los históricos se conservan. Revisa la identidad antes de confirmar.</DescripcionDialogo></EncabezadoDialogo>
         {editar ? <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (confirmado && conectado && !ocupado) guardar.mutate(false); }}>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-medium sm:col-span-2">Nombre completo<input placeholder="Ejemplo: María Gómez" autoFocus className={estiloCampo} required maxLength={255} {...erroresCampo('nombre_completo')} value={datos.nombre_completo} onChange={e => cambiarDatos({ ...datos, nombre_completo: e.target.value })} /></label>
@@ -203,7 +203,7 @@ export default function GestionGraduandos({ actorId, lectura = false, contexto, 
             <span className="block text-sm text-muted-foreground">{[fila.ceremonia.institucion, fechaColombiana(fila.ceremonia.fecha), fila.ceremonia.sede, fila.ceremonia.nombre].filter(Boolean).join(' · ')}</span>
             {fila.ceremonia.cancelada && <span className="block text-sm text-aviso">Ceremonia cancelada</span>}</li>)}</ul>
           <div className="flex flex-wrap gap-2"><button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={paginaRegistros === 1 || registros.isFetching} onClick={() => cambiarPaginaRegistros(paginaRegistros - 1)}>Inscripciones anteriores</button><button className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={!datosRegistros?.links.next || registros.isFetching} onClick={() => cambiarPaginaRegistros(paginaRegistros + 1)}>Más inscripciones</button></div>
-          {!lectura && actual?.puede_editar && !detalle.isError && <form className="space-y-3 border-t border-border pt-4" onSubmit={e => { e.preventDefault(); if (confirmado && conectado && !ocupado) inscribir.mutate(false); }}>
+          {actual?.puede_editar && !detalle.isError && <form className="space-y-3 border-t border-border pt-4" onSubmit={e => { e.preventDefault(); if (confirmado && conectado && !ocupado) inscribir.mutate(false); }}>
             <h3 className="font-semibold">Inscribir en ceremonia</h3>
             {programacion.isError && <p role="alert">{mensajeGraduandos(programacion.error)}</p>}
             <label className="grid gap-1 text-sm font-medium">Evento disponible<select className={estiloCampo} required value={evento} onChange={e => { cambiarEvento(e.target.value); cambiarCeremonia(''); confirmar(false); operacionInscripcion.current = crypto.randomUUID(); inscribir.reset(); }}><option value="">Selecciona un evento</option>{programacion.data?.data.map(fila => <option key={fila.id} value={fila.id}>{nombreEvento(fila.nombre)}</option>)}</select></label>
