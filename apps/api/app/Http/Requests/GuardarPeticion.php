@@ -1,0 +1,174 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Servicios\Nit;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
+
+/** Lo que la institución escribe en una solicitud. El ámbito y el nivel los comprueba la acción, con la fila bloqueada. */
+class GuardarPeticion extends FormRequest
+{
+    public const array SERVICIOS = ['fotografia', 'togas', 'birretes', 'estolas', 'otro'];
+
+    private const array CAMPOS = [
+        'graduacion' => 'sede_id,fecha,fecha_alterna,lugar,ceremonias,servicios,servicio_otro,contacto_nombre,contacto_celular,observaciones',
+        'cambio' => 'evento_id,evento_revision,fecha,lugar,ceremonias,mensaje',
+        'cancelacion' => 'evento_id,mensaje',
+        'correccion' => 'nombre,nit,ciudad,mensaje',
+        'consulta' => 'evento_id,mensaje',
+        'representante' => 'nombre,cargo,email,telefono,nivel,sedes',
+    ];
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /** Un borrador ya guardado siempre es de una graduación: los demás formularios son cortos. */
+    public function tipo(): string
+    {
+        return $this->route('peticion') === null ? (string) $this->json('tipo') : 'graduacion';
+    }
+
+    public function esBorrador(): bool
+    {
+        return $this->json('borrador') === true || $this->routeIs('mi-institucion.solicitudes.guardar');
+    }
+
+    public function validationData(): array
+    {
+        return $this->isJson() ? $this->json()->all() : [];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if (is_string($correo = $this->json('datos.email'))) {
+            $datos = $this->json()->all();
+            $datos['datos']['email'] = mb_strtolower(trim($correo));
+            $this->json()->replace($datos);
+        }
+    }
+
+    public function rules(): array
+    {
+        $crea = $this->route('peticion') === null;
+        $tipo = array_key_exists($this->tipo(), self::CAMPOS) ? $this->tipo() : 'consulta';
+
+        return [
+            'tipo' => $crea ? ['required', 'in:'.implode(',', array_keys(self::CAMPOS))] : ['prohibited'],
+            'operation_id' => $crea ? ['required', 'uuid'] : ['prohibited'],
+            'borrador' => $crea ? ['sometimes', 'boolean'] : ['prohibited'],
+            'revision' => $crea ? ['prohibited'] : ['required', 'integer', 'min:1'],
+            'datos' => ['required', 'array:'.self::CAMPOS[$tipo]],
+            ...$this->reglasDe($tipo),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function reglasDe(string $tipo): array
+    {
+        $mensaje = ['bail', 'required', 'string', 'min:5', 'max:1000'];
+        $exigido = $this->esBorrador() ? 'nullable' : 'required';
+
+        return match ($tipo) {
+            'graduacion' => [
+                'datos.sede_id' => [$exigido, 'integer', 'min:1'],
+                'datos.fecha' => [$exigido, 'date_format:Y-m-d'],
+                'datos.fecha_alterna' => ['nullable', 'date_format:Y-m-d', 'different:datos.fecha'],
+                'datos.lugar' => ['nullable', 'string', 'max:255'],
+                'datos.ceremonias' => [$exigido, 'array', 'list', 'between:1,6'],
+                'datos.ceremonias.*' => ['array:nombre,hora,graduandos_previstos,programas_previstos'],
+                'datos.ceremonias.*.nombre' => ['nullable', 'string', 'max:120'],
+                'datos.ceremonias.*.hora' => ['nullable', 'date_format:H:i'],
+                'datos.ceremonias.*.graduandos_previstos' => [$exigido, 'integer', 'between:1,5000'],
+                'datos.ceremonias.*.programas_previstos' => ['nullable', 'string', 'max:255'],
+                'datos.servicios' => ['nullable', 'array', 'list', 'max:5'],
+                'datos.servicios.*' => ['distinct', 'in:'.implode(',', self::SERVICIOS)],
+                'datos.servicio_otro' => ['nullable', 'string', 'max:120'],
+                'datos.contacto_nombre' => $this->esBorrador() ? ['nullable', 'string', 'max:150'] : ReglasDeContacto::nombre(),
+                'datos.contacto_celular' => $this->esBorrador() ? ['nullable', 'string', 'max:30'] : ReglasDeContacto::telefono(),
+                'datos.observaciones' => ['nullable', 'string', 'max:1000'],
+            ],
+            'cambio' => [
+                'datos.evento_id' => ['required', 'integer', 'min:1'],
+                'datos.evento_revision' => ['required', 'integer', 'min:1'],
+                'datos.fecha' => ['nullable', 'date_format:Y-m-d'],
+                'datos.lugar' => ['nullable', 'string', 'max:255'],
+                'datos.ceremonias' => ['nullable', 'array', 'list', 'max:6'],
+                'datos.ceremonias.*' => ['array:id,hora,graduandos_previstos,programas_previstos'],
+                'datos.ceremonias.*.id' => ['required', 'integer', 'min:1', 'distinct'],
+                'datos.ceremonias.*.hora' => ['nullable', 'date_format:H:i'],
+                'datos.ceremonias.*.graduandos_previstos' => ['nullable', 'integer', 'between:1,5000'],
+                'datos.ceremonias.*.programas_previstos' => ['nullable', 'string', 'max:255'],
+                'datos.mensaje' => ['nullable', 'string', 'max:1000'],
+            ],
+            'cancelacion' => ['datos.evento_id' => ['required', 'integer', 'min:1'], 'datos.mensaje' => $mensaje],
+            'correccion' => [
+                'datos.nombre' => ReglasDeContacto::textoInstitucional(200, obligatorio: false),
+                'datos.nit' => ReglasDeContacto::nit(obligatorio: false),
+                'datos.ciudad' => ReglasDeContacto::textoInstitucional(100, obligatorio: false),
+                'datos.mensaje' => ['nullable', 'required_without_all:datos.nombre,datos.nit,datos.ciudad', 'string', 'max:1000'],
+            ],
+            'consulta' => ['datos.evento_id' => ['nullable', 'integer', 'min:1'], 'datos.mensaje' => $mensaje],
+            'representante' => [
+                'datos.nombre' => ReglasDeContacto::nombre(),
+                'datos.cargo' => ReglasDeContacto::textoInstitucional(100, obligatorio: false),
+                'datos.email' => ReglasDeContacto::correo(),
+                'datos.telefono' => ['nullable', ...array_slice(ReglasDeContacto::telefono(), 2)],
+                'datos.nivel' => ['required', 'in:principal,apoyo'],
+                'datos.sedes' => ['nullable', 'required_if:datos.nivel,apoyo', 'array', 'list', 'max:50'],
+                'datos.sedes.*' => ['integer', 'min:1', 'distinct'],
+            ],
+        };
+    }
+
+    public function after(): array
+    {
+        return [function (Validator $validador): void {
+            $ajenos = array_diff(array_keys($validador->getData()), ['tipo', 'operation_id', 'borrador', 'revision', 'datos']);
+            if ($ajenos !== [] || ($this->json('borrador') === true && $this->tipo() !== 'graduacion')) {
+                $validador->errors()->add('solicitud', 'La solicitud contiene campos no admitidos.');
+            }
+        }];
+    }
+
+    /** @return array<string, mixed> */
+    public function datos(): array
+    {
+        $datos = array_filter($this->validated('datos'), fn ($valor) => $valor !== null && $valor !== []);
+        if (isset($datos['nit'])) {
+            $datos['nit'] = Nit::normalizar($datos['nit']);
+        }
+
+        return $datos;
+    }
+
+    public function messages(): array
+    {
+        return [
+            'datos.sede_id.*' => 'Elige la sede.',
+            'datos.fecha.*' => 'Elige la fecha.',
+            'datos.fecha_alterna.different' => 'La otra fecha debe ser distinta de la primera.',
+            'datos.fecha_alterna.*' => 'Elige una fecha válida.',
+            'datos.lugar.*' => 'Escribe el lugar (hasta 255 caracteres).',
+            'datos.ceremonias.*.graduandos_previstos.*' => 'Escribe cuántos graduandos esperan, entre 1 y 5000.',
+            'datos.ceremonias.*.hora.*' => 'Escribe la hora.',
+            'datos.ceremonias.*' => 'Son entre una y seis ceremonias.',
+            'datos.servicio_otro.*' => 'Cuenta en pocas palabras qué más necesitan.',
+            'datos.contacto_nombre.*' => 'Escribe el nombre de la persona de contacto.',
+            'datos.contacto_celular.*' => 'Escribe un celular, entre 7 y 15 dígitos.',
+            'datos.observaciones.*' => 'Escribe hasta 1000 caracteres.',
+            'datos.mensaje.required_without_all' => 'Escribe el dato correcto o cuéntanos qué está mal.',
+            'datos.mensaje.*' => 'Cuéntanos qué necesitas, entre 5 y 1000 caracteres.',
+            'datos.nombre.*' => 'Escribe el nombre.',
+            'datos.ciudad.*' => 'Escribe la ciudad.',
+            'datos.cargo.*' => 'Escribe el cargo (hasta 100 caracteres).',
+            'datos.email.*' => 'Escribe un correo válido.',
+            'datos.telefono.*' => 'Escribe un celular, entre 7 y 15 dígitos.',
+            'datos.nivel.*' => 'Elige si maneja toda la institución o solo una sede.',
+            'datos.sedes.*' => 'Elige al menos una sede.',
+            'datos.array' => 'La solicitud contiene campos no admitidos.',
+        ];
+    }
+}

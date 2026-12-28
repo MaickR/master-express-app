@@ -59,6 +59,40 @@ class InstitucionConcurrenciaTest extends TestCase
         $this->assertSame(1, SolicitudInstitucional::query()->where('estado', 'pendiente')->count());
     }
 
+    public function test_dos_administradores_aprueban_la_misma_graduacion_y_nace_una(): void
+    {
+        [$uno, $dos] = [$this->cuenta('administrador'), $this->cuenta('administrador')];
+        [$institucion, $sede, $marta] = $this->colegio();
+        $peticion = $this->peticion($institucion, $sede, $marta);
+        $accion = 'app(App\Actions\DecidirPeticion::class)->aprobar($actor, $datos["peticion"], $datos);';
+        $datos = fn (): array => ['peticion' => $peticion, 'operation_id' => (string) Str::uuid(), 'confirmar_repetida' => true, 'evento' => [
+            'institucion_id' => $institucion, 'sede_id' => $sede, 'fecha' => now('America/Bogota')->addDays(40)->toDateString(), 'numero_ceremonias' => 1, 'operation_id' => (string) Str::uuid(),
+        ]];
+        $this->assertSame(['bien', '409'], $this->competir('insert into `eventos`', $accion, [$uno, $datos()], [$dos, $datos()]));
+        $this->assertSame(1, DB::table('eventos')->count());
+        $this->assertSame($uno->id, (int) DB::table('peticiones')->value('decidida_por'));
+    }
+
+    public function test_doble_envio_simultaneo_deja_una_sola_solicitud(): void
+    {
+        [$institucion, , $marta] = $this->colegio();
+        $datos = ['institucion' => $institucion, 'operacion' => (string) Str::uuid()];
+        $accion = 'app(App\Actions\PedirAMasterExpress::class)->crear($actor, $datos["institucion"], "consulta", ["mensaje" => "¿Hay togas?"], false, $datos["operacion"]);';
+        $this->assertSame(['bien', 'bien'], $this->competir('insert into `peticiones`', $accion, [$marta, $datos], [$marta, $datos]));
+        $this->assertSame(1, DB::table('peticiones')->count());
+    }
+
+    public function test_aprobar_y_retirar_a_la_vez_deja_un_solo_resultado(): void
+    {
+        [$institucion, $sede, $marta] = $this->colegio();
+        $peticion = $this->peticion($institucion, $sede, $marta);
+        $accion = 'isset($datos["retira"]) ? app(App\Actions\PedirAMasterExpress::class)->retirar($actor, $datos["institucion"], $datos["peticion"])
+            : app(App\Actions\DecidirPeticion::class)->rechazar($actor, $datos["peticion"], ["motivo" => "No se puede.", "operation_id" => $datos["operacion"]]);';
+        $datos = ['institucion' => $institucion, 'peticion' => $peticion, 'operacion' => (string) Str::uuid()];
+        $this->assertSame(['bien', '409'], $this->competir('update `peticiones`', $accion, [$this->cuenta('administrador'), $datos], [$marta, $datos + ['retira' => true]]));
+        $this->assertSame('no_aprobada', DB::table('peticiones')->value('estado'));
+    }
+
     /**
      * El primero se detiene justo antes de escribir; el segundo llega mientras tanto. Devuelve «bien» o el código HTTP de cada uno.
      *
@@ -145,6 +179,26 @@ class InstitucionConcurrenciaTest extends TestCase
         $cuenta->roles()->attach(Rol::where('codigo', $rol)->firstOrFail()->id);
 
         return $cuenta->refresh();
+    }
+
+    /** @return array{0: int, 1: int, 2: User} */
+    private function colegio(): array
+    {
+        $marta = $this->cuenta('institucion');
+        $marta->forceFill(['email_verified_at' => now()])->save();
+        $institucion = DB::table('instituciones')->insertGetId(['nombre' => 'Colegio Concurrente', 'tipo' => 'colegio', 'nit' => '900123456']);
+        $sede = DB::table('sedes')->insertGetId(['institucion_id' => $institucion, 'nombre' => 'Principal']);
+        $solicitud = SolicitudInstitucional::query()->findOrFail($this->registro($marta->email));
+        $solicitud->forceFill(['estado' => 'aprobada', 'user_id' => $marta->id, 'institucion_id' => $institucion, 'sede_id' => $sede])->save();
+        DB::table('vinculos_institucionales')->insert(['user_id' => $marta->id, 'institucion_id' => $institucion, 'sede_id' => $sede, 'solicitud_id' => $solicitud->id, 'estado' => 'activo', 'nivel' => 'principal']);
+
+        return [$institucion, $sede, $marta->refresh()];
+    }
+
+    private function peticion(int $institucion, int $sede, User $autor): int
+    {
+        return DB::table('peticiones')->insertGetId(['institucion_id' => $institucion, 'sede_id' => $sede, 'autor_id' => $autor->id, 'tipo' => 'graduacion', 'estado' => 'en_revision',
+            'datos' => json_encode(['fecha' => now()->addDays(40)->toDateString()]), 'operation_id' => (string) Str::uuid(), 'huella' => str_repeat('b', 64), 'enviada_en' => now(), 'created_at' => now(), 'updated_at' => now()]);
     }
 
     private function registro(string $correo): int

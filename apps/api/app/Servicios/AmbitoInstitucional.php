@@ -4,6 +4,7 @@ namespace App\Servicios;
 
 use App\Models\Ceremonia;
 use App\Models\Evento;
+use App\Models\Peticion;
 use App\Models\Registro;
 use App\Models\User;
 use App\Models\VinculoInstitucional;
@@ -55,6 +56,21 @@ class AmbitoInstitucional
     {
         return Registro::query()->whereIn('registros.ceremonia_id', Ceremonia::query()->select('id')
             ->whereIn('evento_id', $this->eventos($vinculo)->select('eventos.id')));
+    }
+
+    /**
+     * Las de su ámbito. Sin sede las ve quien maneja toda la institución o quien la escribió; un borrador, solo su autor.
+     *
+     * @return Builder<Peticion>
+     */
+    public function peticiones(VinculoInstitucional $vinculo): Builder
+    {
+        return Peticion::query()->where('peticiones.institucion_id', $vinculo->institucion_id)
+            ->where(fn (Builder $visible) => $visible->where('peticiones.autor_id', $vinculo->user_id)
+                ->orWhere('peticiones.estado', '<>', Peticion::BORRADOR))
+            ->when(! $vinculo->esPrincipal(), fn (Builder $propias) => $propias->where(fn (Builder $visible) => $visible
+                ->whereIn('peticiones.sede_id', $vinculo->sedesPermitidas()->pluck('id'))
+                ->orWhere(fn (Builder $sinSede) => $sinSede->whereNull('peticiones.sede_id')->where('peticiones.autor_id', $vinculo->user_id))));
     }
 
     public function evento(VinculoInstitucional $vinculo, int $evento, bool $bloquear = false): Evento

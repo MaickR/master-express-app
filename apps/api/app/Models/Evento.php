@@ -21,6 +21,49 @@ class Evento extends Model
         return now('America/Bogota')->toDateString();
     }
 
+    /**
+     * Lo que se puede contar fuera de Master Express. Sirve para «Como está hoy» y para saber qué cambió.
+     *
+     * @return array{fecha: string, lugar: ?string, ceremonias: list<array<string, mixed>>}
+     */
+    public function programacion(): array
+    {
+        return [
+            'fecha' => $this->fecha->toDateString(),
+            'lugar' => $this->lugar,
+            'ceremonias' => $this->ceremonias()->get()->map(fn (Ceremonia $fila): array => [
+                'id' => $fila->id, 'nombre' => $fila->nombre, 'hora' => $fila->hora === null ? null : substr($fila->hora, 0, 5),
+                'lugar' => $fila->lugar, 'graduandos_previstos' => $fila->graduandos_previstos, 'programas_previstos' => $fila->programas_previstos,
+            ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Qué cambió entre dos programaciones, campo por campo.
+     *
+     * @return list<array{campo: string, ceremonia: ?string, antes: mixed, despues: mixed}>
+     */
+    public static function cambios(array $antes, array $despues): array
+    {
+        $cambios = [];
+        foreach (['fecha', 'lugar'] as $campo) {
+            if ($antes[$campo] !== $despues[$campo]) {
+                $cambios[] = ['campo' => $campo, 'ceremonia' => null, 'antes' => $antes[$campo], 'despues' => $despues[$campo]];
+            }
+        }
+        $previas = array_column($antes['ceremonias'], null, 'id');
+        foreach ($despues['ceremonias'] as $fila) {
+            foreach (['nombre', 'hora', 'lugar', 'graduandos_previstos', 'programas_previstos'] as $campo) {
+                $previo = $previas[$fila['id']][$campo] ?? null;
+                if ($previo !== $fila[$campo]) {
+                    $cambios[] = ['campo' => $campo, 'ceremonia' => $fila['nombre'], 'antes' => $previo, 'despues' => $fila[$campo]];
+                }
+            }
+        }
+
+        return $cambios;
+    }
+
     public function estado(string $hoy): string
     {
         if ($this->cancelado_en !== null) {
@@ -50,6 +93,12 @@ class Evento extends Model
     public function ceremonias(): HasMany
     {
         return $this->hasMany(Ceremonia::class)->orderBy('orden');
+    }
+
+    /** @return HasMany<MovimientoGraduacion, $this> */
+    public function movimientos(): HasMany
+    {
+        return $this->hasMany(MovimientoGraduacion::class);
     }
 
     protected function casts(): array

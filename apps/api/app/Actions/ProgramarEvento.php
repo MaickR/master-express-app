@@ -5,6 +5,8 @@ namespace App\Actions;
 use App\Models\Ceremonia;
 use App\Models\Evento;
 use App\Models\Institucion;
+use App\Models\MovimientoGraduacion;
+use App\Models\PeticionMensaje;
 use App\Models\User;
 use App\Servicios\PorConfirmar;
 use Illuminate\Support\Arr;
@@ -93,6 +95,8 @@ class ProgramarEvento
                 $ceremonia = $evento->ceremonias()->make($datos);
                 throw_unless($ceremonia->save(), RuntimeException::class, 'No se pudo guardar la ceremonia.');
             }
+
+            MovimientoGraduacion::anotar($evento, $actorVigente, PeticionMensaje::MASTER_EXPRESS, 'creada');
 
             return $evento;
         }, 3);

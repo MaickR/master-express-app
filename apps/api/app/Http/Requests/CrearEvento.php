@@ -22,6 +22,12 @@ class CrearEvento extends FormRequest
 
     public function rules(): array
     {
+        return self::reglas((int) $this->input('numero_ceremonias'));
+    }
+
+    /** Las usa también la aprobación de una graduación pedida por la institución. */
+    public static function reglas(int $ceremonias): array
+    {
         return [
             'evento' => ['required', 'array:institucion_id,sede_id,fecha,lugar,numero_ceremonias,ceremonias,operation_id,confirmar_repetida'],
             'evento.institucion_id' => ['required', 'integer', 'min:1'],
@@ -29,11 +35,12 @@ class CrearEvento extends FormRequest
             'evento.fecha' => ['required', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
             'evento.lugar' => ['nullable', 'string', 'max:255'],
             'evento.numero_ceremonias' => ['required', 'integer', 'between:1,6'],
-            'evento.ceremonias' => ['sometimes', 'array', 'list', 'size:'.((int) $this->input('numero_ceremonias'))],
-            'evento.ceremonias.*' => ['array:nombre,hora,lugar,graduandos_previstos,responsable,observaciones'],
+            'evento.ceremonias' => ['sometimes', 'array', 'list', 'size:'.$ceremonias],
+            'evento.ceremonias.*' => ['array:nombre,hora,lugar,graduandos_previstos,programas_previstos,responsable,observaciones'],
             'evento.ceremonias.*.nombre' => ['nullable', 'string', 'max:255'],
             'evento.ceremonias.*.lugar' => ['nullable', 'string', 'max:255'],
             'evento.ceremonias.*.graduandos_previstos' => ['nullable', 'integer', 'between:0,4294967295'],
+            'evento.ceremonias.*.programas_previstos' => ['nullable', 'string', 'max:255'],
             'evento.ceremonias.*.responsable' => ['nullable', 'string', 'max:120'],
             'evento.ceremonias.*.observaciones' => ['nullable', 'string', 'max:2000'],
             'evento.ceremonias.*.hora' => ['nullable', 'date_format:H:i'],
@@ -43,6 +50,11 @@ class CrearEvento extends FormRequest
     }
 
     public function messages(): array
+    {
+        return self::mensajes();
+    }
+
+    public static function mensajes(): array
     {
         return [
             'evento.required' => 'Envía los datos de programación del evento.',

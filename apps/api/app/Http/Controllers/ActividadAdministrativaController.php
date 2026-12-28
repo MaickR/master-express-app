@@ -101,6 +101,8 @@ class ActividadAdministrativaController extends Controller
             'instituciones' => [
                 DB::table('solicitudes_institucionales as x')->whereNotNull('x.decidida_en')
                     ->selectRaw("'instituciones' fuente, x.id id, x.decidida_por actor_id, x.estado accion, CAST(x.id AS CHAR) referencia, x.razon_social entidad, x.decidida_en fecha, x.estado resultado, CASE WHEN x.decidida_por IS NOT NULL THEN 'administrador' END rol_historico"),
+                DB::table('peticiones as x')->join('instituciones as i', 'i.id', '=', 'x.institucion_id')->whereNotNull('x.decidida_por')
+                    ->selectRaw("'peticiones' fuente, x.id id, x.decidida_por actor_id, CONCAT('peticion-', REPLACE(x.estado, '_', '-')) accion, LPAD(x.id, 4, '0') referencia, i.nombre entidad, x.decidida_en fecha, x.estado resultado, 'administrador' rol_historico"),
             ],
         ];
         if (Schema::hasTable('auditoria_paquetes')) {

@@ -25,6 +25,8 @@ class EventoResource extends JsonResource
             $this->mergeWhen($request->routeIs('eventos.show', 'eventos.store', 'eventos.update', 'eventos.cancelar'), fn (): array => [
                 'datos_ceremonias_habilitados' => $request->attributes->getBoolean('datos_ceremonias_habilitados'),
                 'revision' => $this->revision,
+                // * Con número: la pidió la institución. Sin número: la creó Master Express.
+                'peticion' => $this->peticion_id === null ? null : ['id' => $this->peticion_id, 'numero' => str_pad((string) $this->peticion_id, 4, '0', STR_PAD_LEFT)],
                 'total_inscripciones' => $this->ceremonias->sum(fn ($ceremonia) => $ceremonia->registros->count()),
                 'graduandos_previstos' => $this->graduandos_previstos,
                 'responsable' => $this->responsable,

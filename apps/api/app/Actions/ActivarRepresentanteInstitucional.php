@@ -12,10 +12,11 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 
 class ActivarRepresentanteInstitucional
 {
-    public function __construct(private readonly RevocarSesiones $revocar) {}
+    public function __construct(private readonly RevocarSesiones $revocar, private readonly PedirAMasterExpress $pedir) {}
 
     public function ejecutar(#[\SensitiveParameter] array $datos): bool
     {
@@ -48,6 +49,9 @@ class ActivarRepresentanteInstitucional
                     Rol::query()->where('codigo', 'institucion')->sole(['id'])->id,
                 ]);
                 $vinculo->forceFill(['estado' => VinculoInstitucional::ACTIVO])->save();
+                if (trim($datos['dato_por_corregir'] ?? '') !== '') {
+                    $this->pedir->avisarDatoMal($vinculo, $datos['dato_por_corregir'], (string) Str::uuid());
+                }
                 $solicitud->forceFill(['activada_en' => now()])->save();
                 HistorialCorreo::registrar('activacion', 'completada', (string) $solicitud->id);
             });

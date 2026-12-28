@@ -150,7 +150,7 @@ class DecidirSolicitudInstitucional
     /**
      * Invita a un representante. Los datos ya van llenos: la persona los revisa y crea su contraseña.
      *
-     * @param  array{representante: string, cargo?: ?string, email: string, telefono?: ?string, nivel?: ?string, sedes?: list<int>}  $datos
+     * @param  array{representante: string, cargo?: ?string, email: string, telefono?: ?string, nivel?: ?string, sedes?: list<int>, comprobacion?: string}  $datos
      */
     public function invitar(User $actor, int $institucionId, array $datos): SolicitudInstitucional
     {
@@ -191,7 +191,7 @@ class DecidirSolicitudInstitucional
                 'requiere_activacion' => $activacion,
                 'decidida_por' => $responsable->id,
                 'decidida_en' => now(),
-                'comprobacion' => 'Invitación de Administración.',
+                'comprobacion' => $datos['comprobacion'] ?? 'Invitación de Administración.',
                 'institucion_id' => $institucion->id,
                 'sede_id' => $sede->id,
                 'activada_en' => $activacion ? null : now(),

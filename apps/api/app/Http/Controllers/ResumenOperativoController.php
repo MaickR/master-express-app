@@ -7,6 +7,7 @@ use App\Models\Evento;
 use App\Models\Graduando;
 use App\Models\Institucion;
 use App\Models\Paquete;
+use App\Models\Peticion;
 use App\Models\Registro;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
@@ -33,7 +34,7 @@ class ResumenOperativoController extends Controller
                     'suspendidos' => (clone $colaboradores)->where('activa', false)->count(),
                 ],
                 'graduandos' => null, 'eventos' => null, 'paquetes' => null, 'instituciones' => null,
-                'solicitudes_pendientes' => null,
+                'solicitudes_pendientes' => null, 'peticiones_por_decidir' => null,
             ];
 
             if (Gate::allows('viewAny', Graduando::class)) {
@@ -60,6 +61,7 @@ class ResumenOperativoController extends Controller
             }
             if (Gate::allows('viewAny', SolicitudInstitucional::class)) {
                 $datos['solicitudes_pendientes'] = SolicitudInstitucional::where('estado', SolicitudInstitucional::PENDIENTE)->count();
+                $datos['peticiones_por_decidir'] = Peticion::where('estado', Peticion::EN_REVISION)->count();
             }
 
             return response()->json($datos, headers: ['Cache-Control' => 'no-store, private']);

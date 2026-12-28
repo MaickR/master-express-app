@@ -11,6 +11,7 @@ use App\Http\Controllers\DecisionInstitucionalController;
 use App\Http\Controllers\EventosController;
 use App\Http\Controllers\GastosController;
 use App\Http\Controllers\GraduandosController;
+use App\Http\Controllers\Institucion\SolicitudesController;
 use App\Http\Controllers\InstitucionesController;
 use App\Http\Controllers\InventarioTallerController;
 use App\Http\Controllers\MiInstitucionController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\MiPerfilController;
 use App\Http\Controllers\MiSesionController;
 use App\Http\Controllers\PagosGastosController;
 use App\Http\Controllers\PaquetesController;
+use App\Http\Controllers\PeticionesController;
 use App\Http\Controllers\ProduccionTallerController;
 use App\Http\Controllers\RegistrosController;
 use App\Http\Controllers\ReportesOperativosController;
@@ -153,6 +155,34 @@ Route::middleware('auth:web')->prefix('mi-institucion')->controller(MiInstitucio
         Route::get('/vinculos/{vinculo}/eventos/{evento}', 'evento')
             ->whereNumber(['vinculo', 'evento'])->name('mi-institucion.eventos.show');
     });
+
+// * Solicitudes del portal. El número de institución solo elige cuál, si la cuenta tiene varias.
+Route::middleware('auth:web')->prefix('mi-institucion/{institucion}')->whereNumber('institucion')->controller(SolicitudesController::class)
+    ->group(function (): void {
+        Route::middleware('throttle:120,1,institucion-portal:')->group(function (): void {
+            Route::get('/solicitudes', 'index')->name('mi-institucion.solicitudes');
+            Route::get('/solicitudes/{peticion}', 'show')->whereNumber('peticion')->name('mi-institucion.solicitudes.ver');
+        });
+        Route::middleware('throttle:30,1,institucion-envios:')->group(function (): void {
+            Route::post('/solicitudes', 'store')->name('mi-institucion.solicitudes.crear');
+            Route::post('/solicitudes/{peticion}', 'guardar')->whereNumber('peticion')->name('mi-institucion.solicitudes.guardar');
+            Route::post('/solicitudes/{peticion}/envio', 'enviar')->whereNumber('peticion')->name('mi-institucion.solicitudes.enviar');
+            Route::post('/solicitudes/{peticion}/respuesta', 'responder')->whereNumber('peticion')->name('mi-institucion.solicitudes.responder');
+            Route::post('/solicitudes/{peticion}/retiro', 'retirar')->whereNumber('peticion')->name('mi-institucion.solicitudes.retirar');
+            Route::post('/sedes', 'agregarSede')->name('mi-institucion.sedes');
+        });
+    });
+Route::middleware('auth:web')->prefix('administracion/peticiones')->controller(PeticionesController::class)->group(function (): void {
+    Route::middleware('throttle:120,1,peticiones-consulta:')->group(function (): void {
+        Route::get('/', 'index')->name('peticiones.index');
+        Route::get('/{peticion}', 'show')->whereNumber('peticion')->name('peticiones.show');
+    });
+    Route::middleware('throttle:30,1,peticiones-decision:')->group(function (): void {
+        Route::post('/{peticion}/aprobacion', 'aprobar')->whereNumber('peticion')->name('peticiones.aprobar');
+        Route::post('/{peticion}/pregunta', 'preguntar')->whereNumber('peticion')->name('peticiones.preguntar');
+        Route::post('/{peticion}/rechazo', 'rechazar')->whereNumber('peticion')->name('peticiones.rechazar');
+    });
+});
 
 Route::middleware(['auth:web', 'throttle:30,1'])->prefix('mi-perfil')->controller(MiPerfilController::class)->group(function (): void {
     Route::get('/', 'show');
