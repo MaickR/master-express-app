@@ -1,6 +1,6 @@
 import { useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, CalendarCheck, CheckCheck, ChevronLeft, CircleHelp, Hourglass, Inbox, Link2, MessagesSquare, ThumbsDown } from 'lucide-react';
+import { Building2, CalendarCheck, CheckCheck, ChevronLeft, CircleHelp, Hourglass, Inbox, Link2, MessagesSquare, ThumbsDown, UserSearch } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import SolicitudesInstitucionales from '@/features/paneles/SolicitudesInstitucionales.jsx';
@@ -9,6 +9,7 @@ import { EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo } from '@/share
 import { Paginador } from '@/shared/components/paginador';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import { ListadosPorRevisar } from './admin-listados';
 import { fechaLarga, hoyEnColombia, lasHoras } from './fechas';
 import { Conversacion, Pedido } from './pedido';
 import { accesoPerdido, enviar, leer, parametros, useEnvio } from './peticiones-http';
@@ -21,16 +22,16 @@ const TrabajoDeEvento = TrabajoDeEventoJs as unknown as ComponentType<{ actorId:
 type Navegar = (destino: string, filtro?: string | Record<string, string>) => void;
 
 export default function AdminSolicitudes({ actorId, navegar, inicial }: { actorId: number; navegar: Navegar; inicial?: string }) {
-  const [seccion, elegirSeccion] = useState(inicial === 'registros' ? 'registros' : 'pedidos');
+  const [seccion, elegirSeccion] = useState(inicial === 'registros' || inicial === 'listados' ? inicial : 'pedidos');
   const [abierta, abrir] = useState<number | null>(null);
   if (abierta !== null) return <Decidir key={abierta} id={abierta} actorId={actorId} navegar={navegar} volver={() => abrir(null)} />;
   return <section aria-label="Solicitudes de instituciones" className="grid gap-4">
     <EncabezadoOperativo titulo="Solicitudes de instituciones" icono={Inbox} ayuda={<AyudaModulo id="solicitudes" />}
       descripcion="Lo que piden los colegios y las universidades. Nada cambia hasta que lo apruebes." />
     <SelectorVistas etiqueta="Tipo de solicitud" modo="vista" actual={seccion} alElegir={elegirSeccion} opciones={[
-      { id: 'pedidos', nombre: 'Graduaciones y cambios', icono: CalendarCheck }, { id: 'registros', nombre: 'Registros nuevos', icono: Building2 },
+      { id: 'pedidos', nombre: 'Graduaciones y cambios', icono: CalendarCheck }, { id: 'listados', nombre: 'Listados por revisar', icono: UserSearch }, { id: 'registros', nombre: 'Registros nuevos', icono: Building2 },
     ]} />
-    <div key={seccion} className="aparece">{seccion === 'pedidos' ? <Pedidos actorId={actorId} abrir={abrir} /> : <SolicitudesInstitucionales />}</div>
+    <div key={seccion} className="aparece">{seccion === 'pedidos' ? <Pedidos actorId={actorId} abrir={abrir} /> : seccion === 'listados' ? <ListadosPorRevisar actorId={actorId} /> : <SolicitudesInstitucionales />}</div>
   </section>;
 }
 
