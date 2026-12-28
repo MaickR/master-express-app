@@ -65,6 +65,21 @@ export function leerCsrf(): string {
 
 const camposSesion = ['email', 'password', 'password_confirmation', 'token'];
 
+let sesionAbierta = false;
+let apertura: Promise<void> | undefined;
+
+/**
+ * La primera respuesta de la página fija la cookie de sesión y las demás esperan por ella.
+ * Dos a la vez, sin cookie previa, abren dos sesiones: el token de una no sirve en la otra y Laravel responde 419.
+ */
+async function enSesion(enviar: () => Promise<Response>): Promise<Response> {
+  while (!sesionAbierta && apertura) await apertura;
+  if (sesionAbierta) return enviar();
+  const envio = enviar();
+  apertura = envio.then(() => { sesionAbierta = true; }, () => { apertura = undefined; });
+  return envio;
+}
+
 export async function solicitar(
   ruta: string, signal: AbortSignal, cuerpo?: object, camposValidacion: readonly string[] = camposSesion, csrfVerificado?: string,
 ): Promise<Response> {
@@ -87,7 +102,7 @@ export async function solicitar(
 
   let respuesta: Response;
   try {
-    respuesta = await fetch(origen + ruta, {
+    respuesta = await enSesion(() => fetch(origen + ruta, {
       method: cuerpo ? 'POST' : 'GET',
       headers,
       credentials: 'include',
@@ -95,7 +110,7 @@ export async function solicitar(
       redirect: 'error',
       body: cuerpo ? JSON.stringify(cuerpo) : undefined,
       signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
-    });
+    }));
   } catch {
     throw new ErrorSesion(0);
   }
