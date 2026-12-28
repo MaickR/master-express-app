@@ -118,6 +118,7 @@ Route::middleware(['auth:web', 'throttle:30,1,taller-registro:'])->prefix('talle
     Route::post('/inventario/inspecciones', 'inspeccion');
     Route::post('/inventario/diferencias', 'diferencia');
     Route::post('/renglones/{renglon}/ingresos', 'ingreso')->whereNumber('renglon');
+    Route::post('/renglones/{renglon}/entregas', 'entrega')->whereNumber('renglon');
     Route::post('/renglones/{renglon}/apartados', 'apartar')->whereNumber('renglon');
     Route::post('/apartados/{apartado}/liberacion', 'liberar')->whereNumber('apartado');
     Route::post('/apartados/{apartado}/salidas', 'salida')->whereNumber('apartado');

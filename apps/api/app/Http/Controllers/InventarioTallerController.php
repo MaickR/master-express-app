@@ -95,6 +95,19 @@ class InventarioTallerController extends Controller
         ])));
     }
 
+    /** Guardar lo que falte, separar y entregar o prestar, en una sola operación. */
+    public function entrega(Request $request, int $renglon): JsonResponse
+    {
+        return $this->responder($this->inventario->entregar($this->cuenta($request), $renglon, $request->validate([
+            'intencion' => ['required', 'uuid'],
+            'revision' => ['required', 'integer', 'min:1'],
+            'revision_existencia' => ['required', 'integer', 'min:1'],
+            'ubicacion_id' => ['required', 'integer', 'min:1'],
+            'cantidad' => self::ENTERO,
+            'registro_id' => ['nullable', 'integer', 'min:1'],
+        ])));
+    }
+
     public function consumo(Request $request): JsonResponse
     {
         return $this->responder($this->inventario->consumir($this->cuenta($request), $request->validate([

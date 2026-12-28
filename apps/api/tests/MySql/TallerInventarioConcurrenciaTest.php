@@ -57,6 +57,27 @@ class TallerInventarioConcurrenciaTest extends TestCase
             $this->assertSame(3, (int) DB::table('existencias_taller')->where('id', $existencia)->value('apartadas'));
             $this->assertSame(1, DB::table('apartados_taller')->count());
 
+            // Doble toque en «Entregar»: una sola salida, un solo préstamo y la misma constancia.
+            $this->reiniciar();
+            DB::table('renglones_preparacion')->whereIn('id', [$r1, $r2])->update(['colectivo_por_hacer' => 0, 'colectivo_listas' => 10]);
+            $pedido = ['accion' => 'entregas', 'actor' => $uno, 'renglon' => $r1, 'revision' => 1, 'revision_existencia' => $revision(), 'cantidad' => 3, 'intencion' => (string) Str::uuid()];
+            $salidas = $this->competir($pedido, $pedido, 'operaciones_taller', 'users', 'compitiendo');
+            $this->assertSame([200, 200], [$this->http($salidas[0]), $this->http($salidas[1])], $salidas[0].$salidas[1]);
+            $this->assertSame(1, (int) str_contains($salidas[0], 'recuperada:1') + (int) str_contains($salidas[1], 'recuperada:1'));
+            $fila = DB::table('existencias_taller')->where('id', $existencia)->first();
+            $this->assertSame([5, 0, 3, 1, 1], [(int) $fila->aptas, (int) $fila->apartadas, (int) DB::table('salidas_taller')->where('renglon_id', $r1)->sum('cantidad'),
+                DB::table('custodias_taller')->where('renglon_id', $r1)->count(), DB::table('operaciones_taller')->where('renglon_id', $r1)->count()]);
+
+            // Dos ceremonias entregan a la vez las últimas ocho: solo una lo logra.
+            $this->reiniciar();
+            $rev = $revision();
+            $salidas = $this->competir(
+                ['accion' => 'entregas', 'actor' => $uno, 'renglon' => $r1, 'revision' => 1, 'revision_existencia' => $rev, 'cantidad' => 8, 'intencion' => (string) Str::uuid()],
+                ['accion' => 'entregas', 'actor' => $dos, 'renglon' => $r2, 'revision' => 1, 'revision_existencia' => $rev, 'cantidad' => 8, 'intencion' => (string) Str::uuid()],
+                'apartados_taller', 'existencias_taller', 'compitiendo');
+            $this->assertSame([200, 409], [$this->http($salidas[0]), $this->http($salidas[1])], $salidas[0].$salidas[1]);
+            $this->assertSame([0, 8], [(int) DB::table('existencias_taller')->where('id', $existencia)->value('aptas'), (int) DB::table('salidas_taller')->whereIn('renglon_id', [$r1, $r2])->sum('cantidad')]);
+
             // Revocación antes del bloqueo de la escritura: la escritura queda rechazada.
             $this->reiniciar();
             $concesion = (int) DB::table('concesiones_ubicacion_taller')->where('cuenta_id', $uno)->value('id');
@@ -166,6 +187,8 @@ class TallerInventarioConcurrenciaTest extends TestCase
     private function reiniciar(): void
     {
         DB::table('movimientos_inventario')->where('ubicacion_id', $this->ids['ubicacion'])->delete();
+        DB::table('salidas_taller')->whereIn('renglon_id', [$this->ids['r1'], $this->ids['r2']])->delete();
+        DB::table('custodias_taller')->where('ubicacion_id', $this->ids['ubicacion'])->delete();
         DB::table('apartados_taller')->where('ubicacion_id', $this->ids['ubicacion'])->delete();
         DB::table('operaciones_taller')->where('ubicacion_id', $this->ids['ubicacion'])->delete();
         DB::table('existencias_taller')->where('id', $this->ids['existencia'])->update(['aptas' => 8, 'apartadas' => 0, 'revision' => 1]);
@@ -265,7 +288,8 @@ class TallerInventarioConcurrenciaTest extends TestCase
                     $cuenta = App\Models\User::query()->findOrFail($pedido['actor']);
                     $app['auth']->guard('web')->setUser($cuenta);
                     $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
-                    $solicitud = Illuminate\Http\Request::create('/api/taller/renglones/'.$pedido['renglon'].'/apartados', 'POST', [
+                    $solicitud = Illuminate\Http\Request::create('/api/taller/renglones/'.$pedido['renglon'].($pedido['accion'] === 'entregas' ? '/entregas' : '/apartados'), 'POST', [
+                        'revision_existencia' => (int) ($pedido['revision_existencia'] ?? 0),
                         'intencion' => $pedido['intencion'], 'revision' => (int) $pedido['revision'],
                         'ubicacion_id' => (int) $pedido['ubicacion'], 'cantidad' => (int) $pedido['cantidad'],
                     ]);

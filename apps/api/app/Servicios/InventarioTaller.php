@@ -118,10 +118,43 @@ class InventarioTaller
         $cancelada = $this->ceremoniaCancelada($ceremonia);
         $ubicaciones = $this->ubicacionesDe($actor->id);
         $idsUbicacion = $ubicaciones->pluck('id')->map(fn ($id) => (int) $id)->all();
-        $renglones = DB::table('renglones_preparacion as renglon')
+
+        return [
+            'generado_en' => now()->toIso8601String(),
+            'cancelada' => $cancelada,
+            'data' => $this->prendasFisicas(fn ($consulta) => $consulta->where('necesidad.ceremonia_id', $ceremonia), $ubicaciones, $cancelada),
+            'incidencias' => $this->listaIncidencias($idsUbicacion, $ceremonia),
+        ];
+    }
+
+    /**
+     * Cuántas prendas de cada trabajo se pueden entregar hoy y qué falta para las demás. Usa la misma lectura de la ceremonia:
+     * Hoy nunca ofrece una entrega que la ficha o el servidor vayan a rechazar.
+     *
+     * @param  list<int>  $renglones  trabajos que la cuenta ya puede ver
+     * @return array<int, array{entregables: int, sin_contar: int}>
+     */
+    public function salidasPosibles(User $actor, array $renglones): array
+    {
+        $this->exigirOperador($actor);
+        $ubicaciones = $this->ubicacionesDe($actor->id);
+        if ($renglones === [] || $ubicaciones->isEmpty()) {
+            return [];
+        }
+
+        return collect($this->prendasFisicas(fn ($consulta) => $consulta->whereIn('renglon.id', $renglones), $ubicaciones, false))
+            ->mapWithKeys(fn (array $fila) => [$fila['id'] => ['entregables' => $fila['entregables'], 'sin_contar' => $fila['sin_contar']]])->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function prendasFisicas(callable $filtro, $ubicaciones, bool $cancelada): array
+    {
+        $idsUbicacion = $ubicaciones->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $consulta = DB::table('renglones_preparacion as renglon')
             ->join('necesidades_preparacion as necesidad', 'necesidad.id', '=', 'renglon.necesidad_id')
-            ->join('articulos_taller as articulo', 'articulo.id', '=', 'renglon.articulo_id')
-            ->where('necesidad.ceremonia_id', $ceremonia)
+            ->join('articulos_taller as articulo', 'articulo.id', '=', 'renglon.articulo_id');
+        $filtro($consulta);
+        $renglones = $consulta
             ->where('renglon.estado', 'confirmado')
             ->orderBy('renglon.id')
             ->get([
@@ -154,7 +187,7 @@ class InventarioTaller
         $custodias = $ids === [] ? collect() : DB::table('custodias_taller')->whereIn('renglon_id', $ids)->get()->groupBy('renglon_id');
         $abiertas = $ids === [] ? collect() : $this->filasCustodiasPendientes(fn ($consulta) => $consulta->whereIn('custodia.renglon_id', $ids))->groupBy('renglon_id');
 
-        $data = $renglones->map(function ($fila) use ($apartados, $listasIndividuales, $personas, $salidas, $ubicaciones, $idsUbicacion, $cancelada, $existencias, $movimientos, $custodias, $abiertas) {
+        return $renglones->map(function ($fila) use ($apartados, $listasIndividuales, $personas, $salidas, $ubicaciones, $idsUbicacion, $cancelada, $existencias, $movimientos, $custodias, $abiertas) {
             $propios = $apartados->get($fila->id, collect());
             $pendientes = (int) $propios->sum('pendientes');
             $entregadas = (int) $propios->sum('entregadas');
@@ -162,6 +195,9 @@ class InventarioTaller
             $confirmadas = (int) $fila->cantidad_confirmada;
             $listas = (int) $fila->colectivo_listas + (int) ($listasIndividuales[$fila->id] ?? 0);
             $porCubrir = max(0, $confirmadas - $pendientes - $entregadas - $prestadas);
+            $porIngresar = $this->seHaceEnTaller($fila) ? max(0, $listas - (int) $fila->ingresadas_inventario) : 0;
+            // * Tope de una entrega en un paso: lo ya separado más lo que todavía se puede separar.
+            $alcanzan = fn (int $separadas, int $usables): int => $separadas + ($fila->activo ? min($porCubrir, $usables + $porIngresar) : 0);
             $disponibles = [];
             foreach ($ubicaciones as $ubicacion) {
                 $clave = $fila->articulo_id.'|'.$ubicacion->id;
@@ -182,7 +218,13 @@ class InventarioTaller
                         $restriccion = $perdidasPorDano > 0 ? 'dano' : 'otro_trabajo';
                     }
                 }
+                $separadas = (int) $propios->where('ubicacion_id', $ubicacion->id)->sum('pendientes');
                 $disponibles[] = [
+                    'separadas' => $separadas,
+                    'separadas_otras' => $contada ? max(0, (int) $existencia->apartadas - $separadas) : 0,
+                    'danadas' => $contada ? (int) $existencia->danadas : 0,
+                    'por_revisar' => $contada ? (int) $existencia->por_inspeccionar : 0,
+                    'alcanzan' => $contada && ! $cancelada ? $alcanzan($separadas, $usables) : 0,
                     'ubicacion_id' => (int) $ubicacion->id,
                     'ubicacion' => $ubicacion->nombre,
                     'contada' => $contada,
@@ -196,6 +238,7 @@ class InventarioTaller
             $contadas = count(array_filter($disponibles, fn (array $sitio): bool => $sitio['contada']));
             $visibles = $contadas === 0 ? null : array_sum(array_column($disponibles, 'disponibles'));
             $salidasRenglon = $salidas->get($fila->id, collect());
+            $porSalir = max(0, $listas - (int) $salidasRenglon->sum('total'));
             $salidasColectivas = (int) $salidasRenglon->whereNull('registro_id')->sum('total');
             $porPersona = $salidasRenglon->whereNotNull('registro_id')->mapWithKeys(fn ($s) => [(int) $s->registro_id => (int) $s->total]);
             $devueltas = (int) $custodias->get($fila->id, collect())->sum(fn ($c) => $c->devueltas_aptas + $c->devueltas_danadas + $c->devueltas_inspeccion);
@@ -218,6 +261,8 @@ class InventarioTaller
                 'listas' => $listas,
                 'ingresadas' => (int) $fila->ingresadas_inventario,
                 'por_ingresar' => max(0, $listas - (int) $fila->ingresadas_inventario),
+                'por_salir' => $porSalir,
+                'entregables' => $contadas === 0 || $cancelada ? 0 : min($porSalir, $alcanzan((int) array_sum(array_column($disponibles, 'separadas')), (int) $visibles)),
                 'apartadas' => $pendientes,
                 'entregadas' => $entregadas,
                 'prestadas' => $prestadas,
@@ -254,13 +299,6 @@ class InventarioTaller
                 'cancelada' => $cancelada,
             ];
         })->values()->all();
-
-        return [
-            'generado_en' => now()->toIso8601String(),
-            'cancelada' => $cancelada,
-            'data' => $data,
-            'incidencias' => $this->listaIncidencias($idsUbicacion, $ceremonia),
-        ];
     }
 
     // ---------------------------------------------------------------- Escritura de Taller
@@ -279,7 +317,7 @@ class InventarioTaller
             function (User $cuenta, ?object $renglon, object $sitio) use ($articuloId, $aptas, $danadas, $inspeccion): array {
                 $articulo = $this->articulo($articuloId, true);
                 $existencia = $this->existencia($articulo->id, $sitio->id, true);
-                abort_if($existencia->conteo_inicial_en !== null, 409, 'Este artículo ya tiene conteo inicial en esta ubicación. Los cambios posteriores se registran como movimientos.');
+                abort_if($existencia->conteo_inicial_en !== null, 409, 'Estas prendas ya se habían contado en este lugar. Mira la cantidad que quedó anotada.');
                 $ahora = now();
                 DB::table('existencias_taller')->where('id', $existencia->id)->update([
                     'conteo_inicial_en' => $ahora, 'conteo_inicial_por' => $cuenta->id,
@@ -288,12 +326,12 @@ class InventarioTaller
                 ]);
                 $total = $aptas + $danadas + $inspeccion;
                 $texto = $total === 0
-                    ? 'Quedó registrado un conteo inicial en cero: no hay '.$this->nombreArticulo($articulo).' en '.$sitio->nombre.'.'
-                    : 'Quedó registrado el conteo inicial: '.$this->conteo($aptas, 'apta', 'aptas').', '.$this->conteo($danadas, 'dañada', 'dañadas').' y '.$inspeccion.' por inspeccionar.';
+                    ? 'Quedó anotado que no hay '.$this->nombreArticulo($articulo).' en '.$sitio->nombre.'.'
+                    : 'Quedaron contadas: '.$this->comoEstan($this->conteo($aptas, 'buena', 'buenas'), $aptas, $danadas, $inspeccion).'.';
 
                 return [
                     'resumen' => $texto,
-                    'movimientos' => [$this->movimientoNuevo('conteo_inicial', $cuenta, $articulo, $sitio, $existencia->id, $total, 'mixta', 'Conteo inicial', [
+                    'movimientos' => [$this->movimientoNuevo('conteo_inicial', $cuenta, $articulo, $sitio, $existencia->id, $total, 'mixta', 'Primer conteo', [
                         'detalle' => ['aptas' => $aptas, 'danadas' => $danadas, 'por_inspeccionar' => $inspeccion],
                     ])],
                 ];
@@ -314,10 +352,10 @@ class InventarioTaller
             function (User $cuenta, ?object $renglon, object $sitio) use ($articuloId, $cantidad, $tipo, $motivo): array {
                 $articulo = $this->articulo($articuloId, true);
                 if ($tipo === 'material') {
-                    abort_unless($articulo->modalidad === 'consumible', 422, 'Este artículo no es un material. Para prendas usa «Entrada de prendas terminadas».');
+                    abort_unless($articulo->modalidad === 'consumible', 422, 'Esto es una prenda, no un material. Anótala como prenda que llegó.');
                 } else {
-                    abort_if(in_array($articulo->modalidad, ['elaborado', 'personalizado'], true), 422, 'Esta prenda se elabora en Taller. Llévala al inventario desde su trabajo de producción, para que no se cuente dos veces.');
-                    abort_if($articulo->modalidad === 'consumible', 422, 'Este artículo es un material. Usa «Entrada de material».');
+                    abort_if($this->seHaceEnTaller($articulo), 422, 'Esta prenda se elabora en Taller. Guárdala desde su trabajo en Producción, para que no se cuente dos veces.');
+                    abort_if($articulo->modalidad === 'consumible', 422, 'Esto es un material, no una prenda. Anótalo como material que llegó.');
                 }
                 $existencia = $this->existenciaContada($articulo->id, $sitio->id);
                 $this->actualizarExistencia($existencia, ['aptas' => (int) $existencia->aptas + $cantidad]);
@@ -337,31 +375,35 @@ class InventarioTaller
         $canonico = ['renglon_id' => $renglonId, 'ubicacion_id' => $ubicacion, 'cantidad' => $cantidad, 'revision' => (int) $datos['revision']];
 
         return $this->operar($actor, $datos['intencion'], 'ingreso-produccion', $canonico, $renglonId, null, $ubicacion,
-            function (User $cuenta, ?object $renglon, object $sitio) use ($cantidad, $datos): array {
-                abort_if((int) $renglon->revision !== (int) $datos['revision'], 409, 'El trabajo cambió mientras registrabas. Revisa las cantidades y vuelve a registrar.');
-                abort_unless($renglon->estado === 'confirmado' && $renglon->articulo_id !== null, 422, 'Este trabajo todavía no está confirmado.');
-                $articulo = $this->articulo((int) $renglon->articulo_id, true);
-                abort_unless(in_array($articulo->modalidad, ['elaborado', 'personalizado'], true), 422, 'Solo las prendas que se elaboran en Taller se llevan al inventario desde producción.');
-                $listas = $this->listasDe($renglon);
-                $libres = $listas - (int) $renglon->ingresadas_inventario;
-                abort_if($cantidad > $libres, 422, $libres === 0
-                    ? 'Todas las prendas listas de este trabajo ya están en el inventario.'
-                    : 'Solo hay '.$libres.' prendas listas que todavía no están en el inventario.');
-                $existencia = $this->existenciaContada($articulo->id, $sitio->id);
-                $this->actualizarExistencia($existencia, ['aptas' => (int) $existencia->aptas + $cantidad]);
-                DB::table('renglones_preparacion')->where('id', $renglon->id)->update([
-                    'ingresadas_inventario' => (int) $renglon->ingresadas_inventario + $cantidad,
-                    'revision' => (int) $renglon->revision + 1, 'updated_at' => now(),
-                ]);
-                $especificacion = $this->decodificar($renglon->especificacion);
+            fn (User $cuenta, ?object $renglon, object $sitio): array => $this->pasoGuardar($cuenta, $renglon, $sitio, $cantidad, (int) $datos['revision']));
+    }
 
-                return [
-                    'resumen' => $this->plural($cantidad, 'Entró', 'Entraron').' '.$cantidad.' '.$this->unidad($articulo, $cantidad).' de '.$this->nombreArticulo($articulo).' desde «'.$renglon->finalidad.'» a '.$sitio->nombre.'.',
-                    'movimientos' => [$this->movimientoNuevo('entrada_produccion', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'apta', 'Prendas listas de «'.$renglon->finalidad.'»', [
-                        'renglon_id' => $renglon->id, 'ceremonia_id' => $this->ceremoniaDe($renglon), 'especificacion' => $especificacion,
-                    ])],
-                ];
-            });
+    /** @return array<string, mixed> */
+    private function pasoGuardar(User $cuenta, object $renglon, object $sitio, int $cantidad, int $revision): array
+    {
+        abort_if((int) $renglon->revision !== $revision, 409, 'El trabajo cambió mientras registrabas. Revisa las cantidades y vuelve a registrar.');
+        abort_unless($renglon->estado === 'confirmado' && $renglon->articulo_id !== null, 422, 'Este trabajo todavía no está confirmado.');
+        $articulo = $this->articulo((int) $renglon->articulo_id, true);
+        abort_unless($this->seHaceEnTaller($articulo), 422, 'Solo las prendas que se hacen en Taller se guardan desde Producción.');
+        $listas = $this->listasDe($renglon);
+        $libres = $listas - (int) $renglon->ingresadas_inventario;
+        abort_if($cantidad > $libres, 422, $libres === 0
+            ? 'Todas las terminadas de este trabajo ya están guardadas en la bodega.'
+            : 'Solo hay '.$libres.' terminadas sin guardar en la bodega.');
+        $existencia = $this->existenciaContada($articulo->id, $sitio->id);
+        $this->actualizarExistencia($existencia, ['aptas' => (int) $existencia->aptas + $cantidad]);
+        DB::table('renglones_preparacion')->where('id', $renglon->id)->update([
+            'ingresadas_inventario' => (int) $renglon->ingresadas_inventario + $cantidad,
+            'revision' => (int) $renglon->revision + 1, 'updated_at' => now(),
+        ]);
+        $especificacion = $this->decodificar($renglon->especificacion);
+
+        return [
+            'resumen' => $this->plural($cantidad, 'Entró', 'Entraron').' '.$cantidad.' '.$this->unidad($articulo, $cantidad).' de '.$this->nombreArticulo($articulo).' desde «'.$renglon->finalidad.'» a '.$sitio->nombre.'.',
+            'movimientos' => [$this->movimientoNuevo('entrada_produccion', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'apta', 'Prendas terminadas de «'.$renglon->finalidad.'»', [
+                'renglon_id' => $renglon->id, 'ceremonia_id' => $this->ceremoniaDe($renglon), 'especificacion' => $especificacion,
+            ])],
+        ];
     }
 
     /** Consumo autorizado de material. */
@@ -383,7 +425,7 @@ class InventarioTaller
                 $this->actualizarExistencia($existencia, ['aptas' => (int) $existencia->aptas - $cantidad]);
 
                 return [
-                    'resumen' => 'Se registró el consumo de '.$cantidad.' '.$this->unidad($articulo, $cantidad).' de '.$this->nombreArticulo($articulo).'.',
+                    'resumen' => $this->plural($cantidad, 'Se usó', 'Se usaron').' '.$cantidad.' '.$this->unidad($articulo, $cantidad).' de '.$this->nombreArticulo($articulo).'.',
                     'movimientos' => [$this->movimientoNuevo('consumo', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'apta', $motivo)],
                 ];
             });
@@ -404,12 +446,12 @@ class InventarioTaller
                 $existencia = $this->existenciaContada($articulo->id, $sitio->id, (int) $datos['revision']);
                 $libres = (int) $existencia->aptas - (int) $existencia->apartadas;
                 abort_if($cantidad > $libres, 422, $libres === 0
-                    ? 'No hay unidades aptas libres. Si una apartada está dañada, libera primero ese apartado.'
-                    : 'Solo hay '.$libres.' aptas sin apartar. Si una apartada está dañada, libera primero ese apartado.');
+                    ? 'No hay prendas buenas sin separar. Si la dañada está separada para una ceremonia, primero deja de separarla.'
+                    : 'Solo hay '.$libres.' buenas sin separar. Si la dañada está separada para una ceremonia, primero deja de separarla.');
                 $this->actualizarExistencia($existencia, ['aptas' => (int) $existencia->aptas - $cantidad, 'danadas' => (int) $existencia->danadas + $cantidad]);
 
                 return [
-                    'resumen' => $this->plural($cantidad, 'Se separó', 'Se separaron').' '.$cantidad.' '.$this->unidad($articulo, $cantidad).' por daño. '.$this->plural($cantidad, 'No cuenta', 'No cuentan').' como disponible'.($cantidad === 1 ? '' : 's').'.',
+                    'resumen' => $this->plural($cantidad, 'Se puso aparte', 'Se pusieron aparte').' '.$cantidad.' '.$this->unidad($articulo, $cantidad).' por daño. Ya no '.$this->plural($cantidad, 'cuenta', 'cuentan').' para usar.',
                     'movimientos' => [$this->movimientoNuevo('dano', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'danada', $motivo)],
                     'incidencias' => [['tipo' => 'dano', 'articulo_id' => $articulo->id, 'ubicacion_id' => $sitio->id, 'cantidad' => $cantidad, 'descripcion' => $motivo]],
                 ];
@@ -422,7 +464,7 @@ class InventarioTaller
         $aptas = $this->cantidad($datos['aptas'] ?? 0, 'aptas', true);
         $danadas = $this->cantidad($datos['danadas'] ?? 0, 'danadas', true);
         if ($aptas + $danadas === 0) {
-            throw ValidationException::withMessages(['aptas' => 'Indica cuántas quedaron aptas o dañadas.']);
+            throw ValidationException::withMessages(['aptas' => 'Escribe cuántas están bien o dañadas.']);
         }
         $ubicacion = (int) $datos['ubicacion_id'];
         $articuloId = (int) $datos['articulo_id'];
@@ -433,7 +475,7 @@ class InventarioTaller
                 $articulo = $this->articulo($articuloId, false);
                 $existencia = $this->existenciaContada($articulo->id, $sitio->id, (int) $datos['revision']);
                 $pendientes = (int) $existencia->por_inspeccionar;
-                abort_if($aptas + $danadas > $pendientes, 422, 'Solo hay '.$pendientes.' por inspeccionar.');
+                abort_if($aptas + $danadas > $pendientes, 422, 'Solo hay '.$pendientes.' por revisar.');
                 $this->actualizarExistencia($existencia, [
                     'por_inspeccionar' => $pendientes - $aptas - $danadas,
                     'aptas' => (int) $existencia->aptas + $aptas,
@@ -441,8 +483,8 @@ class InventarioTaller
                 ]);
 
                 return [
-                    'resumen' => 'Inspección registrada: '.$this->conteo($aptas, 'apta', 'aptas').' y '.$this->conteo($danadas, 'dañada', 'dañadas').'.',
-                    'movimientos' => [$this->movimientoNuevo('inspeccion', $cuenta, $articulo, $sitio, $existencia->id, $aptas + $danadas, 'mixta', 'Inspección', [
+                    'resumen' => 'Quedaron revisadas: '.$aptas.' bien y '.$this->conteo($danadas, 'dañada', 'dañadas').'.',
+                    'movimientos' => [$this->movimientoNuevo('inspeccion', $cuenta, $articulo, $sitio, $existencia->id, $aptas + $danadas, 'mixta', 'Revisión de prendas', [
                         'detalle' => ['aptas' => $aptas, 'danadas' => $danadas],
                     ])],
                 ];
@@ -464,7 +506,7 @@ class InventarioTaller
                 $this->existenciaContada($articulo->id, $sitio->id);
 
                 return [
-                    'resumen' => 'Quedó reportada la diferencia. El saldo no cambió: la corrección necesita una decisión de Administración.',
+                    'resumen' => 'Quedó avisado que las cuentas no cuadran. Las cantidades no cambiaron: Administración decide cómo corregirlas.',
                     'incidencias' => [['tipo' => 'diferencia', 'articulo_id' => $articulo->id, 'ubicacion_id' => $sitio->id, 'cantidad' => $cantidad, 'descripcion' => $descripcion]],
                 ];
             });
@@ -478,46 +520,52 @@ class InventarioTaller
         $canonico = ['renglon_id' => $renglonId, 'ubicacion_id' => $ubicacion, 'cantidad' => $cantidad, 'revision' => (int) $datos['revision']];
 
         return $this->operar($actor, $datos['intencion'], 'apartar', $canonico, $renglonId, null, $ubicacion,
-            function (User $cuenta, ?object $renglon, object $sitio) use ($cantidad, $datos): array {
-                abort_unless($renglon->estado === 'confirmado' && $renglon->articulo_id !== null, 422, 'Esta necesidad todavía no está confirmada.');
-                $ceremonia = $this->ceremoniaDe($renglon);
-                abort_if($this->ceremoniaCancelada($ceremonia), 422, 'La ceremonia está cancelada: no se aparta ni se despacha. Las devoluciones siguen permitidas.');
-                $articulo = $this->articulo((int) $renglon->articulo_id, true);
-                $existencia = $this->existenciaContada($articulo->id, $sitio->id, (int) $datos['revision']);
-                $cubiertas = (int) DB::table('apartados_taller')->where('renglon_id', $renglon->id)->lockForUpdate()
-                    ->selectRaw('COALESCE(SUM(pendientes + entregadas + prestadas), 0) as total')->value('total');
-                $porCubrir = (int) $renglon->cantidad_confirmada - $cubiertas;
-                abort_if($porCubrir <= 0, 422, 'Esta necesidad ya está cubierta. No hace falta apartar más.');
-                abort_if($cantidad > $porCubrir, 422, 'Solo faltan '.$porCubrir.' para cubrir esta necesidad.');
-                $libres = (int) $existencia->aptas - (int) $existencia->apartadas;
-                abort_if($cantidad > $libres, 422, $libres === 0
-                    ? 'No hay '.$this->nombreArticulo($articulo).' disponibles en '.$sitio->nombre.'.'
-                    : 'Solo hay '.$libres.' disponibles en '.$sitio->nombre.'. Aparta esa cantidad y el resto queda como faltante.');
-                if ($articulo->modalidad === 'personalizado') {
-                    // ! Una prenda personalizada solo se aparta con lo que este trabajo llevó a ESTA ubicación: no se mezcla con las de otros trabajos.
-                    [$propias, $perdidasPorDano] = $this->propiasDelTrabajo((int) $renglon->id, $articulo->id, $sitio->id);
-                    abort_if($cantidad > $propias, 422, match (true) {
-                        $perdidasPorDano > 0 => 'Esta prenda es personalizada: en '.$sitio->nombre.' se separaron piezas por daño sin saber de qué trabajo eran. De este trabajo '.($propias > 0 ? 'solo se pueden apartar '.$propias.'.' : 'no queda ninguna que se pueda asegurar.'),
-                        $propias <= 0 => 'Esta prenda es personalizada: en '.$sitio->nombre.' no hay prendas de este trabajo. Llévalas al inventario desde Producción o aparta en la ubicación donde están.',
-                        default => 'Esta prenda es personalizada: en '.$sitio->nombre.' solo hay '.$propias.' de este trabajo.',
-                    });
-                }
-                $this->actualizarExistencia($existencia, ['apartadas' => (int) $existencia->apartadas + $cantidad]);
-                $ahora = now();
-                $apartado = DB::table('apartados_taller')->insertGetId([
-                    'renglon_id' => $renglon->id, 'ceremonia_id' => $ceremonia, 'existencia_id' => $existencia->id,
-                    'articulo_id' => $articulo->id, 'ubicacion_id' => $sitio->id, 'cantidad' => $cantidad, 'pendientes' => $cantidad,
-                    'creado_por' => $cuenta->id, 'created_at' => $ahora, 'updated_at' => $ahora,
-                ]);
-                $faltan = $porCubrir - $cantidad;
+            fn (User $cuenta, ?object $renglon, object $sitio): array => $this->pasoSeparar($cuenta, $renglon, $sitio, $cantidad, (int) $datos['revision']));
+    }
 
-                return [
-                    'resumen' => $this->plural($cantidad, 'Quedó apartada', 'Quedaron apartadas').' '.$cantidad.' para «'.$renglon->finalidad.'» en '.$sitio->nombre.'.'.($faltan > 0 ? ' '.$this->plural($faltan, 'Falta', 'Faltan').' '.$faltan.' por cubrir.' : ' La necesidad quedó cubierta.'),
-                    'movimientos' => [$this->movimientoNuevo('apartado', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'apta', 'Apartado para «'.$renglon->finalidad.'»', [
-                        'renglon_id' => $renglon->id, 'ceremonia_id' => $ceremonia, 'apartado_id' => $apartado,
-                    ])],
-                ];
+    /** Sin revisión cuando la entrega en un paso ya comprobó la existencia bloqueada. @return array<string, mixed> */
+    private function pasoSeparar(User $cuenta, object $renglon, object $sitio, int $cantidad, ?int $revision, int $recienGuardadas = 0): array
+    {
+        abort_unless($renglon->estado === 'confirmado' && $renglon->articulo_id !== null, 422, 'Esta prenda todavía no está confirmada.');
+        $ceremonia = $this->ceremoniaDe($renglon);
+        abort_if($this->ceremoniaCancelada($ceremonia), 422, 'La ceremonia está cancelada: ya no se separan ni se entregan prendas. Lo prestado sí se puede recibir.');
+        $articulo = $this->articulo((int) $renglon->articulo_id, true);
+        $existencia = $this->existenciaContada($articulo->id, $sitio->id, $revision);
+        $cubiertas = (int) DB::table('apartados_taller')->where('renglon_id', $renglon->id)->lockForUpdate()
+            ->selectRaw('COALESCE(SUM(pendientes + entregadas + prestadas), 0) as total')->value('total');
+        $porCubrir = (int) $renglon->cantidad_confirmada - $cubiertas;
+        abort_if($porCubrir <= 0, 422, 'Esta ceremonia ya tiene separadas todas las que necesita.');
+        abort_if($cantidad > $porCubrir, 422, 'Solo faltan '.$porCubrir.' por separar para esta ceremonia.');
+        $libres = (int) $existencia->aptas - (int) $existencia->apartadas;
+        abort_if($cantidad > $libres, 422, $libres === 0
+            ? 'No hay '.$this->nombreArticulo($articulo).' disponibles en '.$sitio->nombre.'.'
+            : 'Solo hay '.$libres.' disponibles en '.$sitio->nombre.'. Separa esa cantidad y anota las que faltan.');
+        if ($articulo->modalidad === 'personalizado') {
+            // ! Una prenda personalizada solo se aparta con lo que este trabajo llevó a ESTA ubicación: no se mezcla con las de otros trabajos.
+            [$propias, $perdidasPorDano] = $this->propiasDelTrabajo((int) $renglon->id, $articulo->id, $sitio->id);
+            // * Lo guardado en esta misma operación todavía no está entre los movimientos.
+            $propias += $recienGuardadas;
+            abort_if($cantidad > $propias, 422, match (true) {
+                $perdidasPorDano > 0 => 'Esta prenda es personalizada: en '.$sitio->nombre.' se separaron piezas por daño sin saber de qué trabajo eran. De este trabajo '.($propias > 0 ? 'solo se pueden usar '.$propias.'.' : 'no queda ninguna que se pueda asegurar.'),
+                $propias <= 0 => 'Esta prenda es personalizada: en '.$sitio->nombre.' no hay prendas de este trabajo. Guárdalas desde Producción o búscalas en el lugar donde están.',
+                default => 'Esta prenda es personalizada: en '.$sitio->nombre.' solo hay '.$propias.' de este trabajo.',
             });
+        }
+        $this->actualizarExistencia($existencia, ['apartadas' => (int) $existencia->apartadas + $cantidad]);
+        $ahora = now();
+        $apartado = DB::table('apartados_taller')->insertGetId([
+            'renglon_id' => $renglon->id, 'ceremonia_id' => $ceremonia, 'existencia_id' => $existencia->id,
+            'articulo_id' => $articulo->id, 'ubicacion_id' => $sitio->id, 'cantidad' => $cantidad, 'pendientes' => $cantidad,
+            'creado_por' => $cuenta->id, 'created_at' => $ahora, 'updated_at' => $ahora,
+        ]);
+        $faltan = $porCubrir - $cantidad;
+
+        return [
+            'resumen' => $this->plural($cantidad, 'Quedó separada', 'Quedaron separadas').' '.$cantidad.' para «'.$renglon->finalidad.'» en '.$sitio->nombre.'.'.($faltan > 0 ? ' '.$this->plural($faltan, 'Falta', 'Faltan').' '.$faltan.' por separar.' : ' Ya están todas.'),
+            'movimientos' => [$this->movimientoNuevo('apartado', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'apta', 'Separadas para «'.$renglon->finalidad.'»', [
+                'renglon_id' => $renglon->id, 'ceremonia_id' => $ceremonia, 'apartado_id' => $apartado,
+            ])],
+        ];
     }
 
     /**
@@ -578,7 +626,7 @@ class InventarioTaller
     public function liberar(User $actor, int $apartadoId, array $datos): array
     {
         $cantidad = $this->cantidad($datos['cantidad'] ?? null, 'cantidad');
-        $motivo = $this->motivo($datos['motivo'] ?? '', 'motivo', 'Escribe por qué se libera.');
+        $motivo = $this->motivo($datos['motivo'] ?? '', 'motivo', 'Escribe por qué ya no se separan.');
         $previo = DB::table('apartados_taller')->where('id', $apartadoId)->first(['renglon_id', 'ubicacion_id']);
         abort_if($previo === null, 404);
         $canonico = ['apartado_id' => $apartadoId, 'cantidad' => $cantidad, 'motivo' => $motivo, 'revision' => (int) $datos['revision']];
@@ -588,7 +636,7 @@ class InventarioTaller
                 $articulo = $this->articulo((int) $renglon->articulo_id, false);
                 $existencia = $this->existenciaBloqueada($articulo->id, $sitio->id);
                 $apartado = $this->apartado($apartadoId, (int) $datos['revision']);
-                abort_if($cantidad > (int) $apartado->pendientes, 422, $this->plural((int) $apartado->pendientes, 'Solo queda ', 'Solo quedan ').$apartado->pendientes.$this->plural((int) $apartado->pendientes, ' apartada', ' apartadas').' sin despachar.');
+                abort_if($cantidad > (int) $apartado->pendientes, 422, $this->plural((int) $apartado->pendientes, 'Solo queda ', 'Solo quedan ').$apartado->pendientes.$this->plural((int) $apartado->pendientes, ' separada', ' separadas').' sin entregar.');
                 $this->actualizarExistencia($existencia, ['apartadas' => (int) $existencia->apartadas - $cantidad]);
                 DB::table('apartados_taller')->where('id', $apartado->id)->update([
                     'pendientes' => (int) $apartado->pendientes - $cantidad, 'liberadas' => (int) $apartado->liberadas + $cantidad,
@@ -596,7 +644,7 @@ class InventarioTaller
                 ]);
 
                 return [
-                    'resumen' => $this->plural($cantidad, 'Se liberó', 'Se liberaron').' '.$cantidad.'. '.$this->plural($cantidad, 'Vuelve a estar disponible', 'Vuelven a estar disponibles').' en '.$sitio->nombre.'.',
+                    'resumen' => $this->plural($cantidad, 'Dejó de estar separada', 'Dejaron de estar separadas').' '.$cantidad.'. '.$this->plural($cantidad, 'Se puede usar', 'Se pueden usar').' otra vez'.' en '.$sitio->nombre.'.',
                     'movimientos' => [$this->movimientoNuevo('liberacion', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'apta', $motivo, [
                         'renglon_id' => $renglon->id, 'ceremonia_id' => (int) $apartado->ceremonia_id, 'apartado_id' => $apartado->id,
                     ])],
@@ -617,64 +665,157 @@ class InventarioTaller
         $canonico = ['apartado_id' => $apartadoId, 'cantidad' => $cantidad, 'registro_id' => $registro, 'revision' => (int) $datos['revision']];
 
         return $this->operar($actor, $datos['intencion'], 'salida', $canonico, (int) $previo->renglon_id, null, (int) $previo->ubicacion_id,
-            function (User $cuenta, ?object $renglon, object $sitio) use ($apartadoId, $cantidad, $registro, $datos): array {
-                $ceremonia = $this->ceremoniaDe($renglon);
-                abort_if($this->ceremoniaCancelada($ceremonia), 422, 'La ceremonia está cancelada: no se entrega ni se presta. Las devoluciones siguen permitidas.');
-                $articulo = $this->articulo((int) $renglon->articulo_id, false);
-                $existencia = $this->existenciaBloqueada($articulo->id, $sitio->id);
-                $apartado = $this->apartado($apartadoId, (int) $datos['revision']);
-                abort_if($cantidad > (int) $apartado->pendientes, 422, $this->plural((int) $apartado->pendientes, 'Solo queda ', 'Solo quedan ').$apartado->pendientes.$this->plural((int) $apartado->pendientes, ' apartada', ' apartadas').' para despachar.');
-                $persona = null;
-                if ($registro === null) {
-                    $salidas = (int) DB::table('salidas_taller')->where('renglon_id', $renglon->id)->whereNull('registro_id')->sum('cantidad');
-                    $listas = (int) $renglon->colectivo_listas - $salidas;
-                    abort_if($cantidad > $listas, 422, $listas <= 0
-                        ? 'No hay prendas del grupo marcadas como listas en Producción. Registra primero la preparación.'
-                        : 'Solo hay '.$listas.$this->plural($listas, ' del grupo preparada', ' del grupo preparadas').' y sin despachar. Registra la preparación del resto en Producción.');
-                } else {
-                    $persona = $this->personaLista($renglon->id, $registro);
-                    $salidas = (int) DB::table('salidas_taller')->where('renglon_id', $renglon->id)->where('registro_id', $registro)->sum('cantidad');
-                    $listas = (int) $persona->cantidad - $salidas;
-                    abort_if($cantidad > $listas, 422, $listas <= 0
-                        ? 'A '.$persona->nombre_completo.' ya se le despachó lo preparado.'
-                        : 'Para '.$persona->nombre_completo.' solo hay '.$listas.$this->plural($listas, ' preparada', ' preparadas').' sin despachar.');
-                }
-                $prestamo = $this->retornable($articulo);
-                $this->actualizarExistencia($existencia, [
-                    'aptas' => (int) $existencia->aptas - $cantidad,
-                    'apartadas' => (int) $existencia->apartadas - $cantidad,
-                ]);
-                DB::table('apartados_taller')->where('id', $apartado->id)->update([
-                    'pendientes' => (int) $apartado->pendientes - $cantidad,
-                    $prestamo ? 'prestadas' : 'entregadas' => (int) $apartado->{$prestamo ? 'prestadas' : 'entregadas'} + $cantidad,
-                    'revision' => (int) $apartado->revision + 1, 'updated_at' => now(),
-                ]);
-                $custodia = null;
-                $ahora = now();
-                if ($prestamo) {
-                    $custodia = DB::table('custodias_taller')->insertGetId([
-                        'apartado_id' => $apartado->id, 'renglon_id' => $renglon->id, 'ceremonia_id' => $ceremonia, 'existencia_id' => $existencia->id,
-                        'articulo_id' => $articulo->id, 'ubicacion_id' => $sitio->id, 'registro_id' => $registro, 'prestadas' => $cantidad,
-                        'created_at' => $ahora, 'updated_at' => $ahora,
-                    ]);
-                }
-                DB::table('salidas_taller')->insert([
-                    'apartado_id' => $apartado->id, 'renglon_id' => $renglon->id, 'registro_id' => $registro,
-                    'tipo' => $prestamo ? 'prestamo' : 'entrega', 'cantidad' => $cantidad, 'custodia_id' => $custodia, 'created_at' => $ahora,
-                ]);
-                $destino = $persona === null ? '«'.$renglon->finalidad.'»' : $persona->nombre_completo;
+            fn (User $cuenta, ?object $renglon, object $sitio): array => $this->pasoEntregar($cuenta, $renglon, $sitio, $apartadoId, $cantidad, $registro, (int) $datos['revision']));
+    }
 
-                return [
-                    'resumen' => $prestamo
-                        ? $this->plural($cantidad, 'Se prestó', 'Se prestaron').' '.$cantidad.' para '.$destino.'. '.$this->plural($cantidad, 'Queda pendiente', 'Quedan pendientes').' de devolución.'
-                        : $this->plural($cantidad, 'Se entregó', 'Se entregaron').' '.$cantidad.' para '.$destino.'. La entrega es definitiva.',
-                    'movimientos' => [$this->movimientoNuevo($prestamo ? 'prestamo' : 'entrega', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'apta',
-                        ($prestamo ? 'Préstamo para ' : 'Entrega para ').$destino, [
-                            'renglon_id' => $renglon->id, 'ceremonia_id' => $ceremonia, 'apartado_id' => $apartado->id, 'custodia_id' => $custodia,
-                            'registro_id' => $registro, 'especificacion' => $this->decodificar($renglon->especificacion),
-                        ])],
-                ];
+    /** @return array<string, mixed> */
+    private function pasoEntregar(User $cuenta, object $renglon, object $sitio, int $apartadoId, int $cantidad, ?int $registro, ?int $revision): array
+    {
+        $ceremonia = $this->ceremoniaDe($renglon);
+        abort_if($this->ceremoniaCancelada($ceremonia), 422, 'La ceremonia está cancelada: no se entrega ni se presta. Lo prestado sí se puede recibir.');
+        $articulo = $this->articulo((int) $renglon->articulo_id, false);
+        $existencia = $this->existenciaBloqueada($articulo->id, $sitio->id);
+        $apartado = $this->apartado($apartadoId, $revision);
+        abort_if($cantidad > (int) $apartado->pendientes, 422, $this->plural((int) $apartado->pendientes, 'Solo queda ', 'Solo quedan ').$apartado->pendientes.$this->plural((int) $apartado->pendientes, ' separada', ' separadas').' para entregar.');
+        $persona = $this->exigirListasParaSalir($renglon, $registro, $cantidad);
+        $prestamo = $this->retornable($articulo);
+        $this->actualizarExistencia($existencia, [
+            'aptas' => (int) $existencia->aptas - $cantidad,
+            'apartadas' => (int) $existencia->apartadas - $cantidad,
+        ]);
+        DB::table('apartados_taller')->where('id', $apartado->id)->update([
+            'pendientes' => (int) $apartado->pendientes - $cantidad,
+            $prestamo ? 'prestadas' : 'entregadas' => (int) $apartado->{$prestamo ? 'prestadas' : 'entregadas'} + $cantidad,
+            'revision' => (int) $apartado->revision + 1, 'updated_at' => now(),
+        ]);
+        $custodia = null;
+        $ahora = now();
+        if ($prestamo) {
+            $custodia = DB::table('custodias_taller')->insertGetId([
+                'apartado_id' => $apartado->id, 'renglon_id' => $renglon->id, 'ceremonia_id' => $ceremonia, 'existencia_id' => $existencia->id,
+                'articulo_id' => $articulo->id, 'ubicacion_id' => $sitio->id, 'registro_id' => $registro, 'prestadas' => $cantidad,
+                'created_at' => $ahora, 'updated_at' => $ahora,
+            ]);
+        }
+        DB::table('salidas_taller')->insert([
+            'apartado_id' => $apartado->id, 'renglon_id' => $renglon->id, 'registro_id' => $registro,
+            'tipo' => $prestamo ? 'prestamo' : 'entrega', 'cantidad' => $cantidad, 'custodia_id' => $custodia, 'created_at' => $ahora,
+        ]);
+        $destino = $persona === null ? '«'.$renglon->finalidad.'»' : $persona->nombre_completo;
+
+        return [
+            'resumen' => $this->fraseSalida($prestamo, $cantidad, $destino),
+            'movimientos' => [$this->movimientoNuevo($prestamo ? 'prestamo' : 'entrega', $cuenta, $articulo, $sitio, $existencia->id, $cantidad, 'apta',
+                ($prestamo ? 'Préstamo para ' : 'Entrega para ').$destino, [
+                    'renglon_id' => $renglon->id, 'ceremonia_id' => $ceremonia, 'apartado_id' => $apartado->id, 'custodia_id' => $custodia,
+                    'registro_id' => $registro, 'especificacion' => $this->decodificar($renglon->especificacion),
+                ])],
+        ];
+    }
+
+    /**
+     * Entrega o préstamo en un solo paso: guarda en la bodega lo que falte, lo separa y registra la salida.
+     * Todo ocurre en una transacción con las mismas reglas de las acciones sueltas: si algo falla, no queda nada.
+     *
+     * @param  array<string, mixed>  $datos
+     * @return array<string, mixed>
+     */
+    public function entregar(User $actor, int $renglonId, array $datos): array
+    {
+        $cantidad = $this->cantidad($datos['cantidad'] ?? null, 'cantidad');
+        $registro = isset($datos['registro_id']) ? (int) $datos['registro_id'] : null;
+        $ubicacion = (int) $datos['ubicacion_id'];
+        $canonico = ['renglon_id' => $renglonId, 'ubicacion_id' => $ubicacion, 'cantidad' => $cantidad, 'registro_id' => $registro,
+            'revision' => (int) $datos['revision'], 'revision_existencia' => (int) $datos['revision_existencia']];
+
+        return $this->operar($actor, $datos['intencion'], 'entrega-completa', $canonico, $renglonId, null, $ubicacion,
+            function (User $cuenta, ?object $renglon, object $sitio) use ($cantidad, $registro, $datos): array {
+                abort_if((int) $renglon->revision !== (int) $datos['revision'], 409, 'El trabajo cambió mientras registrabas. Mira las cantidades y vuelve a intentarlo.');
+                abort_unless($renglon->estado === 'confirmado' && $renglon->articulo_id !== null, 422, 'Esta prenda todavía no está confirmada.');
+                abort_if($this->ceremoniaCancelada($this->ceremoniaDe($renglon)), 422, 'La ceremonia está cancelada: no se entrega ni se presta. Lo prestado sí se puede recibir.');
+                $articulo = $this->articulo((int) $renglon->articulo_id, false);
+                $existencia = $this->existenciaContada($articulo->id, $sitio->id, (int) $datos['revision_existencia']);
+                $persona = $this->exigirListasParaSalir($renglon, $registro, $cantidad);
+                $separadas = DB::table('apartados_taller')->where('renglon_id', $renglon->id)->where('ubicacion_id', $sitio->id)
+                    ->where('pendientes', '>', 0)->orderBy('id')->lockForUpdate()->get();
+                $movimientos = [];
+                $guardadas = 0;
+                $nuevas = max(0, $cantidad - (int) $separadas->sum('pendientes'));
+                if ($nuevas > 0) {
+                    // * Solo se guarda lo que falta para esta cantidad: primero sale lo que ya está en la bodega.
+                    $guardadas = max(0, $nuevas - $this->usables($renglon, $articulo, $existencia, $sitio->id));
+                    if ($guardadas > 0) {
+                        $porGuardar = $this->seHaceEnTaller($articulo) ? max(0, $this->listasDe($renglon) - (int) $renglon->ingresadas_inventario) : 0;
+                        abort_if($guardadas > $porGuardar, 422, 'Ahora solo se pueden sacar '.($cantidad - $guardadas + $porGuardar).' de '.$sitio->nombre.' para esta ceremonia. No se guardó nada.');
+                        $movimientos = $this->pasoGuardar($cuenta, $renglon, $sitio, $guardadas, (int) $renglon->revision)['movimientos'];
+                    }
+                    $movimientos = [...$movimientos, ...$this->pasoSeparar($cuenta, $renglon, $sitio, $nuevas, null, $guardadas)['movimientos']];
+                }
+                $porSalir = $cantidad;
+                foreach (DB::table('apartados_taller')->where('renglon_id', $renglon->id)->where('ubicacion_id', $sitio->id)
+                    ->where('pendientes', '>', 0)->orderBy('id')->get(['id', 'pendientes']) as $apartado) {
+                    $parte = min($porSalir, (int) $apartado->pendientes);
+                    if ($parte === 0) {
+                        break;
+                    }
+                    $movimientos = [...$movimientos, ...$this->pasoEntregar($cuenta, $renglon, $sitio, (int) $apartado->id, $parte, $registro, null)['movimientos']];
+                    $porSalir -= $parte;
+                }
+                abort_if($porSalir > 0, 422, 'No se pudo completar la entrega. No se guardó nada.');
+
+                return ['resumen' => $this->fraseSalida($this->retornable($articulo), $cantidad, $persona === null ? '«'.$renglon->finalidad.'»' : $persona->nombre_completo),
+                    'guardadas' => $guardadas, 'movimientos' => $movimientos];
             });
+    }
+
+    private function fraseSalida(bool $prestamo, int $cantidad, string $destino): string
+    {
+        return $prestamo
+            ? $this->plural($cantidad, 'Se prestó', 'Se prestaron').' '.$cantidad.' para '.$destino.'. '.$this->plural($cantidad, 'Queda', 'Quedan').' por recibir cuando '.$this->plural($cantidad, 'vuelva', 'vuelvan').'.'
+            : $this->plural($cantidad, 'Se entregó', 'Se entregaron').' '.$cantidad.' para '.$destino.'. La entrega es definitiva.';
+    }
+
+    /** «3 bien, 1 dañada y 2 por revisar», sin nombrar lo que está en cero. */
+    private function comoEstan(string $buenas, int $aptas, int $danadas, int $inspeccion): string
+    {
+        return collect([$aptas > 0 ? $buenas : null, $danadas > 0 ? $this->conteo($danadas, 'dañada', 'dañadas') : null,
+            $inspeccion > 0 ? $inspeccion.' por revisar' : null])->filter()->join(', ', ' y ');
+    }
+
+    private function seHaceEnTaller(object $articulo): bool
+    {
+        return in_array($articulo->modalidad, ['elaborado', 'personalizado'], true);
+    }
+
+    /** Lo que este trabajo puede tomar hoy de un lugar ya contado. Las personalizadas, solo las suyas. */
+    private function usables(object $renglon, object $articulo, object $existencia, int $ubicacion): int
+    {
+        $libres = (int) $existencia->aptas - (int) $existencia->apartadas;
+
+        return $articulo->modalidad === 'personalizado'
+            ? min($libres, $this->propiasDelTrabajo((int) $renglon->id, (int) $articulo->id, $ubicacion)[0]) : $libres;
+    }
+
+    /** Solo sale lo terminado: del grupo o de la persona. @return object|null la persona, si es para una */
+    private function exigirListasParaSalir(object $renglon, ?int $registro, int $cantidad): ?object
+    {
+        if ($registro === null) {
+            $salidas = (int) DB::table('salidas_taller')->where('renglon_id', $renglon->id)->whereNull('registro_id')->sum('cantidad');
+            $listas = (int) $renglon->colectivo_listas - $salidas;
+            abort_if($cantidad > $listas, 422, $listas <= 0
+                ? 'No hay prendas del grupo terminadas. Primero márcalas como terminadas en Producción.'
+                : 'Del grupo solo hay '.$listas.$this->plural($listas, ' terminada', ' terminadas').' por entregar. Las demás todavía no están terminadas.');
+
+            return null;
+        }
+        $persona = $this->personaLista((int) $renglon->id, $registro);
+        $salidas = (int) DB::table('salidas_taller')->where('renglon_id', $renglon->id)->where('registro_id', $registro)->sum('cantidad');
+        $listas = (int) $persona->cantidad - $salidas;
+        abort_if($cantidad > $listas, 422, $listas <= 0
+            ? 'A '.$persona->nombre_completo.' ya se le entregó lo que estaba terminado.'
+            : 'Para '.$persona->nombre_completo.' solo hay '.$listas.$this->plural($listas, ' terminada', ' terminadas').' por entregar.');
+
+        return $persona;
     }
 
     /** Devolución completa o parcial de un préstamo, por condición. Siempre permitida, también si la ceremonia se canceló. */
@@ -684,7 +825,7 @@ class InventarioTaller
         $danadas = $this->cantidad($datos['danadas'] ?? 0, 'danadas', true);
         $inspeccion = $this->cantidad($datos['por_inspeccionar'] ?? 0, 'por_inspeccionar', true);
         if ($aptas + $danadas + $inspeccion === 0) {
-            throw ValidationException::withMessages(['aptas' => 'Indica cuántas vuelven y en qué condición.']);
+            throw ValidationException::withMessages(['aptas' => 'Escribe cuántas llegaron y cómo llegaron.']);
         }
         $previo = DB::table('custodias_taller')->where('id', $custodiaId)->first(['ubicacion_id']);
         abort_if($previo === null, 404);
@@ -699,7 +840,7 @@ class InventarioTaller
                 abort_if((int) $custodia->revision !== (int) $datos['revision'], 409, 'Este préstamo cambió mientras registrabas. Revisa lo pendiente y vuelve a registrar.');
                 $pendiente = (int) $custodia->prestadas - (int) $custodia->devueltas_aptas - (int) $custodia->devueltas_danadas - (int) $custodia->devueltas_inspeccion;
                 $total = $aptas + $danadas + $inspeccion;
-                abort_if($total > $pendiente, 422, $pendiente === 0 ? 'Este préstamo ya está devuelto por completo.' : $this->plural($pendiente, 'Solo queda ', 'Solo quedan ').$pendiente.$this->plural($pendiente, ' pendiente', ' pendientes').' de devolución en este préstamo.');
+                abort_if($total > $pendiente, 422, $pendiente === 0 ? 'Este préstamo ya se recibió completo.' : $this->plural($pendiente, 'Solo queda ', 'Solo quedan ').$pendiente.$this->plural($pendiente, ' prestada', ' prestadas').' por recibir.');
                 $this->actualizarExistencia($existencia, [
                     'aptas' => (int) $existencia->aptas + $aptas,
                     'danadas' => (int) $existencia->danadas + $danadas,
@@ -720,10 +861,10 @@ class InventarioTaller
                 ]] : [];
 
                 return [
-                    'resumen' => $this->plural($total, 'Se recibió', 'Se recibieron').' '.$total.': '.$this->conteo($aptas, 'apta', 'aptas').', '.$this->conteo($danadas, 'dañada', 'dañadas').' y '.$inspeccion.' por inspeccionar.'
-                        .($quedan > 0 ? ' '.$this->plural($quedan, 'Queda', 'Quedan').' '.$quedan.' '.$this->plural($quedan, 'pendiente', 'pendientes').' de devolución.' : ' El préstamo quedó devuelto por completo.'),
+                    'resumen' => $this->plural($total, 'Se recibió', 'Se recibieron').' '.$total.': '.$this->comoEstan($aptas.' bien', $aptas, $danadas, $inspeccion).'.'
+                        .($quedan > 0 ? ' '.$this->plural($quedan, 'Queda', 'Quedan').' '.$quedan.' por recibir.' : ' Ya volvieron todas.'),
                     'movimientos' => [$this->movimientoNuevo('devolucion', $cuenta, $articulo, $sitio, $existencia->id, $total,
-                        count($condiciones) === 1 ? array_values($condiciones)[0] : 'mixta', 'Devolución de «'.$renglonFila->finalidad.'»', [
+                        count($condiciones) === 1 ? array_values($condiciones)[0] : 'mixta', 'Vuelven de «'.$renglonFila->finalidad.'»', [
                             'renglon_id' => (int) $custodia->renglon_id, 'ceremonia_id' => (int) $custodia->ceremonia_id, 'apartado_id' => (int) $custodia->apartado_id,
                             'custodia_id' => $custodia->id, 'registro_id' => $custodia->registro_id === null ? null : (int) $custodia->registro_id,
                             'detalle' => ['aptas' => $aptas, 'danadas' => $danadas, 'por_inspeccionar' => $inspeccion],
@@ -904,7 +1045,7 @@ class InventarioTaller
 
                 return $constancia;
             }
-            abort_unless((bool) $sitio->activa, 422, 'Esta ubicación está inactiva y no admite movimientos nuevos.');
+            abort_unless((bool) $sitio->activa, 422, 'Este lugar ya no se usa. Elige otro o consulta con Administración.');
             $resultado = $aplicar($cuenta, $fila, $sitio);
             $movimientos = $resultado['movimientos'] ?? [];
             $incidencias = $resultado['incidencias'] ?? [];
@@ -917,13 +1058,11 @@ class InventarioTaller
             ]);
             $referencias = [];
             foreach ($movimientos as $movimiento) {
-                $existencia = DB::table('existencias_taller')->where('id', $movimiento['existencia_id'])->first();
-                $movimiento['saldo'] = json_encode($this->saldo($existencia), JSON_THROW_ON_ERROR);
+                $resultado['saldo'] = json_decode($movimiento['saldo'], true, 512, JSON_THROW_ON_ERROR);
                 $movimiento['operacion_id'] = $operacion;
                 $movimiento['created_at'] = $ahora;
                 $id = DB::table('movimientos_inventario')->insertGetId($movimiento);
                 $referencias[] = $this->referencia($id);
-                $resultado['saldo'] = $this->saldo($existencia);
             }
             foreach ($incidencias as $incidencia) {
                 $id = DB::table('incidencias_taller')->insertGetId($incidencia + [
@@ -942,7 +1081,7 @@ class InventarioTaller
         }));
     }
 
-    /** @param array<string, mixed> $extra */
+    /** Se llama después de cambiar los saldos: cada movimiento guarda cómo quedó la bodega en ese paso. @param array<string, mixed> $extra */
     private function movimientoNuevo(string $tipo, User $cuenta, object $articulo, object $sitio, int $existencia, int $cantidad, ?string $condicion, string $motivo, array $extra = []): array
     {
         return [
@@ -956,6 +1095,7 @@ class InventarioTaller
             'ubicacion_nombre' => $sitio->nombre,
             'especificacion' => isset($extra['especificacion']) ? json_encode($extra['especificacion'], JSON_THROW_ON_ERROR) : null,
             'detalle' => isset($extra['detalle']) ? json_encode($extra['detalle'], JSON_THROW_ON_ERROR) : null,
+            'saldo' => json_encode($this->saldo(DB::table('existencias_taller')->where('id', $existencia)->first()), JSON_THROW_ON_ERROR),
         ];
     }
 
@@ -980,8 +1120,8 @@ class InventarioTaller
     {
         $articulo = DB::table('articulos_taller')->where('id', $id)->first();
         abort_if($articulo === null, 404);
-        abort_if($exigirActivo && ! $articulo->activo, 422, 'Este artículo está inactivo. Su historial se conserva, pero no admite registros nuevos de este tipo.');
-        abort_unless($articulo->unidad_normalizada === self::UNIDAD, 422, 'Este artículo se mide en '.$articulo->unidad_base.'. Por ahora el inventario solo registra piezas enteras.');
+        abort_if($exigirActivo && ! $articulo->activo, 422, 'Esta prenda ya no se usa en el catálogo. Pide a Administración que la active.');
+        abort_unless($articulo->unidad_normalizada === self::UNIDAD, 422, 'Esto se mide en '.$articulo->unidad_base.'. Por ahora la bodega solo cuenta piezas enteras.');
 
         return $articulo;
     }
@@ -994,7 +1134,7 @@ class InventarioTaller
             DB::table('existencias_taller')->insert(['articulo_id' => $articulo, 'ubicacion_id' => $ubicacion, 'created_at' => $ahora, 'updated_at' => $ahora]);
             $fila = DB::table('existencias_taller')->where('articulo_id', $articulo)->where('ubicacion_id', $ubicacion)->lockForUpdate()->first();
         }
-        abort_if($fila === null, 422, 'Este artículo no tiene conteo inicial en esta ubicación. Regístralo antes de mover unidades.');
+        abort_if($fila === null, 422, 'Esta prenda no se ha contado en este lugar. Cuenta primero cuántas hay.');
 
         return $fila;
     }
@@ -1002,8 +1142,8 @@ class InventarioTaller
     private function existenciaContada(int $articulo, int $ubicacion, ?int $revision = null): object
     {
         $fila = $this->existencia($articulo, $ubicacion, false);
-        abort_if($fila->conteo_inicial_en === null, 422, 'Este artículo no tiene conteo inicial en esta ubicación. Regístralo antes de mover unidades.');
-        abort_if($revision !== null && (int) $fila->revision !== $revision, 409, 'Las existencias cambiaron mientras registrabas. Revisa las cantidades y vuelve a registrar.');
+        abort_if($fila->conteo_inicial_en === null, 422, 'Esta prenda no se ha contado en este lugar. Cuenta primero cuántas hay.');
+        abort_if($revision !== null && (int) $fila->revision !== $revision, 409, 'Las cantidades de la bodega cambiaron mientras registrabas. Míralas y vuelve a intentarlo.');
 
         return $fila;
     }
@@ -1014,11 +1154,11 @@ class InventarioTaller
         return $this->existencia($articulo, $ubicacion, false);
     }
 
-    private function apartado(int $id, int $revision): object
+    private function apartado(int $id, ?int $revision): object
     {
         $fila = DB::table('apartados_taller')->where('id', $id)->lockForUpdate()->first();
         abort_if($fila === null, 404);
-        abort_if((int) $fila->revision !== $revision, 409, 'Este apartado cambió mientras registrabas. Revisa las cantidades y vuelve a registrar.');
+        abort_if($revision !== null && (int) $fila->revision !== $revision, 409, 'Estas prendas cambiaron mientras registrabas. Mira las cantidades y vuelve a intentarlo.');
 
         return $fila;
     }
@@ -1031,7 +1171,7 @@ class InventarioTaller
         }
         $aptas = $cambios['aptas'] ?? (int) $existencia->aptas;
         $apartadas = $cambios['apartadas'] ?? (int) $existencia->apartadas;
-        abort_if($apartadas > $aptas, 422, 'No puede haber más apartadas que aptas en el almacén.');
+        abort_if($apartadas > $aptas, 422, 'No puede haber más separadas que guardadas.');
         DB::table('existencias_taller')->where('id', $existencia->id)->update($cambios + [
             'revision' => (int) $existencia->revision + 1, 'updated_at' => now(),
         ]);
@@ -1046,8 +1186,8 @@ class InventarioTaller
     private function personaLista(int $renglon, int $registro): object
     {
         $persona = $this->personasListas([$renglon])->get($renglon, collect())->firstWhere('registro_id', $registro);
-        abort_if($persona === null, 422, 'Esa persona no tiene prendas listas en este trabajo. Revisa la asignación en Producción.');
-        abort_if($persona->homonimo, 422, 'Hay otra persona con el mismo nombre y programa en este trabajo. Confirma la persona en Graduandos antes de despachar.');
+        abort_if($persona === null, 422, 'Esa persona no tiene prendas terminadas en este trabajo. Revísalo en Producción.');
+        abort_if($persona->homonimo, 422, 'Hay otra persona con el mismo nombre y programa en este trabajo. Pide a Administración que confirme cuál es antes de entregar.');
 
         return $persona;
     }

@@ -109,6 +109,7 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/taller/renglones/{renglon}/avisos', ['POST']],
             ['api/taller/renglones/{renglon}/avisos/{aviso}/cierre', ['POST']],
             ['api/taller/renglones/{renglon}/capacidad', ['POST']],
+            ['api/taller/renglones/{renglon}/entregas', ['POST']],
             ['api/taller/renglones/{renglon}/ingresos', ['POST']],
             ['api/taller/renglones/{renglon}/reconocimiento', ['POST']],
             ['api/administracion/reportes/{reporte}', ['GET', 'HEAD']],

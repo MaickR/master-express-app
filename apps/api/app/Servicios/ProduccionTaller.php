@@ -48,7 +48,7 @@ class ProduccionTaller
                 ->where('variante_normalizada', $articulo['variante_normalizada'])
                 ->lockForUpdate()->exists();
             if ($ocupada) {
-                throw ValidationException::withMessages(['referencia' => 'Ya existe un artículo con esa referencia y esa variante.']);
+                throw ValidationException::withMessages(['referencia' => 'Ya hay una prenda con ese código. Escribe uno distinto.']);
             }
             $ahora = now();
             $id = DB::table('articulos_taller')->insertGetId($articulo + [
@@ -56,7 +56,7 @@ class ProduccionTaller
                 'created_at' => $ahora, 'updated_at' => $ahora,
             ]);
 
-            return $this->constanciaDe($id, 'Quedó creado el artículo '.$articulo['nombre'].'.', [
+            return $this->constanciaDe($id, '«'.$articulo['nombre'].'» ya está en la lista.', [
                 'articulo' => $this->filaArticulo(DB::table('articulos_taller')->where('id', $id)->first()),
             ]);
         });
@@ -70,11 +70,11 @@ class ProduccionTaller
             $this->exigirAlgunaConcesion($cuenta->id);
             $fila = DB::table('articulos_taller')->where('id', $articulo)->lockForUpdate()->first();
             abort_if($fila === null, 404);
-            abort_unless((int) $fila->revision === $revision, 409, 'Otra persona ya actualizó este artículo. Vuelve a consultarlo.');
+            abort_unless((int) $fila->revision === $revision, 409, 'Otra persona cambió esta prenda. Mírala y vuelve a intentarlo.');
             DB::table('articulos_taller')->where('id', $articulo)->update([
                 'activo' => $activo, 'revision' => $revision + 1, 'updated_at' => now(),
             ]);
-            $texto = $activo ? 'volvió a estar activo' : 'quedó inactivo y conserva su historial';
+            $texto = $activo ? 'se puede volver a usar' : 'ya no se usa. Lo anotado se conserva';
 
             return $this->constanciaDe($articulo, $fila->nombre.' '.$texto.'.', [
                 'articulo' => $this->filaArticulo(DB::table('articulos_taller')->where('id', $articulo)->first()),
@@ -146,7 +146,7 @@ class ProduccionTaller
                 ->where('finalidad_normalizada', $this->claves->plegar($finalidad))
                 ->lockForUpdate()->exists();
             if ($duplicada) {
-                throw ValidationException::withMessages(['finalidad' => 'Ya existe una necesidad igual para ese artículo.']);
+                throw ValidationException::withMessages(['finalidad' => 'Esa prenda ya está anotada en esta ceremonia para lo mismo.']);
             }
             $confirmada = $estado === 'confirmado';
             $cantidad = $confirmada ? (int) $datos['cantidad'] : null;
@@ -225,7 +225,7 @@ class ProduccionTaller
             $comprometidas = (int) DB::table('apartados_taller')->where('renglon_id', $fila->id)->lockForUpdate()
                 ->selectRaw('COALESCE(SUM(pendientes + entregadas + prestadas), 0) as total')->value('total');
             if ($cantidad < $comprometidas) {
-                abort(422, 'No se puede dejar la cantidad por debajo de lo ya apartado, entregado o prestado ('.$comprometidas.'). Libera primero lo apartado que sobre.');
+                abort(422, 'No se puede dejar la cantidad por debajo de lo ya separado, entregado o prestado ('.$comprometidas.'). Primero deja de separar las que sobran.');
             }
             $porHacer = (int) $fila->colectivo_por_hacer + ($cantidad - $anterior);
             if ($porHacer < 0) {
@@ -281,7 +281,7 @@ class ProduccionTaller
             ->where('finalidad_normalizada', $fila->finalidad_normalizada)->where('id', '!=', $fila->id)
             ->lockForUpdate()->exists();
         if ($duplicada) {
-            throw ValidationException::withMessages(['finalidad' => 'Ya existe una necesidad igual para ese artículo.']);
+            throw ValidationException::withMessages(['finalidad' => 'Esa prenda ya está anotada en esta ceremonia para lo mismo.']);
         }
         $confirmada = $estado === 'confirmado';
         if ($confirmada) {
@@ -957,9 +957,10 @@ class ProduccionTaller
      * Hoy, Producción, la ficha y Administración suman con la misma regla: `prendas`.
      *
      * @param  list<array<string, mixed>>  $custodias  Préstamos por recibir ya autorizados por ubicación.
+     * @param  null|callable(list<int>): array<int, array{entregables: int, sin_contar: int}>  $salidas  Lo que la bodega permite entregar por trabajo.
      * @return array<string, mixed>
      */
-    public function resumen(User $actor, array $custodias = [], array $ubicaciones = []): array
+    public function resumen(User $actor, array $custodias = [], ?callable $salidas = null): array
     {
         $trabajos = $this->trabajos($actor, false);
         $conteos = $this->conteos($trabajos);
@@ -971,7 +972,7 @@ class ProduccionTaller
             'prendas' => $prendas,
             'por_ceremonia' => $this->porCeremonia($trabajos),
             'pasadas' => $this->pasadas($trabajos),
-            'tareas' => $this->tareas($actor, $trabajos, $custodias, $ubicaciones),
+            'tareas' => $this->tareas($actor, $trabajos, $custodias, $salidas === null ? [] : $salidas(array_column($trabajos, 'id'))),
         ];
     }
 
@@ -1051,19 +1052,15 @@ class ProduccionTaller
      *
      * @param  list<array<string, mixed>>  $trabajos
      * @param  list<array<string, mixed>>  $custodias
-     * @param  list<int>  $ubicaciones
+     * @param  array<int, array{entregables: int, sin_contar: int}>  $bodega
      * @return list<array<string, mixed>>
      */
-    private function tareas(User $actor, array $trabajos, array $custodias, array $ubicaciones): array
+    private function tareas(User $actor, array $trabajos, array $custodias, array $bodega): array
     {
         $hoy = Evento::fechaOperativa();
         $ids = array_column($trabajos, 'id');
         $salidas = $ids === [] ? collect() : DB::table('salidas_taller')->whereIn('renglon_id', $ids)
             ->groupBy('renglon_id')->selectRaw('renglon_id, SUM(cantidad) as total')->pluck('total', 'renglon_id');
-        $apartados = $ids === [] ? collect() : DB::table('apartados_taller')->whereIn('renglon_id', $ids)->groupBy('renglon_id')
-            ->selectRaw('renglon_id, SUM(pendientes) as pendientes, SUM(pendientes + entregadas + prestadas) as cubiertas')->get()->keyBy('renglon_id');
-        $alcance = $ids === [] || $ubicaciones === [] ? collect() : DB::table('apartados_taller')->whereIn('renglon_id', $ids)->whereIn('ubicacion_id', $ubicaciones)
-            ->groupBy('renglon_id')->selectRaw('renglon_id, SUM(pendientes) as total')->pluck('total', 'renglon_id');
         $tareas = [];
         foreach ($trabajos as $trabajo) {
             $vigente = $trabajo['situacion'] === 'vigente';
@@ -1088,22 +1085,17 @@ class ProduccionTaller
                     'urgente' => $fecha <= $hoy || ($trabajo['estimacion']['riesgo_jornadas'] ?? 0) > 0] + $base;
             }
             $porSalir = $trabajo['saldos']['listas'] - (int) ($salidas[$trabajo['id']] ?? 0);
-            if ($porSalir <= 0 || $ubicaciones === [] || $this->claves->plegar((string) $trabajo['unidad']) !== 'pieza') {
+            if ($porSalir <= 0 || ! isset($bodega[$trabajo['id']]) || $this->claves->plegar((string) $trabajo['unidad']) !== 'pieza') {
                 continue;
             }
-            $apartado = $apartados->get($trabajo['id']);
-            $porApartar = max(0, (int) $trabajo['saldos']['confirmadas'] - (int) ($apartado->cubiertas ?? 0));
-            $porGuardar = $base['se_hace'] ? max(0, $trabajo['saldos']['listas'] - $trabajo['ingresadas']) : 0;
+            // * Una sola tarea por prenda: entregar. Si todavía no se puede, dice qué falta: contar o reunir las que faltan.
             [$paso, $cantidad] = match (true) {
-                (int) ($alcance[$trabajo['id']] ?? 0) > 0 => ['entregar', min($porSalir, (int) $alcance[$trabajo['id']])],
-                $porGuardar > 0 => ['guardar', $porGuardar],
-                $porApartar > 0 && (int) ($apartado->pendientes ?? 0) === 0 => ['apartar', min($porSalir, $porApartar)],
-                default => [null, 0],
+                $bodega[$trabajo['id']]['entregables'] > 0 => ['entregar', min($porSalir, $bodega[$trabajo['id']]['entregables'])],
+                $bodega[$trabajo['id']]['sin_contar'] > 0 => ['contar', $porSalir],
+                default => ['faltan', $porSalir],
             };
-            if ($paso !== null) {
-                $tareas[] = ['tipo' => 'entregar', 'paso' => $paso, 'cantidad' => $cantidad, 'fecha' => $trabajo['fecha_ceremonia'], 'fecha_tipo' => 'ceremonia',
-                    'urgente' => $trabajo['fecha_ceremonia'] <= $hoy, 'se_presta' => $trabajo['se_presta']] + $base;
-            }
+            $tareas[] = ['tipo' => 'entregar', 'paso' => $paso, 'cantidad' => $cantidad, 'fecha' => $trabajo['fecha_ceremonia'], 'fecha_tipo' => 'ceremonia',
+                'urgente' => $trabajo['fecha_ceremonia'] <= $hoy, 'se_presta' => $trabajo['se_presta']] + $base;
         }
         foreach ($this->porDecidir($actor, $hoy) as $fila) {
             $tareas[] = [
@@ -1823,7 +1815,7 @@ class ProduccionTaller
         sort($campos);
         foreach ($campos as $campo) {
             if (! in_array($campo, self::CAMPOS, true)) {
-                throw ValidationException::withMessages(['campos' => 'Hay una característica que este artículo no puede pedir.']);
+                throw ValidationException::withMessages(['campos' => 'Uno de los datos marcados no se puede pedir.']);
             }
         }
         $variante = trim((string) ($datos['variante'] ?? ''));
@@ -1861,7 +1853,7 @@ class ProduccionTaller
     private function validarConfirmacion(array $datos): void
     {
         if (($datos['articulo_id'] ?? null) === null) {
-            throw ValidationException::withMessages(['articulo_id' => 'Elige el artículo antes de confirmar.']);
+            throw ValidationException::withMessages(['articulo_id' => 'Elige cuál prenda es.']);
         }
         $this->validarCantidad((int) ($datos['cantidad'] ?? 0));
     }
@@ -1879,9 +1871,9 @@ class ProduccionTaller
             return null;
         }
         $articulo = DB::table('articulos_taller')->where('id', $id)->lockForUpdate()->first();
-        abort_if($articulo === null, 422, 'Elige un artículo de preparación.');
+        abort_if($articulo === null, 422, 'Elige cuál prenda es.');
         if ($exigirActivo && ! $articulo->activo) {
-            abort(422, 'Ese artículo está inactivo y no admite necesidades nuevas.');
+            abort(422, 'Esa prenda ya no se usa. Actívala en Bodega, en Prendas, o elige otra.');
         }
 
         return $articulo;
@@ -1897,7 +1889,7 @@ class ProduccionTaller
                 continue;
             }
             if (! in_array($clave, self::CAMPOS, true) || ! in_array($clave, $permitidos, true)) {
-                throw ValidationException::withMessages(['especificacion' => 'Esa característica no aplica a este artículo.']);
+                throw ValidationException::withMessages(['especificacion' => 'Ese dato no se pide para esta prenda.']);
             }
             $texto = trim((string) $valor);
             if (mb_strlen($texto) > 120) {
@@ -1991,7 +1983,7 @@ class ProduccionTaller
         abort_unless((int) $fila->cantidad_confirmada === $saldos['por_hacer'] + $saldos['en_elaboracion'] + $saldos['listas'], 422, 'La operación dejaría las cantidades inconsistentes.');
         abort_unless($saldos['por_hacer'] >= 0 && $saldos['en_elaboracion'] >= 0 && $saldos['listas'] >= 0, 422, 'Una cantidad no puede quedar negativa.');
         // ! Lo que ya entró al inventario o salió hacia la ceremonia no puede volver a producción.
-        abort_if($saldos['listas'] < (int) ($fila->ingresadas_inventario ?? 0), 422, 'Esas prendas ya están en el inventario. Para rehacerlas, primero deben salir del inventario.');
+        abort_if($saldos['listas'] < (int) ($fila->ingresadas_inventario ?? 0), 422, 'Esas prendas ya están guardadas en la bodega. Ya no pueden volver a Producción.');
         $salidas = DB::table('salidas_taller')->where('renglon_id', $renglon)->groupBy('registro_id')->selectRaw('registro_id, SUM(cantidad) as total')->get();
         abort_if((int) $fila->colectivo_listas < (int) $salidas->whereNull('registro_id')->sum('total'), 422, 'Esas prendas ya se entregaron o prestaron. No pueden volver a producción.');
         foreach ($salidas->whereNotNull('registro_id') as $salida) {

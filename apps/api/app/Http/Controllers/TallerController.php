@@ -42,7 +42,7 @@ class TallerController extends Controller
             'produccion' => $this->produccion->resumen(
                 $cuenta,
                 $this->inventario->custodias($cuenta, [])['data'],
-                array_column($this->inventario->ubicaciones($cuenta)['data'], 'id'),
+                fn (array $renglones): array => $this->inventario->salidasPosibles($cuenta, $renglones),
             ),
             'hay_mas' => $total > $filas->count(),
             'ceremonias' => $filas->map(fn ($fila) => $this->ambito->proyectarCeremonia($fila, $hoy))->values(),
