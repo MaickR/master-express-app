@@ -323,15 +323,15 @@ Institución va primero, luego Graduando y luego Colaborador. El listado de la i
 
 ### Cuándo está terminado
 
-- [ ] Un colegio nuevo se registra, se aprueba, pide su graduación y la ve programada.
-- [ ] Administración crea un colegio y su graduación; después el colegio se registra con el mismo NIT y encuentra todo, sin repetirse.
-- [ ] Una segunda persona del mismo colegio entra sin crear otra institución.
-- [ ] Con dos sedes, el Apoyo de una no ve la otra ni cambiando la dirección en el navegador.
-- [ ] Un Excel desordenado de 120 estudiantes, con tildes, Ñ, repetidos y errores, entra bien y explica cada fila rechazada.
-- [ ] Subir el mismo archivo dos veces no duplica a nadie.
-- [ ] Un cambio de fecha aprobado se ve igual en Institución, Graduando, Vendedor, Taller y Administración.
-- [ ] Al suspender a un representante, su siguiente clic ya no abre datos.
-- [ ] Ninguna respuesta del servidor a la institución trae notas internas, ventas, pagos ni prendas.
+- [x] Un colegio nuevo se registra, se aprueba, pide su graduación y la ve programada.
+- [x] Administración crea un colegio y su graduación; después el colegio se registra con el mismo NIT y encuentra todo, sin repetirse.
+- [x] Una segunda persona del mismo colegio entra sin crear otra institución.
+- [x] Con dos sedes, el Apoyo de una no ve la otra ni cambiando la dirección en el navegador.
+- [x] Un Excel desordenado de 120 estudiantes, con tildes, Ñ, repetidos y errores, entra bien y explica cada fila rechazada.
+- [x] Subir el mismo archivo dos veces no duplica a nadie.
+- [x] Un cambio de fecha aprobado se ve igual en Institución, Graduando, Vendedor, Taller y Administración.
+- [x] Al suspender a un representante, su siguiente clic ya no abre datos.
+- [x] Ninguna respuesta del servidor a la institución trae notas internas, ventas, pagos ni prendas.
 
 ### Notas técnicas para el prompt
 
