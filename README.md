@@ -35,7 +35,7 @@ Ejecute los comandos desde la raíz, con las dependencias del proyecto disponibl
 | Comando | Propósito |
 | --- | --- |
 | `npm run dev` | Iniciar Vite con recarga en caliente. |
-| `npm run dev:local` | Iniciar Laravel y Vite para trabajar con cuentas y datos ficticios locales. |
+| `npm run dev:local` | Iniciar Laravel, Vite, el buzón de prueba y el trabajador de correo, con cuentas y datos ficticios locales. |
 | `npm run build` | Compilar el frontend en `dist/` en la raíz del repositorio. |
 | `npm run preview` | Servir la compilación localmente. |
 | `npm run lint` | Ejecutar ESLint. |
@@ -61,6 +61,8 @@ npm run dev:local
 Abra [MasterExpress Control](http://127.0.0.1:5173/) cuando la terminal confirme que ambos servicios están listos. Laravel responde en `127.0.0.1:8000`. El comando avisa si alguno de estos puertos está ocupado. Presione Ctrl+C en la misma terminal para detener los dos procesos. Si cambia la configuración de Laravel, reinicie el comando.
 
 Use cuentas ficticias de Laravel. La única variable que Vite entrega al navegador es `VITE_API_LOCAL_PORT`, que cambia el puerto local de la API (8000 por defecto).
+
+El comando muestra la dirección del buzón de prueba (`http://127.0.0.1:8026/` si el puerto está libre). Ahí llegan los códigos y los enlaces de los correos `@example.invalid`; ningún mensaje sale del equipo. Ctrl+C cierra también el buzón y el trabajador.
 
 Si el equipo tiene registrada la instancia de aceptación, `npm run dev:local` la abre en su lugar. Para forzar el entorno de desarrollo, agregue `-- --desarrollo`.
 
