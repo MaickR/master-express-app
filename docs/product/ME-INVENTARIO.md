@@ -236,9 +236,16 @@ La usuaria principal es una persona mayor que trabaja desde el celular. Estas re
 - Una prenda cuenta cuando su ceremonia es de hoy o posterior en Bogotá, no está cancelada, ya se confirmó cuántas se necesitan y no es material. Incluye las que se hacen en Taller y las que ya vienen hechas. Hoy, la ficha, Producción y Administración usan esa misma suma. La ficha de una ceremonia ya realizada muestra sus prendas con el aviso de que no suman en Hoy.
 - Las ceremonias realizadas con prendas sin terminar se avisan aparte y dicen qué quedó. Las canceladas no suman, pero piden revisar el cambio.
 - Cada tarea de Hoy lleva a un único formulario mediante la dirección (`trabajo` y `paso`, `abrir` o `recibir`). La dirección no concede nada: el servidor autoriza cada consulta y cada registro, y una fila inexistente o ajena recibe el mismo mensaje.
-- En la ficha, la dirección guarda la sección y la cifra elegida. Las secciones son Qué prendas, Prendas físicas y Graduandos.
+- En la ficha, la dirección guarda la sección y la cifra elegida. Las secciones son Qué prendas, Entregar y recibir (antes Prendas físicas) y Graduandos.
 - **Hacer** reemplaza a Ver trabajo. Las prendas sin nombre y las que tienen nombre se registran por separado. Para terminar una prenda hay que marcarla antes como empezada; la [pregunta 50](ME-PREGUNTAS-ERNESTO.md#decisiones-abiertas-tras-me-tal-f4a) revisa esa regla.
-- Entregar, Recibir, Prendas físicas e Inventario conservan su diseño anterior. Solo se añadió la apertura en el formulario exacto.
+- **Entregar y Prestar** son un solo paso con la cantidad ya propuesta y una confirmación. Por dentro se guarda en la bodega, se separa y se entrega o se presta en una sola transacción (`POST /api/taller/renglones/{renglon}/entregas`): si algo falla no queda nada, y repetir el mismo envío devuelve la misma constancia. El historial conserva cada paso con su saldo.
+- La entrega usa primero lo ya separado para ese trabajo, después lo disponible en la bodega, y solo guarda las recién terminadas que falten para la cantidad pedida ([pregunta 51](ME-PREGUNTAS-ERNESTO.md#decisiones-abiertas-tras-me-tal-f4a)). Cada entrega sale de un solo lugar. Las reglas de separar, entregar y prestar por partes no cambian.
+- Una entrega o un préstamo no se deshace; la confirmación lo dice antes ([pregunta 52](ME-PREGUNTAS-ERNESTO.md#decisiones-abiertas-tras-me-tal-f4a)). El foco inicial está en «Cancelar» y el botón final repite la acción y la cantidad.
+- Cuando no alcanza, la pantalla dice cuántas se pueden sacar y por qué, con las mismas cifras que comprueba el servidor.
+- **Contar por primera vez** se hace en el mismo lugar donde hacía falta. Antes de guardar avisa cuántas recién terminadas hay aparte, para no sumarlas dos veces. Nunca se supone un cero.
+- **Recibir** pregunta cómo llegaron: todas bien, o alguna con problema (bien, dañadas o sin saber). Se puede recibir una parte.
+- **Bodega** reemplaza a Inventario en Taller, con Existencias, Historial y Prendas. Prendas es la lista de artículos, que antes estaba en Producción. La pestaña Ubicaciones se retiró de Taller; Administración conserva su gestión. El lugar solo se pregunta cuando la cuenta tiene más de uno. Los enlaces anteriores siguen abriendo la pantalla equivalente.
+- En pantalla se dice «para usar» (disponibles), «separadas» (apartadas), «por revisar» (por inspeccionar), «daños y diferencias» (incidencias) y «prenda» (artículo). Los nombres internos y las constancias guardadas no cambian.
 
 ## Evidencia de cierre F0A
 

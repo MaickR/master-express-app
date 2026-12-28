@@ -285,3 +285,30 @@ Ceremonia con 12 renglones; mediana de 15 ejecuciones en proceso. Las huellas de
 | Teléfono físico, lector de pantalla, 200 %, navegador habitual, actualización PWA y aceptación humana | NOT TESTED |
 
 `scripts/taller-aceptacion.ps1` espera hasta 60 segundos a que cada proceso escuche y avisa cuando la API ya estaba en marcha, porque conserva los indicadores con los que se inició. Probados el arranque en frío y ese aviso.
+
+## Entregar, recibir y Bodega (ME-TAL-UX-03)
+
+Partida `8b01492`. Sin migraciones ni dependencias nuevas. Los envíos se hicieron en una copia aislada con MySQL temporal, datos ficticios y el mismo `dist`; la base de revisión (3391) no se tocó. Chrome visible, dirigido por CDP: exploración asistida y emulación, no aceptación humana.
+
+### Hallazgos
+
+| Hallazgo | Corrección | Resultado |
+| --- | --- | --- |
+| El lugar y la cantidad compartían fila y se desalineaban. Sin conteo inicial, el paso quedaba sin botón | El lugar va en su propia línea y se cuenta en el mismo paso | PASS |
+| Tres contadores en fila se desalineaban 12 px cuando uno llevaba ayuda | El contador alinea su contenido arriba | PASS |
+| Con una red lenta, un segundo registro inmediato llevaba la revisión anterior y se rechazaba como si otra persona hubiera cambiado el trabajo | El formulario espera los datos nuevos, con un tope de 5 segundos | PASS |
+
+### Verificación
+
+| Prueba | Resultado |
+| --- | --- |
+| Suites MySQL de Taller: Inventario 14/653, InventarioConcurrencia 1/88, Fundación 8/170, Producción 8/463, ProducciónConcurrencia 1/49, ConcesiónConcurrencia 1/91 | PASS |
+| Entrega en un paso: éxito, fallo a mitad sin rastro, doble envío, sin permiso, sin existencias, sin contar, personalizada y prestada | PASS, dentro de las suites anteriores |
+| `node --test tests/taller-pendientes.mjs` (6), `npm run lint`, `typecheck`, `build`, Pint, `git diff --check` | PASS |
+| `IdentidadSinExposicionTest` | FAIL heredado: las mismas cinco rutas ajenas a Taller. La ruta nueva quedó aprobada |
+| 17 recorridos con envío de formularios, a 390, 768 y 1366 px, claro y oscuro: desborde, alineación, ancho, jerga y consola | PASS, 102 de 102 |
+| Doble toque, respuesta perdida con recarga y recuperación, foco inicial en «Cancelar» | PASS en Chrome |
+| Cancelar un evento: aviso en Administración y después en Hoy, en el trabajo y en la ceremonia | PASS |
+| Graduando e Institución: portal sin prendas y API con 403 | PASS |
+| «Reducir movimiento» en Bodega | PASS |
+| Teléfono físico, lector de pantalla, 200 %, actualización PWA y aceptación humana | NOT TESTED |
