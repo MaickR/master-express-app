@@ -57,9 +57,10 @@ export function Filtros({ etiqueta, buscar, ejemplo, valorBuscar, aplicados, chi
 
 /** El camino de un formulario por pasos. */
 export function Pasos({ nombres, actual }: { nombres: readonly string[]; actual: number }) {
-  return <ol aria-label="Pasos" className="grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-2">{nombres.map((nombre, indice) => <li key={nombre} aria-current={indice === actual ? 'step' : undefined}
+  return <ol aria-label="Pasos" className="grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-2">{nombres.map((nombre, indice) => <li key={nombre} aria-current={indice === actual ? 'step' : undefined}
     className={cn('grid justify-items-center gap-1 border-t-4 pt-2 text-center text-sm transition-colors duration-300', indice <= actual ? 'border-primary font-semibold' : 'border-border text-muted-foreground')}>
-    <span className="inline-flex items-center gap-1">{indice < actual && <Check aria-hidden="true" className="size-4 text-exito" />}{nombre}{indice < actual && <span className="sr-only">, listo</span>}</span>
+    <span aria-hidden="true" className="flex h-5 items-center">{indice < actual ? <Check className="size-4 text-exito" /> : indice + 1}</span>
+    <span className="text-xs sm:text-sm">{nombre}{indice < actual && <span className="sr-only">, listo</span>}</span>
   </li>)}</ol>;
 }
 
