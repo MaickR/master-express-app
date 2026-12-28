@@ -79,7 +79,7 @@ P01 abre con «Hola, Ana» a partir del nombre humano disponible, o «Hola» sin
 
 Mostrar importes de trabajo bajo su cantidad, sin sumar tarjetas entre sí. No equiparar cantidad de ventas con número de recibos ni saldo con máximo registrable. Los destinos de C01 son resúmenes, sin simular una lista por fecha de confirmación. Si falta Gastos, conservar ventas, saldo y recibos, omitir su tarea y el acceso al corte no habilitado. Mostrar ingreso de hoy como cifra informativa si la consulta independiente lo respalda. Una falla temporal conserva el espacio con aviso y reintento. No presentar cero sin respuesta.
 
-## Para ChatGPT
+## Informe técnico para el asesor
 
 ### Diagnóstico y reutilización en 041a982
 

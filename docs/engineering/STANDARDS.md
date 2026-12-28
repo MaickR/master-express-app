@@ -128,12 +128,12 @@ Las entregas deben diferenciar QA aislado de aceptación persistente. Mantenga c
 
 ### Entrega estructurada por fase
 
-Esta regla es obligatoria para todas las fases futuras de todos los roles, desde planificación hasta cierre. La respuesta de entrega contiene exactamente dos secciones principales. Respete los apartados adicionales exigidos por el hito.
+Rige para todas las fases y todos los roles. El informe final es corto y tiene dos secciones. Agregue solo los apartados que pida el hito.
 
-- **PARA EL PROPIETARIO.** Explique objetivo, alcance entregado o propuesto, recorrido humano, relación entre roles, acceso verificable a la evidencia, resultados, límites, decisiones y próxima revisión o aprobación. Incluya referencias revisables y ejemplos cuando la fase los requiera.
-- **PARA CHATGPT.** Incluya un informe técnico estructurado y completo en la propia entrega. Registre preflight y checkpoints, diagnóstico y causa, arquitectura y cambios, archivos, contratos, entidades y migraciones, permisos y validaciones, escenarios, requisitos y evidencia por nivel, configuración sin secretos, PHPUnit y aserciones si aplica, navegador, diseño adaptable, accesibilidad, PWA, integración entre roles, regresiones, fallos heredados, limitaciones, almacenamiento, estado Git, commit y publicación, riesgos y dictámenes. Use **N/A** para apartados ajenos a la fase. Las referencias canónicas complementan el informe. Conserve las tablas, casos y evidencia exigidos por el hito en el informe o en un artefacto canónico individualmente trazable.
+- **Resumen sencillo.** Para el propietario, sin términos técnicos: qué cambió, cómo se usa, qué límites quedan y qué debe decidir o revisar.
+- **Informe técnico para el asesor.** Causa y decisión, archivos y contratos tocados, migraciones y permisos (o su ausencia), pruebas con resultado, lo que no se probó, fallos heredados, almacenamiento, estado Git, commits y dictamen. Escriba solo lo que aplica y enlace la fuente canónica en lugar de repetirla. Una tabla o evidencia extensa va en un artefacto aparte.
 
-En ambos apartados identifique el checkpoint. Aplique ME-REG-QA-01 y ME-REG-CLOSE-01, con evidencia separada para planificación, funcionamiento comprobado, aceptación humana y autorización de producción según corresponda. Una fase con visor estático acredita el nivel de referencia visual verificado. Los informes de fases anteriores conservan el formato con el que fueron entregados.
+Aplique ME-REG-QA-01 y ME-REG-CLOSE-01 y distinga lo planificado, lo comprobado, lo aceptado por el propietario y lo autorizado para producción. Un visor estático solo acredita la referencia visual. Los informes anteriores conservan su formato.
 
 ### ME-REG-STORAGE-01
 

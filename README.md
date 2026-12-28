@@ -1,13 +1,28 @@
 # MasterExpress Control
 
-Aplicación web para apoyar la operación de ceremonias de grado. El frontend usa React 18, TypeScript estricto para el código TS/TSX, JSX para los módulos heredados, Vite 6 y Tailwind CSS 3. Incluye paneles de administración y colaboración, gestión de ceremonias y eventos, registro de graduandos, precios, gastos, reportes y exportación.
+Aplicación web para apoyar la operación de ceremonias de grado. El frontend usa React 18, TypeScript estricto para el código TS/TSX, JSX para el resto de módulos, Vite 6 y Tailwind CSS 3. El backend es Laravel 13 con MySQL. Está en desarrollo: no hay un despliegue de producción registrado en este repositorio.
+
+## Roles y módulos
+
+| Rol | Qué tiene hoy | Origen de los datos |
+| --- | --- | --- |
+| Administrador | Eventos, paquetes, gastos, resumen financiero, registros, reportes y Excel, cuentas, instituciones, vendedores, vínculos de graduandos, comunicaciones, papelera y supervisión de Taller | Laravel; quedan pantallas heredadas de Base44 |
+| Vendedor | Graduandos asignados, ventas de uno o varios paquetes, abonos, recibos y registro sin conexión | Laravel |
+| Finanzas | Panel, confirmación de recaudos y de pagos de gastos, ventas, corte y cartera, Excel | Laravel |
+| Taller (`inventario`) | Hoy, Ceremonias, Producción y Bodega: preparar, contar, entregar, prestar y recibir | Laravel |
+| Graduando | Registro, y portal con su estado y sus ceremonias | Laravel |
+| Institución | Solicitud y activación, y portal con sus eventos y la programación propuesta | Laravel |
+| Colaborador | Panel y registro de graduandos | Base44 heredado |
+
+El detalle y lo pendiente están en el [alcance V1](docs/product/ME-SCOPE-V1.md), los [permisos](docs/product/ME-PERMISOS.md) y las [preguntas abiertas](docs/product/ME-PREGUNTAS-ERNESTO.md).
 
 ```text
 apps/web/  Frontend, configuración web y recursos públicos
 apps/api/  Backend Laravel y pruebas de la API
-base44/    Configuración y esquemas de la integración actual
+base44/    Configuración y esquemas de la integración heredada
 docs/      Documentación de producto e ingeniería
-tests/     Pruebas de regresión
+tests/     Pruebas de Node y de navegador
+scripts/   Arranque local, aceptación y pruebas MySQL
 ```
 
 ## Desarrollo local
@@ -66,6 +81,19 @@ El entorno de desarrollo usa `masterexpress_control_dev` en MySQL local. En `app
 
 Desde `apps/api/`, ejecute `php artisan auth:crear-cuenta-prueba` para aprovisionar una cuenta ficticia interactiva. Consulte la [configuración y el contrato de autenticación](docs/engineering/AUTENTICACION.md).
 
+### Módulos que se encienden por configuración
+
+Se definen en `apps/api/.env`; la [plantilla](apps/api/.env.example) trae los valores por defecto. Encender un módulo no concede permisos: Laravel sigue exigiendo rol y ámbito. Aplique antes las migraciones y reinicie la API.
+
+| Variable | Qué abre | Por defecto |
+| --- | --- | --- |
+| `ME_EVENTOS_HABILITADOS` | Instituciones, eventos y ceremonias | `false` |
+| `ME_GRADUANDOS_HABILITADOS` | Registros de graduandos | `false` |
+| `ME_CATALOGO_PAQUETES_HABILITADO` | Catálogo de paquetes | `false` |
+| `ME_COMERCIAL_HABILITADO` | Vendedor, Finanzas, asignaciones y ventas | `false` |
+| `ME_GASTOS_HABILITADOS` | Gastos, sus pagos y la conciliación | `false` |
+| `ME_TALLER_HABILITADO` | Taller | `true` |
+
 Para preparar una instalación nueva, un aprovisionador autorizado verifica que los dos esquemas estén libres, los crea y asigna cuentas locales distintas con permisos por esquema. Aplique las migraciones desde `apps/api/` con permisos DDL temporales y solo tras confirmar servidor y esquema. Retire esos permisos al finalizar.
 
 ```powershell
@@ -75,7 +103,19 @@ php artisan migrate --database=mysql_pruebas --env=testing --seed
 
 ## Pruebas
 
-Desde `apps/api/`, ejecute `composer test` para las pruebas sin SQL. Para la integración use `composer test:mysql` con `masterexpress_control_test` ya migrada y reservada para QA. En el archivo local excluido `apps/api/.env.testing`, configure `APP_ENV=testing`, `APP_DEBUG=false`, `DB_CONNECTION=mysql_pruebas`, `ME_MYSQL_TEST_PORT`, `ME_MYSQL_TEST_USERNAME` y `ME_MYSQL_TEST_PASSWORD`. La conexión de pruebas apunta a `127.0.0.1` y usa una cuenta distinta de desarrollo. Las pruebas verifican el esquema, sus tablas transaccionales y la falta de acceso a desarrollo antes de abrir una transacción. Para `GestionGraduandosConcurrenciaTest` y `PagoGastoConcurrenciaTest`, declare también `ME_REGISTRO_MYSQL_TEMPORAL` con la ruta del datadir aislado. Estas pruebas usan procesos independientes y confirman datos ficticios fuera de una única transacción. Consulte el [protocolo QA](docs/engineering/ME-QA-PROTOCOL.md).
+Desde la raíz:
+
+| Comando | Qué comprueba |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `npm run build` | Código y compilación del frontend |
+| `composer --working-dir=apps/api test` | API sin SQL |
+| `npm run test:mysql` | API con MySQL: cada clase sobre una base temporal recién sembrada |
+| `npm run test:mysql -- Taller` | Solo las clases cuyo nombre contiene ese texto |
+| `node --test tests/taller-pendientes.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel-y-cola.mjs` | Lógica del frontend, sin navegador |
+
+`npm run test:mysql` necesita PHP y los programas de MySQL 8.4, no un servidor encendido ni un `.env.testing`. Crea instancias propias en puertos libres y en la carpeta temporal, siembra, corre y las borra al terminar; no se conecta a ninguna instancia existente. Si no encuentra `mysqld`, indique su carpeta en `ME_MYSQL_BIN`. `ME_PRUEBAS_CARRILES` cambia cuántas instancias corren a la vez.
+
+### Pruebas en navegador
 
 Consulte el [contrato de identidad y roles](docs/engineering/IDENTIDAD.md) para las reglas de asignación y los pendientes de ME-AUTH1.
 
