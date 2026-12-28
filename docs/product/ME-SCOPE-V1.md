@@ -19,7 +19,8 @@ V1 se entrega sin autenticación multifactor (MFA). La matriz de permisos de est
 - Gestionar ceremonias y eventos.
 - Registrar graduandos y consultar la información de su operación.
 - Gestionar ventas, gastos, resúmenes financieros y reportes básicos.
-- Incluir Producción transversal como prioridad P0 de Taller, junto con la preparación por ceremonia y el control físico de Inventario. El alcance operativo y cada facultad se desarrollan según el [plan ME-TAL-F0A](ME-INVENTARIO.md) y las decisiones que correspondan. Conservar el ámbito vigente de Institución.
+- Incluir Producción transversal como prioridad P0 de Taller, junto con la preparación por ceremonia y el control físico de Inventario. El alcance operativo y cada facultad se desarrollan según el [plan ME-TAL-F0A](ME-INVENTARIO.md) y las decisiones que correspondan.
+- Dar a Institución su portal: pedir y seguir graduaciones, preparar y confirmar el listado, y administrar sedes y representantes. Reglas y pantallas en [ME-INSTITUCION](ME-INSTITUCION.md).
 
 El alcance describe el producto. La [línea base técnica](../engineering/BASELINE.md) identifica las capacidades observadas en el código y las verificaciones pendientes.
 
@@ -34,6 +35,8 @@ El alcance describe el producto. La [línea base técnica](../engineering/BASELI
 
 - Fotografía avanzada y reconocimiento facial.
 - Evolución a SaaS.
+- Para Institución: propuestas con precio, documentos y contratos, avance de prendas, permisos por ceremonia y uso sin conexión ([motivos](ME-INSTITUCION.md#qué-entra-en-la-v1)).
+- «Buscar mi graduación», que se construye con el rol Graduando.
 
 ## Decisiones provisionales para validar con Ernesto
 

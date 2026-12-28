@@ -162,3 +162,23 @@ No hay regla aprobada para estos casos. Mientras tanto rige el comportamiento pr
 | 51 | Taller. Si hay prendas recién terminadas y otras iguales ya guardadas, ¿cuáles salen primero al entregar? | Las que ya están guardadas. De las recién terminadas solo se guardan y salen las que falten para completar la cantidad. | A) Mantenerlo: mueve lo mínimo. B) Que salgan primero las terminadas para esa ceremonia, y las guardadas queden para otras. Se recomienda B si cada trabajo se empaca aparte. | Abierta |
 | 52 | Taller. ¿Cómo se corrige una entrega o un préstamo anotado por error? | No se deshace. La confirmación lo advierte. Un préstamo por error se cierra recibiéndolo; una entrega por error se avisa con «No cuadran las cuentas». | A) Mantenerlo y que Administración lo resuelva por fuera. B) Permitir a Administración anular una salida con motivo, dejando ambos registros. Se recomienda B, con permiso y regla propios. | Abierta |
 | 53 | Taller. ¿Alguna prenda que se presta o que llega hecha necesita preparación antes de salir, como lavarla, plancharla, ajustarla o marcarla? | No. Sale directo de lo contado en la bodega, sin «Empecé» ni «Terminé». Una que no se puede usar se anota como dañada o por revisar y deja de estar disponible. | A) Mantenerlo. B) Decir por prenda cuáles se preparan y pedir ese paso solo a esas. Se recomienda A; B si Ernesto nombra prendas concretas. Riesgo de A: prestar una sin alistar. | Abierta |
+
+## Preguntas del rol Institución
+
+Salen del [plan del rol](ME-INSTITUCION.md#preguntas-para-ernesto). La columna «Mientras tanto» es lo que la aplicación hace hoy; ninguna está aprobada por Ernesto.
+
+| Nº | Pregunta | Mientras tanto | Estado |
+| --- | --- | --- | --- |
+| 54 | ¿Quién puede representar a un colegio o universidad y cómo lo comprueba usted? | Administración aprueba y escribe cómo lo comprobó. | Abierta |
+| 55 | ¿Las instituciones le pagan algo directamente a Master Express, o solo pagan las familias? | La institución no ve precios ni pagos. | Abierta |
+| 56 | ¿Con cuántos días de anticipación se puede pedir una graduación? | Cualquier fecha desde hoy. Administración decide. | Abierta |
+| 57 | ¿Hasta cuándo se puede cambiar la fecha o el listado? | La fecha, siempre con aprobación. El listado, hasta el día de la ceremonia. | Abierta |
+| 58 | ¿Qué pasa si se cancela cuando ya hay ventas o prendas preparadas? | Se pide como solicitud y Administración ve lo que ya está en marcha antes de decidir. | Abierta |
+| 59 | ¿Quién confirma el listado final y qué datos exige: documento, correo, celular? | Confirma el representante. Obligatorios: nombre y programa o grado. El documento se pide, pero no bloquea. | Abierta |
+| 60 | ¿Se le puede vender a un graduando del listado que no tiene documento? | Sí, porque la institución responde por él. Hoy, si lo agrega un vendedor sin documento, no se puede. | Abierta |
+| 61 | ¿Qué servicios pide normalmente una institución? | Fotografía, togas, birretes, estolas y otro. | Abierta |
+| 62 | ¿Qué número de WhatsApp atiende a las instituciones y en qué horario? | El botón no aparece hasta tener el número. | Abierta |
+| 63 | ¿Quién consigue la autorización para usar datos de estudiantes menores? | La institución declara que la tiene al subir el listado, y queda registrado quién y cuándo. | Abierta |
+| 64 | ¿Hay colegios distintos que usan el mismo NIT, por ejemplo de una misma comunidad? | Se registra una institución y cada colegio como sede. | Abierta |
+
+La 63 debe revisarla un abogado antes de cargar estudiantes reales: la Ley 1581 de 2012, artículo 7, restringe de forma especial el uso de datos de menores.

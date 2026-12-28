@@ -6,12 +6,12 @@ Aplicación web para apoyar la operación de ceremonias de grado. El frontend us
 
 | Rol | Qué tiene hoy |
 | --- | --- |
-| Administrador | Eventos, paquetes, gastos, resumen financiero, registros, reportes y Excel, cuentas, instituciones, vendedores, vínculos de graduandos, comunicaciones, papelera de paquetes y supervisión de Taller |
+| Administrador | Eventos, paquetes, gastos, resumen financiero, registros, reportes y Excel, cuentas, instituciones con sus sedes y representantes, solicitudes y listados por revisar, vendedores, vínculos de graduandos, comunicaciones, papelera de paquetes y supervisión de Taller |
 | Vendedor | Graduandos asignados, ventas de uno o varios paquetes, abonos, recibos y registro sin conexión |
 | Finanzas | Panel, confirmación de recaudos y de pagos de gastos, ventas, corte y cartera, Excel |
 | Taller (`inventario`) | Hoy, Ceremonias, Producción y Bodega: preparar, contar, entregar, prestar y recibir |
 | Graduando | Registro, y portal con su estado y sus ceremonias |
-| Institución | Solicitud y activación, y portal con sus eventos y la programación propuesta |
+| Institución | Registro o invitación, y portal para pedir graduaciones, seguir la respuesta, subir y confirmar el listado, y manejar sedes y representantes |
 | Colaborador | Consulta y registro de graduandos e inscripciones |
 
 Todos los roles leen y escriben en Laravel. La carpeta `base44/` guarda la integración anterior como referencia y la aplicación no la usa.
@@ -100,6 +100,7 @@ Se definen en `apps/api/.env`; la [plantilla](apps/api/.env.example) trae los va
 | `ME_COMERCIAL_HABILITADO` | Vendedor, Finanzas, asignaciones y ventas | `false` |
 | `ME_GASTOS_HABILITADOS` | Gastos, sus pagos y la conciliación | `false` |
 | `ME_TALLER_HABILITADO` | Taller | `true` |
+| `ME_WHATSAPP_INSTITUCIONES` | Botón de WhatsApp en las solicitudes de la institución. Es el número, solo dígitos y con el 57 | Vacío: el botón no sale |
 
 Para preparar una instalación nueva, un aprovisionador autorizado verifica que los dos esquemas estén libres, los crea y asigna cuentas locales distintas con permisos por esquema. Aplique las migraciones desde `apps/api/` con permisos DDL temporales y solo tras confirmar servidor y esquema. Retire esos permisos al finalizar.
 
@@ -118,7 +119,7 @@ Desde la raíz:
 | `composer --working-dir=apps/api test` | API sin SQL |
 | `npm run test:mysql` | API con MySQL: cada clase sobre una base temporal recién sembrada |
 | `npm run test:mysql -- Taller` | Solo las clases cuyo nombre contiene ese texto |
-| `node --test tests/taller-pendientes.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel.mjs` | Lógica del frontend, sin navegador |
+| `node --test tests/taller-pendientes.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel.mjs tests/nit.mjs tests/institucion.mjs tests/listado-institucion.mjs` | Lógica del frontend, sin navegador |
 
 `npm run test:mysql` necesita PHP y los programas de MySQL 8.4, no un servidor encendido ni un `.env.testing`. Crea instancias propias en puertos libres y en la carpeta temporal, siembra, corre y las borra al terminar; no se conecta a ninguna instancia existente. Si no encuentra `mysqld`, indique su carpeta en `ME_MYSQL_BIN`. `ME_PRUEBAS_CARRILES` cambia cuántas instancias corren a la vez.
 
