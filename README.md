@@ -131,6 +131,6 @@ node tests/interfaz-base.mjs "<ruta al navegador>" "<carpeta de capturas>"
 node tests/autenticacion.mjs "<ruta al navegador>" "<carpeta de capturas>"
 ```
 
-Las suites de Administrador, eventos, graduandos y paquetes las coordina `tests/qa-admin-core.mjs`, que crea su propia base temporal. La de registro se describe en [ME-REG1B](docs/historial/ME-REG1B.md).
+Las suites de Administrador, eventos, graduandos y paquetes las coordina `tests/qa-admin-core.mjs`, que crea su propia base temporal (indique la carpeta de MySQL en `ME_MYSQL_BIN`). `admin-core-chrome` y `eventos-chrome` no cierran la bienvenida y esperan campos anteriores: fallan hasta actualizarlas. La de registro se describe en [ME-REG1B](docs/historial/ME-REG1B.md).
 
 Consulte la [línea base técnica](docs/engineering/BASELINE.md), el [alcance V1](docs/product/ME-SCOPE-V1.md), los [estándares de ingeniería](docs/engineering/STANDARDS.md) y la [guía para agentes](AGENTS.md).

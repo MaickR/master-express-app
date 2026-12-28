@@ -41,6 +41,7 @@ También existen `/MiPerfil`, `/recuperar-contrasena`, `/restablecer-contrasena`
 | `npm run typecheck:legacy` | 860 diagnósticos heredados al revisar JS y JSX con `checkJs`. No bloquea. |
 | Pruebas Feature | 18 pruebas, sin SQL. |
 | Pruebas MySQL | 38 clases, cada una sobre una base temporal. |
+| Suites de Chrome de Administrador y eventos | Fallan desde antes: no cierran la bienvenida y esperan campos anteriores. Pendientes de actualizar. |
 | `npm audit` | 4 vulnerabilidades: `react-router`, `react-router-dom` y `zod` piden una versión mayor; `xlsx`, solo para pruebas, no tiene arreglo publicado. |
 
 ## Límites conocidos
