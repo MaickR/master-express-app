@@ -2,7 +2,7 @@
 
 La interfaz no concede permisos. Laravel autoriza la acción, el recurso y el ámbito. Una cuenta con varios roles necesita una concesión completa para cada acción. Los filtros y los identificadores enviados por el cliente no amplían el alcance.
 
-El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habilitado`. Esta matriz describe el alcance del código vigente. La validación comercial de la matriz y del ámbito definitivo sigue abierta en [ME-PREGUNTAS-ERNESTO](ME-PREGUNTAS-ERNESTO.md).
+El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habilitado`. Taller usa el código `inventario` y, desde ME-TAL-F1, una concesión propia por ceremonia. Esa concesión no reutiliza las asignaciones de Vendedor ni abre ventas, dinero o existencias. Esta matriz describe el alcance del código vigente. La validación comercial de la matriz y del ámbito definitivo sigue abierta en [ME-PREGUNTAS-ERNESTO](ME-PREGUNTAS-ERNESTO.md).
 
 | Acción | Administrador | Vendedor | Finanzas |
 | --- | --- | --- | --- |
@@ -26,7 +26,9 @@ El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habili
 | Cambiar instituciones, ceremonias, precios, usuarios o asignaciones | Según su panel | Denegado | Denegado |
 | Confirmar dinero únicamente en almacenamiento local | Denegado | Denegado | Denegado |
 
-Graduando e Institución no reciben facultades nuevas. Inventario sigue sin destino operativo.
+Graduando e Institución no reciben facultades nuevas. Taller, código `inventario`, consulta y registra producción solo en las ceremonias concedidas. Administración supervisa esa misma proyección y no recibe una escritura nueva. La [entrega de ME-TAL-F2](../historial/ME-TAL-F2.md) precisa el contrato. La validación comercial del ámbito sigue abierta.
+
+Desde ME-TAL-F3, Taller registra movimientos físicos solo en las ubicaciones que Administración le concede con nombre: conteo inicial, entradas, ingreso desde producción, consumo, daño, inspección, diferencia, apartado, liberación, entrega, préstamo y devolución. Con la concesión de ubicación no se abren ceremonias, y con la de ceremonia no se abren ubicaciones; apartar y despachar exigen las dos. Administración crea, edita e inactiva ubicaciones, concede y revoca su acceso y supervisa existencias y movimientos en lectura, sin escritura física (403). Vendedor, Finanzas, Colaborador, Graduando e Institución no ven el inventario (403). La [entrega de ME-TAL-F3](../historial/ME-TAL-F3.md) precisa el contrato.
 
 ## Historial y acceso vigente
 
@@ -37,6 +39,8 @@ La [regla de rotación](ME-BUSINESS-RULES.md#rotación-de-vendedores-aprobada) c
 En Cuentas internas, suspender o reemplazar el rol revoca sesiones. Reactivar conserva la identidad y los roles existentes. Restituir el rol exige seleccionar Vendedor de nuevo. Las asignaciones permanecen hasta su retiro explícito. Antes de restituir el acceso, revise las asignaciones vigentes. El reemplazo sustituye todos los roles internos del destinatario y no admite cuentas con roles externos ni la principal.
 
 El vendedor conserva únicamente las ventas propias con asignación vigente. El reemplazo no hereda las ventas del anterior. La pregunta 18 identifica las posibles excepciones aún sin aprobar.
+
+En ME-TAL-F4A, quien opera Taller con la ceremonia concedida puede corregir o quitar la asignación individual que todavía no está lista. Administración no escribe producción. Una ceremonia cancelada no admite preparación ni despacho nuevos.
 
 ## Control financiero por acción
 

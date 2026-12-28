@@ -39,7 +39,8 @@ class ProgramacionInstitucionalTest extends CasoMySql
         $registroPrevio = DB::table('registros')->find($registro);
         $eventoA = $this->actingAs($administrador->refresh())->postJson('/api/eventos', [
             'institucion_id' => $institucionA, 'sede_id' => $sedeA,
-            'fecha' => '2026-12-17', 'lugar' => 'Auditorio QA', 'numero_ceremonias' => 2,
+            // * Relativa a hoy: la API rechaza fechas pasadas y una fija vence con el calendario.
+            'fecha' => now('America/Bogota')->addWeek()->toDateString(), 'lugar' => 'Auditorio QA', 'numero_ceremonias' => 2,
             'operation_id' => (string) Str::uuid(),
         ])->assertCreated()->json('data.id');
         $this->assertEquals($historico, DB::table('eventos')->find($eventoSinSede));

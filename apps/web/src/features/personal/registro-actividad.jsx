@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { etiquetasRoles } from './cliente-personal';
+import { CampoFecha } from '@/shared/components/campo-fecha';
 
 const modulos = {
   paquetes: 'Paquetes',
@@ -101,10 +102,10 @@ export default function RegistroActividad({ actorId, cuenta }) {
     }), signal)).json(),
     retry: false, gcTime: 0, enabled: !rangoInvalido,
   });
-  const selector = 'block min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-2';
+  const selector = 'campo-base';
   return <section className="space-y-4" aria-label="Registro de actividad">
-    <form aria-label="Filtrar actividad" className="grid items-end gap-3 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-2 lg:grid-cols-3 [&_input]:min-h-11" {...formulario}>
-      <label>Responsable<Input name="actor" maxLength={120} type="search" /></label>
+    <form aria-label="Filtrar actividad" className="panel-filtros xl:!grid-cols-3" {...formulario}>
+      <label>Responsable<Input placeholder="Ejemplo: María Gómez" name="actor" maxLength={120} type="search" /></label>
       <label>Rol del responsable<select name="rol" className={selector}><option value="">Todos</option>
         {etiquetasRoles.map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
       </select></label>
@@ -114,9 +115,9 @@ export default function RegistroActividad({ actorId, cuenta }) {
       <label>Acción<select name="accion" className={selector}><option value="">Todas</option>
         {Object.entries(acciones).map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
       </select></label>
-      <label>Registro o referencia operativa<Input name="referencia" maxLength={120} type="search" /></label>
-      <label>Desde<Input name="desde" type="date" /></label>
-      <label>Hasta<Input name="hasta" type="date" aria-invalid={rangoInvalido} /></label>
+      <label>Registro o referencia operativa<Input placeholder="Ejemplo: V-000003" name="referencia" maxLength={120} type="search" /></label>
+      <label>Desde<CampoFecha name="desde" /></label>
+      <label>Hasta<CampoFecha name="hasta" aria-invalid={rangoInvalido} /></label>
       {modificado && <Button type="reset" variant="outline" className="self-end">Limpiar filtros</Button>}
       {rangoInvalido && <p role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>
@@ -128,7 +129,7 @@ export default function RegistroActividad({ actorId, cuenta }) {
         {consulta.data.data.map(fila => {
           const Icono = iconoOperacion(fila);
           return <li key={fila.fuente + '-' + fila.id}>
-            <button type="button" className="flex w-full items-start gap-3 rounded-lg border bg-card p-3 text-left hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:items-center"
+            <button type="button" className="flex w-full items-start gap-3 rounded-lg border bg-card p-3 text-left transition duration-150 hover:border-ring hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:items-center"
               aria-haspopup="dialog" onClick={evento => { activadorDetalle.current = evento.currentTarget; abrirDetalle(fila); }}>
               <span className="panel-indicador__icono shrink-0"><Icono aria-hidden="true" className="size-4" /></span>
               <span className="grid min-w-0 flex-1 gap-1.5 break-words sm:grid-cols-[1fr_auto] sm:gap-3">

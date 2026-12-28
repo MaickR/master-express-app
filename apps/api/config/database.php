@@ -68,7 +68,7 @@ return [
             'driver' => 'mysql',
             'host' => '127.0.0.1',
             'port' => env('ME_MYSQL_TEST_PORT', 3306),
-            'database' => 'masterexpress_control_test',
+            'database' => env('ME_MYSQL_TEST_DATABASE', 'masterexpress_control_test'),
             'username' => env('ME_MYSQL_TEST_USERNAME', ''),
             'password' => env('ME_MYSQL_TEST_PASSWORD', ''),
             'charset' => 'utf8mb4',

@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
   Users, CalendarDays, DollarSign, GraduationCap,
-  Shield,
+  Shield, Factory,
   ClipboardList, BarChart3, Wallet, PiggyBank, Home, Mail, Trash2,
-  ArrowUpRight, Building2, Link2
+  ArrowUpRight, Building2, Link2, Boxes
 } from "lucide-react";
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
@@ -30,6 +30,9 @@ import GestionCorreos from "@/features/correo/GestionCorreos";
 import SolicitudesInstitucionales from "@/features/paneles/SolicitudesInstitucionales.jsx";
 import InstitucionesActivas from "./InstitucionesActivas";
 import VinculacionGraduandos from "@/features/paneles/VinculacionGraduandos.jsx";
+import ConcesionesTaller from "@/features/taller/concesiones-taller";
+import SupervisionTaller from "@/features/taller/supervision-taller";
+import InventarioAdminTaller from "@/features/taller/inventario-admin-taller";
 
 const TABS = [
   { id: "panel",         label: "Panel Principal",     icon: Home,          group: "inicio" },
@@ -41,6 +44,9 @@ const TABS = [
   { id: "reportes",      label: "Reportes",                icon: BarChart3,     group: "datos" },
   { id: "exportar",      label: "Exportar a Excel",        icon: ClipboardList, group: "datos" },
   { id: "cuentas-internas", label: "Cuentas internas",       icon: Shield,        group: "gestion" },
+  { id: "acceso-taller", label: "Acceso de Taller", icon: Shield, group: "gestion" },
+  { id: "produccion-taller", label: "Producción de Taller", icon: Factory, group: "gestion" },
+  { id: "inventario-taller", label: "Inventario de Taller", icon: Boxes, group: "gestion" },
   { id: "solicitudes-institucionales", label: "Solicitudes institucionales", icon: Building2, group: "gestion" },
   { id: "instituciones-activas", label: "Instituciones activas", icon: Building2, group: "gestion" },
   { id: "asignaciones", label: "Asignaciones de vendedores", icon: Link2, group: "gestion" },
@@ -96,6 +102,9 @@ export default function AdminDashboard({ identidad }) {
       case "reportes":        return <Reportes actorId={identidad.id} inicial={contexto ? "gastos" : filtroPendiente || undefined} contexto={contexto} />;
       case "exportar":        return <Reportes actorId={identidad.id} exportar />;
       case "cuentas-internas": return <GestionCuentasInternas actorId={identidad.id} />;
+      case "acceso-taller": return <ConcesionesTaller actorId={identidad.id} />;
+      case "produccion-taller": return <SupervisionTaller actorId={identidad.id} />;
+      case "inventario-taller": return <InventarioAdminTaller actorId={identidad.id} />;
       case "solicitudes-institucionales": return <SolicitudesInstitucionales />;
       case "instituciones-activas": return <InstitucionesActivas actorId={identidad.id} navegar={navegar} />;
       case "asignaciones": return <AsignacionesComerciales actorId={identidad.id} contexto={contexto} />;
@@ -116,7 +125,7 @@ export default function AdminDashboard({ identidad }) {
             navegar('eventos');
             fijarRegresoEvento(origenEvento);
           }}>Volver al detalle del evento</button>}
-        {activeTab !== "panel" && activeTab !== "cuentas-internas" && <h1 className="sr-only" tabIndex={-1}>{activeTabDef?.label}</h1>}
+        {activeTab !== "panel" && activeTab !== "cuentas-internas" && activeTab !== "acceso-taller" && activeTab !== "produccion-taller" && activeTab !== "inventario-taller" && <h1 className="sr-only" tabIndex={-1}>{activeTabDef?.label}</h1>}
         {conexion.red && !conexion.apiInaccesible ? renderContent() : <ConsultaAdministrativaLocal copia={sincronizacion.copia} />}
       </div>
     </PanelOperativo>

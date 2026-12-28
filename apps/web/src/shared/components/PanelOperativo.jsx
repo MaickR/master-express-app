@@ -10,6 +10,7 @@ import { useSesion } from "@/features/acceso/contexto-sesion";
 import { nombreHumano } from "@/features/acceso/nombre-humano";
 import { AvatarIniciales } from "@/shared/components/composicion-operativa";
 import SelectorTema from "@/shared/components/selector-tema";
+import ConfirmacionAccion from "@/shared/components/confirmacion-accion";
 import IndicadorConexion from "@/shared/components/indicador-conexion";
 import { BienvenidaRol } from "@/shared/components/bienvenida-rol";
 
@@ -73,7 +74,9 @@ function MarcaPanel() {
  *   children: React.ReactNode, sincronizacion?: any, estadoRetornoPerfil?: object
  * }} props
  */
-export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre, alSeleccionar, avatar, alAbrirPerfil, children, sincronizacion, estadoRetornoPerfil }) {
+export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre, alSeleccionar, avatar, alAbrirPerfil, children, sincronizacion, estadoRetornoPerfil, avisoAlCerrar }) {
+  // * Un panel puede pedir confirmación antes de salir cuando deja algo pendiente; sin aviso, sale como siempre.
+  const [avisoSalida, fijarAvisoSalida] = useState("");
   const navegar = useNavigate();
   const ubicacion = useLocation();
   const { pathname } = ubicacion;
@@ -97,6 +100,15 @@ export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre,
     titulo?.focus();
     return Boolean(titulo);
   }
+
+  // * Un fundido breve avisa del cambio de sección sin volver a montar la pantalla.
+  const seccionVista = useRef(activo);
+  useEffect(() => {
+    if (seccionVista.current === activo) return;
+    seccionVista.current = activo;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    contenido.current?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
+  }, [activo]);
 
   useEffect(() => {
     const escritorio = window.matchMedia("(min-width: 1024px)");
@@ -198,7 +210,11 @@ export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre,
                     <Link to="/"><ArrowLeftRight aria-hidden="true" /> Cambiar de panel</Link>
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuItem className="panel-cuenta-menu__accion" onSelect={() => void cerrar()}>
+                <DropdownMenuItem className="panel-cuenta-menu__accion" onSelect={() => {
+                  const aviso = avisoAlCerrar?.() ?? "";
+                  if (aviso) fijarAvisoSalida(aviso);
+                  else void cerrar();
+                }}>
                   <LogOut aria-hidden="true" /> Cerrar sesión
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -206,6 +222,8 @@ export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre,
           </div>
         </header>
         <main id="contenido-panel" ref={contenido} tabIndex={-1} className="panel-contenido">{children}</main>
+        {avisoAlCerrar && <ConfirmacionAccion abierta={avisoSalida !== ""} cambiar={abierta => { if (!abierta) fijarAvisoSalida(""); }}
+          titulo="Cerrar sesión con operaciones sin confirmar" descripcion={avisoSalida} accion="Cerrar sesión" confirmar={() => { fijarAvisoSalida(""); void cerrar(); }} />}
       </div>
     </div>
   );

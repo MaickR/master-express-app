@@ -9,14 +9,14 @@ $rutasEnsayo = env('APP_ENV') === 'testing' || env('ME_GRADUANDOS_HABILITADOS')
     : [];
 
 return [
-    'paths' => ['api/administracion/actividad', 'api/administracion/instituciones', 'api/administracion/instituciones/*', 'api/comercial/*', 'api/administracion/comunicaciones', 'api/administracion/comunicaciones/historial', 'api/administracion/resumen', 'api/administracion/reportes/*', 'api/administracion/paquetes', 'api/administracion/paquetes/*', 'api/administracion/gastos', 'api/administracion/gastos/*', 'api/graduandos', 'api/graduandos/*', 'api/mi-perfil', 'api/mi-perfil/*', 'api/mi-sesion', 'api/mi-institucion', 'api/mi-institucion/vinculos/*/eventos', 'api/mi-institucion/vinculos/*/eventos/*', 'api/administracion/cuentas', 'api/administracion/cuentas/*', 'api/administracion/solicitudes-institucionales', 'api/administracion/solicitudes-institucionales/*', 'api/administracion/vinculos-graduandos', 'api/administracion/vinculos-graduandos/*', 'api/registro-graduando/*', 'api/registro-institucion/*', 'login', 'logout', 'forgot-password', 'reset-password', 'sanctum/csrf-cookie', ...$rutasEventos, ...$rutasEnsayo],
+    'paths' => ['api/administracion/actividad', 'api/administracion/instituciones', 'api/administracion/instituciones/*', 'api/comercial/*', 'api/taller', 'api/taller/*', 'api/administracion/taller', 'api/administracion/taller/*', 'api/administracion/comunicaciones', 'api/administracion/comunicaciones/historial', 'api/administracion/resumen', 'api/administracion/reportes/*', 'api/administracion/paquetes', 'api/administracion/paquetes/*', 'api/administracion/gastos', 'api/administracion/gastos/*', 'api/graduandos', 'api/graduandos/*', 'api/mi-perfil', 'api/mi-perfil/*', 'api/mi-sesion', 'api/mi-institucion', 'api/mi-institucion/vinculos/*/eventos', 'api/mi-institucion/vinculos/*/eventos/*', 'api/administracion/cuentas', 'api/administracion/cuentas/*', 'api/administracion/solicitudes-institucionales', 'api/administracion/solicitudes-institucionales/*', 'api/administracion/vinculos-graduandos', 'api/administracion/vinculos-graduandos/*', 'api/registro-graduando/*', 'api/registro-institucion/*', 'login', 'logout', 'forgot-password', 'reset-password', 'sanctum/csrf-cookie', ...$rutasEventos, ...$rutasEnsayo],
     'allowed_methods' => ['GET', 'POST'],
     'allowed_origins' => array_values(array_filter(
         array_map('trim', explode(',', (string) $origenes)),
         fn (string $origen): bool => preg_match('~\Ahttps?://[a-zA-Z0-9.-]+(?::[0-9]+)?\z~', $origen) === 1,
     )),
     'allowed_origins_patterns' => [],
-    'allowed_headers' => ['Accept', 'Content-Type', 'X-XSRF-TOKEN'],
+    'allowed_headers' => ['Accept', 'Content-Type', 'X-XSRF-TOKEN', 'X-ME-Contrato'],
     'exposed_headers' => ['Retry-After'],
     'max_age' => 0,
     'supports_credentials' => true,

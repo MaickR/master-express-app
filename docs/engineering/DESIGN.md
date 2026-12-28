@@ -1,183 +1,131 @@
-# Identidad y temas de MasterExpress Control
+# Diseño de MasterExpress Control
 
-## ME-REG-DESIGN-02
+Cómo se ven y se comportan las pantallas de todos los roles. Los patrones aprobados en Taller son la referencia: un rol nuevo empieza por copiarlos. El texto en pantalla y las consultas siguen las [reglas de la web](../../.claude/rules/web.md).
 
-Un estado operativo se lee completo, en una sola línea, con su icono a tamaño estable. Obligación: no partir palabras ni comprimir el indicador para caber en una columna. Alcance: tablas y fichas de todos los roles. Excepción: una frase larga, como una explicación, puede ocupar más de una línea; un estado corto como «Por verificar» o «Confirmado» no. Ejemplo: la columna de estado de Recaudos toma el ancho de su contenido y, si la ventana no alcanza, el listado pasa a la tarjeta ya existente. Comprobación: medir que el indicador tiene una sola línea, que el icono conserva su tamaño y que la página no desborda en escritorio y en móvil.
+## Reglas
 
-## ME-REG-DESIGN-01
+### ME-REG-DESIGN-01
 
-Toda propuesta visual presentada por ChatGPT que el propietario acepte explícita o implícitamente se convierte en una referencia obligatoria para la implementación y las revisiones posteriores de todos los roles, incluidos los futuros.
+Una propuesta visual que el propietario acepte pasa a ser referencia obligatoria para todos los roles. Conserve composición, jerarquía, componentes, acciones y adaptación. Una desviación material se justifica por escrito y se aprueba antes.
 
-Conserve la composición, la jerarquía, la distribución, el estilo, los componentes, las acciones y el comportamiento adaptable de la referencia. Justifique por escrito cualquier desviación material y obtenga la aprobación del propietario antes de incorporarla.
+### ME-REG-DESIGN-02
 
-Use un encabezado por sección y una acción principal por contexto. Agrupe acciones secundarias relacionadas. Etiquete importes, cantidades, fechas y estados y alinee las cifras tabulares donde se comparen. Use iconos familiares, centrados en controles de altura equivalente. Reserve los controles de solo icono para acciones inequívocas con nombre accesible y ayuda contextual. Compruebe el retorno de foco, el ajuste con teclado móvil y la legibilidad sin hover.
+Un estado corto, como «Por verificar», se lee completo en una línea con su icono a tamaño estable. Si la columna no alcanza, la tabla pasa a tarjetas; no se parte la palabra ni se encoge el icono. El estado general de una tarjeta va arriba a la derecha (`EncabezadoTarjeta`). Las demás etiquetas van juntas y centradas bajo los datos (`GrupoEtiquetas`).
 
-Las métricas que abren una tarea llevan al listado o al filtro correspondiente. En el Panel Principal del Vendedor, las ceremonias y el trabajo por atender comparten jerarquía y se apilan en móvil. Las tarjetas de próximas ceremonias muestran hasta tres registros por página y usan altura natural. Ventas y Recibos conservan sus propios filtros y permiten cambiar de pestaña con las flechas del teclado.
+## Patrones aprobados en Taller
 
-Diseñe desde móvil con objetivos táctiles de 44 px según el estándar del proyecto. En teléfono, tableta y escritorio inspeccione alineación, espaciado, iconos, jerarquía y reflujo con texto al 200 %, nombres largos e importes altos. Compruebe foco visible, teclado, contraste y restitución del foco en controles, menús y diálogos. Inspeccione las superficies renderizadas en Claro, Oscuro y Sistema, incluidas la cabecera y la barra lateral o el menú móvil. Reutilice búsqueda automática, filtros contextuales y paginación donde el recorrido lo requiera. El control geométrico y la comparación visual se registran por separado según [ME-REG-QA-01](STANDARDS.md#me-reg-qa-01).
+Taller se diseñó para una persona mayor que trabaja desde el celular. Las [reglas de sus pantallas](../product/ME-INVENTARIO.md#rediseño-de-las-pantallas-de-taller) tienen el detalle del negocio. Para cualquier rol:
 
-### Composiciones operativas del Administrador
+1. **La primera pantalla es Hoy.** Pocas cifras que cuadran entre sí y debajo las tareas. Cada tarea dice qué falta y tiene un botón que lleva al formulario exacto, no a un listado.
+2. **Una tarea, un paso.** La cantidad llega propuesta, se revisa y se confirma. Si por dentro son varias operaciones, se guardan todas o ninguna.
+3. **Se pregunta lo mínimo.** No pida lo que el sistema sabe ni un lugar cuando solo hay uno.
+4. **La confirmación dice qué va a pasar.** Repite acción, cantidad y persona, avisa si no se puede deshacer y empieza con el foco en «Cancelar».
+5. **El aviso dice qué pasó:** qué se hizo, con qué, cuántas y para quién. El código del comprobante queda en el historial.
+6. **Cuando no se puede, se dice por qué y cuánto sí se puede,** con las cifras que comprueba el servidor.
+7. **Nunca se supone un cero.** Un campo vacío se confirma por su nombre. Un contador vacío dice «Vacío».
+8. **Las palabras son las del oficio:** «para usar», «separadas», «prenda». Los nombres internos no salen a la pantalla.
+9. **Lo cancelado o vencido no suma, pero avisa** qué quedó pendiente.
+10. **Volver regresa al mismo lugar.** La sección y el filtro viven en la dirección.
 
-- **Mi perfil.** La pestaña Información personal permite guardar nombres y apellidos. Si la cuenta tiene identificador sin buzón, la acción se llama Cambiar identificador y no pide un código. En los demás casos permanece Cambiar correo. Seguridad de acceso pide solo la contraseña nueva cuando la prueba de identidad del ingreso sigue vigente. Si caducó, una confirmación aparte renueva la prueba y no se mezcla con la contraseña nueva. El cambio voluntario de contraseña o de identificador conserva una sesión renovada y se confirma en la misma vista. Los botones outline y ghost usan el texto semántico del tema. Los botones link usan el acento interactivo. Los controles deshabilitados usan las superficies y los textos atenuados del tema.
-- **Cuenta y temas.** En la cabecera operativa, muestre el nombre, el rol y el menú de cuenta. El mismo botón abre Mi perfil y Cerrar sesión por tacto o teclado. Vuelva al ámbito previo al regresar de Mi perfil. Compruebe foco, Escape, nombres largos y textos legibles. Sidebar, menú móvil, campos y superposiciones usan los tokens semánticos en Claro, Oscuro y Sistema. Verifique selección, contraste y persistencia ante ambos temas del sistema.
-- **Ámbitos relacionados.** Un filtro de institución, evento o ceremonia usa un selector nativo con el nombre legible y conserva el identificador en el servidor. El evento se distingue por fecha, lugar e institución porque no tiene una columna de nombre. Al cambiar un filtro superior se limpia la selección inferior incompatible. Los tres filtros son opcionales.
-- **Fechas civiles.** Mantenga el selector nativo cuando cubra el recorrido y su calendario en el extremo derecho. Compruebe el área táctil, la etiqueta, los límites del rango y la limpieza. Use la presentación colombiana en salidas de la aplicación y envíe la fecha civil ISO al servidor. La presentación interna del selector nativo sigue la configuración del navegador y del dispositivo.
-- **Solicitud institucional.** El detalle separa datos de la institución, representante y una secuencia de estados que identifica decisión, correo, activación y acceso. El rechazo presenta la institución y el motivo obligatorio. El aspecto de entrega requiere evidencia del proveedor.
-- **Ceremonia.** Una ceremonia visible por vez con selector compacto en teléfono y panel derecho desde tableta. El lugar y el responsable particulares aparecen en la ceremonia cuando el esquema los habilita. Las acciones abren los datos relacionados con su contexto aplicado.
-- **Vinculación de cuentas.** Alinee avatar, identidad y estado. Presente institución, evento, ceremonia, programa y fecha con etiquetas independientes. Distinga la gestión de inscripciones de los cambios de cuenta.
-- **Asignaciones de vendedores.** Comience en programación activa y conserve una consulta de historial. Muestre ámbito, totales de la consulta y vendedores por inscripción. Use una confirmación para asignar o retirar.
-- **Paginación.** Use el control compartido para listados operativos. Presente el rango que devuelve Laravel y conserve indicadores y totales agrupados en la misma pantalla.
+## Componentes
 
-## Identidad
+Úselos antes de escribir clases en una pantalla. Están en `apps/web/src/shared`; las clases, en `src/app/index.css`.
 
-- Se usa el logotipo del sitio corporativo (`assets/img/logo.png`), ya incorporado como `apps/web/public/master-express.png`. Ambos archivos tienen el mismo SHA-256.
-- La hoja `assets/styles.css` del sitio corporativo aporta tinta `#16181D`, papel `#FBFAF7`, neutros oscuros `#121417` y `#1B1E23`, y dorados `#9A6B34` y `#E7C797`. En Claro, el dorado #B48338 identifica la marca y las acciones principales, con tinta #16181D en los botones. Los textos interactivos usan #8C602A sobre superficies claras y los acentos usan #E9D8BF. El fondo es #FBFAF7 y las tarjetas, los desplegables y los bordes conservan sus neutros.
-- Las variantes de interfaz y los colores de estado son una propuesta provisional.
+| Necesidad | Use | Cómo se comporta |
+| --- | --- | --- |
+| Marco del rol | `PanelOperativo` | Cabecera, menú de cuenta, tema, conexión y navegación. Lateral fijo desde 1024 px; menos ancho, menú `Sheet`. |
+| Encabezado | `EncabezadoOperativo` y `AyudaModulo` | Icono, título, descripción y una acción principal. La ayuda va pegada a la última palabra del título, con 44 px que no aumentan el alto ni abren otra fila. |
+| Cifras | `Metrica`, `ListaMetricas` | Nombre centrado sobre la cifra. `detalle` dice qué cuenta. Seleccionada: borde dorado y fondo suave. Alerta: icono y color de aviso, nunca dorado. `sinDato` explica por qué falta. |
+| Pestañas y filtros de opción | `Tabs`, `SelectorVistas` | Icono Lucide y selección con fondo dorado. `cantidad` dice cuántos trae cada opción. |
+| Búsqueda y filtros | `panel-filtros`, `panel-busqueda` | Etiqueta visible arriba, campos y botones a la misma altura. El ejemplo empieza por «Ejemplo:». |
+| Listados | `TablaAdaptable`, `Paginador` | Encabezados y valores centrados. Si no caben, cada fila es una tarjeta: nombre a la izquierda, valor a la derecha. |
+| Estados y acciones | `EstadoOperativo`, `AccionIcono` | El color siempre va con texto. Solo icono en acciones inequívocas, con nombre accesible y ayuda. |
+| Confirmar | `ConfirmacionAccion` | Antes de una operación sensible. Foco inicial en «Cancelar» y retorno al botón que la abrió. |
+| Avisar | Sonner | Un solo aviso por operación, unos cuatro segundos y con cierre. En Taller, por debajo de 922 px, es una franja bajo la cabecera que empuja el contenido. Un fallo que exige actuar queda fijo; un error de dato va junto a su campo. |
+| Fecha, dinero, contraseña | `CampoFecha`, `CampoImporte`, `CampoContrasena` | La fecha se lee «16 de abril de 2027» y se envía AAAA-MM-DD. No use el selector nativo de fecha; la hora sí es nativa. |
+| Plegar | `details` con `plegable` | El resumen completo es la zona táctil. |
 
-## Tipografía
+`shared/ui` conserva `select`, `table`, `switch`, `radio-group`, `progress`, `avatar` y `scroll-area` para los próximos roles, aunque hoy no se usen. Los filtros actuales usan el `select` nativo con `campo-base`.
 
-Inter es la familia de interfaz para cuerpo, encabezados y controles. `--font-interfaz` define `Inter, Arial, sans-serif` y alimenta los alias `font-body` y `font-heading` de Tailwind. Se conservan la escala existente y los pesos 400 para contenido, 500 para etiquetas, 600 para énfasis y 700 para títulos e indicadores. Los indicadores usan `tabular-nums` para alinear las cifras.
+## Medidas y adaptación
 
-La auditoría anterior al cambio encontró Inter renderizada desde Google Fonts en Chrome y Arial cuando se bloqueó esa red, aunque `getComputedStyle` seguía declarando Inter. DM Sans cubrió las muestras de texto del acceso y midió cerca de Inter en las etiquetas de 14 px. Se conservó Inter por continuidad con las vistas aprobadas, su legibilidad a tamaños de interfaz y sus cifras tabulares.
+- Diseñe primero para 390 px. Todo control mide al menos 44 px. En teléfono el botón ocupa el ancho con el texto centrado; si dos no caben, se apilan.
+- Una sección tiene un encabezado y una acción principal. Las tarjetas de una misma fila igualan alto y botones.
+- Una tabla se decide por el ancho disponible, no por el de la ventana: el lateral y el texto ampliado también cuentan.
+- Las transiciones duran cerca de 150 ms y se apagan con movimiento reducido. `aparece` acompaña un cambio de sección o filtro; `confirma`, un guardado.
+- Teclado: foco visible, orden lógico, Escape cierra y el foco vuelve al control que abrió. Si el campo contiene un control nativo, use `focus-within`.
+- Los pares de texto y fondo cumplen WCAG AA en Claro, Oscuro y Sistema.
 
-Se sirve un solo WOFF2 latino variable de Inter v20 desde el mismo origen, con precarga y `font-display: optional`. Si el archivo no está disponible al pintar, se conserva el fallback durante esa navegación para evitar un salto tardío. El archivo original procede de [Google Fonts](https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2) y se distribuye con [su licencia OFL 1.1](../../apps/web/public/fuentes/inter-OFL.txt). Las plantillas de correo heredadas conservan su tipografía propia.
+## Errores que ya cometimos
 
-## Tokens semánticos
-
-| Uso | Tokens CSS |
+| Qué pasó | Cómo se evita |
 | --- | --- |
-| Página, tarjetas y contenido en portales | `background`, `foreground`, `card`, `card-foreground`, `popover`, `popover-foreground` |
-| Texto de apoyo y superficies atenuadas | `muted`, `muted-foreground` |
-| Información operativa | `info`, `info-suave` |
-| Acciones, enlaces y selección | `primary`, `primary-foreground`, `interactivo`, `primary-suave`, `primary-suave-foreground`, `secondary`, `secondary-foreground`, `accent`, `accent-foreground` |
+| La opción elegida era correcta para el lector de pantalla y no se veía. | El estilo cuelga de `aria-pressed`, `aria-current` o `aria-selected` y se comparte. |
+| El icono de ayuda agrandaba el encabezado o caía a otra fila. | Use `EncabezadoOperativo`; no arme encabezados a mano. |
+| Un estado se partía en dos líneas. | ME-REG-DESIGN-02. Mida que ocupa una línea; no basta con que la página no desborde. |
+| El aviso tapaba botones en el celular o seguía sobre otra pantalla. | La franja empuja el contenido y se retira al cambiar de pantalla o de cuenta. |
+| El rechazo se perdía cuando se cerraba el formulario. | El mensaje se puede leer fuera del formulario, igual que la confirmación. |
+| Una clase no llegaba a producción. | Escríbala completa y revise la compilación servida. |
+| Al ampliar el texto, la tabla se salía. | Pruebe texto al 200 %, nombres largos e importes altos. |
+| Una cifra mostraba 0 mientras cargaba o fallaba. | Muestre «—» o el motivo. |
+| Un botón pasaba a ser otro y el clic enviaba el formulario. | Cada acción tiene su propio elemento. |
+
+Antes de entregar, mire la pantalla servida en 390 y 1366 px y en los tres temas. Que no desborde es una medida técnica; que se vea bien lo decide el propietario.
+
+## Identidad y tokens
+
+- Logotipo: `apps/web/public/master-express.png`, sobre placa marfil. Lema: «Cada ceremonia, organizada de principio a fin.».
+- Claro: fondo `#FBFAF7`, tinta `#16181D`, dorado `#B48338` en marca y acción principal, `#8C602A` en texto interactivo. Oscuro: fondo `#121417` y tarjeta `#1B1E23`.
+- Inter, servida como un WOFF2 propio con `font-display: optional` y respaldo Arial. Pesos 400, 500, 600 y 700. Cifras con `tabular-nums`. [Licencia](../../apps/web/public/fuentes/inter-OFL.txt).
+- Use tokens, no colores directos:
+
+| Uso | Tokens |
+| --- | --- |
+| Página, tarjetas y portales | `background`, `foreground`, `card`, `popover` y sus `-foreground` |
+| Texto de apoyo | `muted`, `muted-foreground` |
+| Acción, enlace y selección | `primary`, `interactivo`, `primary-suave`, `secondary`, `accent` |
 | Bordes, campos y foco | `border`, `input`, `ring` |
-| Éxito, advertencia, error y acción destructiva | `exito`, `aviso`, `error`, sus variantes `-suave`, `destructive`, `destructive-foreground` |
-| Marca y navegación | `marca-placa` y familia `sidebar-*` |
+| Estados | `exito`, `aviso`, `error`, `info`, sus `-suave` y `destructive` |
+| Marca y navegación | `marca-placa` y la familia `sidebar-*` |
 
-Los tokens se aplican en `html`. Menús, selectores y diálogos de Radix heredan la misma paleta cuando montan su contenido en portales. Las reglas locales del panel ajustan distribución, selección activa y foco. Los estados combinan texto con indicadores visuales.
+### Tema
 
-## Preferencia de tema
+`ProveedorTema` cubre toda la app y `SelectorTema` ofrece Claro, Oscuro y Sistema. La preferencia vive en `theme` del navegador. El script de `index.html` aplica el tema antes de React; si el servidor envía una política CSP, autorícelo por hash. Los tokens están en `html` para que menús y diálogos los hereden.
 
-- `ProveedorTema` monta una instancia de `next-themes` sobre toda la app usando la dependencia ya instalada. `SelectorTema` reutiliza el menú de radio shadcn/Radix en el acceso y la cabecera de ambos paneles.
-- El botón de 44 × 44 px muestra un sol, una luna o un monitor según la preferencia elegida. El botón anuncia el modo y ofrece una ayuda al pasar el puntero en escritorio. El menú usa texto, iconos e indicador de selección, con navegación por teclado y retorno del foco al cerrar con Escape. Los tooltips compartidos se muestran al pasar el puntero o al recibir foco visible. El retorno automático del foco desde un menú conserva el foco sin volver a mostrar el tooltip.
-- Claro y Oscuro fijan la apariencia. Sistema es el valor inicial y sigue los cambios de `prefers-color-scheme` en vivo. La clave visual `theme` conserva `light`, `dark` o `system`, incluidos los dos valores del control previo.
-- El inicio de `index.html` establece la clase `dark` y `color-scheme` antes de cargar React. Si el servidor entrega una política CSP restrictiva, debe autorizar ese script por hash o nonce. El tema se aplica sin remontar el proveedor de sesión. Las transiciones CSS se suspenden durante el cambio de tema para aplicar los nuevos colores en el mismo ciclo de renderizado.
+## Composiciones vigentes por zona
 
-## Acceso unificado
+Conserve estas composiciones al tocar la pantalla. El detalle de cada fase está en el [historial](../historial/README.md).
 
-El acceso usa un marco compartido para el ingreso, la recuperación, el restablecimiento y la selección de panel. Desde 1024 px, una tarjeta de hasta 960 px ubica la marca a la izquierda y el contenido a la derecha. La separación es curva desde 1024 px, independientemente del dispositivo de entrada. En pantallas más estrechas, la marca pasa a una cabecera con borde inferior recto y la tarjeta queda en una columna de hasta 576 px.
+### Acceso y registro público
 
-La composición se conserva en ambos temas. Claro combina marfil con neutros cálidos y Oscuro usa fondo #121417 y tarjeta #1B1E23. El dorado #B48338 define el relieve y el borde del panel. En Claro, la acción principal del acceso usa ese dorado con texto #16181D y los enlaces usan #8C602A. El logotipo original conserva su placa marfil y lleva el descriptor «Cada ceremonia, organizada de principio a fin.». La trama de puntos y la iluminación radial son estáticas y se limitan al fondo exterior.
+- Ingreso, recuperación, restablecimiento y selección de panel comparten un marco: dos zonas con separación curva desde 1024 px y una columna de hasta 576 px por debajo. «Mantener sesión iniciada» comienza sin marcar.
+- `/registro/graduando` y `/registro/institucion` validan por paso, conservan los valores al retroceder y permiten editar desde la revisión. El resumen oculta la contraseña y parte del documento. Documento y NIT son texto. La aprobación institucional la hace un administrador y la contraseña se define en `/activar-institucion`.
 
-El formulario mantiene las etiquetas persistentes, el foco visible y las zonas táctiles de al menos 44 px. El enlace de recuperación está debajo del campo de contraseña. «Mantener sesión iniciada» comienza desmarcada. Los avisos de error, advertencia, información y confirmación combinan icono, texto y tokens semánticos. Las transiciones de los controles respetan la preferencia de movimiento reducido.
-
-## Registro público
-
-«Soy graduando» abre /registro/graduando y «Soy institución» abre /registro/institucion. Ambas vistas usan el marco de acceso. Validan los campos por paso, conservan los valores al retroceder y permiten editar cada apartado desde la revisión.
-
-- Graduando incluye datos personales, contraseña y verificación por correo. Al continuar con los campos de acceso válidos se solicita el código una vez para el correo indicado. Se enmascara el destino, se enfoca el campo del código y el reenvío respeta la espera del servicio. El documento es opcional. El selector ofrece Cédula de ciudadanía o Tarjeta de identidad y conserva el número como texto con dígitos del 0 al 9. [Flujo de registro y portal](ME-REG1B.md)
-- Institución incluye tipo (Colegio o Universidad), razón social, NIT, sede y datos del representante. El NIT se conserva como texto con dígitos del 0 al 9 y admite un guion entre dos grupos. Una cuenta nueva verifica el correo y envía una solicitud pendiente. Una sesión ya iniciada usa su correo, no crea otra cuenta y no cambia los roles. La confirmación dice que la solicitud fue recibida y está pendiente de revisión. La contraseña del representante nuevo se define en `/activar-institucion` después de la aprobación. El portal consulta la programación de la institución y la sede de su vínculo activo.
-- El documento y el NIT son datos declarados. La aprobación administrativa ocurre en el servidor. Los datos que aún están en el formulario se descartan al salir. El resumen oculta la contraseña y parte del número del documento.
-
-### Decisiones pendientes con Ernesto
-
-- Confirmar si se necesita el documento del graduando, con qué finalidad y en qué momento se pide. Definir cómo se autoriza la vinculación con la ceremonia.
-- Confirmar los datos mínimos, la verificación de representación institucional y el procedimiento que seguirá el administrador autorizado para aprobar o rechazar una solicitud.
-- Acordar habilitación de cuentas, permisos aplicados en servidor, notificaciones, conservación de datos, auditoría y protección contra abuso antes de habilitar envíos.
-
-## Estructura y componentes
-
-- `PanelOperativo` comparte el encabezado, el perfil y la navegación. El Administrador conserva sus vistas internas y el Colaborador mantiene las rutas `/ColaboradorDashboard` y `/RegistroGraduando`.
-- El portal de Graduandos reutiliza la cabecera, la navegación y el selector de tema del panel. Inicio informa que la vinculación a ceremonias requiere autorización aparte. Mi perfil muestra el nombre, el correo y el estado de verificación de la sesión. El menú de cuenta permite abrir el perfil y cerrar sesión.
-- La navegación lateral permanece visible desde 1024 px. En anchos menores, `Sheet` abre el menú, confina el foco y lo devuelve al activador al cerrar. La sección activa se marca con texto, indicador visual y `aria-current`.
-- `IndicadoresPanel` presenta las métricas de ambas pantallas con una lista de definiciones. Las tarjetas se distribuyen en dos columnas en móvil y cuatro a partir de 640 px.
-- Los estados del panel indican en texto si hay una consulta en curso, un error recuperable o una lista vacía. El detalle del Colaborador usa los mismos tokens globales para los estados y conserva el texto que distingue cada estado.
-- La estructura incluye un enlace de salto, foco visible, controles principales de 44 px y soporte para la preferencia de movimiento reducido. La página permite ampliar con zoom.
-
-## Reutilización de interfaz por rol
-
-El cambio de contraseña de Mi perfil presenta la reautenticación en un diálogo con formulario. Al cancelar vuelve al botón de actualización. Si Laravel rechaza reutilizar la contraseña vigente, devuelve el foco al campo de contraseña nueva y muestra el motivo allí.
-
-- Reutilizar `PanelOperativo` para cabecera, menú de cuenta, selector de tema y navegación adaptable. Usar `panel-portada` para la bienvenida y `portal-encabezado` para las secciones interiores.
-- Usar `AlertDialog` para confirmar operaciones sensibles. Preservar el foco, Escape, el desplazamiento interno y el retorno al activador. Las ayudas deben ser alcanzables por teclado y toque.
-- Usar `CampoContrasena` con un control de visibilidad por campo y un valor de `autocomplete` pertinente. Mostrar los errores junto al campo y mantener el pegado habilitado.
-- Aplicar búsquedas y filtros automáticamente. Mostrar carga, error recuperable y vacío según el estado de la consulta. Usar fechas como «Noviembre 30 de 2026» y horas como «Noviembre 30 de 2026 a las 2:45 p. m.».
-- Usar `DatosCuentaPortal` cuando la vista presenta nombre, correo, verificación y recuperación de la cuenta. Cada portal determina la verificación con los datos que tiene autorizados. La programación institucional y la vinculación del Graduando conservan vistas propias porque representan procesos distintos.
-- Componer estados con los componentes y tokens existentes. Mostrar carga, vacío y error cuando la vista consulta datos. Conservar el foco al navegar y comprobar cada consumidor afectado con teclado, temas, texto largo, móvil y zoom al 200 %.
-
-## Alcance pendiente
-
-Las tarjetas y los badges de Panel Principal, Eventos, Gastos y Resumen Financiero usan pares semánticos para texto, iconos y superficies. Los controles de Eventos reutilizan los diálogos existentes, con confirmación de cancelación y acciones de 44 px. La cobertura específica de la fase se registra en [ME-OPS2A](ME-OPS2A.md). Queda pendiente la evaluación integral de WCAG 2.2 AA del producto.
-
-Las capacidades sin conexión se rigen por el [alcance PWA aprobado](../product/ME-PWA.md).
-
-## Composición del Administrador en ME-ADMIN-VISUAL-LOCAL
-
-Estos contratos aplican [ME-REG-DESIGN-01](#me-reg-design-01) en la aceptación local. Los encabezados usan título, descripción y acción primaria cuando corresponde. Las superficies, el foco y los estados reutilizan los tokens semánticos de la identidad en Claro, Oscuro y Sistema. Las acciones compactas tienen etiquetas accesibles, ayudas por puntero o foco y un área táctil de 44 px. Los listados usan filtros automáticos y paginación según su contrato Laravel.
+### Administrador
 
 | Vista | Composición |
 | --- | --- |
-| Mi perfil | Tarjeta superior con avatar de iniciales, nombre, correo y rol. Pestañas Radix para información personal y seguridad, con un solo panel visible. Seguridad muestra Nueva contraseña y Confirmar contraseña con visibilidad y validación inmediata. Actualizar contraseña abre un diálogo contextual con la contraseña vigente y el control de visibilidad. Laravel reautentica, comprueba la diferencia, invalida la recuperación anterior y revoca las sesiones. La recuperación desde el perfil conserva su diálogo. |
-| Cuentas internas | Encabezado con Crear cuenta. Totales globales de Laravel, filtros compactos y una tarjeta por cuenta con identidad, estado, rol, acceso y alta. Tres iconos en un pie separado. Edición y solicitud de correo en un diálogo, gestión de acceso en secciones. |
-| Registro de actividad | Filas con icono de operación, acción, actor, rol histórico cuando existe, entidad, fecha y resultado. El detalle abre en diálogo y la paginación la controla Laravel. |
-| Panel principal | Los seis indicadores conservan sus diálogos. Los pendientes se agrupan en una lista acotada con cantidad, icono, explicación y destino filtrado. Conectividad se mantiene junto al tema. |
-| Eventos y ceremonias | Tarjetas con institución, programación, lugar disponible, estado y cantidad de ceremonias. Dos columnas cuando hay ancho. El detalle separa el evento y muestra una ceremonia a la vez, con selector a la derecha y selector compacto en teléfono. |
-| Paquetes | Cabecera de tarjeta con nombre, estado y precio. Componentes en el cuerpo y controles compactos en el pie. Su detalle conserva los componentes completos. |
-| Solicitudes institucionales | Tarjetas con institución, representante, correo, sede disponible, fecha y estado. El detalle agrupa institución, representante y decisión, con activación y comunicación por separado. |
-| Asignaciones comerciales | Los selectores de institución, evento y ceremonia acotan las inscripciones. La selección de vendedor se presenta junto al contexto de atención. La confirmación identifica a las dos personas y la programación. |
-| Vinculaciones | Tarjetas de graduandos con documento autorizado, inscripciones y cuenta vinculada en bloques diferenciados. La operación requiere elegir la cuenta y confirmar el objetivo. |
-| Gastos | Encabezado con Registrar gasto. Totales generales autoritativos y tarjetas con concepto, categoría, importe, fecha, contexto, estado de pago y acciones. |
-| Resumen financiero | Período sobre la tarjeta destacada de Resultado de caja. Debajo se agrupan ingresos, cartera, gastos y operación. Accesos visibles a conciliación y reportes. |
-| Datos | Graduandos distingue datos personales de inscripciones. Reportes y Exportar a Excel comparten selector visual, filtros, resumen, resultados y descarga. Comunicaciones separa avisos institucionales de verificación y acceso. La entrega se muestra únicamente si existe un estado de entrega. Papelera ofrece listado, búsqueda, filtros por fecha, paginación y restauración de paquetes. La elegibilidad de graduandos para baja todavía requiere decisión. |
+| Panel principal | Indicadores que abren su detalle y pendientes con cantidad, explicación y destino filtrado. |
+| Eventos | Tarjetas con institución, fecha, lugar y estado. El detalle muestra una ceremonia a la vez, con selector a la derecha o lista compacta en teléfono. El regreso reabre el mismo evento. |
+| Cuentas internas | Totales, filtros y una tarjeta por cuenta con tres iconos. «Administrar acceso» reúne rol, estado, sesiones, contraseña temporal y recuperación. La credencial se muestra una vez con Mostrar, Copiar y Finalizar. |
+| Instituciones y solicitudes | Institución, representante y decisión por separado. El rechazo exige motivo. |
+| Asignaciones y vinculación | Selectores de institución, evento y ceremonia opcionales; al cambiar uno superior se limpia el inferior. La confirmación nombra a las personas. |
+| Paquetes y Papelera | Nombre, estado y precio en la cabecera; componentes en el cuerpo. Restaurar deja el paquete inactivo. |
+| Gastos y resumen | Resultado de caja destacado; ingresos, cartera, gastos y operación debajo. La caja negativa lleva signo y explicación. |
+| Reportes y Excel | Comparten selector, filtros, resultados y descarga. |
 
-## Cierre funcional del Administrador maestro
+### Vendedor y Finanzas
 
-- Conservar la composición aprobada del Panel Principal. En el detalle de eventos, la tarjeta general presenta institución, sede o ámbito, fecha, lugar, estado, responsable operativo y totales con etiquetas separadas. Editar evento y Cancelar evento van en el encabezado de esa tarjeta según disponibilidad.
-- Seleccionar una ceremonia a la vez, a la derecha en escritorio y con lista compacta en móvil. Mostrar aparte el nombre, horario, datos particulares, inscritos y programas derivados. Editar ceremonia, Gestionar graduandos y Gestionar asignaciones son acciones de icono con etiqueta accesible, ayuda y superficie de 44 px. Gastos e informe quedan en un menú. El regreso reabre el mismo evento y ceremonia.
-- En Gestión, Instituciones activas lista instituciones con aprobación registrada. La ficha muestra sedes, representantes, estado de acceso, eventos activos y graduandos inscritos. Las consultas de programación y graduandos abren su filtro institucional.
-- Para crear paquetes, mostrar «Usa una referencia única. Ejemplo: PREMIUM001.» y ofrecer una sugerencia editable. Laravel confirma la unicidad, incluida la de las referencias históricas. Papelera restaura el paquete como inactivo.
-- En Cuentas internas, conservar tarjetas y contadores. Administrar acceso agrupa rol y permisos, estado, sesiones iniciadas, contraseña temporal y recuperación por correo. La credencial emitida muestra titular, rol, correo, acción mostrar u ocultar, copiar y Finalizar. La sección Contraseña temporal informa si el cambio sigue pendiente y la fecha de la última actualización auditada cuando existe.
-- Usar Sonner para confirmar operaciones ordinarias durante aproximadamente cuatro segundos con cierre manual. Las confirmaciones sensibles se presentan antes de ejecutar. Mantener errores críticos visibles y ubicar la validación junto al campo cuando el error corresponde a un dato editable.
+- Vendedor: tres cifras de actividad y tres de dinero, la programación y lo pendiente. «Nueva venta» reúne graduando, paquetes y pago inicial en una pantalla. Ventas y Recibos son dos pestañas del mismo destino. Lo guardado en el dispositivo se separa de lo registrado. Véase [ME-VENDEDOR](../product/ME-VENDEDOR.md).
+- Finanzas: por atender y actividad de hoy. Recaudos en tres pestañas. La ficha separa el recaudo de su venta y muestra cuatro cifras; Vendedor muestra seis. Confirmar es un solo diálogo; con resultado incierto, la acción principal es «Consultar estado». Véanse las [referencias](../product/ME-FINANZAS.md#referencias-de-diseño).
 
-## Composición del Vendedor hasta ME-VEN-04
+### Portales y Mi perfil
 
-El Vendedor comparte `PanelOperativo`, navegación adaptable, tema, conexión y Mi perfil con los demás roles. El Panel Principal incluye la próxima ceremonia y los accesos rápidos. Ceremonias, Graduandos y Catálogo de paquetes tienen listados filtrables y fichas. Las rutas no cambian por el nombre visible. Atender una inscripción o seleccionar un paquete conserva el contexto de la venta. El registro rápido permanece en ese contexto y no registra la venta.
+- El Graduando sin vínculo ve el estado de su cuenta y qué sigue; con vínculo, sus ceremonias, sin buscador. La Institución ve la programación de su sede.
+- Mi perfil: identidad arriba y dos pestañas. La contraseña nueva se pide sola si la prueba de identidad del ingreso sigue vigente; si venció, se renueva en un diálogo aparte.
 
-Ventas y recibos abre con un encabezado operativo, Nueva venta, filtros y resultados paginados. Cada venta identifica al graduando con iniciales y nombre, muestra la programación, el paquete histórico, la fecha, el total, el saldo y el estado. La referencia breve queda en segundo plano.
+## Pendiente de aprobación o evaluación
 
-El detalle agrupa identidad, paquete y seis cifras en una superficie compacta. El saldo por recaudar y el máximo para otro abono tienen etiquetas independientes. Registrar abono abre el formulario en contexto. La confirmación muestra a quién corresponde el recibo, el paquete y los datos del pago. Los recibos combinan importe, icono, texto, estado y fechas. Operaciones pendientes separa los borradores locales de los recibos registrados y permite recuperar el resultado de un envío.
-
-Estas composiciones están implementadas y pendientes de aprobación estética. Las consultas de la copia privada, los indicadores consolidados y los cambios posteriores del Vendedor se documentan en [ME-VENDEDOR](../product/ME-VENDEDOR.md).
-
-En ME-VEN-08C, Nueva venta reúne graduando, paquetes y pago inicial en una pantalla. Catálogo usa dos acciones con texto, Ver detalle y Agregar paquete. Ventas y recibos conserva un solo destino y separa las pestañas Ventas y Recibos. El total de la venta y el subtotal de cada línea se muestran por separado. Un abono registrado no se presenta como recaudo confirmado.
-
-## Composición del Panel Principal en ME-VEN-06
-
-El encabezado operativo alinea el saludo y la acción de venta. La primera sección reúne tres métricas de actividad y tres cifras financieras. Las tarjetas enlazadas ofrecen un solo foco visible por indicador. La programación y las operaciones por atender forman dos columnas cuando hay ancho y se apilan en teléfono. La ficha compartida de ceremonia conserva sus datos etiquetados y devuelve el foco al botón que la abrió.
-
-Las filas de atención separan dispositivo y servidor. Enlazan a listados con filtro visible. La cartera agrupa los tres importes complementarios con ayuda breve. En la desconexión se muestra la hora de la copia y solo las métricas que la copia puede respaldar. La composición reutiliza Inter, los tokens semánticos, Lucide y los tres temas del panel. La aceptación visual corresponde al propietario.
-
-## Revisión de composición de Finanzas
-
-La [especificación visual y sus identificadores](../product/ME-FINANZAS.md#referencias-de-diseño) y el [visor F0](../product/finanzas-f0.html) rigen F1 con los tres ajustes aprobados. La referencia de construcción y la aceptación del producto se registran por separado. Para tablas, verificar tanto el ancho de ventana como el disponible después del lateral y de ampliar texto. Si no caben las columnas, pasar a tarjetas conservando encabezados accesibles. Registrar versión y aprobación del propietario por vista, estado y composición compartida. Aplicar ME-REG-DESIGN-01 a cada referencia aprobada y obtener aprobación previa de desviaciones materiales justificadas, incluidas las de orden, navegación, acciones o comportamiento adaptable.
-
-Distinguir cantidad de tareas e importe con etiquetas y jerarquía. Una cifra enlazada conserva la misma población y criterio temporal en destino. Identificar el dato desconocido sin dibujar un cero. Mostrar el momento que explica cada valor y la hora de la última respuesta válida. Conservar el detalle y sus acciones vigentes hasta disponer de su reemplazo comprobado.
-
-### Confirmar recaudo en Finanzas
-
-R03 mantiene un solo diálogo. Presenta en lenguaje de trabajo el importe, el graduando, el medio, la referencia y la venta. Comenzar el foco en Cancelar. En móvil, ambos controles aprovechan el ancho y deben admitir texto ampliado y envoltura. E04 anuncia el resultado por comprobar en la ficha. Consultar estado es la acción principal mientras exista incertidumbre. R05 muestra el confirmador y la fecha oficial. [Referencias de Finanzas](../product/ME-FINANZAS.md#referencias-de-diseño).
-
-### Gastos, conciliación e informe en Finanzas
-
-G01 reutiliza la tabla adaptable de recaudos y pasa a tarjetas con etiqueta y valor. G02 separa el dato fijo de la captura y deja una sola acción por estado. Cada acción que sustituye a otra usa su propio elemento, porque reutilizar el nodo puede convertir un clic en envío del formulario y mover el foco fuera del diálogo. G03 dice «Registrar pago» en la acción y aclara que no transfiere dinero. G04 sustituye la captura por la constancia. E05 bloquea los campos con sus valores hasta «Revisar gasto». E11 deja solo el regreso. C01 sitúa la exportación en el encabezado, los filtros en una rejilla con campos de 46 px y la casilla de solo cartera dentro de una etiqueta de 44 px. La caja negativa muestra signo y explicación en texto. I01 coloca la descarga junto a las fechas y la sustituye por I02 cuando el servidor supera el máximo. El encabezado operativo permite pasar el icono arriba cuando el título no dispone de 10 rem. Comprobar el ancho con `visualViewport` cuando se emula un teléfono, porque el viewport de diseño puede crecer con el contenido. [Entrega F3](../product/ME-FINANZAS.md#entrega-de-me-fin-f3).
-
-### Desviaciones de ME-FIN-05 todavía sin aprobación visual
-
-La base sigue siendo el visor F0. Estas composiciones están construidas y pendientes de revisión del propietario. La referencia estática está en [finanzas-05.html](../product/finanzas-05.html).
-
-- La bienvenida es un diálogo con el nombre, el propósito del rol y la lista de módulos existentes. Se cierra con Comenzar o con Escape.
-- La ayuda es un botón de 44 px junto al título, no un texto largo bajo la descripción.
-- Recaudos usa tres pestañas sobre los mismos recibos. La ficha separa datos del recaudo y venta relacionada, con los paquetes dentro de esa venta.
-- Ventas identifica la fila con el folio y los paquetes. Finanzas muestra cuatro cifras. Vendedor conserva las seis, incluido el máximo.
-- Conciliación ordena filtros, cuatro indicadores, desglose de ventas y recaudos, cartera al corte y control de gastos. El resultado de caja no se presenta como utilidad.
-- El Panel Principal conserva Por atender y Actividad de hoy, sin el botón Actualizar en el estado vigente y sin la etiqueta de moneda.
+- El propietario no ha dado la aprobación estética de las composiciones de Vendedor ni de [las de Finanzas](../product/finanzas-05.html) (bienvenida, ayuda, tres pestañas de recaudos, folio, conciliación).
+- Falta la evaluación integral de WCAG 2.2 AA.
+- Los datos mínimos del registro de graduandos e instituciones y la baja de graduandos esperan respuesta en [ME-PREGUNTAS-ERNESTO](../product/ME-PREGUNTAS-ERNESTO.md).

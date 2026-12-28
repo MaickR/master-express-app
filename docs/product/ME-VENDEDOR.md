@@ -1,6 +1,6 @@
 # Vendedor
 
-Especificación vigente de la operación entregada en ME-VEN-01–07 y ME-VEN-08A–D. La [matriz de observaciones](../engineering/ME-VEN-08.md) registra su evidencia y el [cierre técnico](../engineering/ME-CLOSE-VEN.md) conserva la trazabilidad y los límites de aceptación.
+Especificación vigente de la operación entregada en ME-VEN-01–07 y ME-VEN-08A–D. La [matriz de observaciones](../historial/ME-VEN-08.md) registra su evidencia y el [cierre técnico](../historial/ME-CLOSE-VEN.md) conserva la trazabilidad y los límites de aceptación.
 
 ## Prioridad
 
@@ -128,7 +128,7 @@ Los contratos de listado y detalle de ventas admiten `historial=1` para Administ
 
 El panel saluda por el nombre de la persona y enlaza sus asignaciones, ventas y pagos con el filtro correspondiente. Las próximas ceremonias se ordenan por fecha y hora y muestran hasta tres por página. Cada tarjeta informa las inscripciones que ese vendedor tiene autorizadas. La métrica de graduandos cuenta personas únicas según el ámbito de la consulta.
 
-El panel distingue borradores, envíos pendientes o por revisar, abonos por verificar y ventas con saldo por recaudar. El detalle y los informes usan los importes del servidor. Las vistas comerciales se revalidan al volver al foco, al recuperar conexión y después de escrituras de la propia sesión. El panel consulta cada 20 segundos mientras está visible. Consulte el entorno y la medición de cierre en [ME-VEN-08](../engineering/ME-VEN-08.md).
+El panel distingue borradores, envíos pendientes o por revisar, abonos por verificar y ventas con saldo por recaudar. El detalle y los informes usan los importes del servidor. Las vistas comerciales se revalidan al volver al foco, al recuperar conexión y después de escrituras de la propia sesión. El panel consulta cada 20 segundos mientras está visible. Consulte el entorno y la medición de cierre en [ME-VEN-08](../historial/ME-VEN-08.md).
 
 El registro provisional puede prepararse sin conexión conforme a [ME-PWA](ME-PWA.md#preparación-de-registros-de-graduandos-en-me-ven-08d). La inscripción comercializable se obtiene mediante una respuesta autorizada de Laravel.
 

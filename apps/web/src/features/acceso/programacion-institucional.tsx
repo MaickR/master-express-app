@@ -7,6 +7,7 @@ import { buttonVariants } from "@/shared/ui/button";
 import { Card, CardContent, CardHeader } from "@/shared/ui/card";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { ErrorSesion, mensajeSesion, type AmbitoInstitucional } from "./cliente-sesion";
+import { EstadoOperativo } from "@/shared/components/composicion-operativa";
 
 const boton = buttonVariants({
   variant: "outline", className: "min-h-11 h-auto whitespace-normal shadow-none motion-reduce:transition-none",
@@ -101,10 +102,10 @@ export default function ProgramacionInstitucional({ ambito, usuarioId, actualiza
                   <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-suave text-primary-suave-foreground">
                     <CalendarDays aria-hidden="true" className="size-5" />
                   </span>
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 flex-1">
                     <DatosEvento fecha={evento.fecha} lugar={evento.lugar} destacarFecha />
-                    {evento.estado === "cancelado" && <p className="text-sm font-semibold text-error">Evento cancelado</p>}
                   </div>
+                  {evento.estado === "cancelado" && <EstadoOperativo tono="error">Evento cancelado</EstadoOperativo>}
                 </EncabezadoEvento>
                 <ContenidoEvento className="px-4 pb-2 sm:px-5">
                   <details className="group border-t border-border">

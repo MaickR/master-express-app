@@ -15,6 +15,8 @@ import { consultarPaqueteActivo, listarPaquetes } from './cliente-paquetes';
 import { RegistroOperativo } from './registro-operativo';
 import { idsCarrito, leerComercial, maximoPaquetesVenta, rutaVendedor, useConsultaVendedor, useInscripcionAsignada } from './consultas-vendedor';
 import { DatosPaquete, TarjetaPaquete } from './tarjeta-paquete';
+import { CampoFecha } from '@/shared/components/campo-fecha';
+import { GrupoEtiquetas } from '@/shared/components/composicion-operativa';
 
 const campos = {
   ceremonias: ['buscar', 'institucion_id', 'programacion', 'desde', 'hasta'],
@@ -28,7 +30,7 @@ const estadosCeremonia = {
   proximo: ['Próxima', 'info'], en_ejecucion: ['En ejecución', 'exito'],
   finalizado: ['Finalizada', 'neutro'], cancelado: ['Cancelada', 'error'],
 };
-const estiloSelector = 'min-h-11 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const estiloSelector = 'campo-base';
 
 function useListado(seccion) {
   const ubicacion = useLocation();
@@ -50,7 +52,7 @@ function useListado(seccion) {
 
 function SelectorFiltro({ campo, valor, texto, opciones, inicial, editar }) {
   const vigente = opciones.some(opcion => String(opcion.id) === valor);
-  return <label className="grid min-w-0 gap-1 text-sm font-medium">{texto}
+  return <label>{texto}
     <select name={campo} value={valor} className={estiloSelector} onChange={editar}>
       <option value="">{inicial}</option>
       {valor && !vigente && <option value={valor}>Selección no disponible</option>}
@@ -84,10 +86,10 @@ function FiltrosVendedor({ seccion, listado, opciones }) {
 
   return <form aria-label="Filtros de consulta" onSubmit={formulario.onSubmit}
     onReset={evento => { evento.preventDefault(); cambiar({}); formulario.onReset(); }}
-    className="grid min-w-0 items-end gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 xl:grid-cols-3">
-    <label className="grid min-w-0 gap-1 text-sm font-medium">
+    className="panel-filtros">
+    <label>
       {catalogo ? 'Buscar por nombre o referencia' : ceremonia ? 'Buscar ceremonia, institución o sede' : seccion === 'graduandos' ? 'Buscar por nombre o documento' : 'Buscar por nombre'}
-      <Input name="buscar" type="search" value={borrador.buscar ?? ''} onChange={editar} maxLength={catalogo ? 120 : 150} className="min-h-11" />
+      <Input name="buscar" type="search" placeholder={'Ejemplo: ' + (catalogo ? 'toga y birrete' : ceremonia ? 'Colegio San José' : 'María Gómez')} value={borrador.buscar ?? ''} onChange={editar} maxLength={catalogo ? 120 : 150} />
     </label>
     {!catalogo && <SelectorFiltro campo="institucion_id" valor={borrador.institucion_id ?? ''} texto="Institución"
       opciones={instituciones} inicial="Todas las instituciones" editar={editar} />}
@@ -99,14 +101,14 @@ function FiltrosVendedor({ seccion, listado, opciones }) {
     {ceremonia && <SelectorFiltro campo="programacion" valor={borrador.programacion ?? ''} texto="Programación"
       opciones={[{ id: 'historica', nombre: 'Historial' }]} inicial="Programación activa" editar={editar} />}
     {(ceremonia || seccion === 'ventas') && <>
-      <label className="grid min-w-0 gap-1 text-sm font-medium">{ceremonia ? 'Desde' : 'Venta registrada desde'}
-        <Input name="desde" type="date" value={borrador.desde ?? ''} onChange={editar} className="min-h-11" aria-invalid={rangoInvalido} />
+      <label>{ceremonia ? 'Desde' : 'Venta registrada desde'}
+        <CampoFecha name="desde" value={borrador.desde ?? ''} onChange={editar} aria-invalid={rangoInvalido} />
       </label>
-      <label className="grid min-w-0 gap-1 text-sm font-medium">{ceremonia ? 'Hasta' : 'Venta registrada hasta'}
-        <Input name="hasta" type="date" value={borrador.hasta ?? ''} onChange={editar} className="min-h-11" aria-invalid={rangoInvalido} />
+      <label>{ceremonia ? 'Hasta' : 'Venta registrada hasta'}
+        <CampoFecha name="hasta" value={borrador.hasta ?? ''} onChange={editar} aria-invalid={rangoInvalido} />
       </label>
     </>}
-    <div><Button type="reset" variant="outline" className="min-h-11">Limpiar filtros</Button></div>
+    <Button type="reset" variant="outline">Limpiar filtros</Button>
     {rangoInvalido && <p role="alert" className="text-sm text-error sm:col-span-2">La fecha final debe ser igual o posterior a la inicial.</p>}
   </form>;
 }
@@ -134,7 +136,7 @@ function EstadoConsulta({ consulta, cargando, vacio }) {
   if (!consulta.disponible || consulta.isError) return <div className="space-y-2 rounded-xl border bg-card p-4">
     <p role="status" className="text-sm text-foreground">{mensajes[consulta.estado] ?? 'No pudimos completar la consulta.'}</p>
     {consulta.disponible && ![403, 404, 422].includes(consulta.estado) &&
-      <Button className="min-h-11" variant="outline" disabled={consulta.isFetching} onClick={() => consulta.refetch()}>Volver a intentar</Button>}
+      <Button variant="outline" disabled={consulta.isFetching} onClick={() => consulta.refetch()}>Volver a intentar</Button>}
   </div>;
   if (consulta.isPending) return <p role="status" className="text-sm text-muted-foreground">{cargando}</p>;
   if (vacio && consulta.datos?.data.length === 0) return <Card><CardContent className="p-5 text-muted-foreground">{vacio}</CardContent></Card>;
@@ -168,11 +170,11 @@ function DatosCeremonia({ ceremonia }) {
 
 function MarcasInscripcion({ inscripcion }) {
   if (inscripcion.origen_operativo !== 'provisional' && inscripcion.comercializable !== false && inscripcion.revision_operativa !== 'pendiente') return null;
-  return <div className="flex flex-wrap gap-2">
+  return <GrupoEtiquetas>
     {inscripcion.origen_operativo === 'provisional' && <EstadoOperativo tono="info">Alta operativa</EstadoOperativo>}
     {inscripcion.revision_operativa === 'pendiente' && <EstadoOperativo tono="aviso">Pendiente de revisión</EstadoOperativo>}
     {inscripcion.comercializable === false && <EstadoOperativo tono="neutro">Sin habilitación de venta</EstadoOperativo>}
-  </div>;
+  </GrupoEtiquetas>;
 }
 
 function DatosInscripcion({ inscripcion }) {
@@ -193,13 +195,13 @@ function EstadoCeremonia({ ceremonia }) {
 function FichaCeremonia({ ceremonia, acciones }) {
   return <Card className="h-full">
     <CardContent className="flex h-full flex-col gap-4 p-4 sm:p-5">
-      <header className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 min-[380px]:grid-cols-[auto_minmax(0,1fr)_auto]">
+      <header className="flex items-start gap-3">
         <span className="panel-indicador__icono shrink-0"><CalendarDays aria-hidden="true" className="size-5" /></span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="break-words text-sm text-muted-foreground">{ceremonia.institucion}</p>
           <h3 className="break-words font-heading font-semibold">{ceremonia.nombre}</h3>
         </div>
-        <div className="col-start-2 min-[380px]:col-start-3"><EstadoCeremonia ceremonia={ceremonia} /></div>
+        <EstadoCeremonia ceremonia={ceremonia} />
       </header>
       <DatosCeremonia ceremonia={ceremonia} />
       {acciones && <footer className="mt-auto flex flex-wrap justify-end gap-1 border-t pt-2">{acciones}</footer>}
@@ -244,7 +246,7 @@ function DetalleCeremonia({ actorId, detalle, accionGraduandos }) {
   return <DetalleConsulta {...detalle} consulta={ficha} titulo={ficha.datos?.nombre ?? 'Detalle de ceremonia'}
     descripcion={ficha.datos?.institucion ?? 'Programación asignada'}>
     {ceremonia => <div className="space-y-4">
-      <EstadoCeremonia ceremonia={ceremonia} />
+      <div className="flex justify-end"><EstadoCeremonia ceremonia={ceremonia} /></div>
       <DatosCeremonia ceremonia={ceremonia} />
       {ceremonia.estado === 'cancelado' ? <p className="text-sm text-muted-foreground">Las inscripciones de esta ceremonia cancelada no están disponibles para atención.</p>
         : accionGraduandos && <div className="flex justify-end">{accionGraduandos(ceremonia)}</div>}
@@ -257,7 +259,7 @@ function VolverAlOrigen({ origen }) {
   const parametros = new URLSearchParams(origen.url.split('?')[1]);
   const etiqueta = origen.seccion === 'ventas' && parametros.has('nueva') ? 'Nueva venta'
     : origen.seccion === 'ventas' && parametros.get('vista') === 'recibos' ? 'Recibos' : titulos[origen.seccion];
-  return <Button variant="outline" className="min-h-11" asChild>
+  return <Button variant="outline" asChild>
     <Link to={origen.url} state={origen.estado}><ArrowLeft aria-hidden="true" /> Volver a {etiqueta}</Link>
   </Button>;
 }
@@ -320,7 +322,7 @@ export function MisGraduandos({ actorId }) {
 
   return <section className="space-y-5">
     <EncabezadoOperativo nivel={1} titulo="Graduandos" descripcion="Consulta las inscripciones de tu ámbito y continúa la atención comercial." icono={UsersRound} ayuda={<AyudaModulo id="graduandos-vendedor" />}
-      acciones={<div className="flex flex-wrap gap-2">
+      acciones={<div className="flex w-full flex-wrap gap-2 sm:w-auto">
         <RegistroOperativo actorId={actorId} ceremonias={consulta.datos?.opciones?.ceremonias} ceremoniaId={filtros.ceremonia_id}
           enLinea={consulta.disponible} alRegistrar={alRegistrar} />
         <VolverAlOrigen origen={listado.estado?.origen} />
@@ -339,8 +341,8 @@ export function MisGraduandos({ actorId }) {
               {inscripcion.programa && <p className="break-words text-sm text-muted-foreground">{inscripcion.programa}</p>}
             </div>
           </header>
-          <MarcasInscripcion inscripcion={inscripcion} />
           <DatosInscripcion inscripcion={inscripcion} />
+          <MarcasInscripcion inscripcion={inscripcion} />
           <footer className="mt-auto flex justify-end gap-1 border-t pt-2">
             <AccionIcono icono={Eye} etiqueta="Ver detalle" aria-label={'Ver detalle de la inscripción de ' + inscripcion.nombre}
               aria-haspopup="dialog" onClick={evento => detalle.mostrar(evento, inscripcion.id)} />
@@ -353,8 +355,8 @@ export function MisGraduandos({ actorId }) {
     {detalle.id !== null && <DetalleConsulta {...detalle} consulta={ficha} titulo={ficha.datos?.nombre ?? 'Detalle de inscripción'}
       descripcion={ficha.datos?.programa || 'Inscripción del ámbito'}>
       {inscripcion => <div className="space-y-4">
-        <MarcasInscripcion inscripcion={inscripcion} />
         <DatosInscripcion inscripcion={inscripcion} />
+        <MarcasInscripcion inscripcion={inscripcion} />
         <div className="flex justify-end">{accionAtender(inscripcion)}</div>
       </div>}
     </DetalleConsulta>}

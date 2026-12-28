@@ -37,6 +37,11 @@ const guias = {
     proposito: 'Consultas la programación y los eventos de tu institución.',
     modulos: ['Tu portal institucional'],
   },
+  inventario: {
+    titulo: 'Taller',
+    proposito: 'Preparas las prendas de las ceremonias que Administración te autorizó y controlas lo que entra y sale.',
+    modulos: ['Ceremonias: qué se necesita y quiénes están inscritos', 'Producción: elaboración, bordados y listas', 'Bodega: cuántas prendas hay, qué salió y qué volvió'],
+  },
 };
 
 export const rolesConGuia = Object.keys(guias);
@@ -109,8 +114,20 @@ const ayudas = {
   instituciones: ['Ayuda de instituciones', 'Consultas las instituciones aprobadas, sus sedes y representantes.', 'Los eventos y graduandos se abren con el filtro de la institución.'],
   solicitudes: ['Ayuda de solicitudes', 'Revisas las solicitudes de acceso de instituciones.', 'Comprueba la institución y la persona antes de resolver la solicitud.'],
   vinculacion: ['Ayuda de vinculación', 'Relacionas la cuenta de un graduando con su registro operativo.', 'Confirma la persona antes de vincular. Una vinculación errónea expone datos ajenos.'],
-  'portal-graduando': ['Ayuda del portal', 'Consultas tu cuenta y el estado de tu vinculación.', 'La ceremonia se confirma desde MasterExpress.'],
+  'portal-graduando': ['Ayuda del portal', 'Ves el estado de tu cuenta y, cuando esté unida a tu graduación, tus ceremonias.', 'MasterExpress une la cuenta y hace la inscripción.'],
   'portal-institucion': ['Ayuda del portal institucional', 'Consultas las instituciones y la programación que representas.', 'Esta vista no administra dinero ni cuentas internas.'],
+  'panel-taller': ['Ayuda de Hoy', 'Toca una cifra para ver solo esas tareas. Cada tarea tiene un botón que te lleva al lugar exacto.', 'Los graduandos no son prendas. Solo suman las prendas que ya se decidió que se necesitan.'],
+  'produccion-taller': ['Ayuda de producción', 'Los filtros dicen cuántos trabajos trae cada uno. Las que se prestan o llegan hechas no se empiezan ni se terminan: salen de la bodega.', 'Una prenda terminada todavía no está entregada: eso se hace en su ceremonia.'],
+  'avance-taller': ['Ayuda para anotar', 'Anota solo las que acabas de empezar o de terminar, no el total.', 'Sin conexión no se envía nada. Si se cortó mientras enviabas, comprueba el resultado antes de registrar otra vez.'],
+  'prendas-taller': ['Ayuda de prendas', 'Aquí está la lista de prendas y materiales que se pueden pedir en una ceremonia.', '«Dejar de usar» no borra nada: lo anotado se conserva y la puedes volver a usar.'],
+  'ceremonias-taller': ['Ayuda de ceremonias', 'Busca una graduación por institución, nombre, fecha o sede.', 'Una ceremonia cancelada sigue visible en su filtro.'],
+  'graduandos-taller': ['Ayuda de la ceremonia', 'Mira qué prendas se necesitan, lo que se entrega o se recibe y los graduandos.', 'Si dos personas no se pueden distinguir, no elijas una al azar.'],
+  'concesiones-taller': ['Ayuda de acceso de Taller', 'Concede o retira ceremonias a una cuenta Taller activa.', 'Autorizar una ceremonia no abre ventas, dinero ni otras ceremonias.'],
+  'existencias-taller': ['Ayuda de existencias', 'Muestra cuántas hay para usar y cuántas están prestadas.', '«Para usar» son las que están buenas y no se han separado para una ceremonia.'],
+  'historial-taller': ['Ayuda del historial', 'Aquí queda todo lo que entró, salió o volvió, con la hora y quién lo anotó.', 'Lo anotado no se borra. Si algo quedó mal, abre la prenda en Existencias y toca «No cuadran las cuentas».'],
+  'prendas-ceremonia-taller': ['Ayuda para entregar y recibir', 'Toca «Entregar» o «Prestar», revisa la cantidad y confirma. Lo prestado se anota en «Recibir» cuando vuelve.', 'Una entrega o un préstamo no se borra: revisa la cantidad antes de confirmar.'],
+  'ubicaciones-admin-taller': ['Ayuda de ubicaciones de Taller', 'Crea las ubicaciones del inventario y concede cada una a una cuenta Taller.', 'Inactivar una ubicación conserva su historial y no admite movimientos nuevos.'],
+  'inventario-admin-taller': ['Ayuda de inventario de Taller', 'Ves las existencias y los movimientos de Taller.', 'Esta pantalla solo consulta. Los movimientos los registra Taller.'],
 };
 
 export function AyudaModulo({ id }) {
@@ -123,8 +140,8 @@ export function AyudaModulo({ id }) {
 export function AyudaContextual({ nombre, children }) {
   return <Popover>
     <PopoverTrigger asChild>
-      <button type="button" data-ayuda aria-label={nombre} className="grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-        <CircleHelp aria-hidden className="size-5" />
+      <button type="button" data-ayuda aria-label={nombre} className="relative ms-2.5 inline-grid !size-6 !min-h-0 shrink-0 place-items-center align-middle rounded-md text-muted-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']">
+        <CircleHelp aria-hidden className="size-4" />
       </button>
     </PopoverTrigger>
     <PopoverContent align="end" collisionPadding={8}

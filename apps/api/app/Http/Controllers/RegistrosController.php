@@ -15,7 +15,7 @@ class RegistrosController extends Controller
 {
     public function index(ListarRegistros $request, RegistroPolicy $policy): JsonResponse
     {
-        $consulta = $policy->consulta($request->user())->with(['graduando', 'ceremonia'])->latest('id');
+        $consulta = $policy->consulta($request->user())->with(RegistroResource::RELACIONES)->latest('id');
 
         if ($request->validated('graduando_id') !== null) {
             $consulta->where('graduando_id', $request->validated('graduando_id'));
@@ -39,7 +39,7 @@ class RegistrosController extends Controller
         abort_unless($inscripcion, 404, 'El registro no existe en el ámbito de la cuenta.');
         Gate::authorize('view', $inscripcion);
 
-        return RegistroResource::make($inscripcion->load(['graduando', 'ceremonia']))
+        return RegistroResource::make($inscripcion->load(RegistroResource::RELACIONES))
             ->response()->header('Cache-Control', 'no-store');
     }
 
@@ -47,7 +47,7 @@ class RegistrosController extends Controller
     {
         $registro = $inscribir->ejecutar($request->user(), $ceremonia, $request->validated('registro'));
 
-        return RegistroResource::make($registro->load(['graduando', 'ceremonia']))
+        return RegistroResource::make($registro->load(RegistroResource::RELACIONES))
             ->response()->setStatusCode(201)->header('Cache-Control', 'no-store');
     }
 }

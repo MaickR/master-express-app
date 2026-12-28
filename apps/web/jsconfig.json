@@ -1,6 +1,5 @@
 {
   "compilerOptions": {
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     },
@@ -17,5 +16,5 @@
     "types": []
   },
   "include": ["src/shared/components/**/*.js", "src/features/**/*.jsx", "src/app/Layout.jsx"],
-  "exclude": ["../../node_modules", "../../dist", "src/shared/ui", "src/integrations", "src/shared/lib"]
+  "exclude": ["../../node_modules", "../../dist", "src/shared/ui", "src/shared/lib"]
 } 

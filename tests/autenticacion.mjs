@@ -61,6 +61,7 @@ try {
             if ($entrada['accion'] === 'limpiar') {
                 $db->table('sessions')->whereIn('user_id', $usuarios->pluck('id'))->delete();
                 $db->table('password_reset_tokens')->where('email', $cuenta['email'])->delete();
+                $db->table('guias_rol')->whereIn('user_id', $usuarios->pluck('id'))->delete();
                 $usuarios->delete();
             } elseif ($entrada['accion'] === 'revocar' && $cuenta['roles'] === ['colaborador']) {
                 $usuarios->sole()->roles()->detach();
@@ -73,6 +74,8 @@ try {
                     'email' => $cuenta['email'], 'name' => $cuenta['nombre'], 'password' => $entrada['clave'],
                 ]);
                 $persona->roles()->attach($roles);
+                // La guía de bienvenida ya se vio: aquí solo se prueba el acceso.
+                $db->table('guias_rol')->insert(array_map(fn ($rol) => ['user_id' => $persona->id, 'rol' => $rol, 'vista_en' => now()], $cuenta['roles']));
             }
         }
     });
@@ -169,7 +172,7 @@ try {
     conexion.addEventListener('error', rechazar, { once: true });
   });
 
-  let numero = 0, envios = 0;
+  let numero = 0, envios = 0, cierres = 0;
   let objetivo;
   const respuestasLogin = [];
   const consola = [];
@@ -192,6 +195,8 @@ try {
     if (evento.method === 'Network.responseReceived' && evento.params.response.url === api + '/api/mi-sesion') {
       respuestasSesion.push(evento.params.response.status);
     }
+    if (evento.method === 'Network.responseReceived' && evento.params.type !== 'Preflight'
+      && evento.params.response.url === api + '/logout') cierres++;
     const llamada = pendientes.get(evento.id);
     if (!llamada) return;
     pendientes.delete(evento.id);
@@ -247,9 +252,10 @@ try {
   const mensaje = () => leer(() => document.querySelector('[role="alert"]')?.textContent.trim());
   const loginVisible = () => hasta(() => seleccionar('#correo'), 'No apareció el formulario de ingreso.');
   const panel = (ruta, encabezado) => hasta(
-    () => leer(([path, titulo]) => location.pathname === path && document.querySelector('main h1')?.textContent.includes(titulo), [ruta, encabezado]),
+    () => leer(([path, titulo]) => location.pathname === path && [...document.querySelectorAll('main :is(h1, h2)')].some(item => item.textContent.includes(titulo)), [ruta, encabezado]),
     'No abrió el panel autorizado ' + ruta,
   );
+  const inicioColaborador = 'Graduandos e inscripciones';
   const digitar = (email, password, veces = 1, recordar = false) => leer(datos => {
     document.querySelector('#correo').value = datos.email;
     document.querySelector('#contrasena').value = datos.password;
@@ -265,28 +271,31 @@ try {
     await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: virtual });
   };
 
+  const elegirDelMenu = async opcion => {
+    await hasta(() => seleccionar('button[aria-label="Menú de cuenta"]'), 'No apareció el menú de cuenta.');
+    await leer(() => document.querySelector('button[aria-label="Menú de cuenta"]').focus());
+    await tecla('Enter', 'Enter', 13);
+    await hasta(() => leer(nombre => {
+      const item = [...document.querySelectorAll('[role="menuitem"]')].find(elemento => elemento.textContent.trim() === nombre);
+      item?.click();
+      return Boolean(item);
+    }, opcion), 'No apareció la opción ' + opcion);
+  };
+  // La pantalla se cierra de inmediato. Se espera también la respuesta de Laravel.
+  const cerrarSesion = async () => {
+    const anteriores = cierres;
+    await elegirDelMenu('Cerrar sesión');
+    await hasta(() => cierres > anteriores, 'Laravel no confirmó el cierre de sesión.');
+  };
+
   const { targetInfos } = await cdp('Target.getTargets');
   await seleccionarPestana(targetInfos.find(pagina => pagina.type === 'page').targetId);
   await cdp('Page.addScriptToEvaluateOnNewDocument', {
-    source: '(' + (([colaborador, doble]) => {
+    source: '(' + (() => {
       localStorage.setItem('admin_id', 'usuario-legado-ficticio');
       localStorage.setItem('admin_rol', 'presidente');
       localStorage.setItem('colaborador_id', 'id-inventado');
-      localStorage.setItem('master-express:local:Colaborador', JSON.stringify([
-        { id: 'col-qa', nombre_completo: 'Camila Ruiz', email: colaborador, activo: true },
-        { id: 'col-doble', nombre_completo: 'Daniel Ortiz', email: doble, activo: true },
-      ]));
-      const fecha = new Date().toISOString().slice(0, 10);
-      localStorage.setItem('master-express:local:Evento', JSON.stringify([
-        { id: 'ea', nombre_institucion: 'Institución de prueba', activo: true, fecha },
-      ]));
-      localStorage.setItem('master-express:local:Graduando', JSON.stringify([
-        { id: 'qa1', nombre_completo: 'Mariana Silva', colaborador_id: 'col-qa', evento_id: 'ea', eliminado: false,
-          estado_pago: 'completo', abono: 120000, valor_total: 120000, fecha, paquete: 'digital' },
-        { id: 'qa2', nombre_completo: 'Santiago Rojas', colaborador_id: 'col-doble', eliminado: false,
-          estado_pago: 'pendiente', abono: 40000, valor_total: 120000, fecha, paquete: 'fisico' },
-      ]));
-    }).toString() + ')(' + JSON.stringify([cuentas[1].email, cuentas[2].email]) + ')',
+    }).toString() + ')()',
   });
 
   await redimensionar(1440);
@@ -370,19 +379,28 @@ try {
     boton.click();
     return true;
   }), 'No apareció el acceso a Cuentas internas.');
-  const estadoCuenta = (correo, estado) => leer(([email, esperado]) =>
-    [...document.querySelectorAll('section[aria-label="Gestión de cuentas internas"] li')]
-      .some(fila => fila.textContent.includes(email) && [...fila.querySelectorAll('p')].some(p => p.textContent === esperado)),
-  [correo, estado]);
-  const pulsarAccion = (correo, accion) => hasta(() => leer(([email, operacion]) => {
-    window.confirm = () => true;
-    const fila = [...document.querySelectorAll('section[aria-label="Gestión de cuentas internas"] li')]
-      .find(item => item.textContent.includes(email));
-    const boton = [...(fila?.querySelectorAll('button') ?? [])].find(item => item.textContent.trim() === operacion);
+  const enFila = (correo, fn) => '(' + fn.toString() + ')([...document.querySelectorAll(\'section[aria-label="Gestión de cuentas internas"] li\')]'
+    + '.find(fila => fila.textContent.includes(' + JSON.stringify(correo) + ')))';
+  const evaluar = async expression => (await cdp('Runtime.evaluate', { expression, returnByValue: true })).result.value;
+  const estadoCuenta = async (correo, estado) => (await evaluar(enFila(correo, fila => fila?.querySelector('header')?.lastElementChild.textContent))) === estado;
+  const pulsarBoton = (contenedor, nombre) => hasta(() => leer(([ambito, etiqueta]) => {
+    const boton = [...document.querySelectorAll(ambito + ' button')].find(item => item.textContent.trim() === etiqueta);
     if (!boton || boton.disabled) return false;
     boton.click();
     return true;
-  }, [correo, accion]), 'No estuvo disponible la acción ' + accion);
+  }, [contenedor, nombre]), 'No estuvo disponible el botón ' + nombre);
+  // Hoy la acción vive en «Administrar acceso» y pide confirmación.
+  const pulsarAccion = async (correo, accion) => {
+    await hasta(() => evaluar(enFila(correo, fila => {
+      const boton = fila?.querySelector('button[aria-label^="Administrar acceso"]');
+      if (!boton || boton.disabled) return false;
+      boton.click();
+      return true;
+    })), 'No se pudo administrar el acceso de la cuenta.');
+    await pulsarBoton('[role="dialog"]', accion);
+    await pulsarBoton('[role="alertdialog"]', 'Confirmar');
+    await hasta(() => leer(() => !document.querySelector('[role="dialog"], [role="alertdialog"]')), 'No se cerró la administración de acceso.');
+  };
 
   await hasta(() => estadoCuenta(cuentas[2].email, 'Activa'), 'No se listó la cuenta interna.');
   await pulsarAccion(cuentas[2].email, 'Suspender');
@@ -401,21 +419,19 @@ try {
   await panel('/AdminDashboard', 'Panel de administración');
   await navegar('/RegistroGraduando');
   await panel('/AdminDashboard', 'Panel de administración');
-  await clic('[aria-label="Cerrar sesión"]');
+  await cerrarSesion();
   await loginVisible();
   await navegar('/AdminDashboard');
   await loginVisible();
   console.log('PASS B/D/E/G/K/O Administrador, recarga, rol ajeno rechazado, logout y un solo envío.');
 
   await digitar(cuentas[1].email, clave);
-  await panel('/ColaboradorDashboard', 'Mi panel');
-  await hasta(() => texto('Mariana Silva'), 'No apareció el graduando ficticio vinculado.');
-  assert.equal(await texto('Santiago Rojas'), false);
+  await panel('/ColaboradorDashboard', inicioColaborador);
   await pantalla('04-panel-colaborador-1440');
   await navegar('/RegistroGraduando');
-  await panel('/RegistroGraduando', 'Registrar Nuevo Graduando');
+  await panel('/RegistroGraduando', inicioColaborador);
   await navegar('/AdminDashboard');
-  await panel('/ColaboradorDashboard', 'Mi panel');
+  await panel('/ColaboradorDashboard', inicioColaborador);
   administrarCuentas('revocar');
   await leer(() => window.dispatchEvent(new Event('focus')));
   await loginVisible();
@@ -436,12 +452,12 @@ try {
   await digitar(cuentas[2].email, clave);
   await hasta(() => texto('Selecciona un panel'), 'No se reconcilió la sesión activa.');
   await clic('a[href="/ColaboradorDashboard"]');
-  await panel('/ColaboradorDashboard', 'Mi panel');
-  await clic('[aria-label="Cambiar de panel"]');
+  await panel('/ColaboradorDashboard', inicioColaborador);
+  await elegirDelMenu('Cambiar de panel');
   await hasta(() => texto('Selecciona un panel'), 'No abrió el selector.');
   await clic('a[href="/AdminDashboard"]');
   await panel('/AdminDashboard', 'Panel de administración');
-  await clic('[aria-label="Cerrar sesión"]');
+  await cerrarSesion();
   await loginVisible();
   console.log('PASS 409 y selector limitado a los dos roles de la cuenta.');
 
@@ -593,7 +609,7 @@ try {
   assert.equal((await cookies()).length, 1);
   await navegar('/AdminDashboard');
   await panel('/AdminDashboard', 'Panel de administración');
-  await clic('[aria-label="Cerrar sesión"]');
+  await cerrarSesion();
   await loginVisible();
   assert(!(await cookies()).some(cookie => cookie.name.startsWith('remember_web_')));
   const token = new URLSearchParams(new URL(enlace).hash.slice(1)).get('token');

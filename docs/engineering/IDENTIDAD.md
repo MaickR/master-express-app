@@ -3,9 +3,13 @@
 ## Implementado
 
 - `App\Models\User` usa `users` como identidad central. El esquema actual exige nombre, correo único y contraseña. Laravel aplica el hash de la contraseña y excluye la contraseña y el token de recuerdo de la serialización.
-- `App\Models\Rol` usa `roles`, con un identificador interno y un código único. Los códigos son `administrador`, `colaborador`, `vendedor`, `finanzas`, `inventario`, `graduando` e `institucion`. Inventario incluye Taller y Producción. Graduando incluye el portal Cliente/Graduando.
+- `App\Models\Rol` usa `roles`, con un identificador interno y un código único. Los códigos son `administrador`, `colaborador`, `vendedor`, `finanzas`, `inventario`, `graduando` e `institucion`. Graduando incluye el portal Cliente/Graduando.
 - `User::roles()` y `Rol::usuarios()` son relaciones Eloquent de muchos a muchos. `rol_user` registra las fechas de la asignación y usa una clave primaria compuesta por `user_id` y `rol_id` para impedir duplicados. Borrar una cuenta elimina sus vínculos. Borrar un rol asignado se rechaza.
 - `RolSeeder` agrega los códigos ausentes y conserva los identificadores y las fechas de los ya existentes. La asignación de roles se reserva al servidor. El modelo excluye los roles de la asignación masiva y la API carece de rutas que puedan concederlos.
+
+### Nombre visible planificado para Taller
+
+Taller es el nombre visible del rol con código `inventario`. Producción e Inventario siguen siendo destinos futuros dentro de Taller y no aparecen mientras no estén habilitados. Desde ME-TAL-F1 el servidor incluye `inventario` en los roles habilitados cuando `taller.habilitado` está activo. El cliente vigente anuncia `X-ME-Contrato: taller` para recibir ese código en la sesión. Un cliente anterior no lo recibe. El anuncio no concede el rol: la cuenta, la concesión y Laravel deciden el acceso. El rótulo no modifica `roles` ni `rol_user`.
 
 ## Sesiones internas desde ME-AUTH1A
 
@@ -21,13 +25,13 @@
 
 La preparación operativa de Vendedor conserva el contexto de la ceremonia. La identidad e inscripción provisionales se crean al validar el alta en Laravel. El acceso a un portal requiere el contrato de cuenta correspondiente.
 
-- El [registro público](ME-REG1A.md) verifica la posesión del correo y concede exclusivamente el rol `graduando`. Conserva nombres, apellidos, teléfono y documento opcional en la cuenta. La cuenta queda sin un vínculo operativo con el catálogo de graduandos.
+- El [registro público](../historial/ME-REG1A.md) verifica la posesión del correo y concede exclusivamente el rol `graduando`. Conserva nombres, apellidos, teléfono y documento opcional en la cuenta. La cuenta queda sin un vínculo operativo con el catálogo de graduandos.
 - La vinculación posterior es una decisión aparte. Un administrador activo la confirma por los identificadores de la cuenta y del graduando operativo. Los criterios provisionales y las preguntas abiertas están en el [contrato de dominio](../product/ME-DOMINIO-V1.md#16-vinculación-provisional-de-la-cuenta-de-graduando).
 
 ## Pendiente para etapas posteriores
 
 - Definir el alta productiva y la verificación de correo del personal interno.
-- El alta y la aprobación provisional de un representante requieren correo verificado y un vínculo activo con institución y sede. El rol `institucion` opera en ese ámbito. La evidencia adicional y la cardinalidad definitiva siguen abiertas. Véanse [ME-REG2A](ME-REG2A.md) y el [contrato del portal](../product/ME-DOMINIO-V1.md).
+- El alta y la aprobación provisional de un representante requieren correo verificado y un vínculo activo con institución y sede. El rol `institucion` opera en ese ámbito. La evidencia adicional y la cardinalidad definitiva siguen abiertas. Véanse [ME-REG2A](../historial/ME-REG2A.md) y el [contrato del portal](../product/ME-DOMINIO-V1.md).
 - La anulación de un vínculo activo exige un administrador, un motivo y confirmación. Conserva la evidencia y no mueve inscripciones. La cardinalidad, la evidencia adicional y el traslado entre ceremonias siguen abiertos. El perfil de graduando y la relación con el comprador siguen separados.
 - Acordar la matriz de permisos, el actor que puede asignar o revocar roles y las relaciones que determinan acceso por institución y ceremonia. Las Policies deben validar la operación y el registro con esos vínculos, aunque la cuenta ya tenga un rol.
 

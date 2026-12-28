@@ -14,7 +14,7 @@ export default function IndicadoresPanel({ indicadores, className, estadoNavegac
   return (
     <dl className={cn("panel-indicadores", className)}>
       {indicadores.map(({ label, value, icon: Icono, tono = "principal", destino }, indice) => (
-        <div key={label} className={cn("panel-indicador", destino && "relative hover:border-ring focus-within:ring-2 focus-within:ring-ring")}>
+        <div key={label} className={cn("panel-indicador", destino && "panel-indicador--accion relative focus-within:ring-2 focus-within:ring-ring")}>
           <dt>
             <span className="panel-indicador__icono" data-tono={tono}>
               <Icono aria-hidden="true" className="size-[18px]" />

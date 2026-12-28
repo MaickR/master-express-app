@@ -135,14 +135,14 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
     {!navigator.locks && <p role="status">Este navegador no permite guardar ni enviar operaciones de este dispositivo.</p>}
     {mensaje && <p role="alert">{mensaje}</p>}
     {(filas.length > 5 || estado) && <div className="grid gap-3 sm:grid-cols-2">
-      <label className="grid gap-1 text-sm">Tipo de operación
-        <select name="tipo" value={filtro.tipo} onChange={editarFiltro} className="min-h-11 rounded-md border bg-background px-3">
+      <label className="grid gap-1.5 text-sm font-medium">Tipo de operación
+        <select name="tipo" value={filtro.tipo} onChange={editarFiltro} className="campo-base">
           <option value="">Todos los tipos</option><option value="venta">Venta</option><option value="abono">Abono</option>
           <option value="alta-operativa">Registro de graduando</option>
         </select>
       </label>
-      <label className="grid gap-1 text-sm">Estado
-        <select name="estado" value={estado} onChange={editarFiltro} className="min-h-11 rounded-md border bg-background px-3">
+      <label className="grid gap-1.5 text-sm font-medium">Estado
+        <select name="estado" value={estado} onChange={editarFiltro} className="campo-base">
           <option value="">Todos los estados</option>
           <option value="por-resolver">Envíos por resolver</option>
           <option value="requieren-atencion">Pendientes o por revisar</option>
@@ -169,8 +169,8 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
       const sePuedeEliminar = (!porResolver(fila) || (fila.dependeDe && fila.estado === 'pendiente' && !fila.intentos)) &&
         !filas.some(f => f.dependeDe === fila.operationId && f.estado !== 'sincronizado');
       return <article className="space-y-3 rounded-xl border bg-card p-4 text-sm [overflow-wrap:anywhere]" key={fila.operationId}>
-        <header className="flex flex-wrap items-start justify-between gap-2">
-          <h3 className="font-heading text-base font-semibold">{esAlta ? 'Registro de graduando' : esVenta ? 'Venta' : 'Abono'}
+        <header className="flex items-start justify-between gap-2">
+          <h3 className="min-w-0 font-heading text-base font-semibold">{esAlta ? 'Registro de graduando' : esVenta ? 'Venta' : 'Abono'}
             {nombre && ' · ' + nombre}{ceremonia && ' · ' + ceremonia.nombre}</h3>
           <EstadoOperativo tono={tonos[fila.estado]}>{estadoAlta}</EstadoOperativo>
         </header>

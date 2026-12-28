@@ -4,6 +4,7 @@ use App\Http\Controllers\ActividadAdministrativaController;
 use App\Http\Controllers\AltasOperativasController;
 use App\Http\Controllers\AsignacionesComercialesController;
 use App\Http\Controllers\ComercialController;
+use App\Http\Controllers\ConcesionesTallerController;
 use App\Http\Controllers\ConciliacionController;
 use App\Http\Controllers\CuentasInternasController;
 use App\Http\Controllers\DecisionInstitucionalController;
@@ -11,14 +12,17 @@ use App\Http\Controllers\EventosController;
 use App\Http\Controllers\GastosController;
 use App\Http\Controllers\GraduandosController;
 use App\Http\Controllers\InstitucionesController;
+use App\Http\Controllers\InventarioTallerController;
 use App\Http\Controllers\MiInstitucionController;
 use App\Http\Controllers\MiPerfilController;
 use App\Http\Controllers\MiSesionController;
 use App\Http\Controllers\PagosGastosController;
 use App\Http\Controllers\PaquetesController;
+use App\Http\Controllers\ProduccionTallerController;
 use App\Http\Controllers\RegistrosController;
 use App\Http\Controllers\ReportesOperativosController;
 use App\Http\Controllers\ResumenOperativoController;
+use App\Http\Controllers\TallerController;
 use App\Http\Controllers\VinculosGraduandosController;
 use App\Http\Middleware\VerificarCuentaDeConsulta;
 use Illuminate\Http\JsonResponse;
@@ -61,6 +65,85 @@ Route::get('/salud', fn (): JsonResponse => response()->json([
 ]))->name('salud');
 
 Route::get('/mi-sesion', MiSesionController::class)->middleware('auth:web')->name('mi-sesion');
+
+// * Cada grupo de Taller tiene su propio contador. Sin prefijo, Laravel suma lecturas y escrituras de la cuenta
+// * en un solo contador y la revalidación de pantalla agota el cupo de registro.
+Route::middleware(['auth:web', 'throttle:60,1,taller-lectura:'])->prefix('taller')->controller(TallerController::class)->group(function (): void {
+    Route::get('/panel', 'panel');
+    Route::get('/ceremonias', 'ceremonias');
+    Route::get('/ceremonias/{ceremonia}', 'ceremonia')->whereNumber('ceremonia');
+    Route::get('/ceremonias/{ceremonia}/inscritos', 'inscritos')->whereNumber('ceremonia');
+    Route::get('/ceremonias/{ceremonia}/inscritos/{registro}', 'inscrito')->whereNumber(['ceremonia', 'registro']);
+});
+Route::middleware(['auth:web', 'throttle:60,1,taller-consulta:'])->prefix('taller')->controller(ProduccionTallerController::class)->group(function (): void {
+    Route::get('/articulos', 'articulos');
+    Route::get('/capacidades', 'capacidades');
+    Route::get('/produccion', 'produccion');
+    Route::get('/produccion/{renglon}', 'trabajo')->whereNumber('renglon');
+    Route::get('/produccion/{renglon}/historial', 'historial')->whereNumber('renglon');
+    Route::get('/operaciones/{intencion}', 'constancia')->whereUuid('intencion');
+    Route::get('/ceremonias/{ceremonia}/necesidades', 'necesidades')->whereNumber('ceremonia');
+    Route::get('/ceremonias/{ceremonia}/responsables', 'responsables')->whereNumber('ceremonia');
+    Route::get('/ceremonias/{ceremonia}/inscritos/{registro}/preparacion', 'preparacion')->whereNumber(['ceremonia', 'registro']);
+});
+Route::middleware(['auth:web', 'throttle:30,1,taller-registro:'])->prefix('taller')->controller(ProduccionTallerController::class)->group(function (): void {
+    Route::post('/articulos', 'crearArticulo');
+    Route::post('/articulos/{articulo}/estado', 'estadoArticulo')->whereNumber('articulo');
+    Route::post('/ceremonias/{ceremonia}/necesidades', 'crearNecesidad')->whereNumber('ceremonia');
+    Route::post('/renglones/{renglon}', 'actualizarNecesidad')->whereNumber('renglon');
+    Route::post('/renglones/{renglon}/asignaciones', 'asignar')->whereNumber('renglon');
+    Route::post('/renglones/{renglon}/asignaciones/{registro}', 'corregirAsignacion')->whereNumber(['renglon', 'registro']);
+    Route::post('/renglones/{renglon}/avances', 'avanzar')->whereNumber('renglon');
+    Route::post('/renglones/{renglon}/avisos', 'aviso')->whereNumber('renglon');
+    Route::post('/renglones/{renglon}/avisos/{aviso}/cierre', 'cerrarAviso')->whereNumber(['renglon', 'aviso']);
+    Route::post('/renglones/{renglon}/capacidad', 'capacidad')->whereNumber('renglon');
+    Route::post('/renglones/{renglon}/reconocimiento', 'reconocer')->whereNumber('renglon');
+});
+
+// * Inventario tiene su propio contador: una pantalla de ceremonia ya consulta producción y prendas físicas a la vez.
+Route::middleware(['auth:web', 'throttle:120,1,taller-inventario:'])->prefix('taller')->controller(InventarioTallerController::class)->group(function (): void {
+    Route::get('/inventario/ubicaciones', 'ubicaciones');
+    Route::get('/inventario/existencias', 'existencias');
+    Route::get('/inventario/movimientos', 'movimientos');
+    Route::get('/inventario/movimientos/{movimiento}', 'movimiento')->whereNumber('movimiento');
+    Route::get('/inventario/custodias', 'custodias');
+    Route::get('/inventario/incidencias', 'incidencias');
+    Route::get('/ceremonias/{ceremonia}/inventario', 'ceremonia')->whereNumber('ceremonia');
+});
+Route::middleware(['auth:web', 'throttle:30,1,taller-registro:'])->prefix('taller')->controller(InventarioTallerController::class)->group(function (): void {
+    Route::post('/inventario/conteos', 'contar');
+    Route::post('/inventario/entradas', 'entrada');
+    Route::post('/inventario/consumos', 'consumo');
+    Route::post('/inventario/danos', 'dano');
+    Route::post('/inventario/inspecciones', 'inspeccion');
+    Route::post('/inventario/diferencias', 'diferencia');
+    Route::post('/renglones/{renglon}/ingresos', 'ingreso')->whereNumber('renglon');
+    Route::post('/renglones/{renglon}/entregas', 'entrega')->whereNumber('renglon');
+    Route::post('/renglones/{renglon}/apartados', 'apartar')->whereNumber('renglon');
+    Route::post('/apartados/{apartado}/liberacion', 'liberar')->whereNumber('apartado');
+    Route::post('/apartados/{apartado}/salidas', 'salida')->whereNumber('apartado');
+    Route::post('/custodias/{custodia}/devoluciones', 'devolucion')->whereNumber('custodia');
+});
+Route::middleware(['auth:web', 'throttle:60,1,taller-administracion-inventario:'])->prefix('administracion/taller')->controller(InventarioTallerController::class)->group(function (): void {
+    Route::get('/ubicaciones', 'listarUbicaciones');
+    Route::post('/ubicaciones', 'crearUbicacion');
+    Route::post('/ubicaciones/{ubicacion}', 'editarUbicacion')->whereNumber('ubicacion');
+    Route::post('/ubicaciones/concesiones', 'concederUbicacion');
+    Route::post('/ubicaciones/concesiones/{concesion}/revocacion', 'revocarUbicacion')->whereNumber('concesion');
+    Route::get('/inventario/existencias', 'supervisionExistencias');
+    Route::get('/inventario/movimientos', 'supervisionMovimientos');
+});
+
+Route::middleware(['auth:web', 'throttle:30,1,taller-administracion:'])->prefix('administracion/taller')->controller(ConcesionesTallerController::class)->group(function (): void {
+    Route::get('/cuentas', 'cuentas');
+    Route::get('/ceremonias', 'ceremonias');
+    Route::get('/concesiones', 'index');
+    Route::post('/concesiones', 'store');
+    Route::post('/concesiones/{concesion}/revocacion', 'revocar')->whereNumber('concesion');
+    Route::get('/produccion', [ProduccionTallerController::class, 'supervision']);
+    Route::get('/produccion/{renglon}', [ProduccionTallerController::class, 'supervisionDetalle'])->whereNumber('renglon');
+    Route::get('/eventos/{evento}/trabajo', [ProduccionTallerController::class, 'trabajoDeEvento'])->whereNumber('evento');
+});
 Route::get('/administracion/actividad', ActividadAdministrativaController::class)->middleware(['auth:web', 'throttle:60,1']);
 Route::middleware('auth:web')->prefix('mi-institucion')->controller(MiInstitucionController::class)
     ->group(function (): void {

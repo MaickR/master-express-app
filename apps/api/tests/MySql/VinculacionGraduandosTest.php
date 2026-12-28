@@ -216,6 +216,74 @@ class VinculacionGraduandosTest extends CasoMySql
         $this->assertDatabaseCount('registros', 1);
     }
 
+    public function test_el_graduando_solo_consulta_sus_propios_registros(): void
+    {
+        $colaborador = $this->usuario('colaborador');
+        $ceremonia = $this->ceremonia();
+        $propia = Graduando::query()->create(['nombre_completo' => 'Persona Propia QA']);
+        $ajena = Graduando::query()->create(['nombre_completo' => 'Persona Ajena QA']);
+        foreach ([$propia, $ajena] as $indice => $graduando) {
+            $graduando->forceFill([
+                'creado_por' => $colaborador->id, 'correo' => 'persona-'.$indice.'@example.invalid',
+                'tipo_documento' => 'CC', 'numero_documento' => '99000000'.$indice,
+            ])->save();
+        }
+        $this->actingAs($colaborador, 'web');
+        [$registroPropio, $registroAjeno] = array_map(fn (Graduando $graduando): int => $this->postJson(
+            '/api/ceremonias/'.$ceremonia->id.'/registros', [
+                'operation_id' => (string) Str::uuid(), 'evento_id' => $ceremonia->evento_id,
+                'graduando_id' => $graduando->id, 'programa_academico' => 'Programa ficticio',
+            ])->assertCreated()->json('data.id'), [$propia, $ajena]);
+
+        $cuenta = $this->cuentaGraduando();
+        $sinNada = function () use ($cuenta, $propia, $ajena, $registroPropio, $registroAjeno): void {
+            $this->actingAs($cuenta, 'web');
+            foreach (['', '?buscar=Persona', '?graduando_id='.$propia->id, '?vinculacion=sin_vinculo'] as $filtro) {
+                $this->getJson('/api/graduandos'.$filtro)->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('total', 0);
+            }
+            $this->getJson('/api/graduandos/filtros')->assertOk()->assertJsonCount(0, 'data');
+            $this->getJson('/api/graduandos/informe')->assertOk()->assertJsonPath('total', 0)->assertJsonCount(0, 'filas');
+            $this->getJson('/api/registros')->assertOk()->assertJsonCount(0, 'data');
+            foreach ([$propia, $ajena] as $graduando) {
+                $this->getJson('/api/graduandos/'.$graduando->id)->assertNotFound();
+            }
+            foreach ([$registroPropio, $registroAjeno] as $registro) {
+                $this->getJson('/api/registros/'.$registro)->assertNotFound();
+            }
+        };
+        $sinNada();
+
+        $this->actingAs($this->administrador, 'web');
+        $vinculoId = $this->postJson($this->ruta(), ['graduando_id' => $propia->id, 'cuenta_id' => $cuenta->id])
+            ->assertCreated()->json('data.id');
+
+        $this->actingAs($cuenta, 'web');
+        foreach (['', '?buscar=Persona', '?ceremonia_id='.$ceremonia->id] as $filtro) {
+            $this->getJson('/api/graduandos'.$filtro)->assertOk()->assertJsonPath('total', 1)
+                ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $propia->id)->assertJsonPath('data.0.puede_editar', false);
+        }
+        foreach (['buscar=Ajena', 'buscar=990000001', 'buscar=persona-1', 'graduando_id='.$ajena->id] as $filtro) {
+            $this->getJson('/api/graduandos?'.$filtro)->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('total', 0);
+            $this->getJson('/api/graduandos/informe?'.$filtro)->assertOk()->assertJsonCount(0, 'filas');
+        }
+        $this->getJson('/api/graduandos/'.$propia->id)->assertOk()->assertJsonPath('data.id', $propia->id);
+        $this->getJson('/api/graduandos/'.$ajena->id)->assertNotFound();
+        foreach (['', '?ceremonia_id='.$ceremonia->id, '?evento_id='.$ceremonia->evento_id] as $filtro) {
+            $this->getJson('/api/registros'.$filtro)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $registroPropio);
+        }
+        $this->getJson('/api/registros?graduando_id='.$ajena->id)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/registros/'.$registroPropio)->assertOk();
+        $this->getJson('/api/registros/'.$registroAjeno)->assertNotFound();
+        $this->getJson('/api/graduandos/programacion')->assertForbidden();
+        foreach (['panel', 'ceremonias', 'articulos', 'inventario/existencias'] as $ruta) {
+            $this->getJson('/api/taller/'.$ruta)->assertForbidden();
+        }
+
+        $this->actingAs($this->administrador, 'web');
+        $this->postJson($this->ruta().'/'.$vinculoId.'/anulacion', ['motivo' => 'Se retira el acceso de una prueba ficticia.'])->assertOk();
+        $sinNada();
+    }
+
     public function test_el_listado_de_cuentas_solo_incluye_graduandos_elegibles(): void
     {
         $elegible = $this->cuentaGraduando('Cuenta Elegible');

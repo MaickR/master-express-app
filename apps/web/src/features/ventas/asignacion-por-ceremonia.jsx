@@ -85,16 +85,16 @@ export function AsignacionPorCeremonia({ actorId, filtros }) {
       return <article key={ceremonia.id} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
         <header className="flex items-start gap-3">
           <span className="panel-indicador__icono shrink-0"><CalendarDays aria-hidden="true" className="size-4" /></span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="break-words text-sm text-muted-foreground">{ceremonia.institucion}</p>
             <h4 className="break-words font-heading font-semibold">{ceremonia.nombre}</h4>
           </div>
+          <EstadoOperativo tono={ceremonia.estado === 'cancelado' ? 'error' : 'exito'}>{ceremonia.estado === 'cancelado' ? 'Cancelada' : 'Disponible'}</EstadoOperativo>
         </header>
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
           <div><dt className="text-muted-foreground">Fecha y hora</dt><dd>{fechaColombiana(ceremonia.fecha)}{ceremonia.hora && ' · ' + horaColombiana(ceremonia.hora)}</dd></div>
           <div><dt className="text-muted-foreground">Lugar</dt><dd className="break-words">{ceremonia.lugar || 'Por definir'}{ceremonia.sede && ' · ' + ceremonia.sede}</dd></div>
           <div><dt className="text-muted-foreground">Inscripciones</dt><dd className="tabular-nums">{ceremonia.inscripciones}</dd></div>
-          <div><dt className="text-muted-foreground">Estado</dt><dd>{ceremonia.estado === 'cancelado' ? 'Cancelada' : 'Disponible'}</dd></div>
         </dl>
         <div>
           <h5 className="font-medium">Vendedores autorizados</h5>
@@ -150,23 +150,23 @@ function RevisionesPendientes({ revisiones, ocupado, resolver }) {
     <ul className="space-y-3">{filas.map(fila => {
       const documento = documentos[fila.id] ?? { tipo_documento: 'CC', numero_documento: '' };
       return <li key={fila.id} className="space-y-2 rounded-lg border p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <strong className="break-words">{fila.nombres} {fila.apellidos}</strong>
+        <div className="flex items-start justify-between gap-2">
+          <strong className="min-w-0 break-words">{fila.nombres} {fila.apellidos}</strong>
           <EstadoOperativo tono="aviso">{motivos[fila.motivo] ?? fila.motivo}</EstadoOperativo>
         </div>
         <p className="break-words text-sm text-muted-foreground">{fila.institucion} · {fila.ceremonia} · {fila.vendedor}</p>
         <p className="text-sm">{fila.tipo_documento && fila.numero_documento ? fila.tipo_documento + ' ' + fila.numero_documento : 'Sin documento'}{fila.correo && ' · ' + fila.correo}</p>
         {fila.coincidente_id && <p className="break-words text-sm">Identidad existente: {fila.coincidente_nombre} · {fila.coincidente_tipo} {fila.coincidente_documento}</p>}
         {!fila.numero_documento && fila.registro_id && <div className="grid gap-2 sm:grid-cols-2">
-          <label className="text-sm">Tipo
-            <select className="min-h-11 w-full rounded-md border bg-background px-2" value={documento.tipo_documento}
+          <label className="grid gap-1.5 text-sm font-medium">Tipo
+            <select className="campo-base" value={documento.tipo_documento}
               onChange={evento => editar(actual => ({ ...actual, [fila.id]: { ...documento, tipo_documento: evento.target.value } }))}>
               <option value="CC">Cédula de ciudadanía</option>
               <option value="TI">Tarjeta de identidad</option>
             </select>
           </label>
-          <label className="text-sm">Número
-            <Input value={documento.numero_documento} inputMode="numeric" maxLength={30} className="min-h-11"
+          <label className="grid gap-1.5 text-sm font-medium">Número
+            <Input value={documento.numero_documento} placeholder="Ejemplo: 1023456789" inputMode="numeric" maxLength={30} className="min-h-11"
               onChange={evento => editar(actual => ({ ...actual, [fila.id]: { ...documento, numero_documento: evento.target.value } }))} />
           </label>
         </div>}

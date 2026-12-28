@@ -90,12 +90,12 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
         <form ref={formulario} noValidate onSubmit={enviar} className="min-w-0 space-y-3">
           <div className="space-y-1">
             <Label htmlFor="paquete-nombre">Nombre</Label>
-            <Input {...atributos("nombre")} required maxLength={120} className="min-h-11" defaultValue={paquete?.nombre} />
+            <Input {...atributos("nombre")} placeholder="Ejemplo: toga y birrete" required maxLength={120} className="min-h-11" defaultValue={paquete?.nombre} />
             {errorCampo("nombre")}
           </div>
           <div className="space-y-1">
             <Label htmlFor="paquete-referencia">Referencia</Label>
-            <Input {...atributos("referencia")} required maxLength={40} readOnly={Boolean(paquete)}
+            <Input {...atributos("referencia")} placeholder="Ejemplo: PAQ-001" required maxLength={40} readOnly={Boolean(paquete)}
               aria-describedby={errores.referencia ? "paquete-error-referencia" : "paquete-ayuda-referencia"}
               className="min-h-11" value={referenciaVisible} onChange={evento => actualizarReferencia(evento.target.value)} />
             <p id="paquete-ayuda-referencia" className="text-xs text-muted-foreground">Usa una referencia única. Ejemplo: PREMIUM001.</p>
@@ -109,7 +109,7 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
           </div>
           <div className="space-y-1">
             <Label htmlFor="paquete-precio">Precio</Label>
-            <CampoImporte {...atributos("precio")} required
+            <CampoImporte {...atributos("precio")} placeholder="Ejemplo: 180.000" required
               aria-describedby={errores.precio ? "paquete-error-precio" : "paquete-ayuda-precio"}
               className="min-h-11" value={precio} cambiar={valor => {
                 atributos("precio").onChange();
@@ -122,7 +122,7 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
           </div>
           <div className="space-y-1">
             <Label htmlFor="paquete-descripcion">Descripción (opcional)</Label>
-            <Textarea {...atributos("descripcion")} rows={2} maxLength={1000} defaultValue={paquete?.descripcion ?? ""} />
+            <Textarea {...atributos("descripcion")} placeholder="Ejemplo: incluye la entrega en la sede" rows={2} maxLength={1000} defaultValue={paquete?.descripcion ?? ""} />
             {errorCampo("descripcion")}
           </div>
           <fieldset className="min-w-0 space-y-2">
@@ -130,17 +130,17 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
             {componentes.map((componente, indice) => (
               <div key={indice} className="grid min-w-0 gap-2 rounded-md border border-border p-2">
                 <label className="text-sm">Tipo
-                  <select aria-label={'Tipo del componente ' + (indice + 1)} className="min-h-11 w-full rounded border border-input bg-background"
+                  <select aria-label={'Tipo del componente ' + (indice + 1)} className="campo-base"
                     value={componente.tipo} onChange={e => setComponentes(componentes.map((c, i) => i === indice ? { ...c, tipo: e.target.value } : c))}>
                     <option value="producto">Producto físico</option><option value="servicio">Servicio</option>
                   </select>
                 </label>
                 <label className="text-sm">Nombre
-                  <Input aria-label={'Nombre del componente ' + (indice + 1)} maxLength={120} value={componente.nombre}
+                  <Input aria-label={'Nombre del componente ' + (indice + 1)} placeholder="Ejemplo: toga" maxLength={120} value={componente.nombre}
                     onChange={e => setComponentes(componentes.map((c, i) => i === indice ? { ...c, nombre: e.target.value } : c))} className="min-h-11" />
                 </label>
                 <label className="text-sm">Cantidad
-                  <Input aria-label={'Cantidad del componente ' + (indice + 1)} inputMode="numeric" value={componente.cantidad}
+                  <Input aria-label={'Cantidad del componente ' + (indice + 1)} placeholder="Ejemplo: 1" inputMode="numeric" value={componente.cantidad}
                     onChange={e => setComponentes(componentes.map((c, i) => i === indice ? { ...c, cantidad: e.target.value } : c))} className="min-h-11" />
                 </label>
                 <Button type="button" variant="outline" className="min-h-11" onClick={() => setComponentes(componentes.filter((_, i) => i !== indice))}>Quitar componente {indice + 1}</Button>

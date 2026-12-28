@@ -7,7 +7,8 @@ const perfil = z.object({ id: z.number().int(), nombre_completo: z.string(), tip
 export type PerfilGraduando = z.infer<typeof perfil>;
 export type DatosGraduando = { nombre_completo: string; tipo_documento: string; numero_documento: string; correo: string; telefono: string };
 const inscripcion = z.object({ id: z.number().int(), evento_id: z.number().int(), ceremonia_id: z.number().int(),
-  programa_academico: z.string().nullable(), creado_en: z.string().optional() }).passthrough();
+  programa_academico: z.string().nullable(), creado_en: z.string().optional(),
+  ceremonia: z.object({ nombre: z.string(), fecha: z.string(), institucion: z.string(), sede: z.string().nullable(), cancelada: z.boolean() }) }).passthrough();
 const inscrito = inscripcion.extend({
   graduando: z.object({ id: z.number().int(), nombre_completo: z.string() }),
 });

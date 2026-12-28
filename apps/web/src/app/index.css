@@ -149,21 +149,56 @@
 }
 
 @layer components {
-  @supports selector(input::-webkit-calendar-picker-indicator) {
-    .campo-fecha { position: relative; padding-inline-end: 2.75rem; }
-    .campo-fecha::-webkit-calendar-picker-indicator {
-      position: absolute;
-      inset-inline-end: 0;
-      top: 50%;
-      transform: translateY(-50%);
-      box-sizing: border-box;
-      width: 2.75rem;
-      height: 2.75rem;
-      margin: 0;
-      padding: .75rem;
-      cursor: pointer;
-    }
-    .campo-fecha:disabled::-webkit-calendar-picker-indicator { cursor: not-allowed; }
+  /* Todos los campos comparten altura, borde y foco: un botón de 44 px queda alineado con ellos. */
+  .campo-base {
+    @apply flex min-h-11 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base font-normal shadow-sm transition-colors duration-150 placeholder:text-muted-foreground hover:border-ring focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-error md:text-sm;
+  }
+  select.campo-base { @apply bg-background px-2.5; }
+
+  /* Filtros y búsqueda: etiqueta arriba, campos y botones a la misma altura sobre la misma línea. */
+  .panel-filtros {
+    @apply grid items-end gap-3 rounded-xl border border-border bg-card p-4 text-sm sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4;
+  }
+  .panel-filtros label { @apply grid min-w-0 gap-1.5 font-medium; }
+  .panel-filtros :is(input, select, [data-campo-fecha]) { @apply font-normal; }
+  .panel-filtros > :is([role="alert"], [role="status"]) { @apply col-span-full; }
+  .panel-busqueda { @apply grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]; }
+  .panel-busqueda label { @apply grid min-w-0 gap-1.5 text-sm font-medium; }
+
+  /* Pestañas y opciones: la elegida se ve rellena, igual en todos los roles. */
+  .pestanas { @apply flex w-full flex-wrap gap-2 sm:w-fit; }
+  .pestana {
+    @apply inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground transition duration-150 hover:border-ring hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[.98] disabled:pointer-events-none disabled:opacity-60 sm:flex-none sm:px-4;
+  }
+  .pestana > svg { @apply size-4 shrink-0; }
+  .pestana:is([aria-pressed="true"], [aria-current="page"], [aria-selected="true"]) {
+    @apply border-primary bg-primary text-primary-foreground shadow-sm;
+  }
+
+  .pestana-cantidad { @apply inline-grid min-w-6 place-items-center rounded-full bg-muted px-1.5 text-sm font-bold tabular-nums text-foreground; }
+
+  /* Lo que se pliega: el resumen es la zona táctil y el contenido entra y sale con suavidad. */
+  .plegable { @apply rounded-xl border border-border bg-card px-4; }
+  .plegable > summary { @apply flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-3 text-base font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .plegable > summary::-webkit-details-marker { display: none; }
+  .plegable > summary > svg { @apply size-5 shrink-0 text-muted-foreground transition-transform duration-200; }
+  .plegable[open] > summary > svg { transform: rotate(180deg); }
+  .plegable > div { @apply pb-4; }
+
+  /* Entrada breve de una sección, una lista filtrada o una confirmación. Se apaga con movimiento reducido. */
+  .aparece { animation: aparece .22s ease-out; }
+  .confirma { animation: confirma .35s ease-out; }
+
+  /* Tarjeta que se elige o se abre completa. */
+  .opcion-tarjeta { @apply grid h-full min-h-11 w-full rounded-xl border border-border bg-card p-4 text-left transition duration-150 hover:border-ring hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[.99]; }
+  .opcion-tarjeta[aria-pressed="true"] { @apply border-primary; background: hsl(var(--primary-suave) / .55); box-shadow: inset 0 0 0 1px hsl(var(--primary)); }
+
+  .metrica { @apply min-w-0 rounded-xl border border-border bg-card p-3 text-center; }
+  button.metrica { @apply min-h-11 transition duration-150 hover:border-ring hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[.98]; }
+  .metrica:is([aria-pressed="true"], [aria-current="true"]) {
+    @apply border-primary;
+    background: hsl(var(--primary-suave) / .55);
+    box-shadow: inset 0 0 0 1px hsl(var(--primary));
   }
   .acceso {
     --acceso-dorado: hsl(var(--primary));
@@ -333,7 +368,7 @@
     color: hsl(var(--sidebar-muted));
   }
   .panel-navegacion__destino {
-    @apply flex min-h-11 w-full items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-left text-sm leading-snug;
+    @apply flex min-h-11 w-full items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-left text-sm leading-snug transition-colors duration-150;
   }
   .panel-navegacion__destino:hover { @apply bg-sidebar-accent text-sidebar-accent-foreground; }
   .panel-navegacion__destino[aria-current="page"] {
@@ -409,7 +444,7 @@
   .panel-pagina.portal-institucional { @apply max-w-6xl space-y-6; }
   .portal-encabezado h1 { @apply font-heading text-2xl font-bold tracking-tight sm:text-3xl; }
   .panel-accion {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-lg px-4 py-2 text-center text-sm font-semibold;
+    @apply inline-flex min-h-11 w-full items-center justify-center gap-2 self-start rounded-lg px-4 py-2 text-center text-sm font-semibold transition duration-150 active:scale-[.98] sm:w-auto;
     background: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
   }
@@ -425,7 +460,10 @@
   .panel-indicadores {
     @apply grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4;
   }
-  .panel-indicador { @apply min-w-0 rounded-xl border border-border bg-card p-3.5 sm:p-4; }
+  .panel-indicador { @apply min-w-0 rounded-xl border border-border bg-card p-3.5 text-center sm:p-4; }
+  .panel-indicador .panel-indicador__icono { @apply mx-auto; }
+  .panel-indicador--accion { @apply transition duration-150 hover:border-ring hover:bg-muted active:scale-[.99]; }
+  .panel-indicador--accion[data-state="open"] { @apply border-primary; background: hsl(var(--primary-suave) / .55); }
   .panel-indicador dt { @apply text-xs font-medium text-muted-foreground sm:text-sm; }
   .panel-indicador dd { @apply mt-1 break-words font-heading text-lg font-bold leading-tight tabular-nums sm:text-xl; }
   .panel-indicadores-vendedor { @apply grid-cols-1 min-[365px]:grid-cols-2 sm:grid-cols-3; }
@@ -454,7 +492,7 @@
   .panel-texto-accion { color: hsl(var(--interactivo)); }
   button.panel-texto-accion:hover { color: hsl(var(--interactivo)); }
   .panel-acceso {
-    @apply flex min-w-0 items-start gap-3 rounded-xl border border-border bg-card p-4 text-left hover:bg-muted;
+    @apply flex min-w-0 items-start gap-3 rounded-xl border border-border bg-card p-4 text-left transition duration-150 hover:border-ring hover:bg-muted active:scale-[.99];
   }
   .panel-estado { @apply grid min-h-48 place-content-center gap-3 rounded-xl border border-border bg-card p-5 text-center; }
 }
@@ -475,6 +513,16 @@
   .panel-pagina :is(article, section, header, form, div, dl) { min-width: 0; }
   .panel-pagina :is(.p-4, .p-5) { @apply p-2; }
   .panel-pagina .panel-indicadores-vendedor { @apply grid-cols-1; }
+}
+
+@keyframes aparece { from { opacity: 0; transform: translateY(6px); } }
+@keyframes confirma { from { opacity: 0; transform: scale(.94); } 60% { transform: scale(1.02); } }
+
+/* Abrir y plegar con altura animada donde el navegador lo admite; en los demás solo aparece el contenido. */
+@supports (interpolate-size: allow-keywords) {
+  .plegable { interpolate-size: allow-keywords; }
+  .plegable::details-content { block-size: 0; overflow: clip; transition: block-size .22s ease, content-visibility .22s allow-discrete; }
+  .plegable[open]::details-content { block-size: auto; overflow: visible; }
 }
 
 @media (prefers-reduced-motion: reduce) {

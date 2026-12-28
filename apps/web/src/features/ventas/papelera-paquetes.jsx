@@ -11,6 +11,7 @@ import { Paginador } from '@/shared/components/paginador';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { listarPaquetes, mensajePaquetes, restaurarPaquete } from './cliente-paquetes';
+import { CampoFecha } from '@/shared/components/campo-fecha';
 
 export default function PapeleraPaquetes({ actorId }) {
   const [pagina, cambiarPagina] = useState(1);
@@ -37,11 +38,11 @@ export default function PapeleraPaquetes({ actorId }) {
     <EncabezadoOperativo titulo="Papelera" icono={ArchiveRestore}
       descripcion="Consulta los paquetes retirados y restáuralos al catálogo como inactivos." />
     {pendiente && <p role="status">La papelera de paquetes aún no está habilitada en este entorno.</p>}
-    {!pendiente && <form {...formulario} className="grid items-end gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
-      <label className="grid gap-1 text-sm">Buscar paquete<Input name="buscar" type="search" maxLength={120} className="min-h-11" /></label>
-      <label className="grid gap-1 text-sm">Retirado desde<Input name="desde" type="date" className="min-h-11" /></label>
-      <label className="grid gap-1 text-sm">Retirado hasta<Input name="hasta" type="date" className="min-h-11" aria-invalid={rangoInvalido} /></label>
-      {modificado && <Button type="reset" variant="outline" className="min-h-11">Limpiar filtros</Button>}
+    {!pendiente && <form {...formulario} className="panel-filtros">
+      <label>Buscar paquete<Input placeholder="Ejemplo: toga y birrete" name="buscar" type="search" maxLength={120} /></label>
+      <label>Retirado desde<CampoFecha name="desde" /></label>
+      <label>Retirado hasta<CampoFecha name="hasta" aria-invalid={rangoInvalido} /></label>
+      {modificado && <Button type="reset" variant="outline">Limpiar filtros</Button>}
       {rangoInvalido && <p role="alert" className="text-error sm:col-span-2">Revisa el orden de las fechas.</p>}
     </form>}
     {consulta.isPending && <p role="status">Consultando paquetes retirados…</p>}
@@ -50,12 +51,12 @@ export default function PapeleraPaquetes({ actorId }) {
     {consulta.data?.data.length === 0 && <p>No hay paquetes retirados para estos filtros.</p>}
     {consulta.data && <>
       <ul className="grid gap-3 lg:grid-cols-2">
-        {consulta.data.data.map(paquete => <li key={paquete.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
+        {consulta.data.data.map(paquete => <li key={paquete.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
           <div className="min-w-0 break-words">
             <h3 className="font-semibold">{paquete.nombre}</h3>
             <p className="text-sm text-muted-foreground">{paquete.referencia} · {fechaColombiana(paquete.retirado_en)}</p>
           </div>
-          <Button type="button" variant="outline" className="min-h-11" disabled={restaurar.isPending} onClick={() => elegir(paquete)}>Restaurar paquete</Button>
+          <Button type="button" variant="outline" disabled={restaurar.isPending} onClick={() => elegir(paquete)}>Restaurar paquete</Button>
         </li>)}
       </ul>
       <Paginador pagina={pagina} ultima={consulta.data.meta.last_page} total={consulta.data.meta.total}

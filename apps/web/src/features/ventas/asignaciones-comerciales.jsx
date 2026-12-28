@@ -13,6 +13,7 @@ import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
 import { Paginador } from '@/shared/components/paginador';
 import { AsignacionPorCeremonia } from '@/features/ventas/asignacion-por-ceremonia';
+import { ListaMetricas } from '@/shared/components/metrica';
 
 const RUTA = '/api/comercial/asignaciones';
 
@@ -50,7 +51,7 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
   const datos = consulta.isSuccess && !consulta.isPlaceholderData ? consulta.data : null;
   const { data: ultimoResultado } = consulta;
   const vendedorElegido = ultimoResultado?.vendedores.find(fila => String(fila.id) === vendedor);
-  const opcion = 'block min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-2';
+  const opcion = 'campo-base';
   function cambiarFiltros(evento) {
     const elementos = evento.currentTarget.elements;
     if (['institucion_id', 'programacion'].includes(evento.target.name)) elementos.evento_id.value = '';
@@ -64,7 +65,7 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
     {(consulta.isPending || consulta.isPlaceholderData) && <p role="status">Consultando inscripciones…</p>}
     <section className="space-y-3 rounded-xl border bg-card p-4">
     <h3 className="font-semibold">Contexto de la inscripción</h3>
-    <form aria-label="Filtrar inscripciones" className="grid items-end gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3 [&_input]:min-h-11" {...formulario} onChange={cambiarFiltros}>
+    <form aria-label="Filtrar inscripciones" className="panel-filtros !border-0 !p-0" {...formulario} onChange={cambiarFiltros}>
       <label>Programación<select className={opcion} name="programacion" value={filtros.programacion ?? 'activa'} onChange={() => {}}>
         <option value="activa">Activa</option><option value="historica">Historial: finalizados y cancelados</option>
       </select></label>
@@ -82,7 +83,7 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
         <option value="">Todas</option>
         {(ultimoResultado?.opciones.ceremonias ?? []).map(fila => <option key={fila.id} value={fila.id}>{[fila.nombre, fila.hora && horaColombiana(fila.hora), 'Ceremonia ' + fila.orden].filter(Boolean).join(' · ')}</option>)}
       </select></label>
-      <label>Graduando, institución o ceremonia<Input name="buscar" type="search" maxLength={150} /></label>
+      <label>Graduando, institución o ceremonia<Input placeholder="Ejemplo: María Gómez" name="buscar" type="search" maxLength={150} /></label>
       {vendedor && <label>Estado<select key={vendedor} className={opcion} name="asignacion">
         <option value="">Todas las inscripciones</option><option value="vigente">Asignadas a este vendedor</option>
       </select></label>}
@@ -92,42 +93,35 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
     <AsignacionPorCeremonia actorId={actorId} filtros={filtros} />
     <h3 className="font-semibold">Asignación individual</h3>
     {instituciones.isError && <p role="alert">No se pudo consultar instituciones. <Button variant="outline" onClick={() => instituciones.refetch()}>Reintentar</Button></p>}
-    <section className="space-y-2 rounded-xl border bg-card p-4">
-      <h3 className="flex items-center gap-2 font-semibold"><UserRound aria-hidden="true" className="size-4" /> Atención comercial</h3>
-      <label className="block max-w-md text-sm">Vendedor
-      <select name="vendedor_id" className="block min-h-11 w-full rounded border bg-background p-2" value={vendedor} onChange={evento => {
+    <section className="space-y-3 rounded-xl border bg-card p-4">
+      <div className="flex items-start justify-between gap-2"><h3 className="flex items-center gap-2 font-semibold"><UserRound aria-hidden="true" className="size-4" /> Atención comercial</h3>
+        {vendedorElegido && <EstadoOperativo tono={vendedorElegido.disponible ? 'exito' : 'aviso'}>{vendedorElegido.disponible ? 'Acceso disponible' : 'Sin acceso'}</EstadoOperativo>}</div>
+      <label className="grid max-w-md gap-1.5 text-sm font-medium">Vendedor
+      <select name="vendedor_id" className="campo-base" value={vendedor} onChange={evento => {
         elegir(evento.target.value); aplicar(({ asignacion: _asignacion, ...otros }) => otros); cambiar(1); mutacion.reset();
       }}>
         <option value="">Selecciona un vendedor</option>
         {ultimoResultado?.vendedores.map(fila => <option key={fila.id} value={fila.id}>{fila.name}{!fila.disponible && ' · Sin acceso'}</option>)}
       </select>
     </label>
-    {vendedorElegido && <EstadoOperativo tono={vendedorElegido.disponible ? 'exito' : 'aviso'}>
-      {vendedorElegido.disponible ? 'Acceso disponible' : 'Sin acceso'}
-    </EstadoOperativo>}
     </section>
     {mutacion.isError && <p role="alert">El cambio no se confirmó. Actualiza la consulta y verifica la cuenta y la inscripción.</p>}
     {datos && !datos.editable && <p>La edición de asignaciones todavía no está disponible.</p>}
-    {datos?.totales && <dl className="grid grid-cols-3 gap-2" aria-label="Resumen de inscripciones filtradas">
-      {Object.entries({ Inscritos: datos.totales.inscritos, 'Con asignación': datos.totales.con_asignacion, 'Sin asignación': datos.totales.sin_asignacion })
-        .map(([etiqueta, total]) => <div key={etiqueta} className="rounded-lg border bg-card p-2 sm:p-3">
-          <dt className="text-xs text-muted-foreground sm:text-sm">{etiqueta}</dt>
-          <dd className="text-lg font-semibold tabular-nums">{total}</dd>
-        </div>)}
-    </dl>}
+    {datos?.totales && <ListaMetricas etiqueta="Resumen de inscripciones filtradas" className="grid-cols-3"
+      filas={[['Inscritos', datos.totales.inscritos], ['Con asignación', datos.totales.con_asignacion], ['Sin asignación', datos.totales.sin_asignacion]]} />}
     {datos?.inscripciones.total === 0 && <p>Sin inscripciones para estos filtros.</p>}
     <div className="grid gap-3 lg:grid-cols-2">{datos?.inscripciones.data.map(fila => <article key={fila.id} className="flex flex-col rounded-xl border bg-card">
       <header className="flex items-start gap-3 border-b bg-muted/35 p-4">
         <span className="panel-indicador__icono shrink-0"><GraduationCap aria-hidden="true" className="size-4" /></span>
-        <div className="min-w-0"><h3 className="break-words font-heading font-semibold">{fila.graduando}</h3>
+        <div className="min-w-0 flex-1"><h3 className="break-words font-heading font-semibold">{fila.graduando}</h3>
           <p className="break-words text-sm text-muted-foreground">{fila.institucion}</p></div>
+        {fila.cancelado_en && <EstadoOperativo tono="error">Evento cancelado</EstadoOperativo>}
       </header>
       <div className="grow space-y-3 p-4 text-sm">
         <dl className="grid gap-2 sm:grid-cols-2">
           <div><dt className="text-muted-foreground">Evento</dt><dd>{fechaColombiana(fila.fecha)}{fila.sede && ' · ' + fila.sede}</dd></div>
           <div><dt className="text-muted-foreground">Ceremonia</dt><dd>{fila.ceremonia}{fila.hora_ceremonia && ' · ' + horaColombiana(fila.hora_ceremonia)}</dd></div>
         </dl>
-        {fila.cancelado_en && <EstadoOperativo tono="aviso">Evento cancelado</EstadoOperativo>}
         <div>
           <h4 className="font-medium">Vendedores asignados</h4>
           {!fila.vendedores?.length && <p className="text-muted-foreground">{fila.vendedores_de_ceremonia > 0

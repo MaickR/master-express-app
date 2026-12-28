@@ -69,8 +69,8 @@ function ConfirmarEstado({ paquete, retiro, papeleraDisponible, conectado, alCer
         {!conectado && <p role="status" className="text-sm text-aviso">Recupera la conexión para confirmar el cambio.</p>}
         {cambio.isError && <p role="alert" className="text-sm text-error">{mensajePaquetes(cambio.error)}</p>}
         <AlertDialogFooter>
-          <AlertDialogCancel className="min-h-11" disabled={cambio.isPending}>Cancelar</AlertDialogCancel>
-          <Button type="button" className="min-h-11" onClick={() => cambio.mutate()} disabled={!conectado || cambio.isPending}>
+          <AlertDialogCancel disabled={cambio.isPending}>Cancelar</AlertDialogCancel>
+          <Button type="button" onClick={() => cambio.mutate()} disabled={!conectado || cambio.isPending}>
             {cambio.isPending ? "Guardando…" : accion}
           </Button>
         </AlertDialogFooter>
@@ -148,7 +148,7 @@ export default function GestionPrecios({ actorId }) {
     <section aria-labelledby="catalogo-titulo" className="min-w-0 space-y-5">
       <EncabezadoOperativo ayuda={<AyudaModulo id="paquetes" />} id="catalogo-titulo" titulo="Paquetes" icono={Package} referencia={encabezado}
         descripcion="Administra los precios, componentes y disponibilidad del catálogo comercial."
-        acciones={<Button type="button" className="min-h-11" onClick={evento => abrir(evento, "editor")}
+        acciones={<Button type="button" onClick={evento => abrir(evento, "editor")}
           disabled={!conectado || !listado}><Plus aria-hidden="true" /> Nuevo paquete</Button>} />
       {listado && <p className="text-sm text-muted-foreground">{listado.meta.total} {listado.meta.total === 1 ? "paquete" : "paquetes"}</p>}
 
@@ -157,27 +157,27 @@ export default function GestionPrecios({ actorId }) {
         {fechaConsulta && ` Última consulta: ${fechaConsulta}.`}
       </p>}
       <form aria-label="Filtrar paquetes" {...formulario}
-        className="grid min-w-0 items-end gap-3 rounded-xl border border-border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,auto)_auto]">
-        <div className="min-w-0 space-y-1">
+        className="panel-filtros">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="catalogo-buscar">Buscar por nombre o referencia</Label>
-          <Input id="catalogo-buscar" name="buscar" maxLength={120} type="search" className="min-h-11" />
+          <Input id="catalogo-buscar" placeholder="Ejemplo: toga y birrete" name="buscar" maxLength={120} type="search" />
         </div>
-        <div className="min-w-0 space-y-1">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="catalogo-estado">Estado</Label>
           <select id="catalogo-estado" name="estado"
-            className="block min-h-11 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            className="campo-base">
             <option value="">Todos</option>
             <option value="activo">Activos</option>
             <option value="inactivo">Inactivos</option>
           </select>
         </div>
-        {modificado && <Button type="reset" variant="outline" className="min-h-11">Limpiar filtros</Button>}
+        {modificado && <Button type="reset" variant="outline">Limpiar filtros</Button>}
       </form>
 
       {consulta.isPending && consulta.fetchStatus !== "paused" && <p role="status" className="text-sm text-muted-foreground">Cargando paquetes…</p>}
       {consulta.isError && <div className="space-y-2">
         <p role="alert" className="text-sm text-error">{mensajePaquetes(consulta.error)}</p>
-        <Button type="button" variant="outline" className="min-h-11" disabled={!conectado || consulta.isFetching}
+        <Button type="button" variant="outline" disabled={!conectado || consulta.isFetching}
           onClick={() => consulta.refetch()}>Volver a intentar</Button>
       </div>}
       {!consulta.isFetching && listado?.data.length === 0 && <Card>
@@ -193,7 +193,7 @@ export default function GestionPrecios({ actorId }) {
               <Card className="h-full">
                 <CardContent className="flex h-full flex-col p-0">
                   <header className="space-y-2 rounded-t-lg border-b bg-[hsl(var(--primary-suave))] p-4 text-[hsl(var(--primary-suave-foreground))]">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
                       <span className="break-all text-xs font-medium">{paquete.referencia}</span>
                       <EstadoPaquete activo={paquete.activo} />
                     </div>
@@ -237,7 +237,7 @@ export default function GestionPrecios({ actorId }) {
             <DialogDescription>Referencia: {dialogo.paquete.referencia}</DialogDescription>
           </DialogHeader>
           <div className="min-w-0 space-y-2">
-            <EstadoPaquete activo={dialogo.paquete.activo} />
+            <div className="flex justify-end"><EstadoPaquete activo={dialogo.paquete.activo} /></div>
             <ul className="space-y-1 text-sm">{dialogo.paquete.componentes.map((c, i) => <li key={i} className="break-words">{c.cantidad} × {c.nombre} · {c.tipo === "producto" ? "Producto físico" : "Servicio"}</li>)}</ul>
             <p className="text-lg font-bold tabular-nums">{formatoCop.format(dialogo.paquete.precio)}</p>
             {dialogo.paquete.descripcion && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{dialogo.paquete.descripcion}</p>}

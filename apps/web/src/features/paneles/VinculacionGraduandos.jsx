@@ -5,7 +5,6 @@ import { AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/
 import { Link2 } from 'lucide-react';
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge } from "@/shared/ui/badge";
 import { fechaColombiana } from "@/shared/utils/fecha-colombiana";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
@@ -20,6 +19,7 @@ import {
   anularVinculoGraduando, corregirVinculoGraduando, ErrorSesion, listarCuentasGraduando,
   listarGraduandosOperativos, mensajeSesion, vincularGraduando,
 } from "@/features/acceso/cliente-sesion";
+import { GrupoEtiquetas } from "@/shared/components/composicion-operativa";
 
 function fecha(valor) {
   return fechaColombiana(valor) || "Sin fecha";
@@ -177,18 +177,18 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
     <section aria-label="Vinculación de cuentas de graduandos" className="space-y-4">
       <EncabezadoOperativo ayuda={<AyudaModulo id="vinculacion" />} titulo="Vinculación de cuentas de graduandos" icono={Link2}
         descripcion="Vincula una cuenta de acceso con la identidad del graduando. Las inscripciones y las asignaciones de vendedores se gestionan por separado." />
-      <div className="grid items-end gap-3 rounded-xl border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)_auto]">
-      <label className="grid max-w-md gap-1 text-sm font-medium" htmlFor="buscar-graduando-operativo">
+      <div className="panel-filtros">
+      <label htmlFor="buscar-graduando-operativo">
         Buscar graduando
         <input ref={filtroGraduandos} id="buscar-graduando-operativo" type="search" maxLength={150} value={busquedaEnCurso} onChange={evento => escribirBusqueda(evento.target.value)}
           placeholder="Nombre o documento"
-          className="h-11 rounded-md border border-input bg-background px-3 text-base" />
+          className="campo-base" />
       </label>
-      <label className="grid max-w-md gap-1 text-sm font-medium" htmlFor="estado-vinculo-graduando">
+      <label htmlFor="estado-vinculo-graduando">
         Estado de vinculación
         <select id="estado-vinculo-graduando" value={estadoVinculo}
           onChange={evento => { establecerEstadoVinculo(evento.target.value); establecerPagina(1); }}
-          className="h-11 rounded-md border border-input bg-background px-3 text-base">
+          className="campo-base">
           <option value="">Todos</option>
           <option value="activa">Con vínculo activo</option>
           <option value="sin_vinculo">Sin vínculo activo</option>
@@ -215,7 +215,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
           <li key={item.id}>
             <Card className="h-full overflow-hidden shadow-none">
               <CardHeader className="space-y-2 border-b bg-muted/35 p-4 sm:p-5">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-start gap-3">
                   <AvatarIniciales nombre={item.nombre_completo} />
                   <CardTitle className="min-w-0 flex-1 font-heading text-lg leading-snug [overflow-wrap:anywhere]">
                     {item.nombre_completo}
@@ -224,8 +224,8 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
                 </div>
                 <CardDescription className="space-y-1 text-sm">
                   <span className="block">Documento <strong className="font-medium text-foreground">{item.documento ?? "No registrado"}</strong></span>
-                  {item.homonimo && <Badge variant="secondary">Nombre compartido</Badge>}
                 </CardDescription>
+                <GrupoEtiquetas>{item.homonimo && <EstadoOperativo tono="aviso">Nombre compartido</EstadoOperativo>}</GrupoEtiquetas>
               </CardHeader>
               <CardContent className="space-y-3 p-4 sm:p-5">
                 <h3 className="text-sm font-semibold">Inscripciones en ceremonias</h3>
@@ -315,7 +315,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
                 <input id="buscar-cuenta-graduando" type="search" maxLength={150} value={cuentaEnCurso}
                   onChange={evento => { escribirCuenta(evento.target.value); establecerCuentaId(""); }}
                   placeholder="Nombre o correo"
-                  className="h-11 rounded-md border border-input bg-background px-3 text-base font-normal" />
+                  className="campo-base" />
               </label>
               {cuentas.isPending && <p role="status">Cargando cuentas…</p>}
               {cuentas.isError && <p role="alert" className="text-destructive">{mensajeError(cuentas.error)}</p>}
@@ -338,9 +338,9 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
               {modo === "corregir" && (
                 <label className="grid gap-1 font-medium" htmlFor="motivo-correccion">
                   Motivo de la corrección
-                  <textarea id="motivo-correccion" value={motivo} onChange={evento => establecerMotivo(evento.target.value)}
+                  <textarea id="motivo-correccion" placeholder="Ejemplo: la cuenta se vinculó a otra persona" value={motivo} onChange={evento => establecerMotivo(evento.target.value)}
                     required minLength={12} maxLength={500} rows={3}
-                    className="rounded-md border border-input bg-background px-3 py-2 text-base font-normal" />
+                    className="campo-base py-2" />
                   {errorMotivo && <span className="font-normal text-destructive">{errorMotivo}</span>}
                 </label>
               )}
@@ -407,9 +407,9 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
           </AlertDialogHeader>
           <label className="grid gap-1 text-sm font-medium" htmlFor="motivo-anulacion">
             Motivo de la anulación
-            <textarea id="motivo-anulacion" value={motivo} onChange={evento => establecerMotivo(evento.target.value)}
+            <textarea id="motivo-anulacion" placeholder="Ejemplo: la cuenta se vinculó a otra persona" value={motivo} onChange={evento => establecerMotivo(evento.target.value)}
               required minLength={12} maxLength={500} rows={3}
-              className="rounded-md border border-input bg-background px-3 py-2 text-base font-normal" />
+              className="campo-base py-2" />
             {errorMotivo && <span className="font-normal text-destructive">{errorMotivo}</span>}
           </label>
           {anulacion.isError && <p role="alert" className="text-sm text-destructive">{mensajeError(anulacion.error)}</p>}

@@ -3,6 +3,7 @@
 namespace Tests\MySql;
 
 use App\Models\Rol;
+use App\Servicios\FolioVenta;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -111,7 +112,8 @@ class FinanzasTest extends CasoMySql
         for ($i = 0; $i < 25; $i++) {
             $this->abonar($venta, '1', 'serie-'.$i);
             $otra = (array) DB::table('ventas')->where('id', $venta)->first();
-            $otra['id'] = (string) Str::uuid();
+            // * El folio es único: una venta clonada pide el suyo a la misma secuencia del producto.
+            $otra = ['id' => (string) Str::uuid(), 'folio' => FolioVenta::reservar()] + $otra;
             DB::table('ventas')->insert($otra);
         }
         $this->actingAs($f);
@@ -144,6 +146,7 @@ class FinanzasTest extends CasoMySql
         }
         $ajeno = DB::table('ventas')->where('id', $venta)->first();
         $ajeno->id = (string) Str::uuid();
+        $ajeno->folio = FolioVenta::reservar();
         DB::table('ventas')->insert((array) $ajeno);
         $this->postJson(self::VENTAS.'/'.$ajeno->id.'/abonos/'.$abono.'/confirmacion', $operacion)->assertNotFound();
         $this->assertDatabaseMissing('operaciones_comerciales', ['abono_id' => $abono, 'accion' => 'confirmar']);

@@ -1,6 +1,6 @@
 # Finanzas · Especificación de V1
 
-**ME-FIN-F4 · 14 de diciembre de 2026.** Auditoría integral y cierre técnico en [Entrega de ME-FIN-F4](#entrega-de-me-fin-f4) y [ME-CLOSE-FIN](../engineering/ME-CLOSE-FIN.md).
+**ME-FIN-F4 · 14 de diciembre de 2026.** Auditoría integral y cierre técnico en [Entrega de ME-FIN-F4](#entrega-de-me-fin-f4) y [ME-CLOSE-FIN](../historial/ME-CLOSE-FIN.md).
 
 **ME-FIN-F3 · 14 de diciembre de 2026.** Gastos, pago seguro, conciliación, cartera e informes en [Entrega de ME-FIN-F3](#entrega-de-me-fin-f3).
 
@@ -79,7 +79,7 @@ P01 abre con «Hola, Ana» a partir del nombre humano disponible, o «Hola» sin
 
 Mostrar importes de trabajo bajo su cantidad, sin sumar tarjetas entre sí. No equiparar cantidad de ventas con número de recibos ni saldo con máximo registrable. Los destinos de C01 son resúmenes, sin simular una lista por fecha de confirmación. Si falta Gastos, conservar ventas, saldo y recibos, omitir su tarea y el acceso al corte no habilitado. Mostrar ingreso de hoy como cifra informativa si la consulta independiente lo respalda. Una falla temporal conserva el espacio con aviso y reintento. No presentar cero sin respuesta.
 
-## Para ChatGPT
+## Informe técnico para el asesor
 
 ### Diagnóstico y reutilización en 041a982
 
@@ -122,7 +122,7 @@ Laravel bajo `apps/api`. `C/` corresponde a `app/Http/Controllers/`. Prefijo com
 | `C/ConciliacionController.php` | `GET /conciliacion` valida hasta hoy y IDs positivos `institucion_id,evento_id,ceremonia_id`, también ceremonia aunque el diagnóstico anterior la omitía. Devuelve filtros, corte, zona, generado_en y agregados transaccionales o `disponible:false` | Extraer cálculo compartido de caja para panel. Conservar filtros numéricos opcionales y etiquetas humanas hasta disponer de opciones autorizadas. Nunca obtenerlas con rutas administrativas |
 | `informe` y `C/ReportesOperativosController.php` | `GET /ventas/informe` solo fechas, 1.001 filas de detección, transacción, máximo 1.000. `/api/administracion/reportes/{reporte}` exige Gate de gestión y políticas adicionales según informe | Mantener el máximo, sin descarga parcial, sin habilitar programación, recaudos, gastos o paquetes administrativos |
 | `database/migrations/` terminaciones `000015_crear_gastos.php`, `000016_crear_operacion_comercial.php`, `000017_completar_operacion_administrativa.php` y `000022_agregar_lineas_de_venta.php` | `ventas`, `lineas_venta` únicas por posición y por paquete dentro de venta, `abonos` únicos por serie y referencia, `operaciones_comerciales` y `auditoria_gastos` con huella y resultado por actor/UUID. `pagos_gastos` tiene PK gasto_id. Cuenta histórica por ID, nombre y estado leídos hoy | Mantener históricos, no reconstruir roles pasados ni mezclar auditoría administrativa con consulta. No se prevé migración en F1. Confirmar esquema aplicado antes de probar |
-| `tests/MySql/` · `SesionTest`, `ConsultasVendedorTest`, `HistorialVendedorTest`, `VentaMultipaqueteTest`, `OperacionComercialTest`, `GastosTest`, `PagoGastoConcurrenciaTest` | Cobertura previa de sesión, ámbito, seis cifras, rotación y pago. [ME-VEN-08 C27 y D06–D08](../engineering/ME-VEN-08.md#fase-c) documenta Chrome, HTTP 200/409, API, MySQL y Excel. [ME-CLOSE-VEN](../engineering/ME-CLOSE-VEN.md#concurrencia-focalizada) acredita carrera de pago | Añadir casos de la matriz por fase. Históricos reutilizables, sin ejecución funcional nueva ni aceptación de la propuesta |
+| `tests/MySql/` · `SesionTest`, `ConsultasVendedorTest`, `HistorialVendedorTest`, `VentaMultipaqueteTest`, `OperacionComercialTest`, `GastosTest`, `PagoGastoConcurrenciaTest` | Cobertura previa de sesión, ámbito, seis cifras, rotación y pago. [ME-VEN-08 C27 y D06–D08](../historial/ME-VEN-08.md#fase-c) documenta Chrome, HTTP 200/409, API, MySQL y Excel. [ME-CLOSE-VEN](../historial/ME-CLOSE-VEN.md#concurrencia-focalizada) acredita carrera de pago | Añadir casos de la matriz por fase. Históricos reutilizables, sin ejecución funcional nueva ni aceptación de la propuesta |
 
 **Hallazgo de autorización para F1.** En `recibos` la rama propia o sin rol global llama `limitarAlVendedor`, cuyo predicado restringe autoría y asignación pero no llama a `autorizar`. A diferencia de `ventasVisibles`, no se observa ahí la comprobación explícita de rol Vendedor y flag. El middleware de cuenta solo interviene con su parámetro. Es una diferencia estática pendiente de prueba, sin afirmar exposición observada. Exigir la concesión íntegra antes de leer y probar pérdida de rol con asignación conservada. El alcance F0 excluye corregir código.
 
@@ -475,7 +475,7 @@ L = respuestas controladas en React, B = Laravel y MySQL aislado, I = Chrome rea
 
 ### Entrega de ME-FIN-F4
 
-**14 de diciembre de 2026.** Inicio `4adee6d`, código de interfaz `6f4d79e`. El detalle, la checklist y los dictámenes están en [ME-CLOSE-FIN](../engineering/ME-CLOSE-FIN.md).
+**14 de diciembre de 2026.** Inicio `4adee6d`, código de interfaz `6f4d79e`. El detalle, la checklist y los dictámenes están en [ME-CLOSE-FIN](../historial/ME-CLOSE-FIN.md).
 
 F4 no agregó destinos, migraciones ni permisos. Encontró dos defectos y los corrigió. «Recuperar constancia» repetía el POST y ahora lo dice: repetir el mismo registro completa el pago si no había llegado, o devuelve la misma constancia, sin crear otro. `npm run lint` fallaba en artefactos de `qa.local` y ahora los ignora sin sacar el código versionado del lint.
 
@@ -496,7 +496,7 @@ Pruebas. PHPUnit de MySQL, carreras en procesos independientes, Chrome contra La
 
 ### Entrega de ME-FIN-05
 
-La auditoría del propietario, el folio interno, la bienvenida, la ayuda y el estado de cada observación están en [ME-FIN-05](../engineering/ME-FIN-05.md). El borrador de PR de F4 no incluye la migración del folio y no debe usarse tal cual. Esta fase no abre el PR.
+La auditoría del propietario, el folio interno, la bienvenida, la ayuda y el estado de cada observación están en [ME-FIN-05](../historial/ME-FIN-05.md). El borrador de PR de F4 no incluye la migración del folio y no debe usarse tal cual. Esta fase no abre el PR.
 
 ### Entrega de ME-FIN-FINAL
 

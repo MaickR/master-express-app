@@ -24,22 +24,22 @@ export function Ventas({ actorId, periodo = {}, atencion = '', alFiltrarAtencion
   const { formulario, modificado } = useFiltrosAutomaticos(filtrar);
   return <section className="space-y-3">
     {!encabezadoExterno && <h2 ref={tituloRef} tabIndex={-1} data-titulo-operativo className="font-heading text-xl font-semibold">Ventas y recibos</h2>}
-    <div className="flex flex-wrap items-end gap-3">
-      <form className="flex min-w-0 flex-wrap items-end gap-3" aria-label="Buscar ventas por autor" {...formulario}
+    <div className={alFiltrarAtencion ? 'grid items-end gap-3 lg:grid-cols-[3fr_1fr]' : ''}>
+      <form className="grid min-w-0 items-end gap-3 sm:grid-cols-[2fr_1fr_auto]" aria-label="Buscar ventas por autor" {...formulario}
         onChange={evento => {
           validar(!evento.currentTarget.checkValidity());
           formulario.onChange(evento);
         }} onReset={() => { validar(false); formulario.onReset(); }}>
-        <label className="grid min-w-0 gap-1 text-sm">Vendedor que registró la venta
-          <Input className="min-h-11" name="vendedor" type="search" maxLength={150} placeholder="Nombre del vendedor" />
+        <label className="grid min-w-0 gap-1.5 text-sm font-medium">Vendedor que registró la venta
+          <Input className="min-h-11" name="vendedor" type="search" maxLength={150} placeholder="Ejemplo: Carlos Ruiz" />
         </label>
-        <label className="grid min-w-0 gap-1 text-sm">Cuenta interna
-          <Input className="min-h-11 sm:w-40" name="vendedor_id" inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} aria-invalid={invalida} aria-describedby={invalida ? "error-cuenta" : undefined} />
+        <label className="grid min-w-0 gap-1.5 text-sm font-medium">Cuenta interna
+          <Input placeholder="Ejemplo: 12" name="vendedor_id" inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} aria-invalid={invalida} aria-describedby={invalida ? "error-cuenta" : undefined} />
         </label>
         {modificado && <Button type="reset" variant="outline" className="min-h-11">Limpiar vendedor</Button>}
       </form>
-      {alFiltrarAtencion && <label className="grid min-w-0 gap-1 text-sm">Filtrar ventas
-        <select className="min-h-11 rounded-md border border-input bg-background px-2" value={atencion} onChange={evento => {
+      {alFiltrarAtencion && <label className="grid min-w-0 gap-1.5 text-sm font-medium">Filtrar ventas
+        <select className="campo-base" value={atencion} onChange={evento => {
           alFiltrarAtencion(evento.target.value);
         }}>
           <option value="">Todas las ventas</option>

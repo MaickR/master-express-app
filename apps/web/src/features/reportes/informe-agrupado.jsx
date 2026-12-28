@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { mensajeDescarga, useDescargaVigente } from './exportacion-segura';
+import { CampoFecha } from '@/shared/components/campo-fecha';
 
 const ambito = [['institucion_id', 'Institución'], ['evento_id', 'Evento'], ['ceremonia_id', 'Ceremonia']];
 const porFecha = [['desde', 'Desde', 'date'], ['hasta', 'Hasta', 'date']];
@@ -59,8 +60,8 @@ export default function InformeAgrupado({ actorId, tipo }) {
   const datos = !rangoInvalido && consulta.isSuccess ? consulta.data : null;
   return <section className="space-y-3">
     <h3 className="font-semibold">{informe.titulo}</h3>
-    {informe.filtros.length > 0 && <form className="grid items-end gap-3 rounded-xl border bg-card p-3 text-sm sm:grid-cols-2 lg:grid-cols-3 [&_input]:min-h-11" aria-label="Filtrar informe" {...formulario}>
-      {informe.filtros.map(([nombre, etiqueta, clase = 'number']) => <label key={nombre}>{clase === 'number' ? 'ID de ' + etiqueta.toLowerCase() : etiqueta}<Input name={nombre} type={clase} min={clase === 'number' ? 1 : undefined} /></label>)}
+    {informe.filtros.length > 0 && <form className="panel-filtros" aria-label="Filtrar informe" {...formulario}>
+      {informe.filtros.map(([nombre, etiqueta, clase = 'number']) => <label key={nombre}>{clase === 'number' ? 'ID de ' + etiqueta.toLowerCase() : etiqueta}{clase === 'date' ? <CampoFecha name={nombre} /> : <Input name={nombre} type={clase} min={clase === 'number' ? 1 : undefined} placeholder={clase === 'number' ? 'Ejemplo: 12' : 'Ejemplo: transporte'} />}</label>)}
       {modificado && <Button type="reset" variant="outline" className="self-end">Limpiar filtros</Button>}
       {rangoInvalido && <p className="text-sm text-error" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>}
@@ -71,7 +72,7 @@ export default function InformeAgrupado({ actorId, tipo }) {
       <Button className="min-h-11" onClick={() => descarga.mutate()} disabled={descarga.isPending || datos.total > 1000}><Download aria-hidden="true" /> Exportar a Excel</Button></div>
       {!datos.data.length && <p className="panel-estado">Sin resultados para estos filtros.</p>}
       {descarga.isError && <p role="alert">{mensajeDescarga(descarga.error)}</p>}
-      {datos.data.map((fila, i) => <dl key={i} className="grid gap-2 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
+      {datos.data.map((fila, i) => <dl key={i} className="grid gap-3 rounded-xl border bg-card p-4 text-center sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
         {Object.entries(informe.columnas).map(([campo, etiqueta]) => <div key={campo}><dt className="text-sm text-muted-foreground">{etiqueta}</dt><dd className="break-words font-semibold tabular-nums">
           {campo.endsWith('_cop') ? formatoCOP(fila[campo]) : fila[campo] ?? 'Sin sede'}
         </dd></div>)}</dl>)}

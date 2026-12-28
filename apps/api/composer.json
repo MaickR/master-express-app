@@ -36,8 +36,8 @@
             "@php artisan test"
         ],
         "test:mysql": [
-            "@php artisan config:clear --ansi @no_additional_args",
-            "@php vendor/bin/phpunit --configuration phpunit.xml tests/MySql"
+            "Composer\\Config::disableProcessTimeout",
+            "node ../../scripts/pruebas-mysql.mjs"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

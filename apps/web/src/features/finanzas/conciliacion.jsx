@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { consultarSesion, ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
-import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
+import { contenidoConAyuda, EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import IndicadorDetallado from '@/shared/components/indicador-detallado';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Button } from '@/shared/ui/button';
@@ -15,6 +15,7 @@ import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { formatoCOP } from './cliente-gastos';
 import { rutaFinanzas } from './consultas-finanzas';
 import { ambitosCorte, indicadoresCorte, libroCorte, nombreArchivoCorte } from './corte-financiero';
+import { CampoFecha } from '@/shared/components/campo-fecha';
 
 const pesos = z.string().regex(/^-?\d+$/);
 const esquemaAmbitos = z.object({
@@ -69,9 +70,7 @@ function etiquetasDe(ambitos, filtros) {
 function Caja({ id, titulo, children, enfocable, ayuda }) {
   return <section id={id} tabIndex={enfocable ? -1 : undefined} aria-labelledby={id + '-titulo'}
     className="min-w-0 scroll-mt-24 space-y-3 rounded-xl border bg-card p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:p-5">
-    <div className="flex items-start justify-between gap-2">
-      <h3 id={id + '-titulo'} className="text-lg font-bold">{titulo}</h3>{ayuda}
-    </div>
+    <h3 id={id + '-titulo'} className="text-lg font-bold">{contenidoConAyuda(titulo, ayuda)}</h3>
     <dl>{children}</dl>
   </section>;
 }
@@ -182,9 +181,9 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
 
   return <section className="space-y-4" aria-label={nivel === 1 ? undefined : 'Conciliación operativa'}>
     {nivel === 1 ? <EncabezadoOperativo nivel={1} titulo="Conciliación" icono={Scale} descripcion={descripcion} acciones={exportar} ayuda={<AyudaModulo id="conciliacion" />} />
-      : <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-start gap-2"><div><h3 className="font-heading text-xl font-semibold">Conciliación operativa</h3>
-        <p className="text-sm text-muted-foreground">{descripcion}</p></div><AyudaModulo id="conciliacion" /></div>{exportar}</div>}
-    <form aria-label="Filtrar conciliación" noValidate className="grid items-end gap-3 rounded-xl border bg-card p-4 text-sm font-medium sm:grid-cols-2 lg:grid-cols-3 [&_input]:mt-1.5 [&_input]:font-normal [&_select]:mt-1.5 [&_select]:min-h-11 [&_select]:w-full [&_select]:rounded-md [&_select]:border [&_select]:bg-background [&_select]:px-3 [&_select]:font-normal"
+      : <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h3 className="font-heading text-xl font-semibold">{contenidoConAyuda('Conciliación operativa', <AyudaModulo id="conciliacion" />)}</h3>
+        <p className="text-sm text-muted-foreground">{descripcion}</p></div>{exportar}</div>}
+    <form aria-label="Filtrar conciliación" noValidate className="panel-filtros"
       {...formulario} onChange={evento => {
         const form = evento.currentTarget;
         if (evento.target.name === 'institucion_id') { form.evento_id.value = ''; form.ceremonia_id.value = ''; }
@@ -202,29 +201,29 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
         invalidar(false);
         formulario.onReset();
       }}>
-      <label className="min-w-0">Desde<Input name="desde" type="date" min="1000-01-01" max={hoy} defaultValue={filtros.desde} /></label>
-      <label className="min-w-0">Hasta y fecha de corte<Input name="hasta" type="date" min="1000-01-01" max={hoy} defaultValue={filtros.hasta} /></label>
-      {(catalogo.data?.instituciones.length ?? 0) > 12 && <label className="min-w-0 sm:col-span-2 lg:col-span-3">Buscar institución, evento o ceremonia
-        <Input type="search" value={busqueda} onChange={evento => buscar(evento.target.value)} /></label>}
-      <label className="min-w-0">Institución
-        <select name="institucion_id" key={String(catalogo.dataUpdatedAt) + (filtros.institucion_id ?? '')} defaultValue={filtros.institucion_id ?? ''}>
+      <label>Desde<CampoFecha name="desde" min="1000-01-01" max={hoy} defaultValue={filtros.desde} /></label>
+      <label>Hasta y fecha de corte<CampoFecha name="hasta" min="1000-01-01" max={hoy} defaultValue={filtros.hasta} /></label>
+      {(catalogo.data?.instituciones.length ?? 0) > 12 && <label className="col-span-full">Buscar institución, evento o ceremonia
+        <Input type="search" placeholder="Ejemplo: Colegio San José" value={busqueda} onChange={evento => buscar(evento.target.value)} /></label>}
+      <label>Institución
+        <select className="campo-base" name="institucion_id" key={String(catalogo.dataUpdatedAt) + (filtros.institucion_id ?? '')} defaultValue={filtros.institucion_id ?? ''}>
           <option value="">Todas</option>
           {instituciones.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre}</option>)}
         </select>
       </label>
-      <label className="min-w-0">Evento
-        <select name="evento_id" key={String(catalogo.dataUpdatedAt) + (filtros.evento_id ?? '')} defaultValue={filtros.evento_id ?? ''}>
+      <label>Evento
+        <select className="campo-base" name="evento_id" key={String(catalogo.dataUpdatedAt) + (filtros.evento_id ?? '')} defaultValue={filtros.evento_id ?? ''}>
           <option value="">Todos</option>
           {eventos.map(fila => <option key={fila.id} value={fila.id}>{etiquetaEvento(fila)}</option>)}
         </select>
       </label>
-      <label className="min-w-0">Ceremonia
-        <select name="ceremonia_id" key={String(catalogo.dataUpdatedAt) + (filtros.ceremonia_id ?? '')} defaultValue={filtros.ceremonia_id ?? ''}>
+      <label>Ceremonia
+        <select className="campo-base" name="ceremonia_id" key={String(catalogo.dataUpdatedAt) + (filtros.ceremonia_id ?? '')} defaultValue={filtros.ceremonia_id ?? ''}>
           <option value="">Todas</option>
           {ceremonias.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre} · {fechaColombiana(String(fila.evento_fecha).slice(0, 10))}</option>)}
         </select>
       </label>
-      {(modificado || Object.keys(filtros).length > 0) && <Button variant="outline" type="reset" className="!min-h-[46px]">Limpiar filtros</Button>}
+      {(modificado || Object.keys(filtros).length > 0) && <Button variant="outline" type="reset">Limpiar filtros</Button>}
       {catalogo.isPending && <p role="status" className="col-span-full text-muted-foreground">Cargando instituciones, eventos y ceremonias…</p>}
       {catalogo.isError && <p role="alert" className="col-span-full text-error">No se pudieron cargar los nombres. {catalogo.error?.estado === 403 ? 'Tu cuenta no puede consultar este corte.' : 'Reintenta la consulta.'}
         {catalogo.error?.estado !== 403 && <Button type="button" variant="outline" className="ml-2" onClick={() => catalogo.refetch()}>Reintentar</Button>}</p>}
@@ -246,7 +245,7 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
       </div>
       {consulta.isFetching && <p role="status" className="sr-only">Actualizando el corte…</p>}
       {!soloCartera && <section id="corte-caja" tabIndex={-1} className="scroll-mt-24 space-y-3 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-        <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-bold">Indicadores principales</h3><AyudaModulo id="caja" /></div>
+        <h3 className="text-lg font-bold">{contenidoConAyuda('Indicadores principales', <AyudaModulo id="caja" />)}</h3>
         <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <IndicadorDetallado titulo="Valor vendido" valor={formatoCOP(datos.vendido_cop)} descripcion={indicadoresCorte.vendido_cop[1]}
             filas={detalleIndicador('vendido_cop', formatoCOP(datos.vendido_cop))}

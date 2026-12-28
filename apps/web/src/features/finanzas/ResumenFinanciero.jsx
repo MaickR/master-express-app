@@ -3,14 +3,14 @@ import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { useConciliacion } from './conciliacion';
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/shared/ui/button';
-import { Input } from '@/shared/ui/input';
+import { Button, buttonVariants } from '@/shared/ui/button';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { usarResumen } from '@/features/paneles/cliente-resumen';
 import { usarFinanzas } from '@/features/ventas/cliente-comercial';
 import { Ventas } from '@/features/ventas/consulta-comercial';
 import IndicadorDetallado from '@/shared/components/indicador-detallado';
 import { estadoTotalGastos, formatoCOP, usarTotalGastos } from './cliente-gastos';
+import { CampoFecha } from '@/shared/components/campo-fecha';
 
 export default function ResumenFinanciero({ actorId, navegar, atencionInicial }) {
   const [periodo, filtrar] = useState({});
@@ -55,9 +55,9 @@ export default function ResumenFinanciero({ actorId, navegar, atencionInicial })
       descripcion="Consulta recaudos, cartera y egresos durante el período seleccionado."
       acciones={<><Button type="button" variant="outline" className="min-h-11" onClick={() => navegar('reportes', 'financiero')}>Conciliación</Button>
       <Button type="button" variant="outline" className="min-h-11" onClick={() => navegar('reportes')}><BarChart3 aria-hidden="true" /> Reportes</Button></>} />
-    <form aria-label="Filtrar resumen financiero" className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3 text-sm sm:p-4" {...formulario}>
-      <label>Desde<Input name="desde" type="date" className="min-h-11" /></label>
-      <label>Hasta<Input name="hasta" type="date" className="min-h-11" aria-invalid={rangoInvalido} /></label>
+    <form aria-label="Filtrar resumen financiero" className="panel-filtros" {...formulario}>
+      <label>Desde<CampoFecha name="desde" /></label>
+      <label>Hasta<CampoFecha name="hasta" aria-invalid={rangoInvalido} /></label>
       {modificado && <Button type="reset" variant="outline">Limpiar filtros</Button>}
       {rangoInvalido && <p role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>
@@ -68,13 +68,13 @@ export default function ResumenFinanciero({ actorId, navegar, atencionInicial })
       descripcion="Recaudos confirmados menos gastos pagados." filas={k ? [['Resultado de caja', caja]] : []} destacado />
     {grupos.map(([grupo, tarjetas]) => <section key={grupo} className="space-y-2">
       <h3 className="font-heading text-lg font-semibold">{grupo}</h3>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{tarjetas.map(([titulo, valor, descripcion, destino]) =>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{tarjetas.map(([titulo, valor, descripcion, destino]) =>
         <IndicadorDetallado key={titulo} titulo={titulo} valor={valor ?? 'Sin información disponible'} descripcion={descripcion}
           filas={valor == null ? [] : [[titulo, valor]]} accion={destino === 'registros' ? 'Consultar graduandos' : 'Consultar gastos'}
           alAbrir={destino ? () => navegar(destino) : undefined} />)}</div>
     </section>)}
     {[['gastos', gastos], ['finanzas', comercial], ['graduandos', resumen], ['conciliación', corte]].map(([nombre, consulta]) => consulta.isError &&
-      <button type="button" key={nombre} className="min-h-11 underline" onClick={() => consulta.refetch()}>Reintentar consulta de {nombre}</button>)}
+      <button type="button" key={nombre} className={buttonVariants({ variant: 'outline' })} onClick={() => consulta.refetch()}>Reintentar consulta de {nombre}</button>)}
     <Ventas actorId={actorId} periodo={periodo} atencion={atencion} alFiltrarAtencion={filtrarAtencion}
       tituloRef={tituloVentas} />
   </div>;

@@ -67,7 +67,7 @@ export function ResultadoVenta({ ficha, nueva }) {
   </div>;
 }
 
-const estiloSelector = 'min-h-11 w-full rounded-md border border-input bg-background px-2 text-sm';
+const estiloSelector = 'campo-base';
 const topeCatalogo = 4294967295n;
 
 function sumarPrecios(paquetes) {
@@ -242,7 +242,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
             ? <EstadoConsulta consulta={registro} cargando="Comprobando inscripción…" />
             : <form className="grid gap-3 sm:grid-cols-2" onSubmit={filtrosGraduando.onSubmit}>
               <label className="grid gap-1 text-sm font-medium sm:col-span-2">Buscar por nombre, apellido o documento
-                <Input name="buscar" type="search" value={busqueda} onChange={evento => {
+                <Input name="buscar" type="search" placeholder="Ejemplo: María Gómez" value={busqueda} onChange={evento => {
                   cambiarBusqueda(evento.target.value);
                   filtrosGraduando.onChange({ currentTarget: evento.target.form, target: evento.target });
                 }} maxLength={150} className="min-h-11" />
@@ -259,7 +259,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
             : <>
               {aplicada.trim().length >= 2 && <EstadoConsulta consulta={personas} cargando="Buscando graduandos…" vacio="No hay graduandos para esta búsqueda." />}
               <ul className="space-y-2">{(personas.datos?.data ?? []).map(inscripcion => <li key={inscripcion.id}>
-                <button type="button" className="min-h-11 w-full rounded-xl border p-3 text-left" disabled={inscripcion.comercializable === false}
+                <button type="button" className="opcion-tarjeta" disabled={inscripcion.comercializable === false}
                   onClick={() => actualizar({ registro_id: inscripcion.id, contexto_ceremonia: inscripcion.ceremonia_id || ceremoniaFiltro })}>
                   <span className="block font-semibold">{inscripcion.nombre}</span>
                   <span className="block text-sm text-muted-foreground">{inscripcion.ceremonia}{inscripcion.programa ? ' · ' + inscripcion.programa : ''}</span>
@@ -296,14 +296,14 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
               <Trash2 aria-hidden="true" />Quitar
             </Button>
           </article>)}
-          <form className="flex flex-wrap gap-2" onSubmit={filtrosCatalogo.onSubmit}>
-            <label className="grid min-w-0 flex-1 gap-1 text-sm font-medium">Buscar paquete
-              <Input name="buscar" type="search" value={textoCatalogo} onChange={evento => {
+          <form className="panel-busqueda" onSubmit={filtrosCatalogo.onSubmit}>
+            <label>Buscar paquete
+              <Input name="buscar" type="search" placeholder="Ejemplo: toga y birrete" value={textoCatalogo} onChange={evento => {
                 cambiarTextoCatalogo(evento.target.value);
                 filtrosCatalogo.onChange({ currentTarget: evento.target.form, target: evento.target });
               }} maxLength={120} className="min-h-11" />
             </label>
-            <div className="flex items-end"><Button type="submit" variant="outline" className="min-h-11"><Search aria-hidden="true" />Buscar</Button></div>
+            <Button type="submit" variant="outline"><Search aria-hidden="true" />Buscar</Button>
           </form>
           <EstadoConsulta consulta={catalogo} cargando="Consultando catálogo…" vacio="No hay paquetes activos para esta búsqueda." />
           <ul className="space-y-2">{(catalogo.datos?.data ?? []).map(paquete => <li key={paquete.id} className="rounded-xl border p-3">
@@ -339,10 +339,10 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
             <label key={valor} className="flex min-h-11 items-center gap-2"><input type="radio" name="pago" value={valor} checked={pago === valor} onChange={() => cambiarPago(valor)} />{etiqueta}</label>)}
         </fieldset>
         {pago !== 'sin' && completa && <form ref={formulario} className="grid gap-2 text-sm" onSubmit={evento => evento.preventDefault()}>
-          {[['serie', 'Serie o talonera', 40], ['referencia_fisica', 'Número del recibo físico', 64], ['medio', 'Medio de pago', 50]].map(([nombre, etiqueta, limite]) =>
-            <label key={nombre} className="grid gap-1 font-medium">{etiqueta}<Input name={nombre} maxLength={limite} required className="min-h-11" /></label>)}
+          {[['serie', 'Serie o talonera', 40, 'A'], ['referencia_fisica', 'Número del recibo físico', 64, '000123'], ['medio', 'Medio de pago', 50, 'transferencia']].map(([nombre, etiqueta, limite, ejemplo]) =>
+            <label key={nombre} className="grid gap-1 font-medium">{etiqueta}<Input name={nombre} placeholder={'Ejemplo: ' + ejemplo} maxLength={limite} required /></label>)}
           {pago === 'parcial' && <label className="grid gap-1 font-medium">Importe
-            <CampoImporte name="importe_cop" required maxLength={10} cambiar={(valor, campo) => { campo.value = valor; }} />
+            <CampoImporte name="importe_cop" placeholder="Ejemplo: 100.000" required maxLength={10} cambiar={(valor, campo) => { campo.value = valor; }} />
           </label>}
           {pago === 'completo' && <p>Se registrará {formatoCOP(total.toString())}. Finanzas debe confirmar el recaudo.</p>}
         </form>}

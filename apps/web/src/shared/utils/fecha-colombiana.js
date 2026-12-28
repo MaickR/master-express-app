@@ -24,7 +24,7 @@ export function fechaColombiana(valor) {
   if (Number.isNaN(instante.getTime())) return '';
   const formato = fechaSola ? calendario : fechaHora;
   const partes = Object.fromEntries(formato.formatToParts(instante).map(({ type, value }) => [type, value]));
-  const fecha = partes.month.charAt(0).toLocaleUpperCase('es-CO') + partes.month.slice(1) + ' ' + partes.day + ' de ' + partes.year;
+  const fecha = partes.day + ' de ' + partes.month + ' de ' + partes.year;
   if (fechaSola) return fecha;
   const periodo = partes.dayPeriod.replace(/[\u00a0\u202f]/g, ' ');
   return fecha + ' a las ' + partes.hour + ':' + partes.minute + ' ' + periodo;

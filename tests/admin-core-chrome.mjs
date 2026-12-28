@@ -6,13 +6,6 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as esperar } from 'node:timers/promises';
 
-const ordenDesbloqueo = await readFile(join(process.argv[2], 'desbloqueo-ernesto-orden'), 'utf8').catch(() => '');
-if (['diagnostico', 'preparar', 'aceptacion', 'persistir'].includes(ordenDesbloqueo.trim())) {
-  process.stdin.resume();
-  await (await import('./desbloqueo-ernesto-qa.mjs')).ejecutarDesbloqueo(process.argv[2], ordenDesbloqueo.trim());
-  process.exit(0);
-}
-
 assert.equal(process.env.ME_QA_AUTOMATIZADO, 'true', 'El ensayo automatizado no se ejecuta sobre aceptación humana.');
 assert.notEqual(process.env.ME_MYSQL_TEST_PORT, '3328');
 let entrada = '';
