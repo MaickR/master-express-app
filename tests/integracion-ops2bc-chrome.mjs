@@ -777,8 +777,8 @@ try {
       }, 'El paquete no volvió como inactivo.');
       cierreFinanciero.papelera = 'PASS';
 
-      const pantallas = ['Panel Principal', 'Eventos', 'Paquetes', 'Cuentas internas', 'Solicitudes institucionales',
-        'Asignaciones de vendedores', 'Vinculación de cuentas de graduandos', 'Instituciones activas', 'Gastos', 'Resumen Financiero',
+      const pantallas = ['Panel Principal', 'Eventos', 'Paquetes', 'Cuentas internas', 'Solicitudes de instituciones',
+        'Asignaciones de vendedores', 'Vinculación de cuentas de graduandos', 'Instituciones', 'Gastos', 'Resumen Financiero',
         'Registros de Graduandos', 'Reportes', 'Exportar a Excel', 'Comunicaciones', 'Papelera'];
       for (const [tema, preferencia, sistema] of apariencia) {
         await dimensiones(1440);

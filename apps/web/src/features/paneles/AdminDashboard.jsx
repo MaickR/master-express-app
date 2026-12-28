@@ -4,7 +4,7 @@ import {
   Users, CalendarDays, DollarSign, GraduationCap,
   Shield, Factory,
   ClipboardList, BarChart3, Wallet, PiggyBank, Home, Mail, Trash2,
-  ArrowUpRight, Building2, Link2, Boxes
+  ArrowUpRight, Building2, Inbox, Link2, Boxes
 } from "lucide-react";
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
@@ -28,7 +28,7 @@ import { formatoCOP, estadoTotalGastos, usarTotalGastos } from "@/features/finan
 import GestionCuentasInternas from "@/features/personal/GestionCuentasInternas";
 import GestionCorreos from "@/features/correo/GestionCorreos";
 import SolicitudesInstitucionales from "@/features/paneles/SolicitudesInstitucionales.jsx";
-import InstitucionesActivas from "./InstitucionesActivas";
+import AdminInstituciones from "@/features/institucion/admin-instituciones";
 import VinculacionGraduandos from "@/features/paneles/VinculacionGraduandos.jsx";
 import ConcesionesTaller from "@/features/taller/concesiones-taller";
 import SupervisionTaller from "@/features/taller/supervision-taller";
@@ -47,8 +47,8 @@ const TABS = [
   { id: "acceso-taller", label: "Acceso de Taller", icon: Shield, group: "gestion" },
   { id: "produccion-taller", label: "Producción de Taller", icon: Factory, group: "gestion" },
   { id: "inventario-taller", label: "Inventario de Taller", icon: Boxes, group: "gestion" },
-  { id: "solicitudes-institucionales", label: "Solicitudes institucionales", icon: Building2, group: "gestion" },
-  { id: "instituciones-activas", label: "Instituciones activas", icon: Building2, group: "gestion" },
+  { id: "solicitudes-institucionales", label: "Solicitudes de instituciones", icon: Inbox, group: "gestion" },
+  { id: "instituciones-activas", label: "Instituciones", icon: Building2, group: "gestion" },
   { id: "asignaciones", label: "Asignaciones de vendedores", icon: Link2, group: "gestion" },
   { id: "vinculacion-graduandos", label: "Vinculación de cuentas de graduandos", icon: Link2, group: "gestion" },
   { id: "correos",         label: "Comunicaciones", icon: Mail,          group: "datos" },
@@ -106,7 +106,7 @@ export default function AdminDashboard({ identidad }) {
       case "produccion-taller": return <SupervisionTaller actorId={identidad.id} />;
       case "inventario-taller": return <InventarioAdminTaller actorId={identidad.id} />;
       case "solicitudes-institucionales": return <SolicitudesInstitucionales />;
-      case "instituciones-activas": return <InstitucionesActivas actorId={identidad.id} navegar={navegar} />;
+      case "instituciones-activas": return <AdminInstituciones actorId={identidad.id} navegar={navegar} />;
       case "asignaciones": return <AsignacionesComerciales actorId={identidad.id} contexto={contexto} />;
       case "vinculacion-graduandos": return <VinculacionGraduandos actorId={identidad.id} navegar={navegar} estadoInicial={filtroPendiente} />;
       case "correos":         return <GestionCorreos actorId={identidad.id} />;
@@ -143,7 +143,7 @@ function PanelHome({ actorId, onNavigate }) {
   const moneda = n => n == null ? 'Sin información disponible' : formatoCOP(n);
   const datos = resumen.isError ? null : resumen.data;
   const pendientes = [
-    ['Solicitudes institucionales por revisar', 'Revisa las solicitudes en espera de aprobación.', Building2, datos?.solicitudes_pendientes, 'solicitudes-institucionales'],
+    ['Instituciones nuevas por revisar', 'Comprueba quién pide la cuenta y decide.', Building2, datos?.solicitudes_pendientes, 'solicitudes-institucionales'],
     ['Graduandos sin vínculo de cuenta', 'Abre los registros que aún requieren vinculación.', Link2, datos?.graduandos?.sin_vinculo, 'vinculacion-graduandos', 'sin_vinculo'],
     ['Ventas con saldo pendiente', 'Consulta las ventas con cobro pendiente.', Wallet, cifras?.pendientes, 'resumen', 'saldo-pendiente'],
     ['Abonos por confirmar', 'Revisa los recibos pendientes de confirmación.', PiggyBank, corte?.abonos_pendientes, 'resumen', 'abonos-por-confirmar'],
