@@ -161,7 +161,10 @@ export function claveDePrograma(nombre: string): string {
   return /^\d{1,2}[a-z]?\d?$/.test(junto) ? junto : partes.join(' ');
 }
 
-/** Nombres escritos distinto que parecen el mismo. Si uno ya está en la ceremonia, ese se propone. */
+/** «11a» se escribe «11 A». Los programas no tienen una forma fija: quedan vacíos. */
+const gradoBienEscrito = (clave: string) => /^\d{1,2}[a-z]?\d?$/.test(clave) ? clave.replace(/^(\d{1,2})(?=.)/, '$1 ').toUpperCase() : '';
+
+/** Nombres escritos distinto que parecen el mismo. Se propone el que ya está en la ceremonia, luego el grado bien escrito y luego el más usado. */
 export function parecidos(filas: readonly FilaListado[], existentes: readonly string[] = []): Similares[] {
   const grupos = new Map<string, Map<string, number>>();
   const contar = (nombre: string, cuantas: number) => {
@@ -174,8 +177,10 @@ export function parecidos(filas: readonly FilaListado[], existentes: readonly st
   const delArchivo = new Set(grupos.keys());
   for (const nombre of existentes) if (delArchivo.has(claveDePrograma(nombre))) contar(nombre, 0);
   return [...grupos].filter(([, nombres]) => nombres.size > 1).map(([clave, nombres]) => {
+    const grado = gradoBienEscrito(clave);
     const orden = [...nombres].map(([nombre, cuantas]) => ({ nombre, filas: cuantas }))
-      .sort((a, b) => Number(existentes.includes(b.nombre)) - Number(existentes.includes(a.nombre)) || b.filas - a.filas || b.nombre.length - a.nombre.length);
+      .sort((a, b) => Number(existentes.includes(b.nombre)) - Number(existentes.includes(a.nombre))
+        || Number(b.nombre === grado) - Number(a.nombre === grado) || b.filas - a.filas || b.nombre.length - a.nombre.length);
     return { clave, nombres: orden, sugerido: orden[0].nombre };
   });
 }

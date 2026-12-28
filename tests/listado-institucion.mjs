@@ -69,4 +69,9 @@ test('los programas parecidos se juntan con un solo nombre y los distintos no', 
   assert.deepEqual(unir(filas, [grupo], { [grupo.clave]: '' }), filas);
   assert.equal(parecidos([{ posicion: 1, programa: '11A' }], ['11 A'])[0].sugerido, '11 A');
   assert.deepEqual(parecidos([{ posicion: 1, programa: '11 A' }], ['11 A', '11 B']), []);
+  // El grado bien escrito gana aunque sea el menos usado; lo guardado en la ceremonia manda sobre todo.
+  const grados = nombres => nombres.map((programa, posicion) => ({ posicion, programa }));
+  for (const nombres of [['11-a', '11 A'], ['11 A', '11-a'], ['11-a', '11-a', '11A', '11 A']]) assert.equal(parecidos(grados(nombres))[0].sugerido, '11 A');
+  assert.equal(parecidos(grados(['11 a', '11 A']), ['11 a'])[0].sugerido, '11 a');
+  assert.equal(parecidos(grados(['11-a', '11-a', '11A']))[0].sugerido, '11-a');
 });
