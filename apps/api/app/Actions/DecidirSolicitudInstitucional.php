@@ -116,7 +116,14 @@ class DecidirSolicitudInstitucional
 
             return [$institucion, $sede];
         }
-        $nombre = $solicitud->sede_nombre !== '' ? $solicitud->sede_nombre : Sede::AMBITO_INSTITUCIONAL;
+        if ($solicitud->sede_nombre === '') {
+            // * Sin sede en el registro se usa una guardada. Solo una institución sin sedes recibe el ámbito general.
+            $propuesta = ($union['sedes'] ?? []) !== [] ? $institucion->sedes()->find($union['sedes'][0]) : null;
+
+            return [$institucion, $propuesta ?? $institucion->sedes()->orderBy('id')->first()
+                ?? $institucion->sedes()->create(['nombre' => Sede::AMBITO_INSTITUCIONAL])];
+        }
+        $nombre = $solicitud->sede_nombre;
 
         return [$institucion, $institucion->sedes()->where('nombre', $nombre)->first()
             ?? $institucion->sedes()->create(['nombre' => $nombre])];

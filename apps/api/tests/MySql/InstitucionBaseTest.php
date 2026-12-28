@@ -172,6 +172,30 @@ class InstitucionBaseTest extends CasoMySql
         $this->assertStringContainsString('Llamé', $segunda->refresh()->comprobacion);
     }
 
+    public function test_un_registro_sin_sede_se_une_a_una_guardada_y_no_crea_otra(): void
+    {
+        $institucion = $this->institucion('Colegio San Ficticio', '900123456', ['Norte', 'Sur']);
+        [$norte, $sur] = $institucion->sedes()->orderBy('id')->pluck('id')->all();
+        $aprobar = function (string $correo, array $union) use ($institucion) {
+            $solicitud = $this->solicitud($correo, ['sede_nombre' => '']);
+            $ruta = self::SOLICITUDES.'/'.$solicitud->id;
+            $this->como($this->admin)->getJson($ruta)->assertOk()->assertJsonPath('data.sede_declarada', false);
+
+            return $this->postJson($ruta.'/aprobacion', self::COMPROBADA + ['union' => ['institucion_id' => $institucion->id] + $union])
+                ->assertOk()->json('data.sede_id');
+        };
+        $this->assertSame($norte, $aprobar('uno@example.invalid', []));
+        $this->assertSame($sur, $aprobar('dos@example.invalid', ['sede_id' => $sur]));
+        $this->assertSame($sur, $aprobar('tres@example.invalid', ['nivel' => 'apoyo', 'sedes' => [$sur]]));
+        $this->assertSame(['Norte', 'Sur'], $institucion->sedes()->orderBy('id')->pluck('nombre')->all());
+
+        // Una sede escrita que no existe sí es una decisión expresa: se agrega.
+        $otra = $this->solicitud('cuatro@example.invalid', ['sede_nombre' => 'Centro']);
+        $this->getJson(self::SOLICITUDES.'/'.$otra->id)->assertJsonPath('data.sede_declarada', true);
+        $this->postJson(self::SOLICITUDES.'/'.$otra->id.'/aprobacion', self::COMPROBADA + ['union' => ['institucion_id' => $institucion->id]])->assertOk();
+        $this->assertSame(3, $institucion->sedes()->count());
+    }
+
     public function test_quien_se_registra_no_sabe_si_la_institucion_existe_y_sigue_su_solicitud(): void
     {
         $this->institucion('Colegio San Ficticio', '900123456');

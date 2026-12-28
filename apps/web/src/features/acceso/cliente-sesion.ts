@@ -234,6 +234,8 @@ export type DetalleSolicitud = ResumenSolicitud & {
   activada_en: string | null;
   institucion_id: number | null;
   sede_id: number | null;
+  /** Falso cuando el registro dejó la sede en blanco: `sede` trae entonces solo un aviso. */
+  sede_declarada?: boolean;
   acceso_habilitado?: boolean;
   puede_renovar_activacion?: boolean;
   decision: { estado: string; en: string; administrador_id: number | null; responsable?: string | null; motivo: string | null } | null;
@@ -294,6 +296,7 @@ const detalleSolicitud = z.object({
     activada_en: z.string().nullable(),
     institucion_id: z.number().int().nullable(),
     sede_id: z.number().int().nullable(),
+    sede_declarada: z.boolean().optional(),
     acceso_habilitado: z.boolean().optional(),
     puede_renovar_activacion: z.boolean().optional(),
     decision: z.object({

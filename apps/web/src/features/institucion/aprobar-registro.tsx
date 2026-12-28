@@ -31,6 +31,10 @@ function Comparacion({ solicitud, guardada, elegidos, elegir }: {
   </div>;
 }
 
+/** Sin sede en el registro se propone la primera guardada. Una sede escrita y distinta sí puede ser nueva. */
+const sedePropuesta = (solicitud: DetalleSolicitud, guardada: InstitucionComparada | null) =>
+  solicitud.sede_declarada === false && guardada?.sedes.length ? String(guardada.sedes[0].id) : '';
+
 export default function AprobarRegistro({ solicitud, ocupado, aviso, cerrar, confirmar }: {
   solicitud: DetalleSolicitud; ocupado: boolean; aviso: string; cerrar: () => void; confirmar: (decision: Decision) => void;
 }) {
@@ -39,9 +43,11 @@ export default function AprobarRegistro({ solicitud, ocupado, aviso, cerrar, con
   const [elegida, elegirParecida] = useState<InstitucionComparada | null>(null);
   const guardada = misma ?? elegida;
   const [campos, elegirCampos] = useState<Record<Campo, 'guardado' | 'recibido'>>({ nombre: 'guardado', tipo: 'guardado', ciudad: 'guardado' });
-  const [sede, elegirSede] = useState('');
+  const [sede, elegirSede] = useState(() => sedePropuesta(solicitud, misma));
   const [nivel, cambiarNivel] = useState<'principal' | 'apoyo'>(misma?.tiene_principal ? 'apoyo' : 'principal');
   const [sedes, cambiarSedes] = useState<number[]>(misma?.sedes.length === 1 ? [misma.sedes[0].id] : []);
+  const sinSede = solicitud.sede_declarada === false;
+  const preguntaSede = sinSede && nivel === 'principal'; // Como Apoyo, las sedes se eligen abajo.
   const [comprobacion, escribir] = useState('');
   const [faltas, marcar] = useState<Record<string, string>>({});
 
@@ -49,7 +55,7 @@ export default function AprobarRegistro({ solicitud, ocupado, aviso, cerrar, con
     elegirParecida(otra);
     cambiarNivel(otra?.tiene_principal ? 'apoyo' : 'principal');
     cambiarSedes(otra?.sedes.length === 1 ? [otra.sedes[0].id] : []);
-    elegirSede('');
+    elegirSede(sedePropuesta(solicitud, otra));
   }
 
   function decidir(evento: FormEvent) {
@@ -60,7 +66,7 @@ export default function AprobarRegistro({ solicitud, ocupado, aviso, cerrar, con
     if (guardada && nivel === 'apoyo' && !sedes.length) vacios.sedes = 'Elige al menos una sede.';
     marcar(vacios);
     if (Object.keys(vacios).length) return;
-    confirmar({ comprobacion: texto, ...(guardada ? { union: { institucion_id: guardada.id, campos, ...(sede ? { sede_id: Number(sede) } : {}), nivel, sedes: nivel === 'apoyo' ? sedes : [] } } : {}) });
+    confirmar({ comprobacion: texto, ...(guardada ? { union: { institucion_id: guardada.id, campos, ...(sede && (preguntaSede || !sinSede) ? { sede_id: Number(sede) } : {}), nivel, sedes: nivel === 'apoyo' ? sedes : [] } } : {}) });
   }
 
   return <Dialogo abierto amplio cerrar={cerrar} bloqueado={ocupado} titulo={guardada ? 'Comparar y unir' : 'Aprobar institución nueva'}
@@ -76,7 +82,10 @@ export default function AprobarRegistro({ solicitud, ocupado, aviso, cerrar, con
       {guardada && <>
         <Aviso tono="info">{misma ? 'Ya existe con este NIT' : 'Unirás la solicitud con ' + guardada.nombre}. Tiene {guardada.graduaciones === 1 ? '1 graduación' : `${guardada.graduaciones} graduaciones`} y {guardada.sedes.length === 1 ? '1 sede' : `${guardada.sedes.length} sedes`}.</Aviso>
         <Comparacion solicitud={solicitud} guardada={guardada} elegidos={campos} elegir={(campo, lado) => elegirCampos(previo => ({ ...previo, [campo]: lado }))} />
-        {!guardada.sedes.some(lugar => lugar.nombre.toLocaleLowerCase('es-CO') === solicitud.sede.toLocaleLowerCase('es-CO')) && <CampoLista etiqueta={`Escribió la sede «${solicitud.sede}»`} value={sede} onChange={evento => elegirSede(evento.target.value)}>
+        {preguntaSede && guardada.sedes.length > 0 && <CampoLista etiqueta="No escribió la sede. ¿En cuál queda?" value={sede} onChange={evento => elegirSede(evento.target.value)}>
+          {guardada.sedes.map(lugar => <option key={lugar.id} value={lugar.id}>{lugar.nombre}</option>)}
+        </CampoLista>}
+        {!sinSede && !guardada.sedes.some(lugar => lugar.nombre.toLocaleLowerCase('es-CO') === solicitud.sede.toLocaleLowerCase('es-CO')) && <CampoLista etiqueta={`Escribió la sede «${solicitud.sede}»`} value={sede} onChange={evento => elegirSede(evento.target.value)}>
           <option value="">Es nueva: agregarla</option>
           {guardada.sedes.map(lugar => <option key={lugar.id} value={lugar.id}>Es la misma que «{lugar.nombre}»</option>)}
         </CampoLista>}

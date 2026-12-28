@@ -156,6 +156,7 @@ class SolicitudInstitucional extends Model
     public function detalle(): array
     {
         return $this->resumen() + [
+            'sede_declarada' => $this->sede_nombre !== '',
             'correo_verificado_en' => $this->correo_verificado_en?->toIso8601String(),
             'requiere_activacion' => $this->requiere_activacion,
             'activada_en' => $this->activada_en?->toIso8601String(),
