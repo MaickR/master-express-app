@@ -8,16 +8,16 @@ import { datosAutorizados, useTaller, validarCantidad } from './cliente-taller';
 import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
 import {
   accionDe, avance, AvisoConsulta, Barra, CamposEspecificacion, CifrasPrendas, cifraValida, control, ErrorCampo, etiqueta,
-  Guardado, nombreArticulo, primario, primarioTarjeta, secundario, secundarioTarjeta, sumarPrendas, textoEspecificacion,
+  Guardado, nombreArticulo, OpcionesClaras, primarioTarjeta, secundario, secundarioTarjeta, sumarPrendas, textoEspecificacion,
 } from './piezas-taller';
 import { useLlegada, useRegreso } from './regreso-taller';
 
-const decisiones = [['por_definir', 'Todavía no sé'], ['confirmado', 'Sí se necesita'], ['no_requerido', 'No se necesita']];
+const decisiones = [
+  ['confirmado', 'Sí se necesita', 'Suma en las cifras y se puede empezar a preparar.'],
+  ['por_definir', 'Todavía no sé', 'Queda anotada para decidirla después. No suma.'],
+  ['no_requerido', 'No se necesita', 'Queda anotado que esta ceremonia no la lleva.'],
+];
 const gruposPrendas = [{ estado: 'por_definir', titulo: 'Falta decidir' }, { estado: 'confirmado' }, { estado: 'no_requerido', titulo: 'No se necesitan' }];
-
-function OpcionesDecision() {
-  return decisiones.map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>);
-}
 
 function SelectorArticulo({ actorId, id, elegido, alElegir }) {
   const [buscar, fijarBuscar] = useState('');
@@ -27,18 +27,21 @@ function SelectorArticulo({ actorId, id, elegido, alElegir }) {
   const filas = datos?.data ?? [];
   const visible = elegido?.id && !filas.some(item => item.id === elegido.id) ? [elegido, ...filas] : filas;
   return <div className="grid gap-4">
-    <label className={etiqueta} htmlFor={'buscar-' + id}>Buscar la prenda
-      <input id={'buscar-' + id} type="search" placeholder="Ejemplo: toga azul" className={control} value={buscar} autoComplete="off" onChange={evento => { fijarBuscar(evento.target.value); fijarPagina(1); }} />
-    </label>
-    <label className={etiqueta} htmlFor={id}>Cuál prenda
-      <select id={id} name="articulo" className={control} value={elegido?.id ?? ''} onChange={evento => {
-        const siguiente = evento.target.value ? Number(evento.target.value) : null;
-        alElegir(visible.find(item => item.id === siguiente) ?? null);
-      }}>
-        <option value="">Elige la prenda</option>
-        {visible.map(articulo => <option key={articulo.id} value={articulo.id}>{articulo.nombre}{articulo.variante ? ` · ${articulo.variante}` : ''}</option>)}
-      </select>
-    </label>
+    <div className="grid gap-5 lg:grid-cols-2">
+      <label className={etiqueta + ' content-start'} htmlFor={'buscar-' + id}>Buscar la prenda
+        <input id={'buscar-' + id} type="search" placeholder="Ejemplo: toga azul" className={control} value={buscar} autoComplete="off" onChange={evento => { fijarBuscar(evento.target.value); fijarPagina(1); }} />
+      </label>
+      <label className={etiqueta + ' content-start'} htmlFor={id}>¿Cuál prenda?
+        <select id={id} name="articulo" className={control} value={elegido?.id ?? ''} onChange={evento => {
+          const siguiente = evento.target.value ? Number(evento.target.value) : null;
+          alElegir(visible.find(item => item.id === siguiente) ?? null);
+        }}>
+          <option value="">Elige la prenda</option>
+          {visible.map(articulo => <option key={articulo.id} value={articulo.id}>{articulo.nombre}{articulo.variante ? ` · ${articulo.variante}` : ''}</option>)}
+        </select>
+      </label>
+    </div>
+    <p className="text-base text-muted-foreground">Si no aparece, agrégala primero en Bodega, en la pestaña «Prendas».</p>
     {datos?.last_page > 1 && <Paginador pagina={datos.current_page} ultima={datos.last_page} total={datos.total} desde={datos.from} hasta={datos.to} ocupado={consulta.isFetching} etiqueta="Páginas de prendas para elegir" cambiar={fijarPagina} />}
     <AvisoConsulta consulta={consulta} />
   </div>;
@@ -223,9 +226,7 @@ function Prenda({ actorId, fila, responsables, abierta, alAlternar, alAbrirTraba
         <button type="button" className={secundario} onClick={() => { cargar(fila); escritura.limpiar(); }}>Ver los datos nuevos</button>
       </div>}
       <form className="aparece grid gap-5 border-t pt-4" data-paso={'prenda-' + fila.id} noValidate aria-busy={escritura.ocupada} onSubmit={guardar}>
-        {!confirmada && <label className={etiqueta} htmlFor={'decision-' + fila.id}>¿Se necesita?
-          <select id={'decision-' + fila.id} className={control} value={valores.estado} onChange={evento => cambiar({ estado: evento.target.value })}><OpcionesDecision /></select>
-        </label>}
+        {!confirmada && <OpcionesClaras id={'decision-' + fila.id} nombre={'decision-' + fila.id} titulo="¿Se necesita?" opciones={decisiones} valor={valores.estado} alCambiar={estado => cambiar({ estado })} />}
         {!confirmada && valores.estado === 'confirmado' && <div className="grid gap-2">
           <SelectorArticulo actorId={actorId} id={'articulo-' + fila.id} elegido={valores.articulo} alElegir={articulo => cambiar({ articulo })} />
           <ErrorCampo id={'error-articulo-' + fila.id} texto={error('articulo_id')} />
@@ -247,7 +248,7 @@ function Prenda({ actorId, fila, responsables, abierta, alAlternar, alAbrirTraba
         </div>}
         {!confirmada && valores.estado === 'confirmado' && <CamposEspecificacion campos={valores.articulo?.campos} valor={valores.especificacion} alCambiar={especificacion => cambiar({ especificacion })} prefijo={fila.id + '-'} />}
         {confirmada && <>
-          {fila.campos.length > 0 && <label className="flex min-h-11 items-center gap-3 text-base font-semibold"><input type="checkbox" className="size-6" checked={valores.cambiarEspecificacion} onChange={evento => cambiar({ cambiarEspecificacion: evento.target.checked })} />Cambiar también cómo es la prenda</label>}
+          {fila.campos.length > 0 && <label className="flex min-h-11 items-center gap-3 text-base font-semibold"><input type="checkbox" className="size-6 accent-primary" checked={valores.cambiarEspecificacion} onChange={evento => cambiar({ cambiarEspecificacion: evento.target.checked })} />Cambiar también cómo es la prenda</label>}
           {valores.cambiarEspecificacion && <CamposEspecificacion campos={fila.campos} valor={valores.especificacion} alCambiar={especificacion => cambiar({ especificacion })} prefijo={fila.id + '-'} />}
           <label className={etiqueta} htmlFor={'causa-' + fila.id}>Por qué cambia
             <input id={'causa-' + fila.id} placeholder="Ejemplo: aumentaron los graduandos" autoComplete="off" className={control} value={valores.causa} maxLength={180} onChange={evento => cambiar({ causa: evento.target.value })}
@@ -255,7 +256,7 @@ function Prenda({ actorId, fila, responsables, abierta, alAlternar, alAbrirTraba
             <ErrorCampo id={'error-causa-' + fila.id} texto={error('causa')} />
           </label>
         </>}
-        <button type="submit" className={primario + ' sm:justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Guardar'}</button>
+        <button type="submit" className={primarioTarjeta} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Guardar'}</button>
         <Recuperacion escritura={escritura} />
       </form>
     </>}
@@ -298,13 +299,11 @@ function NuevaPrenda({ actorId, ceremoniaId, ceremonia, responsables, alGuardar 
     void escritura.enviar.mutate({ ruta: '/api/taller/ceremonias/' + ceremoniaId + '/necesidades', cuerpo, contexto: resumirContexto(finalidad, articulo?.nombre, ceremonia) });
   }}>
     <h3 className="font-heading text-lg font-semibold">Agregar una prenda</h3>
-    <label className={etiqueta} htmlFor="finalidad">Para qué es
+    <label className={etiqueta} htmlFor="finalidad">¿Para qué es?
       <input id="finalidad" placeholder="Ejemplo: togas de los graduandos" name="finalidad" autoComplete="off" className={control} maxLength={120} aria-invalid={Boolean(errores.finalidad || servidor.finalidad)} />
       <ErrorCampo id="error-finalidad" texto={errores.finalidad || servidor.finalidad} />
     </label>
-    <label className={etiqueta} htmlFor="estado-necesidad">¿Se necesita?
-      <select id="estado-necesidad" className={control} value={estado} onChange={evento => fijarEstado(evento.target.value)}><OpcionesDecision /></select>
-    </label>
+    <OpcionesClaras id="estado-necesidad" nombre="estado" titulo="¿Se necesita?" opciones={decisiones} valor={estado} alCambiar={fijarEstado} />
     {estado !== 'por_definir' && <div className="grid gap-2">
       <SelectorArticulo actorId={actorId} id="articulo-necesidad" elegido={articulo} alElegir={fijarArticulo} />
       <ErrorCampo id="error-articulo-necesidad" texto={errores.articulo_id || servidor.articulo_id} />
@@ -320,7 +319,7 @@ function NuevaPrenda({ actorId, ceremoniaId, ceremonia, responsables, alGuardar 
       </div>
       <CamposEspecificacion campos={articulo?.campos} valor={spec} alCambiar={fijarSpec} />
     </>}
-    <button type="submit" className={primario + ' sm:justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Guardar prenda'}</button>
+    <button type="submit" className={primarioTarjeta} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Guardar la prenda'}</button>
     <Recuperacion escritura={escritura} />
   </form>;
 }

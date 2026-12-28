@@ -84,7 +84,7 @@ export const conteosProduccion = z.object({
 const ceremoniaResumida = z.object({ id: cantidad.positive(), nombre: z.string(), institucion: z.string(), fecha: z.string() });
 const tarea = z.object({
   clave: z.string(), tipo: z.enum(['terminar', 'entregar', 'recibir', 'revisar']),
-  paso: z.enum(['empezar', 'terminar', 'guardar', 'apartar', 'entregar', 'recibir', 'cambio', 'decidir']),
+  paso: z.enum(['empezar', 'terminar', 'entregar', 'contar', 'faltan', 'recibir', 'cambio', 'decidir']),
   cantidad, urgente: z.boolean(), renglon_id: cantidad.positive().nullable(), ceremonia_id: cantidad.positive(),
   custodia_id: cantidad.positive().nullable(), ubicacion_id: cantidad.positive().nullable(), articulo: z.string(), finalidad: z.string(),
   ceremonia: z.string(), institucion: z.string(), persona: z.string().nullable(), se_hace: z.boolean(), se_presta: z.boolean(),
@@ -206,7 +206,7 @@ export async function operarTaller(ruta, cuerpo) {
     const respuesta = await solicitar(ruta, signal, cuerpo, [
       'cantidad', 'articulo_id', 'finalidad', 'referencia', 'registros', 'plazo', 'jornadas', 'texto', 'causa', 'nombre',
       'especificacion', 'responsable_id', 'estado', 'ubicacion_id', 'condicion', 'motivo', 'aptas', 'danadas', 'por_inspeccionar',
-      'tipo', 'registro_id', 'devolucion', 'destino', 'descripcion',
+      'tipo', 'registro_id', 'devolucion', 'destino', 'descripcion', 'variante', 'unidad_base', 'modalidad',
     ]);
     return respuesta.json();
   } finally {

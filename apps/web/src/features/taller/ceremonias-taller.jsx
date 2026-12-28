@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ArrowLeft, CalendarDays, ChevronDown, CircleCheck, CircleHelp, ClipboardList, GraduationCap, PackageOpen, Shirt, Undo2, UsersRound } from 'lucide-react';
-import { esquemas, irA, PrendasFisicas } from './inventario-taller';
+import { ArrowLeft, CalendarDays, ChevronDown, CircleCheck, CircleHelp, ClipboardList, GraduationCap, PackageOpen, Undo2, UsersRound } from 'lucide-react';
+import { esquemas, irA } from './bodega-piezas';
+import { PrendasFisicas } from './entregar-taller';
 import { useLlegada, useRegreso } from './regreso-taller';
 import { PreparacionCeremonia } from './prendas-taller';
 import { EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo, GrupoEtiquetas } from '@/shared/components/composicion-operativa';
@@ -90,10 +91,10 @@ export function Agenda({ filtros, actualizar, consulta, titulo, volvioDe, alAbri
   </>;
 }
 
-const partes = [{ id: '', nombre: 'Qué prendas', icono: ClipboardList }, { id: 'prendas', nombre: 'Prendas físicas', icono: Shirt }, { id: 'graduandos', nombre: 'Graduandos', icono: GraduationCap }];
+const partes = [{ id: '', nombre: 'Qué prendas', icono: ClipboardList }, { id: 'prendas', nombre: 'Entregar y recibir', icono: PackageOpen }, { id: 'graduandos', nombre: 'Graduandos', icono: GraduationCap }];
 
 /** Ficha de una ceremonia. La dirección guarda la sección y la cifra elegida: lo resaltado y lo visible no se pueden separar. */
-export function FichaCeremonia({ detalle, titulo, actorId, ceremoniaId, filtros, actualizar, alVolver, alAbrirTrabajo, alContar, volvioDe }) {
+export function FichaCeremonia({ detalle, titulo, actorId, ceremoniaId, filtros, actualizar, alVolver, alAbrirTrabajo, volvioDe }) {
   const retirado = accesoRetirado(detalle.error);
   const fila = datosAutorizados(detalle)?.data;
   const parte = partes.some(({ id }) => id === filtros.parte) ? filtros.parte : '';
@@ -110,7 +111,7 @@ export function FichaCeremonia({ detalle, titulo, actorId, ceremoniaId, filtros,
       {parte === '' && <PreparacionCeremonia actorId={actorId} ceremoniaId={ceremoniaId} ceremonia={fila} cifra={filtros.cifra} alElegirCifra={cifra => actualizar({ cifra, abrir: '' })}
         abrirId={filtros.abrir} volvioDe={volvioDe} alAbrirTrabajo={alAbrirTrabajo} />}
       {parte === 'prendas' && <SeccionFisica actorId={actorId} ceremoniaId={ceremoniaId} ceremonia={fila} cifra={filtros.cifra} alElegirCifra={cifra => actualizar({ cifra, abrir: '', paso: '' })}
-        abrirId={filtros.abrir} paso={filtros.paso} alAbrirTrabajo={alAbrirTrabajo} alContar={alContar} />}
+        abrirId={filtros.abrir} paso={filtros.paso} alAbrirTrabajo={alAbrirTrabajo} />}
       {parte === 'graduandos' && <Graduandos actorId={actorId} ceremoniaId={ceremoniaId} ceremonia={fila} filtros={filtros} actualizar={actualizar} />}
     </div>}
   </>;
@@ -128,29 +129,27 @@ function CifrasSeccion({ etiqueta: nombre, opciones, actual, alElegir }) {
   </section>;
 }
 
-function SeccionFisica({ actorId, ceremoniaId, ceremonia, cifra, alElegirCifra, abrirId, paso, alAbrirTrabajo, alContar }) {
+function SeccionFisica({ actorId, ceremoniaId, ceremonia, cifra, alElegirCifra, abrirId, paso, alAbrirTrabajo }) {
   const fisico = datosAutorizados(useTaller(actorId, 'ceremonias/' + ceremoniaId + '/inventario', {}, true, esquemas.ceremonia))?.data;
   useLlegada(paso, abrirId);
   const cancelada = ceremonia.estado === 'cancelado';
   const piezas = fisico?.filter(item => item.admite_inventario);
   const suma = campo => piezas ? piezas.reduce((total, item) => total + item[campo], 0) : null;
-  // * Si alguna prenda no tiene conteo, el total de faltantes no se conoce.
-  const faltantes = piezas?.every(item => item.faltantes !== null) ? suma('faltantes') : null;
+  const porSalir = piezas ? suma('confirmadas') - suma('entregadas') - suma('prestadas') : null;
   const prestadas = suma('pendientes_devolucion');
   const opciones = [
     ...(cancelada ? [] : [
-      { id: 'cubrir', nombre: 'Por cubrir', valor: suma('por_cubrir'), icono: PackageOpen, explica: 'Prendas de esta ceremonia que todavía no están apartadas ni han salido.' },
-      { id: 'faltantes', nombre: 'Faltantes', valor: faltantes, icono: CircleHelp, alerta: true, sinDato: piezas ? 'Sin contar' : undefined,
-        explica: faltantes === null && piezas ? 'No se sabe cuántas faltan porque hay prendas sin contar en el inventario. Cuéntalas en Inventario.' : 'Prendas que no alcanzan con las que hay disponibles en tus ubicaciones.' },
+      { id: 'cubrir', nombre: 'Faltan por salir', valor: porSalir, icono: PackageOpen, explica: 'De todas las que se necesitan, las que todavía no se han entregado ni prestado.' },
+      { id: 'listas', nombre: 'Se pueden sacar ya', valor: suma('entregables'), icono: CircleCheck, explica: 'Están terminadas y se pueden entregar o prestar ahora.' },
     ]),
     { id: 'prestadas', nombre: 'Prestadas por recibir', valor: prestadas, icono: Undo2, alerta: true, explica: 'Prendas que se prestaron para esta ceremonia y todavía no han vuelto.' },
   ];
   return <>
-    <CifrasSeccion etiqueta="Prendas físicas en cifras" opciones={opciones} actual={cifra} alElegir={id => {
+    <CifrasSeccion etiqueta="Prendas por entregar y recibir en cifras" opciones={opciones} actual={cifra} alElegir={id => {
       alElegirCifra(id === opciones[0].id ? '' : id);
       irA(id === 'prestadas' && prestadas > 0 ? 'titulo-prestamos-ceremonia' : 'titulo-prendas-fisicas');
     }} />
-    <PrendasFisicas actorId={actorId} ceremoniaId={ceremoniaId} ceremonia={ceremonia.nombre} abrirId={abrirId} alAbrirTrabajo={alAbrirTrabajo} alContar={alContar} />
+    <PrendasFisicas actorId={actorId} ceremoniaId={ceremoniaId} ceremonia={ceremonia.nombre} abrirId={abrirId} alAbrirTrabajo={alAbrirTrabajo} />
   </>;
 }
 

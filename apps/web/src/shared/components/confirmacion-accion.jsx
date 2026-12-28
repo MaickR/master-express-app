@@ -2,7 +2,9 @@ import { useRef } from 'react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/shared/ui/alert-dialog';
 
-export default function ConfirmacionAccion({ abierta, cambiar, titulo, descripcion, detalle = undefined, accion = 'Confirmar', confirmar }) {
+export default function ConfirmacionAccion({ abierta, cambiar, titulo, descripcion, detalle = undefined, accion = 'Confirmar', confirmar, amplia = false }) {
+  // * amplia: letra y botones mayores, para las pantallas de Taller. Al abrir, el foco queda en «Cancelar».
+  const boton = 'max-w-full' + (amplia ? ' min-h-12 text-base' : '');
   const activador = useRef(null);
   return <AlertDialog open={abierta} onOpenChange={cambiar}>
     <AlertDialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-auto rounded-lg [overflow-wrap:anywhere]"
@@ -14,13 +16,13 @@ export default function ConfirmacionAccion({ abierta, cambiar, titulo, descripci
         }
       }}>
       <AlertDialogHeader className={detalle ? 'text-left' : undefined}>
-        <AlertDialogTitle>{titulo}</AlertDialogTitle>
-        <AlertDialogDescription>{descripcion}</AlertDialogDescription>
+        <AlertDialogTitle className={amplia ? 'text-xl' : undefined}>{titulo}</AlertDialogTitle>
+        <AlertDialogDescription className={amplia ? 'text-base text-foreground' : undefined}>{descripcion}</AlertDialogDescription>
       </AlertDialogHeader>
       {detalle}
       <AlertDialogFooter>
-        <AlertDialogCancel className="max-w-full">Cancelar</AlertDialogCancel>
-        <AlertDialogAction className="max-w-full" onClick={confirmar}>{accion}</AlertDialogAction>
+        <AlertDialogCancel className={boton}>Cancelar</AlertDialogCancel>
+        <AlertDialogAction className={boton} onClick={confirmar}>{accion}</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>;

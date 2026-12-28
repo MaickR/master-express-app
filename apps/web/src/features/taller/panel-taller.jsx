@@ -7,8 +7,8 @@ import { useTaller } from './cliente-taller';
 import { cerrarConfirmacion, contarPendientes, PendientesDeComprobar, useConfirmacionesDe } from './escritura-taller';
 import { HacerPrenda } from './hacer-taller';
 import { HoyTaller } from './hoy-taller';
-import { InventarioTaller } from './inventario-taller';
-import { ArticulosPreparacion, ColaProduccion } from './produccion-taller';
+import { BodegaTaller } from './inventario-taller';
+import { ColaProduccion } from './produccion-taller';
 
 const grupos = [{
   id: 'trabajo',
@@ -16,9 +16,12 @@ const grupos = [{
     { id: 'panel', label: 'Hoy', icon: Home },
     { id: 'ceremonias', label: 'Ceremonias', icon: CalendarDays },
     { id: 'produccion', label: 'Producción', icon: Factory },
-    { id: 'inventario', label: 'Inventario', icon: Boxes },
+    { id: 'inventario', label: 'Bodega', icon: Boxes },
   ],
 }];
+
+// * Enlaces guardados antes de que Inventario se llamara Bodega.
+const vistasAnteriores = { movimientos: 'historial', ubicaciones: 'existencias', articulos: 'prendas' };
 
 // * Los filtros de la agenda se conservan al ir a otra sección y volver.
 const filtrosAgenda = ['fecha', 'institucion', 'sede', 'programacion'];
@@ -35,11 +38,12 @@ export default function PanelTaller({ identidad }) {
   const [parametros, fijarParametros] = useSearchParams();
   const titulo = useRef(null);
   const leer = clave => parametros.get(clave) ?? '';
-  const pedida = leer('seccion');
+  const catalogoAnterior = leer('seccion') === 'produccion' && leer('vista') === 'articulos';
+  const pedida = catalogoAnterior ? 'inventario' : leer('seccion');
   const seccion = ['ceremonias', 'produccion', 'inventario'].includes(pedida) ? pedida : 'panel';
   const ceremonia = leer('ceremonia');
   const trabajo = leer('trabajo');
-  const vista = leer('vista');
+  const vista = seccion === 'inventario' ? vistasAnteriores[leer('vista')] ?? leer('vista') : leer('vista');
   const disponible = identidad.roles.includes('inventario') && !identidad.cambio_clave_pendiente;
   // * Lo último abierto en cada lista, para volver al mismo punto.
   const origen = useRef({});
@@ -51,7 +55,7 @@ export default function PanelTaller({ identidad }) {
   const ir = destino => fijarParametros(conValores(new URLSearchParams(filtrosAgenda.filter(leer).map(clave => [clave, leer(clave)])), destino));
 
   // * Un filtro o una cifra no es otra pantalla: el foco se queda en lo que se tocó.
-  const pantalla = seccion === 'inventario' || vista === 'articulos' ? vista : '';
+  const pantalla = seccion === 'inventario' ? vista : '';
   const destinoActual = [seccion, ceremonia, trabajo, pantalla, leer('articulo'), leer('movimiento'), leer('de')].join('|');
   useEffect(() => {
     titulo.current?.focus();
@@ -86,7 +90,7 @@ export default function PanelTaller({ identidad }) {
       <PendientesDeComprobar actorId={identidad.id} />
       <div key={destinoActual} className="aparece space-y-4">
         {seccion === 'panel' && <HoyTaller identidad={identidad} consulta={panel} titulo={titulo} cifra={leer('cifra')} ir={ir} actualizar={actualizar} />}
-        {seccion === 'inventario' && <InventarioTaller actorId={identidad.id} titulo={titulo} actualizar={cambios => actualizar({ recibir: '', ...cambios })} filtros={{
+        {seccion === 'inventario' && <BodegaTaller actorId={identidad.id} titulo={titulo} actualizar={cambios => actualizar({ seccion, vista: vista === 'existencias' ? '' : vista, recibir: '', ...cambios })} filtros={{
           vista, ubicacion: leer('ubicacion'), articulo: leer('articulo'), movimiento: leer('movimiento'),
           q: leer('q'), tipo: leer('tipo'), pagina: leer('pagina'), de: leer('de'), recibir: leer('recibir'),
         }} />}
@@ -95,14 +99,14 @@ export default function PanelTaller({ identidad }) {
           alAbrir={id => { origen.current = { ceremonia: id }; actualizar({ ceremonia: id }); }} />}
         {seccion === 'ceremonias' && ceremonia && <FichaCeremonia detalle={detalle} titulo={titulo} actorId={identidad.id} ceremoniaId={ceremonia} volvioDe={origen.current.trabajo}
           filtros={{ parte: leer('parte'), cifra: leer('cifra'), buscar: leer('buscar'), paginaPersonas: leer('paginaPersonas'), inscrito: leer('inscrito'), abrir: leer('abrir'), paso: leer('paso') }}
-          actualizar={actualizar} alContar={abrirArticulo} alAbrirTrabajo={abrirTrabajoDeCeremonia}
+          actualizar={actualizar} alAbrirTrabajo={abrirTrabajoDeCeremonia}
           alVolver={() => { origen.current.trabajo = undefined; actualizar({ ceremonia: '', inscrito: '', buscar: '', paginaPersonas: '', parte: '', cifra: '', abrir: '', paso: '' }); }} />}
-        {seccion === 'produccion' && !trabajo && vista === 'articulos' && <ArticulosPreparacion actorId={identidad.id} titulo={titulo} alVolver={() => actualizar({ vista: '' })} />}
-        {seccion === 'produccion' && !trabajo && vista !== 'articulos' && <ColaProduccion actorId={identidad.id} titulo={titulo}
+        {seccion === 'produccion' && !trabajo && <ColaProduccion actorId={identidad.id} titulo={titulo} alVerPrendas={() => ir({ seccion: 'inventario', vista: 'prendas' })}
           filtros={{ q: leer('q'), vista, page: leer('pagina') || '1' }}
           volvioDe={origen.current.trabajo} alAbrir={id => { origen.current.trabajo = id; actualizar({ trabajo: id }); }} alFiltrar={actualizar} alPaginar={pagina => actualizar({ pagina: pagina <= 1 ? '' : pagina })} />}
         {seccion === 'produccion' && trabajo && <HacerPrenda actorId={identidad.id} trabajoId={trabajo} desde={leer('desde')} paso={leer('paso')} titulo={titulo} alVolver={volverDeHacer}
-          alAbrirPrenda={(abierto, editar) => ir({ seccion: 'ceremonias', ceremonia: abierto.ceremonia_id, abrir: editar ? abierto.id : '' })} alAbrirArticulo={abrirArticulo} />}
+          alAbrirPrenda={(abierto, editar) => ir({ seccion: 'ceremonias', ceremonia: abierto.ceremonia_id, abrir: editar ? abierto.id : '' })}
+          alEntregar={abierto => { origen.current.trabajo = undefined; ir({ seccion: 'ceremonias', ceremonia: abierto.ceremonia_id, parte: 'prendas', abrir: abierto.id }); }} alAbrirArticulo={abrirArticulo} />}
       </div>
     </div>
   </PanelOperativo>;

@@ -33,8 +33,8 @@ export default function TrabajoDeEvento({ actorId, eventoId, alCancelar = false 
   return <div role="status" className="grid gap-1 rounded-lg border border-aviso bg-aviso-suave p-3 text-left text-sm">
     <p className="font-semibold">Taller tiene {trabajos === 1 ? '1 trabajo' : `${trabajos} trabajos`} para este evento</p>
     <p>Sin empezar {por_hacer} · Empezadas {en_elaboracion} · Terminadas {listas}</p>
-    {(apartadas > 0 || prestadas > 0) && <p>Apartadas sin despachar {apartadas} · Prestadas sin devolver {prestadas}</p>}
-    <p>{alCancelar ? 'Al cancelar no se prepara ni se despacha nada nuevo. Taller todavía puede llevar al inventario lo que está terminado, liberar lo apartado y recibir devoluciones.'
+    {(apartadas > 0 || prestadas > 0) && <p>Separadas en la bodega {apartadas} · Prestadas por recibir {prestadas}</p>}
+    <p>{alCancelar ? 'Al cancelar ya no se prepara, entrega ni presta nada. Taller todavía puede guardar lo terminado, dejar de separar lo que estaba para este evento y recibir lo prestado.'
       : 'Si cambias la fecha o los graduandos previstos, Taller verá sus trabajos como «Algo cambió».'}</p>
   </div>;
 }

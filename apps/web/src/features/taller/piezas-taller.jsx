@@ -6,7 +6,7 @@ import { Metrica } from '@/shared/components/metrica';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { cn } from '@/shared/lib/utils';
 import { buttonVariants } from '@/shared/ui/button';
-import { accesoRetirado } from './cliente-taller';
+import { accesoRetirado, CANTIDAD_MAXIMA } from './cliente-taller';
 
 export const control = 'campo-base bg-card !text-base';
 // * Botones de Taller: letra y altura mayores que las comunes. cn resuelve qué tamaño manda.
@@ -50,7 +50,7 @@ export function textoEspecificacion(especificacion) {
 
 export function CamposEspecificacion({ campos, valor, alCambiar, prefijo = '' }) {
   if (!campos?.length) return null;
-  return <fieldset className="grid gap-4"><legend className="mb-3 text-base font-semibold">Cómo es la prenda</legend>
+  return <fieldset className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"><legend className="mb-3 text-base font-semibold">Cómo es la prenda</legend>
     {campos.map(campo => <label key={campo} className={etiqueta} htmlFor={prefijo + 'campo-' + campo}>{nombreCampo(campo)}
       <input id={prefijo + 'campo-' + campo} placeholder={'Ejemplo: ' + ejemplosCampo[campo]} className={control} value={valor[campo] || ''} autoComplete="off" onChange={evento => alCambiar({ ...valor, [campo]: evento.target.value })} />
     </label>)}
@@ -60,6 +60,17 @@ export function CamposEspecificacion({ campos, valor, alCambiar, prefijo = '' })
 export function ErrorCampo({ id, texto }) {
   if (!texto) return null;
   return <span id={id} role="alert" className="aparece flex items-start gap-2 text-base font-normal text-error"><AlertTriangle className="mt-1 size-4 shrink-0" aria-hidden="true" />{texto}</span>;
+}
+
+/** Una sola elección entre pocas. Cada opción dice en una frase qué significa: [valor, nombre, explicación]. */
+export function OpcionesClaras({ id, nombre, titulo, opciones, valor, alCambiar, error, className = 'lg:grid-cols-3' }) {
+  return <fieldset aria-describedby={error ? id + '-error' : undefined}><legend className="mb-3 text-base font-semibold">{titulo}</legend>
+    <div className={cn('grid gap-3', className)}>{opciones.map(([opcion, texto, explica]) => <label key={opcion} className="flex min-h-14 cursor-pointer items-start gap-3 rounded-lg border p-3 text-base transition duration-150 hover:bg-muted has-[:checked]:border-primary has-[:checked]:bg-muted">
+      <input type="radio" name={nombre} value={opcion} checked={valor === opcion} className="mt-0.5 size-6 shrink-0 accent-primary" onChange={() => alCambiar(opcion)} />
+      <span className="min-w-0"><strong className="block">{texto}</strong><span className="block text-muted-foreground">{explica}</span></span>
+    </label>)}</div>
+    {error && <div className="mt-2"><ErrorCampo id={id + '-error'} texto={error} /></div>}
+  </fieldset>;
 }
 
 /** Contenido que se abre y se pliega con el elemento nativo: funciona con teclado y sin JavaScript. */
@@ -78,17 +89,18 @@ export function Guardado({ escritura }) {
   return <p key={escritura.recibo.constancia ?? escritura.recibo.resumen} className="confirma flex items-start gap-2 rounded-lg bg-exito-suave p-3 font-semibold text-exito"><CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />Guardado. {escritura.recibo.resumen}</p>;
 }
 
-/** Cantidad con botones grandes para sumar y restar. También se puede escribir. */
-export function Contador({ id, nombre, valor, alCambiar, maximo, error, ayuda }) {
+/** Cantidad con botones grandes para sumar y restar. También se puede escribir. Sin máximo conocido no ofrece «Todas». */
+export function Contador({ id, nombre, valor, alCambiar, maximo, cero = false, error, ayuda }) {
   const numero = /^\d+$/.test(valor) ? Number(valor) : 0;
-  const poner = nuevo => alCambiar(nuevo <= 0 ? '' : String(Math.min(nuevo, maximo)));
-  return <div className="grid gap-2">
+  const tope = maximo ?? CANTIDAD_MAXIMA;
+  const poner = nuevo => alCambiar(nuevo <= 0 ? (cero ? '0' : '') : String(Math.min(nuevo, tope)));
+  return <div className="grid content-start gap-2">
     <label className="text-base font-semibold" htmlFor={id}>{nombre}</label>
     <div className="flex items-center gap-3">
-      <button type="button" className={paso} aria-label="Quitar una" disabled={numero <= 0} onClick={() => poner(numero - 1)}><Minus aria-hidden="true" /></button>
+      <button type="button" className={paso} aria-label="Quitar una" disabled={numero <= 0 && !(cero && valor === '')} onClick={() => poner(numero - 1)}><Minus aria-hidden="true" /></button>
       <input id={id} inputMode="numeric" autoComplete="off" placeholder="0" className={control + ' !min-h-14 max-w-32 flex-1 text-center !text-2xl font-bold tabular-nums'} value={valor}
         onChange={evento => alCambiar(evento.target.value)} aria-invalid={Boolean(error)} aria-describedby={id + '-ayuda'} />
-      <button type="button" className={paso} aria-label="Sumar una" disabled={numero >= maximo} onClick={() => poner(numero + 1)}><Plus aria-hidden="true" /></button>
+      <button type="button" className={paso} aria-label="Sumar una" disabled={numero >= tope} onClick={() => poner(numero + 1)}><Plus aria-hidden="true" /></button>
       {maximo > 1 && <button type="button" className={boton('min-h-14 w-auto px-2 text-base', { variant: 'link' })} onClick={() => poner(maximo)}>Todas ({maximo})</button>}
     </div>
     <span id={id + '-ayuda'}>{error ? <ErrorCampo texto={error} /> : <span className="text-base text-muted-foreground">{ayuda}</span>}</span>

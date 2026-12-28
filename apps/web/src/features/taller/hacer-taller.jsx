@@ -8,9 +8,9 @@ import { Paginador } from '@/shared/components/paginador';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
 import { cantidadEntera, datosAutorizados, etiquetasFabricacion, useTaller, validarCantidad } from './cliente-taller';
 import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
-import { LlevarAlInventario } from './inventario-taller';
+import { Terminadas } from './entregar-taller';
 import {
-  accionDe, avance, AvisoConsulta, Barra, CamposEspecificacion, Contador, control, enlace, ErrorCampo, etiqueta, Guardado, nombreArticulo, nombreCampo,
+  accionDe, avance, AvisoConsulta, Barra, CamposEspecificacion, Contador, control, enlace, ErrorCampo, etiqueta, Guardado, nombreArticulo, nombreCampo, OpcionesClaras,
   Plegable, prendas, primario, primarioTarjeta, secundario, secundarioTarjeta, textoEspecificacion,
 } from './piezas-taller';
 import { useLlegada } from './regreso-taller';
@@ -21,7 +21,7 @@ const regresos = { hoy: 'Volver a Hoy', ceremonia: 'Volver a la ceremonia' };
 const FILAS_HISTORIAL = 8;
 
 /** El trabajo de una prenda: cuánto va, qué terminé y qué empecé. Lo demás va plegado. */
-export function HacerPrenda({ actorId, trabajoId, desde, paso, titulo, alVolver, alAbrirPrenda, alAbrirArticulo }) {
+export function HacerPrenda({ actorId, trabajoId, desde, paso, titulo, alVolver, alAbrirPrenda, alAbrirArticulo, alEntregar }) {
   const consulta = useTaller(actorId, 'produccion/' + trabajoId, {}, Boolean(trabajoId));
   const trabajo = datosAutorizados(consulta)?.data;
   useLlegada(paso, trabajoId);
@@ -30,11 +30,11 @@ export function HacerPrenda({ actorId, trabajoId, desde, paso, titulo, alVolver,
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo={trabajo ? accionDe(trabajo) : 'Trabajo'} icono={Shirt} ayuda={<AyudaModulo id="avance-taller" />}
       descripcion={trabajo ? `${trabajo.ceremonia} · ${trabajo.institucion}` : 'Anota lo que empezaste y lo que terminaste.'} />
     <AvisoConsulta consulta={consulta} noExiste="Ese trabajo no existe o no tienes permiso para verlo." />
-    {trabajo && <Trabajo actorId={actorId} trabajo={trabajo} alAbrirPrenda={alAbrirPrenda} alAbrirArticulo={alAbrirArticulo} />}
+    {trabajo && <Trabajo actorId={actorId} trabajo={trabajo} alAbrirPrenda={alAbrirPrenda} alAbrirArticulo={alAbrirArticulo} alEntregar={alEntregar} />}
   </>;
 }
 
-function Trabajo({ actorId, trabajo, alAbrirPrenda, alAbrirArticulo }) {
+function Trabajo({ actorId, trabajo, alAbrirPrenda, alAbrirArticulo, alEntregar }) {
   const { saldos } = trabajo;
   const vigente = trabajo.situacion === 'vigente';
   const consistente = trabajo.integridad !== 'inconsistente';
@@ -49,12 +49,12 @@ function Trabajo({ actorId, trabajo, alAbrirPrenda, alAbrirArticulo }) {
     {trabajo.avisos.map(aviso => <AvisoMaterial key={aviso.id} actorId={actorId} trabajo={trabajo} aviso={aviso} />)}
     {!consistente && <p role="alert" className="rounded-xl border border-error p-4 text-base font-semibold">Las cantidades de este trabajo no cuadran. No anotes nada más y avisa a Administración.</p>}
     {activo && <Acciones actorId={actorId} trabajo={trabajo} />}
-    {consistente && <div data-paso="guardar"><LlevarAlInventario actorId={actorId} trabajo={trabajo} /></div>}
+    {consistente && <Terminadas actorId={actorId} trabajo={trabajo} alEntregar={alEntregar} />}
     {trabajo.asignaciones.length > 0 && <Plegable titulo={`Prendas con nombre (${trabajo.asignaciones.length})`}><PersonasDelTrabajo actorId={actorId} trabajo={trabajo} /></Plegable>}
     {activo && trabajo.colectivo.por_hacer > 0 && <Plegable titulo="Poner nombre a una prenda">{() => <Asignar actorId={actorId} trabajo={trabajo} />}</Plegable>}
     {activo && saldos.listas > 0 && <Plegable titulo="Corregir una prenda terminada">
       {trabajo.corregibles === 0
-        ? <p className="text-base">Las terminadas ya entraron al inventario o salieron para la ceremonia. Desde aquí no se pueden corregir: avisa a Administración.</p>
+        ? <p className="text-base">Las terminadas ya se guardaron en la bodega o salieron para la ceremonia. Desde aquí no se pueden corregir: avisa a Administración.</p>
         : <Corregir actorId={actorId} trabajo={trabajo} />}
     </Plegable>}
     {activo && <Plegable titulo="Tiempo y materiales">{() => <TiempoYMateriales actorId={actorId} trabajo={trabajo} />}</Plegable>}
@@ -67,7 +67,7 @@ function Trabajo({ actorId, trabajo, alAbrirPrenda, alAbrirArticulo }) {
         {textoEspecificacion(trabajo.especificacion) && <p>{textoEspecificacion(trabajo.especificacion)}</p>}
         <div className="flex flex-wrap gap-3">
           <button type="button" className={secundario} onClick={() => alAbrirPrenda(trabajo, false)}>Ver la ceremonia</button>
-          {trabajo.articulo_id && <button type="button" className={secundario} onClick={() => alAbrirArticulo(trabajo.articulo_id)}>Ver cuántas hay en inventario</button>}
+          {trabajo.articulo_id && <button type="button" className={secundario} onClick={() => alAbrirArticulo(trabajo.articulo_id)}>Ver cuántas hay en la bodega</button>}
         </div>
       </div>
     </Plegable>
@@ -222,7 +222,7 @@ function PasoPersonas({ personas, aparte, ...datos }) {
   }}>
     <fieldset className="grid gap-2" aria-describedby={id + '-error'}><legend className="mb-2 text-base font-semibold">Prendas con nombre: marca cuáles</legend>
       {personas.map(persona => <label key={persona.registro_id} className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 transition duration-150 hover:bg-muted">
-        <input type="checkbox" className="size-6 shrink-0" checked={elegidas.includes(persona.registro_id)} onChange={evento => {
+        <input type="checkbox" className="size-6 shrink-0 accent-primary" checked={elegidas.includes(persona.registro_id)} onChange={evento => {
           const { checked } = evento.target;
           fijarElegidas(actual => checked ? [...actual, persona.registro_id] : actual.filter(otra => otra !== persona.registro_id));
           fijarError('');
@@ -244,13 +244,9 @@ function Corregir({ actorId, trabajo }) {
   const limitadas = trabajo.corregibles !== undefined && trabajo.corregibles < trabajo.saldos.listas;
   const paso = { origen: 'lista', destino: causa === 'reposicion' ? 'por_hacer' : 'en_elaboracion', nombre: 'retrabajo', operacion: 'Corregir prendas terminadas', titulo: 'Corregir', pregunta: '¿Cuántas hay que corregir?', hecho: ['por corregir', 'por corregir'], hay: ['terminada', 'terminadas'] };
   return <div className="grid gap-5">
-    {limitadas && <p className="text-base">Solo se {trabajo.corregibles === 1 ? 'puede corregir 1' : `pueden corregir ${trabajo.corregibles}`}: las demás ya entraron al inventario o salieron para la ceremonia.</p>}
-    <label className={etiqueta} htmlFor="causa-correccion">Qué hay que hacer
-      <select id="causa-correccion" className={control} value={causa} onChange={evento => fijarCausa(evento.target.value)}>
-        <option value="retrabajo">Arreglarla: vuelve a «Empezadas»</option>
-        <option value="reposicion">Hacerla de nuevo: vuelve a «Sin empezar»</option>
-      </select>
-    </label>
+    {limitadas && <p className="text-base">Solo se {trabajo.corregibles === 1 ? 'puede corregir 1' : `pueden corregir ${trabajo.corregibles}`}: las demás ya se guardaron en la bodega o salieron para la ceremonia.</p>}
+    <OpcionesClaras id="causa-correccion" nombre="causa-correccion" titulo="¿Qué hay que hacer?" valor={causa} alCambiar={fijarCausa} className="lg:grid-cols-2"
+      opciones={[['retrabajo', 'Arreglarla', 'Vuelve a «Empezadas».'], ['reposicion', 'Hacerla de nuevo', 'Vuelve a «Sin empezar».']]} />
     <Paso actorId={actorId} trabajo={trabajo} paso={paso} causa={causa} maximo={trabajo.corregibles ?? null} />
   </div>;
 }
@@ -354,7 +350,7 @@ function Asignar({ actorId, trabajo }) {
     <AvisoConsulta consulta={consulta} />
     {lista && disponibles.length === 0 && <p className="text-base">No hay más graduandos confirmados para elegir aquí.</p>}
     <ul className="grid gap-2 lg:grid-cols-2">{disponibles.map(persona => <li key={persona.id}><label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 transition duration-150 hover:bg-muted">
-      <input type="checkbox" className="size-6 shrink-0" checked={elegidas.includes(persona.id)} onChange={evento => {
+      <input type="checkbox" className="size-6 shrink-0 accent-primary" checked={elegidas.includes(persona.id)} onChange={evento => {
         const { checked } = evento.target;
         fijarElegidas(actual => checked ? [...actual, persona.id] : actual.filter(id => id !== persona.id));
         fijarError('');
@@ -455,7 +451,7 @@ function FaltaMaterial({ actorId, trabajo }) {
     void escritura.enviar.mutate({ ruta: '/api/taller/renglones/' + trabajo.id + '/avisos', cuerpo: { revision: trabajo.revision, texto: limpio }, contexto: resumirContexto(limpio, nombreArticulo(trabajo), trabajo.ceremonia) });
   }}>
     <h3 className="font-heading text-lg font-semibold">Falta material</h3>
-    <p className="text-base">Es una nota para el equipo: no cambia cantidades ni el inventario.</p>
+    <p className="text-base">Es una nota para el equipo: no cambia ninguna cantidad.</p>
     <label className={etiqueta} htmlFor="aviso-material">Qué falta<input id="aviso-material" placeholder="Ejemplo: tela azul" className={control} maxLength={240} autoComplete="off" value={texto}
       onChange={evento => { fijarTexto(evento.target.value); fijarError(''); if (escritura.recibo && !escritura.incierta) escritura.limpiar(); }} aria-invalid={Boolean(error)} /><ErrorCampo id="error-material" texto={error || escritura.campos?.texto} /></label>
     <button type="submit" className={secundario + ' sm:justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Avisar que falta'}</button>

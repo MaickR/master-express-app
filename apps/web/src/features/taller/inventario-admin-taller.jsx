@@ -8,7 +8,8 @@ import { Paginador } from '@/shared/components/paginador';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
-import { ListaCustodias, TablaIncidencias, TablaMovimientos, esquemas, paginaDe, tiposMovimiento } from './inventario-taller';
+import { ListaCustodias, TablaIncidencias, esquemas, paginaDe, tiposMovimiento } from './bodega-piezas';
+import { TablaMovimientos } from './historial-taller';
 import { buttonVariants } from '@/shared/ui/button';
 import { SelectorVistas } from '@/shared/components/selector-vistas';
 import { TablaAdaptable } from '@/shared/components/tabla-adaptable';
@@ -199,20 +200,20 @@ function SupervisionExistencias({ actorId, ubicaciones }) {
     {consulta.isPending && elegida && <p role="status">Consultando…</p>}
     {consulta.isError && <p role="alert">{mensaje(consulta.error)}</p>}
     {datos && datos.data.length > 0 && <TablaAdaptable etiqueta={'Existencias en ' + (datos.ubicacion?.nombre ?? '')}
-      columnas={[['Artículo'], ['Aptas', true], ['Apartadas para ceremonias', true], ['Disponibles', true], ['Prestadas', true], ['Dañadas', true], ['Por inspeccionar', true]]}
+      columnas={[['Prenda'], ['Para usar', true], ['Separadas para ceremonias', true], ['Prestadas', true], ['Dañadas', true], ['Por revisar', true]]}
       filas={datos.data.map(fila => ({ ...fila, clave: fila.articulo_id }))}
       presentar={fila => [
-        <div key="a"><strong className="block">{fila.articulo}</strong>{!fila.contada && fila.admite_inventario && <EstadoOperativo tono="aviso">Sin conteo inicial</EstadoOperativo>}</div>,
-        ...['aptas', 'apartadas', 'disponibles', 'prestadas', 'danadas', 'por_inspeccionar'].map(campo => fila.contada ? fila[campo] : '—'),
+        <div key="a"><strong className="block">{fila.articulo}</strong>{!fila.contada && fila.admite_inventario && <EstadoOperativo tono="aviso">Falta contar</EstadoOperativo>}</div>,
+        ...['disponibles', 'apartadas', 'prestadas', 'danadas', 'por_inspeccionar'].map(campo => fila.contada ? fila[campo] : fila.admite_inventario ? 'Sin contar' : 'No se cuenta'),
       ]} />}
     {datos && <Paginador pagina={datos.meta.current_page} ultima={datos.meta.last_page} total={datos.meta.total} desde={rango.desde} hasta={rango.hasta}
       ocupado={consulta.isFetching} etiqueta="Páginas de existencias" cambiar={fijarPagina} />}
     {datos?.custodias?.length > 0 && <>
-      <h3 className="font-heading text-lg font-semibold">Prestadas, pendientes de devolución</h3>
+      <h3 className="font-heading text-lg font-semibold">Prestadas por recibir</h3>
       <ListaCustodias actorId={actorId} custodias={datos.custodias} soloLectura />
     </>}
     {datos?.incidencias?.length > 0 && <>
-      <h3 className="font-heading text-lg font-semibold">Incidencias</h3>
+      <h3 className="font-heading text-lg font-semibold">Daños y diferencias</h3>
       <TablaIncidencias filas={datos.incidencias} />
     </>}
   </section>;
@@ -230,7 +231,7 @@ function SupervisionMovimientos({ actorId }) {
   const rango = datos ? paginaDe(datos.meta) : null;
   return <section className="grid gap-3" aria-labelledby="titulo-supervision-movimientos">
     <h2 id="titulo-supervision-movimientos" className="font-heading text-xl font-semibold">Movimientos</h2>
-    <label className="grid max-w-sm gap-1 text-sm font-semibold" htmlFor="tipo-supervision">Movimiento
+    <label className="grid max-w-sm gap-1 text-sm font-semibold" htmlFor="tipo-supervision">Qué pasó
       <select id="tipo-supervision" className={control} value={tipo} onChange={evento => { fijarTipo(evento.target.value); fijarPagina(1); }}>
         <option value="">Todos</option>
         {Object.entries(tiposMovimiento).map(([valor, etiqueta]) => <option key={valor} value={valor}>{etiqueta}</option>)}

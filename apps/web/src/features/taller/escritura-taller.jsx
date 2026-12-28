@@ -7,7 +7,7 @@ import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { cerrarEnvio, intencionNueva, operarTaller, prepararEnvio } from './cliente-taller';
 import { guardarPendiente, leerPendiente, listarPendientes, partesDeLlave, quitarPendiente } from './pendientes-taller';
-import { buttonVariants } from '@/shared/ui/button';
+import { enlace, secundario } from './piezas-taller';
 
 // * Memoria de la pestaña, por cuenta y destino. Es la única fuente de la intención incierta: el formulario
 // * no guarda una copia propia. Lo incierto se guarda además en el navegador para sobrevivir a una recarga.
@@ -16,6 +16,8 @@ const oyentes = new Set();
 const enCurso = new Set();
 const montadas = new Map();
 const hidratadas = new Set();
+const renovando = new Map();
+const TOPE_RENOVAR = 5000;
 const textoRecargado = 'Esta operación se envió y no se confirmó el resultado. Compruébala o vuelve a enviarla antes de registrar otra.';
 const textoSinAlmacen = 'Este navegador no permitió guardar la operación antes de enviarla, así que no se envió. Libera espacio o permite el almacenamiento y vuelve a intentar. Lo que escribiste sigue en el formulario.';
 const textoSinConexion = 'No se registró: no hay conexión y no se envió nada. Lo que escribiste sigue en el formulario; envíalo tú cuando vuelva la red.';
@@ -106,6 +108,26 @@ function avisar() {
   if (pendiente) document.body.dataset.recuperacion = 'pendiente';
   else delete document.body.dataset.recuperacion;
   oyentes.forEach(oir => oir());
+}
+
+/**
+ * Trae los datos nuevos después de guardar. Hasta que llegan, ningún formulario de la cuenta envía:
+ * llevaría la revisión anterior y el servidor lo rechazaría como si otra persona hubiera cambiado el trabajo.
+ */
+async function renovar(cliente, actorId) {
+  const cuenta = String(actorId);
+  renovando.set(cuenta, (renovando.get(cuenta) ?? 0) + 1);
+  avisar();
+  let reloj;
+  // * Con una red muy lenta no se deja el formulario bloqueado: pasado el tope, decide el servidor.
+  const tope = new Promise(listo => { reloj = setTimeout(listo, TOPE_RENOVAR); });
+  try {
+    await Promise.race([cliente.invalidateQueries({ queryKey: ['taller', actorId] }), tope]);
+  } finally {
+    clearTimeout(reloj);
+    renovando.set(cuenta, renovando.get(cuenta) - 1);
+    avisar();
+  }
 }
 
 function publicar(clave, valor) {
@@ -224,7 +246,7 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
   const clave = actorId + ':' + ambito + ':' + nombre;
   const nueva = useRef(intencionNueva());
   useMemoria(actorId);
-  const refrescar = () => cliente.invalidateQueries({ queryKey: ['taller', actorId] });
+  const refrescar = () => renovar(cliente, actorId);
   const enviar = useMutation({
     retry: false,
     // ! Sin esto, la librería deja la escritura en pausa y la envía sola al volver la red.
@@ -265,7 +287,6 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
         if (!final?.incierta) nueva.current = intencionNueva();
       }
     },
-    // * La consulta se renueva aparte: el formulario no queda en «Guardando…» mientras llega.
     onSettled: (_, error) => {
       void refrescar().then(() => { if (error) setTimeout(() => avisarRechazo(clave, error, descripcion), 200); });
     },
@@ -274,7 +295,7 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
   return {
     clave,
     enviar,
-    ocupada: enviar.isPending || enCurso.has(clave),
+    ocupada: enviar.isPending || enCurso.has(clave) || (renovando.get(String(actorId)) ?? 0) > 0,
     aviso: entrada?.aviso || (enviar.error && !entrada?.incierta ? mensajeEscritura(enviar.error) : ''),
     campos: entrada?.campos ?? {},
     recibo: entrada?.recibo ?? null,
@@ -299,22 +320,20 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
 
 /** Lo suficiente para reconocer la operación antes de decidir qué hacer con ella. */
 function ResumenPendiente({ entrada }) {
-  return <div className="text-sm">
+  return <div className="text-base">
     <p className="font-semibold">{entrada.descripcion || 'Operación de Taller'}</p>
     {entrada.contexto && <p className="break-words">{entrada.contexto}</p>}
     {entrada.creada > 0 && <p className="text-muted-foreground">Enviada: {fechaColombiana(new Date(entrada.creada).toISOString())}</p>}
   </div>;
 }
 
-const secundario = buttonVariants({ variant: 'outline' });
-
 function AccionesInciertas({ ocupada, repetir, comprobar, descartar }) {
   const [confirmar, fijarConfirmar] = useState(false);
-  return <div className="flex flex-wrap gap-2">
-    <button type="button" className={secundario} disabled={ocupada} onClick={() => void comprobar()}>Comprobar resultado</button>
-    <button type="button" className={secundario} disabled={ocupada} onClick={() => void repetir()}>Volver a enviar la misma operación</button>
-    <button type="button" className={buttonVariants({ variant: 'link' })} disabled={ocupada} onClick={() => fijarConfirmar(true)}>Dejar de comprobar</button>
-    <ConfirmacionAccion abierta={confirmar} cambiar={fijarConfirmar} titulo="Dejar de comprobar" accion="Dejar de comprobar"
+  return <div className="flex flex-wrap gap-3">
+    <button type="button" className={secundario + ' !h-auto max-sm:w-full'} disabled={ocupada} onClick={() => void comprobar()}>Comprobar resultado</button>
+    <button type="button" className={secundario + ' !h-auto max-sm:w-full'} disabled={ocupada} onClick={() => void repetir()}>Volver a enviar la misma operación</button>
+    <button type="button" className={enlace} disabled={ocupada} onClick={() => fijarConfirmar(true)}>Dejar de comprobar</button>
+    <ConfirmacionAccion amplia abierta={confirmar} cambiar={fijarConfirmar} titulo="Dejar de comprobar" accion="Dejar de comprobar"
       descripcion="Esto no deshace nada. Si la operación quedó registrada, aparece en el historial. Revisa el historial antes de registrar otra vez."
       confirmar={() => { fijarConfirmar(false); descartar(); }} />
   </div>;
@@ -347,7 +366,7 @@ export function Recuperacion({ escritura }) {
   }, [incierta]);
   if (!escritura.aviso && !escritura.incierta) return null;
   return <div ref={marco} className="grid gap-2">
-    {escritura.aviso && <p role="alert" className="flex items-start gap-2 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{escritura.aviso}</p>}
+    {escritura.aviso && <p role="alert" className="flex items-start gap-2 text-base"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{escritura.aviso}</p>}
     {escritura.incierta && memoria.get(clave) && <ResumenPendiente entrada={memoria.get(clave)} />}
     {escritura.incierta && <AccionesInciertas ocupada={escritura.ocupada} repetir={escritura.repetir} comprobar={escritura.comprobar} descartar={escritura.descartar} />}
   </div>;
@@ -360,12 +379,12 @@ export function PendientesDeComprobar({ actorId }) {
   const prefijo = actorId + ':';
   const huerfanas = [...memoria.entries()].filter(([clave, entrada]) => clave.startsWith(prefijo) && entrada?.incierta && !montadas.has(clave) && !enCurso.has(clave));
   if (!huerfanas.length) return null;
-  const refrescar = () => cliente.invalidateQueries({ queryKey: ['taller', actorId] });
+  const refrescar = () => renovar(cliente, actorId);
   return <section aria-label="Operaciones por comprobar" className="grid gap-3 rounded-xl border border-aviso bg-aviso-suave p-4">
     <h2 className="flex items-center gap-2 font-semibold"><AlertTriangle className="size-5 shrink-0" aria-hidden="true" />{huerfanas.length === 1 ? 'Hay una operación por comprobar' : `Hay ${huerfanas.length} operaciones por comprobar`}</h2>
     {huerfanas.map(([clave, entrada]) => <div key={clave} className="grid gap-2 rounded-lg border bg-card p-3">
       <ResumenPendiente entrada={entrada} />
-      {entrada.aviso && <p className="text-sm">{entrada.aviso}</p>}
+      {entrada.aviso && <p className="text-base">{entrada.aviso}</p>}
       <AccionesInciertas ocupada={enCurso.has(clave)}
         comprobar={async () => { await comprobarGuardada(clave); await refrescar(); }}
         repetir={async () => { try { await enviarGuardada(clave, memoria.get(clave), true); } catch { /* Queda en la memoria. */ } await refrescar(); }}

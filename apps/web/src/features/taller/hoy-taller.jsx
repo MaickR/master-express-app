@@ -27,7 +27,7 @@ const sinTareas = {
   total: 'No tienes nada pendiente por ahora.',
   por_hacer: 'No hay prendas sin empezar.',
   en_elaboracion: 'No hay prendas empezadas sin terminar.',
-  listas: 'No hay prendas terminadas que puedas entregar o guardar ahora.',
+  listas: 'No hay prendas terminadas por entregar ahora.',
 };
 
 function empezadas(cantidad) {
@@ -47,17 +47,17 @@ function textosDe(tarea) {
       titulo: `${tarea.se_hace ? 'Terminar' : 'Alistar'} ${nombre}`, boton: 'Anotar las que terminé',
       texto: tarea.por_hacer > 0 ? `Faltan ${cantidad}: ${empezadas(tarea.en_elaboracion)}.` : cantidad === 1 ? 'Falta 1 y ya está empezada.' : `Faltan ${cantidad} y todas están empezadas.`,
     };
-    case 'guardar': return {
-      titulo: `Guardar ${nombre}`, boton: 'Llevar al inventario',
-      texto: `${prendas(cantidad)} ${cantidad === 1 ? 'terminada' : 'terminadas'} sin llevar al inventario. Es el paso antes de ${tarea.se_presta ? 'prestarlas' : 'entregarlas'}.`,
-    };
-    case 'apartar': return {
-      titulo: `Apartar ${nombre}`, boton: 'Apartar para la ceremonia',
-      texto: `${prendas(cantidad)} por apartar antes de ${tarea.se_presta ? 'prestarlas' : 'entregarlas'}.`,
-    };
     case 'entregar': return {
-      titulo: `${tarea.se_presta ? 'Prestar' : 'Entregar'} ${nombre}`, boton: tarea.se_presta ? 'Prestar' : 'Entregar',
-      texto: `${prendas(cantidad)} ${cantidad === 1 ? 'terminada y apartada' : 'terminadas y apartadas'}.`,
+      titulo: `${tarea.se_presta ? 'Prestar' : 'Entregar'} ${nombre}`, boton: cantidad === 1 ? (tarea.se_presta ? 'Prestarla' : 'Entregarla') : tarea.se_presta ? 'Prestarlas' : 'Entregarlas',
+      texto: `${cantidad === 1 ? 'Hay 1 terminada que ya puede' : `Hay ${cantidad} terminadas que ya pueden`} salir para la ceremonia.`,
+    };
+    case 'contar': return {
+      titulo: `Contar ${nombre}`, boton: 'Contarlas',
+      texto: `Antes de ${tarea.se_presta ? 'prestar' : 'entregar'} ${prendas(cantidad)}, falta contar cuántas hay guardadas.`,
+    };
+    case 'faltan': return {
+      titulo: `${tarea.se_presta ? 'Prestar' : 'Entregar'} ${nombre}`, boton: 'Ver qué falta',
+      texto: `${cantidad === 1 ? 'Hay 1 terminada, pero todavía no puede' : `Hay ${cantidad} terminadas, pero todavía no pueden`} salir para la ceremonia.`,
     };
     case 'recibir': return {
       titulo: `Recibir ${nombre}`, boton: 'Recibir',
@@ -151,7 +151,7 @@ export function HoyTaller({ identidad, consulta, titulo, cifra, ir, actualizar }
   function abrirTarea(tarea) {
     if (tarea.paso === 'recibir') return ir({ seccion: 'inventario', ubicacion: tarea.ubicacion_id, recibir: tarea.custodia_id });
     if (tarea.paso === 'decidir') return ir({ seccion: 'ceremonias', ceremonia: tarea.ceremonia_id, abrir: tarea.renglon_id });
-    if (['apartar', 'entregar'].includes(tarea.paso)) {
+    if (['entregar', 'contar', 'faltan'].includes(tarea.paso)) {
       return ir({ seccion: 'ceremonias', ceremonia: tarea.ceremonia_id, parte: 'prendas', abrir: tarea.renglon_id, paso: tarea.paso });
     }
     return abrirTrabajo(tarea.renglon_id, tarea.paso);

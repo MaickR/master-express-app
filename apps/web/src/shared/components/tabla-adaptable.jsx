@@ -20,12 +20,13 @@ const tabla = {
 
 /**
  * Tabla con encabezados y valores centrados. Si no cabe, cada fila pasa a tarjeta con el nombre de cada dato.
+ * amplia: letra de 16 px en todas las celdas, para las pantallas de Taller.
  * columnas: [nombre, esCifra]. filas: con clave. presentar devuelve un valor por columna. detalle abre un panel bajo su fila.
  */
-export function TablaAdaptable({ etiqueta, columnas, filas, presentar, detalle }) {
+export function TablaAdaptable({ etiqueta, columnas, filas, presentar, detalle, amplia = false }) {
   return <div className="max-w-full overflow-x-auto [container-type:inline-size] min-[1280px]:overflow-visible">
-    <table aria-label={etiqueta} className={tabla.marco}>
-      <thead className={tabla.cabecera}>
+    <table aria-label={etiqueta} className={cn(tabla.marco, amplia && 'text-base')}>
+      <thead className={cn(tabla.cabecera, amplia && 'text-sm')}>
         <tr>{columnas.map(([nombre]) => <th key={nombre} scope="col" className={tabla.titulo}>{nombre || <span className="sr-only">Acción</span>}</th>)}</tr>
       </thead>
       <tbody className={tabla.cuerpo}>{filas.map(fila => {
@@ -33,7 +34,7 @@ export function TablaAdaptable({ etiqueta, columnas, filas, presentar, detalle }
         return <Fragment key={fila.clave}>
           <tr className={tabla.fila}>
             {presentar(fila).map((valor, i) => <td key={columnas[i][0]} className={cn(tabla.celda, columnas[i][1] && tabla.numero)}>
-              {columnas[i][0] && i > 0 && <span className={tabla.rotulo} aria-hidden="true">{columnas[i][0]}</span>}
+              {columnas[i][0] && i > 0 && <span className={cn(tabla.rotulo, amplia && 'text-base')} aria-hidden="true">{columnas[i][0]}</span>}
               <div className={cn('min-w-0 break-words', !columnas[i][0] ? 'w-full' : i > 0 && tabla.valor)}>{valor}</div>
             </td>)}
           </tr>

@@ -40,7 +40,7 @@ const guias = {
   inventario: {
     titulo: 'Taller',
     proposito: 'Preparas las prendas de las ceremonias que Administración te autorizó y controlas lo que entra y sale.',
-    modulos: ['Ceremonias: qué se necesita y quiénes están inscritos', 'Producción: elaboración, bordados y listas', 'Inventario: existencias, apartados, entregas y devoluciones'],
+    modulos: ['Ceremonias: qué se necesita y quiénes están inscritos', 'Producción: elaboración, bordados y listas', 'Bodega: cuántas prendas hay, qué salió y qué volvió'],
   },
 };
 
@@ -117,16 +117,15 @@ const ayudas = {
   'portal-graduando': ['Ayuda del portal', 'Consultas tu cuenta y el estado de tu vinculación.', 'La ceremonia se confirma desde MasterExpress.'],
   'portal-institucion': ['Ayuda del portal institucional', 'Consultas las instituciones y la programación que representas.', 'Esta vista no administra dinero ni cuentas internas.'],
   'panel-taller': ['Ayuda de Hoy', 'Toca una cifra para ver solo esas tareas. Cada tarea tiene un botón que te lleva al lugar exacto.', 'Los graduandos no son prendas. Solo suman las prendas que ya se decidió que se necesitan.'],
-  'produccion-taller': ['Ayuda de producción', 'Los filtros dicen cuántos trabajos trae cada uno. Abre el que sea para antes.', 'Una prenda terminada no está entregada ni entra sola al inventario.'],
+  'produccion-taller': ['Ayuda de producción', 'Los filtros dicen cuántos trabajos trae cada uno. Abre el que sea para antes.', 'Una prenda terminada todavía no está entregada: eso se hace en su ceremonia.'],
   'avance-taller': ['Ayuda para anotar', 'Anota solo las que acabas de empezar o de terminar, no el total.', 'Sin conexión no se envía nada. Si se cortó mientras enviabas, comprueba el resultado antes de registrar otra vez.'],
-  'articulos-taller': ['Ayuda de artículos', 'Crea la referencia de la prenda antes de confirmar cuántas se preparan.', 'Desactivar un artículo conserva el trabajo ya hecho.'],
+  'prendas-taller': ['Ayuda de prendas', 'Aquí está la lista de prendas y materiales que se pueden pedir en una ceremonia.', '«Dejar de usar» no borra nada: lo anotado se conserva y la puedes volver a usar.'],
   'ceremonias-taller': ['Ayuda de ceremonias', 'Busca una graduación por institución, nombre, fecha o sede.', 'Una ceremonia cancelada sigue visible en su filtro.'],
-  'graduandos-taller': ['Ayuda de la ceremonia', 'Mira qué prendas se necesitan, las prendas físicas y los graduandos.', 'Si dos personas no se pueden distinguir, no elijas una al azar.'],
+  'graduandos-taller': ['Ayuda de la ceremonia', 'Mira qué prendas se necesitan, lo que se entrega o se recibe y los graduandos.', 'Si dos personas no se pueden distinguir, no elijas una al azar.'],
   'concesiones-taller': ['Ayuda de acceso de Taller', 'Concede o retira ceremonias a una cuenta Taller activa.', 'Autorizar una ceremonia no abre ventas, dinero ni otras ceremonias.'],
-  'existencias-taller': ['Ayuda de existencias', 'Muestra cuántas piezas hay en cada ubicación y cuántas quedan disponibles.', 'Disponibles son las aptas que no están apartadas. Las prestadas no están en el almacén.'],
-  'movimientos-taller': ['Ayuda de movimientos', 'Cada entrada, salida, apartado o devolución queda aquí con quién la hizo.', 'El historial no se edita. Si algo quedó mal, repórtalo como diferencia.'],
-  'ubicaciones-taller': ['Ayuda de ubicaciones', 'Son los lugares donde guardas prendas y materiales.', 'Administración crea las ubicaciones y te da acceso a cada una.'],
-  'prendas-ceremonia-taller': ['Ayuda de prendas físicas', 'Aparta lo disponible para esta ceremonia y registra lo que sale y lo que vuelve.', 'Apartar no saca la prenda del almacén. Lo prestado vuelve con su condición.'],
+  'existencias-taller': ['Ayuda de existencias', 'Muestra cuántas hay para usar y cuántas están prestadas.', '«Para usar» son las que están buenas y no se han separado para una ceremonia.'],
+  'historial-taller': ['Ayuda del historial', 'Aquí queda todo lo que entró, salió o volvió, con la hora y quién lo anotó.', 'Lo anotado no se borra. Si algo quedó mal, abre la prenda en Existencias y toca «No cuadran las cuentas».'],
+  'prendas-ceremonia-taller': ['Ayuda para entregar y recibir', 'Toca «Entregar» o «Prestar», revisa la cantidad y confirma. Lo prestado se anota en «Recibir» cuando vuelve.', 'Una entrega o un préstamo no se borra: revisa la cantidad antes de confirmar.'],
   'ubicaciones-admin-taller': ['Ayuda de ubicaciones de Taller', 'Crea las ubicaciones del inventario y concede cada una a una cuenta Taller.', 'Inactivar una ubicación conserva su historial y no admite movimientos nuevos.'],
   'inventario-admin-taller': ['Ayuda de inventario de Taller', 'Ves las existencias y los movimientos de Taller.', 'Esta pantalla solo consulta. Los movimientos los registra Taller.'],
 };
