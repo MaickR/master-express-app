@@ -257,7 +257,7 @@ class ProduccionTallerController extends Controller
     {
         return $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
-            'vista' => ['nullable', 'in:pendiente,listas,revision,riesgo,sin_estimacion'],
+            'vista' => ['nullable', 'in:pendiente,listas,revision,riesgo,sin_estimacion,cerrados'],
             'page' => ['nullable', 'integer', 'between:1,100000'],
         ]);
     }

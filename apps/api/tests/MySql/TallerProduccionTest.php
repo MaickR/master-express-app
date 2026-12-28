@@ -520,12 +520,122 @@ class TallerProduccionTest extends CasoMySql
         ])->assertUnprocessable();
         $this->assertSame(4, (int) DB::table('renglones_preparacion')->where('id', $id)->value('cantidad_confirmada'));
         $this->assertSame(0, DB::table('movimientos_produccion')->where('renglon_id', $id)->count());
-        $this->conContrato()->getJson('/api/taller/panel')->assertOk()->assertJsonPath('produccion.pendientes', 0)->assertJsonPath('produccion.revisiones', 1);
+        $this->conContrato()->getJson('/api/taller/panel')->assertOk()->assertJsonPath('produccion.pendientes', 0)
+            // Una cancelada no suma en ninguna cifra; el aviso llega como tarea.
+            ->assertJsonPath('produccion.revisiones', 0)->assertJsonPath('produccion.prendas.total', 0)
+            ->assertJsonPath('produccion.tareas.0.paso', 'cambio')->assertJsonPath('produccion.tareas.0.motivo', 'La ceremonia se canceló.');
         $this->conContrato()->getJson('/api/taller/produccion?vista=pendiente')->assertOk()->assertJsonPath('total', 0);
         $this->conContrato()->getJson('/api/taller/produccion/'.$id)->assertOk()->assertJsonPath('data.cancelada', true)->assertJsonPath('data.por_reconocer', true);
         $this->conContrato()->postJson('/api/taller/renglones/'.$id.'/reconocimiento', ['intencion' => (string) Str::uuid(), 'revision' => $revision])
             ->assertOk()->assertJsonPath('trabajo.por_reconocer', false);
         $this->conContrato()->getJson('/api/taller/produccion/'.$id.'/historial')->assertOk();
+    }
+
+    public function test_las_cifras_cuadran_en_hoy_ficha_produccion_y_administracion(): void
+    {
+        // Las 23:30 del 14 en Bogotá ya son el 15 en UTC: la ceremonia del 14 sigue vigente.
+        Carbon::setTestNow(Carbon::parse('2027-06-14 23:30:00', 'America/Bogota'));
+        $admin = $this->cuenta('admin.cifras@example.invalid', 'administrador');
+        $taller = $this->cuenta('taller.cifras@example.invalid', 'inventario');
+        $institucion = Institucion::query()->create(['nombre' => 'Instituto Cifras', 'tipo' => 'universidad']);
+        $crear = fn (string $fecha, string $nombre) => $this->ceremonia($institucion, $admin, $fecha, $nombre, null);
+        [$pasada, $hoy, $futura, $cancelada, $ajena] = [$crear('2027-07-01', 'Pasada'), $crear('2027-06-14', 'De hoy'), $crear('2027-08-01', 'Futura'), $crear('2027-08-02', 'Cancelada'), $crear('2027-08-03', 'Ajena')];
+        $this->actingAs($admin, 'web');
+        $this->postJson('/api/administracion/taller/concesiones', ['cuenta_id' => $taller->id, 'ceremonias' => [$pasada->id, $hoy->id, $futura->id, $cancelada->id]])->assertOk();
+        $otra = $this->cuenta('otra.cifras@example.invalid', 'inventario');
+        $this->postJson('/api/administracion/taller/concesiones', ['cuenta_id' => $otra->id, 'ceremonias' => [$ajena->id]])->assertOk();
+        $this->actingAs($taller, 'web');
+        $estola = $this->articulo('Estola', 'EST-CIF', null, ['color']);
+        $toga = $this->conContrato()->postJson('/api/taller/articulos', ['modalidad' => 'reutilizable', 'personalizado' => false] + $this->cuerpoArticulo('Toga', 'TOG-CIF', null, []))->assertOk()->json('articulo');
+        $hilo = $this->conContrato()->postJson('/api/taller/articulos', ['modalidad' => 'consumible', 'personalizado' => false] + $this->cuerpoArticulo('Hilo', 'HIL-CIF', null, []))->assertOk()->json('articulo');
+        foreach ([[$pasada, 7, 2], [$hoy, 5, 1], [$futura, 10, 4], [$cancelada, 9, 3]] as [$ceremonia, $cantidad, $listas]) {
+            $id = $this->confirmar($ceremonia->id, $estola['id'], 'Estolas', $cantidad, null, null);
+            $revision = $this->mover($id, 1, 'colectivo', 'por_hacer', 'en_elaboracion', $listas + 1);
+            $this->mover($id, $revision, 'colectivo', 'en_elaboracion', 'lista', $listas);
+        }
+        $this->confirmar($futura->id, $toga['id'], 'Togas prestadas', 6, null, null);
+        $this->confirmar($futura->id, $hilo['id'], 'Hilo dorado', 30, null, null);
+        $this->actingAs($otra, 'web');
+        $this->confirmar($ajena->id, $estola['id'], 'Estolas ajenas', 50, null, null);
+        DB::table('eventos')->where('id', $pasada->evento_id)->update(['fecha' => '2027-06-13']);
+        DB::table('eventos')->where('id', $cancelada->evento_id)->update(['cancelado_en' => now()]);
+        $this->actingAs($taller, 'web');
+
+        // Hoy: 5 + 10 + 6. Ni la pasada, ni la cancelada, ni la ajena, ni el material.
+        $prendas = ['total' => 21, 'por_hacer' => 14, 'en_elaboracion' => 2, 'listas' => 5, 'se_hacen' => 15, 'ya_hechas' => 6];
+        $panel = $this->conContrato()->getJson('/api/taller/panel')->assertOk()->json('produccion');
+        $this->assertSame($prendas, $panel['prendas']);
+        $this->assertSame($prendas['total'], $prendas['por_hacer'] + $prendas['en_elaboracion'] + $prendas['listas']);
+        $this->assertSame([16, 5], [$panel['pendientes'], $panel['listas']]);
+        $this->assertSame([[$hoy->id, 5], [$futura->id, 16]], array_map(fn ($fila) => [$fila['id'], $fila['total']], $panel['por_ceremonia']));
+
+        // La que ya pasó se avisa aparte, con lo que quedó sin terminar.
+        $this->assertSame(5, $panel['pasadas']['prendas']);
+        $this->assertSame([$pasada->id], array_column($panel['pasadas']['ceremonias'], 'id'));
+        $this->assertSame([5, 7], [$panel['pasadas']['ceremonias'][0]['trabajos'][0]['pendientes'], $panel['pasadas']['ceremonias'][0]['trabajos'][0]['confirmadas']]);
+        $this->assertNotContains($pasada->id, array_column($panel['tareas'], 'ceremonia_id'));
+
+        // Producción y Administración: las mismas cifras; cada filtro trae tantos trabajos como anuncia.
+        $this->assertSame($prendas, $this->conContrato()->getJson('/api/taller/produccion')->assertOk()->json('prendas'));
+        foreach (['', '&q=estola', '&q=futura'] as $busqueda) {
+            $conteos = $this->conContrato()->getJson('/api/taller/produccion?vista='.$busqueda)->assertOk()->json('conteos');
+            foreach (['todo' => '', 'pendiente' => 'pendiente', 'listas' => 'listas', 'revision' => 'revision', 'riesgo' => 'riesgo', 'sin_estimacion' => 'sin_estimacion', 'cerrados' => 'cerrados'] as $clave => $vista) {
+                $this->conContrato()->getJson('/api/taller/produccion?vista='.$vista.$busqueda)->assertOk()->assertJsonPath('total', $conteos[$clave]);
+            }
+        }
+        $this->conContrato()->getJson('/api/taller/produccion?vista=cerrados')->assertJsonPath('total', 2);
+        $ficha = collect($this->conContrato()->getJson('/api/taller/ceremonias/'.$futura->id.'/necesidades')->assertOk()->json('data'))->where('modalidad', '!=', 'consumible');
+        $this->assertSame(16, $ficha->sum('saldos.confirmadas'));
+        $soloFutura = $this->conContrato()->getJson('/api/taller/produccion?q=Futura')->assertOk()->json('prendas');
+        $this->actingAs($admin, 'web');
+        $this->assertSame($soloFutura, $this->getJson('/api/administracion/taller/produccion?q=Futura')->assertOk()->json('prendas'));
+        $this->assertSame(16, $soloFutura['total']);
+
+        // Una acción cambia la cifra en la siguiente consulta, y pasada la medianoche la ceremonia de hoy deja de contar.
+        $this->actingAs($taller, 'web');
+        $trabajo = $this->conContrato()->getJson('/api/taller/produccion?q=De%20hoy')->json('data.0');
+        $this->mover($trabajo['id'], $trabajo['revision'], 'colectivo', 'en_elaboracion', 'lista', 1);
+        $this->conContrato()->getJson('/api/taller/panel')->assertJsonPath('produccion.prendas.listas', 6)->assertJsonPath('produccion.prendas.en_elaboracion', 1);
+        Carbon::setTestNow(Carbon::parse('2027-06-15 00:05:00', 'America/Bogota'));
+        $this->conContrato()->getJson('/api/taller/panel')->assertJsonPath('produccion.prendas.total', 16)->assertJsonPath('produccion.pasadas.prendas', 8);
+    }
+
+    public function test_los_cambios_dicen_que_hacer_y_el_historial_nombra_a_las_personas(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2027-02-01 10:00:00', 'America/Bogota'));
+        [, $taller, , , $ceremonia] = $this->escenario();
+        $this->actingAs($taller, 'web');
+        $estola = $this->articulo('Estola', 'EST-HIS', null, ['bordado']);
+        $id = $this->confirmar($ceremonia->id, $estola['id'], 'Estolas', 3, '2027-04-10', null);
+        $marta = (int) DB::table('registros as r')->join('graduandos as g', 'g.id', '=', 'r.graduando_id')->where('r.ceremonia_id', $ceremonia->id)->where('g.nombre_completo', 'Marta Soler')->value('r.id');
+        $revision = (int) $this->conContrato()->postJson('/api/taller/renglones/'.$id.'/asignaciones', [
+            'intencion' => (string) Str::uuid(), 'revision' => 1, 'cantidad' => 1, 'registros' => [$marta], 'especificacion' => ['bordado' => 'Marta S.'],
+        ])->assertOk()->json('trabajo.revision');
+        $this->mover($id, $revision, 'individual', 'por_hacer', 'en_elaboracion', 1, [$marta]);
+        $historial = collect($this->conContrato()->getJson('/api/taller/produccion/'.$id.'/historial')->assertOk()->json('data'));
+        $this->assertSame(['Marta Soler'], $historial->firstWhere('tipo', 'avance')['personas']);
+        $this->assertSame(['Marta Soler'], $historial->firstWhere('asignadas', 1)['personas']);
+
+        // Confirmados + provisionales = la lista completa.
+        $lista = '/api/taller/ceremonias/'.$ceremonia->id.'/inscritos';
+        $this->conContrato()->getJson($lista)->assertJsonPath('total', 44);
+        $this->conContrato()->getJson($lista.'?clasificacion=efectivo')->assertJsonPath('total', 43);
+        $this->conContrato()->getJson($lista.'?clasificacion=provisional')->assertJsonPath('total', 1)->assertJsonPath('data.0.nombre', 'Alta tardía');
+        $this->conContrato()->getJson($lista.'?clasificacion=otra')->assertUnprocessable();
+        $this->conContrato()->getJson($lista.'/'.$marta.'/preparacion')->assertOk()
+            ->assertJsonPath('data.inscrito_en', '2027-02-01')->assertJsonPath('data.prendas.0.plazo', '2027-04-10')
+            ->assertJsonPath('data.prendas.0.entregadas', 0)->assertJsonPath('data.prendas.0.salida_en', null);
+
+        $this->inscribir($ceremonia, 'Persona nueva', 'Derecho');
+        DB::table('eventos')->where('id', $ceremonia->evento_id)->update(['fecha' => '2027-04-05']);
+        $cambios = $this->conContrato()->getJson('/api/taller/produccion/'.$id)->assertOk()->assertJsonPath('data.por_reconocer', true)->json('data.cambios');
+        $this->assertCount(3, $cambios);
+        $this->assertStringContainsString('17 de abril de 2027', $cambios[0]['que']);
+        $this->assertStringContainsString('antes eran 43 y ahora son 44', $cambios[1]['que']);
+        foreach ($cambios as $cambio) {
+            $this->assertNotSame('', $cambio['hacer']);
+        }
+        $this->conContrato()->getJson('/api/taller/panel')->assertJsonPath('produccion.revisiones', 1)->assertJsonPath('produccion.tareas.0.paso', 'cambio');
     }
 
     /** @return array{0: User, 1: User, 2: User, 3: User, 4: Ceremonia, 5: Ceremonia} */

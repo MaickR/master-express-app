@@ -513,6 +513,47 @@ class TallerInventarioTest extends CasoMySql
         $this->assertSame([$pendiente, $renglon], array_column($this->getJson('/api/taller/produccion')->assertOk()->json('data'), 'id'));
     }
 
+    public function test_las_tareas_dicen_el_paso_exacto_y_respetan_las_autorizaciones(): void
+    {
+        [$admin, $taller, $otra, , $horizonte] = $this->escenario();
+        $bodega = $this->ubicacion($admin, 'Bodega Tareas');
+        $this->actingAs($taller, 'web');
+        $estola = $this->articulo('Estola', 'EST-TAR', null, 'elaborado');
+        $toga = $this->articulo('Toga', 'TOG-TAR', null, 'reutilizable');
+        $estolas = $this->confirmar($horizonte->id, $estola, 'Estolas', 4);
+        $togas = $this->confirmar($horizonte->id, $toga, 'Togas', 2);
+        $tareas = fn (string $tipo) => collect($this->getJson('/api/taller/panel')->assertOk()->json('produccion.tareas'))->where('tipo', $tipo)->values();
+        $this->assertSame(['empezar', 'empezar'], $tareas('terminar')->pluck('paso')->all());
+        $this->preparar($estolas, 3);
+        $this->preparar($togas, 2);
+        // Sin ubicación autorizada no se ofrece un formulario que se va a rechazar.
+        $this->assertCount(0, $tareas('entregar'));
+        $this->conceder($admin, $taller, $bodega);
+        $this->actingAs($taller, 'web');
+        $this->registrar('/api/taller/inventario/conteos', ['articulo_id' => $estola, 'ubicacion_id' => $bodega, 'aptas' => 0])->assertOk();
+        $this->registrar('/api/taller/inventario/conteos', ['articulo_id' => $toga, 'ubicacion_id' => $bodega, 'aptas' => 5])->assertOk();
+        $paso = fn (int $renglon) => $tareas('entregar')->firstWhere('renglon_id', $renglon);
+        $this->assertSame(['guardar', 3], [$paso($estolas)['paso'], $paso($estolas)['cantidad']]);
+        $this->assertSame(['apartar', 2, true], [$paso($togas)['paso'], $paso($togas)['cantidad'], $paso($togas)['se_presta']]);
+        $this->registrar('/api/taller/renglones/'.$estolas.'/ingresos', ['revision' => (int) DB::table('renglones_preparacion')->where('id', $estolas)->value('revision'), 'ubicacion_id' => $bodega, 'cantidad' => 3])->assertOk();
+        $this->assertSame(['apartar', 3], [$paso($estolas)['paso'], $paso($estolas)['cantidad']]);
+        $this->apartar($togas, $bodega, 2)->assertOk();
+        $this->assertSame(['entregar', 2], [$paso($togas)['paso'], $paso($togas)['cantidad']]);
+        $this->despachar((int) DB::table('apartados_taller')->where('renglon_id', $togas)->value('id'), 2)->assertOk();
+        $this->assertNull($paso($togas));
+        $recibir = $tareas('recibir');
+        $this->assertCount(1, $recibir);
+        $this->assertSame([2, $bodega], [$recibir[0]['cantidad'], $recibir[0]['ubicacion_id']]);
+        $this->assertSame((int) DB::table('custodias_taller')->where('renglon_id', $togas)->value('id'), $recibir[0]['custodia_id']);
+
+        // Otra cuenta no ve nada de esto ni conociendo los identificadores.
+        $this->actingAs($otra, 'web');
+        $this->getJson('/api/taller/panel')->assertOk()->assertJsonPath('produccion.tareas', [])->assertJsonPath('produccion.prendas.total', 0);
+        $this->getJson('/api/taller/produccion/'.$estolas)->assertNotFound();
+        $this->getJson('/api/taller/ceremonias/'.$horizonte->id.'/inventario')->assertNotFound();
+        $this->registrar('/api/taller/custodias/'.$recibir[0]['custodia_id'].'/devoluciones', ['revision' => 1, 'aptas' => 1])->assertNotFound();
+    }
+
     private function escenario(): array
     {
         $admin = $this->cuenta('admin.f3@example.invalid', 'administrador');

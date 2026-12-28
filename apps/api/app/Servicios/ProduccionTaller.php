@@ -30,6 +30,9 @@ class ProduccionTaller
         'lista|por_hacer' => 'reposicion',
     ];
 
+    /** @var list<string> Filtros de Producción. El vacío muestra lo vigente. */
+    public const VISTAS = ['', 'pendiente', 'listas', 'revision', 'riesgo', 'sin_estimacion', 'cerrados'];
+
     public function __construct(private readonly ClaveDeInscripcion $claves) {}
 
     /** @param array<string, mixed> $datos */
@@ -172,8 +175,8 @@ class ProduccionTaller
             $trabajo = $this->proyeccion($id, false);
 
             return $this->constanciaDe($id, $confirmada
-                ? 'Quedó confirmada la necesidad y el trabajo tiene '.$cantidad.' por hacer.'
-                : 'Quedó registrada la necesidad.', ['trabajo' => $trabajo]);
+                ? 'Quedó guardado: se necesitan '.$cantidad.'.'
+                : 'Quedó anotada la prenda.', ['trabajo' => $trabajo]);
         });
     }
 
@@ -248,7 +251,7 @@ class ProduccionTaller
             $this->revision((int) $fila->id, $revision, $anterior, $cantidad, 'confirmado', 'confirmado', $cuenta->id, $causa, null);
             $this->exigirInvariante((int) $fila->id);
 
-            return $this->constanciaDe((int) $fila->id, 'La cantidad confirmada quedó en '.$cantidad.'. El trabajo ya hecho se conservó.', [
+            return $this->constanciaDe((int) $fila->id, 'Quedó guardado: se necesitan '.$cantidad.'. Lo que ya hiciste se conserva.', [
                 'trabajo' => $this->proyeccion((int) $fila->id, false),
             ]);
         });
@@ -303,8 +306,8 @@ class ProduccionTaller
         }
 
         return $this->constanciaDe((int) $fila->id, $confirmada
-            ? 'Quedó confirmada la necesidad y el trabajo tiene '.$cantidad.' por hacer.'
-            : 'Quedó actualizada la decisión. No se abrió trabajo.', ['trabajo' => $this->proyeccion((int) $fila->id, false)]);
+            ? 'Quedó guardado: se necesitan '.$cantidad.'.'
+            : 'Quedó guardada la decisión.', ['trabajo' => $this->proyeccion((int) $fila->id, false)]);
     }
 
     private function vincularCapacidad(User $actor, int $renglon, string $intencion, int $revision, int $capacidad): array
@@ -333,7 +336,7 @@ class ProduccionTaller
             DB::table('renglones_preparacion')->where('id', $fila->id)->update(['revision' => $nueva, 'updated_at' => now()]);
             $this->revision((int) $fila->id, $nueva, (int) $fila->cantidad_confirmada, (int) $fila->cantidad_confirmada, 'confirmado', 'confirmado', $cuenta->id, 'Se usó un recurso ya declarado. No se creó otro calendario.', ['capacidad' => (int) $recurso->id]);
 
-            return $this->constanciaDe((int) $recurso->id, 'Este trabajo usa el recurso '.$recurso->nombre.'.', [
+            return $this->constanciaDe((int) $recurso->id, 'Esta prenda la trabaja el equipo '.$recurso->nombre.'.', [
                 'trabajo' => $this->proyeccion((int) $fila->id, false),
             ]);
         });
@@ -358,7 +361,7 @@ class ProduccionTaller
             $cantidad = (int) $datos['cantidad'];
             $this->validarCantidad($cantidad);
             if ((int) $fila->colectivo_por_hacer < $cantidad) {
-                abort(422, 'Solo hay '.$fila->colectivo_por_hacer.' por hacer en el grupo colectivo.');
+                abort(422, 'Solo hay '.$fila->colectivo_por_hacer.' sin empezar y sin nombre.');
             }
             $ceremonia = $this->ceremoniaDe($fila);
             $personas = DB::table('registros as registro')
@@ -410,7 +413,7 @@ class ProduccionTaller
             $this->revision((int) $fila->id, $revision, (int) $fila->cantidad_confirmada, (int) $fila->cantidad_confirmada, 'confirmado', 'confirmado', $cuenta->id, 'Se asignó cobertura individual sin aumentar la cantidad.', ['registros' => $registros, 'cantidad' => $cantidad]);
             $this->exigirInvariante((int) $fila->id);
 
-            return $this->constanciaDe((int) $fila->id, ($cantidad === 1 ? 'Se asignó 1' : 'Se asignaron '.$cantidad).' del grupo colectivo a graduandos. La cantidad confirmada no cambió.', [
+            return $this->constanciaDe((int) $fila->id, ($cantidad === 1 ? 'Se asignó 1' : 'Se asignaron '.$cantidad).' a graduandos. El total de prendas no cambió.', [
                 'trabajo' => $this->proyeccion((int) $fila->id, false),
             ]);
         });
@@ -452,7 +455,7 @@ class ProduccionTaller
                 $cambios['colectivo_por_hacer'] = (int) $fila->colectivo_por_hacer + (int) $cubierta->cantidad;
                 $nueva = null;
                 $texto = 'Se quitó la asignación de '.$cubierta->nombre_completo;
-                $resumen = 'Se quitó la asignación de '.$cubierta->nombre_completo.'. La prenda volvió al grupo colectivo.';
+                $resumen = 'Se quitó la asignación de '.$cubierta->nombre_completo.'. La prenda queda sin nombre y se puede asignar a otra persona.';
             } else {
                 $articulo = $this->articuloParaNecesidad((int) $fila->articulo_id, false);
                 $nueva = $this->validarEspecificacion($articulo, $datos['especificacion'] ?? []);
@@ -514,12 +517,12 @@ class ProduccionTaller
             $ambito = $datos['ambito'];
             if ($ambito === 'colectivo') {
                 if ($registros !== []) {
-                    abort(422, 'El grupo colectivo no se asocia a graduandos.');
+                    abort(422, 'Las prendas sin nombre no se marcan por persona.');
                 }
                 $columna = $this->columna($origen);
                 $disponible = (int) $fila->{$columna};
                 if ($disponible < $cantidad) {
-                    abort(422, 'Solo hay '.$disponible.' en ese estado dentro del grupo colectivo.');
+                    abort(422, 'Solo hay '.$disponible.' sin nombre en ese paso.');
                 }
                 $revision = (int) $fila->revision + 1;
                 DB::table('renglones_preparacion')->where('id', $fila->id)->update([
@@ -632,10 +635,10 @@ class ProduccionTaller
             $articulo = $this->articuloParaNecesidad((int) $fila->articulo_id, false);
             $ritmo = (int) $datos['unidades_por_jornada'];
             if ($ritmo < 1) {
-                throw ValidationException::withMessages(['unidades_por_jornada' => 'Indica cuántas unidades caben en una jornada.']);
+                throw ValidationException::withMessages(['unidades_por_jornada' => 'Escribe cuántas se hacen en un día.']);
             }
             if ($fechas === []) {
-                throw ValidationException::withMessages(['jornadas' => 'Indica las jornadas disponibles.']);
+                throw ValidationException::withMessages(['jornadas' => 'Agrega al menos un día de trabajo.']);
             }
             $ahora = now();
             $capacidad = DB::table('capacidades_preparacion')->insertGetId([
@@ -654,7 +657,7 @@ class ProduccionTaller
             DB::table('renglones_preparacion')->where('id', $fila->id)->update(['revision' => $revision, 'updated_at' => $ahora]);
             $this->revision((int) $fila->id, $revision, (int) $fila->cantidad_confirmada, (int) $fila->cantidad_confirmada, 'confirmado', 'confirmado', $cuenta->id, 'Se declaró la capacidad de este trabajo.', ['capacidad' => $capacidad, 'jornadas' => $fechas]);
 
-            return $this->constanciaDe($capacidad, 'Quedó declarada la capacidad. No es una existencia ni un rendimiento histórico.', [
+            return $this->constanciaDe($capacidad, 'Quedó guardado cuántas se hacen al día.', [
                 'trabajo' => $this->proyeccion((int) $fila->id, false),
             ]);
         });
@@ -700,7 +703,7 @@ class ProduccionTaller
             ]);
             $this->revision((int) $fila->id, $nueva, (int) $fila->cantidad_confirmada, (int) $fila->cantidad_confirmada, (string) $fila->estado, (string) $fila->estado, $cuenta->id, 'Se revisó el cambio de origen. La cantidad confirmada no cambió.', null);
 
-            return $this->constanciaDe((int) $fila->id, 'Quedó revisado el cambio. La cantidad confirmada sigue igual.', [
+            return $this->constanciaDe((int) $fila->id, 'Quedó marcado como revisado. La cantidad de prendas sigue igual.', [
                 'trabajo' => $this->proyeccion((int) $fila->id, false),
             ]);
         });
@@ -727,9 +730,10 @@ class ProduccionTaller
                 return str_contains($texto, $q);
             }));
         }
-        if ($vista !== '') {
-            $trabajos = array_values(array_filter($trabajos, fn (array $trabajo): bool => $this->coincideVista($trabajo, $vista)));
-        }
+        // * Cada filtro y su cantidad salen de la misma regla y de la misma búsqueda: nunca difieren.
+        $conteos = $this->conteos($trabajos);
+        $prendas = $this->prendas($trabajos);
+        $trabajos = array_values(array_filter($trabajos, fn (array $trabajo): bool => $this->coincideVista($trabajo, $vista)));
         $pagina = max(1, (int) ($filtros['page'] ?? 1));
         $tamano = (int) config('taller.pagina');
         $total = count($trabajos);
@@ -741,6 +745,7 @@ class ProduccionTaller
             'current_page' => $pagina, 'last_page' => $ultima, 'total' => $total,
             'from' => $corte === [] ? null : (($pagina - 1) * $tamano) + 1,
             'to' => $corte === [] ? null : (($pagina - 1) * $tamano) + count($corte),
+            'conteos' => $conteos, 'prendas' => $prendas,
             'data' => $corte,
         ];
     }
@@ -775,9 +780,27 @@ class ProduccionTaller
             ->orderBy('movimiento.id')
             ->get([
                 'movimiento.id', 'movimiento.ambito', 'movimiento.origen', 'movimiento.destino', 'movimiento.cantidad',
-                'movimiento.revision', 'movimiento.causa', 'movimiento.created_at', 'movimiento.especificacion',
+                'movimiento.revision', 'movimiento.causa', 'movimiento.created_at', 'movimiento.especificacion', 'movimiento.registros',
                 'actor.name as actor', 'responsable.name as responsable',
             ]);
+
+        $revisiones = DB::table('revisiones_preparacion as revision')
+            ->join('users as actor', 'actor.id', '=', 'revision.actor_id')
+            ->where('revision.renglon_id', $renglon)
+            ->orderBy('revision.id')
+            ->get(['revision.id', 'revision.revision', 'revision.cantidad_anterior', 'revision.cantidad_nueva', 'revision.estado_anterior',
+                'revision.estado_nuevo', 'revision.causa', 'revision.detalle', 'revision.created_at', 'actor.name as actor']);
+        $registrosDe = fn ($texto, ?string $clave = null): array => array_map('intval', (array) ($clave === null
+            ? ($this->decodificar($texto) ?? []) : ($this->decodificar($texto)[$clave] ?? [])));
+        $ids = $filas->flatMap(fn ($fila) => $registrosDe($fila->registros))
+            ->merge($revisiones->flatMap(fn ($fila) => $registrosDe($fila->detalle, 'registros')))->unique()->values()->all();
+        // ! Solo nombres de inscripciones de esta misma ceremonia: el trabajo ya se autorizó arriba.
+        $nombres = $ids === [] ? [] : DB::table('registros as registro')
+            ->join('graduandos as graduando', 'graduando.id', '=', 'registro.graduando_id')
+            ->join('necesidades_preparacion as necesidad', 'necesidad.ceremonia_id', '=', 'registro.ceremonia_id')
+            ->join('renglones_preparacion as renglon', 'renglon.necesidad_id', '=', 'necesidad.id')
+            ->where('renglon.id', $renglon)->whereIn('registro.id', $ids)->pluck('graduando.nombre_completo', 'registro.id')->all();
+        $personas = fn (array $registros): array => array_values(array_filter(array_map(fn (int $id) => $nombres[$id] ?? null, $registros)));
 
         $avances = $filas->map(fn ($fila) => [
             'clave' => 'avance-'.$fila->id,
@@ -793,15 +816,11 @@ class ProduccionTaller
             'actor' => $fila->actor,
             'responsable' => $fila->responsable,
             'especificacion' => $this->decodificar($fila->especificacion),
+            'personas' => $personas($registrosDe($fila->registros)),
         ]);
         // * Confirmaciones, correcciones de cantidad, asignaciones y cambios de características explican de dónde sale
         // * cada cantidad. Los avances ya están arriba; aquí van solo las revisiones que no mueven prendas.
-        $necesidad = DB::table('revisiones_preparacion as revision')
-            ->join('users as actor', 'actor.id', '=', 'revision.actor_id')
-            ->where('revision.renglon_id', $renglon)
-            ->orderBy('revision.id')
-            ->get(['revision.id', 'revision.revision', 'revision.cantidad_anterior', 'revision.cantidad_nueva', 'revision.estado_anterior',
-                'revision.estado_nuevo', 'revision.causa', 'revision.detalle', 'revision.created_at', 'actor.name as actor'])
+        $necesidad = $revisiones
             ->filter(fn ($fila) => ! isset($this->decodificar($fila->detalle)['origen']))
             ->map(fn ($fila) => [
                 'clave' => 'necesidad-'.$fila->id,
@@ -814,6 +833,7 @@ class ProduccionTaller
                 'estado_nuevo' => $fila->estado_nuevo,
                 'causa' => $fila->causa,
                 'asignadas' => isset($this->decodificar($fila->detalle)['registros']) ? (int) ($this->decodificar($fila->detalle)['cantidad'] ?? 0) : null,
+                'personas' => $personas($registrosDe($fila->detalle, 'registros')),
                 'fecha' => Carbon::parse($fila->created_at)->timezone('America/Bogota')->toIso8601String(),
                 'actor' => $fila->actor,
             ]);
@@ -892,7 +912,7 @@ class ProduccionTaller
         $fila = DB::table('registros as registro')
             ->join('graduandos as graduando', 'graduando.id', '=', 'registro.graduando_id')
             ->where('registro.ceremonia_id', $ceremonia)->where('registro.id', $registro)
-            ->first(['registro.id', 'registro.programa_academico', 'registro.origen_operativo', 'registro.revision_operativa', 'graduando.nombre_completo']);
+            ->first(['registro.id', 'registro.programa_academico', 'registro.origen_operativo', 'registro.revision_operativa', 'registro.created_at', 'graduando.nombre_completo']);
         abort_if($fila === null, 404);
         $coincidencia = $this->coincidencia($fila, $this->coincidencias($ceremonia));
         $provisional = $fila->origen_operativo === 'provisional' && $fila->revision_operativa !== 'resuelta';
@@ -903,9 +923,12 @@ class ProduccionTaller
                 ->join('articulos_taller as articulo', 'articulo.id', '=', 'renglon.articulo_id')
                 ->where('cubierta.registro_id', $registro)
                 ->orderBy('articulo.nombre')->orderBy('cubierta.id')
-                ->get(['cubierta.id', 'cubierta.cantidad', 'cubierta.estado', 'cubierta.especificacion', 'articulo.nombre', 'articulo.referencia', 'articulo.variante', 'renglon.especificacion as especificacion_colectiva'])
+                ->get(['cubierta.id', 'cubierta.cantidad', 'cubierta.estado', 'cubierta.especificacion', 'articulo.nombre', 'articulo.referencia', 'articulo.variante', 'renglon.especificacion as especificacion_colectiva', 'renglon.id as renglon_id', 'renglon.plazo_preparacion', 'articulo.modalidad', 'articulo.reutilizable'])
                 ->map(fn ($prenda) => [
                     'id' => (int) $prenda->id,
+                    'renglon_id' => (int) $prenda->renglon_id,
+                    'plazo' => $prenda->plazo_preparacion === null ? null : substr((string) $prenda->plazo_preparacion, 0, 10),
+                    'se_presta' => $prenda->modalidad === 'reutilizable' || (bool) $prenda->reutilizable,
                     'articulo' => $prenda->nombre,
                     'referencia' => $prenda->referencia,
                     'variante' => $prenda->variante,
@@ -913,9 +936,11 @@ class ProduccionTaller
                     'estado' => $prenda->estado,
                     'especificacion' => $this->decodificar($prenda->especificacion) ?? $this->decodificar($prenda->especificacion_colectiva),
                 ])->all();
+            $prendas = $this->conSalidasDe($registro, $prendas);
         }
 
         return ['generado_en' => now()->toIso8601String(), 'data' => [
+            'inscrito_en' => $fila->created_at === null ? null : Carbon::parse($fila->created_at)->timezone('America/Bogota')->toDateString(),
             'nombre' => $fila->nombre_completo,
             'programa' => $fila->programa_academico,
             'clasificacion' => $provisional ? 'provisional' : 'efectivo',
@@ -927,37 +952,212 @@ class ProduccionTaller
         ]];
     }
 
-    /** @return array<string, int> */
-    public function resumen(User $actor): array
+    /**
+     * Lo que muestra Hoy: cifras de las ceremonias vigentes, lo que quedó de las que ya pasaron y las tareas.
+     * Hoy, Producción, la ficha y Administración suman con la misma regla: `prendas`.
+     *
+     * @param  list<array<string, mixed>>  $custodias  Préstamos por recibir ya autorizados por ubicación.
+     * @return array<string, mixed>
+     */
+    public function resumen(User $actor, array $custodias = [], array $ubicaciones = []): array
     {
         $trabajos = $this->trabajos($actor, false);
-        $pendientes = 0;
-        $listas = 0;
-        $revisiones = 0;
-        $riesgo = 0;
-        $sinEstimacion = 0;
-        foreach ($trabajos as $trabajo) {
-            $listas += $trabajo['saldos']['listas'];
-            if ($trabajo['diferencias'] !== []) {
-                $revisiones++;
-            }
-            // * Una ceremonia cancelada no es trabajo pendiente; sigue visible para revisarla.
-            if ($trabajo['cancelada']) {
-                continue;
-            }
-            $pendientes += $trabajo['saldos']['pendientes'];
-            if (($trabajo['estimacion']['riesgo_jornadas'] ?? 0) > 0) {
-                $riesgo++;
-            }
-            if ($trabajo['estimacion']['estado'] !== 'calculada') {
-                $sinEstimacion++;
-            }
-        }
+        $conteos = $this->conteos($trabajos);
+        $prendas = $this->prendas($trabajos);
 
         return [
-            'pendientes' => $pendientes, 'listas' => $listas, 'revisiones' => $revisiones,
-            'con_riesgo' => $riesgo, 'sin_estimacion' => $sinEstimacion,
+            'pendientes' => $prendas['por_hacer'] + $prendas['en_elaboracion'], 'listas' => $prendas['listas'],
+            'revisiones' => $conteos['revision'], 'con_riesgo' => $conteos['riesgo'], 'sin_estimacion' => $conteos['sin_estimacion'],
+            'prendas' => $prendas,
+            'por_ceremonia' => $this->porCeremonia($trabajos),
+            'pasadas' => $this->pasadas($trabajos),
+            'tareas' => $this->tareas($actor, $trabajos, $custodias, $ubicaciones),
         ];
+    }
+
+    /** Una prenda cuenta si su ceremonia está vigente y no es material que se gasta. @param array<string, mixed> $trabajo */
+    private function cuenta(array $trabajo): bool
+    {
+        return $trabajo['situacion'] === 'vigente' && $trabajo['modalidad'] !== 'consumible';
+    }
+
+    /**
+     * Sin empezar + empezadas + terminadas = total. Las que se hacen en Taller y las que ya vienen hechas también suman el total.
+     *
+     * @param  list<array<string, mixed>>  $trabajos
+     * @return array<string, int>
+     */
+    private function prendas(array $trabajos): array
+    {
+        $suma = ['total' => 0, 'por_hacer' => 0, 'en_elaboracion' => 0, 'listas' => 0, 'se_hacen' => 0, 'ya_hechas' => 0];
+        foreach ($trabajos as $trabajo) {
+            if (! $this->cuenta($trabajo)) {
+                continue;
+            }
+            $total = (int) $trabajo['saldos']['confirmadas'];
+            $suma['total'] += $total;
+            foreach (['por_hacer', 'en_elaboracion', 'listas'] as $estado) {
+                $suma[$estado] += $trabajo['saldos'][$estado];
+            }
+            $suma[in_array($trabajo['modalidad'], ['elaborado', 'personalizado'], true) ? 'se_hacen' : 'ya_hechas'] += $total;
+        }
+
+        return $suma;
+    }
+
+    /** @param list<array<string, mixed>> $trabajos @return array<string, int> */
+    private function conteos(array $trabajos): array
+    {
+        $conteos = [];
+        foreach (self::VISTAS as $vista) {
+            $conteos[$vista === '' ? 'todo' : $vista] = count(array_filter($trabajos, fn (array $trabajo): bool => $this->coincideVista($trabajo, $vista)));
+        }
+
+        return $conteos;
+    }
+
+    /** @param list<array<string, mixed>> $trabajos @return list<array<string, mixed>> */
+    private function porCeremonia(array $trabajos): array
+    {
+        return collect($trabajos)->filter(fn (array $trabajo) => $this->cuenta($trabajo))->groupBy('ceremonia_id')
+            ->map(fn ($grupo) => [
+                'id' => $grupo[0]['ceremonia_id'], 'nombre' => $grupo[0]['ceremonia'], 'institucion' => $grupo[0]['institucion'],
+                'fecha' => $grupo[0]['fecha_ceremonia'],
+            ] + $this->prendas($grupo->all()))
+            ->sortBy([['fecha', 'asc'], ['id', 'asc']])->values()->all();
+    }
+
+    /** Lo que quedó sin terminar en ceremonias ya realizadas. No suma en las cifras: se avisa aparte. @param list<array<string, mixed>> $trabajos */
+    private function pasadas(array $trabajos): array
+    {
+        $quedaron = collect($trabajos)->filter(fn (array $trabajo) => $trabajo['situacion'] === 'realizada'
+            && $trabajo['modalidad'] !== 'consumible' && $trabajo['saldos']['pendientes'] > 0);
+
+        return [
+            'prendas' => (int) $quedaron->sum('saldos.pendientes'),
+            'ceremonias' => $quedaron->groupBy('ceremonia_id')->map(fn ($grupo) => [
+                'id' => $grupo[0]['ceremonia_id'], 'nombre' => $grupo[0]['ceremonia'], 'institucion' => $grupo[0]['institucion'],
+                'fecha' => $grupo[0]['fecha_ceremonia'], 'prendas' => (int) $grupo->sum('saldos.pendientes'),
+                'trabajos' => $grupo->map(fn (array $trabajo) => [
+                    'id' => $trabajo['id'], 'articulo' => $this->nombreDe($trabajo), 'finalidad' => $trabajo['finalidad'],
+                    'pendientes' => $trabajo['saldos']['pendientes'], 'confirmadas' => (int) $trabajo['saldos']['confirmadas'],
+                ])->values()->all(),
+            ])->sortByDesc('fecha')->values()->all(),
+        ];
+    }
+
+    /**
+     * Qué hacer ahora. Cada tarea dice el paso exacto que sigue y lleva solo a formularios que hoy se pueden enviar.
+     *
+     * @param  list<array<string, mixed>>  $trabajos
+     * @param  list<array<string, mixed>>  $custodias
+     * @param  list<int>  $ubicaciones
+     * @return list<array<string, mixed>>
+     */
+    private function tareas(User $actor, array $trabajos, array $custodias, array $ubicaciones): array
+    {
+        $hoy = Evento::fechaOperativa();
+        $ids = array_column($trabajos, 'id');
+        $salidas = $ids === [] ? collect() : DB::table('salidas_taller')->whereIn('renglon_id', $ids)
+            ->groupBy('renglon_id')->selectRaw('renglon_id, SUM(cantidad) as total')->pluck('total', 'renglon_id');
+        $apartados = $ids === [] ? collect() : DB::table('apartados_taller')->whereIn('renglon_id', $ids)->groupBy('renglon_id')
+            ->selectRaw('renglon_id, SUM(pendientes) as pendientes, SUM(pendientes + entregadas + prestadas) as cubiertas')->get()->keyBy('renglon_id');
+        $alcance = $ids === [] || $ubicaciones === [] ? collect() : DB::table('apartados_taller')->whereIn('renglon_id', $ids)->whereIn('ubicacion_id', $ubicaciones)
+            ->groupBy('renglon_id')->selectRaw('renglon_id, SUM(pendientes) as total')->pluck('total', 'renglon_id');
+        $tareas = [];
+        foreach ($trabajos as $trabajo) {
+            $vigente = $trabajo['situacion'] === 'vigente';
+            $fecha = $trabajo['plazo'] ?? $trabajo['fecha_ceremonia'];
+            $base = [
+                'renglon_id' => $trabajo['id'], 'ceremonia_id' => $trabajo['ceremonia_id'], 'custodia_id' => null, 'ubicacion_id' => null,
+                'articulo' => $this->nombreDe($trabajo), 'finalidad' => $trabajo['finalidad'], 'ceremonia' => $trabajo['ceremonia'],
+                'institucion' => $trabajo['institucion'], 'persona' => null, 'se_hace' => in_array($trabajo['modalidad'], ['elaborado', 'personalizado'], true),
+                'por_hacer' => $trabajo['saldos']['por_hacer'], 'en_elaboracion' => $trabajo['saldos']['en_elaboracion'],
+                'fecha' => $fecha, 'fecha_tipo' => $trabajo['plazo'] === null ? 'ceremonia' : 'plazo', 'motivo' => null,
+            ];
+            // * Una ceremonia cancelada no suma en ninguna cifra, pero quien la estaba preparando debe enterarse.
+            if ($trabajo['cambios'] !== [] && ($vigente || ($trabajo['situacion'] === 'cancelada' && $trabajo['por_reconocer']))) {
+                $tareas[] = ['tipo' => 'revisar', 'paso' => 'cambio', 'cantidad' => count($trabajo['cambios']), 'urgente' => true, 'motivo' => $trabajo['cambios'][0]['que']] + $base;
+            }
+            if (! $vigente || $trabajo['modalidad'] === 'consumible') {
+                continue;
+            }
+            $pendientes = $trabajo['saldos']['pendientes'];
+            if ($pendientes > 0) {
+                $tareas[] = ['tipo' => 'terminar', 'paso' => $trabajo['saldos']['en_elaboracion'] > 0 ? 'terminar' : 'empezar', 'cantidad' => $pendientes,
+                    'urgente' => $fecha <= $hoy || ($trabajo['estimacion']['riesgo_jornadas'] ?? 0) > 0] + $base;
+            }
+            $porSalir = $trabajo['saldos']['listas'] - (int) ($salidas[$trabajo['id']] ?? 0);
+            if ($porSalir <= 0 || $ubicaciones === [] || $this->claves->plegar((string) $trabajo['unidad']) !== 'pieza') {
+                continue;
+            }
+            $apartado = $apartados->get($trabajo['id']);
+            $porApartar = max(0, (int) $trabajo['saldos']['confirmadas'] - (int) ($apartado->cubiertas ?? 0));
+            $porGuardar = $base['se_hace'] ? max(0, $trabajo['saldos']['listas'] - $trabajo['ingresadas']) : 0;
+            [$paso, $cantidad] = match (true) {
+                (int) ($alcance[$trabajo['id']] ?? 0) > 0 => ['entregar', min($porSalir, (int) $alcance[$trabajo['id']])],
+                $porGuardar > 0 => ['guardar', $porGuardar],
+                $porApartar > 0 && (int) ($apartado->pendientes ?? 0) === 0 => ['apartar', min($porSalir, $porApartar)],
+                default => [null, 0],
+            };
+            if ($paso !== null) {
+                $tareas[] = ['tipo' => 'entregar', 'paso' => $paso, 'cantidad' => $cantidad, 'fecha' => $trabajo['fecha_ceremonia'], 'fecha_tipo' => 'ceremonia',
+                    'urgente' => $trabajo['fecha_ceremonia'] <= $hoy, 'se_presta' => $trabajo['se_presta']] + $base;
+            }
+        }
+        foreach ($this->porDecidir($actor, $hoy) as $fila) {
+            $tareas[] = [
+                'tipo' => 'revisar', 'paso' => 'decidir', 'cantidad' => 1, 'urgente' => false, 'renglon_id' => (int) $fila->id, 'ceremonia_id' => (int) $fila->ceremonia_id,
+                'custodia_id' => null, 'ubicacion_id' => null, 'articulo' => trim($fila->articulo.' '.$fila->variante) ?: $fila->finalidad, 'finalidad' => $fila->finalidad,
+                'ceremonia' => $fila->ceremonia, 'institucion' => $fila->institucion, 'persona' => null, 'se_hace' => false, 'por_hacer' => 0, 'en_elaboracion' => 0,
+                'fecha' => substr((string) $fila->fecha, 0, 10), 'fecha_tipo' => 'ceremonia', 'motivo' => 'Falta decidir si se necesita y cuántas.',
+            ];
+        }
+        foreach ($custodias as $custodia) {
+            $tareas[] = [
+                'tipo' => 'recibir', 'paso' => 'recibir', 'cantidad' => $custodia['pendientes'], 'urgente' => false, 'renglon_id' => null, 'ceremonia_id' => $custodia['ceremonia_id'],
+                'custodia_id' => $custodia['id'], 'ubicacion_id' => $custodia['ubicacion_id'], 'articulo' => $custodia['articulo'], 'finalidad' => $custodia['necesidad'],
+                'ceremonia' => $custodia['ceremonia'], 'institucion' => '', 'persona' => $custodia['persona'], 'se_hace' => false, 'por_hacer' => 0, 'en_elaboracion' => 0,
+                'fecha' => substr((string) $custodia['desde'], 0, 10), 'fecha_tipo' => 'desde', 'motivo' => null,
+            ];
+        }
+
+        return collect($tareas)->map(fn (array $tarea) => ['clave' => $tarea['tipo'].'-'.$tarea['paso'].'-'.($tarea['custodia_id'] ?? $tarea['renglon_id'])] + $tarea + ['se_presta' => false])
+            ->sortBy([['urgente', 'desc'], ['fecha', 'asc'], ['clave', 'asc']])->values()->all();
+    }
+
+    /** Prendas anotadas sin decidir, solo de ceremonias vigentes concedidas. */
+    private function porDecidir(User $actor, string $hoy)
+    {
+        return $this->concedidas($this->consultaBase(false), $actor)->where('renglon.estado', 'por_definir')
+            ->whereNull('evento.cancelado_en')->where('evento.fecha', '>=', $hoy)->orderBy('evento.fecha')->orderBy('renglon.id')->get();
+    }
+
+    /** @param array<string, mixed> $trabajo */
+    private function nombreDe(array $trabajo): string
+    {
+        return trim($trabajo['articulo'].' '.$trabajo['variante']) ?: $trabajo['finalidad'];
+    }
+
+    /** Añade a cada prenda de una persona lo que salió y volvió a su nombre. @param list<array<string, mixed>> $prendas */
+    private function conSalidasDe(int $registro, array $prendas): array
+    {
+        $salidas = DB::table('salidas_taller')->where('registro_id', $registro)->groupBy('renglon_id', 'tipo')
+            ->selectRaw('renglon_id, tipo, SUM(cantidad) as total, MAX(created_at) as ultima')->get();
+        $devueltas = DB::table('custodias_taller')->where('registro_id', $registro)->groupBy('renglon_id')
+            ->selectRaw('renglon_id, SUM(devueltas_aptas + devueltas_danadas + devueltas_inspeccion) as total')->pluck('total', 'renglon_id');
+
+        return array_map(function (array $prenda) use ($salidas, $devueltas): array {
+            $propias = $salidas->where('renglon_id', $prenda['renglon_id']);
+            $ultima = $propias->max('ultima');
+
+            return $prenda + [
+                'entregadas' => (int) $propias->where('tipo', 'entrega')->sum('total'),
+                'prestadas' => (int) $propias->where('tipo', 'prestamo')->sum('total'),
+                'devueltas' => (int) ($devueltas[$prenda['renglon_id']] ?? 0),
+                'salida_en' => $ultima === null ? null : Carbon::parse($ultima)->timezone('America/Bogota')->toDateString(),
+            ];
+        }, $prendas);
     }
 
     /**
@@ -1180,14 +1380,7 @@ class ProduccionTaller
     {
         $consulta = $this->consultaBase(true);
         if (! $administracion) {
-            $consulta->whereExists(function ($concesion) use ($actor): void {
-                $concesion->selectRaw('1')->from('concesiones_taller as concesion')
-                    ->whereColumn('concesion.ceremonia_id', 'ceremonia.id')
-                    ->where('concesion.cuenta_id', $actor->id)
-                    ->where('concesion.marca_vigente', 1)
-                    ->where('concesion.vigente_desde', '<=', now())
-                    ->where(fn ($vigencia) => $vigencia->whereNull('concesion.vigente_hasta')->orWhere('concesion.vigente_hasta', '>', now()));
-            });
+            $this->concedidas($consulta, $actor);
         }
         $filas = $consulta->orderByRaw('renglon.plazo_preparacion is null')->orderBy('renglon.plazo_preparacion')
             ->orderBy('evento.fecha')->orderBy('renglon.id')->get();
@@ -1199,7 +1392,19 @@ class ProduccionTaller
 
         // * Primero lo que tiene unidades pendientes; dentro de cada grupo se conserva el orden por plazo.
         return $filas->map(fn ($fila) => $this->proyectarFila($fila, $cubiertas, $avisos, $estimaciones[(int) $fila->id], false, $recursos[(int) $fila->id] ?? null))
-            ->sortBy(fn (array $trabajo): int => $trabajo['saldos']['pendientes'] > 0 && ! $trabajo['cancelada'] ? 0 : 1)->values()->all();
+            ->sortBy(fn (array $trabajo): int => $trabajo['saldos']['pendientes'] > 0 && $trabajo['situacion'] === 'vigente' ? 0 : 1)->values()->all();
+    }
+
+    private function concedidas($consulta, User $actor)
+    {
+        return $consulta->whereExists(function ($concesion) use ($actor): void {
+            $concesion->selectRaw('1')->from('concesiones_taller as concesion')
+                ->whereColumn('concesion.ceremonia_id', 'ceremonia.id')
+                ->where('concesion.cuenta_id', $actor->id)
+                ->where('concesion.marca_vigente', 1)
+                ->where('concesion.vigente_desde', '<=', now())
+                ->where(fn ($vigencia) => $vigencia->whereNull('concesion.vigente_hasta')->orWhere('concesion.vigente_hasta', '>', now()));
+        });
     }
 
     /** @return array<string, mixed>|null */
@@ -1229,7 +1434,7 @@ class ProduccionTaller
             ->select([
                 'renglon.*', 'ceremonia.id as ceremonia_id', 'ceremonia.nombre as ceremonia', 'ceremonia.graduandos_previstos',
                 'evento.fecha', 'evento.cancelado_en', 'institucion.nombre as institucion',
-                'articulo.nombre as articulo', 'articulo.referencia', 'articulo.variante', 'articulo.unidad_base',
+                'articulo.nombre as articulo', 'articulo.referencia', 'articulo.variante', 'articulo.unidad_base', 'articulo.modalidad', 'articulo.reutilizable',
                 'articulo.unidad_normalizada', 'articulo.campos_especificacion', 'articulo.activo as articulo_activo', 'responsable.name as responsable',
             ])
             ->selectSub($this->conteo('efectivos'), 'inscritos_efectivos')
@@ -1375,11 +1580,14 @@ class ProduccionTaller
         $hoy = Evento::fechaOperativa();
         $plazo = $fila->plazo_preparacion === null ? null : substr((string) $fila->plazo_preparacion, 0, 10);
         $fecha = substr((string) $fila->fecha, 0, 10);
-        $diferencias = $fila->estado === 'confirmado' ? $this->diferencias($fila, $fecha) : [];
+        $cambios = $fila->estado === 'confirmado' ? $this->cambios($fila, $fecha) : [];
         // * Solo los cambios de origen se pueden dar por revisados; el plazo tardío se quita corrigiéndolo.
-        $porReconocer = $diferencias !== [];
+        $porReconocer = $cambios !== [];
         if ($plazo !== null && $fecha !== '' && $plazo > $fecha && $fila->cancelado_en === null) {
-            $diferencias[] = 'El plazo de preparación es posterior a la fecha de la ceremonia. Corrige el plazo en la necesidad.';
+            $cambios[] = [
+                'que' => 'La fecha para tenerlas listas ('.$this->fechaHumana($plazo).') es después de la ceremonia ('.$this->fechaHumana($fecha).').',
+                'hacer' => 'Entra en «Qué prendas», toca «Cambiar» y elige una fecha antes de la ceremonia.',
+            ];
         }
 
         return [
@@ -1420,9 +1628,14 @@ class ProduccionTaller
             'individual' => $individual,
             'asignaciones' => $personas,
             'integridad' => $confirmadas === null || $consistente ? 'consistente' : 'inconsistente',
-            'diferencias' => $diferencias,
+            'diferencias' => array_column($cambios, 'que'),
             'por_reconocer' => $porReconocer,
             'cancelada' => $fila->cancelado_en !== null,
+            'situacion' => $fila->cancelado_en !== null ? 'cancelada' : ($fecha !== '' && $fecha < $hoy ? 'realizada' : 'vigente'),
+            'modalidad' => $fila->modalidad,
+            'se_presta' => $fila->modalidad === 'reutilizable' || (bool) $fila->reutilizable,
+            'ingresadas' => (int) $fila->ingresadas_inventario,
+            'cambios' => $cambios,
             'avisos' => $avisos[(int) $fila->id] ?? [],
             'estimacion' => $estimacion,
             'inscritos_efectivos' => (int) $fila->inscritos_efectivos,
@@ -1431,30 +1644,51 @@ class ProduccionTaller
         ];
     }
 
-    /** @return list<string> */
-    private function diferencias(object $fila, string $fecha): array
+    /**
+     * Qué cambió desde que se decidió la cantidad y qué debe hacer quien prepara.
+     *
+     * @return list<array{que: string, hacer: string}>
+     */
+    private function cambios(object $fila, string $fecha): array
     {
         $corte = $this->decodificar($fila->corte_origen) ?? [];
-        $avisos = [];
+        $cambios = [];
         $cancelado = $fila->cancelado_en !== null;
         if (($corte['cancelado'] ?? false) !== $cancelado && $cancelado) {
-            $avisos[] = 'La ceremonia fue cancelada después de confirmar la necesidad.';
+            $cambios[] = [
+                'que' => 'La ceremonia se canceló.',
+                'hacer' => 'No prepares más prendas para ella. Si prestaste alguna, todavía puedes recibirla. Después toca «Ya lo revisé».',
+            ];
         }
         if (($corte['fecha'] ?? null) !== $fecha) {
-            $avisos[] = 'La fecha de la ceremonia cambió. Antes era '.$this->fechaHumana((string) ($corte['fecha'] ?? '')).'.';
+            $antes = $this->fechaHumana((string) ($corte['fecha'] ?? ''));
+            $cambios[] = [
+                'que' => 'Cambió la fecha de la ceremonia: antes era el '.$antes.' y ahora es el '.$this->fechaHumana($fecha).'.',
+                'hacer' => 'Mira si alcanzas a terminar. Si hace falta, cambia la fecha para tenerlas listas en «Qué prendas». Después toca «Ya lo revisé».',
+            ];
         }
         if ((int) ($corte['inscritos_efectivos'] ?? -1) !== (int) $fila->inscritos_efectivos) {
-            $avisos[] = 'Los inscritos efectivos cambiaron de '.(int) ($corte['inscritos_efectivos'] ?? 0).' a '.(int) $fila->inscritos_efectivos.'. La cantidad de prendas no se modificó.';
+            $cambios[] = [
+                'que' => 'Cambió el número de graduandos confirmados: antes eran '.(int) ($corte['inscritos_efectivos'] ?? 0).' y ahora son '.(int) $fila->inscritos_efectivos.'.',
+                'hacer' => 'La cantidad de prendas sigue en '.(int) $fila->cantidad_confirmada.'. Si ya no alcanza o sobra, cámbiala en «Qué prendas». Después toca «Ya lo revisé».',
+            ];
         }
         if ((int) ($corte['inscripciones_provisionales'] ?? -1) !== (int) $fila->inscripciones_provisionales) {
-            $avisos[] = 'Las inscripciones provisionales cambiaron. No confirman prendas.';
+            $cambios[] = [
+                'que' => 'Cambió el número de graduandos provisionales: antes eran '.(int) ($corte['inscripciones_provisionales'] ?? 0).' y ahora son '.(int) $fila->inscripciones_provisionales.'.',
+                'hacer' => 'No tienes que preparar nada para ellos hasta que Administración los confirme. Toca «Ya lo revisé».',
+            ];
         }
         $estimacion = $fila->graduandos_previstos === null ? null : (int) $fila->graduandos_previstos;
         if (($corte['estimacion'] ?? null) !== $estimacion) {
-            $avisos[] = 'La estimación de asistentes cambió. Sigue siendo distinta de las prendas confirmadas.';
+            $texto = fn (?int $valor): string => $valor === null ? 'sin dato' : (string) $valor;
+            $cambios[] = [
+                'que' => 'Cambió el número de graduandos que se esperan: antes '.$texto(isset($corte['estimacion']) ? (int) $corte['estimacion'] : null).' y ahora '.$texto($estimacion).'.',
+                'hacer' => 'Es un cálculo, no un pedido. La cantidad de prendas sigue en '.(int) $fila->cantidad_confirmada.'. Toca «Ya lo revisé».',
+            ];
         }
 
-        return $avisos;
+        return $cambios;
     }
 
     /** @return array<string, mixed> */
@@ -1481,7 +1715,8 @@ class ProduccionTaller
     /** @param array<string, mixed> $trabajo */
     private function coincideVista(array $trabajo, string $vista): bool
     {
-        if ($trabajo['cancelada'] && in_array($vista, ['pendiente', 'riesgo', 'sin_estimacion'], true)) {
+        // * Lo cancelado y lo ya realizado no cuenta en ningún filtro: tiene el suyo, para consultarlo.
+        if (($trabajo['situacion'] === 'vigente') === ($vista === 'cerrados')) {
             return false;
         }
 
@@ -1490,7 +1725,7 @@ class ProduccionTaller
             'listas' => ($trabajo['saldos']['listas'] ?? 0) > 0,
             'revision' => $trabajo['diferencias'] !== [],
             'riesgo' => ($trabajo['estimacion']['riesgo_jornadas'] ?? 0) > 0,
-            'sin_estimacion' => ($trabajo['estimacion']['estado'] ?? '') !== 'calculada',
+            'sin_estimacion' => ($trabajo['saldos']['pendientes'] ?? 0) > 0 && ($trabajo['estimacion']['estado'] ?? '') !== 'calculada',
             default => true,
         };
     }
@@ -1536,33 +1771,34 @@ class ProduccionTaller
     private function textoEstimacion(object $fila, ?object $vinculo, $capacidades, ?array $asignada, string $hoy): array
     {
         if (($fila->cancelado_en ?? null) !== null) {
-            return $this->vacioEstimacion('sin_datos', 'La ceremonia está cancelada: no se calcula.');
+            return $this->vacioEstimacion('sin_datos', 'La ceremonia está cancelada: no se calcula el tiempo.');
         }
         if ($fila->estado !== 'confirmado') {
-            return $this->vacioEstimacion('sin_capacidad', 'Esta necesidad todavía no tiene trabajo.');
+            return $this->vacioEstimacion('sin_capacidad', 'Todavía no se ha decidido cuántas se necesitan.');
         }
         $plazo = $fila->plazo_preparacion === null ? null : substr((string) $fila->plazo_preparacion, 0, 10);
         if ($plazo === null && $vinculo === null) {
-            return $this->vacioEstimacion('sin_datos', 'Falta el plazo y la capacidad. Sin estimación.');
+            return $this->vacioEstimacion('sin_datos', 'Falta decir para cuándo deben estar y cuántas se hacen al día. Sin eso no se puede calcular si alcanza el tiempo.');
         }
         if ($plazo === null) {
-            return $this->vacioEstimacion('sin_plazo', 'Falta el plazo de preparación. Sin estimación.');
+            return $this->vacioEstimacion('sin_plazo', 'Falta decir para cuándo deben estar. Sin eso no se puede calcular si alcanza el tiempo.');
         }
         if ($vinculo === null) {
-            return $this->vacioEstimacion('sin_capacidad', 'Falta la capacidad configurada. Sin estimación.');
+            return $this->vacioEstimacion('sin_capacidad', 'Falta decir cuántas se hacen al día. Sin eso no se puede calcular si alcanza el tiempo.');
         }
         $capacidad = $capacidades->get($vinculo->capacidad_id);
         if ($capacidad === null || $capacidad->unidad_normalizada !== (string) $fila->unidad_normalizada) {
-            return $this->vacioEstimacion('unidad_incompatible', 'La capacidad no usa la misma unidad. Sin estimación.');
+            return $this->vacioEstimacion('unidad_incompatible', 'El equipo elegido trabaja con otra medida. Elige otro para calcular si alcanza el tiempo.');
         }
         $datos = $asignada ?? ['necesarias' => 0, 'disponibles' => 0, 'riesgo' => 0, 'al_vencimiento' => 0];
-        $texto = $datos['necesarias'] === 0
-            ? 'No hay unidades pendientes.'
-            : ($datos['necesarias'] === 1 ? 'Hace falta 1 jornada' : 'Hacen falta '.$datos['necesarias'].' jornadas').' y hay '.$datos['disponibles'].($datos['disponibles'] === 1 ? ' disponible. ' : ' disponibles. ').($datos['riesgo'] > 0
-                ? 'Riesgo estimado de '.$datos['riesgo'].' jornada'.($datos['riesgo'] === 1 ? '' : 's').'.'
-                : 'No hay jornada de retraso estimada.').' Al vencimiento '.($datos['al_vencimiento'] === 1 ? 'quedaría 1 unidad.' : 'quedarían '.$datos['al_vencimiento'].' unidades.');
+        $dias = fn (int $cuantos): string => $cuantos === 1 ? '1 día de trabajo' : $cuantos.' días de trabajo';
+        $texto = $datos['necesarias'] === 0 ? 'Ya no falta ninguna.' : 'Se '.($datos['necesarias'] === 1 ? 'necesita ' : 'necesitan ').$dias($datos['necesarias'])
+            .' y '.($datos['disponibles'] === 0 ? 'no hay ninguno anotado' : 'hay '.$datos['disponibles'].($datos['disponibles'] === 1 ? ' anotado' : ' anotados')).' antes de la fecha. '
+            .($datos['riesgo'] > 0
+                ? ($datos['riesgo'] === 1 ? 'Falta ' : 'Faltan ').$dias($datos['riesgo']).': '.($datos['al_vencimiento'] === 1 ? 'quedaría 1 prenda sin terminar.' : 'quedarían '.$datos['al_vencimiento'].' prendas sin terminar.')
+                : 'Alcanza el tiempo.');
         if ($plazo < $hoy && $datos['al_vencimiento'] > 0) {
-            $texto = 'El plazo ya pasó. '.$texto;
+            $texto = 'La fecha para tenerlas listas ya pasó. '.$texto;
         }
 
         return [
@@ -1776,18 +2012,18 @@ class ProduccionTaller
     /** @param array<string, mixed> $trabajo */
     private function resumenAvance(int $cantidad, string $origen, string $destino, string $ambito, array $trabajo): string
     {
-        $grupo = $ambito === 'colectivo' ? 'Del grupo colectivo' : 'De las personas elegidas';
+        $grupo = $ambito === 'colectivo' ? 'De las prendas sin nombre' : 'De las personas elegidas';
         $una = $cantidad === 1;
         $hecho = match ($destino) {
-            'lista' => $cantidad.($una ? ' quedó lista' : ' quedaron listas'),
+            'lista' => $cantidad.($una ? ' quedó terminada' : ' quedaron terminadas'),
             'en_elaboracion' => $origen === 'lista'
-                ? $cantidad.($una ? ' volvió a elaboración' : ' volvieron a elaboración')
-                : $cantidad.($una ? ' pasó a elaboración' : ' pasaron a elaboración'),
-            default => $cantidad.($una ? ' volvió a por hacer' : ' volvieron a por hacer'),
+                ? $cantidad.($una ? ' volvió a empezadas' : ' volvieron a empezadas')
+                : $cantidad.($una ? ' quedó empezada' : ' quedaron empezadas'),
+            default => $cantidad.($una ? ' volvió a sin empezar' : ' volvieron a sin empezar'),
         };
         [$listas, $confirmadas] = [$trabajo['saldos']['listas'], $trabajo['saldos']['confirmadas']];
 
-        return $grupo.', '.$hecho.'. El trabajo tiene '.$listas.' de '.$confirmadas.' listas.';
+        return $grupo.', '.$hecho.'. Van '.$listas.' terminadas de '.$confirmadas.'.';
     }
 
     /** @param array<string, string>|null $nueva */

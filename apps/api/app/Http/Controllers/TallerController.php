@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Servicios\AmbitoTaller;
 use App\Servicios\ClaveDeInscripcion;
+use App\Servicios\InventarioTaller;
 use App\Servicios\ProduccionTaller;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +19,7 @@ class TallerController extends Controller
         private readonly AmbitoTaller $ambito,
         private readonly ClaveDeInscripcion $claves,
         private readonly ProduccionTaller $produccion,
+        private readonly InventarioTaller $inventario,
     ) {}
 
     public function panel(Request $request): JsonResponse
@@ -37,7 +39,11 @@ class TallerController extends Controller
             'zona' => 'America/Bogota',
             'generado_en' => now()->toIso8601String(),
             'ambito' => $tieneAmbito ? 'con_ceremonias' : 'vacio',
-            'produccion' => $this->produccion->resumen($cuenta),
+            'produccion' => $this->produccion->resumen(
+                $cuenta,
+                $this->inventario->custodias($cuenta, [])['data'],
+                array_column($this->inventario->ubicaciones($cuenta)['data'], 'id'),
+            ),
             'hay_mas' => $total > $filas->count(),
             'ceremonias' => $filas->map(fn ($fila) => $this->ambito->proyectarCeremonia($fila, $hoy))->values(),
         ]);
@@ -108,10 +114,17 @@ class TallerController extends Controller
         $cuenta = $this->cuenta($request);
         $filtros = $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
+            'clasificacion' => ['nullable', 'in:efectivo,provisional'],
             'page' => ['nullable', 'integer', 'between:1,100000'],
         ]);
         abort_unless($this->ambito->ceremonias($cuenta)->where('ceremonia.id', $ceremonia)->exists(), 404);
         $consulta = $this->inscritosDe($ceremonia);
+        if (isset($filtros['clasificacion'])) {
+            // * La misma regla que clasifica cada fila: confirmados + provisionales = total de la lista.
+            $provisional = fn (Builder $fila) => $fila->where('registro.origen_operativo', 'provisional')
+                ->where(fn (Builder $revision) => $revision->whereNull('registro.revision_operativa')->orWhere('registro.revision_operativa', '!=', 'resuelta'));
+            $filtros['clasificacion'] === 'provisional' ? $consulta->where($provisional) : $consulta->whereNot($provisional);
+        }
         if (($filtros['q'] ?? '') !== '') {
             $consulta->whereRaw("REGEXP_REPLACE(graduando.nombre_completo, '[[:space:]]+', ' ') LIKE ? ESCAPE '!'", [$this->patron($this->claves->plegar($filtros['q']))]);
         }
