@@ -42,7 +42,21 @@ Ejecute los comandos desde la raíz, con las dependencias del proyecto disponibl
 | `npm run typecheck` | Comprobar en modo estricto los archivos TS y TSX bajo `apps/web/src`. |
 | `npm run typecheck:legacy` | Revisar también JS y JSX con `checkJs`. Tiene errores heredados y no bloquea. |
 
+### Probar en Windows, sin preparar nada
+
+Haga doble clic en [Probar MasterExpress.cmd](./Probar%20MasterExpress.cmd). Requiere Node.js y PHP en el PATH, las dependencias del proyecto y MySQL 8.4 instalado; si está en otra carpeta, indíquela en `ME_MYSQL_BIN`.
+
+- Enciende un MySQL propio en `127.0.0.1:3399`, la API, la web, el buzón de prueba y el trabajador de correo, y abre el navegador. **Enter** en esa ventana cierra todo.
+- La primera vez crea la base, `apps/api/.env` con los módulos encendidos y cuatro cuentas ficticias: Administrador, Vendedor, Finanzas y Taller. Tarda cerca de un minuto. Después conserva los datos y aplica las migraciones nuevas.
+- Los datos y las claves quedan en `%LOCALAPPDATA%\MasterExpress-Pruebas`, fuera del repositorio. Las cuentas están en `CLAVES DE PRUEBA.txt`.
+- [Probar MasterExpress desde cero.cmd](./Probar%20MasterExpress%20desde%20cero.cmd) pide escribir `BORRAR`, borra solo esa base y vuelve a abrir con las mismas cuentas y claves.
+
+Nunca abre la instancia de aceptación. Si `apps/api/.env` existe y no lo creó este lanzador, se detiene sin cambiarlo.
+
 ### Lanzador en Windows
+
+Este otro lanzador no enciende MySQL: necesita la base ya encendida.
+
 
 Haga doble clic en [Iniciar MasterExpress.cmd](./Iniciar%20MasterExpress.cmd) desde el Explorador. Con Node.js, npm y PHP en el PATH y el entorno local preparado, el lanzador abre el navegador predeterminado en [MasterExpress Control](http://127.0.0.1:5173/) cuando Vite y la API ya responden.
 

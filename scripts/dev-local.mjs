@@ -164,6 +164,8 @@ try {
 
 await Promise.all(procesos.map(({ cierre }) => cierre));
 instancia?.close();
+// La lectura pendiente del teclado mantendría vivo este proceso, y quien lo abrió espera a que termine.
+if (entrada) process.stdin.destroy();
 if (fallo) {
   console.error(fallo.message);
   process.exitCode = 1;
