@@ -21,6 +21,8 @@ $esRegistroInstitucion = fn (Request $request): bool => $request->is(
     'api/administracion/solicitudes-institucionales/*',
     'api/administracion/peticiones',
     'api/administracion/peticiones/*',
+    'api/administracion/revisiones-listado',
+    'api/administracion/revisiones-listado/*',
     'api/mi-institucion',
     'api/mi-institucion/*',
 );

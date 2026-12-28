@@ -17,6 +17,7 @@ class GuardarPeticion extends FormRequest
         'cancelacion' => 'evento_id,mensaje',
         'correccion' => 'nombre,nit,ciudad,mensaje',
         'consulta' => 'evento_id,mensaje',
+        'retiro' => 'registro_id,mensaje',
         'representante' => 'nombre,cargo,email,telefono,nivel,sedes',
     ];
 
@@ -111,6 +112,7 @@ class GuardarPeticion extends FormRequest
                 'datos.mensaje' => ['nullable', 'required_without_all:datos.nombre,datos.nit,datos.ciudad', 'string', 'max:1000'],
             ],
             'consulta' => ['datos.evento_id' => ['nullable', 'integer', 'min:1'], 'datos.mensaje' => $mensaje],
+            'retiro' => ['datos.registro_id' => ['required', 'integer', 'min:1'], 'datos.mensaje' => $mensaje],
             'representante' => [
                 'datos.nombre' => ReglasDeContacto::nombre(),
                 'datos.cargo' => ReglasDeContacto::textoInstitucional(100, obligatorio: false),

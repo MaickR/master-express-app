@@ -2,6 +2,7 @@
 
 namespace Tests\MySql;
 
+use App\Actions\ProgramarEvento;
 use App\Models\Rol;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
@@ -91,6 +92,34 @@ class InstitucionConcurrenciaTest extends TestCase
         $datos = ['institucion' => $institucion, 'peticion' => $peticion, 'operacion' => (string) Str::uuid()];
         $this->assertSame(['bien', '409'], $this->competir('update `peticiones`', $accion, [$this->cuenta('administrador'), $datos], [$marta, $datos + ['retira' => true]]));
         $this->assertSame('no_aprobada', DB::table('peticiones')->value('estado'));
+    }
+
+    public function test_doble_envio_y_dos_personas_subiendo_el_mismo_listado_no_repiten_a_nadie(): void
+    {
+        [$institucion, $sede, $marta] = $this->colegio();
+        [$uno, $dos] = $this->ceremonias($institucion, $sede, $marta);
+        $accion = 'app(App\Actions\GestionarListado::class)->guardar($actor, $datos["institucion"], $datos["ceremonia"], $datos["filas"], $datos["operacion"]);';
+        $filas = [['nombres' => 'Ana', 'apellidos' => 'Ruiz', 'tipo_documento' => 'TI', 'numero_documento' => '1001', 'programa' => '11 A']];
+        $datos = ['institucion' => $institucion, 'ceremonia' => $uno, 'filas' => $filas, 'operacion' => (string) Str::uuid()];
+        $this->assertSame(['bien', 'bien'], $this->competir('insert into `registros`', $accion, [$marta, $datos], [$marta, $datos]));
+        $this->assertSame([1, 1, 1], [DB::table('graduandos')->count(), DB::table('registros')->count(), DB::table('cargas_listado')->count()]);
+
+        // Otra carga distinta con la misma persona nueva, a la vez y en dos ceremonias: una sola ficha.
+        $filas[0]['numero_documento'] = '1002';
+        $filas[0]['nombres'] = 'Eva';
+        $carga = fn (int $ceremonia): array => ['ceremonia' => $ceremonia, 'filas' => $filas, 'operacion' => (string) Str::uuid()] + $datos;
+        $this->assertContains('bien', $this->competir('insert into `registros`', $accion, [$marta, $carga($uno)], [$marta, $carga($dos)]));
+        $this->assertSame(1, DB::table('graduandos')->where('numero_documento', '1002')->count());
+    }
+
+    /** @return array<int, int> */
+    private function ceremonias(int $institucion, int $sede, User $actor): array
+    {
+        $evento = app(ProgramarEvento::class)->ejecutar($this->cuenta('administrador'), [
+            'institucion_id' => $institucion, 'sede_id' => $sede, 'fecha' => now('America/Bogota')->addDays(40)->toDateString(), 'numero_ceremonias' => 2, 'operation_id' => (string) Str::uuid(),
+        ]);
+
+        return DB::table('ceremonias')->where('evento_id', $evento->id)->orderBy('id')->pluck('id')->all();
     }
 
     /**

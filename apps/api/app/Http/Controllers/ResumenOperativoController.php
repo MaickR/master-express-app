@@ -9,6 +9,7 @@ use App\Models\Institucion;
 use App\Models\Paquete;
 use App\Models\Peticion;
 use App\Models\Registro;
+use App\Models\RevisionListado;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -61,7 +62,8 @@ class ResumenOperativoController extends Controller
             }
             if (Gate::allows('viewAny', SolicitudInstitucional::class)) {
                 $datos['solicitudes_pendientes'] = SolicitudInstitucional::where('estado', SolicitudInstitucional::PENDIENTE)->count();
-                $datos['peticiones_por_decidir'] = Peticion::where('estado', Peticion::EN_REVISION)->count();
+                $datos['peticiones_por_decidir'] = Peticion::where('estado', Peticion::EN_REVISION)->count()
+                    + RevisionListado::where('estado', RevisionListado::PENDIENTE)->count();
             }
 
             return response()->json($datos, headers: ['Cache-Control' => 'no-store, private']);

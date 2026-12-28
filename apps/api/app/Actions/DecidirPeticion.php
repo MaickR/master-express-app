@@ -9,8 +9,10 @@ use App\Models\Institucion;
 use App\Models\MovimientoGraduacion;
 use App\Models\Peticion;
 use App\Models\PeticionMensaje;
+use App\Models\Registro;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
+use App\Models\VinculoGraduando;
 use App\Servicios\PorConfirmar;
 use Closure;
 use Illuminate\Support\Arr;
@@ -41,6 +43,7 @@ class DecidirPeticion
                 'representante' => $this->representantes->invitar($responsable, $peticion->institucion_id, [
                     'representante' => $peticion->datos['nombre'], 'comprobacion' => $datos['comprobacion'],
                 ] + Arr::only($peticion->datos, ['cargo', 'email', 'telefono', 'nivel', 'sedes'])),
+                'retiro' => $this->quitarGraduando($peticion, $responsable),
                 'consulta' => null,
             };
         });
@@ -152,6 +155,24 @@ class DecidirPeticion
             $revision = Institucion::query()->lockForUpdate()->findOrFail($peticion->institucion_id)->revision;
             $this->instituciones->editar($responsable, $peticion->institucion_id, $campos + ['revision' => $revision]);
         }
+    }
+
+    /** Con ventas, prendas, cuenta o historial la inscripción se conserva: Administración ve por qué y decide qué responder. */
+    private function quitarGraduando(Peticion $peticion, User $responsable): void
+    {
+        $registro = Registro::query()->with('ceremonia')->lockForUpdate()->find($peticion->datos['registro_id']);
+        if ($registro === null) {
+            return;
+        }
+        $motivos = array_keys(array_filter([
+            'una cuenta de graduando unida' => VinculoGraduando::query()->where('graduando_id', $registro->graduando_id)->where('estado', VinculoGraduando::ACTIVO)->exists(),
+            'ventas' => DB::table('ventas')->where('registro_id', $registro->id)->exists(),
+            'prendas en Taller' => DB::table('cubiertas_preparacion')->where('registro_id', $registro->id)->exists()
+                || DB::table('custodias_taller')->where('registro_id', $registro->id)->exists() || DB::table('salidas_taller')->where('registro_id', $registro->id)->exists(),
+        ]));
+        abort_unless($motivos === [] && GestionarListado::borrar($registro), 409,
+            'No se puede quitar porque tiene '.($motivos === [] ? 'historial de vendedor o de revisión' : implode(' y ', $motivos)).'. Resuélvelo primero o responde «No aprobar» con el motivo.');
+        MovimientoGraduacion::anotar($peticion->evento, $responsable, PeticionMensaje::MASTER_EXPRESS, 'listado_quitado', ['cantidad' => 1, 'ceremonia' => $registro->ceremonia->nombre], $peticion);
     }
 
     private function exigirAbierta(Peticion $peticion): void

@@ -156,6 +156,7 @@ class PedirAMasterExpress
             'correccion' => $this->revisarCorreccion($peticion, $vinculo->institucion, $datos),
             'representante' => $this->revisarRepresentante($vinculo, $datos),
             'consulta' => null,
+            'retiro' => $evento = $this->revisarRetiro($peticion, $vinculo, $datos),
         };
         if ($evento) {
             $peticion->forceFill(['evento_id' => $evento->id, 'sede_id' => $evento->sede_id]);
@@ -241,6 +242,20 @@ class PedirAMasterExpress
         if ($repetido) {
             throw ValidationException::withMessages(['datos.email' => 'Esa persona ya está en tu institución o ya la propusieron.']);
         }
+    }
+
+    /** @param array<string, mixed> $datos */
+    private function revisarRetiro(Peticion $peticion, VinculoInstitucional $vinculo, array $datos): Evento
+    {
+        $registro = $this->ambito->registros($vinculo)->with(['graduando', 'ceremonia'])->find($datos['registro_id']);
+        abort_unless($registro, 404, AmbitoInstitucional::NO_DISPONIBLE);
+        abort_if(Peticion::query()->where('institucion_id', $vinculo->institucion_id)->where('tipo', 'retiro')->whereIn('estado', Peticion::ABIERTAS)
+            ->where('datos->registro_id', $registro->id)->exists(), 409, 'Ya pediste quitar a esta persona. La respuesta llega a Solicitudes.');
+        $peticion->datos = [
+            'registro_id' => $registro->id, 'graduando' => $registro->graduando->nombre_completo, 'ceremonia' => $registro->ceremonia->nombre, 'mensaje' => $datos['mensaje'],
+        ];
+
+        return $this->ambito->evento($vinculo, $registro->ceremonia->evento_id, bloquear: true);
     }
 
     private function exigirSinCambioAbierto(Evento $evento): void

@@ -11,6 +11,7 @@ use App\Http\Controllers\DecisionInstitucionalController;
 use App\Http\Controllers\EventosController;
 use App\Http\Controllers\GastosController;
 use App\Http\Controllers\GraduandosController;
+use App\Http\Controllers\Institucion\ListadoController;
 use App\Http\Controllers\Institucion\PortalController;
 use App\Http\Controllers\Institucion\SolicitudesController;
 use App\Http\Controllers\InstitucionesController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\ProduccionTallerController;
 use App\Http\Controllers\RegistrosController;
 use App\Http\Controllers\ReportesOperativosController;
 use App\Http\Controllers\ResumenOperativoController;
+use App\Http\Controllers\RevisionesListadoController;
 use App\Http\Controllers\TallerController;
 use App\Http\Controllers\VinculosGraduandosController;
 use App\Http\Middleware\VerificarCuentaDeConsulta;
@@ -154,6 +156,7 @@ Route::middleware(['auth:web', 'throttle:120,1,institucion-portal:'])->prefix('m
         Route::get('/graduaciones', 'graduaciones')->name('mi-institucion.graduaciones');
         Route::get('/graduaciones/{evento}', 'graduacion')->whereNumber('evento')->name('mi-institucion.graduacion');
         Route::get('/graduandos', 'graduandos')->name('mi-institucion.graduandos');
+        Route::get('/graduandos/informe', [ListadoController::class, 'informe'])->name('mi-institucion.graduandos.informe');
         Route::get('/datos', 'institucion')->name('mi-institucion.datos');
     });
 // * Solicitudes del portal. El número de institución solo elige cuál, si la cuenta tiene varias.
@@ -172,6 +175,21 @@ Route::middleware('auth:web')->prefix('mi-institucion/{institucion}')->whereNumb
             Route::post('/sedes', 'agregarSede')->name('mi-institucion.sedes');
         });
     });
+Route::middleware('auth:web')->prefix('mi-institucion/{institucion}')->whereNumber('institucion')->controller(ListadoController::class)
+    ->group(function (): void {
+        Route::post('/ceremonias/{ceremonia}/listado/revision', 'revisar')->whereNumber('ceremonia')
+            ->middleware('throttle:30,1,institucion-revision-listado:')->name('mi-institucion.listado.revisar');
+        Route::middleware('throttle:60,1,institucion-listado:')->group(function (): void {
+            Route::post('/ceremonias/{ceremonia}/listado', 'guardar')->whereNumber('ceremonia')->name('mi-institucion.listado.guardar');
+            Route::post('/graduandos/{registro}', 'corregir')->whereNumber('registro')->name('mi-institucion.graduandos.corregir');
+            Route::post('/graduandos/{registro}/retiro', 'quitar')->whereNumber('registro')->name('mi-institucion.graduandos.quitar');
+            Route::post('/graduaciones/{evento}/confirmacion', 'confirmar')->whereNumber('evento')->name('mi-institucion.listado.confirmar');
+        });
+    });
+Route::middleware('auth:web')->prefix('administracion/revisiones-listado')->controller(RevisionesListadoController::class)->group(function (): void {
+    Route::get('/', 'index')->middleware('throttle:120,1,revisiones-listado-consulta:')->name('revisiones-listado.index');
+    Route::post('/{revision}', 'decidir')->whereNumber('revision')->middleware('throttle:60,1,revisiones-listado-decision:')->name('revisiones-listado.decidir');
+});
 Route::middleware('auth:web')->prefix('administracion/peticiones')->controller(PeticionesController::class)->group(function (): void {
     Route::middleware('throttle:120,1,peticiones-consulta:')->group(function (): void {
         Route::get('/', 'index')->name('peticiones.index');

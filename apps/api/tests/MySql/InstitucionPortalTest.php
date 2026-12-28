@@ -57,8 +57,8 @@ class InstitucionPortalTest extends CasoMySql
 
         $inicio = $this->como($this->principal)->getJson($this->portal('inicio'))->assertOk()->json('data');
         $this->assertSame([$cercana->id, 2, 96, 1, ['09:00', '15:00']], [$inicio['proxima']['id'], $inicio['proxima']['inscritos'], $inicio['proxima']['esperados'], $inicio['proxima']['sin_documento'], $inicio['proxima']['horas']]);
-        $this->assertSame(['ceremonias' => 4, 'graduandos' => 2, 'en_revision' => 0, 'por_atender' => 5], $inicio['cifras']);
-        $this->assertSame(['subir', 'documentos', 'subir', 'subir', 'representante'], array_column($inicio['por_atender'], 'tipo'));
+        $this->assertSame(['ceremonias' => 4, 'graduandos' => 2, 'en_revision' => 0, 'por_atender' => 6], $inicio['cifras']);
+        $this->assertSame(['subir', 'subir', 'documentos', 'subir', 'subir', 'representante'], array_column($inicio['por_atender'], 'tipo'));
         $this->assertFalse($inicio['primera_vez']);
 
         // El Apoyo del Centro ve solo lo del Centro y no recibe el aviso del registro nuevo.

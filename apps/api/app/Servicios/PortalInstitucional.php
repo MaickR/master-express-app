@@ -2,12 +2,14 @@
 
 namespace App\Servicios;
 
+use App\Actions\GestionarListado;
 use App\Models\Ceremonia;
 use App\Models\Evento;
 use App\Models\MovimientoGraduacion;
 use App\Models\Peticion;
 use App\Models\PeticionMensaje;
 use App\Models\Registro;
+use App\Models\RevisionListado;
 use App\Models\Sede;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
@@ -22,6 +24,9 @@ use Illuminate\Support\Collection;
  */
 class PortalInstitucional
 {
+    /** Una descarga cabe en una sola consulta. */
+    private const int MAXIMO_INFORME = 5000;
+
     public function __construct(private readonly AmbitoInstitucional $ambito) {}
 
     /** @return Collection<int, array<string, mixed>> */
@@ -108,10 +113,13 @@ class PortalInstitucional
                 'programas_previstos' => $fila->programas_previstos,
                 'programas' => ($programas[$fila->id] ?? collect())->pluck('programa_academico')->values(),
             ])->values(),
+            'listado' => EstadoListado::de($evento) + ['abierto' => GestionarListado::abierto($evento)],
+            'revisiones' => $this->revisiones($evento),
             'cambio_abierto' => $abierta ? ['id' => $abierta->id, 'numero' => $abierta->numero(), 'tipo' => $abierta->tipo] : null,
             'movimientos' => $evento->movimientos()->with(['actor:id,name', 'peticion:id'])->orderByDesc('id')->limit(200)->get()
                 ->map(fn (MovimientoGraduacion $fila): array => [
-                    'id' => $fila->id, 'accion' => $fila->accion, 'detalle' => $fila->detalle ?? [], 'fecha' => $fila->created_at->toISOString(),
+                    'id' => $fila->id, 'accion' => $fila->accion, 'detalle' => array_is_list($fila->detalle ?? []) ? $fila->detalle ?? [] : [],
+                    'cantidad' => $fila->detalle['cantidad'] ?? null, 'ceremonia' => $fila->detalle['ceremonia'] ?? null, 'fecha' => $fila->created_at->toISOString(),
                     'quien' => $fila->lado === PeticionMensaje::MASTER_EXPRESS ? 'Master Express' : ($fila->actor?->name ?? 'La institución'),
                     'peticion' => $fila->peticion ? ['id' => $fila->peticion_id, 'numero' => $fila->peticion->numero()] : null,
                 ]),
@@ -148,8 +156,9 @@ class PortalInstitucional
             ->join('graduandos', 'graduandos.id', '=', 'registros.graduando_id')->select('registros.*')
             ->with(['graduando', 'ceremonia.evento'])->orderBy('graduandos.nombre_completo')->orderBy('registros.id')->paginate(25)->appends($filtros);
         $propios = $this->autoresDeLaInstitucion($vinculo);
+        $reservados = RevisarListado::identidadReservada($vinculo->institucion_id, $pagina->getCollection()->pluck('graduando_id'));
 
-        return $pagina->through(fn (Registro $fila): array => $this->graduando($fila, $propios))->toArray() + [
+        return $pagina->through(fn (Registro $fila): array => $this->graduando($fila, $propios, $reservados))->toArray() + [
             'conteos' => $conteos,
             'graduaciones' => $this->conCifras($this->ambito->eventos($vinculo)->whereNull('cancelado_en')
                 ->where('fecha', ($filtros['momento'] ?? 'proximas') === 'realizadas' ? '<' : '>=', Evento::fechaOperativa()))
@@ -162,22 +171,64 @@ class PortalInstitucional
         ];
     }
 
+    /** @return array<string, mixed> */
+    public function unGraduando(VinculoInstitucional $vinculo, int $registro): array
+    {
+        $fila = $this->ambito->registros($vinculo)->with(['graduando', 'ceremonia.evento'])->find($registro);
+        abort_unless($fila, 404, AmbitoInstitucional::NO_DISPONIBLE);
+
+        return $this->graduando($fila, $this->autoresDeLaInstitucion($vinculo), RevisarListado::identidadReservada($vinculo->institucion_id, collect([$fila->graduando_id])));
+    }
+
     /**
-     * @param  Collection<int, int>  $propios
+     * El listado completo para descargar, con el mismo filtro de la pantalla.
+     *
+     * @param  array<string, mixed>  $filtros
      * @return array<string, mixed>
      */
-    public function graduando(Registro $fila, Collection $propios): array
+    public function informe(VinculoInstitucional $vinculo, array $filtros): array
+    {
+        $consulta = $this->consultaGraduandos($vinculo, $filtros)
+            ->when(($filtros['pendiente'] ?? null) === 'documento', fn (Builder $filas) => $filas->whereHas('graduando', fn (Builder $persona) => $persona->whereNull('numero_documento')));
+        abort_if((clone $consulta)->count() > self::MAXIMO_INFORME, 422, 'Son demasiados para un solo archivo. Elige una graduación.');
+        $propios = $this->autoresDeLaInstitucion($vinculo);
+
+        return ['institucion' => $vinculo->institucion->nombre, 'data' => $consulta->with(['graduando', 'ceremonia.evento'])->orderBy('ceremonia_id')->get()
+            ->sortBy(fn (Registro $fila): array => [$fila->ceremonia->evento->fecha->toDateString(), $fila->ceremonia_id, (string) $fila->programa_academico, $fila->graduando->nombre_completo])
+            ->map(fn (Registro $fila): array => $this->graduando($fila, $propios, collect()))->values()];
+    }
+
+    /** Las filas que esperan a Master Express o que no se agregaron. Solo repite lo que la institución escribió. @return Collection<int, array<string, mixed>> */
+    private function revisiones(Evento $evento): Collection
+    {
+        return RevisionListado::query()->with('ceremonia:id,nombre')->whereIn('ceremonia_id', $evento->ceremonias->pluck('id'))
+            ->whereIn('estado', [RevisionListado::PENDIENTE, RevisionListado::DESCARTADA])->orderBy('id')->limit(200)->get()
+            ->map(fn (RevisionListado $fila): array => ['id' => $fila->id, 'nombre' => $fila->nombre, 'ceremonia' => $fila->ceremonia->nombre, 'estado' => $fila->estado, 'respuesta' => $fila->respuesta]);
+    }
+
+    /**
+     * @param  Collection<int, int>  $propios
+     * @param  Collection<int, int>  $reservados
+     * @return array<string, mixed>
+     */
+    public function graduando(Registro $fila, Collection $propios, Collection $reservados): array
     {
         $persona = $fila->graduando;
 
         return [
             'id' => $fila->id,
             'nombre' => $persona->nombre_completo,
+            'nombres' => $persona->nombres,
+            'apellidos' => $persona->apellidos,
             'documento' => $persona->numero_documento === null ? null
                 : ['tipo' => $persona->tipo_documento, 'terminacion' => DocumentoDeIdentidad::terminacion($persona->numero_documento)],
             'programa' => $fila->programa_academico,
             'ceremonia' => ['id' => $fila->ceremonia_id, 'nombre' => $fila->ceremonia->nombre],
             'evento' => ['id' => $fila->ceremonia->evento_id, 'fecha' => $fila->ceremonia->evento->fecha->toDateString()],
+            'revision' => GestionarListado::revision($fila),
+            'editable' => GestionarListado::abierto($fila->ceremonia->evento),
+            // * Con cuenta propia o en otra institución, el nombre y el documento los corrige Master Express.
+            'identidad_editable' => ! $reservados->contains($persona->id),
             // * Quien lo inscribió se dice por su lado, nunca por su nombre.
             'agregado_por' => $propios->contains($fila->actor_id) ? 'institucion' : 'master_express',
         ];
@@ -241,10 +292,15 @@ class PortalInstitucional
                 'texto' => $fila->mensajes()->where('lado', PeticionMensaje::MASTER_EXPRESS)->get()->last()?->texto])->all();
         foreach ($eventos as $evento) {
             $base = ['evento_id' => $evento->id, 'fecha' => $evento->fecha->toDateString()];
-            foreach ($evento->ceremonias as $ceremonia) {
-                if ((int) $ceremonia->registros_count === 0) {
-                    $tareas[] = ['tipo' => 'subir', 'ceremonia_id' => $ceremonia->id, 'ceremonia' => $ceremonia->nombre, 'esperados' => $ceremonia->graduandos_previstos] + $base;
-                }
+            $estado = EstadoListado::de($evento)['estado'];
+            $faltan = $evento->ceremonias->filter(fn (Ceremonia $fila): bool => (int) $fila->registros_count < max(1, (int) $fila->graduandos_previstos));
+            // * Un listado confirmado está completo aunque se hayan esperado más personas.
+            foreach ($estado === 'confirmado' ? [] : $faltan as $ceremonia) {
+                $tareas[] = ['tipo' => 'subir', 'ceremonia_id' => $ceremonia->id, 'ceremonia' => $ceremonia->nombre,
+                    'faltan' => $ceremonia->graduandos_previstos === null ? null : $ceremonia->graduandos_previstos - (int) $ceremonia->registros_count] + $base;
+            }
+            if ($estado === 'cambio' || ($estado === 'sin_confirmar' && $faltan->isEmpty() && $evento->ceremonias->isNotEmpty())) {
+                $tareas[] = ['tipo' => $estado === 'cambio' ? 'reconfirmar' : 'confirmar', 'cantidad' => $this->inscritos($evento)] + $base;
             }
             if ($sin = (int) $evento->ceremonias->sum('sin_documento_count')) {
                 $tareas[] = ['tipo' => 'documentos', 'cantidad' => $sin] + $base;
