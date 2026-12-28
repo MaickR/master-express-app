@@ -70,7 +70,7 @@ La operación migrada usa React con JSX y TypeScript, Vite, Laravel y MySQL. Bas
 
 ### Avisos de operación y emisión de credenciales
 
-- Use Sonner para resultados satisfactorios ordinarios. El aviso dura aproximadamente cuatro segundos y ofrece cierre manual. Mantenga un solo mensaje de éxito por operación. Use AlertDialog antes de operaciones sensibles, alertas persistentes para fallos que exigen intervención y mensajes vinculados al campo cuando haya una corrección de formulario.
+- Use Sonner para resultados satisfactorios ordinarios. El aviso dura aproximadamente cuatro segundos y ofrece cierre manual. En celular y tableta, Taller usa una franja que no tapa controles, según [DESIGN](DESIGN.md#cierre-funcional-del-administrador-maestro). Mantenga un solo mensaje de éxito por operación. Use AlertDialog antes de operaciones sensibles, alertas persistentes para fallos que exigen intervención y mensajes vinculados al campo cuando haya una corrección de formulario.
 - Emita credenciales temporales con un generador criptográfico y longitud mínima vigente. El rol puede servir de prefijo legible y el resto debe conservar entropía suficiente. Consulte el estado y la fecha a través de la auditoría de emisiones y cambios efectivos. Exija cambio al primer ingreso. Entregue la contraseña en la respuesta autorizada con no-store y muéstrela en el diálogo bajo acción explícita. Conserve únicamente el hash y el estado de cambio pendiente. Excluya credenciales de auditorías, logs, caché, capturas y reportes.
 - Identifique paquetes con referencias legibles y únicas. Valide su unicidad en Laravel y en la base de datos. Conserve las referencias históricas de paquetes inactivos y retirados.
 

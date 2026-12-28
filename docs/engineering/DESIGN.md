@@ -99,7 +99,7 @@ El formulario mantiene las etiquetas persistentes, el foco visible y las zonas t
 ## Estructura y componentes
 
 - `PanelOperativo` comparte el encabezado, el perfil y la navegación. El Administrador conserva sus vistas internas y el Colaborador mantiene las rutas `/ColaboradorDashboard` y `/RegistroGraduando`.
-- El portal de Graduandos reutiliza la cabecera, la navegación y el selector de tema del panel. Inicio informa que la vinculación a ceremonias requiere autorización aparte. Mi perfil muestra el nombre, el correo y el estado de verificación de la sesión. El menú de cuenta permite abrir el perfil y cerrar sesión.
+- El portal de Graduandos reutiliza la cabecera, la navegación y el selector de tema del panel. Inicio informa que la vinculación a ceremonias requiere autorización aparte. Mi perfil muestra el nombre, el correo y el estado de verificación de la sesión. El menú de cuenta permite abrir el perfil y cerrar sesión. Sin vinculación solo se ve el estado de la cuenta y qué sigue. Con vinculación, sus ceremonias y sus datos de graduación, sin buscador ni filtros.
 - La navegación lateral permanece visible desde 1024 px. En anchos menores, `Sheet` abre el menú, confina el foco y lo devuelve al activador al cerrar. La sección activa se marca con texto, indicador visual y `aria-current`.
 - `IndicadoresPanel` presenta las métricas de ambas pantallas con una lista de definiciones. Las tarjetas se distribuyen en dos columnas en móvil y cuatro a partir de 640 px.
 - Los estados del panel indican en texto si hay una consulta en curso, un error recuperable o una lista vacía. El detalle del Colaborador usa los mismos tokens globales para los estados y conserva el texto que distingue cada estado.
@@ -149,6 +149,8 @@ Estos contratos aplican [ME-REG-DESIGN-01](#me-reg-design-01) en la aceptación 
 - Para crear paquetes, mostrar «Usa una referencia única. Ejemplo: PREMIUM001.» y ofrecer una sugerencia editable. Laravel confirma la unicidad, incluida la de las referencias históricas. Papelera restaura el paquete como inactivo.
 - En Cuentas internas, conservar tarjetas y contadores. Administrar acceso agrupa rol y permisos, estado, sesiones iniciadas, contraseña temporal y recuperación por correo. La credencial emitida muestra titular, rol, correo, acción mostrar u ocultar, copiar y Finalizar. La sección Contraseña temporal informa si el cambio sigue pendiente y la fecha de la última actualización auditada cuando existe.
 - Usar Sonner para confirmar operaciones ordinarias durante aproximadamente cuatro segundos con cierre manual. Las confirmaciones sensibles se presentan antes de ejecutar. Mantener errores críticos visibles y ubicar la validación junto al campo cuando el error corresponde a un dato editable.
+- En Taller, por debajo de 922 px de ancho la confirmación es una franja bajo la cabecera que empuja el contenido y permanece hasta cerrarla, anotar otra cosa o cambiar de pantalla. En escritorio se mantiene Sonner. El aviso dice qué se hizo, con qué prenda, cuántas y para quién. El comprobante solo aparece en Historial, con ese nombre.
+- Un contador vacío muestra «Vacío», nunca una cifra de ejemplo. Un conteo con campos vacíos o en cero se confirma nombrando cada uno.
 
 ## Composición del Vendedor hasta ME-VEN-04
 

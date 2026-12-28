@@ -312,3 +312,52 @@ Partida `8b01492`. Sin migraciones ni dependencias nuevas. Los envíos se hicier
 | Graduando e Institución: portal sin prendas y API con 403 | PASS |
 | «Reducir movimiento» en Bodega | PASS |
 | Teléfono físico, lector de pantalla, 200 %, actualización PWA y aceptación humana | NOT TESTED |
+
+## Cierre de Taller (ME-TAL-CIERRE)
+
+Partida `0b02dc1`. Sin migraciones, dependencias, permisos ni reglas nuevas. No cambia PHP de producto, solo pruebas. Los formularios se enviaron en una copia aislada con cuatro instancias MySQL temporales y datos ficticios; la base de revisión (3391) no se tocó. Chrome visible, dirigido por CDP: exploración asistida y emulación, no aceptación humana.
+
+### Hallazgos
+
+| Hallazgo | Corrección | Resultado |
+| --- | --- | --- |
+| El «0» de ejemplo de los contadores parecía escrito | Muestra «Vacío» | PASS |
+| Los campos vacíos del primer conteo se anotaban en cero sin decirlo | La confirmación los nombra uno por uno | PASS |
+| El aviso de éxito mostraba `MI-…` y repetía la pantalla | Dice qué, cuántas y para quién; el comprobante queda en Historial | PASS |
+| En celular el aviso tapaba botones y campos | Franja bajo la cabecera que empuja el contenido | PASS |
+| Los errores del servidor en Bodega mostraban solo la primera letra | Se muestra el texto completo | PASS |
+| «Revisa los datos marcados» sin ningún dato marcado | Se muestra el motivo | PASS |
+| El error seguía en rojo después de corregir el dato | Se retira al escribir | PASS |
+| Tras «Comprobar resultado» con éxito quedaba «Sin respuesta del servidor» | Se retira el error anterior | PASS |
+| En celular el motivo de un envío sin respuesta quedaba bajo el borde | Se lleva a la vista | PASS |
+| Hoy y la supervisión mostraban tarjetas iguales cuando una ceremonia pide la misma prenda varias veces | Se muestra para qué es cada pedido | PASS |
+| «Recibir» desde la ceremonia bajaba a la lista de todos los préstamos | Abre el formulario del préstamo cuando es uno solo | PASS |
+| Un préstamo repartido en dos filas parecía incompleto | Se aclara cuántas están en la otra fila | PASS |
+| En Acceso de Taller, un fallo al retirar dejaba a la vista el éxito anterior | Se muestra el fallo | PASS |
+| La ayuda del código decía «No se puede repetir», pero se admite si cambia «Cuál es» | Se corrige la ayuda | PASS |
+| Textos con doble negación, «Quedan 1», un ejemplo cortado y «Cerrar sin guardar» con un signo «+» | Corregidos | PASS |
+| El graduando veía buscador y filtros de graduandos | Sin vinculación, el estado de la cuenta y qué sigue; con vinculación, lo suyo | PASS |
+
+### Pruebas que fallaban
+
+En los cuatro casos fallaba la prueba, no el producto.
+
+| Prueba | Causa | Cambio |
+| --- | --- | --- |
+| `FinanzasTest` (2) | Clonaba ventas con el mismo folio, que ahora es único | Cada venta clonada reserva su folio |
+| `ProgramacionInstitucionalTest` (1) | Usaba una fecha fija que ya pasó | La fecha se calcula desde hoy |
+| `IdentidadSinExposicionTest` (1) | Cinco rutas autenticadas no estaban en la lista revisada | Cada una quedó justificada en la prueba y además se exige 401 sin sesión |
+
+### Verificación
+
+| Prueba | Resultado |
+| --- | --- |
+| 38 clases MySQL, incluidas 11 de concurrencia, repartidas en cuatro instancias temporales | PASS |
+| Suite Feature: 18 pruebas | PASS |
+| Un graduando solo consulta sus registros: sin vínculo, vinculado y con vínculo anulado | PASS, prueba nueva en `VinculacionGraduandosTest` |
+| `node --test tests/taller-pendientes.mjs` (7), `npm run lint`, `typecheck`, `build`, Pint en los archivos cambiados, `git diff --check` | PASS |
+| Pint en todo el repositorio | FAIL heredado y ajeno a Taller: formato de `PrepararAdministradorPrincipal.php` y `soporte-admin-core.php`, sin cambios aquí |
+| Pantallas de Taller, Administración de Taller y portales de Graduando a 390, 768 y 1366 px, claro y oscuro: desborde, objetivos, textos y consola | PASS |
+| Formularios enviados: Hacer, prendas con nombre, agregar y decidir, entregar a grupo y a persona, prestar, recibir, contar, llegadas, material, daños, diferencias, prenda nueva, ubicaciones y accesos | PASS a 390 px. A 768 y 1366 px, una selección que recorre de la prenda nueva a la devolución |
+| Doble toque, sin conexión, respuesta perdida, servidor caído con recarga y choque entre dos ventanas | PASS |
+| Teléfono físico, lector de pantalla, 200 %, actualización PWA y aceptación humana | NOT TESTED |

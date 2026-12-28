@@ -242,8 +242,10 @@ La usuaria principal es una persona mayor que trabaja desde el celular. Estas re
 - La entrega usa primero lo ya separado para ese trabajo, después lo disponible en la bodega, y solo guarda las recién terminadas que falten para la cantidad pedida ([pregunta 51](ME-PREGUNTAS-ERNESTO.md#decisiones-abiertas-tras-me-tal-f4a)). Cada entrega sale de un solo lugar. Las reglas de separar, entregar y prestar por partes no cambian.
 - Una entrega o un préstamo no se deshace; la confirmación lo dice antes ([pregunta 52](ME-PREGUNTAS-ERNESTO.md#decisiones-abiertas-tras-me-tal-f4a)). El foco inicial está en «Cancelar» y el botón final repite la acción y la cantidad.
 - Cuando no alcanza, la pantalla dice cuántas se pueden sacar y por qué, con las mismas cifras que comprueba el servidor.
-- **Contar por primera vez** se hace en el mismo lugar donde hacía falta. Antes de guardar avisa cuántas recién terminadas hay aparte, para no sumarlas dos veces. Nunca se supone un cero.
-- **Recibir** pregunta cómo llegaron: todas bien, o alguna con problema (bien, dañadas o sin saber). Se puede recibir una parte.
+- **Contar por primera vez** se hace en el mismo lugar donde hacía falta. Antes de guardar avisa cuántas recién terminadas hay aparte, para no sumarlas dos veces. Nunca se supone un cero: la confirmación nombra uno por uno los campos que quedaron vacíos y los anota en cero solo si la persona acepta.
+- **Recibir** pregunta cómo llegaron: todas bien, o alguna con problema (bien, dañadas o sin saber). Se puede recibir una parte. Desde la ceremonia, si la prenda tiene un solo préstamo se abre directamente su formulario; si tiene varios, se elige en la lista.
+- **Avisos.** Al guardar se dice qué se hizo, con qué prenda, cuántas y para quién. El comprobante (`MI-…`) queda en Historial con ese nombre.
+- Si una ceremonia pide la misma prenda más de una vez, Hoy y la supervisión de Administración muestran para qué es cada pedido.
 - **Bodega** reemplaza a Inventario en Taller, con Existencias, Historial y Prendas. Prendas es la lista de artículos, que antes estaba en Producción. La pestaña Ubicaciones se retiró de Taller; Administración conserva su gestión. El lugar solo se pregunta cuando la cuenta tiene más de uno. Los enlaces anteriores siguen abriendo la pantalla equivalente.
 - En pantalla se dice «para usar» (disponibles), «separadas» (apartadas), «por revisar» (por inspeccionar), «daños y diferencias» (incidencias) y «prenda» (artículo). Los nombres internos y las constancias guardadas no cambian.
 
