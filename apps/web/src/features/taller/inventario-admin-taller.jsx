@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Boxes } from 'lucide-react';
+import { Boxes, MapPin, ScrollText } from 'lucide-react';
 import { z } from 'zod';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
@@ -8,11 +8,14 @@ import { Paginador } from '@/shared/components/paginador';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
-import { ListaCustodias, TablaAdaptable, TablaIncidencias, TablaMovimientos, claseOpcion, esquemas, paginaDe, tiposMovimiento } from './inventario-taller';
+import { ListaCustodias, TablaIncidencias, TablaMovimientos, esquemas, paginaDe, tiposMovimiento } from './inventario-taller';
+import { buttonVariants } from '@/shared/ui/button';
+import { SelectorVistas } from '@/shared/components/selector-vistas';
+import { TablaAdaptable } from '@/shared/components/tabla-adaptable';
 
-const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
-const primario = 'min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-60';
-const secundario = 'min-h-11 rounded-md border px-4 font-semibold disabled:opacity-60';
+const control = 'campo-base bg-card';
+const primario = buttonVariants();
+const secundario = buttonVariants({ variant: 'outline' });
 
 const n = z.number().int().nonnegative();
 const ubicacionAdmin = z.object({
@@ -97,8 +100,8 @@ export function UbicacionesDeCuenta({ actorId, cuentaId, nombre, disponible }) {
       </div>
       <button type="button" className={secundario} onClick={() => fijarRevocacion(item)}>Retirar acceso</button>
     </li>)}</ul>}
-    {libres.length > 0 && <form className="flex flex-wrap items-end gap-3" onSubmit={evento => { evento.preventDefault(); if (elegida && disponible) { fijarAviso(''); conceder.mutate(); } }}>
-      <label className="grid min-w-[min(100%,16rem)] flex-1 gap-1 text-sm font-semibold" htmlFor={base + 'ubicacion'}>Dar acceso a
+    {libres.length > 0 && <form className="panel-busqueda" onSubmit={evento => { evento.preventDefault(); if (elegida && disponible) { fijarAviso(''); conceder.mutate(); } }}>
+      <label htmlFor={base + 'ubicacion'}>Dar acceso a
         <select id={base + 'ubicacion'} className={control} value={elegida} onChange={evento => fijarElegida(evento.target.value)}>
           <option value="">Elige una ubicación</option>
           {libres.map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}
@@ -143,7 +146,7 @@ function GestionUbicaciones({ actorId }) {
       filas={lista.map(fila => ({ ...fila, clave: fila.id }))}
       presentar={fila => [
         <div key="n"><strong className="block">{fila.nombre}</strong>{fila.descripcion && <span className="block text-sm text-muted-foreground">{fila.descripcion}</span>}</div>,
-        <EstadoOperativo key="e" tono={fila.activa ? 'exito' : 'neutro'} continuo>{fila.activa ? 'Activa' : 'Inactiva'}</EstadoOperativo>,
+        <EstadoOperativo key="e" tono={fila.activa ? 'exito' : 'neutro'}>{fila.activa ? 'Activa' : 'Inactiva'}</EstadoOperativo>,
         fila.concesiones.length ? fila.concesiones.map(c => c.cuenta).join(', ') : 'Ninguna',
         <button key="b" type="button" className={secundario} disabled={editar.isPending} aria-label={(fila.activa ? 'Inactivar ' : 'Activar ') + fila.nombre}
           onClick={() => fila.activa ? fijarInactivar(fila) : editar.mutate({ fila, activa: true })}>{fila.activa ? 'Inactivar' : 'Activar'}</button>,
@@ -157,12 +160,12 @@ function GestionUbicaciones({ actorId }) {
     }}>
       <h3 className="font-semibold sm:col-span-2">Crear una ubicación</h3>
       <label className="grid gap-1 text-sm font-semibold" htmlFor={base + 'nombre'}>Nombre
-        <input id={base + 'nombre'} className={control} maxLength={80} value={nombre} autoComplete="off" aria-invalid={Boolean(error)} aria-describedby={error ? base + 'nombre-error' : undefined}
+        <input id={base + 'nombre'} placeholder="Ejemplo: Bodega principal" className={control} maxLength={80} value={nombre} autoComplete="off" aria-invalid={Boolean(error)} aria-describedby={error ? base + 'nombre-error' : undefined}
           onChange={evento => { fijarNombre(evento.target.value); fijarError(''); }} />
         {error && <span id={base + 'nombre-error'} className="font-semibold text-error">{error}</span>}
       </label>
       <label className="grid gap-1 text-sm font-semibold" htmlFor={base + 'descripcion'}>Descripción (opcional)
-        <input id={base + 'descripcion'} className={control} maxLength={160} value={descripcion} autoComplete="off" onChange={evento => fijarDescripcion(evento.target.value)} />
+        <input id={base + 'descripcion'} placeholder="Ejemplo: segundo piso, estante 3" className={control} maxLength={160} value={descripcion} autoComplete="off" onChange={evento => fijarDescripcion(evento.target.value)} />
       </label>
       <button type="submit" className={primario + ' justify-self-start'} disabled={crear.isPending}>{crear.isPending ? 'Creando…' : 'Crear ubicación'}</button>
     </form>
@@ -199,7 +202,7 @@ function SupervisionExistencias({ actorId, ubicaciones }) {
       columnas={[['Artículo'], ['Aptas', true], ['Apartadas para ceremonias', true], ['Disponibles', true], ['Prestadas', true], ['Dañadas', true], ['Por inspeccionar', true]]}
       filas={datos.data.map(fila => ({ ...fila, clave: fila.articulo_id }))}
       presentar={fila => [
-        <div key="a"><strong className="block">{fila.articulo}</strong>{!fila.contada && fila.admite_inventario && <EstadoOperativo tono="aviso" continuo>Sin conteo inicial</EstadoOperativo>}</div>,
+        <div key="a"><strong className="block">{fila.articulo}</strong>{!fila.contada && fila.admite_inventario && <EstadoOperativo tono="aviso">Sin conteo inicial</EstadoOperativo>}</div>,
         ...['aptas', 'apartadas', 'disponibles', 'prestadas', 'danadas', 'por_inspeccionar'].map(campo => fila.contada ? fila[campo] : '—'),
       ]} />}
     {datos && <Paginador pagina={datos.meta.current_page} ultima={datos.meta.last_page} total={datos.meta.total} desde={rango.desde} hasta={rango.hasta}
@@ -249,10 +252,8 @@ export default function InventarioAdminTaller({ actorId }) {
   return <section className="space-y-4">
     <EncabezadoOperativo nivel={1} titulo="Inventario de Taller" icono={Boxes} ayuda={<AyudaModulo id={vista === 'ubicaciones' ? 'ubicaciones-admin-taller' : 'inventario-admin-taller'} />}
       descripcion="Crea las ubicaciones y supervisa existencias y movimientos. Los movimientos los registra Taller." />
-    <nav aria-label="Secciones del inventario de Taller" className="flex flex-wrap gap-2">
-      {[['ubicaciones', 'Ubicaciones'], ['existencias', 'Existencias'], ['movimientos', 'Movimientos']].map(([id, etiqueta]) =>
-        <button key={id} type="button" className={claseOpcion} aria-pressed={vista === id} aria-current={vista === id ? 'page' : undefined} onClick={() => fijarVista(id)}>{etiqueta}</button>)}
-    </nav>
+    <SelectorVistas modo="vista" etiqueta="Secciones del inventario de Taller" actual={vista} alElegir={fijarVista}
+      opciones={[{ id: 'ubicaciones', nombre: 'Ubicaciones', icono: MapPin }, { id: 'existencias', nombre: 'Existencias', icono: Boxes }, { id: 'movimientos', nombre: 'Movimientos', icono: ScrollText }]} />
     {vista === 'ubicaciones' && <GestionUbicaciones actorId={actorId} />}
     {vista === 'existencias' && (lista.length ? <SupervisionExistencias actorId={actorId} ubicaciones={lista} /> : <p className="rounded-xl border bg-card p-4">Todavía no hay ubicaciones.</p>)}
     {vista === 'movimientos' && <SupervisionMovimientos actorId={actorId} />}

@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import { AlertTriangle, Boxes, MapPin, PackageCheck, ScrollText } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { AlertTriangle, ArrowLeft, Boxes, MapPin, PackageCheck, ScrollText, UserRound, UsersRound } from 'lucide-react';
 import { z } from 'zod';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
-import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { EncabezadoOperativo, EstadoOperativo, GrupoEtiquetas } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
@@ -10,12 +10,14 @@ import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { useEstadoConexion } from '@/shared/components/indicador-conexion';
 import { accesoRetirado, datosAutorizados, useTaller, validarCantidad } from './cliente-taller';
 import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
+import { buttonVariants } from '@/shared/ui/button';
+import { Metrica } from '@/shared/components/metrica';
+import { SelectorVistas } from '@/shared/components/selector-vistas';
+import { TablaAdaptable } from '@/shared/components/tabla-adaptable';
 
-const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
-const primario = 'min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-60';
-const secundario = 'min-h-11 rounded-md border px-4 font-semibold disabled:opacity-60';
-/** Opción de un grupo (pestaña, filtro o destinatario): la elegida se ve rellena y lo anuncia su atributo. */
-export const claseOpcion = secundario + ' aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground';
+const control = 'campo-base bg-card';
+const primario = buttonVariants();
+const secundario = buttonVariants({ variant: 'outline' });
 
 // ---------------------------------------------------------------- Contratos
 
@@ -111,46 +113,6 @@ export function paginaDe(meta) {
 
 // ---------------------------------------------------------------- Piezas compartidas
 
-// ! Las clases se escriben completas: Tailwind no genera las que se arman al ejecutar.
-const tabla = {
-  marco: 'block w-full min-[922px]:[@container(min-width:45rem)]:table min-[922px]:[@container(min-width:45rem)]:table-auto min-[922px]:[@container(min-width:45rem)]:border-separate min-[922px]:[@container(min-width:45rem)]:border-spacing-0 min-[922px]:[@container(min-width:45rem)]:rounded-xl min-[922px]:[@container(min-width:45rem)]:border min-[922px]:[@container(min-width:45rem)]:bg-card',
-  cabecera: 'hidden text-xs text-muted-foreground min-[922px]:[@container(min-width:45rem)]:table-header-group',
-  // * Con ancho de escritorio el encabezado queda fijo bajo la barra del panel al bajar.
-  titulo: 'bg-muted p-3 align-bottom font-semibold first:rounded-tl-xl last:rounded-tr-xl min-[1280px]:sticky min-[1280px]:top-16 min-[1280px]:z-10',
-  cuerpo: 'grid gap-3 min-[922px]:[@container(min-width:45rem)]:table-row-group',
-  // * En tarjeta, las cifras van de a dos por línea (rótulo arriba, valor abajo) y el texto ocupa la línea completa.
-  fila: 'grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border bg-card p-4 min-[922px]:[@container(min-width:45rem)]:table-row min-[922px]:[@container(min-width:45rem)]:border-0',
-  celda: 'flex gap-x-2 gap-y-0.5 min-[922px]:[@container(min-width:45rem)]:table-cell min-[922px]:[@container(min-width:45rem)]:border-t min-[922px]:[@container(min-width:45rem)]:px-3 min-[922px]:[@container(min-width:45rem)]:py-3 min-[922px]:[@container(min-width:45rem)]:align-top',
-  texto: ' col-span-2 flex-wrap items-center justify-between',
-  numero: ' flex-col items-start justify-between tabular-nums min-[922px]:[@container(min-width:45rem)]:text-right',
-  rotulo: 'text-xs text-muted-foreground min-[922px]:[@container(min-width:45rem)]:hidden',
-  filaDetalle: 'block min-[922px]:[@container(min-width:45rem)]:table-row',
-  celdaDetalle: 'block min-[922px]:[@container(min-width:45rem)]:table-cell min-[922px]:[@container(min-width:45rem)]:border-t min-[922px]:[@container(min-width:45rem)]:p-3',
-};
-
-/** Tabla en pantallas amplias; tarjetas con etiqueta por dato en pantallas angostas. */
-export function TablaAdaptable({ etiqueta, columnas, filas, presentar, detalle }) {
-  return <div className="max-w-full overflow-x-auto [container-type:inline-size] min-[1280px]:overflow-visible">
-    <table aria-label={etiqueta} className={tabla.marco}>
-      <thead className={tabla.cabecera}>
-        <tr>{columnas.map(([nombre, numero]) => <th key={nombre} scope="col" className={tabla.titulo + (numero ? ' text-right' : ' text-left')}>{nombre}</th>)}</tr>
-      </thead>
-      <tbody className={tabla.cuerpo}>{filas.map(fila => {
-        const desplegado = detalle?.(fila);
-        return <Fragment key={fila.clave}>
-          <tr className={tabla.fila}>
-            {presentar(fila).map((valor, i) => <td key={columnas[i][0]} className={tabla.celda + (columnas[i][1] ? tabla.numero : tabla.texto)}>
-              {columnas[i][0] && i > 0 && <span className={tabla.rotulo} aria-hidden="true">{columnas[i][0]}</span>}
-              <div className="min-w-0 break-words">{valor}</div>
-            </td>)}
-          </tr>
-          {desplegado && <tr className={tabla.filaDetalle}><td colSpan={columnas.length} className={tabla.celdaDetalle}>{desplegado}</td></tr>}
-        </Fragment>;
-      })}</tbody>
-    </table>
-  </div>;
-}
-
 /** Panel que se abre junto a la fila tocada: se lleva a la vista, recibe el foco y se puede cerrar. */
 function Desplegado({ id, titulo, subtitulo, alCerrar, children }) {
   const marco = useRef(null);
@@ -205,16 +167,9 @@ export function AvisoInventario({ consulta, vacio }) {
 }
 
 function Indicador({ etiqueta, valor, tono, alAbrir }) {
-  // * Un valor desconocido (consulta sin terminar, fallida o sin permiso) nunca se muestra como cero confirmado.
-  const conocido = valor !== null && valor !== undefined;
-  const clase = 'rounded-xl border bg-card p-4 text-left ' + (tono === 'aviso' && conocido && valor > 0 ? 'border-aviso' : '');
-  const contenido = <>
-    <span className="block text-sm text-muted-foreground">{etiqueta}</span>
-    <span className="mt-1 block font-heading text-3xl font-bold tabular-nums">{conocido ? valor : <><span aria-hidden="true">—</span><span className="sr-only">Sin dato todavía</span></>}</span>
-  </>;
+  const hay = valor !== null && valor !== undefined && valor > 0;
   // * Una cifra solo es un botón cuando hay una lista a la cual llevar.
-  if (alAbrir && conocido && valor > 0) return <button type="button" className={clase} onClick={alAbrir}>{contenido}<span className="mt-1 block text-sm font-semibold underline">Ver lista</span></button>;
-  return <div className={clase}>{contenido}</div>;
+  return <Metrica etiqueta={etiqueta} valor={valor} alerta={tono === 'aviso' && hay} nota={alAbrir && hay ? 'Ver lista' : undefined} alAbrir={hay ? alAbrir : undefined} />;
 }
 
 /** Lleva a un apartado de la misma pantalla y deja el foco en su título. */
@@ -236,17 +191,17 @@ function CampoCantidad({ id, etiqueta, valor, alCambiar, error, ayuda }) {
   const errorId = id + '-error';
   const ayudaId = id + '-ayuda';
   return <label className="grid min-w-[min(100%,10rem)] flex-1 gap-1 text-sm font-semibold" htmlFor={id}>{etiqueta}
-    <input id={id} inputMode="numeric" autoComplete="off" className={control} value={valor} onChange={evento => alCambiar(evento.target.value)}
+    <input id={id} inputMode="numeric" autoComplete="off" placeholder="Ejemplo: 10" className={control} value={valor} onChange={evento => alCambiar(evento.target.value)}
       aria-invalid={Boolean(error)} aria-describedby={[error ? errorId : '', ayuda ? ayudaId : ''].filter(Boolean).join(' ') || undefined} />
     {ayuda && <span id={ayudaId} className="font-normal text-muted-foreground">{ayuda}</span>}
     <ErrorCampo id={errorId} texto={error} />
   </label>;
 }
 
-function CampoTexto({ id, etiqueta, valor, alCambiar, error, maximo = 180 }) {
+function CampoTexto({ id, etiqueta, valor, alCambiar, error, ejemplo, maximo = 180 }) {
   const errorId = id + '-error';
   return <label className="grid gap-1 text-sm font-semibold" htmlFor={id}>{etiqueta}
-    <input id={id} className={control} value={valor} maxLength={maximo} autoComplete="off" onChange={evento => alCambiar(evento.target.value)}
+    <input id={id} className={control} value={valor} maxLength={maximo} placeholder={ejemplo && 'Ejemplo: ' + ejemplo} autoComplete="off" onChange={evento => alCambiar(evento.target.value)}
       aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} />
     <ErrorCampo id={errorId} texto={error} />
   </label>;
@@ -282,9 +237,9 @@ function Seccion({ titulo, children, abierta = false }) {
 // ---------------------------------------------------------------- Inventario de Taller
 
 const vistas = [
-  { id: 'existencias', etiqueta: 'Existencias', icono: Boxes },
-  { id: 'movimientos', etiqueta: 'Movimientos', icono: ScrollText },
-  { id: 'ubicaciones', etiqueta: 'Ubicaciones', icono: MapPin },
+  { id: 'existencias', nombre: 'Existencias', icono: Boxes },
+  { id: 'movimientos', nombre: 'Movimientos', icono: ScrollText },
+  { id: 'ubicaciones', nombre: 'Ubicaciones', icono: MapPin },
 ];
 
 export function InventarioTaller({ actorId, titulo, filtros, actualizar }) {
@@ -296,12 +251,8 @@ export function InventarioTaller({ actorId, titulo, filtros, actualizar }) {
   return <>
     {!abierto && <EncabezadoOperativo nivel={1} referencia={titulo} titulo="Inventario" icono={Boxes} ayuda={<AyudaModulo id={vista + '-taller'} />}
       descripcion={vista === 'existencias' ? 'Cuántas piezas hay en cada ubicación y cuántas quedan disponibles.' : vista === 'movimientos' ? 'Todo lo que entró, salió, se apartó o volvió, con quién lo registró.' : 'Los lugares donde guardas prendas y materiales.'} />}
-    {!abierto && <nav aria-label="Secciones del inventario" className="flex flex-wrap gap-2">
-      {vistas.map(item => <button key={item.id} type="button" className={'inline-flex items-center gap-2 ' + claseOpcion} aria-current={item.id === vista ? 'page' : undefined}
-        onClick={() => actualizar({ vista: item.id === 'existencias' ? '' : item.id, articulo: '', movimiento: '', q: '', tipo: '', pagina: '', de: '' })}>
-        <item.icono className="size-4" aria-hidden="true" />{item.etiqueta}
-      </button>)}
-    </nav>}
+    {!abierto && <SelectorVistas modo="vista" etiqueta="Secciones del inventario" opciones={vistas} actual={vista}
+      alElegir={id => actualizar({ vista: id === 'existencias' ? '' : id, articulo: '', movimiento: '', q: '', tipo: '', pagina: '', de: '' })} />}
     {!abierto && <AvisoInventario consulta={ubicaciones} vacio={sinUbicaciones ? 'Todavía no tienes ubicaciones autorizadas. Pide a Administración que te dé acceso a la ubicación donde vas a trabajar.' : ''} />}
     {lista && lista.length > 0 && <>
       {vista === 'existencias' && !filtros.articulo && <Existencias actorId={actorId} ubicaciones={lista} filtros={filtros} actualizar={actualizar} />}
@@ -317,7 +268,7 @@ export function InventarioTaller({ actorId, titulo, filtros, actualizar }) {
 
 function SelectorUbicacion({ ubicaciones, valor, alCambiar, id }) {
   if (ubicaciones.length === 1) return <p className="font-semibold">Ubicación: {ubicaciones[0].nombre}</p>;
-  return <label className="grid min-w-[min(100%,14rem)] gap-1 text-sm font-semibold" htmlFor={id}>Ubicación
+  return <label className="grid gap-1.5 text-sm font-medium" htmlFor={id}>Ubicación
     <select id={id} className={control} value={valor} onChange={evento => alCambiar(evento.target.value)}>
       {ubicaciones.map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}
     </select>
@@ -340,16 +291,16 @@ function Existencias({ actorId, ubicaciones, filtros, actualizar }) {
   const hayMasPaginas = datos ? datos.meta.last_page > 1 : false;
   const rango = datos ? paginaDe(datos.meta) : null;
   return <>
-    <div className="flex flex-wrap items-end gap-3">
+    <div className={'panel-filtros sm:!grid-cols-1' + (ubicaciones.length > 1 ? ' lg:!grid-cols-[minmax(12rem,1fr)_2fr]' : '')}>
       <SelectorUbicacion id="ubicacion-existencias" ubicaciones={ubicaciones} valor={elegida} alCambiar={valor => actualizar({ ubicacion: valor, pagina: '' })} />
-      <form className="flex min-w-[min(100%,18rem)] flex-1 flex-wrap items-end gap-3" onSubmit={evento => {
+      <form className="panel-busqueda" onSubmit={evento => {
         evento.preventDefault();
         actualizar({ q: String(new FormData(evento.currentTarget).get('q') ?? '').trim(), pagina: '' });
       }}>
-        <label className="grid min-w-[min(100%,14rem)] flex-1 gap-1 text-sm font-semibold" htmlFor="buscar-existencias">Prenda o material
-          <input id="buscar-existencias" name="q" defaultValue={filtros.q} className={control} autoComplete="off" />
+        <label htmlFor="buscar-existencias">Prenda o material
+          <input id="buscar-existencias" name="q" type="search" placeholder="Ejemplo: toga azul" defaultValue={filtros.q} className={control} autoComplete="off" />
         </label>
-        <button type="submit" className={secundario}>Buscar</button>
+        <button type="submit" className={primario}>Buscar</button>
       </form>
     </div>
     <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
@@ -364,9 +315,11 @@ function Existencias({ actorId, ubicaciones, filtros, actualizar }) {
       presentar={fila => [
         <div key="a"><strong className="block">{fila.articulo}</strong>
           <span className="block text-sm text-muted-foreground">{fila.referencia}</span>
-          {!fila.contada && fila.admite_inventario && <EstadoOperativo tono="aviso" continuo>Sin conteo inicial</EstadoOperativo>}
-          {!fila.admite_inventario && <EstadoOperativo continuo>Se mide en {fila.unidad}</EstadoOperativo>}
-          {!fila.activo && <EstadoOperativo continuo>Inactivo</EstadoOperativo>}
+          <GrupoEtiquetas className="mt-1">
+            {!fila.contada && fila.admite_inventario && <EstadoOperativo tono="aviso">Sin conteo inicial</EstadoOperativo>}
+            {!fila.admite_inventario && <EstadoOperativo>Se mide en {fila.unidad}</EstadoOperativo>}
+            {!fila.activo && <EstadoOperativo>Inactivo</EstadoOperativo>}
+          </GrupoEtiquetas>
         </div>,
         celda(fila.aptas, fila), celda(fila.apartadas, fila), fila.contada ? <strong className="tabular-nums">{fila.disponibles}</strong> : celda(null, fila),
         celda(fila.prestadas, fila), celda(fila.danadas, fila), celda(fila.por_inspeccionar, fila),
@@ -405,7 +358,7 @@ export function ListaCustodias({ actorId, custodias, soloLectura = false }) {
     presentar={fila => [
       <strong key="a">{fila.articulo}</strong>, fila.ceremonia, paraQuien(fila), fila.prestadas, fila.devueltas,
       <strong key="p">{fila.pendientes}</strong>, fechaColombiana(fila.desde),
-      ...(soloLectura ? [] : [<button key="b" id={base + fila.id} type="button" className={claseOpcion} aria-expanded={abierta === fila.id}
+      ...(soloLectura ? [] : [<button key="b" id={base + fila.id} type="button" className={secundario} aria-expanded={abierta === fila.id}
         aria-label={'Registrar devolución de ' + fila.articulo + ' · ' + paraQuien(fila) + ' · ' + fila.ceremonia}
         onClick={() => fijarAbierta(actual => actual === fila.id ? null : fila.id)}>Registrar devolución</button>]),
     ]}
@@ -427,7 +380,7 @@ function ArticuloInventario({ actorId, titulo, ubicaciones, filtros, actualizar 
   const consumible = articulo?.modalidad === 'consumible';
   const elaborado = articulo && ['elaborado', 'personalizado'].includes(articulo.modalidad);
   return <>
-    <button type="button" className="min-h-11 font-semibold underline" onClick={() => actualizar({ articulo: '' })}>Volver a existencias</button>
+    <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => actualizar({ articulo: '' })}><ArrowLeft aria-hidden="true" />Volver a existencias</button>
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo={articulo?.articulo ?? 'Artículo'} icono={PackageCheck} ayuda={<AyudaModulo id="existencias-taller" />}
       descripcion={articulo ? `${articulo.referencia} · ${sitio?.nombre ?? ''}` : 'Existencias de un artículo en una ubicación.'} />
     <AvisoInventario consulta={consulta} />
@@ -518,7 +471,7 @@ function Entrada({ actorId, articulo, sitio, tipo, principal }) {
     <div className="flex flex-wrap gap-3">
       <CampoCantidad id={base + 'cantidad'} etiqueta="Cantidad" valor={valores.cantidad} alCambiar={valor => cambiar('cantidad', valor)} error={errorDe(formulario.errores, escritura, 'cantidad')} />
     </div>
-    <CampoTexto id={base + 'motivo'} etiqueta="¿De dónde llega?" valor={valores.motivo} alCambiar={valor => cambiar('motivo', valor)} error={errorDe(formulario.errores, escritura, 'motivo')} />
+    <CampoTexto id={base + 'motivo'} etiqueta="¿De dónde llega?" ejemplo="compra al proveedor" valor={valores.motivo} alCambiar={valor => cambiar('motivo', valor)} error={errorDe(formulario.errores, escritura, 'motivo')} />
     <button type="submit" className={(principal ? primario : secundario) + ' justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Registrando…' : 'Registrar entrada'}</button>
     <Recuperacion escritura={escritura} />
   </form>;
@@ -542,7 +495,7 @@ function Consumo({ actorId, articulo, sitio }) {
   }}>
     <p className="text-sm">Solo materiales. Hay {unidadesDisponibles(articulo.disponibles)}.</p>
     <CampoCantidad id={base + 'cantidad'} etiqueta="Cantidad usada" valor={valores.cantidad} alCambiar={valor => cambiar('cantidad', valor)} error={errorDe(formulario.errores, escritura, 'cantidad')} />
-    <CampoTexto id={base + 'motivo'} etiqueta="¿Para qué se usó?" valor={valores.motivo} alCambiar={valor => cambiar('motivo', valor)} error={errorDe(formulario.errores, escritura, 'motivo')} />
+    <CampoTexto id={base + 'motivo'} etiqueta="¿Para qué se usó?" ejemplo="bordado de estolas" valor={valores.motivo} alCambiar={valor => cambiar('motivo', valor)} error={errorDe(formulario.errores, escritura, 'motivo')} />
     <button type="submit" className={secundario + ' justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Registrando…' : 'Registrar consumo'}</button>
     <Recuperacion escritura={escritura} />
   </form>;
@@ -566,7 +519,7 @@ function Dano({ actorId, articulo, sitio }) {
   }}>
     <p className="text-sm">Pasa piezas aptas sin apartar a dañadas. No se dan de baja: quedan separadas y con una incidencia. Si la dañada está apartada, libera primero ese apartado.</p>
     <CampoCantidad id={base + 'cantidad'} etiqueta="Piezas dañadas" valor={valores.cantidad} alCambiar={valor => cambiar('cantidad', valor)} error={errorDe(formulario.errores, escritura, 'cantidad')} />
-    <CampoTexto id={base + 'motivo'} etiqueta="¿Qué daño tiene?" valor={valores.motivo} alCambiar={valor => cambiar('motivo', valor)} error={errorDe(formulario.errores, escritura, 'motivo')} />
+    <CampoTexto id={base + 'motivo'} etiqueta="¿Qué daño tiene?" ejemplo="costura abierta en la manga" valor={valores.motivo} alCambiar={valor => cambiar('motivo', valor)} error={errorDe(formulario.errores, escritura, 'motivo')} />
     <button type="submit" className={secundario + ' justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Registrando…' : 'Separar por daño'}</button>
     <Recuperacion escritura={escritura} />
   </form>;
@@ -618,7 +571,7 @@ function Diferencia({ actorId, articulo, sitio }) {
   }}>
     <p className="text-sm">Si lo que cuentas no coincide con lo registrado, déjalo anotado. El saldo no cambia: la corrección la decide Administración.</p>
     <CampoCantidad id={base + 'cantidad'} etiqueta="Piezas de diferencia" valor={valores.cantidad} alCambiar={valor => cambiar('cantidad', valor)} error={errorDe(formulario.errores, escritura, 'cantidad')} />
-    <CampoTexto id={base + 'descripcion'} etiqueta="¿Qué encontraste?" maximo={240} valor={valores.descripcion} alCambiar={valor => cambiar('descripcion', valor)} error={errorDe(formulario.errores, escritura, 'descripcion')} />
+    <CampoTexto id={base + 'descripcion'} etiqueta="¿Qué encontraste?" ejemplo="hay 2 togas menos en el estante" maximo={240} valor={valores.descripcion} alCambiar={valor => cambiar('descripcion', valor)} error={errorDe(formulario.errores, escritura, 'descripcion')} />
     <button type="submit" className={secundario + ' justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Registrando…' : 'Reportar diferencia'}</button>
     <Recuperacion escritura={escritura} />
   </form>;
@@ -630,7 +583,7 @@ export function TablaMovimientos({ filas, alAbrir }) {
   return <TablaAdaptable etiqueta="Movimientos" columnas={[['Constancia'], ['Fecha'], ['Movimiento'], ['Artículo'], ['Cantidad', true], ['Detalle'], ['Registró']]}
     filas={filas.map(fila => ({ ...fila, clave: fila.id }))}
     presentar={fila => [
-      alAbrir ? <button key="r" type="button" className="min-h-11 font-semibold underline" aria-label={'Ver constancia ' + fila.referencia} onClick={() => alAbrir(fila.id)}>{fila.referencia}</button> : fila.referencia,
+      alAbrir ? <button key="r" type="button" className={buttonVariants({ variant: 'link' })} aria-label={'Ver constancia ' + fila.referencia} onClick={() => alAbrir(fila.id)}>{fila.referencia}</button> : fila.referencia,
       fechaColombiana(fila.fecha), tiposMovimiento[fila.tipo] ?? 'Movimiento', fila.articulo + ' · ' + fila.ubicacion, fila.cantidad,
       [fila.motivo, fila.ceremonia, fila.persona && !fila.motivo.endsWith(fila.persona) ? fila.persona : null, detalleCondicion(fila.detalle)].filter(Boolean).join(' · '), fila.actor,
     ]} />;
@@ -644,18 +597,18 @@ function Movimientos({ actorId, ubicaciones, filtros, actualizar }) {
   const rango = datos ? paginaDe(datos.meta) : null;
   const [masFiltros, fijarMasFiltros] = useState(false);
   const activos = [filtros.tipo, ubicaciones.length > 1 ? filtros.ubicacion : ''].filter(Boolean).length;
-  const extra = 'gap-1 text-sm font-semibold sm:grid ' + (masFiltros ? 'grid' : 'hidden');
+  const extra = masFiltros ? '' : 'max-sm:!hidden';
   return <>
     {filtros.de && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-primary/40 bg-card p-4">
       <p className="font-semibold">Solo movimientos de {datos?.data[0]?.articulo ?? 'el artículo elegido'}</p>
       <button type="button" className={secundario} onClick={() => actualizar({ de: '', pagina: '' })}>Ver todos los movimientos</button>
     </div>}
-    <form className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={evento => {
+    <form className="panel-filtros" onSubmit={evento => {
       evento.preventDefault();
       actualizar({ q: String(new FormData(evento.currentTarget).get('q') ?? '').trim(), pagina: '' });
     }}>
-      <label className="grid gap-1 text-sm font-semibold" htmlFor="buscar-movimientos">Artículo, motivo o persona
-        <input id="buscar-movimientos" name="q" defaultValue={filtros.q} className={control} autoComplete="off" />
+      <label htmlFor="buscar-movimientos">Artículo, motivo o persona
+        <input id="buscar-movimientos" name="q" type="search" placeholder="Ejemplo: birrete" defaultValue={filtros.q} className={control} autoComplete="off" />
       </label>
       <button type="button" className={secundario + ' sm:hidden'} aria-expanded={masFiltros} onClick={() => fijarMasFiltros(valor => !valor)}>{masFiltros ? 'Ocultar filtros' : 'Más filtros' + (activos ? ` (${activos})` : '')}</button>
       <label className={extra} htmlFor="tipo-movimientos">Movimiento
@@ -670,7 +623,7 @@ function Movimientos({ actorId, ubicaciones, filtros, actualizar }) {
           {ubicaciones.map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}
         </select>
       </label>}
-      <div className="flex items-end"><button type="submit" className={secundario}>Buscar</button></div>
+      <button type="submit" className={primario}>Buscar</button>
     </form>
     <AvisoInventario consulta={consulta} vacio={datos?.data.length === 0 ? (filtros.q || filtros.tipo ? 'No hay movimientos con esos datos.' : 'Todavía no hay movimientos registrados.') : ''} />
     {datos && datos.data.length > 0 && <TablaMovimientos filas={datos.data} alAbrir={id => actualizar({ movimiento: id })} />}
@@ -685,7 +638,7 @@ function DetalleMovimiento({ actorId, titulo, id, alVolver }) {
   const fila = datosAutorizados(consulta)?.data;
   const saldo = fila?.saldo;
   return <>
-    <button type="button" className="min-h-11 font-semibold underline" onClick={alVolver}>Volver a movimientos</button>
+    <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={alVolver}><ArrowLeft aria-hidden="true" />Volver a movimientos</button>
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo={fila ? `Constancia ${fila.referencia}` : 'Constancia'} icono={ScrollText} ayuda={<AyudaModulo id="movimientos-taller" />}
       descripcion={fila ? `${tiposMovimiento[fila.tipo] ?? 'Movimiento'} · ${fechaColombiana(fila.fecha)}` : 'Detalle de un movimiento.'} />
     <AvisoInventario consulta={consulta} />
@@ -742,7 +695,7 @@ export function PrendasFisicas({ actorId, ceremoniaId, ceremonia, alAbrirTrabajo
         <div key="p"><strong className="block">{fila.articulo}</strong><span className="block text-sm text-muted-foreground">{fila.finalidad}</span></div>,
         fila.confirmadas, fila.apartadas, fila.entregadas, fila.pendientes_devolucion, vigente && fila.por_cubrir, <div key="d">{disponibles(fila)}</div>,
         vigente && (fila.faltantes === null ? sinDato('Sin contar') : fila.faltantes > 0 ? <strong key="f" className="text-error">{fila.faltantes}</strong> : 0),
-        <button key="b" id={base + fila.id} type="button" className={claseOpcion} aria-expanded={abierta === fila.id}
+        <button key="b" id={base + fila.id} type="button" className={secundario} aria-expanded={abierta === fila.id}
           aria-label={'Gestionar ' + fila.articulo + ' de ' + fila.finalidad} onClick={() => fijarAbierta(actual => actual === fila.id ? null : fila.id)}>Gestionar</button>,
       ].filter(valor => valor !== false)}
       detalle={fila => fila.id === abierta && <Desplegado id={base + 'panel' + fila.id} titulo={fila.articulo + ' · ' + fila.finalidad} subtitulo={ceremonia}
@@ -764,7 +717,7 @@ function DetallePrendaFisica({ actorId, fila, ceremonia, cancelada, alAbrirTraba
     <p className="text-sm">{cancelada ? `Se habían confirmado ${fila.confirmadas}.` : fila.confirmadas === 1 ? 'Se necesita 1.' : `Se necesitan ${fila.confirmadas}.`} Apartadas para ceremonias {fila.apartadas}, entregadas {fila.entregadas}, prestadas {fila.prestadas} (devueltas {fila.devueltas}).{!cancelada && (fila.por_cubrir === 1 ? ' Falta 1 por cubrir.' : ` Faltan ${fila.por_cubrir} por cubrir.`)}</p>
     {fila.produccion && <p className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
       <span>Producción: {fila.listas === 1 ? '1 lista' : `${fila.listas} listas`}, {fila.ingresadas} ya en el inventario.{fila.por_ingresar > 0 ? ` Sin llevar al inventario: ${fila.por_ingresar}.` : ''}</span>
-      {alAbrirTrabajo && <button type="button" className="min-h-11 font-semibold underline" onClick={() => alAbrirTrabajo(fila.id)}>{fila.por_ingresar > 0 ? 'Llevarlas al inventario' : 'Ver trabajo'}</button>}
+      {alAbrirTrabajo && <button type="button" className={buttonVariants({ variant: 'link' })} onClick={() => alAbrirTrabajo(fila.id)}>{fila.por_ingresar > 0 ? 'Llevarlas al inventario' : 'Ver trabajo'}</button>}
     </p>}
     {porContar.length > 0 && alContar && <div className="flex flex-wrap items-center gap-2 rounded-lg border border-aviso bg-aviso-suave p-3 text-sm">
       <p>Sin contar todavía: no se sabe cuántas hay.</p>
@@ -774,7 +727,7 @@ function DetallePrendaFisica({ actorId, fila, ceremonia, cancelada, alAbrirTraba
     {!cancelada && fila.articulo_activo && fila.por_cubrir > 0 && <Apartar actorId={actorId} fila={fila} ceremonia={ceremonia} />}
     {!cancelada && fila.por_cubrir === 0 && <p role="status" className="text-sm font-semibold">Esta necesidad ya está cubierta.</p>}
     {conPendientes.map(apartado => <Apartado key={apartado.id} actorId={actorId} fila={fila} ceremonia={ceremonia} apartado={apartado} cancelada={cancelada} alAbrirTrabajo={alAbrirTrabajo} />)}
-    {fila.custodias.length > 0 && <button type="button" className="min-h-11 justify-self-start font-semibold underline" onClick={() => irA('titulo-prestamos-ceremonia')}>Ir a las devoluciones pendientes</button>}
+    {fila.custodias.length > 0 && <button type="button" className={buttonVariants({ variant: 'link', className: 'justify-self-start' })} onClick={() => irA('titulo-prestamos-ceremonia')}>Ir a las devoluciones pendientes</button>}
   </>;
 }
 
@@ -873,10 +826,8 @@ function Salida({ actorId, fila, ceremonia, apartado, prestamo, alAbrirTrabajo }
   }}>
     <h4 className="font-semibold">{prestamo ? 'Prestar (vuelve después de la ceremonia)' : 'Entregar (es definitiva)'}</h4>
     <p className="text-sm">{prestamo ? 'Esta prenda se presta. Queda pendiente de devolución hasta que vuelva.' : 'Esta prenda se entrega y no vuelve al inventario.'}</p>
-    {fila.listas_sin_salida > 0 && personas.length > 0 && <fieldset className="flex flex-wrap gap-2"><legend className="mb-1 text-sm font-semibold">Para</legend>
-      <button type="button" className={claseOpcion} aria-pressed={valores.destino === 'grupo'} onClick={() => cambiar('destino', 'grupo')}>El grupo</button>
-      <button type="button" className={claseOpcion} aria-pressed={valores.destino === 'persona'} onClick={() => cambiar('destino', 'persona')}>Un graduando</button>
-    </fieldset>}
+    {fila.listas_sin_salida > 0 && personas.length > 0 && <SelectorVistas etiqueta="Para quién" actual={valores.destino} alElegir={destino => cambiar('destino', destino)}
+      opciones={[{ id: 'grupo', nombre: 'El grupo', icono: UsersRound }, { id: 'persona', nombre: 'Un graduando', icono: UserRound }]} />}
     {valores.destino === 'grupo' && <p className="text-sm">Del grupo hay {fila.listas_sin_salida === 1 ? '1 preparada' : `${fila.listas_sin_salida} preparadas`} sin despachar.</p>}
     {valores.destino === 'persona' && <label className="grid gap-1 text-sm font-semibold" htmlFor={base + 'persona'}>Graduando
       <select id={base + 'persona'} className={control} value={valores.persona} onChange={evento => cambiar('persona', evento.target.value)}
@@ -912,7 +863,7 @@ function Liberar({ actorId, fila, ceremonia, apartado }) {
   }}>
     <p className="text-sm">Las liberadas vuelven a estar disponibles para otras ceremonias. Lo entregado o prestado no cambia.</p>
     <CampoCantidad id={base + 'cantidad'} etiqueta="Cantidad a liberar" valor={valores.cantidad} alCambiar={valor => cambiar('cantidad', valor)} error={errorDe(formulario.errores, escritura, 'cantidad')} />
-    <CampoTexto id={base + 'motivo'} etiqueta="¿Por qué se liberan?" valor={valores.motivo} alCambiar={valor => cambiar('motivo', valor)} error={errorDe(formulario.errores, escritura, 'motivo')} />
+    <CampoTexto id={base + 'motivo'} etiqueta="¿Por qué se liberan?" ejemplo="cambió la cantidad de graduandos" valor={valores.motivo} alCambiar={valor => cambiar('motivo', valor)} error={errorDe(formulario.errores, escritura, 'motivo')} />
     <button type="submit" className={secundario + ' justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Registrando…' : 'Liberar'}</button>
     <Recuperacion escritura={escritura} />
   </form>;

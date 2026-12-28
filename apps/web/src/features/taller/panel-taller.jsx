@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Boxes, CalendarDays, Factory, GraduationCap, Home } from 'lucide-react';
+import { ArrowLeft, Boxes, CalendarDays, ClipboardList, Factory, GraduationCap, Home, Shirt } from 'lucide-react';
 import { cerrarConfirmacion, contarPendientes, PendientesDeComprobar, useConfirmacionesDe } from './escritura-taller';
-import { claseOpcion, esquemas, InventarioTaller, irA, PrendasFisicas } from './inventario-taller';
+import { esquemas, InventarioTaller, irA, PrendasFisicas } from './inventario-taller';
 import { useRegreso } from './regreso-taller';
 import { ArticulosPreparacion, ColaProduccion, DetalleProduccion, PrendasDePersona, PreparacionCeremonia } from './produccion-taller';
-import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo, GrupoEtiquetas } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import PanelOperativo from '@/shared/components/PanelOperativo';
 import { Paginador } from '@/shared/components/paginador';
@@ -13,6 +13,10 @@ import { useEstadoConexion } from '@/shared/components/indicador-conexion';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { accesoRetirado, datosAutorizados, etiquetasEstado, useTaller } from './cliente-taller';
+import { CampoFecha } from '@/shared/components/campo-fecha';
+import { Button, buttonVariants } from '@/shared/ui/button';
+import { Metrica } from '@/shared/components/metrica';
+import { SelectorVistas } from '@/shared/components/selector-vistas';
 
 const grupos = [{
   id: 'trabajo',
@@ -50,7 +54,7 @@ function AvisoConsulta({ consulta, generado }) {
     const fuera = accesoRetirado(consulta.error) && consulta.error?.estado === 404;
     return <div role="alert" className="rounded-lg border border-error px-4 py-3 text-sm">
       <p>{sesion ? 'Tu sesión ya no está disponible. Vuelve a ingresar.' : fuera ? 'Esa información ya no está en tu autorización.' : 'No se pudo consultar. Revisa la conexión y vuelve a intentar.'}</p>
-      {!sesion && !fuera && <button type="button" className="mt-3 min-h-11 rounded-md border px-4 font-semibold" onClick={() => void consulta.refetch()}>Reintentar</button>}
+      {!sesion && !fuera && <button type="button" className={buttonVariants({ variant: 'outline', className: 'mt-3' })} onClick={() => void consulta.refetch()}>Reintentar</button>}
     </div>;
   }
   if (consulta.isPending) return <p role="status">Consultando…</p>;
@@ -59,36 +63,31 @@ function AvisoConsulta({ consulta, generado }) {
 }
 
 function Conteos({ fila }) {
-  return <div className="mt-3 flex flex-wrap gap-2">
-    <EstadoOperativo tono="info" continuo>{fila.inscritos_efectivos === 1 ? '1 inscrito' : `${fila.inscritos_efectivos} inscritos`}</EstadoOperativo>
-    {fila.inscripciones_provisionales > 0 && <EstadoOperativo tono="aviso" continuo>{fila.inscripciones_provisionales === 1 ? '1 provisional' : `${fila.inscripciones_provisionales} provisionales`}</EstadoOperativo>}
-    <EstadoOperativo continuo>{fila.estimacion_asistentes === null ? 'Sin estimación' : `Estimación ${fila.estimacion_asistentes}`}</EstadoOperativo>
-    {fila.necesidades === 0 && fila.inscritos_efectivos > 0 && ['proximo', 'en_ejecucion'].includes(fila.estado) && <EstadoOperativo tono="aviso" continuo>Sin necesidades definidas</EstadoOperativo>}
-  </div>;
+  return <GrupoEtiquetas className="mt-3">
+    <EstadoOperativo tono="info">{fila.inscritos_efectivos === 1 ? '1 inscrito' : `${fila.inscritos_efectivos} inscritos`}</EstadoOperativo>
+    {fila.inscripciones_provisionales > 0 && <EstadoOperativo tono="aviso">{fila.inscripciones_provisionales === 1 ? '1 provisional' : `${fila.inscripciones_provisionales} provisionales`}</EstadoOperativo>}
+    <EstadoOperativo>{fila.estimacion_asistentes === null ? 'Sin estimación' : `Estimación ${fila.estimacion_asistentes}`}</EstadoOperativo>
+    {fila.necesidades === 0 && fila.inscritos_efectivos > 0 && ['proximo', 'en_ejecucion'].includes(fila.estado) && <EstadoOperativo tono="aviso">Sin necesidades definidas</EstadoOperativo>}
+  </GrupoEtiquetas>;
 }
 
 function TarjetaCeremonia({ fila, alAbrir }) {
-  return <article className="rounded-xl border bg-card p-4">
-    <div className="flex flex-wrap items-start justify-between gap-2">
-      <div className="min-w-0">
+  return <article className="flex h-full flex-col rounded-xl border bg-card p-4">
+    <EncabezadoTarjeta estado={<EstadoOperativo tono={fila.estado === 'cancelado' ? 'error' : 'neutro'}>{etiquetasEstado[fila.estado]}</EstadoOperativo>}>
         <h2 className="break-words font-heading text-xl font-semibold">{fila.nombre}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{fila.institucion}</p>
         <p className="mt-1 break-words text-sm">{contexto(fila) || 'Fecha por definir'}</p>
-      </div>
-      <EstadoOperativo tono={fila.estado === 'cancelado' ? 'error' : 'neutro'} continuo>{etiquetasEstado[fila.estado]}</EstadoOperativo>
-    </div>
+    </EncabezadoTarjeta>
     <Conteos fila={fila} />
-    <button type="button" id={'ver-ceremonia-' + fila.id} className="mt-4 min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground" aria-label={'Ver ceremonia ' + fila.nombre + ' · ' + fila.institucion} onClick={() => alAbrir(fila.id)}>Ver ceremonia</button>
+    <div className="mt-auto pt-4"><button type="button" id={'ver-ceremonia-' + fila.id} className={buttonVariants({ className: 'sm:w-full' })} aria-label={'Ver ceremonia ' + fila.nombre + ' · ' + fila.institucion} onClick={() => alAbrir(fila.id)}>Ver ceremonia</button></div>
   </article>;
 }
 
-function Campo({ id, etiqueta, children, clase = 'grid gap-1 text-sm font-semibold' }) {
-  return <label className={'min-w-[min(100%,14rem)] flex-1 ' + clase} htmlFor={id}>{etiqueta}{children}</label>;
+function Campo({ id, etiqueta, children, clase = '' }) {
+  return <label className={clase} htmlFor={id}>{etiqueta}{children}</label>;
 }
 
-const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
-// * El selector de calendario nativo toma el foco dentro del campo: el contorno se muestra en todo el control.
-const controlFecha = control + ' focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring';
+const control = 'campo-base bg-card';
 
 export default function PanelTaller({ identidad }) {
   const [parametros, fijarParametros] = useSearchParams();
@@ -171,19 +170,19 @@ function Agenda({ parametros, actualizar, consulta, titulo, volvioDe, alAbrir })
   // * En pantallas angostas los filtros se pliegan: la lista se ve sin desplazarse.
   const [masFiltros, fijarMasFiltros] = useState(false);
   const activos = ['fecha', 'institucion', 'sede', 'programacion'].filter(clave => leer(parametros, clave)).length;
-  const plegable = 'gap-1 text-sm font-semibold sm:grid ' + (masFiltros ? 'grid' : 'hidden');
+  const plegable = masFiltros ? '' : 'max-sm:!hidden';
   useRegreso(volvioDe && 'ver-ceremonia-' + volvioDe, Boolean(datos));
   return <>
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo="Ceremonias" icono={CalendarDays} ayuda={<AyudaModulo id="ceremonias-taller" />}
       descripcion="Busca la graduación por institución, nombre, fecha o sede." />
-    <form className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2" onSubmit={evento => {
+    <form className="panel-filtros xl:!grid-cols-3" onSubmit={evento => {
       evento.preventDefault();
       const datos = new FormData(evento.currentTarget);
       actualizar({ q: String(datos.get('q') ?? '').trim(), fecha: String(datos.get('fecha') ?? ''), pagina: '' });
     }}>
-      <Campo id="buscar-ceremonia" etiqueta="Nombre"><input id="buscar-ceremonia" name="q" defaultValue={leer(parametros, 'q')} className={control} autoComplete="off" /></Campo>
-      <button type="button" className="min-h-11 rounded-md border px-4 font-semibold sm:hidden" aria-expanded={masFiltros} onClick={() => fijarMasFiltros(valor => !valor)}>{masFiltros ? 'Ocultar filtros' : 'Más filtros' + (activos ? ` (${activos})` : '')}</button>
-      <Campo id="fecha-ceremonia" etiqueta="Fecha" clase={plegable}><input id="fecha-ceremonia" name="fecha" type="date" defaultValue={leer(parametros, 'fecha')} className={controlFecha} /></Campo>
+      <Campo id="buscar-ceremonia" etiqueta="Nombre"><input id="buscar-ceremonia" name="q" type="search" placeholder="Ejemplo: Colegio San José" defaultValue={leer(parametros, 'q')} className={control} autoComplete="off" /></Campo>
+      <button type="button" className={buttonVariants({ variant: 'outline', className: 'sm:hidden' })} aria-expanded={masFiltros} onClick={() => fijarMasFiltros(valor => !valor)}>{masFiltros ? 'Ocultar filtros' : 'Más filtros' + (activos ? ` (${activos})` : '')}</button>
+      <Campo id="fecha-ceremonia" etiqueta="Fecha" clase={plegable}><CampoFecha id="fecha-ceremonia" name="fecha" defaultValue={leer(parametros, 'fecha')} /></Campo>
       <Campo id="institucion-ceremonia" etiqueta="Institución" clase={plegable}>
         <select id="institucion-ceremonia" className={control} value={leer(parametros, 'institucion')} onChange={evento => actualizar({ institucion: evento.target.value, sede: '', pagina: '' })}>
           <option value="">Todas</option>
@@ -203,18 +202,18 @@ function Agenda({ parametros, actualizar, consulta, titulo, volvioDe, alAbrir })
           <option value="cancelada">Canceladas</option>
         </select>
       </Campo>
-      <div className="flex items-end"><button type="submit" className="min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground">Buscar</button></div>
+      <Button type="submit">Buscar</Button>
     </form>
     <AvisoConsulta consulta={consulta} generado={datos?.generado_en} />
     {datos?.total === 0 && <p className="rounded-xl border bg-card p-4">No hay ceremonias con esos datos.</p>}
-    <div className="grid gap-3">{datos?.data.map(fila => <TarjetaCeremonia key={fila.id} fila={fila} alAbrir={alAbrir} />)}</div>
+    <div className="grid gap-3 lg:grid-cols-2">{datos?.data.map(fila => <TarjetaCeremonia key={fila.id} fila={fila} alAbrir={alAbrir} />)}</div>
     {datos && <Paginador pagina={datos.current_page} ultima={datos.last_page} total={datos.total}
       desde={datos.from} hasta={datos.to} ocupado={consulta.isFetching} etiqueta="Páginas de ceremonias"
       cambiar={pagina => actualizar({ pagina: pagina <= 1 ? '' : pagina })} />}
   </>;
 }
 
-const partes = [['necesidades', 'Necesidades'], ['prendas', 'Prendas físicas'], ['graduandos', 'Graduandos']];
+const partes = [{ id: 'necesidades', nombre: 'Necesidades', icono: ClipboardList }, { id: 'prendas', nombre: 'Prendas físicas', icono: Shirt }, { id: 'graduandos', nombre: 'Graduandos', icono: GraduationCap }];
 
 /** Ficha de una ceremonia: resumen y un apartado a la vez. */
 function Graduandos({ consulta, detalle, titulo, buscar, alBuscar, alPaginar, alVolver, alAbrir, alAbrirTrabajo, alContar, actorId, ceremoniaId, volvioDe, parte, alCambiarParte }) {
@@ -225,7 +224,7 @@ function Graduandos({ consulta, detalle, titulo, buscar, alBuscar, alPaginar, al
   const necesidades = datosAutorizados(useTaller(actorId, 'ceremonias/' + ceremoniaId + '/necesidades', {}, Boolean(ceremoniaId) && !retirado))?.data;
   const fisico = datosAutorizados(useTaller(actorId, 'ceremonias/' + ceremoniaId + '/inventario', {}, Boolean(ceremoniaId) && !retirado, esquemas.ceremonia))?.data;
   useRegreso(volvioDe && 'ver-graduando-' + volvioDe, Boolean(lista && necesidades && fisico));
-  const actual = partes.some(([id]) => id === parte) ? parte : 'necesidades';
+  const actual = partes.some(({ id }) => id === parte) ? parte : 'necesidades';
   // * El destino aparece al cambiar de apartado: el foco se mueve cuando ya está en pantalla.
   const [destino, fijarDestino] = useState('');
   useEffect(() => {
@@ -235,41 +234,36 @@ function Graduandos({ consulta, detalle, titulo, buscar, alBuscar, alPaginar, al
   }, [destino, actual]);
   const irAParte = (id, titulo) => { alCambiarParte(id); fijarDestino(titulo); };
   return <>
-    <button type="button" className="min-h-11 font-semibold underline" onClick={alVolver}>Volver a ceremonias</button>
+    <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={alVolver}><ArrowLeft aria-hidden="true" />Volver a ceremonias</button>
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo={fila?.nombre ?? 'Ceremonia'} icono={GraduationCap} ayuda={<AyudaModulo id="graduandos-taller" />}
       descripcion={fila ? `${fila.institucion}. ${contexto(fila)}` : 'Consulta los graduandos inscritos.'} />
     {fila && <Conteos fila={fila} />}
-    {!retirado && <ResumenCeremonia necesidades={necesidades} fisico={fisico} inscritos={fila?.inscritos_efectivos} cancelada={fila?.estado === 'cancelado'} alIr={irAParte} />}
-    <nav aria-label="Apartados de la ceremonia" className="flex flex-wrap gap-2">
-      {partes.map(([id, etiqueta]) => <button key={id} type="button" className={claseOpcion} aria-current={id === actual ? 'page' : undefined} onClick={() => alCambiarParte(id)}>{etiqueta}</button>)}
-    </nav>
+    {!retirado && <ResumenCeremonia necesidades={necesidades} fisico={fisico} inscritos={fila?.inscritos_efectivos} cancelada={fila?.estado === 'cancelado'} parte={actual} alIr={irAParte} />}
+    <SelectorVistas modo="vista" etiqueta="Apartados de la ceremonia" opciones={partes} actual={actual} alElegir={alCambiarParte} />
     {actual === 'necesidades' && ceremoniaId && <PreparacionCeremonia actorId={actorId} ceremoniaId={ceremoniaId} ceremonia={fila?.nombre ?? ''} cancelada={fila?.estado === 'cancelado'} alAbrirTrabajo={alAbrirTrabajo} />}
     {actual === 'prendas' && ceremoniaId && !retirado && <PrendasFisicas actorId={actorId} ceremoniaId={ceremoniaId} ceremonia={fila?.nombre ?? ''} alAbrirTrabajo={alAbrirTrabajo} alContar={alContar} />}
     {actual === 'graduandos' && <><h2 id="titulo-graduandos" className="scroll-mt-20 font-heading text-xl font-semibold">Graduandos</h2>
     <AvisoConsulta consulta={detalle.isError ? detalle : consulta} generado={lista?.generado_en ?? datosAutorizados(detalle)?.generado_en} />
-    <form className="flex flex-wrap items-end gap-3" onSubmit={evento => {
+    <form className="panel-busqueda" onSubmit={evento => {
       evento.preventDefault();
       alBuscar(String(new FormData(evento.currentTarget).get('buscar') ?? '').trim());
     }}>
-      <Campo id="buscar-graduando" etiqueta="Nombre del graduando"><input id="buscar-graduando" name="buscar" defaultValue={buscar} className={control} autoComplete="off" /></Campo>
-      <button type="submit" className="min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground">Buscar</button>
+      <Campo id="buscar-graduando" etiqueta="Nombre del graduando"><input id="buscar-graduando" name="buscar" type="search" placeholder="Ejemplo: María Gómez" defaultValue={buscar} className={control} autoComplete="off" /></Campo>
+      <Button type="submit">Buscar</Button>
     </form>
     {lista?.total === 0 && <p className="rounded-xl border bg-card p-4">{buscar ? 'No hay inscritos con ese nombre.' : 'Esta ceremonia no tiene inscritos.'}</p>}
-    <ul className="grid gap-3">
+    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {lista?.data.map(persona => <li key={persona.id}>
-        <article className="rounded-xl border bg-card p-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="break-words text-lg font-semibold">{persona.nombre}</h2>
+        <article className="flex h-full flex-col rounded-xl border bg-card p-4">
+          <EncabezadoTarjeta estado={persona.clasificacion === 'provisional' && <EstadoOperativo tono="aviso">Provisional</EstadoOperativo>}>
+              <h2 className="text-lg font-semibold">{persona.nombre}</h2>
               <p className="text-sm text-muted-foreground">{persona.programa || 'Sin programa'}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {persona.clasificacion === 'provisional' && <EstadoOperativo tono="aviso" continuo>Provisional</EstadoOperativo>}
-              {persona.coincidencia === 'distinguible' && <EstadoOperativo tono="info" continuo>Otro programa</EstadoOperativo>}
-              {persona.coincidencia === 'indistinguible' && <EstadoOperativo tono="aviso" continuo>Nombre repetido</EstadoOperativo>}
-            </div>
-          </div>
-          <button type="button" id={'ver-graduando-' + persona.id} className="mt-4 min-h-11 rounded-md border px-4 font-semibold" aria-label={'Ver detalle de ' + persona.nombre} onClick={() => alAbrir(persona.id)}>Ver detalle</button>
+          </EncabezadoTarjeta>
+          <GrupoEtiquetas className="mt-3">
+              {persona.coincidencia === 'distinguible' && <EstadoOperativo tono="info">Otro programa</EstadoOperativo>}
+              {persona.coincidencia === 'indistinguible' && <EstadoOperativo tono="aviso">Nombre repetido</EstadoOperativo>}
+          </GrupoEtiquetas>
+          <div className="mt-auto pt-4"><button type="button" id={'ver-graduando-' + persona.id} className={buttonVariants({ variant: 'outline', className: 'sm:w-full' })} aria-label={'Ver detalle de ' + persona.nombre} onClick={() => alAbrir(persona.id)}>Ver detalle</button></div>
         </article>
       </li>)}
     </ul>
@@ -285,32 +279,31 @@ function Persona({ consulta, detalle, titulo, alVolver, actorId, ceremoniaId, re
   const fila = retirado ? undefined : datosAutorizados(consulta)?.data;
   const ceremonia = retirado ? undefined : datosAutorizados(detalle)?.data;
   return <>
-    <button type="button" className="min-h-11 font-semibold underline" onClick={alVolver}>Volver a los graduandos</button>
+    <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={alVolver}><ArrowLeft aria-hidden="true" />Volver a los graduandos</button>
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo={fila?.nombre ?? 'Graduando'} icono={GraduationCap}
       descripcion={ceremonia ? `${ceremonia.institucion}. ${ceremonia.nombre}. ${contexto(ceremonia)}` : 'Detalle de la inscripción.'} />
     <AvisoConsulta consulta={accesoRetirado(consulta.error) ? consulta : detalle.isError ? detalle : consulta} generado={datosAutorizados(consulta)?.generado_en} />
     {fila && <article className="rounded-xl border bg-card p-4">
-      <p>{fila.programa || 'Sin programa'}</p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <EstadoOperativo tono={fila.clasificacion === 'provisional' ? 'aviso' : 'info'} continuo>{fila.clasificacion === 'provisional' ? 'Provisional' : 'Inscrito'}</EstadoOperativo>
-        {fila.coincidencia === 'distinguible' && <EstadoOperativo continuo>Se distingue por el programa</EstadoOperativo>}
-      </div>
+      <EncabezadoTarjeta estado={<EstadoOperativo tono={fila.clasificacion === 'provisional' ? 'aviso' : 'info'}>{fila.clasificacion === 'provisional' ? 'Provisional' : 'Inscrito'}</EstadoOperativo>}>
+        <p>{fila.programa || 'Sin programa'}</p>
+      </EncabezadoTarjeta>
+      <GrupoEtiquetas className="mt-3">{fila.coincidencia === 'distinguible' && <EstadoOperativo>Se distingue por el programa</EstadoOperativo>}</GrupoEtiquetas>
       {fila.aviso && <p className="mt-3" role="status">{fila.aviso}</p>}
       <PrendasDePersona actorId={actorId} ceremoniaId={ceremoniaId} registroId={registroId} />
     </article>}
   </>;
 }
 
-function Cifra({ etiqueta, valor, tono, alAbrir }) {
-  const conocido = valor !== null && valor !== undefined;
-  return <button type="button" className={'rounded-xl border bg-card p-3 text-left ' + (tono === 'aviso' && conocido && valor > 0 ? 'border-aviso bg-aviso-suave' : '')} onClick={alAbrir}>
-    <span className="block font-heading text-2xl font-bold tabular-nums">{conocido ? valor : <><span aria-hidden="true">—</span><span className="sr-only">Sin dato todavía</span></>}</span>
-    <span className="block text-sm">{etiqueta}</span>
-  </button>;
+function Cifra({ tono, valor, ...resto }) {
+  return <Metrica {...resto} valor={valor} alerta={tono === 'aviso' && valor > 0} />;
 }
 
 /** Cómo va la ceremonia, con acceso directo a cada apartado. */
-function ResumenCeremonia({ necesidades, fisico, inscritos, cancelada, alIr }) {
+function ResumenCeremonia({ necesidades, fisico, inscritos, cancelada, parte, alIr }) {
+  // * Varias cifras llevan al mismo apartado: se marca la que se pulsó.
+  const [elegida, elegir] = useState('');
+  const actual = parte !== 'prendas' ? parte : ['cubrir', 'faltantes', 'prestadas'].includes(elegida) ? elegida : cancelada ? 'prestadas' : 'cubrir';
+  const ir = (cifra, apartado, destino) => () => { elegir(cifra); alIr(apartado, destino); };
   const piezas = fisico?.filter(item => item.admite_inventario);
   const suma = campo => piezas ? piezas.reduce((total, item) => total + item[campo], 0) : null;
   // * Si alguna prenda no tiene conteo, el total de faltantes no se conoce.
@@ -319,15 +312,15 @@ function ResumenCeremonia({ necesidades, fisico, inscritos, cancelada, alIr }) {
   if (!cancelada && necesidades?.length === 0) {
     return <p className="rounded-xl border border-aviso bg-aviso-suave p-3 text-sm">Esta ceremonia todavía no tiene necesidades definidas. {inscritos === 1 ? 'Hay 1 inscrito.' : inscritos > 0 ? `Hay ${inscritos} inscritos.` : ''}</p>;
   }
-  return <nav aria-label="Resumen de la ceremonia" className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+  return <nav aria-label="Resumen de la ceremonia" className="grid grid-cols-2 gap-2 max-lg:[&>:last-child:nth-child(odd)]:col-span-2 lg:grid-cols-5">
     {/* * Cancelada: nada queda por cubrir; solo importa lo que aún debe volver. */}
     {!cancelada && <>
-    <Cifra etiqueta="Por definir" valor={necesidades ? necesidades.filter(item => item.estado_necesidad === 'por_definir').length : null} tono="aviso" alAbrir={() => alIr('necesidades', 'titulo-necesidades')} />
-    <Cifra etiqueta="Prendas por cubrir" valor={suma('por_cubrir')} alAbrir={() => alIr('prendas', 'titulo-prendas-fisicas')} />
-    <Cifra etiqueta={faltantes === null && piezas ? 'Faltantes (hay sin contar)' : 'Faltantes'} valor={faltantes} tono="aviso" alAbrir={() => alIr('prendas', 'titulo-prendas-fisicas')} />
+    <Cifra etiqueta="Por definir" valor={necesidades ? necesidades.filter(item => item.estado_necesidad === 'por_definir').length : null} tono="aviso" actual={actual === 'necesidades'} alAbrir={ir('necesidades', 'necesidades', 'titulo-necesidades')} />
+    <Cifra etiqueta="Prendas por cubrir" valor={suma('por_cubrir')} actual={actual === 'cubrir'} alAbrir={ir('cubrir', 'prendas', 'titulo-prendas-fisicas')} />
+    <Cifra etiqueta={faltantes === null && piezas ? 'Faltantes (hay sin contar)' : 'Faltantes'} valor={faltantes} tono="aviso" actual={actual === 'faltantes'} alAbrir={ir('faltantes', 'prendas', 'titulo-prendas-fisicas')} />
     </>}
-    <Cifra etiqueta="Prestadas por recibir" valor={suma('pendientes_devolucion')} tono="aviso" alAbrir={() => alIr('prendas', suma('pendientes_devolucion') > 0 ? 'titulo-prestamos-ceremonia' : 'titulo-prendas-fisicas')} />
-    <Cifra etiqueta="Graduandos" valor={inscritos} alAbrir={() => alIr('graduandos', 'titulo-graduandos')} />
+    <Cifra etiqueta="Prestadas por recibir" valor={suma('pendientes_devolucion')} tono="aviso" actual={actual === 'prestadas'} alAbrir={ir('prestadas', 'prendas', suma('pendientes_devolucion') > 0 ? 'titulo-prestamos-ceremonia' : 'titulo-prendas-fisicas')} />
+    <Cifra etiqueta="Graduandos" valor={inscritos} actual={actual === 'graduandos'} alAbrir={ir('graduandos', 'graduandos', 'titulo-graduandos')} />
   </nav>;
 }
 
@@ -350,7 +343,7 @@ function PanelPrincipal({ identidad, disponible, consulta, titulo, actualizar })
       <Cifra etiqueta="Trabajos por revisar" valor={produccion.revisiones} tono="aviso" alAbrir={() => abrirCola('revision')} />
       <Cifra etiqueta="Con riesgo de retraso" valor={produccion.con_riesgo} tono="aviso" alAbrir={() => abrirCola('riesgo')} />
     </div>}
-    {porRecibir > 0 && <button type="button" className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-xl border border-aviso bg-aviso-suave p-3 text-left"
+    {porRecibir > 0 && <button type="button" className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-aviso bg-aviso-suave p-3 text-left transition duration-150 hover:shadow-md active:scale-[.99]"
       onClick={() => actualizar({ seccion: 'inventario', ubicacion: custodias[0].ubicacion_id, vista: '', articulo: '' })}>
       <span className="font-semibold">{porRecibir === 1 ? '1 prenda prestada por recibir' : `${porRecibir} prendas prestadas por recibir`}</span>
       <span className="text-sm font-semibold underline">Registrar devoluciones</span>
@@ -358,26 +351,26 @@ function PanelPrincipal({ identidad, disponible, consulta, titulo, actualizar })
     {cola?.data.length > 0 && <section className="grid gap-2" aria-labelledby="titulo-atencion">
       <h2 id="titulo-atencion" className="font-heading text-xl font-semibold">Para trabajar, desde el plazo más próximo</h2>
       <ul className="grid gap-2 lg:grid-cols-2">{cola.data.slice(0, 4).map(trabajo => <li key={trabajo.id}>
-        <button type="button" className={'grid h-full w-full gap-1 rounded-xl border bg-card p-3 text-left ' + (trabajo.plazo_estado === 'vencido' || trabajo.estimacion.riesgo_jornadas > 0 ? 'border-aviso' : '')}
+        <button type="button" className={'opcion-tarjeta content-start gap-1 ' + (trabajo.plazo_estado === 'vencido' || trabajo.estimacion.riesgo_jornadas > 0 ? '!border-aviso' : '')}
           onClick={() => actualizar({ seccion: 'produccion', trabajo: trabajo.id, vista: '' })}>
           <span className="break-words font-semibold">{[trabajo.articulo, trabajo.variante].filter(Boolean).join(' ') || trabajo.finalidad} · {trabajo.finalidad}</span>
           <span className="break-words text-sm">{trabajo.ceremonia}</span>
           <span className="text-sm text-muted-foreground">{trabajo.saldos.pendientes === 1 ? '1 pendiente' : `${trabajo.saldos.pendientes} pendientes`} · {trabajo.plazo ? `Plazo ${fechaColombiana(trabajo.plazo)}` : 'Plazo por definir'}</span>
-          <span className="flex flex-wrap gap-2">
-            {trabajo.plazo_estado === 'vencido' && <EstadoOperativo tono="aviso" continuo>Plazo vencido</EstadoOperativo>}
-            {trabajo.estimacion.riesgo_jornadas > 0 && <EstadoOperativo tono="aviso" continuo>Riesgo de retraso</EstadoOperativo>}
-            {trabajo.diferencias.length > 0 && <EstadoOperativo tono="aviso" continuo>Por revisar</EstadoOperativo>}
-            {trabajo.avisos.length > 0 && <EstadoOperativo tono="aviso" continuo>Aviso de material</EstadoOperativo>}
+          <span className="mt-auto flex flex-wrap items-center justify-center gap-2 pt-1 empty:hidden">
+            {trabajo.plazo_estado === 'vencido' && <EstadoOperativo tono="aviso">Plazo vencido</EstadoOperativo>}
+            {trabajo.estimacion.riesgo_jornadas > 0 && <EstadoOperativo tono="aviso">Riesgo de retraso</EstadoOperativo>}
+            {trabajo.diferencias.length > 0 && <EstadoOperativo tono="aviso">Por revisar</EstadoOperativo>}
+            {trabajo.avisos.length > 0 && <EstadoOperativo tono="aviso">Aviso de material</EstadoOperativo>}
           </span>
         </button>
       </li>)}</ul>
-      {cola.total > 4 && <button type="button" className="min-h-11 justify-self-start font-semibold underline" onClick={() => abrirCola('pendiente')}>Ver los {cola.total} trabajos pendientes</button>}
+      {cola.total > 4 && <button type="button" className={buttonVariants({ variant: 'link', className: 'justify-self-start' })} onClick={() => abrirCola('pendiente')}>Ver los {cola.total} trabajos pendientes</button>}
     </section>}
-    {produccion?.sin_estimacion > 0 && <button type="button" className="min-h-11 justify-self-start font-semibold underline" onClick={() => abrirCola('sin_estimacion')}>{produccion.sin_estimacion === 1 ? 'Hay 1 trabajo sin estimación.' : `Hay ${produccion.sin_estimacion} trabajos sin estimación.`}</button>}
+    {produccion?.sin_estimacion > 0 && <button type="button" className={buttonVariants({ variant: 'link', className: 'justify-self-start' })} onClick={() => abrirCola('sin_estimacion')}>{produccion.sin_estimacion === 1 ? 'Hay 1 trabajo sin estimación.' : `Hay ${produccion.sin_estimacion} trabajos sin estimación.`}</button>}
     <h2 className="font-heading text-xl font-semibold">Próximas ceremonias</h2>
     {datos?.ambito === 'con_ceremonias' && datos.ceremonias.length === 0 && <p className="rounded-xl border bg-card p-4">No hay ceremonias próximas. En Ceremonias puedes revisar el historial y las canceladas.</p>}
     <div className="grid gap-3 lg:grid-cols-2">{datos?.ceremonias.map(item => <TarjetaCeremonia key={item.id} fila={item} alAbrir={id => actualizar({ seccion: 'ceremonias', ceremonia: id })} />)}</div>
-    {datos?.hay_mas && <button type="button" className="min-h-11 font-semibold underline" onClick={() => actualizar({ seccion: 'ceremonias' })}>Ver todas las ceremonias</button>}
+    {datos?.hay_mas && <button type="button" className={buttonVariants({ variant: 'link' })} onClick={() => actualizar({ seccion: 'ceremonias' })}>Ver todas las ceremonias</button>}
     <p className="text-sm text-muted-foreground">Los inscritos de cada ceremonia no son prendas. Las cantidades de producción salen solo de necesidades confirmadas.</p>
   </>;
 }

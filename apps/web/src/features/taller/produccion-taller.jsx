@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Factory, Shirt } from 'lucide-react';
-import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { AlertTriangle, ArrowLeft, Factory, Shirt, UserRound, UsersRound } from 'lucide-react';
+import { EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo, GrupoEtiquetas } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
@@ -8,15 +8,18 @@ import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana
 import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { accesoRetirado, cantidadEntera, datosAutorizados, etiquetasFabricacion, useTaller, validarCantidad } from './cliente-taller';
 import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
-import { claseOpcion, LlevarAlInventario } from './inventario-taller';
+import { LlevarAlInventario } from './inventario-taller';
 import { useRegreso } from './regreso-taller';
+import { CampoFecha } from '@/shared/components/campo-fecha';
+import { buttonVariants } from '@/shared/ui/button';
+import { SelectorVistas } from '@/shared/components/selector-vistas';
+import { filtrosProduccion } from './filtros-produccion';
 
-const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
-// * El selector de calendario nativo toma el foco dentro del campo: el contorno se muestra en todo el control.
-const controlFecha = control + ' focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring';
-const primario = 'min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-60';
-const secundario = 'min-h-11 rounded-md border px-4 font-semibold disabled:opacity-60';
+const control = 'campo-base bg-card';
+const primario = buttonVariants();
+const secundario = buttonVariants({ variant: 'outline' });
 const etiquetasCampo = { color: 'Color', talla: 'Talla', medida_prenda: 'Medida de la prenda', bordado: 'Bordado', texto: 'Texto' };
+const ejemplosCampo = { color: 'azul', talla: 'M', medida_prenda: '1,20 m de largo', bordado: 'María Gómez', texto: 'Promoción 2027' };
 // * Lo que normalmente es distinto en cada persona. El color suele compartirse.
 const camposPersonales = ['bordado', 'texto', 'medida_prenda', 'talla'];
 const textoCancelada = 'La ceremonia está cancelada: no se prepara nada nuevo. El historial y las devoluciones siguen disponibles.';
@@ -61,36 +64,34 @@ export function ColaProduccion({ actorId, filtros, alAbrir, alFiltrar, alPaginar
   return <>
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo="Producción" icono={Factory} ayuda={<AyudaModulo id="produccion-taller" />}
       descripcion="Primero lo que tiene unidades pendientes, desde el plazo más próximo." acciones={<button type="button" className={secundario} onClick={() => alFiltrar({ vista: 'articulos', trabajo: '', q: '' })}>Artículos</button>} />
-    <form className="flex flex-wrap items-end gap-3" onSubmit={evento => { evento.preventDefault(); alFiltrar({ q: String(new FormData(evento.currentTarget).get('q') ?? '').trim(), page: '' }); }}>
-      <label className="grid min-w-[min(100%,16rem)] flex-1 gap-1 text-sm font-semibold" htmlFor="buscar-produccion">Institución, ceremonia o prenda
-        <input id="buscar-produccion" name="q" defaultValue={filtros.q || ''} className={control} autoComplete="off" />
+    <form className="panel-busqueda" onSubmit={evento => { evento.preventDefault(); alFiltrar({ q: String(new FormData(evento.currentTarget).get('q') ?? '').trim(), page: '' }); }}>
+      <label htmlFor="buscar-produccion">Institución, ceremonia o prenda
+        <input id="buscar-produccion" name="q" type="search" placeholder="Ejemplo: toga, Colegio San José" defaultValue={filtros.q || ''} className={control} autoComplete="off" />
       </label>
       <button type="submit" className={primario}>Buscar</button>
     </form>
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Filtros de producción">
-      {[['', 'Todo'], ['pendiente', 'Pendientes'], ['listas', 'Listas'], ['revision', 'Por revisar'], ['riesgo', 'Riesgo'], ['sin_estimacion', 'Sin estimación']].map(([vista, etiqueta]) =>
-        <button key={etiqueta} type="button" className={claseOpcion} aria-pressed={(filtros.vista || '') === vista} onClick={() => alFiltrar({ vista, page: '' })}>{etiqueta}</button>)}
-    </div>
+    <SelectorVistas etiqueta="Filtros de producción" opciones={filtrosProduccion} actual={filtros.vista || ''} alElegir={vista => alFiltrar({ vista, page: '' })} />
     <Aviso consulta={consulta} />
     {datos?.total === 0 && <p className="rounded-xl border bg-card p-4">No hay trabajos con esos datos.</p>}
     <div className="grid gap-3 xl:grid-cols-2">{datos?.data.map(trabajo => {
       const pendientes = trabajo.cancelada ? 0 : trabajo.saldos.pendientes;
       const riesgo = trabajo.estimacion.riesgo_jornadas > 0;
       return <article key={trabajo.id} className={'flex flex-col rounded-xl border bg-card p-4 ' + (pendientes > 0 && (riesgo || trabajo.plazo_estado === 'vencido') ? 'border-aviso' : '')}>
-        <h2 className="break-words font-heading text-xl font-semibold">{nombreArticulo(trabajo)}</h2>
+        <EncabezadoTarjeta estado={trabajo.cancelada ? <EstadoOperativo tono="error">Ceremonia cancelada</EstadoOperativo>
+          : <EstadoOperativo tono={pendientes > 0 ? 'info' : 'exito'}>{pendientes > 0 ? `Pendientes ${pendientes} de ${trabajo.saldos.confirmadas}` : 'Todo listo'}</EstadoOperativo>}>
+          <h2 className="font-heading text-xl font-semibold">{nombreArticulo(trabajo)}</h2>
+        </EncabezadoTarjeta>
         {trabajo.articulo && <p className="break-words font-semibold">{trabajo.finalidad}</p>}
         <p className="mt-1">{trabajo.institucion} · {trabajo.ceremonia}</p>
         <p className="text-sm text-muted-foreground">Ceremonia {fechaColombiana(trabajo.fecha_ceremonia)} · {trabajo.plazo ? `Plazo ${fechaColombiana(trabajo.plazo)}` : 'Plazo por definir'}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {trabajo.cancelada ? <EstadoOperativo tono="error">Ceremonia cancelada</EstadoOperativo>
-            : <EstadoOperativo tono={pendientes > 0 ? 'info' : 'exito'}>{pendientes > 0 ? `Pendientes ${pendientes} de ${trabajo.saldos.confirmadas}` : 'Todo listo'}</EstadoOperativo>}
+        <GrupoEtiquetas className="mt-3">
           {pendientes > 0 && trabajo.plazo_estado === 'vencido' && <EstadoOperativo tono="aviso">Plazo vencido</EstadoOperativo>}
           {riesgo && <EstadoOperativo tono="aviso">Riesgo de retraso</EstadoOperativo>}
           {trabajo.diferencias.length > 0 && <EstadoOperativo tono="aviso">Por revisar</EstadoOperativo>}
           {pendientes > 0 && trabajo.estimacion.estado !== 'calculada' && <EstadoOperativo>Sin estimación</EstadoOperativo>}
-        </div>
+        </GrupoEtiquetas>
         {trabajo.avisos.map(aviso => <p key={aviso.id} className="mt-2 flex items-start gap-2 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />Aviso de material: {aviso.texto}</p>)}
-        <button type="button" id={'abrir-trabajo-' + trabajo.id} className={'mt-auto self-start ' + primario} aria-label={'Abrir trabajo ' + nombreArticulo(trabajo) + ' · ' + trabajo.finalidad + ' · ' + trabajo.ceremonia} onClick={() => alAbrir(trabajo.id)}>Abrir trabajo</button>
+        <div className="mt-auto pt-4"><button type="button" id={'abrir-trabajo-' + trabajo.id} className={buttonVariants({ className: 'sm:w-full' })} aria-label={'Abrir trabajo ' + nombreArticulo(trabajo) + ' · ' + trabajo.finalidad + ' · ' + trabajo.ceremonia} onClick={() => alAbrir(trabajo.id)}>Abrir trabajo</button></div>
       </article>;
     })}</div>
     {datos && <Paginador pagina={datos.current_page} ultima={datos.last_page} total={datos.total} desde={datos.from} hasta={datos.to} ocupado={consulta.isFetching} etiqueta="Páginas de producción" cambiar={alPaginar} />}
@@ -125,7 +126,7 @@ function CorregirAsignacion({ actorId, trabajo, persona, alCerrar }) {
     <CamposEspecificacion campos={trabajo.campos} valor={spec} alCambiar={fijarSpec} prefijo={'corregir-' + persona.registro_id + '-'} />
     <ErrorCampo id={'error-especificacion-' + persona.registro_id} texto={servidor.especificacion} />
     <label className="grid gap-1 text-sm font-semibold" htmlFor={idCausa}>Por qué se corrige
-      <input id={idCausa} className={control} value={causa} maxLength={120} onChange={evento => { fijarCausa(evento.target.value); fijarError(''); }} aria-invalid={Boolean(error || servidor.causa)} />
+      <input id={idCausa} placeholder="Ejemplo: cambió la talla" className={control} value={causa} maxLength={120} onChange={evento => { fijarCausa(evento.target.value); fijarError(''); }} aria-invalid={Boolean(error || servidor.causa)} />
       <ErrorCampo id={'error-' + idCausa} texto={error || servidor.causa} />
     </label>
     <div className="flex flex-wrap gap-2">
@@ -149,17 +150,14 @@ function GraduandosDelTrabajo({ actorId, trabajo }) {
       const { bordado, ...resto } = persona.especificacion ?? {};
       const corregible = !trabajo.cancelada && trabajo.integridad !== 'inconsistente' && persona.estado !== 'lista';
       const editando = corregible && abierta === persona.registro_id;
-      return <li key={persona.registro_id} className={'rounded-xl border bg-card p-4' + (editando ? ' sm:col-span-2 xl:col-span-3' : '')}>
-        <p className="break-words font-semibold">{persona.nombre}</p>
+      return <li key={persona.registro_id} className={'flex flex-col rounded-xl border bg-card p-4' + (editando ? ' sm:col-span-2 xl:col-span-3' : '')}>
+        <EncabezadoTarjeta estado={<EstadoOperativo tono={persona.estado === 'lista' ? 'exito' : 'info'}>{etiquetasFabricacion[persona.estado]} · {persona.cantidad}</EstadoOperativo>}><p className="font-semibold">{persona.nombre}</p></EncabezadoTarjeta>
         {persona.programa && <p className="text-sm text-muted-foreground">{persona.programa}</p>}
         {bordado && <p className="mt-2 break-words"><span className="text-sm text-muted-foreground">Bordado </span><strong className="text-lg">{bordado}</strong></p>}
         {textoEspecificacion(resto) && <p className="mt-1 break-words text-sm">{textoEspecificacion(resto)}</p>}
         {persona.especificacion_anterior && <p className="mt-2 rounded-lg border border-aviso bg-aviso-suave p-2 text-sm">La especificación cambió después de empezar esta prenda. Revísala.</p>}
-        <div className="mt-2 flex flex-wrap gap-2">
-          <EstadoOperativo tono={persona.estado === 'lista' ? 'exito' : 'info'} continuo>{etiquetasFabricacion[persona.estado]} · {persona.cantidad}</EstadoOperativo>
-          <EstadoOperativo continuo>{textoDespacho(persona)}</EstadoOperativo>
-        </div>
-        {corregible && <button type="button" className={'mt-3 ' + claseOpcion} aria-expanded={editando} aria-label={(editando ? 'Cerrar sin guardar la corrección de ' : 'Corregir la asignación de ') + persona.nombre} onClick={() => fijarAbierta(editando ? null : persona.registro_id)}>{editando ? 'Cerrar sin guardar' : 'Corregir'}</button>}
+        <GrupoEtiquetas className="mt-3"><EstadoOperativo frase>{textoDespacho(persona)}</EstadoOperativo></GrupoEtiquetas>
+        {corregible && <div className="mt-auto pt-3"><button type="button" className={buttonVariants({ variant: 'outline', className: 'sm:w-full' })} aria-expanded={editando} aria-label={(editando ? 'Cerrar sin guardar la corrección de ' : 'Corregir la asignación de ') + persona.nombre} onClick={() => fijarAbierta(editando ? null : persona.registro_id)}>{editando ? 'Cerrar sin guardar' : 'Corregir'}</button></div>}
         {editando && <CorregirAsignacion actorId={actorId} trabajo={trabajo} persona={persona} alCerrar={() => fijarAbierta(null)} />}
       </li>;
     })}</ul>
@@ -186,7 +184,7 @@ export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo, alAbri
   const [verHistorial, fijarHistorial] = useState(8);
   const filas = datosAutorizados(historial)?.data ?? [];
   return <>
-    <button type="button" className="min-h-11 font-semibold underline" onClick={alVolver}>Volver a producción</button>
+    <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={alVolver}><ArrowLeft aria-hidden="true" />Volver a producción</button>
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo={trabajo ? nombreArticulo(trabajo) : 'Trabajo'} icono={Shirt} ayuda={<AyudaModulo id="avance-taller" />}
       descripcion={trabajo ? `${trabajo.institucion} · ${trabajo.ceremonia}` : 'Prepara y registra el avance.'} />
     <Aviso consulta={consulta} />
@@ -202,11 +200,11 @@ export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo, alAbri
         </div>
       </section>
       <section className="grid gap-3 rounded-xl border bg-card p-4" aria-label="Avance">
-        <div className="flex flex-wrap gap-2">
+        <GrupoEtiquetas>
           <EstadoOperativo tono="info">Confirmadas {trabajo.saldos.confirmadas ?? 0}</EstadoOperativo>
           <EstadoOperativo tono="exito">Listas {trabajo.saldos.listas}</EstadoOperativo>
           {!trabajo.cancelada && <EstadoOperativo>Pendientes {trabajo.saldos.pendientes}</EstadoOperativo>}
-        </div>
+        </GrupoEtiquetas>
         <Barra listas={trabajo.saldos.listas} total={trabajo.saldos.confirmadas ?? 0} cancelada={trabajo.cancelada} />
         <p className="text-sm">{trabajo.cancelada ? 'Al cancelar quedaban sin terminar: ' : ''}Por hacer {trabajo.saldos.por_hacer}. En elaboración {trabajo.saldos.en_elaboracion}.</p>
       </section>
@@ -238,18 +236,18 @@ export function DetalleProduccion({ actorId, trabajoId, alVolver, titulo, alAbri
       {trabajo.integridad === 'inconsistente' ? <p role="alert">Las cantidades no cuadran. No registres otro avance.</p> : !trabajo.cancelada && <>
         <Avance actorId={actorId} trabajo={trabajo} origen="en_elaboracion" destino="lista" titulo="Registrar unidades listas" nombre="listas" principal={trabajo.colectivo.en_elaboracion > 0 || trabajo.individual.en_elaboracion > 0} />
         <Avance actorId={actorId} trabajo={trabajo} origen="por_hacer" destino="en_elaboracion" titulo="Iniciar elaboración" nombre="elaborar" principal={trabajo.colectivo.en_elaboracion === 0 && trabajo.individual.en_elaboracion === 0 && (trabajo.colectivo.por_hacer > 0 || trabajo.individual.por_hacer > 0)} />
-        {trabajo.colectivo.por_hacer > 0 && <details className="rounded-xl border bg-card p-4">
-          <summary className="min-h-11 cursor-pointer font-semibold">Asignar a graduandos</summary>
+        {trabajo.colectivo.por_hacer > 0 && <details className="rounded-xl border bg-card px-4 py-1 open:pb-4">
+          <summary className="cursor-pointer py-3 font-semibold">Asignar a graduandos</summary>
           <Asignar actorId={actorId} trabajo={trabajo} />
         </details>}
-        {(trabajo.colectivo.listas > 0 || trabajo.individual.listas > 0) && <details className="rounded-xl border bg-card p-4">
-          <summary className="min-h-11 cursor-pointer font-semibold">Corregir una prenda lista</summary>
+        {(trabajo.colectivo.listas > 0 || trabajo.individual.listas > 0) && <details className="rounded-xl border bg-card px-4 py-1 open:pb-4">
+          <summary className="cursor-pointer py-3 font-semibold">Corregir una prenda lista</summary>
           {trabajo.corregibles === 0
             ? <p className="mt-3 text-sm">Las prendas listas de este trabajo ya entraron al inventario o salieron para la ceremonia. Taller todavía no tiene un paso para rehacerlas: avisa a Administración.</p>
             : <Retrabajo actorId={actorId} trabajo={trabajo} />}
         </details>}
-        <details className="rounded-xl border bg-card p-4">
-          <summary className="min-h-11 cursor-pointer font-semibold">Capacidad y materiales</summary>
+        <details className="rounded-xl border bg-card px-4 py-1 open:pb-4">
+          <summary className="cursor-pointer py-3 font-semibold">Capacidad y materiales</summary>
           <CapacidadYAviso actorId={actorId} trabajo={trabajo} />
         </details>
       </>}
@@ -295,12 +293,10 @@ function Avance({ actorId, trabajo, origen, destino, titulo, nombre, principal, 
     }, contexto: resumirContexto(nombreArticulo(trabajo), `${numero} · ${etiquetasFabricacion[origen]} → ${etiquetasFabricacion[destino]}`, trabajo.ceremonia) });
   }}>
     <h2 className="font-heading text-lg font-semibold">{titulo}</h2>
-    {colectivo > 0 && elegibles.length > 0 && <div className="flex flex-wrap gap-2">
-      <button type="button" className={claseOpcion} aria-pressed={ambito === 'colectivo'} onClick={() => fijarAmbito('colectivo')}>Del grupo colectivo</button>
-      <button type="button" className={claseOpcion} aria-pressed={ambito === 'individual'} onClick={() => fijarAmbito('individual')}>De graduandos</button>
-    </div>}
+    {colectivo > 0 && elegibles.length > 0 && <SelectorVistas etiqueta="De dónde salen" actual={ambito} alElegir={fijarAmbito}
+      opciones={[{ id: 'colectivo', nombre: 'Del grupo colectivo', icono: UsersRound }, { id: 'individual', nombre: 'De graduandos', icono: UserRound }]} />}
     {ambito === 'colectivo' && colectivo > 0 && <label className="grid max-w-xs gap-1 text-sm font-semibold" htmlFor={'cantidad-' + nombre}>Cantidad
-      <input id={'cantidad-' + nombre} inputMode="numeric" className={control} value={cantidad} onChange={evento => fijarCantidad(evento.target.value)} aria-invalid={Boolean(errorCantidad)} />
+      <input id={'cantidad-' + nombre} placeholder="Ejemplo: 10" inputMode="numeric" className={control} value={cantidad} onChange={evento => fijarCantidad(evento.target.value)} aria-invalid={Boolean(errorCantidad)} />
     </label>}
     {ambito === 'individual' && <fieldset className="grid gap-2"><legend className="text-sm font-semibold">Personas</legend>
       {elegibles.map(persona => <label key={persona.registro_id} className="flex min-h-11 items-center gap-3">
@@ -337,7 +333,7 @@ function Asignar({ actorId, trabajo }) {
   }}>
     <p className="text-sm">Puedes asignar {trabajo.colectivo.por_hacer} del grupo. Esto no aumenta las confirmadas.</p>
     <label className="grid gap-1 text-sm font-semibold" htmlFor="buscar-asignar">Nombre del graduando
-      <input id="buscar-asignar" className={control} value={buscar} onChange={evento => { fijarBuscar(evento.target.value); fijarPagina(1); }} />
+      <input id="buscar-asignar" placeholder="Ejemplo: María Gómez" className={control} value={buscar} onChange={evento => { fijarBuscar(evento.target.value); fijarPagina(1); }} />
     </label>
     <ul className="grid gap-2">{disponibles.map(persona => <li key={persona.id}><label className="flex min-h-11 items-center gap-3">
       <input type="checkbox" className="size-5" checked={elegidas.includes(persona.id)} onChange={evento => fijarElegidas(actual => evento.target.checked ? [...actual, persona.id] : actual.filter(id => id !== persona.id))} />
@@ -358,7 +354,7 @@ function CamposEspecificacion({ campos, valor, alCambiar, prefijo = '' }) {
   if (!campos?.length) return null;
   return <fieldset className="grid gap-2"><legend className="text-sm font-semibold">Características de la prenda</legend>
     {campos.map(campo => <label key={campo} className="grid gap-1 text-sm font-semibold" htmlFor={prefijo + 'campo-' + campo}>{etiquetasCampo[campo] || campo}
-      <input id={prefijo + 'campo-' + campo} className={control} value={valor[campo] || ''} onChange={evento => alCambiar({ ...valor, [campo]: evento.target.value })} />
+      <input id={prefijo + 'campo-' + campo} placeholder={'Ejemplo: ' + ejemplosCampo[campo]} className={control} value={valor[campo] || ''} onChange={evento => alCambiar({ ...valor, [campo]: evento.target.value })} />
     </label>)}
   </fieldset>;
 }
@@ -430,13 +426,13 @@ function CapacidadYAviso({ actorId, trabajo }) {
         </select>
       </label>
       {!recursoId && <>
-        <label className="grid gap-1 text-sm font-semibold" htmlFor="equipo">Nombre del equipo<input id="equipo" name="nombre" className={control} /></label>
-        <label className="grid gap-1 text-sm font-semibold" htmlFor="ritmo">Unidades por jornada<input id="ritmo" name="ritmo" className={control} /></label>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="grid gap-1 text-sm font-semibold" htmlFor="dia-jornada">Jornada<input id="dia-jornada" type="date" className={controlFecha} value={dia} onChange={evento => fijarDia(evento.target.value)} /></label>
+        <label className="grid gap-1 text-sm font-semibold" htmlFor="equipo">Nombre del equipo<input id="equipo" placeholder="Ejemplo: Costura" name="nombre" className={control} /></label>
+        <label className="grid gap-1 text-sm font-semibold" htmlFor="ritmo">Unidades por jornada<input id="ritmo" placeholder="Ejemplo: 20" name="ritmo" className={control} /></label>
+        <div className="panel-busqueda">
+          <label htmlFor="dia-jornada">Jornada<CampoFecha id="dia-jornada" value={dia} onChange={evento => fijarDia(evento.target.value)} /></label>
           <button type="button" className={secundario} onClick={() => { if (dia && !fechas.includes(dia)) fijarFechas([...fechas, dia].sort()); fijarDia(''); }}>Agregar jornada</button>
         </div>
-        <ul>{fechas.map(fecha => <li key={fecha} className="flex min-h-11 items-center justify-between gap-2"><span>{fechaColombiana(fecha)}</span><button type="button" className="underline" onClick={() => fijarFechas(fechas.filter(item => item !== fecha))}>Quitar</button></li>)}</ul>
+        <ul>{fechas.map(fecha => <li key={fecha} className="flex min-h-11 items-center justify-between gap-2"><span>{fechaColombiana(fecha)}</span><button type="button" className={buttonVariants({ variant: 'link', className: 'w-auto' })} onClick={() => fijarFechas(fechas.filter(item => item !== fecha))}>Quitar</button></li>)}</ul>
       </>}
       <button type="submit" className={secundario} disabled={escritura.ocupada}>{recursoId ? 'Usar este recurso' : 'Guardar capacidad'}</button>
       <Recuperacion escritura={escritura} />
@@ -449,7 +445,7 @@ function CapacidadYAviso({ actorId, trabajo }) {
     }}>
       <h3 className="font-semibold">Aviso manual de material</h3>
       <p className="text-sm">Es una nota para el equipo: no cambia cantidades ni existencias.</p>
-      <label className="grid gap-1 text-sm font-semibold" htmlFor="aviso-material">Qué falta<input id="aviso-material" name="texto" className={control} maxLength={240} /></label>
+      <label className="grid gap-1 text-sm font-semibold" htmlFor="aviso-material">Qué falta<input id="aviso-material" placeholder="Ejemplo: tela azul" name="texto" className={control} maxLength={240} /></label>
       <button type="submit" className={secundario} disabled={aviso.ocupada}>Publicar aviso</button>
       <Recuperacion escritura={aviso} />
     </form>
@@ -465,7 +461,7 @@ function SelectorArticulo({ actorId, id, elegido, alElegir }) {
   const visible = elegido?.id && !filas.some(item => item.id === elegido.id) ? [elegido, ...filas] : filas;
   return <div className="grid gap-2">
     <label className="grid gap-1 text-sm font-semibold" htmlFor={'buscar-' + id}>Buscar artículo
-      <input id={'buscar-' + id} className={control} value={buscar} autoComplete="off" onChange={evento => { fijarBuscar(evento.target.value); fijarPagina(1); }} />
+      <input id={'buscar-' + id} placeholder="Ejemplo: toga azul" className={control} value={buscar} autoComplete="off" onChange={evento => { fijarBuscar(evento.target.value); fijarPagina(1); }} />
     </label>
     <label className="grid gap-1 text-sm font-semibold" htmlFor={id}>Artículo
       <select id={id} name="articulo" className={control} value={elegido?.id ?? ''} onChange={evento => {
@@ -491,7 +487,7 @@ export function PreparacionCeremonia({ actorId, ceremoniaId, ceremonia, cancelad
   return <section className="grid gap-3" aria-labelledby="titulo-necesidades">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 id="titulo-necesidades" className="scroll-mt-20 font-heading text-xl font-semibold">Necesidades</h2>
-      {!cancelada && <button type="button" className={claseOpcion} aria-expanded={abierta === 'nueva'} onClick={() => fijarAbierta(actual => actual === 'nueva' ? null : 'nueva')}>Agregar necesidad</button>}
+      {!cancelada && <button type="button" className={secundario} aria-expanded={abierta === 'nueva'} onClick={() => fijarAbierta(actual => actual === 'nueva' ? null : 'nueva')}>Agregar necesidad</button>}
     </div>
     <p className="text-sm text-muted-foreground">{cancelada ? textoCancelada : 'Inscritos, estimación y prendas confirmadas son cantidades distintas.'}</p>
     <Aviso consulta={consulta} />
@@ -596,15 +592,14 @@ function Necesidad({ actorId, fila, responsables, abierta, alAlternar, alAbrirTr
     if (abierta) { fijarValores(valoresNecesidad(fila)); fijarBase(fila.revision); fijarEditado(false); fijarErrores({}); }
     alAlternar(!abierta);
   };
-  const estado = confirmada ? `Confirmadas ${fila.saldos.confirmadas} · Listas ${fila.saldos.listas}` : fila.estado_necesidad === 'no_requerido' ? 'No requerido' : 'Por definir';
   const idCantidad = 'cantidad-' + fila.id;
-  return <article className="rounded-xl border bg-card p-4">
-    <h3 className="break-words font-semibold">{nombreArticulo(fila)}</h3>
+  return <article className="flex h-full flex-col rounded-xl border bg-card p-4">
+    <EncabezadoTarjeta estado={<EstadoOperativo tono={confirmada ? 'exito' : fila.estado_necesidad === 'no_requerido' ? 'neutro' : 'aviso'}>{confirmada ? 'Confirmada' : fila.estado_necesidad === 'no_requerido' ? 'No requerido' : 'Por definir'}</EstadoOperativo>}><h3 className="font-semibold">{nombreArticulo(fila)}</h3></EncabezadoTarjeta>
     {fila.articulo && <p className="break-words text-sm">{fila.finalidad}</p>}
-    <p className="text-sm">{estado}</p>
+    {confirmada && <p className="text-sm">Confirmadas {fila.saldos.confirmadas} · Listas {fila.saldos.listas}</p>}
     {confirmada && <p className="text-sm text-muted-foreground">{fila.plazo ? `Plazo ${fechaColombiana(fila.plazo)}` : 'Plazo por definir'} · {fila.responsable ? `Responsable ${fila.responsable}` : 'Sin responsable'}</p>}
-    <div className="mt-2 flex flex-wrap gap-2">
-      {!fila.cancelada && <button type="button" className={claseOpcion} aria-expanded={abierta} aria-label={(abierta ? 'Cerrar sin guardar ' : confirmada ? 'Editar ' : 'Definir ') + nombreArticulo(fila) + ' · ' + fila.finalidad} onClick={alternar}>{abierta ? 'Cerrar sin guardar' : confirmada ? 'Editar' : 'Definir'}</button>}
+    <div className="mt-auto flex flex-wrap gap-2 pt-3">
+      {!fila.cancelada && <button type="button" className={secundario} aria-expanded={abierta} aria-label={(abierta ? 'Cerrar sin guardar ' : confirmada ? 'Editar ' : 'Definir ') + nombreArticulo(fila) + ' · ' + fila.finalidad} onClick={alternar}>{abierta ? 'Cerrar sin guardar' : confirmada ? 'Editar' : 'Definir'}</button>}
       {confirmada && alAbrirTrabajo && <button type="button" className={secundario} aria-label={'Ver trabajo ' + nombreArticulo(fila) + ' · ' + fila.finalidad} onClick={() => alAbrirTrabajo(fila.id)}>Ver trabajo</button>}
     </div>
     {abierta && <>
@@ -623,12 +618,12 @@ function Necesidad({ actorId, fila, responsables, abierta, alAlternar, alAbrirTr
         <ErrorCampo id={'error-articulo-' + fila.id} texto={error('articulo_id')} />
       </>}
       {(confirmada || valores.estado === 'confirmado') && <label className="grid gap-1 text-sm font-semibold" htmlFor={idCantidad}>{confirmada ? 'Cantidad confirmada' : 'Cantidad'}
-        <input id={idCantidad} inputMode="numeric" className={control} value={valores.cantidad} onChange={evento => cambiar({ cantidad: evento.target.value })}
+        <input id={idCantidad} placeholder="Ejemplo: 50" inputMode="numeric" className={control} value={valores.cantidad} onChange={evento => cambiar({ cantidad: evento.target.value })}
           aria-invalid={Boolean(error('cantidad'))} aria-describedby={error('cantidad') ? 'error-' + idCantidad : undefined} />
         <ErrorCampo id={'error-' + idCantidad} texto={error('cantidad')} />
       </label>}
       {(confirmada || valores.estado === 'confirmado') && <label className="grid gap-1 text-sm font-semibold" htmlFor={'plazo-' + fila.id}>Plazo
-        <input id={'plazo-' + fila.id} type="date" className={controlFecha} value={valores.plazo} onChange={evento => cambiar({ plazo: evento.target.value })} />
+        <CampoFecha id={'plazo-' + fila.id} value={valores.plazo} onChange={evento => cambiar({ plazo: evento.target.value })} />
         <ErrorCampo id={'error-plazo-' + fila.id} texto={error('plazo')} />
       </label>}
       {!confirmada && valores.estado === 'confirmado' && <>
@@ -639,7 +634,7 @@ function Necesidad({ actorId, fila, responsables, abierta, alAlternar, alAbrirTr
       </>}
       {confirmada && <>
         <label className="grid gap-1 text-sm font-semibold" htmlFor={'causa-' + fila.id}>Por qué cambia
-          <input id={'causa-' + fila.id} className={control} value={valores.causa} maxLength={180} onChange={evento => cambiar({ causa: evento.target.value })}
+          <input id={'causa-' + fila.id} placeholder="Ejemplo: aumentaron los graduandos" className={control} value={valores.causa} maxLength={180} onChange={evento => cambiar({ causa: evento.target.value })}
             aria-invalid={Boolean(error('causa'))} aria-describedby={error('causa') ? 'error-causa-' + fila.id : undefined} />
           <ErrorCampo id={'error-causa-' + fila.id} texto={error('causa')} />
         </label>
@@ -690,7 +685,7 @@ function NuevaNecesidad({ actorId, ceremoniaId, ceremonia, responsables, alGuard
   }}>
     <h3 className="font-semibold">Nueva necesidad</h3>
     <label className="grid gap-1 text-sm font-semibold" htmlFor="finalidad">Para qué se prepara
-      <input id="finalidad" name="finalidad" className={control} maxLength={120} aria-invalid={Boolean(errores.finalidad || servidor.finalidad)} />
+      <input id="finalidad" placeholder="Ejemplo: togas de los graduandos" name="finalidad" className={control} maxLength={120} aria-invalid={Boolean(errores.finalidad || servidor.finalidad)} />
       <ErrorCampo id="error-finalidad" texto={errores.finalidad || servidor.finalidad} />
     </label>
     <label className="grid gap-1 text-sm font-semibold" htmlFor="estado-necesidad">Decisión
@@ -702,10 +697,10 @@ function NuevaNecesidad({ actorId, ceremoniaId, ceremonia, responsables, alGuard
     <ErrorCampo id="error-articulo-necesidad" texto={errores.articulo_id || servidor.articulo_id} />
     {estado === 'confirmado' && <>
       <label className="grid gap-1 text-sm font-semibold" htmlFor="cantidad-necesidad">Cantidad
-        <input id="cantidad-necesidad" name="cantidad" inputMode="numeric" className={control} aria-invalid={Boolean(errores.cantidad || servidor.cantidad)} />
+        <input id="cantidad-necesidad" placeholder="Ejemplo: 50" name="cantidad" inputMode="numeric" className={control} aria-invalid={Boolean(errores.cantidad || servidor.cantidad)} />
         <ErrorCampo id="error-cantidad-necesidad" texto={errores.cantidad || servidor.cantidad} />
       </label>
-      <label className="grid gap-1 text-sm font-semibold" htmlFor="plazo-necesidad">Plazo<input id="plazo-necesidad" name="plazo" type="date" className={controlFecha} /></label>
+      <label className="grid gap-1 text-sm font-semibold" htmlFor="plazo-necesidad">Plazo<CampoFecha id="plazo-necesidad" name="plazo" /></label>
       <label className="grid gap-1 text-sm font-semibold" htmlFor="responsable-necesidad">Responsable
         <select id="responsable-necesidad" name="responsable" className={control}><option value="">Sin responsable</option>{responsables.map(persona => <option key={persona.id} value={persona.id}>{persona.nombre}</option>)}</select>
       </label>
@@ -718,11 +713,13 @@ function NuevaNecesidad({ actorId, ceremoniaId, ceremonia, responsables, alGuard
 
 function FilaArticulo({ actorId, articulo }) {
   const estado = useEscritura(actorId, 'articulo-' + articulo.id, 'estado', articulo.activo ? 'Desactivar un artículo' : 'Activar un artículo');
-  return <div className="rounded-xl border bg-card p-4">
-    <p className="font-semibold">{articulo.nombre}{articulo.variante ? ` · ${articulo.variante}` : ''}</p>
-    <p className="text-sm">Referencia {articulo.referencia} · {articulo.unidad} · {articulo.activo ? 'Activo' : 'Inactivo'}</p>
+  return <div className="flex h-full flex-col rounded-xl border bg-card p-4">
+    <EncabezadoTarjeta estado={<EstadoOperativo tono={articulo.activo ? 'exito' : 'neutro'}>{articulo.activo ? 'Activo' : 'Inactivo'}</EstadoOperativo>}>
+      <p className="font-semibold">{articulo.nombre}{articulo.variante ? ` · ${articulo.variante}` : ''}</p>
+      <p className="text-sm">Referencia {articulo.referencia} · {articulo.unidad}</p>
+    </EncabezadoTarjeta>
     <p className="text-sm">{articulo.campos.map(campo => etiquetasCampo[campo] || campo).join(', ') || 'Sin características adicionales'}</p>
-    <button type="button" className={'mt-3 ' + secundario} disabled={estado.ocupada} onClick={() => void estado.enviar.mutate({ ruta: '/api/taller/articulos/' + articulo.id + '/estado', cuerpo: { revision: articulo.revision, activo: !articulo.activo }, contexto: resumirContexto(articulo.nombre, articulo.referencia) })}>{articulo.activo ? 'Desactivar' : 'Activar'}</button>
+    <div className="mt-auto pt-3"><button type="button" className={secundario} disabled={estado.ocupada} onClick={() => void estado.enviar.mutate({ ruta: '/api/taller/articulos/' + articulo.id + '/estado', cuerpo: { revision: articulo.revision, activo: !articulo.activo }, contexto: resumirContexto(articulo.nombre, articulo.referencia) })}>{articulo.activo ? 'Desactivar' : 'Activar'}</button></div>
     <Recuperacion escritura={estado} />
   </div>;
 }
@@ -742,13 +739,13 @@ export function ArticulosPreparacion({ actorId, titulo, alVolver }) {
   const [creando, fijarCreando] = useState(false);
   const datos = datosAutorizados(consulta);
   return <>
-    <button type="button" className="min-h-11 font-semibold underline" onClick={alVolver}>Volver a producción</button>
+    <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={alVolver}><ArrowLeft aria-hidden="true" />Volver a producción</button>
     <EncabezadoOperativo nivel={1} referencia={titulo} titulo="Artículos" icono={Shirt} ayuda={<AyudaModulo id="articulos-taller" />}
       descripcion="La referencia identifica la prenda. Un artículo inactivo conserva el trabajo ya hecho."
       acciones={<button type="button" className={primario} aria-expanded={creando} onClick={() => fijarCreando(valor => !valor)}>Nuevo artículo</button>} />
     <NuevoArticulo actorId={actorId} abierto={creando} alGuardar={() => fijarCreando(false)} />
-    <form className="flex flex-wrap items-end gap-3" onSubmit={evento => { evento.preventDefault(); fijarBusqueda(String(new FormData(evento.currentTarget).get('q') ?? '').trim()); fijarPagina(1); }}>
-      <label className="grid min-w-[min(100%,16rem)] flex-1 gap-1 text-sm font-semibold" htmlFor="buscar-articulo">Nombre o referencia<input id="buscar-articulo" name="q" className={control} /></label>
+    <form className="panel-busqueda" onSubmit={evento => { evento.preventDefault(); fijarBusqueda(String(new FormData(evento.currentTarget).get('q') ?? '').trim()); fijarPagina(1); }}>
+      <label htmlFor="buscar-articulo">Nombre o referencia<input id="buscar-articulo" name="q" type="search" placeholder="Ejemplo: toga azul" className={control} /></label>
       <button type="submit" className={secundario}>Buscar</button>
     </form>
     <Aviso consulta={consulta} />
@@ -779,10 +776,10 @@ function NuevoArticulo({ actorId, abierto, alGuardar }) {
     }, contexto: resumirContexto(nombre, referencia) });
   }}>
     <h2 className="font-heading text-lg font-semibold">Nuevo artículo</h2>
-    <label className="grid gap-1 text-sm font-semibold" htmlFor="nombre-articulo">Nombre<input id="nombre-articulo" name="nombre" className={control} required /></label>
-    <label className="grid gap-1 text-sm font-semibold" htmlFor="referencia-articulo">Referencia<input id="referencia-articulo" name="referencia" className={control} required /></label>
-    <label className="grid gap-1 text-sm font-semibold" htmlFor="variante-articulo">Variante<input id="variante-articulo" name="variante" className={control} /></label>
-    <label className="grid gap-1 text-sm font-semibold" htmlFor="unidad-articulo">Unidad<input id="unidad-articulo" name="unidad" className={control} defaultValue="pieza" required /></label>
+    <label className="grid gap-1 text-sm font-semibold" htmlFor="nombre-articulo">Nombre<input id="nombre-articulo" placeholder="Ejemplo: Toga" name="nombre" className={control} required /></label>
+    <label className="grid gap-1 text-sm font-semibold" htmlFor="referencia-articulo">Referencia<input id="referencia-articulo" placeholder="Ejemplo: TOG-AZU" name="referencia" className={control} required /></label>
+    <label className="grid gap-1 text-sm font-semibold" htmlFor="variante-articulo">Variante<input id="variante-articulo" placeholder="Ejemplo: azul, talla M" name="variante" className={control} /></label>
+    <label className="grid gap-1 text-sm font-semibold" htmlFor="unidad-articulo">Unidad<input id="unidad-articulo" placeholder="Ejemplo: pieza" name="unidad" className={control} defaultValue="pieza" required /></label>
     <label className="grid gap-1 text-sm font-semibold" htmlFor="modalidad-articulo">Modalidad
       <select id="modalidad-articulo" className={control} value={modalidad} aria-invalid={Boolean(error)} aria-describedby="ayuda-modalidad"
         onChange={evento => { fijarModalidad(evento.target.value); fijarError(''); }}>

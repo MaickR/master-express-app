@@ -7,6 +7,7 @@ import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { cerrarEnvio, intencionNueva, operarTaller, prepararEnvio } from './cliente-taller';
 import { guardarPendiente, leerPendiente, listarPendientes, partesDeLlave, quitarPendiente } from './pendientes-taller';
+import { buttonVariants } from '@/shared/ui/button';
 
 // * Memoria de la pestaña, por cuenta y destino. Es la única fuente de la intención incierta: el formulario
 // * no guarda una copia propia. Lo incierto se guarda además en el navegador para sobrevivir a una recarga.
@@ -305,14 +306,14 @@ function ResumenPendiente({ entrada }) {
   </div>;
 }
 
-const secundario = 'min-h-11 rounded-md border px-4 font-semibold disabled:opacity-60';
+const secundario = buttonVariants({ variant: 'outline' });
 
 function AccionesInciertas({ ocupada, repetir, comprobar, descartar }) {
   const [confirmar, fijarConfirmar] = useState(false);
   return <div className="flex flex-wrap gap-2">
     <button type="button" className={secundario} disabled={ocupada} onClick={() => void comprobar()}>Comprobar resultado</button>
     <button type="button" className={secundario} disabled={ocupada} onClick={() => void repetir()}>Volver a enviar la misma operación</button>
-    <button type="button" className="min-h-11 px-2 font-semibold underline disabled:opacity-60" disabled={ocupada} onClick={() => fijarConfirmar(true)}>Dejar de comprobar</button>
+    <button type="button" className={buttonVariants({ variant: 'link' })} disabled={ocupada} onClick={() => fijarConfirmar(true)}>Dejar de comprobar</button>
     <ConfirmacionAccion abierta={confirmar} cambiar={fijarConfirmar} titulo="Dejar de comprobar" accion="Dejar de comprobar"
       descripcion="Esto no deshace nada. Si la operación quedó registrada, aparece en el historial. Revisa el historial antes de registrar otra vez."
       confirmar={() => { fijarConfirmar(false); descartar(); }} />

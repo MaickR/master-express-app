@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Shield } from 'lucide-react';
 import { z } from 'zod';
-import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { UbicacionesDeCuenta } from './inventario-admin-taller';
+import { buttonVariants } from '@/shared/ui/button';
 
 const cantidad = z.number().int().nonnegative();
 const pagina = filas => z.object({
@@ -27,7 +28,7 @@ const concesion = z.object({
   vigente: z.boolean(), vigente_desde: z.string(), revocada_en: z.string().nullable(),
   concedida_por: z.string(), revocada_por: z.string().nullable(),
 });
-const control = 'min-h-11 w-full rounded-md border bg-card px-3 text-base';
+const control = 'campo-base bg-card';
 
 async function consultar(ruta, esquema, signal) {
   const respuesta = await solicitar(ruta, signal);
@@ -104,29 +105,30 @@ export default function ConcesionesTaller({ actorId }) {
   return <section className="space-y-4">
     <EncabezadoOperativo nivel={1} titulo="Acceso de Taller" icono={Shield} ayuda={<AyudaModulo id="concesiones-taller" />}
       descripcion="Concede ceremonias y ubicaciones del inventario a una cuenta Taller. La autorización no abre ventas ni otras ceremonias." />
-    <form className="flex flex-wrap items-end gap-3" onSubmit={evento => {
+    <form className="panel-busqueda" onSubmit={evento => {
       evento.preventDefault();
       fijarBusquedaCuenta(String(new FormData(evento.currentTarget).get('cuenta') ?? ''));
       fijarCuenta(null);
       fijarElegidas([]);
       fijarAviso('');
     }}>
-      <label className="grid min-w-[min(100%,16rem)] flex-1 gap-1 text-sm font-semibold" htmlFor="buscar-cuenta-taller">Cuenta Taller
-        <input id="buscar-cuenta-taller" name="cuenta" className={control} autoComplete="off" placeholder="Nombre o correo" />
+      <label htmlFor="buscar-cuenta-taller">Cuenta Taller
+        <input id="buscar-cuenta-taller" name="cuenta" type="search" className={control} autoComplete="off" placeholder="Nombre o correo" />
       </label>
-      <button type="submit" className="min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground">Buscar cuenta</button>
+      <button type="submit" className={buttonVariants()}>Buscar cuenta</button>
     </form>
     {busquedaCuenta.trim().length === 0 && <p className="rounded-xl border bg-card p-4">Busca la cuenta por nombre o correo, con al menos dos letras, para ver y cambiar sus autorizaciones.</p>}
     {busquedaCuenta.trim().length > 0 && busquedaCuenta.trim().length < 2 && <p>Escribe al menos dos letras.</p>}
     {cuentas.isPending && busquedaCuenta.trim().length >= 2 && <p role="status">Buscando cuentas…</p>}
     {cuentas.isError && <p role="alert">{mensaje(cuentas.error)}</p>}
     {cuentas.data?.total === 0 && <p>No hay cuentas Taller con esos datos.</p>}
-    <ul className="grid gap-2">{cuentas.data?.data.map(item => <li key={item.id}>
-      <button type="button" aria-pressed={item.id === cuentaId} className="min-h-11 w-full rounded-xl border bg-card p-4 text-left"
+    <ul className="grid gap-3 lg:grid-cols-2">{cuentas.data?.data.map(item => <li key={item.id}>
+      <button type="button" aria-pressed={item.id === cuentaId} className="opcion-tarjeta"
         onClick={() => { fijarCuenta(item.id); fijarElegidas([]); fijarAviso(''); }}>
-        <span className="block font-semibold">{item.nombre}</span>
-        <span className="block break-all text-sm text-muted-foreground">{item.correo}</span>
-        {!item.disponible && <EstadoOperativo tono="error" continuo>Suspendida</EstadoOperativo>}
+        <EncabezadoTarjeta estado={!item.disponible && <EstadoOperativo tono="error">Suspendida</EstadoOperativo>}>
+          <span className="block font-semibold">{item.nombre}</span>
+          <span className="block break-all text-sm text-muted-foreground">{item.correo}</span>
+        </EncabezadoTarjeta>
       </button>
     </li>)}</ul>
 
@@ -135,34 +137,31 @@ export default function ConcesionesTaller({ actorId }) {
       {concesiones.isPending && <p role="status">Consultando autorizaciones…</p>}
       {concesiones.isError && <p role="alert">{mensaje(concesiones.error)}</p>}
       {concesiones.data?.total === 0 && <p>Esta cuenta todavía no tiene ceremonias autorizadas.</p>}
-      <ul className="grid gap-2">{concesiones.data?.data.map(item => <li key={item.id} className="rounded-xl border bg-card p-4">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
+      <ul className="grid gap-3 lg:grid-cols-2">{concesiones.data?.data.map(item => <li key={item.id} className="rounded-xl border bg-card p-4">
+        <EncabezadoTarjeta estado={<EstadoOperativo tono={item.vigente ? 'exito' : 'neutro'}>{item.vigente ? 'Vigente' : 'Retirada'}</EstadoOperativo>}>
             <p className="font-semibold">{item.nombre}</p>
             <p className="text-sm text-muted-foreground">{item.institucion} · {fechaColombiana(String(item.fecha).slice(0, 10))}{item.sede ? ` · ${item.sede}` : ''}</p>
             <p className="text-sm">Vigente desde {fechaColombiana(item.vigente_desde)} Concedida por {item.concedida_por}.</p>
             {item.revocada_en && <p className="text-sm">Retirada {fechaColombiana(item.revocada_en)} por {item.revocada_por}.</p>}
-          </div>
-          <EstadoOperativo tono={item.vigente ? 'exito' : 'neutro'} continuo>{item.vigente ? 'Vigente' : 'Retirada'}</EstadoOperativo>
-        </div>
-        {item.vigente && <button type="button" className="mt-3 min-h-11 rounded-md border px-4 font-semibold" onClick={() => fijarRevocacion(item)}>Retirar autorización</button>}
+        </EncabezadoTarjeta>
+        {item.vigente && <button type="button" className={buttonVariants({ variant: 'outline', className: 'mt-3' })} onClick={() => fijarRevocacion(item)}>Retirar autorización</button>}
       </li>)}</ul>
 
       <h2 className="font-heading text-xl font-semibold">Conceder ceremonias</h2>
-      <form className="flex flex-wrap items-end gap-3" onSubmit={evento => {
+      <form className="panel-busqueda" onSubmit={evento => {
         evento.preventDefault();
         fijarBusquedaCeremonia(String(new FormData(evento.currentTarget).get('ceremonia') ?? ''));
         fijarPaginaCeremonia(1);
       }}>
-        <label className="grid min-w-[min(100%,16rem)] flex-1 gap-1 text-sm font-semibold" htmlFor="buscar-ceremonia-taller">Institución o ceremonia
-          <input id="buscar-ceremonia-taller" name="ceremonia" className={control} autoComplete="off" />
+        <label htmlFor="buscar-ceremonia-taller">Institución o ceremonia
+          <input id="buscar-ceremonia-taller" name="ceremonia" type="search" placeholder="Ejemplo: Colegio San José" className={control} autoComplete="off" />
         </label>
-        <button type="submit" className="min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground">Buscar ceremonia</button>
+        <button type="submit" className={buttonVariants()}>Buscar ceremonia</button>
       </form>
       {ceremonias.isPending && busquedaCeremonia.trim().length >= 2 && <p role="status">Buscando ceremonias…</p>}
       {ceremonias.isError && <p role="alert">{mensaje(ceremonias.error)}</p>}
       {ceremonias.data?.total === 0 && <p>No hay ceremonias con esos datos.</p>}
-      <ul className="grid gap-2">{ceremonias.data?.data.map(item => {
+      <ul className="grid gap-3 lg:grid-cols-2">{ceremonias.data?.data.map(item => {
         const marcada = elegidas.some(elegida => elegida.id === item.id);
         return <li key={item.id}>
           <label className="flex min-h-11 items-start gap-3 rounded-xl border bg-card p-4">
@@ -177,7 +176,7 @@ export default function ConcesionesTaller({ actorId }) {
       {ceremonias.data && <Paginador pagina={ceremonias.data.current_page} ultima={ceremonias.data.last_page} total={ceremonias.data.total}
         desde={ceremonias.data.from} hasta={ceremonias.data.to} etiqueta="Páginas de ceremonias" cambiar={fijarPaginaCeremonia} />}
       {elegidas.length > 0 && <p>{elegidas.length === 1 ? '1 ceremonia seleccionada' : `${elegidas.length} ceremonias seleccionadas`}: {elegidas.map(item => item.nombre).join(', ')}</p>}
-      <button type="button" className="min-h-11 rounded-md bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50"
+      <button type="button" className={buttonVariants()}
         disabled={!cuentaElegida?.disponible || elegidas.length === 0 || conceder.isPending}
         onClick={() => { fijarAviso(''); conceder.mutate(); }}>
         {conceder.isPending ? 'Concediendo…' : 'Conceder seleccionadas'}
