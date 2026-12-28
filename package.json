@@ -9,6 +9,7 @@
     "build": "vite build --config apps/web/vite.config.js",
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
+    "test:mysql": "node scripts/pruebas-mysql.mjs",
     "typecheck": "tsc -p apps/web/tsconfig.json",
     "typecheck:legacy": "tsc -p apps/web/jsconfig.json --noEmit",
     "preview": "vite preview --config apps/web/vite.config.js"
