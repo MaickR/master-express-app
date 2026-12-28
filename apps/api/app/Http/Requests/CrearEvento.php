@@ -23,7 +23,7 @@ class CrearEvento extends FormRequest
     public function rules(): array
     {
         return [
-            'evento' => ['required', 'array:institucion_id,sede_id,fecha,lugar,numero_ceremonias,ceremonias,operation_id'],
+            'evento' => ['required', 'array:institucion_id,sede_id,fecha,lugar,numero_ceremonias,ceremonias,operation_id,confirmar_repetida'],
             'evento.institucion_id' => ['required', 'integer', 'min:1'],
             'evento.sede_id' => ['required', 'integer', 'min:1'],
             'evento.fecha' => ['required', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
@@ -37,6 +37,7 @@ class CrearEvento extends FormRequest
             'evento.ceremonias.*.responsable' => ['nullable', 'string', 'max:120'],
             'evento.ceremonias.*.observaciones' => ['nullable', 'string', 'max:2000'],
             'evento.ceremonias.*.hora' => ['nullable', 'date_format:H:i'],
+            'evento.confirmar_repetida' => ['sometimes', 'boolean'],
             'evento.operation_id' => ['required', 'uuid'],
         ];
     }

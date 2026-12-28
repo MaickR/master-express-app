@@ -55,7 +55,7 @@ class EventosTest extends CasoMySql
             $ceremonias = array_fill(0, $cantidad, ['nombre' => null, 'hora' => null]);
             $ceremonias[0] = ['nombre' => 'Ceremonia temprana', 'hora' => '08:15', 'lugar' => 'Auditorio Norte',
                 'graduandos_previstos' => 0, 'responsable' => 'Equipo QA', 'observaciones' => 'Acceso lateral'];
-            $entrada = $this->entrada($institucion, ['sede_id' => $sede->id, 'numero_ceremonias' => $cantidad, 'ceremonias' => $ceremonias]);
+            $entrada = $this->entrada($institucion, ['sede_id' => $sede->id, 'numero_ceremonias' => $cantidad, 'ceremonias' => $ceremonias, 'confirmar_repetida' => true]);
             $alta = $this->postJson(self::RUTA, $entrada)->assertCreated()
                 ->assertJsonCount($cantidad, 'data.ceremonias')->assertJsonPath('data.ceremonias.0.hora', '08:15:00')
                 ->assertJsonPath('data.ceremonias.0.lugar', 'Auditorio Norte')->assertJsonPath('data.ceremonias.0.graduandos_previstos', 0);
@@ -73,7 +73,7 @@ class EventosTest extends CasoMySql
         $actor = $this->autenticar('administrador');
         $entrada = $this->entrada($this->institucion());
         $evento = $this->postJson(self::RUTA, $entrada)->assertCreated()->json('data');
-        $otro = $this->postJson(self::RUTA, array_replace($entrada, ['operation_id' => (string) Str::uuid()]))->assertCreated()->json('data');
+        $otro = $this->postJson(self::RUTA, array_replace($entrada, ['operation_id' => (string) Str::uuid(), 'confirmar_repetida' => true]))->assertCreated()->json('data');
         $ruta = self::RUTA.'/'.$evento['id'];
         $ceremonia = ['id' => $evento['ceremonias'][0]['id'], 'nombre' => 'Ceremonia de diseño', 'hora' => '08:30',
             'lugar' => 'Auditorio de la ceremonia', 'graduandos_previstos' => 37];
@@ -159,7 +159,7 @@ class EventosTest extends CasoMySql
         $entrada = $this->entrada($institucion, ['numero_ceremonias' => 1]);
         $primero = $this->postJson(self::RUTA, $entrada)->assertCreated()->json('data.id');
         for ($indice = 0; $indice < 25; $indice++) {
-            $ultimo = $this->postJson(self::RUTA, array_replace($entrada, ['operation_id' => (string) Str::uuid()]))
+            $ultimo = $this->postJson(self::RUTA, array_replace($entrada, ['operation_id' => (string) Str::uuid(), 'confirmar_repetida' => true]))
                 ->assertCreated()->json('data.id');
         }
 
@@ -200,7 +200,8 @@ class EventosTest extends CasoMySql
         ), UniqueConstraintViolationException::class);
 
         $this->autenticar('administrador');
-        $this->assertNotSame($evento->id, $this->postJson(self::RUTA, $entrada)->assertCreated()->json('data.id'));
+        $this->postJson(self::RUTA, $entrada)->assertConflict()->assertJsonPath('codigo', 'graduacion_repetida');
+        $this->assertNotSame($evento->id, $this->postJson(self::RUTA, $entrada + ['confirmar_repetida' => true])->assertCreated()->json('data.id'));
     }
 
     public function test_fallo_de_segunda_ceremonia_revierte_el_alta_y_permite_reintentar(): void
@@ -244,7 +245,7 @@ class EventosTest extends CasoMySql
         $this->assertDatabaseMissing('eventos', ['actor_id' => $actor->id]);
 
         $evento = $this->postJson(self::RUTA, $entrada)->assertCreated()->json('data');
-        $otro = $this->postJson(self::RUTA, array_replace($entrada, ['operation_id' => (string) Str::uuid()]))
+        $otro = $this->postJson(self::RUTA, array_replace($entrada, ['operation_id' => (string) Str::uuid(), 'confirmar_repetida' => true]))
             ->assertCreated()->json('data');
         $this->getJson(self::RUTA.'/'.$evento['id'].'/ceremonias/'.$otro['ceremonias'][0]['id'])->assertNotFound();
         $this->getJson(self::RUTA.'/'.PHP_INT_MAX)->assertNotFound();

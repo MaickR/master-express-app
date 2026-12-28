@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Models\Graduando;
 use App\Models\User;
+use App\Servicios\PorConfirmar;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -38,12 +39,32 @@ class GuardarGraduandoOperativo
                     abort_unless($graduando->revision === (int) $datos['revision'], 409, 'Este perfil cambió. Actualiza antes de guardar.');
                     $graduando->revision++;
                 }
+                if (! ($datos['confirmar_documento'] ?? false)) {
+                    $this->avisarOtroTipo($vigente, $campos, $graduando->id);
+                }
                 $graduando->forceFill($campos)->saveOrFail();
 
                 return $graduando->refresh();
             }, 3);
         } catch (UniqueConstraintViolationException) {
             abort(409, 'El documento ya está registrado. Revisa la identidad antes de continuar.');
+        }
+    }
+
+    /** Quien cumple 18 años conserva el número y cambia de tarjeta a cédula: suele ser la misma persona. */
+    private function avisarOtroTipo(User $actor, array $campos, ?int $propio): void
+    {
+        if ($campos['numero_documento'] === null) {
+            return;
+        }
+        $otro = Graduando::query()->where('numero_documento', $campos['numero_documento'])
+            ->where('tipo_documento', '<>', $campos['tipo_documento'])->when($propio, fn ($consulta) => $consulta->whereKeyNot($propio))
+            ->lockForUpdate()->first();
+        if ($otro) {
+            $visible = Gate::forUser($actor)->allows('update', $otro);
+            PorConfirmar::pedir('documento_con_otro_tipo', 'Ese número ya existe con otro tipo de documento. Revisa si es la misma persona.', [
+                'coincidencia' => $visible ? ['id' => $otro->id, 'nombre' => $otro->nombre_completo, 'tipo_documento' => $otro->tipo_documento] : null,
+            ]);
         }
     }
 }

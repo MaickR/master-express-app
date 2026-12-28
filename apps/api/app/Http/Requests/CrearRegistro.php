@@ -23,10 +23,11 @@ class CrearRegistro extends FormRequest
     public function rules(): array
     {
         return [
-            'registro' => ['required', 'array:operation_id,evento_id,graduando_id,programa_academico'],
+            'registro' => ['required', 'array:operation_id,evento_id,graduando_id,programa_academico,confirmar_mismo_dia'],
             'registro.operation_id' => ['required', 'uuid'],
             'registro.evento_id' => ['required', 'integer', 'min:1'],
             'registro.graduando_id' => ['required', 'integer', 'min:1'],
+            'registro.confirmar_mismo_dia' => ['sometimes', 'boolean'],
             'registro.programa_academico' => ['nullable', 'string', 'max:255'],
         ];
     }

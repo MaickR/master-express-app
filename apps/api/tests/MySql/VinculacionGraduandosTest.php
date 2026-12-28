@@ -369,6 +369,7 @@ class VinculacionGraduandosTest extends CasoMySql
                 'evento_id' => $evento->id,
                 'graduando_id' => $graduando->id,
                 'programa_academico' => 'Programa ficticio '.$ceremonia->orden,
+                'confirmar_mismo_dia' => true,
             ])->assertCreated()->json('data.id');
         }
         $antes = Registro::query()->orderBy('id')->get()->map->getRawOriginal()->all();

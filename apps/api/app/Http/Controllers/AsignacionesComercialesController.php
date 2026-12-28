@@ -6,6 +6,7 @@ use App\Models\Ceremonia;
 use App\Models\Evento;
 use App\Models\User;
 use App\Servicios\AmbitoComercial;
+use App\Servicios\DocumentoDeIdentidad;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -314,8 +315,8 @@ class AsignacionesComercialesController extends Controller
         $datos = $request->validate([
             'accion' => ['required', 'in:confirmar,corresponder'],
             'graduando_id' => ['nullable', 'integer', 'min:1', 'required_if:accion,corresponder'],
-            'tipo_documento' => ['nullable', 'required_with:numero_documento', 'in:CC,TI'],
-            'numero_documento' => ['nullable', 'required_with:tipo_documento', 'string', 'regex:/^[0-9]{1,30}$/D'],
+            'tipo_documento' => ['nullable', 'required_with:numero_documento', 'in:'.implode(',', DocumentoDeIdentidad::TIPOS)],
+            'numero_documento' => ['nullable', 'required_with:tipo_documento', 'bail', 'string', DocumentoDeIdentidad::reglaNumero($request->input('tipo_documento'))],
         ]);
         $actor = $request->user();
         DB::transaction(function () use ($actor, $datos, $revision): void {

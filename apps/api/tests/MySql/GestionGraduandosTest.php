@@ -44,7 +44,7 @@ class GestionGraduandosTest extends CasoMySql
     {
         $actor = $this->cuenta('colaborador');
         $this->actingAs($actor);
-        foreach ([['numero_documento' => 123], ['numero_documento' => '1e3'], ['nombre_completo' => ' '], ['correo' => 'invalido'], ['telefono' => 'abc'], ['tipo_documento' => 'CE'], ['creado_por' => $actor->id], ['revision' => 1]] as $invalido) {
+        foreach ([['numero_documento' => 123], ['numero_documento' => '1e3'], ['nombre_completo' => ' '], ['correo' => 'invalido'], ['telefono' => 'abc'], ['tipo_documento' => 'NIT'], ['creado_por' => $actor->id], ['revision' => 1]] as $invalido) {
             $this->postJson('/api/graduandos', array_replace($this->datos(), $invalido))->assertUnprocessable();
         }
         $datos = array_replace($this->datos(), ['tipo_documento' => null, 'numero_documento' => null]);
@@ -128,7 +128,7 @@ class GestionGraduandosTest extends CasoMySql
         $id = $this->postJson('/api/graduandos', $this->datos())->assertCreated()->json('data.id');
         foreach ([$evento, $ajeno] as $programacion) {
             $respuesta = $this->postJson('/api/ceremonias/'.$programacion->ceremonias->first()->id.'/registros', [
-                'operation_id' => (string) Str::uuid(), 'evento_id' => $programacion->id, 'graduando_id' => $id,
+                'operation_id' => (string) Str::uuid(), 'evento_id' => $programacion->id, 'graduando_id' => $id, 'confirmar_mismo_dia' => true,
             ])->assertCreated();
         }
         $ajenoId = $respuesta->json('data.id');
