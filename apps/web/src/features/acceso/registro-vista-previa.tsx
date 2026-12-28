@@ -37,6 +37,7 @@ const erroresDeAlta: Partial<Record<CampoRegistro['id'], string>> = {
   tipoDocumento: 'Selecciona un tipo de documento de la lista.',
   numeroDocumento: 'Revisa el número. Solo el pasaporte lleva letras.',
   contrasena: 'Usa al menos 12 caracteres. Si la contraseña es muy larga, elige una más corta.',
+  confirmacion: 'Confirma la contraseña con el mismo valor.',
   razonSocial: 'Escribe el nombre de la institución (hasta 200 caracteres).',
   nit: 'Revisa el NIT. Puedes escribirlo con o sin puntos y guion.',
   ciudad: 'Escribe la ciudad (hasta 100 caracteres).',
