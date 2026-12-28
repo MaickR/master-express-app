@@ -44,6 +44,17 @@ function Proceso-DelPuerto([int]$Puerto) {
     return Get-CimInstance Win32_Process -Filter "ProcessId=$($Matches[1])"
 }
 
+# En un arranque en frío los servidores tardan más que el script en llegar a las comprobaciones.
+function Esperar-Puerto([int]$Puerto, [int]$Segundos = 60) {
+    $limite = (Get-Date).AddSeconds($Segundos)
+    do {
+        $proceso = Proceso-DelPuerto $Puerto
+        if ($proceso) { return $proceso }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $limite)
+    throw "El puerto $Puerto no empezó a escuchar en $Segundos segundos."
+}
+
 if ($Cuenta) {
     $mapa = Leer-Cuentas (Texto-Protegido)
     $exactas = @($mapa.Keys | Where-Object { $_ -eq $Cuenta -or $_ -eq "qa.taller.$Cuenta@example.invalid" })
@@ -80,7 +91,9 @@ if ($Iniciar) {
     $env:CACHE_STORE = 'array'
     $env:QUEUE_CONNECTION = 'sync'
     $env:MAIL_MAILER = 'array'
-    if (-not (netstat -ano -p tcp | Select-String '127.0.0.1:8011\s+\S+\s+LISTENING')) {
+    if (netstat -ano -p tcp | Select-String '127.0.0.1:8011\s+\S+\s+LISTENING') {
+        Write-Warning 'La API ya estaba en marcha y conserva los indicadores con los que se inició. Si faltan el catálogo o los gastos, deténla y vuelve a iniciar.'
+    } else {
         Start-Process -FilePath 'php' -ArgumentList 'artisan','serve','--host=127.0.0.1','--port=8011','--no-reload' -WorkingDirectory (Join-Path $repo 'apps\api') -WindowStyle Hidden
     }
     Set-Location $repo
@@ -88,11 +101,10 @@ if ($Iniciar) {
     if ($LASTEXITCODE -ne 0) { throw 'La compilación no terminó. No se anuncia la revisión.' }
     if (-not (netstat -ano -p tcp | Select-String '127.0.0.1:5191\s+\S+\s+LISTENING')) {
         Start-Process -FilePath 'npx' -ArgumentList 'vite','preview','--config','apps/web/vite.config.js','--host','127.0.0.1','--port','5191','--strictPort' -WorkingDirectory $repo -WindowStyle Hidden
-        Start-Sleep -Seconds 2
     }
-    $mysql = Proceso-DelPuerto 3391
-    $api = Proceso-DelPuerto 8011
-    $web = Proceso-DelPuerto 5191
+    $mysql = Esperar-Puerto 3391
+    $api = Esperar-Puerto 8011
+    $web = Esperar-Puerto 5191
     if ($mysql.Name -ne 'mysqld.exe' -or $mysql.CommandLine -notlike '*ME-TAL-F1*') { throw 'El puerto 3391 no es el MySQL de esta revisión.' }
     if ($api.CommandLine -notlike '*artisan*serve*8011*' -and $api.CommandLine -notlike "*-S 127.0.0.1:8011*$repo*server.php*") { throw 'El puerto 8011 no es la API de esta revisión.' }
     if ($web.CommandLine -notlike '*vite*preview*5191*' -and $web.CommandLine -notlike '*vite*5191*') { throw 'El puerto 5191 no sirve la compilación de esta revisión.' }

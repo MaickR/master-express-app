@@ -247,3 +247,41 @@ Partida `d2b94ea`. Sin migraciones ni dependencias nuevas. Base de revisión `ma
 | Última unidad desde dos sesiones, respuesta perdida, sin conexión, cambio de cuenta, sesión desfasada | PASS en Chrome |
 | Pantalla inicial de los siete roles a 390, 768 y 1366 px, claro y oscuro: desborde y errores de consola | PASS |
 | Teléfono físico, lector de pantalla, 200 %, navegador habitual, actualización PWA y aceptación humana | NOT TESTED |
+
+## Estabilización ME-TAL-F4B
+
+Partida `68d7b33`. Sin migraciones ni dependencias nuevas. Misma base de revisión (3391), con datos ficticios añadidos desde la interfaz; no se borraron los de F4A. Chrome sin interfaz por CDP: exploración asistida y emulación, no aceptación humana.
+
+### Hallazgos diferidos de F4A
+
+| ID | Corrección | Resultado |
+| --- | --- | --- |
+| F4A-10 | La supervisión muestra fecha de ceremonia, plazo, responsable, saldos, plazo vencido y «Por revisar». Acceso de Taller explica cómo buscar la cuenta y conserva la búsqueda de F1 con dos letras como mínimo. El módulo ya aparece en el menú de Administración | PASS |
+| F4A-11 | Al editar o cancelar un evento, Administración ve cuántos trabajos, prendas por estado, apartados y préstamos tiene Taller. Es informativo y no bloquea. Ruta `GET /api/administracion/taller/eventos/{evento}/trabajo` | PASS |
+| F4A-12 | La inscripción se describe con institución, fecha, sede y ceremonia en lugar de identificadores. El portal consulta el vínculo real de la cuenta | PASS. La cuenta sin vínculo y la consulta fallida, con respuestas simuladas |
+| F4A-13 | Necesidades y prendas físicas leen por lotes. El consultado y el validado al apartar comparten `saldoGarantizado` | PASS |
+| F4A-14 | Una ceremonia cancelada no muestra «Por cubrir», «Faltantes» ni «Faltan» en prendas, detalle ni producción | PASS |
+
+### Consultas antes y después
+
+Ceremonia con 12 renglones; mediana de 15 ejecuciones en proceso. Las huellas de las respuestas coinciden antes y después.
+
+| Consulta | Consultas SQL | Tiempo en proceso | Tiempo HTTP |
+| --- | --- | --- | --- |
+| Necesidades | 57 → 13 | 26,7 → 10,6 ms | 122 → 105 ms |
+| Prendas físicas | 51 → 15 | 29,6 → 13,5 ms | 127 → 109 ms |
+
+### Verificación
+
+| Prueba | Resultado |
+| --- | --- |
+| `TallerProduccionTest` 6/327, `TallerInventarioTest` 9/432, `RegistrosTest` 6/150 | PASS |
+| Suite MySQL completa sobre 3391: 251 pruebas, 7410 aserciones, 7 errores, 2 fallos, 1 omitida | Seis errores son de concurrencia, que exige una instancia temporal. Fallan fuera de Taller `FinanzasTest` (2) y `ProgramacionInstitucionalTest` (1), heredados desde antes de F4B |
+| Concurrencia sobre instancia temporal: 8 archivos, 9 pruebas, 150 aserciones | PASS |
+| Suite Feature: 18 pruebas | `IdentidadSinExposicionTest` falla por las mismas cinco rutas ajenas a Taller. La ruta nueva quedó aprobada |
+| `node --test tests/taller-pendientes.mjs` (6), `npm run lint`, `typecheck`, `build`, Pint, `git diff --check` | PASS |
+| Ciclo de regresión entre roles: evento, inscripción, venta, pago, concesión, producción, inventario, entrega, préstamo, devolución, daño, cambio de fecha y cancelación | PASS en Chrome |
+| Pantallas afectadas a 390, 768 y 1366 px, claro y oscuro: desborde y errores | PASS |
+| Teléfono físico, lector de pantalla, 200 %, navegador habitual, actualización PWA y aceptación humana | NOT TESTED |
+
+`scripts/taller-aceptacion.ps1` espera hasta 60 segundos a que cada proceso escuche y avisa cuando la API ya estaba en marcha, porque conserva los indicadores con los que se inició. Probados el arranque en frío y ese aviso.

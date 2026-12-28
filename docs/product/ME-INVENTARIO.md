@@ -218,6 +218,16 @@ No se encontraron duplicaciones innecesarias: el corte de la necesidad, las lín
 
 UX con personas de la operación, dispositivos físicos, lector de pantalla y ampliación al 200 %, navegador habitual con la actualización de la PWA y la pestaña antigua, versión servida en el entorno de liberación, revisión de las preguntas provisionales y preparación de la liberación. INV-14–17, TAL-02, TAL-10 y TAL-12 no se cierran con F4A.
 
+## Estabilización ME-TAL-F4B
+
+F4B cierra los hallazgos que F4A dejó diferidos, sin reglas de negocio nuevas. La [evidencia](../engineering/ME-TAL-F3.md#estabilización-me-tal-f4b) está con el resto de Taller.
+
+- **Supervisión.** Administración ve de cada trabajo la fecha de la ceremonia, el plazo, el responsable, los saldos y si quedó cancelado.
+- **Cambiar o cancelar un evento.** Antes de decidir, Administración ve el trabajo de Taller afectado. El aviso informa; no impide ni agrega una aprobación.
+- **Ceremonia cancelada.** Sus pantallas describen lo que quedó, sin presentarlo como pendiente ni faltante.
+
+Las obligaciones de ME-TAL-F4 que siguen abiertas no cambian.
+
 ## Evidencia de cierre F0A
 
 | Punto de control y nivel | Resultado |
