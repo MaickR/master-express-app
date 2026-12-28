@@ -1,0 +1,172 @@
+import { useEffect, useState } from 'react';
+import { AlertTriangle, CheckCircle2, ChevronDown, CircleDashed, Minus, Plus, Scissors, Shirt } from 'lucide-react';
+import { ErrorSesion } from '@/features/acceso/cliente-sesion';
+import { useEstadoConexion } from '@/shared/components/indicador-conexion';
+import { Metrica } from '@/shared/components/metrica';
+import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import { cn } from '@/shared/lib/utils';
+import { buttonVariants } from '@/shared/ui/button';
+import { accesoRetirado } from './cliente-taller';
+
+export const control = 'campo-base bg-card !text-base';
+// * Botones de Taller: letra y altura mayores que las comunes. cn resuelve qué tamaño manda.
+const boton = (className, opciones = {}) => cn(buttonVariants(opciones), className);
+export const primario = boton('min-h-12 text-base');
+export const secundario = boton('min-h-12 text-base', { variant: 'outline' });
+export const enlace = boton('text-base sm:justify-self-start', { variant: 'link' });
+// * El botón de una tarjeta va abajo y a todo el ancho en cualquier pantalla.
+export const primarioTarjeta = boton('min-h-12 text-base sm:w-full');
+export const secundarioTarjeta = boton('min-h-12 text-base sm:w-full', { variant: 'outline' });
+const paso = boton('size-14 [&_svg]:size-6', { variant: 'outline', size: 'icon' });
+export const etiqueta = 'grid gap-2 text-base font-semibold';
+
+export const prendas = cantidad => cantidad === 1 ? '1 prenda' : `${cantidad} prendas`;
+export const avance = ({ listas, confirmadas }) => `${listas} de ${confirmadas ?? 0} ${confirmadas === 1 ? 'terminada' : 'terminadas'}`;
+
+export function nombreArticulo(trabajo) {
+  return [trabajo.articulo, trabajo.variante].filter(Boolean).join(' ') || trabajo.finalidad;
+}
+
+const etiquetasCampo = { color: 'Color', talla: 'Talla', medida_prenda: 'Medida de la prenda', bordado: 'Bordado', texto: 'Texto' };
+export const nombreCampo = campo => etiquetasCampo[campo] || campo;
+const ejemplosCampo = { color: 'azul', talla: 'M', medida_prenda: '1,20 m de largo', bordado: 'María Gómez', texto: 'Promoción 2027' };
+
+/** «Estolas azules» dentro de una frase: estolas azules. Una sigla se deja igual. */
+export function enFrase(nombre) {
+  return /^\p{Lu}\p{Ll}/u.test(nombre) ? nombre[0].toLocaleLowerCase('es-CO') + nombre.slice(1) : nombre;
+}
+
+// * Lo que se fabrica se hace. Lo que ya viene hecho solo se alista.
+export const seHace = trabajo => ['elaborado', 'personalizado'].includes(trabajo.modalidad);
+export function accionDe(trabajo) {
+  const pendiente = trabajo.situacion === 'vigente' && trabajo.saldos.pendientes > 0;
+  return `${!pendiente ? 'Ver' : seHace(trabajo) ? 'Hacer' : 'Alistar'} ${enFrase(nombreArticulo(trabajo))}`;
+}
+
+export function textoEspecificacion(especificacion) {
+  if (!especificacion) return '';
+  return Object.entries(especificacion).filter(([, valor]) => valor).map(([clave, valor]) => `${nombreCampo(clave)}: ${valor}`).join(' · ');
+}
+
+export function CamposEspecificacion({ campos, valor, alCambiar, prefijo = '' }) {
+  if (!campos?.length) return null;
+  return <fieldset className="grid gap-4"><legend className="mb-3 text-base font-semibold">Cómo es la prenda</legend>
+    {campos.map(campo => <label key={campo} className={etiqueta} htmlFor={prefijo + 'campo-' + campo}>{nombreCampo(campo)}
+      <input id={prefijo + 'campo-' + campo} placeholder={'Ejemplo: ' + ejemplosCampo[campo]} className={control} value={valor[campo] || ''} autoComplete="off" onChange={evento => alCambiar({ ...valor, [campo]: evento.target.value })} />
+    </label>)}
+  </fieldset>;
+}
+
+export function ErrorCampo({ id, texto }) {
+  if (!texto) return null;
+  return <span id={id} role="alert" className="aparece flex items-start gap-2 text-base font-normal text-error"><AlertTriangle className="mt-1 size-4 shrink-0" aria-hidden="true" />{texto}</span>;
+}
+
+/** Contenido que se abre y se pliega con el elemento nativo: funciona con teclado y sin JavaScript. */
+export function Plegable({ titulo, children, abierto = false, id, paso }) {
+  // * Lo plegado consulta solo cuando se abre por primera vez.
+  const [visto, ver] = useState(abierto);
+  return <details id={id} data-paso={paso} className="plegable" open={abierto} onToggle={evento => { if (evento.currentTarget.open) ver(true); }}>
+    <summary>{titulo}<ChevronDown aria-hidden="true" /></summary>
+    <div>{typeof children === 'function' ? visto && children() : children}</div>
+  </details>;
+}
+
+/** Confirmación junto al formulario que se acaba de enviar. El aviso flotante la anuncia a los lectores de pantalla. */
+export function Guardado({ escritura }) {
+  if (!escritura.recibo || escritura.incierta) return null;
+  return <p key={escritura.recibo.constancia ?? escritura.recibo.resumen} className="confirma flex items-start gap-2 rounded-lg bg-exito-suave p-3 font-semibold text-exito"><CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />Guardado. {escritura.recibo.resumen}</p>;
+}
+
+/** Cantidad con botones grandes para sumar y restar. También se puede escribir. */
+export function Contador({ id, nombre, valor, alCambiar, maximo, error, ayuda }) {
+  const numero = /^\d+$/.test(valor) ? Number(valor) : 0;
+  const poner = nuevo => alCambiar(nuevo <= 0 ? '' : String(Math.min(nuevo, maximo)));
+  return <div className="grid gap-2">
+    <label className="text-base font-semibold" htmlFor={id}>{nombre}</label>
+    <div className="flex items-center gap-3">
+      <button type="button" className={paso} aria-label="Quitar una" disabled={numero <= 0} onClick={() => poner(numero - 1)}><Minus aria-hidden="true" /></button>
+      <input id={id} inputMode="numeric" autoComplete="off" placeholder="0" className={control + ' !min-h-14 max-w-32 flex-1 text-center !text-2xl font-bold tabular-nums'} value={valor}
+        onChange={evento => alCambiar(evento.target.value)} aria-invalid={Boolean(error)} aria-describedby={id + '-ayuda'} />
+      <button type="button" className={paso} aria-label="Sumar una" disabled={numero >= maximo} onClick={() => poner(numero + 1)}><Plus aria-hidden="true" /></button>
+      {maximo > 1 && <button type="button" className={boton('min-h-14 w-auto px-2 text-base', { variant: 'link' })} onClick={() => poner(maximo)}>Todas ({maximo})</button>}
+    </div>
+    <span id={id + '-ayuda'}>{error ? <ErrorCampo texto={error} /> : <span className="text-base text-muted-foreground">{ayuda}</span>}</span>
+  </div>;
+}
+
+export function AvisoConsulta({ consulta, noExiste = 'Esto ya no existe o no tienes permiso para verlo.' }) {
+  const conexion = useEstadoConexion();
+  const marco = 'rounded-lg border px-4 py-3 text-base ';
+  if (!conexion.red) {
+    return <p role="status" className={marco + 'border-aviso bg-aviso-suave'}>{consulta.data?.generado_en
+      ? `Sin conexión. Lo que ves es de ${fechaColombiana(consulta.data.generado_en)} y puede haber cambiado.` : 'Sin conexión. Cuando vuelva la red se mostrará aquí.'}</p>;
+  }
+  if (consulta.isError) {
+    const estado = consulta.error instanceof ErrorSesion ? consulta.error.estado : null;
+    if (accesoRetirado(consulta.error)) return <p role="alert" className={marco + 'border-error'}>{estado === 404 ? noExiste : 'Tu sesión terminó. Vuelve a ingresar.'}</p>;
+    if (estado === 429) return <p role="status" className={marco + 'border-aviso bg-aviso-suave'}>Hubo muchas consultas seguidas. Espera un momento: se vuelve a consultar solo.</p>;
+    if (consulta.data) return <p role="status" className={marco + 'border-aviso bg-aviso-suave'}>No se pudo consultar de nuevo. Lo que ves puede haber cambiado.</p>;
+    return <div role="alert" className={marco + 'grid gap-3 border-error'}>
+      <p>No se pudo consultar. Revisa la conexión y vuelve a intentar.</p>
+      <button type="button" className={secundario + ' sm:justify-self-start'} onClick={() => void consulta.refetch()}>Intentar de nuevo</button>
+    </div>;
+  }
+  if (consulta.isPending) return <p role="status">Consultando…</p>;
+  return null;
+}
+
+// ---------------------------------------------------------------- Cifras de prendas
+
+const cifras = [
+  { id: 'total', nombre: 'Prendas en total', icono: Shirt },
+  { id: 'por_hacer', nombre: 'Sin empezar', icono: CircleDashed },
+  { id: 'en_elaboracion', nombre: 'Empezadas', icono: Scissors },
+  { id: 'listas', nombre: 'Terminadas', icono: CheckCircle2 },
+];
+export const cifraValida = cifra => cifras.some(({ id }) => id === cifra) ? cifra : 'total';
+
+function queCuenta(datos, cifra, ambito) {
+  const origen = `De las ${datos.total} en total, ${datos.se_hacen} se hacen en el Taller y ${datos.ya_hechas} ya vienen hechas, para prestar o entregar.`;
+  return {
+    total: `Todas las prendas que se necesitan ${ambito}. ${datos.se_hacen} se hacen en el Taller y ${datos.ya_hechas} ya vienen hechas, para prestar o entregar. No cuenta materiales como tela o hilo.`,
+    por_hacer: `Prendas ${ambito} que nadie ha empezado a preparar. ${origen}`,
+    en_elaboracion: `Prendas ${ambito} que ya se empezaron y todavía no están terminadas. ${origen}`,
+    listas: `Prendas ${ambito} que ya están terminadas, también las que ya se entregaron o prestaron. ${origen}`,
+  }[cifra];
+}
+
+/** Las cuatro cifras de prendas, iguales en Hoy, la ficha, Producción y Administración. Sin empezar + Empezadas + Terminadas = total. */
+export function CifrasPrendas({ datos, actual, alElegir, ambito }) {
+  const elegida = cifraValida(actual);
+  return <section aria-label="Cuántas prendas" className="grid gap-3">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {cifras.map(({ id, nombre, icono }) => <Metrica key={id} etiqueta={nombre} icono={icono} valor={datos?.[id]} sinDato="Consultando…"
+        seleccionada={alElegir ? id === elegida : undefined} alAbrir={alElegir ? () => alElegir(id) : undefined} />)}
+    </div>
+    {datos && <p key={elegida} role="status" className="aparece text-base text-muted-foreground">{queCuenta(datos, elegida, ambito)}</p>}
+  </section>;
+}
+
+/** La misma regla del servidor para la ficha: no cuenta material ni lo que no se ha decidido. */
+export function sumarPrendas(trabajos) {
+  const suma = { total: 0, por_hacer: 0, en_elaboracion: 0, listas: 0, se_hacen: 0, ya_hechas: 0 };
+  for (const trabajo of trabajos) {
+    if (trabajo.estado_necesidad !== 'confirmado' || trabajo.modalidad === 'consumible') continue;
+    const total = trabajo.saldos.confirmadas ?? 0;
+    suma.total += total;
+    for (const estado of ['por_hacer', 'en_elaboracion', 'listas']) suma[estado] += trabajo.saldos[estado];
+    suma[seHace(trabajo) ? 'se_hacen' : 'ya_hechas'] += total;
+  }
+  return suma;
+}
+
+/** Avance de un trabajo. La barra crece con suavidad cuando se registra algo. */
+export function Barra({ listas, total }) {
+  const porcentaje = total > 0 ? Math.round((listas / total) * 100) : 0;
+  const [ancho, fijarAncho] = useState(porcentaje);
+  useEffect(() => { fijarAncho(porcentaje); }, [porcentaje]);
+  return <div className="h-4 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${listas} de ${total} terminadas`}>
+    <div className="h-full rounded-full bg-exito transition-[width] duration-500 ease-out" style={{ width: `${ancho}%` }} />
+  </div>;
+}

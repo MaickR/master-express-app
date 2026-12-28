@@ -10,6 +10,7 @@ import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { useEstadoConexion } from '@/shared/components/indicador-conexion';
 import { accesoRetirado, datosAutorizados, useTaller, validarCantidad } from './cliente-taller';
 import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
+import { useLlegada } from './regreso-taller';
 import { buttonVariants } from '@/shared/ui/button';
 import { Metrica } from '@/shared/components/metrica';
 import { SelectorVistas } from '@/shared/components/selector-vistas';
@@ -287,10 +288,16 @@ function Existencias({ actorId, ubicaciones, filtros, actualizar }) {
   const datos = datosAutorizados(consulta);
   const prestadas = datosAutorizados(custodias)?.data ?? null;
   const lista = datosAutorizados(incidencias)?.data ?? null;
+  const pedida = prestadas?.some(fila => String(fila.id) === filtros.recibir) ?? false;
+  // * Al recibir la última pieza la fila desaparece: eso es un éxito, no una dirección equivocada.
+  const [encontrada, fijarEncontrada] = useState(false);
+  useEffect(() => { if (pedida) fijarEncontrada(true); }, [pedida]);
+  useLlegada(filtros.recibir && 'recibir', filtros.recibir);
   // * Las incidencias llegan limitadas a 50 y las existencias por páginas: el indicador dice cuándo es solo una parte.
   const hayMasPaginas = datos ? datos.meta.last_page > 1 : false;
   const rango = datos ? paginaDe(datos.meta) : null;
   return <>
+    {filtros.recibir && prestadas && !pedida && !encontrada && <p role="alert" className="rounded-lg border border-error px-4 py-3">Esa prenda prestada ya se recibió o no tienes permiso para verla.</p>}
     <div className={'panel-filtros sm:!grid-cols-1' + (ubicaciones.length > 1 ? ' lg:!grid-cols-[minmax(12rem,1fr)_2fr]' : '')}>
       <SelectorUbicacion id="ubicacion-existencias" ubicaciones={ubicaciones} valor={elegida} alCambiar={valor => actualizar({ ubicacion: valor, pagina: '' })} />
       <form className="panel-busqueda" onSubmit={evento => {
@@ -331,7 +338,7 @@ function Existencias({ actorId, ubicaciones, filtros, actualizar }) {
     <section className="grid gap-3" aria-labelledby="titulo-prestadas">
       <h2 id="titulo-prestadas" className="scroll-mt-20 font-heading text-xl font-semibold">Prestadas, pendientes de devolución</h2>
       <AvisoInventario consulta={custodias} vacio={prestadas && prestadas.length === 0 ? 'No hay prendas prestadas pendientes de devolución en esta ubicación.' : ''} />
-      {prestadas && prestadas.length > 0 && <ListaCustodias actorId={actorId} custodias={prestadas} />}
+      {prestadas && prestadas.length > 0 && <ListaCustodias actorId={actorId} custodias={prestadas} abrirId={filtros.recibir} />}
     </section>
     <section className="grid gap-3" aria-labelledby="titulo-incidencias">
       <h2 id="titulo-incidencias" className="scroll-mt-20 font-heading text-xl font-semibold">Incidencias</h2>
@@ -350,8 +357,8 @@ export function TablaIncidencias({ filas }) {
 const paraQuien = custodia => custodia.persona ?? `Grupo de «${custodia.necesidad}»`;
 
 /** Prestadas pendientes de devolución, con la devolución junto a su fila. */
-export function ListaCustodias({ actorId, custodias, soloLectura = false }) {
-  const [abierta, fijarAbierta] = useState(null);
+export function ListaCustodias({ actorId, custodias, soloLectura = false, abrirId = '' }) {
+  const [abierta, fijarAbierta] = useState(() => Number(abrirId) || null);
   const base = useId();
   return <TablaAdaptable etiqueta="Prestadas, pendientes de devolución" columnas={[['Prenda'], ['Ceremonia'], ['Para'], ['Prestadas', true], ['Devueltas', true], ['Pendientes', true], ['Desde'], ...(soloLectura ? [] : [['']])]}
     filas={custodias.map(fila => ({ ...fila, clave: fila.id }))}
@@ -669,10 +676,11 @@ function sinDato(texto) {
   return <><span aria-hidden="true">—</span><span className="sr-only">{texto}</span></>;
 }
 
-export function PrendasFisicas({ actorId, ceremoniaId, ceremonia, alAbrirTrabajo, alContar }) {
+/** abrirId abre de una vez una prenda. Solo puede abrir una fila que la consulta autorizada haya traído. */
+export function PrendasFisicas({ actorId, ceremoniaId, ceremonia, alAbrirTrabajo, alContar, abrirId = '' }) {
   const consulta = useTaller(actorId, 'ceremonias/' + ceremoniaId + '/inventario', {}, Boolean(ceremoniaId), esquemas.ceremonia);
   const datos = datosAutorizados(consulta);
-  const [abierta, fijarAbierta] = useState(null);
+  const [abierta, fijarAbierta] = useState(() => Number(abrirId) || null);
   const base = useId();
   const filas = datos?.data.filter(fila => fila.admite_inventario) ?? [];
   const sinUbicaciones = datos && filas.length > 0 && filas[0].ubicaciones.length === 0;
@@ -686,6 +694,7 @@ export function PrendasFisicas({ actorId, ceremoniaId, ceremonia, alAbrirTrabajo
   return <section className="grid gap-3" aria-labelledby="titulo-prendas-fisicas">
     <h2 id="titulo-prendas-fisicas" className="flex scroll-mt-20 items-center font-heading text-xl font-semibold">Prendas físicas<AyudaModulo id="prendas-ceremonia-taller" /></h2>
     <AvisoInventario consulta={consulta} vacio={datos && filas.length === 0 ? 'Esta ceremonia todavía no tiene necesidades confirmadas en piezas.' : ''} />
+    {abrirId && datos && !filas.some(fila => String(fila.id) === abrirId) && <p role="alert" className="rounded-lg border border-error px-4 py-3">Esa prenda ya no está en esta ceremonia o no tienes permiso para verla.</p>}
     {datos?.cancelada && <p role="status" className="rounded-lg border border-error px-4 py-3">La ceremonia está cancelada: no se aparta, no se entrega ni se presta. Las devoluciones siguen permitidas.</p>}
     {sinUbicaciones && <p role="status" className="rounded-lg border border-aviso bg-aviso-suave px-4 py-3">No tienes ubicaciones autorizadas. Pide a Administración acceso a la ubicación de donde salen las prendas.</p>}
     {filas.length > 0 && <TablaAdaptable etiqueta="Prendas físicas de la ceremonia"
@@ -717,7 +726,7 @@ function DetallePrendaFisica({ actorId, fila, ceremonia, cancelada, alAbrirTraba
     <p className="text-sm">{cancelada ? `Se habían confirmado ${fila.confirmadas}.` : fila.confirmadas === 1 ? 'Se necesita 1.' : `Se necesitan ${fila.confirmadas}.`} Apartadas para ceremonias {fila.apartadas}, entregadas {fila.entregadas}, prestadas {fila.prestadas} (devueltas {fila.devueltas}).{!cancelada && (fila.por_cubrir === 1 ? ' Falta 1 por cubrir.' : ` Faltan ${fila.por_cubrir} por cubrir.`)}</p>
     {fila.produccion && <p className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
       <span>Producción: {fila.listas === 1 ? '1 lista' : `${fila.listas} listas`}, {fila.ingresadas} ya en el inventario.{fila.por_ingresar > 0 ? ` Sin llevar al inventario: ${fila.por_ingresar}.` : ''}</span>
-      {alAbrirTrabajo && <button type="button" className={buttonVariants({ variant: 'link' })} onClick={() => alAbrirTrabajo(fila.id)}>{fila.por_ingresar > 0 ? 'Llevarlas al inventario' : 'Ver trabajo'}</button>}
+      {alAbrirTrabajo && <button type="button" className={buttonVariants({ variant: 'link' })} onClick={() => alAbrirTrabajo(fila.id)}>{fila.por_ingresar > 0 ? 'Llevarlas al inventario' : 'Ver el trabajo'}</button>}
     </p>}
     {porContar.length > 0 && alContar && <div className="flex flex-wrap items-center gap-2 rounded-lg border border-aviso bg-aviso-suave p-3 text-sm">
       <p>Sin contar todavía: no se sabe cuántas hay.</p>
@@ -751,7 +760,7 @@ function Apartar({ actorId, fila, ceremonia }) {
   if (fila.ubicaciones.length === 0) return null;
   if (opciones.length === 0) return <p role="status" className="rounded-lg border border-aviso bg-aviso-suave p-3 text-sm">Esta prenda no tiene conteo inicial en tus ubicaciones. Regístralo en Inventario antes de apartar.</p>;
   const maximo = Math.min(fila.por_cubrir, Math.max(0, sitio?.disponibles ?? 0));
-  return <form className="grid gap-3 rounded-lg border p-3" noValidate aria-busy={escritura.ocupada} onSubmit={evento => {
+  return <form data-paso="apartar" className="grid gap-3 rounded-lg border p-3" noValidate aria-busy={escritura.ocupada} onSubmit={evento => {
     evento.preventDefault();
     if (escritura.ocupada || !sitio) return;
     const cantidad = validarCantidad(valores.cantidad);
@@ -807,7 +816,7 @@ function Salida({ actorId, fila, ceremonia, apartado, prestamo, alAbrirTrabajo }
       {alAbrirTrabajo && <button type="button" className={secundario} onClick={() => alAbrirTrabajo(fila.id)}>Preparar en Producción</button>}
     </div>;
   }
-  return <form className="grid gap-3" noValidate aria-busy={escritura.ocupada} onSubmit={evento => {
+  return <form data-paso="entregar" className="grid gap-3" noValidate aria-busy={escritura.ocupada} onSubmit={evento => {
     evento.preventDefault();
     if (escritura.ocupada) return;
     const cantidad = validarCantidad(valores.cantidad);
@@ -876,7 +885,7 @@ function Devolucion({ actorId, custodia }) {
   const { valores, cambiar } = formulario;
   const leidas = ['aptas', 'danadas', 'por_inspeccionar'].map(campo => validarCantidad(valores[campo], { requerida: false, cero: true }));
   const suma = leidas.reduce((total, item) => total + (item.valor ?? 0), 0);
-  return <form className="grid gap-3" noValidate aria-busy={escritura.ocupada} onSubmit={evento => {
+  return <form data-paso="recibir" className="grid gap-3" noValidate aria-busy={escritura.ocupada} onSubmit={evento => {
     evento.preventDefault();
     if (escritura.ocupada) return;
     const [aptas, danadas, inspeccion] = leidas;
