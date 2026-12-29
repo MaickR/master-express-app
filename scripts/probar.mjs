@@ -29,13 +29,24 @@ const CUENTAS = [
   { rol: 'inventario', titulo: 'Taller', nombres: 'Tomás', apellidos: 'Taller Ficticio', correo: 'taller@example.invalid', para: 'prepara, presta y recibe prendas' },
 ];
 // Al subir este número, la próxima apertura vuelve a llamar a datos:cargar-ejemplo, que corrige lo ya cargado sin repetirlo.
-const VERSION_DEL_EJEMPLO = 2;
+const VERSION_DEL_EJEMPLO = 3;
 // Las crea datos:cargar-ejemplo junto con sus datos.
 const CUENTAS_DE_EJEMPLO = [
   { rol: 'colegio', titulo: 'Institución · colegio', correo: 'colegio@example.invalid', para: 'pide graduaciones y sube el listado del Colegio Los Almendros' },
   { rol: 'universidad', titulo: 'Institución · universidad', correo: 'universidad@example.invalid', para: 'representante principal de la Universidad del Litoral, con dos sedes' },
   { rol: 'apoyo', titulo: 'Institución · apoyo de una sede', correo: 'apoyo@example.invalid', para: 'ayuda en la Sede Centro de la universidad y solo ve esa sede' },
-  { rol: 'graduando', titulo: 'Graduando', correo: 'graduando@example.invalid', para: 'cuenta unida a su registro: ve su ceremonia y sus datos' },
+  { rol: 'graduando', titulo: 'Graduando', correo: 'graduando@example.invalid', para: 'cuenta de antes: al entrar autoriza el uso de sus datos y luego ve su ceremonia y su compra' },
+  ...[
+    ['sin-unir', 'sin unir', 'todavía no encuentra su graduación. Para verla unirse sola, registra en Administración a Sara Lozano Ficticia con la TI 1988000001 y este correo'],
+    ['en-revision', 'en revisión', 'ya buscó su graduación. En «Graduandos por unir», Administración la compara: el listado tiene otro correo'],
+    ['por-venir', 'por venir, con saldo', 'ceremonia en tres semanas y una compra con saldo, lista para pagar'],
+    ['cambio-hora', 'con cambio de hora', 'aviso con la hora de antes y la de ahora, hasta tocar «Entendido»'],
+    ['realizada', 'realizada y pagada', 'ya se graduó y no debe nada. Puede comprar un paquete de fotos'],
+    ['cancelada', 'cancelada', 'ceremonia cancelada con una compra abonada. No se le ofrece pagar'],
+    ['en-verificacion', 'pago en verificación', 'avisó un pago que Finanzas todavía no responde en «Pagos por verificar»'],
+    ['falta-dato', 'falta un dato', 'Finanzas le pidió corregir el número del comprobante'],
+    ['pedido-abierto', 'pedido abierto', 'pidió un paquete en el portal y todavía no lo paga'],
+  ].map(([rol, momento, para]) => ({ rol, titulo: 'Graduando · ' + momento, correo: `graduando-${rol}@example.invalid`, para })),
   { rol: 'colaborador', titulo: 'Colaborador', correo: 'colaborador@example.invalid', para: 'registra graduandos y ve solo los que registró' },
 ];
 
