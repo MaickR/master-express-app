@@ -11,7 +11,7 @@ import { enviar, useEnvio } from './peticiones-http';
 import { AccionesEnvio, Aviso, AyudaModulo, Boton, CampoTexto, Confirmacion, Dialogo, EstadoConsulta, Plegable, SelectorVistas, Vacio } from './piezas';
 import { EnlaceWhatsApp, Tarjeta, useConsulta, useRefrescar, type Portal } from './portal-comun';
 import { agrupacion, solicitudes } from './portal-contrato';
-import { estadoDe, respuestaSolicitud, tiposSolicitud, type DetalleSolicitud } from './solicitudes-contrato';
+import { dondeResponde, estadoDe, respuestaSolicitud, tiposSolicitud, type DetalleSolicitud } from './solicitudes-contrato';
 
 const vistas = [
   { id: 'responder', nombre: 'Te toca responder', icono: MessageSquareReply }, { id: 'revision', nombre: 'En revisión', icono: Hourglass }, { id: 'resueltas', nombre: 'Resueltas', icono: CheckCheck },
@@ -83,7 +83,7 @@ function FichaSolicitud({ portal, id }: { portal: Portal; id: string }) {
     <EncabezadoOperativo nivel={1} titulo={tiposSolicitud[solicitud.tipo]} referencia={titulo} icono={MessageSquareText} descripcion={`Solicitud ${solicitud.numero} · La envió ${solicitud.autor} el ${fechaColombiana(solicitud.enviada_en)}`}
       acciones={<EstadoOperativo tono={estado.tono}>{estado.nombre}</EstadoOperativo>} />
     <EstadoConsulta consulta={consulta} cargando="" />
-    {solicitud.estado === 'en_revision' && <Aviso tono="info">Esperando respuesta de Master Express. Te llega aquí y a tu correo.</Aviso>}
+    {solicitud.estado === 'en_revision' && <Aviso tono="info">Esperando respuesta de Master Express. Te llega {dondeResponde(solicitud.tipo)}.</Aviso>}
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <div className="grid gap-4">
         {!abierta && <Tarjeta titulo={estado.nombre}>
@@ -120,7 +120,7 @@ function Responder({ portal, solicitud, turno }: { portal: Portal; solicitud: De
   function guardar(evento: FormEvent) {
     evento.preventDefault();
     if (!texto.trim()) { marcar('Escribe tu respuesta.'); return; }
-    void envio.enviar({ texto: texto.trim() }, cuerpo => enviar(`${portal.ruta}/solicitudes/${solicitud.id}/respuesta`, cuerpo, respuestaSolicitud, ['texto']), () => { void refrescar(); avisar.exito(turno ? 'Enviamos tu respuesta.' : 'Enviamos tu mensaje.', 'Master Express lo revisa y te responde aquí y a tu correo.'); });
+    void envio.enviar({ texto: texto.trim() }, cuerpo => enviar(`${portal.ruta}/solicitudes/${solicitud.id}/respuesta`, cuerpo, respuestaSolicitud, ['texto']), () => { void refrescar(); avisar.exito(turno ? 'Enviamos tu respuesta.' : 'Enviamos tu mensaje.', `Master Express lo revisa y te responde ${dondeResponde(solicitud.tipo)}.`); });
   }
   return <form noValidate className="grid gap-4" onSubmit={guardar}>
     <CampoTexto etiqueta={turno ? 'Tu respuesta' : '¿Quieres agregar algo?'} ejemplo={turno ? 'Sí, la segunda es a las 2 de la tarde' : 'El lugar ya quedó confirmado'} maxLength={1000} value={texto} disabled={envio.ocupado || envio.incierto}
@@ -139,7 +139,7 @@ export function Escribir({ portal, tipo, cerrar, alEnviar }: { portal: Portal; t
     evento.preventDefault();
     if (mensaje.trim().length < 5) { marcar('Cuéntanos qué necesitas.'); return; }
     void envio.enviar({ tipo, datos: { mensaje: mensaje.trim() } }, cuerpo => enviar(portal.ruta + '/solicitudes', cuerpo, respuestaSolicitud, ['datos.mensaje']),
-      ({ data }) => { void refrescar(); avisar.exito('Enviamos tu pregunta.', `Es la número ${data.numero}. Te respondemos aquí y a tu correo.`); alEnviar(); });
+      ({ data }) => { void refrescar(); avisar.exito('Enviamos tu pregunta.', `Es la número ${data.numero}. Te respondemos ${dondeResponde('consulta')}.`); alEnviar(); });
   }
   return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo="Hacer una pregunta" descripcion="Master Express te responde aquí y por correo.">
     <form noValidate className="grid gap-4" onSubmit={guardar}>

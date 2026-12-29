@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
@@ -107,6 +108,12 @@ class Evento extends Model
     public function movimientos(): HasMany
     {
         return $this->hasMany(MovimientoGraduacion::class);
+    }
+
+    /** «31 de diciembre de 2026» */
+    public static function fechaLarga(string $fecha): string
+    {
+        return CarbonImmutable::parse(substr($fecha, 0, 10))->locale('es')->isoFormat('D [de] MMMM [de] YYYY');
     }
 
     protected function casts(): array

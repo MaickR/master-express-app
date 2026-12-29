@@ -5,6 +5,7 @@ import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { argumentosPhp, variablesGuardadas } from './correo-de-pruebas.mjs';
 
 const perfilAceptacion = process.env.LOCALAPPDATA && existsSync(join(process.env.LOCALAPPDATA, 'MasterExpress', 'aceptacion-local.dpapi'));
 if (process.argv.includes('--aceptacion') || (perfilAceptacion && !process.argv.includes('--desarrollo'))) {
@@ -28,16 +29,22 @@ const puertoBuzon = 8026;
 const puertoSmtp = 2526;
 const urlBuzon = `http://${host}:${puertoBuzon}/`;
 const colas = 'registro-institucion,registro-graduando,cambio-correo,recuperacion';
+// Con «Probar MasterExpress» y su clave de Resend, los correos del propietario salen de verdad. Lo demás sigue en el buzón.
+const correoReal = process.argv.includes('--correo-de-pruebas') ? await variablesGuardadas().catch(error => {
+  console.error(`Sin correo real: ${error.message} Vuelve a escribirla con «Cambiar correo de pruebas.cmd».`);
+}) : undefined;
+const certificados = correoReal ? argumentosPhp() : [];
 // Los correos de desarrollo se quedan en el equipo, aunque apps/api/.env tenga otro proveedor.
 const correoLocal = {
   MAIL_MAILER: 'smtp', MAIL_SCHEME: 'smtp', MAIL_URL: 'null', MAIL_HOST: host, MAIL_PORT: String(puertoSmtp),
   MAIL_USERNAME: 'null', MAIL_PASSWORD: 'null', MAIL_FROM_ADDRESS: 'no-reply@example.invalid',
+  ME_CORREO_REAL_LOCAL: 'false', ME_CORREO_AVISOS_ADMIN: 'avisos.admin@example.invalid', ...correoReal,
 };
 const enrutador = '../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php';
 const servicios = [
   { nombre: 'Laravel', puerto: 8000, ruta: '/api/salud', ejecutable: 'php',
     comprobar: contenido => contenido.servicio === 'masterexpress-api' && contenido.estado === 'correcto',
-    argumentos: ['-S', host + ':8000', enrutador], cwd: api, silencioso: true, entorno: correoLocal },
+    argumentos: [...certificados, '-S', host + ':8000', enrutador], cwd: api, silencioso: true, entorno: correoLocal },
   { nombre: 'Vite', puerto: 5173, ruta: '/', ejecutable: process.execPath,
     comprobar: contenido => contenido.includes('<title>MasterExpress Control</title>'),
     argumentos: [vite, '--config', 'apps/web/vite.config.js', '--host', host, '--port', '5173', '--strictPort'],
@@ -49,7 +56,7 @@ const servicios = [
 // Sin base de datos la cola termina sola: se avisa y el resto sigue abierto.
 const trabajador = {
   nombre: 'El envío de correos', ejecutable: 'php', cwd: fileURLToPath(new URL('../apps/api/', import.meta.url)),
-  argumentos: ['artisan', 'queue:work', 'database', `--queue=${colas}`, '--sleep=1', '--tries=1', '--timeout=30', '--no-ansi'],
+  argumentos: [...certificados, 'artisan', 'queue:work', 'database', `--queue=${colas}`, '--sleep=1', '--tries=1', '--timeout=30', '--no-ansi'],
   silencioso: true, entorno: correoLocal, prescindible: true,
 };
 
@@ -148,6 +155,7 @@ try {
   console.log(`MasterExpress Control · ${urlWeb}`);
   console.log(`Laravel · http://${host}:8000/api/salud`);
   console.log(`Buzón de prueba · ${urlBuzon} (códigos y enlaces de los correos @example.invalid)`);
+  if (correoReal) console.log('Correo real encendido: tu correo de pruebas y sus alias reciben los mensajes en su buzón.');
   if (abrirNavegador) {
     execFile('rundll32.exe', ['url.dll,FileProtocolHandler', urlWeb], { windowsHide: true }, error => {
       if (error) console.error(`No se pudo abrir el navegador. Abre ${urlWeb} manualmente.`);

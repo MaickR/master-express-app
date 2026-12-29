@@ -83,6 +83,11 @@ return [
             'transport' => 'resend',
         ],
 
+        // * Solo en local: cada mensaje sale según su destinatario. Vea CorreoPorDestinatario.
+        'pruebas' => [
+            'transport' => 'pruebas',
+        ],
+
         'sendmail' => [
             'transport' => 'sendmail',
             'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),

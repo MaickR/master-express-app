@@ -397,6 +397,8 @@ class RegistroInstitucionTest extends CasoMySql
         $solicitud->forceFill(['notificacion_detalle' => SolicitudInstitucional::FALLO_ENTREGA])->save();
         $this->llamar('POST', self::ADMIN.'/'.$id.'/notificacion', [], $admin)->assertConflict();
         $this->assertSame(0, DB::table('jobs')->count());
+        $solicitud->forceFill(['notificacion_detalle' => SolicitudInstitucional::SIN_CONEXION])->save();
+        $this->assertTrue($solicitud->avisoReintentable());
         $solicitud->forceFill(['notificacion_detalle' => SolicitudInstitucional::RECHAZO_SMTP])->save();
 
         $this->app->forgetInstance('mail.manager');

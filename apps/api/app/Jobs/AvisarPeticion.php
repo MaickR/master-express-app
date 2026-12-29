@@ -38,10 +38,7 @@ class AvisarPeticion implements ShouldBeEncrypted, ShouldQueue
             return;
         }
         $peticion = Peticion::query()->with(['autor', 'institucion'])->findOrFail($this->peticionId);
-        $asunto = match (true) {
-            $peticion->tipo === 'consulta' && $peticion->estado === Peticion::APROBADA => 'Respondimos tu pregunta',
-            default => self::ASUNTOS[$peticion->estado] ?? null,
-        };
+        $asunto = $peticion->respondePorCorreo() ? self::ASUNTOS[$peticion->estado] ?? null : null;
         $conAcceso = VinculoInstitucional::query()->where('user_id', $peticion->autor_id)
             ->where('institucion_id', $peticion->institucion_id)->where('estado', VinculoInstitucional::ACTIVO)->exists();
         if ($asunto === null || ! $conAcceso) {

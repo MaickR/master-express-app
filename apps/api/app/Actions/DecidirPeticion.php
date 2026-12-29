@@ -74,7 +74,7 @@ class DecidirPeticion
             $peticion->mensajes()->forceCreate([
                 'actor_id' => $responsable->id, 'lado' => PeticionMensaje::MASTER_EXPRESS, 'texto' => $texto, 'operation_id' => $operacion,
             ]);
-            $peticion->forceFill(['estado' => Peticion::FALTA_DATO, 'aviso' => 'pendiente', 'revision' => $peticion->revision + 1])->saveOrFail();
+            $peticion->forceFill(['estado' => Peticion::FALTA_DATO, 'aviso' => $peticion->respondePorCorreo() ? 'pendiente' : null, 'revision' => $peticion->revision + 1])->saveOrFail();
         });
         $this->avisar($peticion);
 
@@ -96,7 +96,7 @@ class DecidirPeticion
             $this->exigirAbierta($peticion);
             $aplicar($peticion, $responsable);
             $peticion->forceFill([
-                'estado' => $estado, 'respuesta' => $datos['mensaje'] ?? null, 'cambio_abierto' => null, 'aviso' => 'pendiente',
+                'estado' => $estado, 'respuesta' => $datos['mensaje'] ?? null, 'cambio_abierto' => null, 'aviso' => $peticion->respondePorCorreo() ? 'pendiente' : null,
                 'decidida_en' => now(), 'decidida_por' => $responsable->id, 'decision_operacion' => $operacion, 'decision_huella' => $huella,
                 'revision' => $peticion->revision + 1,
             ])->saveOrFail();

@@ -2,6 +2,10 @@
 
 namespace App\Actions;
 
+use App\Actions\Autenticacion\HistorialCorreo;
+use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
+use App\Jobs\AvisarAdministracion;
+use App\Jobs\AvisarPeticionRecibida;
 use App\Models\Evento;
 use App\Models\Institucion;
 use App\Models\MovimientoGraduacion;
@@ -13,8 +17,10 @@ use App\Models\User;
 use App\Models\VinculoInstitucional;
 use App\Servicios\AmbitoInstitucional;
 use Closure;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /** El lado de la institución: guardar, enviar, responder y retirar. Ninguna de estas acciones cambia una graduación. */
 class PedirAMasterExpress
@@ -173,11 +179,27 @@ class PedirAMasterExpress
             $peticion->forceFill(['evento_id' => $evento->id, 'sede_id' => $evento->sede_id]);
         }
         $peticion->forceFill(['estado' => Peticion::EN_REVISION, 'enviada_en' => now(), 'revision' => $peticion->revision + 1])->saveOrFail();
+        DB::afterCommit(fn () => $this->avisar($peticion));
         if (in_array($peticion->tipo, ['cambio', 'cancelacion'], true)) {
             MovimientoGraduacion::anotar($evento, $autor, PeticionMensaje::INSTITUCION, $peticion->tipo.'_pedida', null, $peticion);
         }
 
         return $peticion;
+    }
+
+    /** La solicitud ya quedó guardada y se ve en los dos portales: un aviso que no se encola no la deshace. */
+    private function avisar(Peticion $peticion): void
+    {
+        AvisarAdministracion::peticion($peticion);
+        if (! $peticion->respondePorCorreo()) {
+            return;
+        }
+        try {
+            Bus::dispatch((new AvisarPeticionRecibida($peticion->id))->onConnection('database')
+                ->onQueue(app(TransporteDeCorreoSeguro::class)->colaPara('registro-institucion')));
+        } catch (Throwable) {
+            HistorialCorreo::registrar('peticion_recibida', 'fallido', $peticion->numero());
+        }
     }
 
     /** @param array<string, mixed> $datos */

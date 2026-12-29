@@ -1,6 +1,7 @@
 // Entorno para que el propietario pruebe MasterExpress en su equipo. Lo abre «Probar MasterExpress.cmd».
 //
 //   node scripts/probar.mjs                enciende MySQL propio, API, web, buzón y correo, y abre el navegador
+//   node scripts/probar.mjs --correo       cambia el correo real de prueba y su clave de Resend, y termina
 //   node scripts/probar.mjs --desde-cero   pide confirmación, borra solo esta base de prueba y vuelve a abrir
 //
 // Todo vive en %LOCALAPPDATA%\MasterExpress-Pruebas, fuera del repositorio. No usa la instancia de aceptación.
@@ -12,6 +13,7 @@ import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
+import { ALIAS, conAlias, guardado, preguntar } from './correo-de-pruebas.mjs';
 
 const RAIZ = fileURLToPath(new URL('../', import.meta.url));
 const API = join(RAIZ, 'apps', 'api');
@@ -47,8 +49,13 @@ try {
   await reservar();
   mkdirSync(CARPETA, { recursive: true });
   configuracion = leerConfiguracion();
-  if (process.argv.includes('--desde-cero') && !await empezarDeCero()) codigo = 2; // La ventana espera para que se lea el aviso.
+  if (process.argv.includes('--correo')) {
+    await preguntar();
+    console.log('\nSe usa la próxima vez que abras «Probar MasterExpress.cmd».');
+  } else if (process.argv.includes('--desde-cero') && !await empezarDeCero()) codigo = 2; // La ventana espera para que se lea el aviso.
   else {
+    // Una sola vez. Después se cambia con «Cambiar correo de pruebas.cmd».
+    if (process.stdin.isTTY && guardado() === undefined) await preguntar();
     await preparar();
     codigo = await abrir();
   }
@@ -88,7 +95,7 @@ async function preparar() {
 async function abrir() {
   if (cerrando) return 0;
   console.log(`Claves para entrar: ${CLAVES}\n`);
-  const argumentos = [join(RAIZ, 'scripts', 'dev-local.mjs'), '--desarrollo', ...(process.argv.includes('--sin-navegador') ? [] : ['--abrir-navegador'])];
+  const argumentos = [join(RAIZ, 'scripts', 'dev-local.mjs'), '--desarrollo', '--correo-de-pruebas', ...(process.argv.includes('--sin-navegador') ? [] : ['--abrir-navegador'])];
   aplicacion = spawn(process.execPath, argumentos, { cwd: RAIZ, env: entorno(), stdio: 'inherit' });
   return new Promise((listo, fallar) => {
     aplicacion.once('error', fallar);
@@ -226,6 +233,8 @@ function escribirClaves() {
     'Entra en http://127.0.0.1:5173/ con «Probar MasterExpress.cmd» abierto.',
     'Los correos llegan al buzón de prueba: http://127.0.0.1:8026/', '',
     ...CUENTAS.flatMap(({ rol, titulo, correo }) => [titulo, `  Correo:     ${correo}`, `  Contraseña: ${configuracion.cuentas[rol]}`, '']),
+    ...(guardado()?.correo ? ['CORREO REAL DE PRUEBA', '  Con estas direcciones los mensajes llegan a tu buzón, por Resend:',
+      ...Object.entries(ALIAS).map(([alias, uso]) => `  ${conAlias(guardado().correo, alias)}  para ${uso}`), '  Se cambia con «Cambiar correo de pruebas.cmd».', ''] : []),
     'Son cuentas ficticias: solo sirven en este equipo. Si cambias una contraseña dentro de la aplicación, aquí queda la anterior.', '',
   ].join('\r\n'));
 }

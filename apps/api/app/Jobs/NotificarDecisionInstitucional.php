@@ -92,6 +92,7 @@ class NotificarDecisionInstitucional implements ShouldBeEncrypted, ShouldQueue
             $rechazado = $codigo !== null;
             $detalle = match (true) {
                 $rechazado => SolicitudInstitucional::RECHAZO_SMTP,
+                ConexionResend::nuncaConecto($error) => SolicitudInstitucional::SIN_CONEXION,
                 ! $envioIniciado => SolicitudInstitucional::FALLO_PREPARACION,
                 default => SolicitudInstitucional::FALLO_ENTREGA,
             };

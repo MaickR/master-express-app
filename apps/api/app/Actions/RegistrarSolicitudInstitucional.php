@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Actions\Autenticacion\DesafioDeCorreo;
 use App\Actions\Autenticacion\HistorialCorreo;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
+use App\Jobs\AvisarAdministracion;
 use App\Jobs\AvisarSolicitudRecibida;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
@@ -94,7 +95,10 @@ class RegistrarSolicitudInstitucional
             'correo_verificado_en' => $titular?->email_verified_at ?? now(),
             'requiere_activacion' => $activacion,
         ])->save();
-        DB::afterCommit(fn () => $this->avisarRecepcion($solicitud->id));
+        DB::afterCommit(function () use ($solicitud): void {
+            $this->avisarRecepcion($solicitud->id);
+            AvisarAdministracion::registro($solicitud->id);
+        });
 
         return $solicitud;
     }

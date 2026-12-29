@@ -34,13 +34,15 @@ class SolicitudInstitucional extends Model
 
     public const string FALLO_PREPARACION = 'El aviso no se envió. Corrige la configuración antes de reintentar.';
 
+    public const string SIN_CONEXION = 'No hubo conexión con el servicio de correo y el aviso no salió. Puedes enviarlo otra vez.';
+
     public const string RECHAZO_SMTP = 'El servicio de correo rechazó el aviso.';
 
     public function avisoReintentable(): bool
     {
         return $this->notificacion_estado === self::AVISO_PENDIENTE
             || ($this->notificacion_estado === self::AVISO_FALLIDA
-                && in_array($this->notificacion_detalle, [self::FALLO_ENTORNO, self::FALLO_PREPARACION, self::RECHAZO_SMTP], true));
+                && in_array($this->notificacion_detalle, [self::FALLO_ENTORNO, self::FALLO_PREPARACION, self::SIN_CONEXION, self::RECHAZO_SMTP], true));
     }
 
     public function puedeRenovarActivacion(): bool

@@ -232,7 +232,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
                 {item.inscripciones?.length > 0 ? <ul aria-label="Inscripciones" className="space-y-1 text-sm text-muted-foreground">
                   {item.inscripciones.map(fila => <li key={fila.id} className="rounded-lg border p-3">
                     <dl className="grid gap-x-3 gap-y-1 sm:grid-cols-2">
-                      {[['Institución', fila.institucion], ['Evento', fila.evento], ['Ceremonia', fila.ceremonia],
+                      {[['Institución', fila.institucion], ['Sede', fila.evento], ['Ceremonia', fila.ceremonia],
                         ['Programa', fila.programa ?? 'Sin registrar'], ['Fecha del evento', fecha(fila.fecha)]]
                         .filter(([, dato]) => dato).map(([etiqueta, dato]) => <div key={etiqueta} className="[overflow-wrap:anywhere]">
                           <dt>{etiqueta}</dt><dd className="font-medium text-foreground">{dato}</dd>

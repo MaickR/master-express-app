@@ -14,7 +14,7 @@ import { fechaLarga, hoyEnColombia, lasHoras } from './fechas';
 import { Conversacion, Pedido } from './pedido';
 import { accesoPerdido, enviar, leer, parametros, useEnvio } from './peticiones-http';
 import { AccionesEnvio, Aviso, AyudaModulo, Boton, Campo, CampoCantidad, CampoFecha, CampoHora, CampoLista, CampoTexto, control, Dialogo, EstadoConsulta, SelectorVistas, Vacio } from './piezas';
-import { bandeja, estadoDe, nombresServicios, solicitudPorDecidir, tiposSolicitud, type SolicitudPorDecidir } from './solicitudes-contrato';
+import { bandeja, estadoDe, nombresServicios, respondePorCorreo, solicitudPorDecidir, tiposSolicitud, type SolicitudPorDecidir } from './solicitudes-contrato';
 
 const RUTA = '/api/administracion/peticiones';
 const CLAVE = 'peticiones-admin';
@@ -172,9 +172,9 @@ function logrado(tipo: SolicitudPorDecidir['tipo'], unida: boolean): [string, st
     case 'cancelacion': return ['Cancelamos la graduación.', 'La institución recibe el aviso. Las ventas y los pagos se conservan.'];
     case 'correccion': return ['Aprobamos la corrección.', 'Los datos de la institución ya cambiaron.'];
     case 'representante': return ['Aprobamos al representante.', 'Recibe un correo para crear su contraseña.'];
-    case 'retiro': return ['Quitamos a la persona del listado.', 'La institución recibe el aviso.'];
-    case 'traslado': return ['Movimos a la persona de ceremonia.', 'La institución recibe el aviso. Si tenía una venta, revisa en Asignaciones quién la atiende ahora.'];
-    case 'consulta': return ['Enviamos tu respuesta.', 'La institución la lee en su portal y en su correo.'];
+    case 'retiro': return ['Quitamos a la persona del listado.', 'La institución lo ve en su portal.'];
+    case 'traslado': return ['Movimos a la persona de ceremonia.', 'La institución lo ve en su portal. Si tenía una venta, revisa en Asignaciones quién la atiende ahora.'];
+    case 'consulta': return ['Enviamos tu respuesta.', 'La institución la lee en su portal.'];
   }
 }
 
@@ -183,16 +183,17 @@ function Escribir({ accion, solicitud, cerrar, alLograr }: { accion: 'preguntar'
   const [falta, marcar] = useState('');
   const envio = useEnvio<{ data: SolicitudPorDecidir }>();
   const pregunta = accion === 'preguntar';
+  const donde = respondePorCorreo(solicitud.tipo) ? 'en su portal y en su correo' : 'en su portal';
   const campo = pregunta ? 'texto' : 'motivo';
   function guardar(evento: FormEvent) {
     evento.preventDefault();
     if (texto.trim().length < 5) { marcar(pregunta ? 'Escribe qué dato falta.' : 'Escribe por qué no se aprueba.'); return; }
     void envio.enviar({ [campo]: texto.trim() }, cuerpo => enviar(`${RUTA}/${solicitud.id}/${pregunta ? 'pregunta' : 'rechazo'}`, cuerpo, solicitudPorDecidir, [campo]),
-      respuesta => pregunta ? alLograr(respuesta, 'Enviamos tu pregunta.', 'La institución la recibe en su portal y en su correo. Te avisamos aquí cuando responda.')
-        : alLograr(respuesta, 'La solicitud quedó sin aprobar.', 'La institución recibe el motivo en su portal y en su correo.'));
+      respuesta => pregunta ? alLograr(respuesta, 'Enviamos tu pregunta.', `La institución la recibe ${donde}. Te avisamos aquí cuando responda.`)
+        : alLograr(respuesta, 'La solicitud quedó sin aprobar.', `La institución recibe el motivo ${donde}.`));
   }
   return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo={pregunta ? 'Pedir un dato' : 'No aprobar'}
-    descripcion={pregunta ? 'La solicitud sigue abierta mientras responden.' : 'La institución lee este mensaje en su portal y en su correo.'}>
+    descripcion={pregunta ? 'La solicitud sigue abierta mientras responden.' : `La institución lee este mensaje ${donde}.`}>
     <form noValidate className="grid gap-4" onSubmit={guardar}>
       <CampoTexto etiqueta="Escribe el mensaje para la institución" maxLength={1000} value={texto} disabled={envio.ocupado || envio.incierto}
         ejemplo={pregunta ? '¿A qué hora es la segunda ceremonia?' : 'Ese día ya tenemos otra graduación. ¿Les sirve el 27?'}

@@ -173,7 +173,7 @@ export function QuitarGraduando({ portal, inscrito, cerrar }: { portal: Portal; 
     }
     if (motivo.trim().length < 5) { marcar('Cuéntanos por qué.'); return; }
     void solicitud.enviar({ tipo: 'retiro', datos: { registro_id: inscrito.id, mensaje: motivo.trim() } }, cuerpo => enviar(portal.ruta + '/solicitudes', cuerpo, respuestaSolicitud, ['datos.mensaje']),
-      ({ data }) => { void refrescar(); avisar.exito(`Enviamos tu solicitud para quitar a ${inscrito.nombre}.`, `Es la número ${data.numero}. Te respondemos aquí y a tu correo.`); cerrar(); });
+      ({ data }) => { void refrescar(); avisar.exito(`Enviamos tu solicitud para quitar a ${inscrito.nombre}.`, `Es la número ${data.numero}. Te respondemos en Solicitudes.`); cerrar(); });
   }
   const envio = porSolicitud ? solicitud : retiro;
   return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo={porSolicitud ? 'Pedir que la quiten del listado' : `¿Quitar a ${inscrito.nombre}?`}
@@ -204,7 +204,7 @@ export function MoverGraduando({ portal, inscrito, destinos, cerrar }: { portal:
       return;
     }
     void solicitud.enviar({ tipo: 'traslado', datos: { registro_id: inscrito.id, ceremonia_id: elegida.id, mensaje: mensaje.trim() || null } }, cuerpo => enviar(portal.ruta + '/solicitudes', cuerpo, respuestaSolicitud, ['datos.mensaje', 'datos.ceremonia_id']),
-      ({ data }) => { void refrescar(); avisar.exito(`Enviamos tu solicitud para mover a ${inscrito.nombre}.`, `Es la número ${data.numero}. Te respondemos aquí y a tu correo.`); cerrar(); });
+      ({ data }) => { void refrescar(); avisar.exito(`Enviamos tu solicitud para mover a ${inscrito.nombre}.`, `Es la número ${data.numero}. Te respondemos en Solicitudes.`); cerrar(); });
   }
   const envio = porSolicitud ? solicitud : cambio;
   const quieto = envio.ocupado || envio.incierto;

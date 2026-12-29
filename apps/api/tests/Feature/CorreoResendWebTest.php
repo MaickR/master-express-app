@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Actions\Autenticacion\ConexionResend;
+use App\Actions\Autenticacion\CorreoPorDestinatario;
+use App\Actions\Autenticacion\OrigenPublico;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
@@ -102,18 +104,55 @@ class CorreoResendWebTest extends TestCase
         $this->assertSame('inline', isset($cuerpo['attachments'][0]['content_id']) ? 'inline' : 'suelto');
     }
 
+    /** El lanzador del propietario: un mismo envío va a su buzón real o al del equipo según la dirección. */
+    public function test_en_pruebas_locales_cada_correo_sale_segun_su_destinatario(): void
+    {
+        config(['mail.default' => CorreoPorDestinatario::MAILER, 'mail.mailers.smtp' => ['transport' => 'smtp', 'host' => '127.0.0.1', 'port' => 9],
+            'mail.transaccional.origen_recuperacion_local' => 'http://127.0.0.1:5173']);
+        // El transporte se arma una sola vez: la respuesta simulada va antes de la primera consulta.
+        $this->simular(new Response(200, ['Content-Type' => 'application/json'], '{"id":"correo-simulado"}'));
+        $guardia = app(TransporteDeCorreoSeguro::class);
+        $this->assertTrue($guardia->habilitar(self::PERMITIDO));
+        $this->assertTrue($guardia->habilitar('persona@example.invalid'));
+        $this->assertFalse($guardia->habilitar('ajeno@bandeja.test'));
+        $this->assertSame('http://127.0.0.1:5173', app(OrigenPublico::class)->paraCorreo(self::PERMITIDO));
+
+        $this->assertNotNull($this->enviar());
+        $this->assertCount(1, $this->peticiones);
+        foreach (['persona@example.invalid', 'ajeno@bandeja.test'] as $correo) {
+            try {
+                Mail::raw('Hola', fn (Message $mensaje) => $mensaje->to($correo));
+                $this->fail('Sin buzón local o sin permiso no sale.');
+            } catch (Throwable) {
+                $this->assertCount(1, $this->peticiones, 'Nada más llegó al servicio real: '.$correo);
+            }
+        }
+
+        config(['mail.mailers.smtp.host' => 'correo.example.com']);
+        Mail::purge('smtp');
+        $this->assertFalse($guardia->habilitar('persona@example.invalid'), 'Lo ficticio solo va al buzón del equipo.');
+        config(['mail.transaccional.prueba_real_local' => false]);
+        $this->assertFalse($guardia->habilitar(self::PERMITIDO));
+        foreach (['production', 'testing'] as $entorno) {
+            $this->app->instance('env', $entorno);
+            $this->assertFalse($guardia->habilitar(self::PERMITIDO), $entorno);
+        }
+    }
+
     public function test_distingue_un_rechazo_de_un_resultado_desconocido(): void
     {
         $this->simular(
             new Response(422, ['Content-Type' => 'application/json'], '{"statusCode":422,"name":"validation_error","message":"no"}'),
-            new ConnectException('sin red', new Request('POST', 'https://api.resend.com/emails')),
+            new ConnectException('cURL error 6: Could not resolve host', new Request('POST', 'https://api.resend.com/emails')),
+            new ConnectException('cURL error 28: Operation timed out', new Request('POST', 'https://api.resend.com/emails')),
         );
-        foreach ([422, null] as $esperado) {
+        foreach ([[422, false], [null, true], [null, false]] as [$esperado, $repetible]) {
             try {
                 $this->enviar();
                 $this->fail('El envío debía fallar.');
             } catch (Throwable $error) {
                 $this->assertSame($esperado, ConexionResend::rechazo($error));
+                $this->assertSame($repetible, ConexionResend::nuncaConecto($error), 'Solo se repite lo que con certeza no salió.');
             }
         }
     }

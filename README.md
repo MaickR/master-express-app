@@ -49,6 +49,8 @@ Haga doble clic en [Probar MasterExpress.cmd](./Probar%20MasterExpress.cmd). Req
 - Enciende un MySQL propio en `127.0.0.1:3399`, la API, la web, el buzón de prueba y el trabajador de correo, y abre el navegador. **Enter** en esa ventana cierra todo.
 - La primera vez crea la base, `apps/api/.env` con los módulos encendidos y cuatro cuentas ficticias: Administrador, Vendedor, Finanzas y Taller. Tarda cerca de un minuto. Después conserva los datos y aplica las migraciones nuevas.
 - Los datos y las claves quedan en `%LOCALAPPDATA%\MasterExpress-Pruebas`, fuera del repositorio. Las cuentas están en `CLAVES DE PRUEBA.txt`.
+- La primera vez pregunta si quiere recibir correos reales. Con su correo de pruebas y una clave de Resend, los mensajes para ese correo y sus alias `+admin`, `+institucion`, `+rechazo`, `+graduando` y `+colaborador` llegan a su buzón. Las cuentas `@example.invalid` siguen en el buzón del equipo. Enter sigue sin correo real.
+- [Cambiar correo de pruebas.cmd](./Cambiar%20correo%20de%20pruebas.cmd) cambia o quita el correo y la clave. Windows guarda la clave cifrada para su usuario en `correo.json`, en la misma carpeta.
 - [Probar MasterExpress desde cero.cmd](./Probar%20MasterExpress%20desde%20cero.cmd) pide escribir `BORRAR`, borra solo esa base y vuelve a abrir con las mismas cuentas y claves.
 
 Nunca abre la instancia de aceptación. Si `apps/api/.env` existe y no lo creó este lanzador, se detiene sin cambiarlo.
@@ -76,7 +78,7 @@ Abra [MasterExpress Control](http://127.0.0.1:5173/) cuando la terminal confirme
 
 Use cuentas ficticias de Laravel. La única variable que Vite entrega al navegador es `VITE_API_LOCAL_PORT`, que cambia el puerto local de la API (8000 por defecto).
 
-El comando muestra la dirección del buzón de prueba (`http://127.0.0.1:8026/` si el puerto está libre). Ahí llegan los códigos y los enlaces de los correos `@example.invalid`; ningún mensaje sale del equipo. Ctrl+C cierra también el buzón y el trabajador.
+El comando muestra la dirección del buzón de prueba (`http://127.0.0.1:8026/` si el puerto está libre). Ahí llegan los códigos y los enlaces de los correos `@example.invalid`; ningún mensaje sale del equipo con este comando. Ctrl+C cierra también el buzón y el trabajador.
 
 Si el equipo tiene registrada la instancia de aceptación, `npm run dev:local` la abre en su lugar. Para forzar el entorno de desarrollo, agregue `-- --desarrollo`.
 
@@ -114,6 +116,7 @@ Se definen en `apps/api/.env`; la [plantilla](apps/api/.env.example) trae los va
 | `ME_COMERCIAL_HABILITADO` | Vendedor, Finanzas, asignaciones y ventas | `false` |
 | `ME_GASTOS_HABILITADOS` | Gastos, sus pagos y la conciliación | `false` |
 | `ME_TALLER_HABILITADO` | Taller | `true` |
+| `ME_CORREO_AVISOS_ADMIN` | Correo que recibe los avisos a Master Express: registro de institución, graduación nueva, cambio de fecha y cancelación | Vacío: no se envían |
 | `ME_WHATSAPP_INSTITUCIONES` | Botón de WhatsApp en las solicitudes de la institución. Es el número, solo dígitos y con el 57 | Vacío: el botón no sale |
 
 Para preparar una instalación nueva, un aprovisionador autorizado verifica que los dos esquemas estén libres, los crea y asigna cuentas locales distintas con permisos por esquema. Aplique las migraciones desde `apps/api/` con permisos DDL temporales y solo tras confirmar servidor y esquema. Retire esos permisos al finalizar.
@@ -133,7 +136,7 @@ Desde la raíz:
 | `composer --working-dir=apps/api test` | API sin SQL |
 | `npm run test:mysql` | API con MySQL: cada clase sobre una base temporal recién sembrada |
 | `npm run test:mysql -- Taller` | Solo las clases cuyo nombre contiene ese texto |
-| `node --test tests/reglas-visibles.mjs tests/taller-pendientes.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel.mjs tests/nit.mjs tests/institucion.mjs tests/listado-institucion.mjs` | Lógica del frontend, sin navegador |
+| `node --test tests/reglas-visibles.mjs tests/taller-pendientes.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel.mjs tests/nit.mjs tests/institucion.mjs tests/listado-institucion.mjs tests/correo-de-pruebas.mjs` | Lógica del frontend, sin navegador |
 
 `npm run test:mysql` necesita PHP y los programas de MySQL 8.4, no un servidor encendido ni un `.env.testing`. Crea instancias propias en puertos libres y en la carpeta temporal, siembra, corre y las borra al terminar; no se conecta a ninguna instancia existente. Si no encuentra `mysqld`, indique su carpeta en `ME_MYSQL_BIN`. `ME_PRUEBAS_CARRILES` cambia cuántas instancias corren a la vez.
 

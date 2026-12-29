@@ -64,6 +64,8 @@ const correo = smtp(socket => {
   });
 });
 
+/** Un clic en un enlace de otra página abre la bandeja. Leer sus datos o incrustarla desde otro sitio sigue cerrado. */
+const abreLaPagina = req => req.url === '/' && req.headers['sec-fetch-mode'] === 'navigate' && req.headers['sec-fetch-dest'] === 'document';
 const escapar = valor => valor.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 const bandeja = http((req, res) => {
   const host = direccion + ':' + webPuerto;
@@ -72,7 +74,7 @@ const bandeja = http((req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   if (req.method !== 'GET' || req.headers.host !== host
     || (req.headers.origin && req.headers.origin !== 'http://' + host)
-    || req.headers['sec-fetch-site'] === 'cross-site') {
+    || (req.headers['sec-fetch-site'] === 'cross-site' && !abreLaPagina(req))) {
     res.writeHead(403).end();
     return;
   }

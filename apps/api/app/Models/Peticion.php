@@ -30,6 +30,9 @@ class Peticion extends Model
     /** Las que solo pide el representante Principal. */
     public const array DEL_PRINCIPAL = ['cancelacion', 'representante'];
 
+    /** Lo del listado y las consultas se responde solo en el portal. */
+    private const array SIN_CORREO = ['consulta', 'retiro', 'traslado'];
+
     protected $table = 'peticiones';
 
     protected $attributes = ['revision' => 1];
@@ -42,6 +45,37 @@ class Peticion extends Model
     public function numero(): string
     {
         return str_pad((string) $this->id, 4, '0', STR_PAD_LEFT);
+    }
+
+    public function respondePorCorreo(): bool
+    {
+        return ! in_array($this->tipo, self::SIN_CORREO, true);
+    }
+
+    /** Un correo a Master Express solo por una graduación nueva, un cambio de fecha o una cancelación. */
+    public function interesaAdministracion(): bool
+    {
+        return in_array($this->tipo, ['graduacion', 'cancelacion'], true) || ($this->tipo === 'cambio' && $this->fechaPedida() !== null);
+    }
+
+    /** La fecha que pide, como se lee. Nulo si no pide ninguna. */
+    public function fechaPedida(): ?string
+    {
+        $fecha = $this->tipo === 'cambio' ? (array_column($this->datos['cambios'] ?? [], 'despues', 'campo')['fecha'] ?? null) : ($this->datos['fecha'] ?? null);
+
+        return $fecha === null ? null : Evento::fechaLarga($fecha);
+    }
+
+    public function enPalabras(): string
+    {
+        return match ($this->tipo) {
+            'graduacion' => 'tu solicitud de graduación del '.$this->fechaPedida(),
+            'cambio' => 'tu solicitud para cambiar la graduación del '.Evento::fechaLarga($this->antes['fecha']),
+            'cancelacion' => 'tu solicitud para cancelar la graduación del '.Evento::fechaLarga($this->antes['fecha']),
+            'correccion' => 'tu solicitud para corregir los datos de la institución',
+            'representante' => 'tu solicitud para sumar un representante',
+            default => 'tu solicitud',
+        };
     }
 
     /** @return BelongsTo<Institucion, $this> */

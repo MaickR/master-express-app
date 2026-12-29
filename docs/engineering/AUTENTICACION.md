@@ -77,6 +77,20 @@ En local se usan únicamente destinatarios `@example.invalid`, el transporte `ar
 - Mantenga `QUEUE_FAILED_DRIVER=database-uuids` y revise `php artisan queue:failed` junto con los logs del trabajador. Los fallos distinguen entre configuración, preparación del enlace y entrega sin confirmación. Laravel conserva el trabajo cifrado y registra una excepción con un mensaje fijo. El trabajo tiene un solo intento automático. Antes de considerar un reintento manual, confirme con el proveedor si aceptó el mensaje. Una desconexión SMTP puede ocurrir después de la aceptación.
 - Configure proxy, APM y proveedor de correo para excluir cuerpos de autenticación, cookies y credenciales de trazas, y para desactivar la reescritura y seguimiento de enlaces de recuperación. Sirva la SPA en la ruta de restablecimiento y aplique `Referrer-Policy: same-origin` y `Cache-Control: no-store` en la respuesta HTML de esa ruta.
 
+### Correo real en el equipo del propietario
+
+`Probar MasterExpress.cmd` puede enviar por Resend con el mismo camino que producción. `MAIL_MAILER=pruebas` elige según el destinatario: `@example.invalid` va al buzón del equipo y lo demás a Resend, solo si está en `ME_CORREO_DESTINATARIOS`. `CorreoPorDestinatario` repite la comprobación al enviar y no funciona fuera de `local`. El lanzador entrega la clave solo a Laravel y al trabajador; no la escribe en `.env`. También les pasa certificados raíz, porque PHP en Windows no los trae y rechaza la conexión. Los enlaces apuntan a `http://127.0.0.1:5173`: se abren en el mismo equipo.
+
+### Qué correos salen
+
+| Quién | Cuándo |
+| --- | --- |
+| Master Express (`ME_CORREO_AVISOS_ADMIN`) | Registro de institución, graduación nueva, cambio de fecha y cancelación |
+| Institución | Código, invitación o activación, solicitud recibida, aprobada, no aprobada con motivo y «falta un dato» |
+| Graduando | Código y recuperación |
+
+Los listados, los borradores y las consultas no envían correo: se responden en el portal. Si un aviso de registro o invitación no logró conectarse con el servicio, Administración puede enviarlo otra vez. Si la conexión se cortó a mitad del envío, no se ofrece repetirlo porque pudo llegar.
+
 Para ME-SEC1 queda validar en preproducción el correo, la configuración real del proxy y la redacción de datos en telemetría, además de formalizar la verificación y custodia del correo de las cuentas internas.
 
 Si el Administrador principal de aceptación pierde su contraseña y el buzón registrado sigue sin estar disponible, el titular puede administrar la recuperación desde la sesión local de Windows con acceso al perfil DPAPI. Primero debe confirmar la instancia y la identidad con `scripts/aceptacion-local.ps1 -SoloComprobar`. Con autorización expresa para restablecerla, `scripts/aceptacion-local.ps1 -EstablecerClave` recibe la nueva contraseña y su confirmación por entrada oculta. Laravel comprueba la cuenta existente, el rol y la unicidad, aplica la contraseña, revoca las sesiones previas y registra la operación. Esta vía es exclusiva de la instancia QA local. En operación general se requiere disponer del buzón bajo control del titular y del procedimiento de custodia aprobado.

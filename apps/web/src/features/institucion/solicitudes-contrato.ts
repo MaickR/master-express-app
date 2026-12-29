@@ -11,6 +11,10 @@ export const tiposSolicitud = {
 } as const;
 export type TipoSolicitud = keyof typeof tiposSolicitud;
 
+/** Lo del listado y las preguntas se responde solo en el portal. */
+export const respondePorCorreo = (tipo: TipoSolicitud) => !['consulta', 'retiro', 'traslado'].includes(tipo);
+export const dondeResponde = (tipo: TipoSolicitud) => respondePorCorreo(tipo) ? 'aquí y a tu correo' : 'aquí, en Solicitudes';
+
 /** Lo que lee la institución y lo que lee Administración sobre el mismo estado. */
 export const estadosSolicitud = {
   borrador: { nombre: 'Borrador', tono: 'neutro' }, en_revision: { nombre: 'En revisión', tono: 'info' }, falta_dato: { nombre: 'Falta un dato', tono: 'aviso' },

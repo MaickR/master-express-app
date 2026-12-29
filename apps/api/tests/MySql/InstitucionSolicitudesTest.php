@@ -249,9 +249,57 @@ class InstitucionSolicitudesTest extends CasoMySql
         $this->postJson($this->base(), ['tipo' => 'consulta', 'datos' => ['mensaje' => 'Hola otra vez'], 'operation_id' => $this->uuid()])->assertForbidden();
     }
 
+    /** @return list<string> «a quién: asunto», en orden */
+    private function enviados(): array
+    {
+        $this->correo();
+
+        return Mail::mailer()->getSymfonyTransport()->messages()
+            ->map(fn ($enviado) => $enviado->getOriginalMessage()->getTo()[0]->getAddress().': '.$enviado->getOriginalMessage()->getSubject())->values()->all();
+    }
+
+    public function test_solo_salen_los_correos_acordados(): void
+    {
+        config(['instituciones.correo_avisos' => 'avisos@example.invalid']);
+        $marta = $this->marta->email;
+        $this->pedir('graduacion', ['lugar' => 'Patio'], mas: ['borrador' => true]);
+        $this->pedir('consulta', ['mensaje' => '¿Las togas incluyen birrete?']);
+        $this->assertSame([], $this->enviados(), 'Ni borradores ni consultas.');
+
+        $nueva = $this->pedir('graduacion', $this->graduacion());
+        $this->assertSame(['avisos@example.invalid: Graduación nueva por aprobar | MasterExpress', $marta.': Recibimos tu solicitud '.$nueva['numero'].' | MasterExpress'], $this->enviados());
+        $texto = Mail::mailer()->getSymfonyTransport()->messages()->first()->getOriginalMessage()->getTextBody();
+        $this->assertStringContainsString('Colegio San Ficticio', $texto);
+        $this->assertDoesNotMatchRegularExpression('/\d{4}-\d{2}-\d{2}/', $texto);
+        $this->assertStringContainsString(Evento::fechaLarga($this->dia(60)), $texto);
+        $this->assertStringNotContainsString('300 000', $texto, 'El contacto se ve al entrar, no en el correo.');
+        $this->assertSame([], $this->enviados(), 'Repetir la cola no los vuelve a enviar.');
+
+        $this->como($this->admin)->postJson(self::BANDEJA.'/'.$nueva['id'].'/aprobacion', ['operation_id' => $this->uuid(), 'evento' => $this->programa()])->assertOk();
+        $this->assertSame([$marta.': Aprobamos tu solicitud '.$nueva['numero'].' | MasterExpress'], $this->enviados());
+        $evento = Evento::query()->sole();
+
+        // Un cambio que no toca la fecha no avisa a Administración por correo. Uno de fecha y una cancelación, sí.
+        $cambio = fn (array $datos): array => $this->pedir('cambio', $datos + ['evento_id' => $evento->id, 'evento_revision' => $evento->refresh()->revision, 'mensaje' => 'Por favor.']);
+        $lugar = $cambio(['lugar' => 'Coliseo']);
+        $this->assertSame([$marta.': Recibimos tu solicitud '.$lugar['numero'].' | MasterExpress'], $this->enviados());
+        $this->postJson($this->base().'/'.$lugar['id'].'/retiro')->assertOk();
+        $fecha = $cambio(['fecha' => $this->dia(65)]);
+        $this->assertSame('avisos@example.invalid: Piden cambiar la fecha de una graduación | MasterExpress', $this->enviados()[0]);
+        $this->como($this->admin)->postJson(self::BANDEJA.'/'.$fecha['id'].'/rechazo', ['operation_id' => $this->uuid(), 'motivo' => 'Ese día no podemos.'])->assertOk();
+        $this->assertSame([$marta.': No aprobamos tu solicitud '.$fecha['numero'].' | MasterExpress'], $this->enviados());
+        $this->pedir('cancelacion', ['evento_id' => $evento->id, 'mensaje' => 'Ya no va.']);
+        $this->assertSame('avisos@example.invalid: Piden cancelar una graduación | MasterExpress', $this->enviados()[0]);
+
+        // Las respuestas a consultas se leen en el portal.
+        $consulta = Peticion::query()->where('tipo', 'consulta')->sole();
+        $this->como($this->admin)->postJson(self::BANDEJA.'/'.$consulta->id.'/aprobacion', ['operation_id' => $this->uuid(), 'mensaje' => 'Sí, siempre.'])->assertOk()->assertJsonPath('data.aviso', null);
+        $this->assertSame([], $this->enviados());
+    }
+
     public function test_la_decision_queda_aunque_el_correo_falle(): void
     {
-        $id = $this->pedir('consulta', ['mensaje' => '¿Las togas incluyen birrete?'])['id'];
+        $id = $this->pedir('graduacion', $this->graduacion())['id'];
         $this->como($this->admin)->postJson(self::BANDEJA.'/'.$id.'/rechazo', ['operation_id' => $this->uuid(), 'motivo' => 'No manejamos eso.'])->assertOk();
         config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => 'inexistente.invalid']);
         Mail::purge();

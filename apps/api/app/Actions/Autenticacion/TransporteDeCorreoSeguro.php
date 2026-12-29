@@ -44,6 +44,12 @@ class TransporteDeCorreoSeguro
             && config('auth.url_spa') === 'http://127.0.0.1:5188';
     }
 
+    /** El lanzador del propietario: correo real solo hacia las direcciones autorizadas de su equipo. */
+    public function pruebaPorDestinatario(): bool
+    {
+        return app()->environment('local') && config('mail.default') === CorreoPorDestinatario::MAILER && config('mail.transaccional.prueba_real_local') === true;
+    }
+
     public function colaPara(string $cola): string
     {
         return $this->aceptacionSandbox() || $this->aceptacionVerificada() ? 'aceptacion-correo-'.$cola : $cola;
@@ -77,15 +83,21 @@ class TransporteDeCorreoSeguro
         }
 
         $mailer = config('mail.default');
+        if ($mailer === CorreoPorDestinatario::MAILER) {
+            if (! app()->environment('local')) {
+                return false;
+            }
+            $mailer = CorreoPorDestinatario::mailerPara($correo);
+        }
         $real = ! str_ends_with(strtolower($correo), '@example.invalid') && ! $this->demostracionInterna($correo);
         if ($real && $mailer === 'resend') {
-            return $this->configuracionResendWeb() && Mail::mailer()->getSymfonyTransport() instanceof ResendTransport;
+            return $this->configuracionResendWeb() && Mail::mailer($mailer)->getSymfonyTransport() instanceof ResendTransport;
         }
         if ($real ? $mailer !== 'smtp' || ! $this->configuracionResend() : ! in_array($mailer, ['array', 'smtp'], true)) {
             return false;
         }
 
-        $transporte = Mail::mailer()->getSymfonyTransport();
+        $transporte = Mail::mailer($mailer)->getSymfonyTransport();
         if (! $real && $transporte instanceof ArrayTransport) {
             return true;
         }

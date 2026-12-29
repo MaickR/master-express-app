@@ -3,6 +3,7 @@
 namespace App\Actions\Autenticacion;
 
 use GuzzleHttp\Client as ClienteHttp;
+use GuzzleHttp\Exception\ConnectException;
 use Illuminate\Mail\Transport\ResendTransport;
 use Psr\Http\Client\ClientInterface;
 use Resend\Client;
@@ -11,6 +12,7 @@ use Resend\Transporters\HttpTransporter;
 use Resend\ValueObjects\ApiKey;
 use Resend\ValueObjects\Transporter\BaseUri;
 use Resend\ValueObjects\Transporter\Headers;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Throwable;
 
@@ -47,5 +49,18 @@ class ConexionResend
         }
 
         return null;
+    }
+
+    /** Sin conexión el mensaje no salió y repetirlo no lo duplica. Un corte a mitad del envío no entra aquí: pudo llegar. */
+    public static function nuncaConecto(Throwable $error): bool
+    {
+        for ($causa = $error; $causa !== null; $causa = $causa->getPrevious()) {
+            if (($causa instanceof ConnectException && preg_match('/\AcURL error (?:5|6|7|35|60|77):/', $causa->getMessage())) // DNS, puerto cerrado o certificado.
+                || ($causa instanceof TransportExceptionInterface && str_starts_with($causa->getMessage(), 'Connection could not be established'))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
