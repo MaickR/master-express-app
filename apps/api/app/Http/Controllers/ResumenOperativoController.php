@@ -12,6 +12,7 @@ use App\Models\Registro;
 use App\Models\RevisionListado;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
+use App\Servicios\CoincidenciasDeGraduando;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,7 @@ class ResumenOperativoController extends Controller
                 $datos['graduandos'] = [
                     'total' => Graduando::count(),
                     'sin_vinculo' => Graduando::whereDoesntHave('vinculos', fn ($q) => $q->where('estado', 'activo'))->count(),
+                    'por_unir' => app(CoincidenciasDeGraduando::class)->porUnir()->count(),
                     'inscripciones' => Gate::allows('viewAny', Registro::class) ? Registro::count() : null,
                 ];
             }

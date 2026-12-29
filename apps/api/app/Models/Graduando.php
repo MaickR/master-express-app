@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\VincularGraduando;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +11,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Graduando extends Model
 {
     protected $table = 'graduandos';
+
+    protected static function booted(): void
+    {
+        // * Un listado guardado o una corrección pueden completar una coincidencia que esperaba.
+        static::saved(function (Graduando $graduando): void {
+            if ($graduando->wasRecentlyCreated || $graduando->wasChanged(['correo', 'tipo_documento', 'numero_documento'])) {
+                VincularGraduando::intentarConCorreo($graduando->correo);
+            }
+        });
+    }
 
     protected function casts(): array
     {

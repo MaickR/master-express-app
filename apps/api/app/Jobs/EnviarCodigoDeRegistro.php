@@ -6,12 +6,14 @@ use App\Actions\Autenticacion\ConexionResend;
 use App\Actions\Autenticacion\CorreoVigente;
 use App\Actions\Autenticacion\DesafioDeCorreo;
 use App\Actions\Autenticacion\HistorialCorreo;
+use App\Actions\Autenticacion\OrigenPublico;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Message;
+use Illuminate\Mail\SentMessage;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -40,7 +42,9 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
                 ? $cuenta->where('activa', true)->whereNull('principal')
                     ->whereHas('roles', fn ($roles) => $roles->whereIn('codigo', User::ROLES_INTERNOS))->exists()
                 : ! $cuenta->exists();
-            if (! $destinatarioValido || ! $desafios->vigente($this->proposito, $this->correo, $this->emision)) {
+            // * La pantalla responde igual que siempre. Solo quien abre ese buzón sabe que ya tiene cuenta.
+            $yaTieneCuenta = $this->proposito === DesafioDeCorreo::GRADUANDO && User::query()->where('email', $this->correo)->where('activa', true)->exists();
+            if (! ($destinatarioValido || $yaTieneCuenta) || ! $desafios->vigente($this->proposito, $this->correo, $this->emision)) {
                 return;
             }
             $etapa = 'configuracion';
@@ -58,7 +62,7 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
             }
 
             $etapa = 'envio';
-            $enviado = Mail::send(
+            $enviado = $yaTieneCuenta ? $this->avisarCuentaExistente() : Mail::send(
                 ['html' => 'correo.verificacion', 'text' => 'correo.verificacion-texto'],
                 [
                     'codigo' => $this->codigo,
@@ -80,7 +84,7 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
                 $etapa = 'envio_cancelado';
                 throw new RuntimeException;
             }
-            HistorialCorreo::registrar('otp_'.$this->proposito, config('mail.default') === 'array' ? 'procesado_local' : 'aceptado', $this->emision);
+            HistorialCorreo::registrar($yaTieneCuenta ? 'cuenta_existente' : 'otp_'.$this->proposito, config('mail.default') === 'array' ? 'procesado_local' : 'aceptado', $this->emision);
         } catch (Throwable $error) {
             $codigo = ConexionResend::rechazo($error);
             Log::warning('No se procesó una emisión de verificación.', [
@@ -95,5 +99,15 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
             // El transporte puede incluir el mensaje y las credenciales en sus excepciones.
             throw new RuntimeException('No se pudo procesar el correo de registro.');
         }
+    }
+
+    private function avisarCuentaExistente(): ?SentMessage
+    {
+        return Mail::send(['html' => 'correo.aviso', 'text' => 'correo.aviso-texto'], [
+            'asunto' => 'Ya tienes cuenta',
+            'parrafo' => 'Alguien intentó crear una cuenta con este correo, y ya tienes una en MasterExpress Control. Entra con tu contraseña de siempre.',
+            'datos' => [], 'boton' => 'Entrar a mi cuenta', 'url' => app(OrigenPublico::class)->paraCorreo($this->correo).'/',
+            'cierre' => 'Si no recuerdas la contraseña, toca «¿Olvidaste tu contraseña?» en la pantalla de ingreso. Si no fuiste tú, ignora este mensaje: nadie entró a tu cuenta.',
+        ], fn (Message $mensaje) => $mensaje->to($this->correo)->subject('Ya tienes cuenta | MasterExpress'));
     }
 }

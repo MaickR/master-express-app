@@ -424,10 +424,14 @@ class VinculacionGraduandosTest extends CasoMySql
             'motivo' => 'Se retira el acceso de prueba sin mover ceremonias.',
         ])->assertConflict();
         $this->assertSame(1, AuditoriaVinculoGraduando::query()->where('vinculo_id', $nuevoId)->where('accion', 'anulado')->count());
+        // * Un par retirado se puede volver a unir. Las uniones anteriores y su auditoría quedan igual.
         $this->postJson($this->ruta(), [
             'graduando_id' => $graduando->id,
             'cuenta_id' => $correcta->id,
-        ])->assertConflict();
+        ])->assertCreated()->assertJsonPath('data.estado', 'activo');
+        $this->assertSame(['anulado', 'activo'], VinculoGraduando::query()->where('user_id', $correcta->id)->orderBy('id')->pluck('estado')->all());
+        $this->assertSame(2, AuditoriaVinculoGraduando::query()->where('vinculo_id', $nuevoId)->count());
+        $this->postJson($this->ruta(), ['graduando_id' => $graduando->id, 'cuenta_id' => $correcta->id])->assertConflict();
         $this->actingAs($primera, 'web');
         $this->getJson('/api/registros/'.$registros[0])->assertNotFound();
         $this->getJson('/api/mi-institucion')->assertForbidden();

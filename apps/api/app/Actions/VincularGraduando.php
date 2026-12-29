@@ -3,19 +3,24 @@
 namespace App\Actions;
 
 use App\Models\AuditoriaVinculoGraduando;
+use App\Models\BusquedaGraduacion;
 use App\Models\Graduando;
 use App\Models\User;
 use App\Models\VinculoGraduando;
+use App\Servicios\CoincidenciasDeGraduando;
+use App\Servicios\DocumentoDeIdentidad;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class VincularGraduando
 {
     /**
-     * Confirma por identificadores la relación entre una cuenta y un graduando operativo.
-     * No compara correo, documento, nombre ni teléfono para conceder el acceso.
+     * Administración confirma por identificadores la relación entre una cuenta y un graduando.
+     * Puede volver a unir un par retirado: cada unión es una fila y la anterior se conserva.
      */
     public function ejecutar(User $actor, int $graduandoId, int $cuentaId): VinculoGraduando
     {
@@ -72,52 +77,124 @@ class VincularGraduando
         }, 3);
     }
 
+    /** La cuenta y el graduando no son la misma persona. No vuelven a proponerse ni a unirse solos. */
+    public function descartar(User $actor, int $graduandoId, int $cuentaId): void
+    {
+        DB::transaction(function () use ($actor, $graduandoId, $cuentaId): void {
+            $cuentas = $this->bloquearCuentas($actor->id, $cuentaId);
+            $actorVigente = $this->actorVigente($actor, $cuentas->get($actor->id));
+            Gate::forUser($actorVigente)->authorize('create', VinculoGraduando::class);
+            $cuenta = $cuentas->get($cuentaId);
+            abort_unless($cuenta instanceof User, 404, 'La cuenta no existe.');
+            abort_unless(Graduando::query()->lockForUpdate()->find($graduandoId), 404, 'El graduando no existe.');
+            abort_if(VinculoGraduando::query()->where('user_id', $cuentaId)->where('graduando_id', $graduandoId)->where('estado', VinculoGraduando::ACTIVO)->exists(),
+                409, 'Esta cuenta ya está unida con ese graduando. Retira el acceso si no es la misma persona.');
+            DB::table('descartes_de_union')->insertOrIgnore([
+                'user_id' => $cuentaId, 'graduando_id' => $graduandoId, 'decidido_por' => $actorVigente->id, 'created_at' => now(),
+            ]);
+            // * Sin nadie más por comparar, la persona revisa lo que escribió. No se le dice que hubo un parecido.
+            if (app(CoincidenciasDeGraduando::class)->de($cuenta) === []) {
+                BusquedaGraduacion::query()->where('user_id', $cuentaId)->where('estado', BusquedaGraduacion::ABIERTA)
+                    ->update(['estado' => BusquedaGraduacion::POR_CORREGIR]);
+            }
+        }, 3);
+    }
+
     private function confirmar(User $actor, Graduando $graduando, User $cuenta): VinculoGraduando
     {
         $this->exigirCuentaElegible($cuenta);
-        $historico = VinculoGraduando::query()
-            ->where('user_id', $cuenta->id)
-            ->where('graduando_id', $graduando->id)
-            ->lockForUpdate()
-            ->first();
-        abort_if(
-            $historico?->estado === VinculoGraduando::ACTIVO,
-            409,
-            'Esta cuenta ya está vinculada con este graduando.',
-        );
-        abort_if(
-            $historico instanceof VinculoGraduando,
-            409,
-            'Esta vinculación ya fue anulada y su evidencia se conserva. No se crea otra fila para el mismo par.',
-        );
-
         $activos = VinculoGraduando::query()
             ->where('estado', VinculoGraduando::ACTIVO)
             ->where(fn ($consulta) => $consulta->where('user_id', $cuenta->id)->orWhere('graduando_id', $graduando->id))
+            ->with('graduando:id,numero_documento')
             ->lockForUpdate()
             ->get();
-        // * Hasta que Ernesto defina la cardinalidad, un segundo acceso activo queda sin conceder.
         abort_if(
-            $activos->isNotEmpty(),
+            $activos->contains(fn (VinculoGraduando $fila): bool => $fila->user_id === $cuenta->id && $fila->graduando_id === $graduando->id),
+            409,
+            'Esta cuenta ya está vinculada con este graduando.',
+        );
+        // * Una cuenta tiene un graduando. Solo se suma otra ficha si es la misma persona repetida, con el mismo número de documento.
+        abort_unless(
+            $activos->every(fn (VinculoGraduando $fila): bool => $fila->graduando_id !== $graduando->id
+                && $graduando->numero_documento !== null && $fila->graduando->numero_documento === $graduando->numero_documento),
             409,
             'La cuenta o el graduando ya tiene otra vinculación. No se concedió acceso y la relación queda pendiente de revisión.',
         );
 
+        return $this->guardar($graduando, $cuenta, $actor);
+    }
+
+    /**
+     * Une sola una cuenta si coinciden correo verificado, tipo y número, y un solo graduando los tiene.
+     * Lo que coincide a medias queda para Administración, sin decírselo a la persona.
+     */
+    public function automatica(int $cuentaId): ?VinculoGraduando
+    {
+        return DB::transaction(function () use ($cuentaId): ?VinculoGraduando {
+            $cuenta = User::query()->lockForUpdate()->find($cuentaId);
+            $tipo = DocumentoDeIdentidad::codigoDeCuenta($cuenta?->tipo_documento);
+            if (! $cuenta || $tipo === null || $cuenta->numero_documento === null
+                || User::query()->conAccesoEfectivoDeGraduando()->whereKey($cuenta->id)->doesntExist()) {
+                return null;
+            }
+            // * El mismo número con otro tipo cuenta como segunda coincidencia: lo decide Administración.
+            $posibles = Graduando::query()->where('numero_documento', $cuenta->numero_documento)->lockForUpdate()->get();
+            $graduando = $posibles->count() === 1 ? $posibles->first() : null;
+            if ($graduando === null || $graduando->tipo_documento !== $tipo || mb_strtolower((string) $graduando->correo) !== mb_strtolower($cuenta->email)) {
+                return null;
+            }
+            $ocupado = VinculoGraduando::query()->where('estado', VinculoGraduando::ACTIVO)
+                ->where(fn ($consulta) => $consulta->where('user_id', $cuenta->id)->orWhere('graduando_id', $graduando->id))->lockForUpdate()->exists();
+            if ($ocupado || VinculoGraduando::query()->where('user_id', $cuenta->id)->where('graduando_id', $graduando->id)->exists()
+                || DB::table('descartes_de_union')->where('user_id', $cuenta->id)->where('graduando_id', $graduando->id)->exists()) {
+                return null;
+            }
+
+            return $this->guardar($graduando, $cuenta, null);
+        }, 3);
+    }
+
+    /** Se intenta cuando el cambio ya quedó guardado: una unión que falla no deshace el listado ni la cuenta. */
+    public static function intentar(int $cuentaId): void
+    {
+        DB::afterCommit(function () use ($cuentaId): void {
+            try {
+                app(self::class)->automatica($cuentaId);
+            } catch (Throwable $error) {
+                Log::warning('No se pudo intentar una unión automática.', ['tipo' => $error::class]);
+            }
+        });
+    }
+
+    public static function intentarConCorreo(?string $correo): void
+    {
+        $cuenta = $correo === null ? null : User::query()->where('email', $correo)->value('id');
+        if ($cuenta !== null) {
+            self::intentar((int) $cuenta);
+        }
+    }
+
+    private function guardar(Graduando $graduando, User $cuenta, ?User $actor): VinculoGraduando
+    {
         $vinculo = new VinculoGraduando;
         $vinculo->forceFill([
             'user_id' => $cuenta->id,
             'graduando_id' => $graduando->id,
-            'decidido_por' => $actor->id,
+            'decidido_por' => $actor?->id,
             'decidida_en' => now(),
             'estado' => VinculoGraduando::ACTIVO,
+            'vigente' => true,
+            'origen' => $actor === null ? VinculoGraduando::AUTOMATICA : VinculoGraduando::ADMINISTRACION,
         ]);
 
         try {
             $vinculo->save();
         } catch (UniqueConstraintViolationException) {
-            abort(409, 'Esta cuenta ya está vinculada con este graduando.');
+            abort(409, 'Este graduando ya está vinculado con otra cuenta.');
         }
-        $this->auditar($vinculo, $actor, AuditoriaVinculoGraduando::CONFIRMADO, null);
+        $this->auditar($vinculo, $actor, $actor === null ? AuditoriaVinculoGraduando::AUTOMATICO : AuditoriaVinculoGraduando::CONFIRMADO, null);
+        BusquedaGraduacion::query()->where('user_id', $cuenta->id)->update(['estado' => BusquedaGraduacion::UNIDA]);
 
         return $vinculo->setRelation('cuenta', $cuenta)->setRelation('graduando', $graduando)
             ->setRelation('administrador', $actor);
@@ -127,6 +204,7 @@ class VincularGraduando
     {
         $vinculo->forceFill([
             'estado' => VinculoGraduando::ANULADO,
+            'vigente' => null,
             'motivo_anulacion' => $motivo,
             'anulado_por' => $actor->id,
             'anulado_en' => now(),
@@ -145,13 +223,13 @@ class VincularGraduando
         return $vinculo;
     }
 
-    private function auditar(VinculoGraduando $vinculo, User $actor, string $accion, ?string $motivo): void
+    private function auditar(VinculoGraduando $vinculo, ?User $actor, string $accion, ?string $motivo): void
     {
         $evento = new AuditoriaVinculoGraduando;
         $evento->forceFill([
             'vinculo_id' => $vinculo->id,
             'accion' => $accion,
-            'actor_id' => $actor->id,
+            'actor_id' => $actor?->id,
             'user_id' => $vinculo->user_id,
             'graduando_id' => $vinculo->graduando_id,
             'motivo' => $motivo,

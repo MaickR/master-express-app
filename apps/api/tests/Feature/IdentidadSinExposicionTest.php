@@ -215,6 +215,15 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/administracion/solicitudes-institucionales/{solicitud}/rechazo', ['POST']],
             ['api/administracion/solicitudes-institucionales/{solicitud}/notificacion', ['POST']],
             ['api/administracion/solicitudes-institucionales/{solicitud}/renovacion-activacion', ['POST']],
+            // Unión de cuentas. Solo administrador: compara la cuenta con el listado, une varias o descarta un parecido.
+            ['api/administracion/vinculos-graduandos/por-unir', ['GET', 'HEAD']],
+            ['api/administracion/vinculos-graduandos/coincidencias', ['POST']],
+            ['api/administracion/vinculos-graduandos/descartes', ['POST']],
+            // Portal del graduando. Solo su propia cuenta y lo que tiene unido.
+            ['api/mi-graduacion', ['GET', 'HEAD']],
+            ['api/mi-graduacion/autorizacion', ['POST']],
+            ['api/mi-graduacion/busqueda', ['POST']],
+            ['api/mi-graduacion/ceremonias/{registro}/entendido', ['POST']],
             ['api/registros', ['GET', 'HEAD']],
             ['api/registros/{registro}', ['GET', 'HEAD']],
             ['api/ceremonias/{ceremonia}/registros', ['POST']],

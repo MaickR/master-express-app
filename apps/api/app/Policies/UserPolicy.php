@@ -13,6 +13,13 @@ class UserPolicy
             ? Response::allow() : Response::deny();
     }
 
+    /** El graduando cambia su celular, su correo y su contraseña. Su nombre y su documento los corrige Master Express. */
+    public function editarCuentaPropia(User $actor): Response
+    {
+        return $actor->activa && ($actor->codigosDeAcceso() !== [] || in_array('graduando', $actor->codigosDeSesion(), true))
+            ? Response::allow() : Response::deny();
+    }
+
     public function gestionarCuentas(User $actor): Response
     {
         return $actor->activa && in_array('administrador', $actor->codigosDeAcceso(), true)

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\VinculoGraduando;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Process\InputStream;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
@@ -64,6 +65,49 @@ class VinculacionGraduandosConcurrenciaTest extends TestCase
         }
     }
 
+    /** La persona busca dos veces a la vez, o busca mientras Administración une otra cuenta. Siempre queda una sola unión. */
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_dos_solicitudes_automaticas_a_la_vez_dejan_una_sola_union(bool $contraAdministracion): void
+    {
+        MySqlConcurrente::verificar();
+        $administrador = $this->usuario('administrador');
+        $cuenta = $this->usuario('graduando');
+        $otra = $this->usuario('graduando');
+        $numero = (string) random_int(100000000, 999999999);
+        $cuenta->forceFill(['tipo_documento' => 'tarjeta_identidad', 'numero_documento' => $numero])->save();
+        // * Directo a la base: guardar el modelo ya intentaría la unión antes de la carrera.
+        $id = DB::table('graduandos')->insertGetId(['nombre_completo' => 'Persona concurrente', 'tipo_documento' => 'TI', 'numero_documento' => $numero, 'correo' => $cuenta->email, 'created_at' => now(), 'updated_at' => now()]);
+        $procesos = [];
+        try {
+            [$primero, $entrada] = $contraAdministracion
+                ? $this->iniciarProceso($administrador->id, $otra->id, $id, 'primero')
+                : $this->iniciarProceso(0, $cuenta->id, $id, 'primero');
+            $procesos[] = $primero;
+            $this->assertTrue($primero->waitUntil(fn ($tipo, $salida) => str_contains($salida, 'escrito')));
+            [$segundo] = $this->iniciarProceso(0, $cuenta->id, $id, 'segundo');
+            $procesos[] = $segundo;
+            $this->assertTrue($segundo->waitUntil(fn ($tipo, $salida) => str_contains($salida, 'compitiendo')));
+            $entrada->write("continuar\n");
+            $entrada->close();
+            $this->assertSame(0, $primero->wait());
+            $this->assertSame(0, $segundo->wait());
+            $this->assertSame([201, 204], [$this->estado($primero->getOutput()), $this->estado($segundo->getOutput())]);
+            $this->assertSame($contraAdministracion ? $otra->id : $cuenta->id, (int) VinculoGraduando::query()->where('graduando_id', $id)->sole()->user_id);
+        } finally {
+            foreach ($procesos as $proceso) {
+                $proceso->stop(0);
+            }
+            DB::table('auditoria_vinculos_graduandos')->where('graduando_id', $id)->delete();
+            DB::table('vinculos_de_graduandos')->where('graduando_id', $id)->delete();
+            DB::table('graduandos')->where('id', $id)->delete();
+            foreach ([$cuenta, $otra, $administrador] as $usuario) {
+                $usuario->roles()->detach();
+                $usuario->delete();
+            }
+        }
+    }
+
     private function estado(string $salida): int
     {
         $this->assertSame(1, preg_match('/http:(\d+)/', $salida, $coincidencias));
@@ -94,9 +138,13 @@ class VinculacionGraduandosConcurrenciaTest extends TestCase
                 }
             });
             try {
-                $administrador = App\Models\User::query()->findOrFail($administradorId);
-                app(App\Actions\VincularGraduando::class)->ejecutar($administrador, $graduandoId, $cuentaId);
-                $estado = 201;
+                $vincular = app(App\Actions\VincularGraduando::class);
+                if ($administradorId === 0) {
+                    $estado = $vincular->automatica($cuentaId) ? 201 : 204;
+                } else {
+                    $vincular->ejecutar(App\Models\User::query()->findOrFail($administradorId), $graduandoId, $cuentaId);
+                    $estado = 201;
+                }
             } catch (Symfony\Component\HttpKernel\Exception\HttpException $error) {
                 $estado = $error->getStatusCode();
             }

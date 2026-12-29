@@ -12,6 +12,11 @@ class VinculoGraduando extends Model
 
     public const string ANULADO = 'anulado';
 
+    public const string ADMINISTRACION = 'administracion';
+
+    /** Coincidieron correo, tipo y número de documento. No la decidió una persona. */
+    public const string AUTOMATICA = 'automatica';
+
     protected $table = 'vinculos_de_graduandos';
 
     protected $guarded = ['*'];
@@ -54,6 +59,7 @@ class VinculoGraduando extends Model
         return [
             'decidida_en' => 'datetime',
             'anulado_en' => 'datetime',
+            'vigente' => 'boolean',
         ];
     }
 }

@@ -184,6 +184,7 @@ class RegistrarAltaOperativa
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+        VincularGraduando::intentarConCorreo($datos['correo']);
         $registro = $this->crearRegistro($actor, $datos, $huella, $ceremoniaId, $graduando, $comercializable);
         $revision = $this->revision($actor, $datos, $huella, $ceremoniaId, $motivo, null, $registro);
         $pendiente = ! $comercializable;

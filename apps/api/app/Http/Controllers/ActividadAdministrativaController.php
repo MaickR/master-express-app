@@ -96,7 +96,7 @@ class ActividadAdministrativaController extends Controller
             ],
             'vinculos' => [
                 DB::table('auditoria_vinculos_graduandos as x')->join('graduandos as g', 'g.id', '=', 'x.graduando_id')
-                    ->selectRaw("'vinculos' fuente, x.id id, x.actor_id, x.accion, CAST(x.vinculo_id AS CHAR) referencia, g.nombre_completo entidad, x.created_at fecha, NULL resultado, 'administrador' rol_historico"),
+                    ->selectRaw("'vinculos' fuente, x.id id, x.actor_id, x.accion, CAST(x.vinculo_id AS CHAR) referencia, g.nombre_completo entidad, x.created_at fecha, NULL resultado, CASE WHEN x.actor_id IS NOT NULL THEN 'administrador' END rol_historico"),
             ],
             'instituciones' => [
                 DB::table('solicitudes_institucionales as x')->whereNotNull('x.decidida_en')

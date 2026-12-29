@@ -16,6 +16,7 @@ use App\Http\Controllers\Institucion\PortalController;
 use App\Http\Controllers\Institucion\SolicitudesController;
 use App\Http\Controllers\InstitucionesController;
 use App\Http\Controllers\InventarioTallerController;
+use App\Http\Controllers\MiGraduacionController;
 use App\Http\Controllers\MiPerfilController;
 use App\Http\Controllers\MiSesionController;
 use App\Http\Controllers\PagosGastosController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\ReportesOperativosController;
 use App\Http\Controllers\ResumenOperativoController;
 use App\Http\Controllers\RevisionesListadoController;
 use App\Http\Controllers\TallerController;
+use App\Http\Controllers\UnionesGraduandosController;
 use App\Http\Controllers\VinculosGraduandosController;
 use App\Http\Middleware\VerificarCuentaDeConsulta;
 use Illuminate\Http\JsonResponse;
@@ -235,6 +237,22 @@ Route::middleware(['auth:web', 'throttle:vinculacion-graduandos'])
         Route::post('/{vinculo}/anulacion', 'anular')->whereNumber('vinculo')->name('anular');
         Route::post('/{vinculo}/correccion', 'corregir')->whereNumber('vinculo')->name('corregir');
     });
+Route::middleware('auth:web')->prefix('administracion/vinculos-graduandos')->name('vinculos-graduandos.')->controller(UnionesGraduandosController::class)
+    ->group(function (): void {
+        Route::get('/por-unir', 'index')->middleware('throttle:120,1,uniones-consulta:')->name('por-unir');
+        Route::post('/coincidencias', 'unirCoincidencias')->middleware('throttle:10,1,uniones-varias:')->name('coincidencias');
+        Route::post('/descartes', 'descartar')->middleware('throttle:60,1,uniones-descarte:')->name('descartar');
+    });
+
+// * El portal del graduando. Cada respuesta sale de sus uniones vigentes: nada recibe un número de persona o de cuenta.
+Route::middleware('auth:web')->prefix('mi-graduacion')->name('mi-graduacion.')->group(function (): void {
+    Route::controller(MiGraduacionController::class)->group(function (): void {
+        Route::get('/', 'inicio')->middleware('throttle:120,1,graduando-portal:')->name('inicio');
+        Route::post('/autorizacion', 'autorizar')->middleware('throttle:10,1,graduando-autorizacion:')->name('autorizar');
+        Route::post('/busqueda', 'buscar')->middleware('throttle:10,10,graduando-busqueda:')->name('buscar');
+        Route::post('/ceremonias/{registro}/entendido', 'entender')->whereNumber('registro')->middleware('throttle:30,1,graduando-entendido:')->name('entender');
+    });
+});
 
 Route::get('/administracion/comunicaciones/historial', [DecisionInstitucionalController::class, 'historialComunicaciones'])->middleware(['auth:web', 'throttle:60,1']);
 Route::get('/administracion/comunicaciones', [DecisionInstitucionalController::class, 'comunicaciones'])->middleware(['auth:web', 'throttle:60,1']);
