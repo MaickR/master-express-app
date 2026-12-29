@@ -9,6 +9,7 @@ use App\Models\EventoDeCuenta;
 use App\Models\User;
 use App\Servicios\AutorizacionDeDatos;
 use App\Servicios\Celular;
+use App\Servicios\ComprasDeGraduando;
 use App\Servicios\DocumentoDeIdentidad;
 use App\Servicios\PortalGraduando;
 use Illuminate\Http\JsonResponse;
@@ -100,6 +101,31 @@ class MiGraduacionController extends Controller
         $this->portal->escribir($actor, fn (User $cuenta) => $this->portal->entender($cuenta, $registro, $datos['huella']));
 
         return response()->json(['entendido' => true], headers: self::SIN_CACHE);
+    }
+
+    /** El celular de la cuenta. No reemplaza el del listado de la institución. */
+    public function celular(Request $request): JsonResponse
+    {
+        $actor = $this->portal->exigirCuenta($request->user());
+        if (is_string($celular = $request->input('celular'))) {
+            $request->merge(['celular' => Celular::normalizar($celular)]);
+        }
+        $datos = $request->validate(['celular' => ReglasDeContacto::telefono()], ['celular.*' => Celular::MENSAJE]);
+        $this->portal->escribir($actor, function (User $cuenta) use ($datos): void {
+            if ($cuenta->telefono !== $datos['celular']) {
+                $cuenta->forceFill(['telefono' => $datos['celular']])->saveOrFail();
+                EventoDeCuenta::create(['actor_id' => $cuenta->id, 'cuenta_id' => $cuenta->id, 'accion' => 'cambiar-celular']);
+            }
+        });
+
+        return response()->json(['celular' => $datos['celular']], headers: self::SIN_CACHE);
+    }
+
+    public function compras(Request $request, ComprasDeGraduando $compras): JsonResponse
+    {
+        $cuenta = $this->portal->exigirCuenta($request->user());
+
+        return response()->json(['data' => $compras->todo($cuenta)], headers: self::SIN_CACHE);
     }
 
     /** @return array<string, mixed> */

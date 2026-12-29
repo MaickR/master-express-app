@@ -43,7 +43,7 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
                     ->whereHas('roles', fn ($roles) => $roles->whereIn('codigo', User::ROLES_INTERNOS))->exists()
                 : ! $cuenta->exists();
             // * La pantalla responde igual que siempre. Solo quien abre ese buzón sabe que ya tiene cuenta.
-            $yaTieneCuenta = $this->proposito === DesafioDeCorreo::GRADUANDO && User::query()->where('email', $this->correo)->where('activa', true)->exists();
+            $yaTieneCuenta = in_array($this->proposito, [DesafioDeCorreo::GRADUANDO, DesafioDeCorreo::CAMBIO_CORREO], true) && User::query()->where('email', $this->correo)->where('activa', true)->exists();
             if (! ($destinatarioValido || $yaTieneCuenta) || ! $desafios->vigente($this->proposito, $this->correo, $this->emision)) {
                 return;
             }
@@ -105,7 +105,9 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
     {
         return Mail::send(['html' => 'correo.aviso', 'text' => 'correo.aviso-texto'], [
             'asunto' => 'Ya tienes cuenta',
-            'parrafo' => 'Alguien intentó crear una cuenta con este correo, y ya tienes una en MasterExpress Control. Entra con tu contraseña de siempre.',
+            'parrafo' => $this->proposito === DesafioDeCorreo::CAMBIO_CORREO
+                ? 'Alguien intentó usar este correo en otra cuenta, y ya tienes una en MasterExpress Control. Entra con tu contraseña de siempre.'
+                : 'Alguien intentó crear una cuenta con este correo, y ya tienes una en MasterExpress Control. Entra con tu contraseña de siempre.',
             'datos' => [], 'boton' => 'Entrar a mi cuenta', 'url' => app(OrigenPublico::class)->paraCorreo($this->correo).'/',
             'cierre' => 'Si no recuerdas la contraseña, toca «¿Olvidaste tu contraseña?» en la pantalla de ingreso. Si no fuiste tú, ignora este mensaje: nadie entró a tu cuenta.',
         ], fn (Message $mensaje) => $mensaje->to($this->correo)->subject('Ya tienes cuenta | MasterExpress'));

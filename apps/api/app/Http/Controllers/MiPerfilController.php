@@ -10,6 +10,7 @@ use App\Actions\Autenticacion\PruebaDeIdentidad;
 use App\Actions\Autenticacion\RevocarSesiones;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Actions\CorreoInterno;
+use App\Actions\VincularGraduando;
 use App\Http\Middleware\VigenciaSesionRecordada;
 use App\Http\Requests\CambiarContrasenaPropia;
 use App\Http\Requests\CambiarCorreoPropio;
@@ -66,7 +67,7 @@ class MiPerfilController extends Controller
     {
         $datos = $request->validate(['current_password' => ['required', 'string', 'max:1024']]);
         $cuenta = DB::transaction(function () use ($request, $datos): User {
-            $cuenta = $this->bloquear($request);
+            $cuenta = $this->bloquear($request, 'editarCuentaPropia');
             abort_if($cuenta->cambio_clave_pendiente, 403, 'Cambia tu contraseña temporal para continuar.');
             abort_unless(Hash::check($datos['current_password'], $cuenta->password), 409, 'Verifica tu contraseña actual.');
 
@@ -81,7 +82,7 @@ class MiPerfilController extends Controller
     {
         $inicial = $request->routeIs('perfil.contrasena-inicial');
         $cuenta = DB::transaction(function () use ($request, $revocar, $inicial): User {
-            $cuenta = $this->bloquear($request);
+            $cuenta = $this->bloquear($request, 'editarCuentaPropia');
             abort_unless($inicial === $cuenta->cambio_clave_pendiente, 409, 'El paso de actualización ya cambió. Recarga para continuar.');
             // * Revalidar dentro del bloqueo evita competir con un restablecimiento.
             if ($inicial) {
@@ -146,10 +147,13 @@ class MiPerfilController extends Controller
     {
         $correo = $request->validated('email');
         $error = DB::transaction(function () use ($request, $desafios, $transporte, $vigente, $correo): ?ValidationException {
-            $cuenta = $this->bloquear($request);
+            $cuenta = $this->bloquear($request, 'editarCuentaPropia');
             $this->exigirBuzon($cuenta);
             $this->reautenticarCorreo($request, $cuenta);
-            $this->verificarDisponibilidad($correo);
+            // Un graduando no sabe si otro correo tiene cuenta: a ese buzón le llega el aviso y la pantalla responde igual.
+            if ($cuenta->codigosDeAcceso() !== []) {
+                $this->verificarDisponibilidad($correo);
+            }
             abort_unless($transporte->habilitar($correo), 503);
             $emitir = fn () => $desafios->solicitar(DesafioDeCorreo::CAMBIO_CORREO, $correo, $this->contextoCorreo($request, $cuenta), 'cambio-correo');
             if (! $this->requiereCorreoActual($cuenta)) {
@@ -182,7 +186,7 @@ class MiPerfilController extends Controller
         $correo = $request->validated('email');
         try {
             $error = DB::transaction(function () use ($request, $desafios, $revocar, $correo): ?ValidationException {
-                $cuenta = $this->bloquear($request);
+                $cuenta = $this->bloquear($request, 'editarCuentaPropia');
                 $this->exigirBuzon($cuenta);
                 abort_if($cuenta->cambio_clave_pendiente, 403);
                 $contexto = $this->contextoCorreo($request, $cuenta);
@@ -198,6 +202,7 @@ class MiPerfilController extends Controller
                     $cuenta->forceFill(['email' => $correo, 'email_verified_at' => now()]);
                     $revocar->ejecutar($cuenta);
                     EventoDeCuenta::create(['actor_id' => $cuenta->id, 'cuenta_id' => $cuenta->id, 'accion' => 'cambiar-correo']);
+                    VincularGraduando::intentar($cuenta->id);
                 }, fn () => abort(409, 'El código ya se utilizó.'));
 
                 return null;
@@ -291,11 +296,11 @@ class MiPerfilController extends Controller
         return response()->noContent(headers: ['Cache-Control' => 'no-store']);
     }
 
-    private function bloquear(Request $request): User
+    private function bloquear(Request $request, string $permiso = 'editarPerfil'): User
     {
         $cuenta = User::query()->lockForUpdate()->findOrFail($request->user()->id);
         abort_if($cuenta->version_sesion !== $request->user()->version_sesion, 401);
-        Gate::forUser($cuenta)->authorize('editarPerfil', User::class);
+        Gate::forUser($cuenta)->authorize($permiso, User::class);
 
         return $cuenta;
     }

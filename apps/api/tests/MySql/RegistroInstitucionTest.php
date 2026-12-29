@@ -9,11 +9,13 @@ use App\Models\Rol;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
 use App\Models\VinculoInstitucional;
+use App\Servicios\AutorizacionDeDatos;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -198,7 +200,10 @@ class RegistroInstitucionTest extends CasoMySql
         $this->assertSame(0, Artisan::call('queue:work', [
             'connection' => 'database', '--queue' => 'registro-graduando', '--once' => true,
         ]));
-        $this->assertCount(0, $transporte->messages());
+        // * Quien ya tiene cuenta recibe un aviso para entrar, nunca un código.
+        $aviso = $transporte->messages()->sole()->getOriginalMessage();
+        $this->assertSame('Ya tienes cuenta | MasterExpress', $aviso->getSubject());
+        $this->assertSame(0, preg_match('/\b[0-9]{6}\b/', $aviso->getTextBody()));
         $this->assertSame(1, User::query()->where('email', self::CORREO)->count());
         $this->assertSame(['institucion'], $usuario->refresh()->codigosDeSesion());
     }
@@ -258,6 +263,38 @@ class RegistroInstitucionTest extends CasoMySql
         $this->assertNotNull($actor->email_verified_at);
         $this->assertSame(['administrador'], $actor->codigosDeAcceso());
         $this->llamar('POST', $ruta.'confirmacion', $datos, $this->ingresar($actor))->assertUnprocessable();
+    }
+
+    public function test_el_graduando_cambia_correo_y_contrasena_sin_saber_si_otro_correo_tiene_cuenta(): void
+    {
+        $actor = $this->cuenta(['graduando'], 'graduando.original@example.invalid');
+        $otro = $this->cuenta(['administrador'], 'ocupado@example.invalid');
+        $sesion = $this->ingresar($actor);
+        $ruta = '/api/mi-perfil/correo/';
+        $clave = ['current_password' => self::CLAVE];
+        $this->llamar('POST', $ruta.'codigo', ['email' => $otro->email, 'current_password' => 'incorrecta'], $sesion)->assertUnprocessable();
+        $ocupado = $this->llamar('POST', $ruta.'codigo', ['email' => $otro->email] + $clave, $sesion)->assertNoContent(202);
+        $transporte = Mail::mailer()->getSymfonyTransport();
+        $transporte->flush();
+        Artisan::call('queue:work', ['connection' => 'database', '--queue' => 'cambio-correo', '--once' => true]);
+        $aviso = $transporte->messages()->sole()->getOriginalMessage();
+        $this->assertSame([$otro->email, 'Ya tienes cuenta | MasterExpress'], [$aviso->getTo()[0]->getAddress(), $aviso->getSubject()]);
+        $this->assertSame(0, preg_match('/\b[0-9]{6}\b/', $aviso->getTextBody()));
+
+        $libre = $this->llamar('POST', $ruta.'codigo', ['email' => 'graduando.nuevo@example.invalid'] + $clave, $sesion)->assertNoContent(202);
+        $this->assertSame($ocupado->getContent(), $libre->getContent());
+        $codigo = $this->procesarCodigo('graduando.nuevo@example.invalid', 'cambio-correo');
+        $this->llamar('POST', $ruta.'confirmacion', ['email' => $otro->email, 'codigo' => $codigo], $sesion)->assertUnprocessable();
+        $this->llamar('POST', $ruta.'confirmacion', ['email' => 'graduando.nuevo@example.invalid', 'codigo' => $codigo], $sesion)->assertNoContent();
+        $this->assertSame('graduando.nuevo@example.invalid', $actor->fresh()->email);
+        $this->llamar('GET', '/api/mi-sesion', [], $sesion)->assertUnauthorized();
+
+        $sesion = $this->ingresar($actor->fresh());
+        $nueva = ['password' => 'otra-clave-ficticia-2026', 'password_confirmation' => 'otra-clave-ficticia-2026'];
+        $sesion = $this->llamar('POST', '/api/mi-perfil/identidad', $clave, $sesion)->assertNoContent();
+        $this->llamar('POST', '/api/mi-perfil/contrasena', $nueva, $sesion)->assertNoContent();
+        $this->assertTrue(Hash::check('otra-clave-ficticia-2026', $actor->fresh()->password));
+        $this->assertDatabaseHas('eventos_de_cuenta', ['cuenta_id' => $actor->id, 'accion' => 'cambiar-contrasena']);
     }
 
     #[TestWith([['graduando'], ['graduando', 'institucion']])]
@@ -506,7 +543,9 @@ class RegistroInstitucionTest extends CasoMySql
         $this->llamar('POST', $ruta.'confirmacion', ['email' => $correo, 'codigo' => $codigo], $sesion)->assertNoContent();
         $this->llamar('POST', $ruta.'cuenta', [
             'email' => $correo, 'nombres' => 'Daniela', 'apellidos' => 'Rincón',
-            'telefono' => '3000000000', 'password' => self::CLAVE, 'password_confirmation' => self::CLAVE,
+            'telefono' => '3000000000', 'tipo_documento' => 'cedula_ciudadania', 'numero_documento' => '1000000900',
+            'mayor_de_edad' => true, 'autoriza_datos' => true, 'version_autorizacion' => AutorizacionDeDatos::VERSION,
+            'password' => self::CLAVE, 'password_confirmation' => self::CLAVE,
         ], $sesion)->assertNoContent();
 
         return User::query()->where('email', $correo)->sole();

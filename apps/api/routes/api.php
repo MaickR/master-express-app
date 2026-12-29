@@ -251,6 +251,8 @@ Route::middleware('auth:web')->prefix('mi-graduacion')->name('mi-graduacion.')->
         Route::post('/autorizacion', 'autorizar')->middleware('throttle:10,1,graduando-autorizacion:')->name('autorizar');
         Route::post('/busqueda', 'buscar')->middleware('throttle:10,10,graduando-busqueda:')->name('buscar');
         Route::post('/ceremonias/{registro}/entendido', 'entender')->whereNumber('registro')->middleware('throttle:30,1,graduando-entendido:')->name('entender');
+        Route::post('/celular', 'celular')->middleware('throttle:10,1,graduando-celular:')->name('celular');
+        Route::get('/compras', 'compras')->middleware('throttle:120,1,graduando-compras:')->name('compras');
     });
 });
 

@@ -1,19 +1,21 @@
 import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { CircleUserRound, House } from 'lucide-react';
+import { CircleUserRound, House, ShoppingBag } from 'lucide-react';
 import type { Identidad } from '@/features/acceso/cliente-sesion';
-import DatosCuentaPortal from '@/features/acceso/datos-cuenta-portal';
 import { accesoPerdido, leer } from '@/features/institucion/peticiones-http';
 import { EstadoConsulta } from '@/features/institucion/piezas';
 import PanelOperativo from '@/shared/components/PanelOperativo';
 import { Inicio } from './inicio';
+import { MiCompra, ResumenCompra } from './mi-compra';
+import { MiPerfil } from './mi-perfil-graduando';
 import { CLAVE_GRADUANDO, type Destino, type Portal } from './portal-comun';
 import { inicioPortal } from './portal-contrato';
 import { BuscarGraduacion, PedirAutorizacion } from './unir-cuenta';
 
 const secciones = [{ id: 'portal', destinos: [
   { id: 'inicio', label: 'Inicio', icon: House },
+  { id: 'compra', label: 'Mi compra', icon: ShoppingBag },
   { id: 'perfil', label: 'Mi perfil', icon: CircleUserRound },
 ] }];
 
@@ -43,8 +45,9 @@ export default function PortalGraduando({ identidad }: { identidad: Identidad })
       <EstadoConsulta consulta={consulta} cargando="Abriendo tu portal…" />
       {portal && <div key={pantalla} className="aparece grid gap-5">
         {portal.inicio.autorizacion.pendiente ? <PedirAutorizacion portal={portal} />
-          : seccion === 'perfil' ? <DatosCuentaPortal nombre={identidad.nombre} correo={identidad.correo} verificado />
-            : valor('buscar') && portal.inicio.union !== 'unida' ? <BuscarGraduacion portal={portal} /> : <Inicio portal={portal} />}
+          : seccion === 'perfil' ? <MiPerfil portal={portal} />
+          : seccion === 'compra' && !valor('buscar') ? <MiCompra portal={portal} />
+            : valor('buscar') && portal.inicio.union !== 'unida' ? <BuscarGraduacion portal={portal} /> : <Inicio portal={portal} compra={portal.inicio.union === 'unida' && <ResumenCompra portal={portal} />} />}
       </div>}
     </div>
   </PanelOperativo>;

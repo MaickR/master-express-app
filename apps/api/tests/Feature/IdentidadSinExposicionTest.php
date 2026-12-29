@@ -224,6 +224,8 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/mi-graduacion/autorizacion', ['POST']],
             ['api/mi-graduacion/busqueda', ['POST']],
             ['api/mi-graduacion/ceremonias/{registro}/entendido', ['POST']],
+            ['api/mi-graduacion/celular', ['POST']],
+            ['api/mi-graduacion/compras', ['GET', 'HEAD']],
             ['api/registros', ['GET', 'HEAD']],
             ['api/registros/{registro}', ['GET', 'HEAD']],
             ['api/ceremonias/{ceremonia}/registros', ['POST']],

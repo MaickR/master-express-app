@@ -3,7 +3,6 @@
 namespace Tests\MySql;
 
 use App\Models\BusquedaGraduacion;
-use App\Models\Graduando;
 use App\Models\Registro;
 use App\Models\User;
 use App\Models\VinculoGraduando;
@@ -12,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class UnionGraduandosTest extends CasoMySql
 {
-    use EscenarioInstitucion;
+    use EscenarioGraduando;
 
     private const array BUSQUEDA = ['institucion' => 'Colegio Los Robles', 'ciudad' => 'Bogotá', 'programa' => '11 B', 'tipo_documento' => 'tarjeta_identidad', 'numero_documento' => '1000000415'];
 
@@ -210,7 +209,7 @@ class UnionGraduandosTest extends CasoMySql
         $colegio = $this->institucion('Colegio Los Robles', '900000001');
         $evento = $this->programar($this->admin, $colegio);
         $persona = $this->graduando();
-        $registro = Registro::query()->forceCreate(['graduando_id' => $persona->id, 'ceremonia_id' => $evento->ceremonias[0]->id, 'programa_academico' => '11 B', 'actor_id' => $this->admin->id, 'operation_id' => $this->uuid(), 'huella_solicitud' => str_repeat('a', 64)]);
+        $registro = $this->inscribir($persona, $evento->ceremonias[0]->id, $this->admin);
         $cuenta = $this->estudiante();
         $this->como($cuenta)->postJson('/api/mi-graduacion/busqueda', self::BUSQUEDA)->assertStatus(202);
         $this->getJson('/api/mi-graduacion')->assertJsonPath('data.ceremonias.0.cambio', null);
@@ -228,23 +227,5 @@ class UnionGraduandosTest extends CasoMySql
         $this->postJson($ruta, ['huella' => $huella])->assertOk();
         $this->postJson($ruta, ['huella' => $huella])->assertOk();
         $this->getJson('/api/mi-graduacion')->assertJsonPath('data.ceremonias.0.cambio', null);
-    }
-
-    private function graduando(array $cambios = []): Graduando
-    {
-        return Graduando::query()->forceCreate($cambios + [
-            'nombre_completo' => 'Valentina Soto Ríos', 'tipo_documento' => 'TI', 'numero_documento' => '1000000415', 'correo' => 'valentina@example.invalid',
-        ])->refresh();
-    }
-
-    private function estudiante(string $correo = 'valentina@example.invalid', ?string $documento = '1000000415', bool $autorizada = true): User
-    {
-        $cuenta = $this->cuenta('graduando', $correo, ['name' => 'Valentina Soto Rios']);
-        $cuenta->forceFill(['tipo_documento' => $documento === null ? null : 'tarjeta_identidad', 'numero_documento' => $documento, 'telefono' => '3000000000'])->save();
-        if ($autorizada) {
-            AutorizacionDeDatos::guardar($cuenta, ['mayor_de_edad' => true]);
-        }
-
-        return $cuenta->refresh();
     }
 }

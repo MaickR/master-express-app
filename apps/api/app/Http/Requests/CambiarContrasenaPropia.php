@@ -2,8 +2,18 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+
 class CambiarContrasenaPropia extends GuardarPerfil
 {
+    public function authorize(): bool
+    {
+        Gate::authorize('editarCuentaPropia', User::class);
+
+        return true;
+    }
+
     public function validationData(): array
     {
         return ['clave' => $this->json()->all()];

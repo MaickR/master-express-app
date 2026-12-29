@@ -30,7 +30,7 @@ const guias = {
   graduando: {
     titulo: 'Graduando',
     proposito: 'Este es el lugar de tu graduación con Master Express.',
-    modulos: ['Inicio: fecha, hora y lugar de tu ceremonia', 'Mi perfil: tus datos y tu contraseña'],
+    modulos: ['Inicio: fecha, hora y lugar de tu ceremonia', 'Mi compra: lo que compraste, tus abonos y tu saldo', 'Mi perfil: tu celular, tu correo y tu contraseña'],
   },
   institucion: {
     titulo: 'Institución',
@@ -123,6 +123,7 @@ const ayudas = {
   solicitudes: ['Ayuda de solicitudes', 'Reúnes lo que piden las instituciones: cuentas nuevas, graduaciones y cambios.', 'Antes de dar acceso, comprueba a la persona por un teléfono público, no por el que vino en la solicitud.'],
   vinculacion: ['Ayuda de vinculación', 'Relacionas la cuenta de un graduando con su registro operativo.', 'Confirma la persona antes de vincular. Una vinculación errónea expone datos ajenos.'],
   'portal-graduando': ['Ayuda de Inicio', 'Aquí ves qué sigue: tu ceremonia, con fecha, hora y lugar, o cómo encontrarla si tu cuenta no está unida.', 'Si cambia la fecha, la hora o el lugar, sale un aviso con lo de antes y lo de ahora hasta que toques «Entendido».'],
+  'compra-graduando': ['Ayuda de Mi compra', 'Aquí ves cada compra con lo que incluye, el total, lo pagado y el saldo.', 'El saldo solo baja con los abonos que Master Express ya confirmó.'],
   'graduandos-por-unir': ['Ayuda de Graduandos por unir', 'Cada tarjeta compara lo que escribió la persona con lo que dice el listado. Las que coinciden en documento y correo se unen solas.', 'Antes de tocar «Unir», mira el motivo de la diferencia: quien quede unido ve la ceremonia y la compra de esa persona.'],
   'portal-institucion': ['Ayuda de Inicio', 'Aquí ves tu próxima graduación y lo que falta por hacer. Toca una cifra para abrir su lista.', 'Empieza por «Por atender»: cada fila te lleva al lugar exacto.'],
   'graduaciones-institucion': ['Ayuda de graduaciones', 'Una graduación es el día. Cada acto de ese día es una ceremonia.', 'Las que están «En revisión» todavía no tienen fecha firme.'],

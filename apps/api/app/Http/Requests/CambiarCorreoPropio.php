@@ -2,8 +2,18 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+
 class CambiarCorreoPropio extends GuardarPerfil
 {
+    public function authorize(): bool
+    {
+        Gate::authorize('editarCuentaPropia', User::class);
+
+        return true;
+    }
+
     protected function prepareForValidation(): void
     {
         if (is_string($this->input('email'))) {
