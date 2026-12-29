@@ -57,7 +57,8 @@ class GuardarGraduandoOperativo
         if ($campos['numero_documento'] === null) {
             return;
         }
-        $otro = Graduando::query()->where('numero_documento', $campos['numero_documento'])
+        // * Por el índice del número, dos altas a la vez apartan el mismo espacio vacío y se bloquean entre sí. Sin él, la segunda espera.
+        $otro = Graduando::query()->ignoreIndex('graduandos_numero_documento_index')->where('numero_documento', $campos['numero_documento'])
             ->where('tipo_documento', '<>', $campos['tipo_documento'])->when($propio, fn ($consulta) => $consulta->whereKeyNot($propio))
             ->lockForUpdate()->first();
         if ($otro) {

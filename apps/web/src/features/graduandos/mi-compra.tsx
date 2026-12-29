@@ -154,8 +154,9 @@ function Compra({ portal, venta, varias, sePuedePagar }: { portal: Portal; venta
       <div className="min-w-0"><h2 className="font-heading text-xl font-semibold [overflow-wrap:anywhere]">{nombre}</h2>
         <p className="text-base text-muted-foreground">Compra {venta.folio} · {fechaLarga(venta.fecha)}</p>
         {varias && <p className="text-base text-muted-foreground [overflow-wrap:anywhere]">{venta.ceremonia.institucion}, {venta.ceremonia.nombre}</p>}</div>
-      <EstadoDePago saldo={venta.saldo} />
+      {venta.ceremonia.estado === 'cancelada' ? <EstadoOperativo tono="error"><X aria-hidden="true" />Ceremonia cancelada</EstadoOperativo> : <EstadoDePago saldo={venta.saldo} />}
     </header>
+    {venta.ceremonia.estado === 'cancelada' && <p className="text-base">Tu compra y tus abonos siguen guardados. Master Express te dirá qué sigue.</p>}
     {venta.paquetes.map((paquete, indice) => <div key={indice} className="grid gap-2">
       {venta.paquetes.length > 1 && <h3 className="text-base font-semibold">{paquete.nombre}</h3>}
       <Incluye {...paquete} />
@@ -173,7 +174,7 @@ function Compra({ portal, venta, varias, sePuedePagar }: { portal: Portal; venta
             : <EstadoOperativo tono="info"><Clock aria-hidden="true" />Por confirmar</EstadoOperativo>}
         </li>)}</ul>}
       {camino.length > 0 && <><h3 className="mt-2 text-base font-semibold">Pagos que avisaste</h3><PagosEnCamino reportes={camino} />
-        <p className="text-base text-muted-foreground">Buscamos el dinero en el banco. Tu saldo cambia cuando lo confirmemos.</p></>}
+        <p className="text-base text-muted-foreground">{camino.some(reporte => reporte.estado === 'en_verificacion') ? 'Buscamos el dinero en el banco. ' : 'Falta que corrijas un dato. '}Tu saldo cambia cuando lo confirmemos.</p></>}
       {venta.abonos.some(abono => abono.estado === 'por_confirmar') && <p className="text-base text-muted-foreground">Tu saldo baja cuando Master Express confirme el abono.</p>}
     </section>
   </article>;

@@ -145,7 +145,7 @@ function CambioDeProgramacion({ portal, ceremonia, varias }: { portal: Portal; c
     <div className="grid gap-2">
       <strong className="text-lg">{nombres.length > 1 ? 'Cambiaron' : 'Cambió'} {que} de {varias ? ceremonia.nombre : 'tu ceremonia'}</strong>
       <ul className="grid gap-1 font-normal text-foreground">{cambio.campos.map(({ campo, antes, ahora }) =>
-        <li key={campo}>Antes: {comoSeLee(campo, antes)}. Ahora: <strong>{comoSeLee(campo, ahora)}</strong></li>)}</ul>
+        <li key={campo}>Antes: {comoSeLee(campo, antes).replace(/\.$/, '')}. Ahora: <strong>{comoSeLee(campo, ahora)}</strong></li>)}</ul>
       {envio.aviso && <p role="alert" className="font-normal">{envio.aviso}</p>}
       <Boton variante="outline" disabled={envio.ocupado} className="text-foreground"
         onClick={() => envio.enviarSinClave(() => enviar(`/api/mi-graduacion/ceremonias/${ceremonia.id}/entendido`, { huella: cambio.huella }, recibido), portal.refrescar)}>Entendido</Boton>

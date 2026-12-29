@@ -130,7 +130,7 @@ export function BuscarGraduacion({ portal }: { portal: Portal }) {
     <Volver alVolver={volver}>Inicio</Volver>
     <EncabezadoOperativo nivel={1} titulo="Buscar mi graduación" referencia={portal.titulo} descripcion="Escribe los datos como aparecen en tu institución." />
     <form noValidate onSubmit={guardar} className="grid max-w-2xl gap-5 rounded-xl border border-border bg-card p-4 sm:p-6">
-      <Campo etiqueta="Institución" indicacion="Escribe el nombre de tu colegio o universidad" {...campo('institucion')} />
+      <Campo etiqueta="Institución" indicacion="Escribe tu colegio o universidad" {...campo('institucion')} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo etiqueta="Ciudad" indicacion="Escribe la ciudad" {...campo('ciudad')} />
         <Campo etiqueta="Grado o programa" indicacion="Escribe tu grado o programa" {...campo('programa')} />

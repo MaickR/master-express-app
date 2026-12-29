@@ -21,7 +21,7 @@ export function Paquetes({ portal, compras }: { portal: Portal; compras: Compras
   const paquetes = accesoPerdido(consulta.error) ? undefined : consulta.data?.data;
   return <>
     <Volver alVolver={() => portal.ir({ seccion: 'compra' })}>Mi compra</Volver>
-    <EncabezadoOperativo nivel={1} titulo="Paquetes de fotos" referencia={portal.titulo} descripcion="Elige uno, págalo y te avisamos cuando esté listo." />
+    <EncabezadoOperativo nivel={1} titulo="Paquetes de fotos" referencia={portal.titulo} descripcion="Elige uno y págalo. Después lo sigues en Mi compra." />
     {!compras.se_puede_pagar && <Aviso tono="info">Todavía no se puede pagar por aquí. <span className="font-normal">Puedes mirar los paquetes. Master Express abrirá la compra cuando tenga listos los datos para pagar.</span></Aviso>}
     <EstadoConsulta consulta={consulta} cargando="Buscando los paquetes…" />
     {paquetes?.length === 0 && <Vacio icono={ShoppingBag} titulo="Ahora no hay paquetes para comprar aquí">Cuando Master Express ofrezca uno, lo verás en esta pantalla.</Vacio>}
