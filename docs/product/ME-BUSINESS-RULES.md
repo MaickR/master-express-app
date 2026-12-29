@@ -14,7 +14,7 @@ Administración y quien tenga permiso de consulta comercial deben poder localiza
 
 Institución, sede o ámbito, evento, ceremonia, identidad operativa del graduando, inscripción, asignación de vendedor, venta, paquete histórico, abono y confirmación de Finanzas.
 
-La cuenta pública de Graduando no es la identidad operativa. El vínculo lo confirma un administrador. Institución opera con rol y vínculo activo.
+La cuenta pública de Graduando no es la identidad operativa. El vínculo lo confirma un administrador. Institución opera con rol y vínculo activo, dentro de sus sedes.
 
 ## Regla provisional vigente
 
@@ -26,6 +26,17 @@ Mientras Ernesto no cierre las preguntas abiertas:
 - Descuentos, devoluciones, anulaciones y corrección de recibos quedan fuera del flujo ordinario.
 - La serie y la referencia física son únicas en pareja. La talonera oficial sigue pendiente.
 - Retirar una asignación conserva la venta en la base y quita el ámbito vigente del vendedor. No se inventa un historial visible para el vendedor después del retiro.
+
+## Institución, provisional
+
+Mientras Ernesto responde las [preguntas 54 a 64](ME-PREGUNTAS-ERNESTO.md#preguntas-del-rol-institución):
+
+- La institución pide y Administración decide. Una solicitud no aparta fecha, prendas ni vendedores.
+- La fecha vigente no se mueve hasta que se apruebe el cambio. El listado se puede cambiar hasta el día de la ceremonia.
+- Un graduando del listado de la institución se puede vender aunque no tenga documento, porque la institución responde por él. Si lo agrega un vendedor sin documento, no.
+- Quitar a alguien con venta, prenda o cuenta unida exige una solicitud. Aprobarla tampoco borra una venta.
+- La institución declara que tiene la autorización de los datos al subir el listado, y queda quién y cuándo.
+- La institución no ve precios, ventas, pagos ni prendas.
 
 ## Asignación por ceremonia, provisional de ME-VEN-08B
 

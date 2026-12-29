@@ -2,13 +2,13 @@ import './App.css';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import Button from '@/features/acceso/BotonAcceso';
-import { Toaster } from '@/shared/ui/toaster';
-import { Toaster as AvisosOperativos } from '@/shared/ui/sonner';
+import { Toaster } from '@/shared/ui/sonner';
 import { queryClientInstance } from '@/shared/lib/query-client';
 import Home, { MarcoAcceso } from '@/features/acceso/Home';
 import ProveedorSesion from '@/features/acceso/ProveedorSesion';
 import Recuperacion from '@/features/acceso/recuperacion';
 import ActivacionInstitucion from '@/features/acceso/activacion-institucion';
+import EstadoSolicitud from '@/features/acceso/estado-solicitud';
 import RegistroVistaPrevia from '@/features/acceso/registro-vista-previa';
 import { vistasRegistro } from '@/features/acceso/vistas-registro';
 import { useSesion } from '@/features/acceso/contexto-sesion';
@@ -60,6 +60,7 @@ export default function App() {
             <Route path="/recuperar-contrasena" element={<Recuperacion key="solicitar" modo="solicitar" />} />
             <Route path="/restablecer-contrasena" element={<Recuperacion key="restablecer" modo="restablecer" />} />
             <Route path="/activar-institucion" element={<ActivacionInstitucion />} />
+            <Route path="/estado-solicitud" element={<EstadoSolicitud />} />
             {vistasRegistro.map(vista => (
               <Route key={vista.ruta} path={vista.ruta} element={<RegistroVistaPrevia key={vista.ruta} vista={vista} />} />
             ))}
@@ -68,7 +69,6 @@ export default function App() {
         </ProveedorSesion>
       </BrowserRouter>
       <Toaster />
-      <AvisosOperativos />
     </QueryClientProvider>
   );
 }

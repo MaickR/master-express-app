@@ -23,49 +23,32 @@ class DecidirSolicitudInstitucional
 {
     public function __construct(private readonly DesafioDeCorreo $desafios) {}
 
-    public function aprobar(User $actor, int $id): SolicitudInstitucional
+    /**
+     * @param  array{comprobacion: string, union?: array{institucion_id: int, campos?: array<string, string>, sede_id?: ?int, nivel?: string, sedes?: list<int>}}  $datos
+     */
+    public function aprobar(User $actor, int $id, array $datos): SolicitudInstitucional
     {
-        $solicitud = $this->decidir($actor, $id, function (User $responsable, SolicitudInstitucional $solicitud): void {
+        $solicitud = $this->decidir($actor, $id, function (User $responsable, SolicitudInstitucional $solicitud) use ($datos): void {
             abort_unless($solicitud->estado === SolicitudInstitucional::PENDIENTE, 409, 'La solicitud ya tiene una decisión.');
 
+            $union = $datos['union'] ?? null;
+            [$institucion, $sede] = $union === null
+                ? $this->crearInstitucion($responsable, $solicitud) : $this->unir($solicitud, $union);
             $titular = $this->titular($solicitud);
-            try {
-                $institucion = new Institucion;
-                $institucion->forceFill([
-                    'nombre' => $solicitud->razon_social,
-                    'tipo' => $solicitud->tipo,
-                    'nit' => $solicitud->nit,
-                ])->save();
-            } catch (UniqueConstraintViolationException) {
-                abort(409, 'Ya existe una institución con ese NIT. La solicitud sigue pendiente y no se vinculó.');
-            }
-
-            $sede = new Sede;
-            $sede->forceFill([
-                'institucion_id' => $institucion->id,
-                'nombre' => $solicitud->sede_nombre !== '' ? $solicitud->sede_nombre : Sede::AMBITO_INSTITUCIONAL,
-            ])->save();
 
             if (! $solicitud->requiere_activacion) {
                 $titular->roles()->syncWithoutDetaching([
                     Rol::query()->where('codigo', 'institucion')->sole(['id'])->id,
                 ]);
             }
-
-            $vinculo = new VinculoInstitucional;
-            $vinculo->forceFill([
-                'user_id' => $titular->id,
-                'institucion_id' => $institucion->id,
-                'sede_id' => $sede->id,
-                'solicitud_id' => $solicitud->id,
-                'estado' => $solicitud->requiere_activacion ? VinculoInstitucional::PENDIENTE : VinculoInstitucional::ACTIVO,
-            ])->save();
+            $this->vincular($solicitud, $titular, $institucion, $sede, $union['nivel'] ?? null, $union['sedes'] ?? []);
 
             $solicitud->forceFill([
                 'estado' => SolicitudInstitucional::APROBADA,
                 'user_id' => $titular->id,
                 'decidida_por' => $responsable->id,
                 'decidida_en' => now(),
+                'comprobacion' => $datos['comprobacion'],
                 'institucion_id' => $institucion->id,
                 'sede_id' => $sede->id,
                 'activada_en' => $solicitud->requiere_activacion ? null : now(),
@@ -74,6 +57,163 @@ class DecidirSolicitudInstitucional
                 'notificacion_detalle' => null,
             ])->save();
         });
+        $this->encolar($solicitud->id);
+
+        return $solicitud->refresh();
+    }
+
+    /** @return array{Institucion, Sede} */
+    private function crearInstitucion(User $responsable, SolicitudInstitucional $solicitud): array
+    {
+        try {
+            $institucion = new Institucion;
+            $institucion->forceFill([
+                'nombre' => $solicitud->razon_social,
+                'tipo' => $solicitud->tipo,
+                'nit' => $solicitud->nit,
+                'ciudad' => $solicitud->ciudad,
+                'creada_por' => $responsable->id,
+            ])->save();
+        } catch (UniqueConstraintViolationException) {
+            abort(409, 'Ya existe una institución con ese NIT. Compárala y une la solicitud a ella.');
+        }
+        $sede = $institucion->sedes()->create([
+            'nombre' => $solicitud->sede_nombre !== '' ? $solicitud->sede_nombre : Sede::PRINCIPAL,
+        ]);
+
+        return [$institucion, $sede];
+    }
+
+    /**
+     * Une la solicitud con una institución guardada. Lo guardado queda salvo en los campos que se eligen «recibido».
+     *
+     * @param  array<string, mixed>  $union
+     * @return array{Institucion, Sede}
+     */
+    private function unir(SolicitudInstitucional $solicitud, array $union): array
+    {
+        $institucion = Institucion::query()->lockForUpdate()->find($union['institucion_id']);
+        abort_unless($institucion && ($institucion->nit === null || $institucion->nit === $solicitud->nit), 409,
+            'Esa institución no corresponde al NIT de la solicitud.');
+        abort_if($institucion->nit === null && Institucion::query()->where('nit', $solicitud->nit)->exists(), 409,
+            'Ya existe otra institución con ese NIT. Une la solicitud a esa.');
+
+        $recibidos = ['nombre' => $solicitud->razon_social, 'tipo' => $solicitud->tipo, 'ciudad' => $solicitud->ciudad];
+        foreach ($recibidos as $campo => $valor) {
+            if ($valor !== null && (($union['campos'][$campo] ?? 'guardado') === 'recibido' || $institucion->{$campo} === null)) {
+                $institucion->{$campo} = $valor;
+            }
+        }
+        $institucion->nit ??= $solicitud->nit;
+        if ($institucion->isDirty()) {
+            $institucion->revision++;
+            $institucion->saveOrFail();
+        }
+
+        if (isset($union['sede_id'])) {
+            $sede = $institucion->sedes()->find($union['sede_id']);
+            abort_unless($sede, 409, 'La sede elegida no es de esta institución.');
+
+            return [$institucion, $sede];
+        }
+        if ($solicitud->sede_nombre === '') {
+            // * Sin sede en el registro se usa una guardada. Solo una institución sin sedes recibe «Principal».
+            $propuesta = ($union['sedes'] ?? []) !== [] ? $institucion->sedes()->find($union['sedes'][0]) : null;
+
+            return [$institucion, $propuesta ?? $institucion->sedes()->orderBy('id')->first()
+                ?? $institucion->sedes()->create(['nombre' => Sede::PRINCIPAL])];
+        }
+        $nombre = $solicitud->sede_nombre;
+
+        return [$institucion, $institucion->sedes()->where('nombre', $nombre)->first()
+            ?? $institucion->sedes()->create(['nombre' => $nombre])];
+    }
+
+    /** @param  list<int>  $sedes */
+    private function vincular(SolicitudInstitucional $solicitud, User $titular, Institucion $institucion, Sede $sede, ?string $nivel, array $sedes): void
+    {
+        $previo = VinculoInstitucional::query()->where('user_id', $titular->id)->where('institucion_id', $institucion->id)->exists();
+        abort_if($previo, 409, 'Esa persona ya tiene un acceso en esta institución. Revísalo en Instituciones.');
+        // * El primero que se aprueba maneja toda la institución. Los siguientes entran como Apoyo salvo decisión expresa.
+        $nivel ??= $institucion->vinculos()->where('nivel', VinculoInstitucional::PRINCIPAL)
+            ->where('estado', '<>', VinculoInstitucional::SUSPENDIDO)->exists()
+            ? VinculoInstitucional::APOYO : VinculoInstitucional::PRINCIPAL;
+        $asignadas = $nivel === VinculoInstitucional::APOYO && $sedes !== [] ? array_values(array_unique($sedes)) : [$sede->id];
+        abort_unless($institucion->sedes()->whereIn('id', $asignadas)->count() === count($asignadas), 409, 'Una de las sedes no es de esta institución.');
+
+        $vinculo = new VinculoInstitucional;
+        $vinculo->forceFill([
+            'user_id' => $titular->id,
+            'institucion_id' => $institucion->id,
+            'sede_id' => $asignadas[0],
+            'solicitud_id' => $solicitud->id,
+            'nivel' => $nivel,
+            'cargo' => $solicitud->cargo,
+            'estado' => $solicitud->requiere_activacion ? VinculoInstitucional::PENDIENTE : VinculoInstitucional::ACTIVO,
+        ])->save();
+        $vinculo->sedesAsignadas()->sync($asignadas);
+    }
+
+    /**
+     * Invita a un representante. Los datos ya van llenos: la persona los revisa y crea su contraseña.
+     *
+     * @param  array{representante: string, cargo?: ?string, email: string, telefono?: ?string, nivel?: ?string, sedes?: list<int>, comprobacion?: string}  $datos
+     */
+    public function invitar(User $actor, int $institucionId, array $datos): SolicitudInstitucional
+    {
+        $this->desafios->exigirColaDeIdentidad();
+        $solicitud = DB::transaction(function () use ($actor, $institucionId, $datos): SolicitudInstitucional {
+            $responsable = $this->responsable($actor);
+            $institucion = Institucion::query()->lockForUpdate()->find($institucionId);
+            abort_unless($institucion, 404, 'La institución no existe.');
+            $sede = ($datos['sedes'] ?? []) !== [] ? $institucion->sedes()->find($datos['sedes'][0]) : $institucion->sedes()->first();
+            abort_unless($sede, 409, 'Agrega una sede antes de invitar.');
+            abort_if(SolicitudInstitucional::query()->where('email', $datos['email'])->where('estado', SolicitudInstitucional::PENDIENTE)->exists(),
+                409, 'Ese correo ya envió una solicitud. Decídela en Solicitudes de registro.');
+            $cuenta = User::query()->where('email', $datos['email'])->lockForUpdate()->first();
+            abort_if($cuenta?->esInterna(), 409, 'Ese correo es de una cuenta interna de Master Express. Usa otro.');
+            abort_if($cuenta && VinculoInstitucional::query()->where('user_id', $cuenta->id)->where('institucion_id', $institucion->id)->exists(),
+                409, 'Esa persona ya tiene acceso o una invitación en esta institución.');
+            abort_if($cuenta && ! $cuenta->activa, 409, 'La cuenta de ese correo está suspendida.');
+            abort_unless(app(TransporteDeCorreoSeguro::class)->habilitar($datos['email']), 503, 'El envío de correos no está disponible.');
+
+            // Una invitación previa sin abrir deja la cuenta sin correo verificado: vuelve a necesitar contraseña.
+            $activacion = $cuenta === null || $cuenta->email_verified_at === null;
+            $solicitud = new SolicitudInstitucional;
+            $solicitud->forceFill([
+                'estado' => SolicitudInstitucional::APROBADA,
+                'origen' => SolicitudInstitucional::INVITACION,
+                'tipo' => $institucion->tipo,
+                'razon_social' => $institucion->nombre,
+                'nit' => $institucion->nit ?? '',
+                'ciudad' => $institucion->ciudad,
+                'sede_nombre' => $sede->nombre,
+                'representante_nombre' => $datos['representante'],
+                'cargo' => $datos['cargo'] ?? null,
+                'email' => $datos['email'],
+                'telefono' => $datos['telefono'] ?? '',
+                'huella_solicitud' => hash('sha256', json_encode([$institucion->id, $datos], JSON_THROW_ON_ERROR)),
+                'user_id' => $cuenta?->id,
+                'correo_verificado_en' => $cuenta?->email_verified_at,
+                'requiere_activacion' => $activacion,
+                'decidida_por' => $responsable->id,
+                'decidida_en' => now(),
+                'comprobacion' => $datos['comprobacion'] ?? 'Invitación de Administración.',
+                'institucion_id' => $institucion->id,
+                'sede_id' => $sede->id,
+                'activada_en' => $activacion ? null : now(),
+                'notificacion_estado' => SolicitudInstitucional::AVISO_PENDIENTE,
+            ])->save();
+            $titular = $cuenta ?? $this->titular($solicitud);
+            $solicitud->forceFill(['user_id' => $titular->id])->save();
+            if (! $activacion) {
+                $titular->roles()->syncWithoutDetaching([Rol::query()->where('codigo', 'institucion')->sole(['id'])->id]);
+            }
+            $this->vincular($solicitud, $titular, $institucion, $sede, $datos['nivel'] ?? null, $datos['sedes'] ?? []);
+            EventoDeCuenta::create(['actor_id' => $responsable->id, 'cuenta_id' => $titular->id, 'accion' => 'invitar-institucion']);
+
+            return $solicitud;
+        }, 3);
         $this->encolar($solicitud->id);
 
         return $solicitud->refresh();
@@ -140,7 +280,8 @@ class DecidirSolicitudInstitucional
             abort_unless($titularId, 409, 'La solicitud todavía no tiene una cuenta pendiente.');
             $titular = User::query()->lockForUpdate()->findOrFail($titularId);
             $solicitud = SolicitudInstitucional::query()->lockForUpdate()->findOrFail($id);
-            abort_unless($solicitud->puedeRenovarActivacion() && $titular->activa && $titular->email_verified_at !== null
+            abort_unless($solicitud->puedeRenovarActivacion() && $titular->activa
+                && ($titular->email_verified_at !== null || $solicitud->origen === SolicitudInstitucional::INVITACION)
                 && $solicitud->user_id === $titular->id && $solicitud->email === $titular->email
                 && VinculoInstitucional::query()->where('solicitud_id', $id)->where('user_id', $titular->id)
                     ->where('estado', VinculoInstitucional::PENDIENTE)->exists(),

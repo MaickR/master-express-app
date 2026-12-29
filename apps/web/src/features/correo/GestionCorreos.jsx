@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { Building2, Mail, ShieldCheck } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { solicitar } from '@/features/acceso/cliente-sesion';
 import { Paginador } from '@/shared/components/paginador';
 import { Button } from '@/shared/ui/button';
-import { Input } from '@/shared/ui/input';
+import { CampoCantidad } from '@/shared/components/campo-numerico';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { CampoFecha } from '@/shared/components/campo-fecha';
 
@@ -43,14 +43,14 @@ function AvisosInstitucionales({ actorId }) {
     await solicitar('/sanctum/csrf-cookie', signal);
     await solicitar('/api/administracion/solicitudes-institucionales/' + id + '/notificacion', signal, {});
   }, onSuccess: () => {
-    toast.success('Se solicitó el reintento del aviso.');
+    avisar.exito('Pedimos enviar el aviso otra vez.', 'El estado cambia aquí cuando el correo salga.');
     return cache.invalidateQueries({ queryKey: ['comunicaciones', actorId] });
   } });
-  return <section className="space-y-4"><h3 className="font-heading text-xl font-semibold">Avisos de aprobación y rechazo</h3>
+  return <section className="space-y-4"><h3 className="font-heading text-xl font-semibold">Avisos de registros aprobados y no aprobados</h3>
     <form className="panel-filtros xl:!grid-cols-3" aria-label="Filtrar avisos institucionales" {...formulario}>
-      <label>Tipo de aviso<select className="campo-base" name="tipo"><option value="">Todos</option><option value="aprobada">Aprobación</option><option value="rechazada">Rechazo</option></select></label>
+      <label>Tipo de aviso<select className="campo-base" name="tipo"><option value="">Todos</option><option value="aprobada">Aprobado</option><option value="rechazada">No aprobado</option></select></label>
       <label>Estado<select name="estado" className="campo-base"><option value="">Todos</option>{Object.entries(estados).map(([k,v]) => <option value={k} key={k}>{v}</option>)}</select></label>
-      <label>Referencia de solicitud<Input placeholder="Ejemplo: 15" name="referencia" type="number" min="1" step="1" /></label>
+      <label>Referencia de solicitud<CampoCantidad placeholder="Escribe el número" name="referencia" /></label>
       <label>Decisión desde<CampoFecha name="desde" /></label><label>Decisión hasta<CampoFecha name="hasta" /></label>
       {modificado && <Button type="reset" className="self-end" variant="outline">Limpiar filtros</Button>}
       {rangoInvalido && <p className="text-sm text-error" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
@@ -61,7 +61,7 @@ function AvisosInstitucionales({ actorId }) {
     {!rangoInvalido && consulta.isSuccess && <>
       {!consulta.data.total && <p className="panel-estado">Sin comunicaciones para estos filtros.</p>}
       <div className="grid gap-3 lg:grid-cols-2">{consulta.data.data.map(fila => <FichaComunicacion key={fila.id}
-        titulo={fila.estado === 'aprobada' ? 'Aprobación institucional' : 'Rechazo institucional'} referencia={fila.razon_social ?? 'Solicitud ' + fila.id}
+        titulo={fila.estado === 'aprobada' ? 'Registro aprobado' : 'Registro no aprobado'} referencia={fila.razon_social ?? 'Solicitud ' + fila.id}
         correo={fila.email} fecha={fila.decidida_en} estado={estados[fila.notificacion_estado] ?? 'Estado sin registrar'} tono={tonos[fila.notificacion_estado]}
         detalle={fila.notificacion_estado === 'enviada' ? 'El proveedor aceptó el mensaje. La entrega al buzón sigue sin verificar.' : fila.notificacion_detalle}
         acciones={fila.reintentable && <Button type="button" variant="outline" className="min-h-11"

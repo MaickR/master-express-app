@@ -87,7 +87,7 @@ function avisarVersionPendiente(visible: boolean) {
   aviso = document.createElement('p')
   aviso.id = 'aviso-compilacion'
   aviso.setAttribute('role', 'status')
-  aviso.className = 'fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md rounded-lg border border-aviso bg-aviso-suave px-4 py-3 text-sm shadow-md'
+  aviso.className = 'fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md rounded-lg border border-aviso bg-aviso-suave text-aviso px-4 py-3 text-sm shadow-md'
   aviso.textContent = 'Hay una versión nueva de la aplicación. Se abrirá cuando termines lo que estás registrando; tus datos escritos no se pierden.'
   document.body.append(aviso)
 }

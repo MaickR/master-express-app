@@ -3,11 +3,16 @@
 namespace App\Actions;
 
 use App\Actions\Autenticacion\DesafioDeCorreo;
+use App\Actions\Autenticacion\HistorialCorreo;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
+use App\Jobs\AvisarAdministracion;
+use App\Jobs\AvisarSolicitudRecibida;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class RegistrarSolicitudInstitucional
 {
@@ -82,14 +87,31 @@ class RegistrarSolicitudInstitucional
             'representante_nombre' => $datos['representante'],
             'email' => $datos['email'],
             'telefono' => $datos['telefono'],
+            'cargo' => $datos['cargo'],
+            'ciudad' => $datos['ciudad'],
             'huella_solicitud' => $this->huella($datos),
             'reserva_correo' => $datos['email'],
             'user_id' => $titular?->id,
             'correo_verificado_en' => $titular?->email_verified_at ?? now(),
             'requiere_activacion' => $activacion,
         ])->save();
+        DB::afterCommit(function () use ($solicitud): void {
+            $this->avisarRecepcion($solicitud->id);
+            AvisarAdministracion::registro($solicitud->id);
+        });
 
         return $solicitud;
+    }
+
+    private function avisarRecepcion(int $solicitud): void
+    {
+        try {
+            Bus::dispatch((new AvisarSolicitudRecibida($solicitud))
+                ->onConnection('database')->onQueue($this->transporte->colaPara('registro-institucion')));
+        } catch (Throwable) {
+            // La solicitud ya quedó guardada y también muestra su estado en pantalla.
+            HistorialCorreo::registrar('solicitud_recibida', 'fallido', (string) $solicitud);
+        }
     }
 
     private function reintento(array $datos): SolicitudInstitucional
@@ -126,7 +148,7 @@ class RegistrarSolicitudInstitucional
     {
         return hash('sha256', json_encode([
             $datos['tipo'], $datos['razon_social'], $datos['nit'], $datos['sede'] ?? '',
-            $datos['representante'], $datos['email'], $datos['telefono'],
+            $datos['representante'], $datos['email'], $datos['telefono'], $datos['cargo'], $datos['ciudad'],
         ], JSON_THROW_ON_ERROR));
     }
 }

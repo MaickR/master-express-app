@@ -296,7 +296,7 @@ try {
     boton.click();
     boton.click();
   });
-  await texto('El servicio de registro no pudo completar la solicitud.');
+  await texto('No pudimos completar el envío.');
   assert.equal(solicitudesCodigo, 1);
   assert.equal(await evaluar(correo => document.querySelector('main').textContent.includes(correo), correoInicial), false);
   assert.equal(await evaluar(() => document.body.textContent.includes('Detalle interno ficticio')), false);

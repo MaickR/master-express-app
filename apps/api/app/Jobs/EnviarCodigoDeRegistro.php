@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Actions\Autenticacion\ConexionResend;
 use App\Actions\Autenticacion\CorreoVigente;
 use App\Actions\Autenticacion\DesafioDeCorreo;
 use App\Actions\Autenticacion\HistorialCorreo;
@@ -15,7 +16,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
-use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Throwable;
 
 class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
@@ -82,14 +82,14 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
             }
             HistorialCorreo::registrar('otp_'.$this->proposito, config('mail.default') === 'array' ? 'procesado_local' : 'aceptado', $this->emision);
         } catch (Throwable $error) {
-            $codigo = $error instanceof UnexpectedResponseException ? (int) $error->getCode() : 0;
+            $codigo = ConexionResend::rechazo($error);
             Log::warning('No se procesó una emisión de verificación.', [
                 'emision' => $this->emision,
                 'tipo' => 'otp_'.$this->proposito,
                 'etapa' => $etapa,
-                'resultado' => $codigo >= 400 && $codigo <= 599 ? 'rechazo_smtp'
+                'resultado' => $codigo !== null ? 'rechazo_smtp'
                     : ($etapa === 'envio' ? 'envio_sin_confirmar' : $etapa),
-                'respuesta_smtp' => $codigo >= 400 && $codigo <= 599 ? $codigo : null,
+                'respuesta_smtp' => $codigo,
             ]);
             HistorialCorreo::registrar('otp_'.$this->proposito, 'fallido', $this->emision);
             // El transporte puede incluir el mensaje y las credenciales en sus excepciones.

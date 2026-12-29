@@ -87,7 +87,7 @@ function Entregar({ actorId, fila, ceremonia, alAbrirTrabajo }) {
     </div>}
     {paraPersona && personas.length > 1 && <label className={etiqueta} htmlFor={base + 'persona'}>¿Cuál persona?
       <select id={base + 'persona'} className={control} value={registro} onChange={evento => cambiar(fijarRegistro)(evento.target.value)}>
-        <option value="">Elige la persona</option>
+        <option value="" className="texto-indicacion">Elige la persona</option>
         {personas.map(item => <option key={item.registro_id} value={item.registro_id}>{item.nombre}{item.programa ? ` · ${item.programa}` : ''}{item.distinguible ? '' : ' · nombre repetido'}</option>)}
       </select>
     </label>}
@@ -143,7 +143,7 @@ function DejarDeSeparar({ actorId, fila, ceremonia, apartado }) {
   if (!apartado.autorizada) return <p role="status" className="text-base">Hay {cuantas(apartado.pendientes, 'separada', 'separadas')} en {apartado.ubicacion}. Ya no tienes permiso para ese lugar: pídeselo a Administración.</p>;
   return <FormularioCantidades escritura={escritura} tope={apartado.pendientes} excede={`Solo hay ${cuantas(apartado.pendientes, 'separada', 'separadas')}.`}
     contadores={[{ campo: 'cantidad', nombre: '¿Cuántas ya no se separan?', maximo: apartado.pendientes, ayuda: `Hay ${cuantas(apartado.pendientes, 'separada', 'separadas')} en ${apartado.ubicacion}.` }]}
-    texto={{ campo: 'motivo', nombre: '¿Por qué?', ejemplo: 'cambió la cantidad de graduandos', falta: 'Escribe por qué ya no se separan.' }}
+    texto={{ campo: 'motivo', nombre: '¿Por qué?', indicacion: 'Escribe por qué ya no se separan', falta: 'Escribe por qué ya no se separan.' }}
     boton={total => total ? `Dejar de separar ${total}` : 'Dejar de separar'}
     alEnviar={cuerpo => void escritura.enviar.mutate({ ruta: '/api/taller/apartados/' + apartado.id + '/liberacion', cuerpo: { revision: apartado.revision, ...cuerpo },
       contexto: resumirContexto(fila.articulo, prendas(cuerpo.cantidad), ceremonia, apartado.ubicacion),
@@ -243,7 +243,7 @@ function DetallePrenda({ actorId, fila, ceremonia, cancelada, alAbrirTrabajo, al
     {!cancelada && falta > 0 && <Entregar actorId={actorId} fila={fila} ceremonia={ceremonia} alAbrirTrabajo={alAbrirTrabajo} />}
     {!cancelada && falta === 0 && <p role="status" className="confirma flex items-start gap-2 rounded-lg bg-exito-suave p-3 text-base font-semibold text-exito"><PackageCheck className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{fila.salida === 'prestamo' ? 'Ya se prestaron todas.' : 'Ya se entregaron todas.'}</p>}
     {cancelada && <p role="status" className="text-base">La ceremonia está cancelada: ya no se entrega ni se presta. Lo prestado sí se puede recibir.</p>}
-    <div className="flex flex-wrap gap-3">
+    <div className="acciones">
       {fila.pendientes_devolucion > 0 && <button type="button" className={(cancelada || falta === 0 ? primario : secundario) + ' max-sm:w-full'} onClick={alRecibir}>Recibir las prestadas</button>}
       {alAbrirTrabajo && <button type="button" className={secundario + ' max-sm:w-full'} onClick={() => alAbrirTrabajo(fila.id)}>{fila.de_bodega ? 'Ver nombres e historial' : 'Ver el trabajo'}</button>}
     </div>

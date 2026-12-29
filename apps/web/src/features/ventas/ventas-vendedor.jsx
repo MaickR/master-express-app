@@ -135,7 +135,7 @@ function Recibos({ actorId }) {
   return <div className="space-y-4">
     <form {...formulario} className="panel-filtros">
       <label>Buscar graduando, serie o recibo
-        <Input name="buscar" placeholder="Ejemplo: María Gómez" type="search" defaultValue={filtros.buscar} maxLength={150} className="min-h-11" />
+        <Input name="buscar" placeholder="Busca por nombre o recibo" type="search" defaultValue={filtros.buscar} maxLength={150} className="min-h-11" />
       </label>
       <label>Estado
         <select name="estado" defaultValue={filtros.estado} className="campo-base">

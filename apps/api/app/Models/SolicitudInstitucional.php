@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Servicios\Nit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -14,6 +15,10 @@ class SolicitudInstitucional extends Model
     public const string APROBADA = 'aprobada';
 
     public const string RECHAZADA = 'rechazada';
+
+    public const string REGISTRO = 'registro';
+
+    public const string INVITACION = 'invitacion';
 
     public const string AVISO_PENDIENTE = 'pendiente';
 
@@ -29,13 +34,15 @@ class SolicitudInstitucional extends Model
 
     public const string FALLO_PREPARACION = 'El aviso no se envió. Corrige la configuración antes de reintentar.';
 
+    public const string SIN_CONEXION = 'No hubo conexión con el servicio de correo y el aviso no salió. Puedes enviarlo otra vez.';
+
     public const string RECHAZO_SMTP = 'El servicio de correo rechazó el aviso.';
 
     public function avisoReintentable(): bool
     {
         return $this->notificacion_estado === self::AVISO_PENDIENTE
             || ($this->notificacion_estado === self::AVISO_FALLIDA
-                && in_array($this->notificacion_detalle, [self::FALLO_ENTORNO, self::FALLO_PREPARACION, self::RECHAZO_SMTP], true));
+                && in_array($this->notificacion_detalle, [self::FALLO_ENTORNO, self::FALLO_PREPARACION, self::SIN_CONEXION, self::RECHAZO_SMTP], true));
     }
 
     public function puedeRenovarActivacion(): bool
@@ -45,7 +52,7 @@ class SolicitudInstitucional extends Model
             return false;
         }
 
-        $configuracion = config('auth.passwords.'.config('auth.defaults.passwords'));
+        $configuracion = config('auth.passwords.representantes');
         $emitido = DB::connection($configuracion['connection'] ?? null)->table($configuracion['table'])
             ->where('email', $this->email)->value('created_at');
 
@@ -53,6 +60,8 @@ class SolicitudInstitucional extends Model
     }
 
     protected $table = 'solicitudes_institucionales';
+
+    protected $attributes = ['origen' => self::REGISTRO];
 
     /**
      * @return array<string, string>
@@ -91,6 +100,36 @@ class SolicitudInstitucional extends Model
         return $this->belongsTo(Sede::class);
     }
 
+    /** @return BelongsTo<Institucion, $this> */
+    public function institucionDelNit(): BelongsTo
+    {
+        return $this->belongsTo(Institucion::class, 'nit', 'nit');
+    }
+
+    /** Permite consultar el estado desde el enlace del correo, sin cuenta. No se puede deducir desde el número. */
+    public function claveDeSeguimiento(): string
+    {
+        return hash_hmac('sha256', 'seguimiento-institucional|'.$this->id.'|'.$this->email, app('encrypter')->getKey());
+    }
+
+    /**
+     * Lo único que ve quien se registra: nunca si la institución ya existía.
+     *
+     * @return array<string, mixed>
+     */
+    public function seguimiento(): array
+    {
+        return [
+            'id' => $this->id,
+            'estado' => $this->estado,
+            'razon_social' => $this->razon_social,
+            'creada_en' => $this->created_at?->toIso8601String(),
+            'decidida_en' => $this->decidida_en?->toIso8601String(),
+            'motivo' => $this->estado === self::RECHAZADA ? $this->motivo_rechazo : null,
+            'falta_activar' => $this->estado === self::APROBADA && $this->requiere_activacion && $this->activada_en === null,
+        ];
+    }
+
     /** @return array<string, mixed> */
     public function resumen(): array
     {
@@ -99,7 +138,12 @@ class SolicitudInstitucional extends Model
             'estado' => $this->estado,
             'tipo' => $this->tipo,
             'razon_social' => $this->razon_social,
-            'nit' => $this->nit,
+            'nit' => $this->nit !== '' ? Nit::mostrar($this->nit) : null,
+            'ciudad' => $this->ciudad,
+            'cargo' => $this->cargo,
+            'origen' => $this->origen,
+            // * Hay una institución guardada con este NIT: se compara y se une, no se crea otra.
+            'institucion_existente' => $this->estado === self::PENDIENTE && $this->institucionDelNit !== null,
             'sede' => $this->sede_nombre !== '' ? $this->sede_nombre : 'No especificada',
             'representante' => $this->representante_nombre,
             'email' => $this->email,
@@ -114,10 +158,12 @@ class SolicitudInstitucional extends Model
     public function detalle(): array
     {
         return $this->resumen() + [
+            'sede_declarada' => $this->sede_nombre !== '',
             'correo_verificado_en' => $this->correo_verificado_en?->toIso8601String(),
             'requiere_activacion' => $this->requiere_activacion,
             'activada_en' => $this->activada_en?->toIso8601String(),
             'puede_renovar_activacion' => $this->puedeRenovarActivacion(),
+            'comprobacion' => $this->comprobacion,
             'institucion_id' => $this->institucion_id,
             'sede_id' => $this->sede_id,
             'acceso_habilitado' => $this->estado === self::APROBADA

@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { mensajeDescarga, useDescargaVigente } from './exportacion-segura';
+import { CampoCantidad } from '@/shared/components/campo-numerico';
 import { CampoFecha } from '@/shared/components/campo-fecha';
 
 const ambito = [['institucion_id', 'Institución'], ['evento_id', 'Evento'], ['ceremonia_id', 'Ceremonia']];
@@ -61,7 +62,7 @@ export default function InformeAgrupado({ actorId, tipo }) {
   return <section className="space-y-3">
     <h3 className="font-semibold">{informe.titulo}</h3>
     {informe.filtros.length > 0 && <form className="panel-filtros" aria-label="Filtrar informe" {...formulario}>
-      {informe.filtros.map(([nombre, etiqueta, clase = 'number']) => <label key={nombre}>{clase === 'number' ? 'ID de ' + etiqueta.toLowerCase() : etiqueta}{clase === 'date' ? <CampoFecha name={nombre} /> : <Input name={nombre} type={clase} min={clase === 'number' ? 1 : undefined} placeholder={clase === 'number' ? 'Ejemplo: 12' : 'Ejemplo: transporte'} />}</label>)}
+      {informe.filtros.map(([nombre, etiqueta, clase = 'number']) => <label key={nombre}>{clase === 'number' ? 'ID de ' + etiqueta.toLowerCase() : etiqueta}{clase === 'date' ? <CampoFecha name={nombre} /> : clase === 'number' ? <CampoCantidad name={nombre} placeholder="Escribe el número" /> : <Input name={nombre} placeholder="Busca por nombre" />}</label>)}
       {modificado && <Button type="reset" variant="outline" className="self-end">Limpiar filtros</Button>}
       {rangoInvalido && <p className="text-sm text-error" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>}

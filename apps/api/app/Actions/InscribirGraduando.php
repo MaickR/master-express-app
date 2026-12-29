@@ -7,6 +7,7 @@ use App\Models\Graduando;
 use App\Models\Registro;
 use App\Models\User;
 use App\Policies\GraduandoPolicy;
+use App\Servicios\PorConfirmar;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -23,7 +24,7 @@ class InscribirGraduando
         $programa = $entrada['programa_academico'] ?? null;
         $huella = hash('sha256', json_encode([$ceremoniaId, $eventoId, $graduandoId, $programa], JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($actor, $ceremoniaId, $operationId, $eventoId, $graduandoId, $programa, $huella): Registro {
+        return DB::transaction(function () use ($actor, $entrada, $ceremoniaId, $operationId, $eventoId, $graduandoId, $programa, $huella): Registro {
             // * Coordina los reintentos y las revocaciones de sesión del mismo actor.
             $actorVigente = User::query()->lockForUpdate()->find($actor->id);
             abort_if(! $actorVigente || ! $actorVigente->activa || $actorVigente->version_sesion !== $actor->version_sesion, 401, 'Tu sesión terminó.');
@@ -54,6 +55,10 @@ class InscribirGraduando
 
             abort_unless(app(GraduandoPolicy::class)->update($actorVigente, $graduando), 404);
 
+            if (! ($entrada['confirmar_mismo_dia'] ?? false)) {
+                self::avisarMismoDia($graduando->id, $evento, (int) $ceremonia->id);
+            }
+
             $registro = new Registro(['programa_academico' => $programa]);
             $registro->forceFill(['operation_id' => $operationId, 'huella_solicitud' => $huella]);
             $registro->actor()->associate($actorVigente);
@@ -68,5 +73,16 @@ class InscribirGraduando
 
             return $registro;
         }, 3);
+    }
+
+    /** Una persona en dos ceremonias del mismo día se permite, pero no sin preguntar. */
+    public static function avisarMismoDia(int $graduando, Evento $evento, int $ceremonia): void
+    {
+        $otra = Registro::query()->where('graduando_id', $graduando)->where('ceremonia_id', '<>', $ceremonia)
+            ->whereHas('ceremonia.evento', fn ($eventos) => $eventos->whereNull('cancelado_en')->where('fecha', $evento->fecha->toDateString()))
+            ->exists();
+        if ($otra) {
+            PorConfirmar::pedir('otra_ceremonia_ese_dia', 'Esta persona ya está en otra ceremonia ese mismo día. ¿Va en las dos?');
+        }
     }
 }

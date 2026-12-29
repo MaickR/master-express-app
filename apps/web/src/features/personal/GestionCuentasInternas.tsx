@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import type { ComponentProps, ComponentType, HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes } from 'react';
@@ -34,16 +34,16 @@ const DialogTitle = TituloDialogo as ComponentType<HTMLAttributes<HTMLHeadingEle
 const DialogDescription = DescripcionDialogo as ComponentType<HTMLAttributes<HTMLParagraphElement>>;
 
 
-const mensajes: Record<string, string> = {
-  suspender: 'Cuenta suspendida y sesiones revocadas.',
-  reactivar: 'Cuenta reactivada.',
-  'revocar-sesiones': 'Sesiones revocadas.',
-  recuperar: 'Solicitud de recuperación recibida.',
-  editar: 'Nombre actualizado.',
-  'cambiar-rol': 'Rol actualizado y sesiones revocadas.',
-  'solicitar-cambio-correo': 'Código solicitado al correo vigente. El titular completa el cambio en Mi perfil.',
-  'restablecer-clave': 'Contraseña temporal generada y sesiones revocadas.',
-  'clasificar-identificador': 'Clasificación del identificador actualizada.',
+const mensajes: Record<string, [string, string]> = {
+  suspender: ['Cuenta suspendida.', 'Sus sesiones se cerraron. No puede entrar hasta que la reactives.'],
+  reactivar: ['Cuenta reactivada.', 'Ya puede entrar con su contraseña.'],
+  'revocar-sesiones': ['Sesiones cerradas.', 'Tiene que volver a entrar en todos sus equipos.'],
+  recuperar: ['Pedimos el correo de recuperación.', 'Le llega un enlace para crear otra contraseña.'],
+  editar: ['Nombre actualizado.', 'Se ve así desde ahora en toda la aplicación.'],
+  'cambiar-rol': ['Rol actualizado.', 'Sus sesiones se cerraron. Al entrar verá el panel nuevo.'],
+  'solicitar-cambio-correo': ['Código pedido al correo actual.', 'La persona termina el cambio en Mi perfil.'],
+  'restablecer-clave': ['Contraseña temporal generada.', 'Sus sesiones se cerraron. Entrégasela para que entre.'],
+  'clasificar-identificador': ['Cuenta actualizada.', 'El cambio ya se aplicó.'],
 };
 const contadores = [['Cuentas', {}], ['Activas', { estado: 'activa' }], ['Suspendidas', { estado: 'suspendida' }]] as const;
 const estiloCampo = 'campo-base';
@@ -112,10 +112,12 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
       }
       setFormulario(undefined);
       if (datos.accion === 'clasificar-identificador') {
-        toast.success(datos.identificador_sin_buzon === '1'
-          ? 'La cuenta quedó clasificada como identificador sin buzón.'
-          : 'Se retiró la clasificación de identificador sin buzón.');
-      } else if (datos.accion !== 'restablecer-clave') toast.success(id === null ? 'Cuenta creada.' : mensajes[datos.accion]);
+        avisar.exito(datos.identificador_sin_buzon === '1' ? 'La cuenta quedó marcada sin buzón.' : 'La cuenta quedó marcada con buzón.',
+          datos.identificador_sin_buzon === '1' ? 'No recibe correos: su contraseña se restablece desde aquí.' : 'Ya puede recuperar su contraseña por correo.');
+      } else if (datos.accion !== 'restablecer-clave') {
+        const [quePaso, queSigue] = id === null ? ['Cuenta creada.', 'Entrega la contraseña temporal a la persona: la cambia al entrar.'] : mensajes[datos.accion];
+        avisar.exito(quePaso, queSigue);
+      }
       if (id === actorId && ['editar', 'suspender', 'revocar-sesiones', 'cambiar-rol'].includes(datos.accion)) comprobar();
       await Promise.all([
         cliente.invalidateQueries({ queryKey: clave }),
@@ -197,7 +199,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
               </fieldset>
               <div className="space-y-1">
                 <Label htmlFor="crear-correo">{sinBuzon ? 'Identificador de acceso' : 'Correo de acceso'}</Label>
-                <Input id="crear-correo" placeholder="Ejemplo: nombre@masterexpress.co" name="correo" type="email" required maxLength={254} aria-invalid={erroresCampo.includes('cuenta.correo')} aria-describedby={erroresCampo.includes('cuenta.correo') ? 'crear-correo-error' : undefined} />
+                <Input id="crear-correo" placeholder="Escribe el correo de acceso" name="correo" type="email" required maxLength={254} aria-invalid={erroresCampo.includes('cuenta.correo')} aria-describedby={erroresCampo.includes('cuenta.correo') ? 'crear-correo-error' : undefined} />
                 {erroresCampo.includes('cuenta.correo') && <p id="crear-correo-error" role="alert" className="text-sm text-destructive">Usa un correo válido, disponible y sin identificadores reservados.</p>}
               </div>
               <div className="space-y-1">
@@ -228,7 +230,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
             {cuentaEditada.identificador_sin_buzon && <p className="text-sm text-muted-foreground">El titular cambia este identificador desde Mi perfil. No se envía un código porque la dirección no tiene buzón.</p>}
             {puedeSolicitarCorreo && !cuentaEditada.identificador_sin_buzon && <form className="space-y-2" data-accion="correo" onSubmit={enviar}>
               <Label htmlFor="cuenta-correo-nuevo">Nuevo correo electrónico</Label>
-              <Input id="cuenta-correo-nuevo" placeholder="Ejemplo: nombre@correo.com" name="correo" type="email" maxLength={254} required
+              <Input id="cuenta-correo-nuevo" placeholder="Escribe el correo nuevo" name="correo" type="email" maxLength={254} required
                 aria-invalid={erroresCampo.includes('operacion.correo')} aria-describedby="instruccion-editar-correo" />
               <p id="instruccion-editar-correo" className="text-sm text-muted-foreground">El titular recibirá un código en el buzón vigente y completará el cambio desde Mi perfil.</p>
               {erroresCampo.includes('operacion.correo') && <p role="alert" className="text-sm text-destructive">Usa un correo válido, disponible y sin identificadores reservados.</p>}
@@ -264,7 +266,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
                 if (!temporal?.password_temporal) return;
                 await navigator.clipboard.writeText(temporal.password_temporal);
                 avisarCopia(false);
-                toast.success('Contraseña temporal copiada.');
+                avisar.exito('Contraseña temporal copiada.', 'Pégala en un mensaje privado para la persona.');
               } catch {
                 avisarCopia(true);
               }
@@ -278,7 +280,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
       <form className="panel-filtros"
         aria-label="Filtrar cuentas internas" {...filtroAutomatico}>
         <label>Buscar por nombre o correo
-          <Input name="q" placeholder="Ejemplo: María Gómez" type="search" maxLength={255} />
+          <Input name="q" placeholder="Busca por nombre o correo" type="search" maxLength={255} />
         </label>
         {([
           ['rol', 'Rol', rolesPersonal],
@@ -377,7 +379,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
               <p className="text-sm text-muted-foreground">{gestion.cuenta.roles.map(rol => rolesPersonal.find(([codigo]) => codigo === rol)?.[1] ?? rol).join(', ')}</p>
               {!gestion.cuenta.principal && <label className="block space-y-1 text-sm font-medium">Reemplazar rol actual
                 <select className={estiloCampo} value="" onChange={evento => ejecutar(gestion.cuenta.id, gestion.cuenta.nombre, 'cambiar-rol', evento.target.value)}>
-                  <option value="">Selecciona un rol</option>
+                  <option value="" className="texto-indicacion">Selecciona un rol</option>
                   {rolesPersonal.filter(([codigo]) => gestion.cuenta.roles.length !== 1 || !gestion.cuenta.roles.includes(codigo))
                     .map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
                 </select>
@@ -440,7 +442,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
           </section>
         </DialogContent>}
       </Dialog>
-      {confirmacion && <ConfirmacionAccion abierta cambiar={(abierta: boolean) => { if (!abierta) confirmarAccion(undefined); }}
+      {confirmacion && <ConfirmacionAccion peligro={['suspender', 'revocar-sesiones'].includes(confirmacion.accion)} abierta cambiar={(abierta: boolean) => { if (!abierta) confirmarAccion(undefined); }}
         titulo="Confirmar acción de cuenta" descripcion={confirmacion.descripcion} confirmar={() => {
           const { id, accion, rol, identificador } = confirmacion;
           abrirGestion(undefined);

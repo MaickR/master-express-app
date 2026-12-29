@@ -53,6 +53,17 @@ class RegistrarAltaOperativa
                 return $this->resolverExistente($vigente, $datos, $huella, $graduando, (int) $ceremonia->id);
             }
 
+            // * El mismo número con otro tipo suele ser la misma persona que cumplió 18: lo decide Administración.
+            $otroTipo = DB::table('graduandos')->where('numero_documento', $datos['numero_documento'])->lockForUpdate()->value('id');
+            if ($otroTipo !== null) {
+                $revision = $this->revision($vigente, $datos, $huella, (int) $ceremonia->id, 'otro_tipo', (int) $otroTipo, null);
+
+                return $this->cerrar($vigente, $datos, $huella, [
+                    'resultado' => 'revision',
+                    'mensaje' => 'Ese número ya existe con otro tipo de documento. Administración lo revisa. No se creó una inscripción ni una venta.',
+                ], null, $revision);
+            }
+
             return $this->inscribirNuevo($vigente, $datos, $huella, (int) $ceremonia->id, true, 'alta_provisional');
         }
 

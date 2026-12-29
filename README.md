@@ -6,12 +6,12 @@ Aplicación web para apoyar la operación de ceremonias de grado. El frontend us
 
 | Rol | Qué tiene hoy |
 | --- | --- |
-| Administrador | Eventos, paquetes, gastos, resumen financiero, registros, reportes y Excel, cuentas, instituciones, vendedores, vínculos de graduandos, comunicaciones, papelera de paquetes y supervisión de Taller |
+| Administrador | Eventos, paquetes, gastos, resumen financiero, registros, reportes y Excel, cuentas, instituciones con sus sedes y representantes, solicitudes y listados por revisar, vendedores, vínculos de graduandos, comunicaciones, papelera de paquetes y supervisión de Taller |
 | Vendedor | Graduandos asignados, ventas de uno o varios paquetes, abonos, recibos y registro sin conexión |
 | Finanzas | Panel, confirmación de recaudos y de pagos de gastos, ventas, corte y cartera, Excel |
 | Taller (`inventario`) | Hoy, Ceremonias, Producción y Bodega: preparar, contar, entregar, prestar y recibir |
 | Graduando | Registro, y portal con su estado y sus ceremonias |
-| Institución | Solicitud y activación, y portal con sus eventos y la programación propuesta |
+| Institución | Registro o invitación, y portal para pedir graduaciones, seguir la respuesta, subir y confirmar el listado, y manejar sedes y representantes |
 | Colaborador | Consulta y registro de graduandos e inscripciones |
 
 Todos los roles leen y escriben en Laravel. La carpeta `base44/` guarda la integración anterior como referencia y la aplicación no la usa.
@@ -35,14 +35,31 @@ Ejecute los comandos desde la raíz, con las dependencias del proyecto disponibl
 | Comando | Propósito |
 | --- | --- |
 | `npm run dev` | Iniciar Vite con recarga en caliente. |
-| `npm run dev:local` | Iniciar Laravel y Vite para trabajar con cuentas y datos ficticios locales. |
+| `npm run dev:local` | Iniciar Laravel, Vite, el buzón de prueba y el trabajador de correo, con cuentas y datos ficticios locales. |
 | `npm run build` | Compilar el frontend en `dist/` en la raíz del repositorio. |
 | `npm run preview` | Servir la compilación localmente. |
 | `npm run lint` | Ejecutar ESLint. |
 | `npm run typecheck` | Comprobar en modo estricto los archivos TS y TSX bajo `apps/web/src`. |
 | `npm run typecheck:legacy` | Revisar también JS y JSX con `checkJs`. Tiene errores heredados y no bloquea. |
 
+### Probar en Windows, sin preparar nada
+
+Haga doble clic en [Probar MasterExpress.cmd](./Probar%20MasterExpress.cmd). Requiere Node.js y PHP en el PATH, las dependencias del proyecto y MySQL 8.4 instalado; si está en otra carpeta, indíquela en `ME_MYSQL_BIN`.
+
+- Enciende un MySQL propio en `127.0.0.1:3399`, la API, la web, el buzón de prueba y el trabajador de correo, y abre el navegador. **Enter** en esa ventana cierra todo.
+- La primera vez crea la base, `apps/api/.env` con los módulos encendidos y cuatro cuentas ficticias: Administrador, Vendedor, Finanzas y Taller. Tarda cerca de un minuto. Después conserva los datos y aplica las migraciones nuevas.
+- Agrega una sola vez datos de ejemplo, sin tocar lo que ya haya: un colegio, una universidad con dos sedes y un apoyo, un graduando unido a su registro y un colaborador, con graduaciones, solicitudes en cada estado, listados, ventas, recaudos, gastos y prendas. Las fechas se cuentan desde el día en que se cargan. Lo hace `php artisan datos:cargar-ejemplo`, por las mismas rutas de la aplicación y solo en esta base.
+- Los datos y las claves quedan en `%LOCALAPPDATA%\MasterExpress-Pruebas`, fuera del repositorio. Las cuentas están en `CLAVES DE PRUEBA.txt`.
+- La primera vez pregunta si quiere recibir correos reales. Con su correo de pruebas y una clave de Resend, los mensajes para ese correo y sus alias `+admin`, `+institucion`, `+rechazo`, `+graduando` y `+colaborador` llegan a su buzón. Las cuentas `@example.invalid` siguen en el buzón del equipo. Enter sigue sin correo real.
+- [Cambiar correo de pruebas.cmd](./Cambiar%20correo%20de%20pruebas.cmd) cambia o quita el correo y la clave. Windows guarda la clave cifrada para su usuario en `correo.json`, en la misma carpeta.
+- [Probar MasterExpress desde cero.cmd](./Probar%20MasterExpress%20desde%20cero.cmd) pide escribir `BORRAR`, borra solo esa base y vuelve a abrir con las mismas cuentas y claves.
+
+Nunca abre la instancia de aceptación. Si `apps/api/.env` existe y no lo creó este lanzador, se detiene sin cambiarlo.
+
 ### Lanzador en Windows
+
+Este otro lanzador no enciende MySQL: necesita la base ya encendida.
+
 
 Haga doble clic en [Iniciar MasterExpress.cmd](./Iniciar%20MasterExpress.cmd) desde el Explorador. Con Node.js, npm y PHP en el PATH y el entorno local preparado, el lanzador abre el navegador predeterminado en [MasterExpress Control](http://127.0.0.1:5173/) cuando Vite y la API ya responden.
 
@@ -61,6 +78,8 @@ npm run dev:local
 Abra [MasterExpress Control](http://127.0.0.1:5173/) cuando la terminal confirme que ambos servicios están listos. Laravel responde en `127.0.0.1:8000`. El comando avisa si alguno de estos puertos está ocupado. Presione Ctrl+C en la misma terminal para detener los dos procesos. Si cambia la configuración de Laravel, reinicie el comando.
 
 Use cuentas ficticias de Laravel. La única variable que Vite entrega al navegador es `VITE_API_LOCAL_PORT`, que cambia el puerto local de la API (8000 por defecto).
+
+El comando muestra la dirección del buzón de prueba (`http://127.0.0.1:8026/` si el puerto está libre). Ahí llegan los códigos y los enlaces de los correos `@example.invalid`; ningún mensaje sale del equipo con este comando. Ctrl+C cierra también el buzón y el trabajador.
 
 Si el equipo tiene registrada la instancia de aceptación, `npm run dev:local` la abre en su lugar. Para forzar el entorno de desarrollo, agregue `-- --desarrollo`.
 
@@ -98,6 +117,8 @@ Se definen en `apps/api/.env`; la [plantilla](apps/api/.env.example) trae los va
 | `ME_COMERCIAL_HABILITADO` | Vendedor, Finanzas, asignaciones y ventas | `false` |
 | `ME_GASTOS_HABILITADOS` | Gastos, sus pagos y la conciliación | `false` |
 | `ME_TALLER_HABILITADO` | Taller | `true` |
+| `ME_CORREO_AVISOS_ADMIN` | Correo que recibe los avisos a Master Express: registro de institución, graduación nueva, cambio de fecha y cancelación | Vacío: no se envían |
+| `ME_WHATSAPP_INSTITUCIONES` | Botón de WhatsApp en las solicitudes de la institución. Es el número, solo dígitos y con el 57 | Vacío: el botón no sale |
 
 Para preparar una instalación nueva, un aprovisionador autorizado verifica que los dos esquemas estén libres, los crea y asigna cuentas locales distintas con permisos por esquema. Aplique las migraciones desde `apps/api/` con permisos DDL temporales y solo tras confirmar servidor y esquema. Retire esos permisos al finalizar.
 
@@ -116,7 +137,7 @@ Desde la raíz:
 | `composer --working-dir=apps/api test` | API sin SQL |
 | `npm run test:mysql` | API con MySQL: cada clase sobre una base temporal recién sembrada |
 | `npm run test:mysql -- Taller` | Solo las clases cuyo nombre contiene ese texto |
-| `node --test tests/taller-pendientes.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel.mjs` | Lógica del frontend, sin navegador |
+| `node --test tests/reglas-visibles.mjs tests/taller-pendientes.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel.mjs tests/nit.mjs tests/institucion.mjs tests/listado-institucion.mjs tests/correo-de-pruebas.mjs` | Lógica del frontend, sin navegador |
 
 `npm run test:mysql` necesita PHP y los programas de MySQL 8.4, no un servidor encendido ni un `.env.testing`. Crea instancias propias en puertos libres y en la carpeta temporal, siembra, corre y las borra al terminar; no se conecta a ninguna instancia existente. Si no encuentra `mysqld`, indique su carpeta en `ME_MYSQL_BIN`. `ME_PRUEBAS_CARRILES` cambia cuántas instancias corren a la vez.
 

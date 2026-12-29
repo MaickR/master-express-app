@@ -11,17 +11,21 @@ use App\Http\Controllers\DecisionInstitucionalController;
 use App\Http\Controllers\EventosController;
 use App\Http\Controllers\GastosController;
 use App\Http\Controllers\GraduandosController;
+use App\Http\Controllers\Institucion\ListadoController;
+use App\Http\Controllers\Institucion\PortalController;
+use App\Http\Controllers\Institucion\SolicitudesController;
 use App\Http\Controllers\InstitucionesController;
 use App\Http\Controllers\InventarioTallerController;
-use App\Http\Controllers\MiInstitucionController;
 use App\Http\Controllers\MiPerfilController;
 use App\Http\Controllers\MiSesionController;
 use App\Http\Controllers\PagosGastosController;
 use App\Http\Controllers\PaquetesController;
+use App\Http\Controllers\PeticionesController;
 use App\Http\Controllers\ProduccionTallerController;
 use App\Http\Controllers\RegistrosController;
 use App\Http\Controllers\ReportesOperativosController;
 use App\Http\Controllers\ResumenOperativoController;
+use App\Http\Controllers\RevisionesListadoController;
 use App\Http\Controllers\TallerController;
 use App\Http\Controllers\VinculosGraduandosController;
 use App\Http\Middleware\VerificarCuentaDeConsulta;
@@ -145,14 +149,60 @@ Route::middleware(['auth:web', 'throttle:30,1,taller-administracion:'])->prefix(
     Route::get('/eventos/{evento}/trabajo', [ProduccionTallerController::class, 'trabajoDeEvento'])->whereNumber('evento');
 });
 Route::get('/administracion/actividad', ActividadAdministrativaController::class)->middleware(['auth:web', 'throttle:60,1']);
-Route::middleware('auth:web')->prefix('mi-institucion')->controller(MiInstitucionController::class)
-    ->group(function (): void {
-        Route::get('/', '__invoke')->name('mi-institucion');
-        Route::get('/vinculos/{vinculo}/eventos', 'eventos')
-            ->whereNumber('vinculo')->name('mi-institucion.eventos.index');
-        Route::get('/vinculos/{vinculo}/eventos/{evento}', 'evento')
-            ->whereNumber(['vinculo', 'evento'])->name('mi-institucion.eventos.show');
+Route::get('/mi-institucion', [PortalController::class, 'contextos'])->middleware(['auth:web', 'throttle:120,1,institucion-portal:'])->name('mi-institucion');
+Route::middleware(['auth:web', 'throttle:120,1,institucion-portal:'])->prefix('mi-institucion/{institucion}')->whereNumber('institucion')
+    ->controller(PortalController::class)->group(function (): void {
+        Route::get('/inicio', 'inicio')->name('mi-institucion.inicio');
+        Route::get('/graduaciones', 'graduaciones')->name('mi-institucion.graduaciones');
+        Route::get('/graduaciones/{evento}', 'graduacion')->whereNumber('evento')->name('mi-institucion.graduacion');
+        Route::get('/graduandos', 'graduandos')->name('mi-institucion.graduandos');
+        Route::get('/graduandos/informe', [ListadoController::class, 'informe'])->name('mi-institucion.graduandos.informe');
+        Route::get('/datos', 'institucion')->name('mi-institucion.datos');
     });
+// * Solicitudes del portal. El número de institución solo elige cuál, si la cuenta tiene varias.
+Route::middleware('auth:web')->prefix('mi-institucion/{institucion}')->whereNumber('institucion')->controller(SolicitudesController::class)
+    ->group(function (): void {
+        Route::middleware('throttle:120,1,institucion-portal:')->group(function (): void {
+            Route::get('/solicitudes', 'index')->name('mi-institucion.solicitudes');
+            Route::get('/solicitudes/{peticion}', 'show')->whereNumber('peticion')->name('mi-institucion.solicitudes.ver');
+        });
+        Route::middleware('throttle:30,1,institucion-envios:')->group(function (): void {
+            Route::post('/solicitudes', 'store')->name('mi-institucion.solicitudes.crear');
+            Route::post('/solicitudes/{peticion}', 'guardar')->whereNumber('peticion')->name('mi-institucion.solicitudes.guardar');
+            Route::post('/solicitudes/{peticion}/envio', 'enviar')->whereNumber('peticion')->name('mi-institucion.solicitudes.enviar');
+            Route::post('/solicitudes/{peticion}/respuesta', 'responder')->whereNumber('peticion')->name('mi-institucion.solicitudes.responder');
+            Route::post('/solicitudes/{peticion}/retiro', 'retirar')->whereNumber('peticion')->name('mi-institucion.solicitudes.retirar');
+            Route::post('/sedes', 'agregarSede')->name('mi-institucion.sedes');
+            Route::post('/sedes/{sede}', 'renombrarSede')->whereNumber('sede')->name('mi-institucion.sedes.renombrar');
+        });
+    });
+Route::middleware('auth:web')->prefix('mi-institucion/{institucion}')->whereNumber('institucion')->controller(ListadoController::class)
+    ->group(function (): void {
+        Route::post('/ceremonias/{ceremonia}/listado/revision', 'revisar')->whereNumber('ceremonia')
+            ->middleware('throttle:30,1,institucion-revision-listado:')->name('mi-institucion.listado.revisar');
+        Route::middleware('throttle:60,1,institucion-listado:')->group(function (): void {
+            Route::post('/ceremonias/{ceremonia}/listado', 'guardar')->whereNumber('ceremonia')->name('mi-institucion.listado.guardar');
+            Route::post('/graduandos/{registro}', 'corregir')->whereNumber('registro')->name('mi-institucion.graduandos.corregir');
+            Route::post('/graduandos/{registro}/ceremonia', 'mover')->whereNumber('registro')->name('mi-institucion.graduandos.mover');
+            Route::post('/graduandos/{registro}/retiro', 'quitar')->whereNumber('registro')->name('mi-institucion.graduandos.quitar');
+            Route::post('/graduaciones/{evento}/confirmacion', 'confirmar')->whereNumber('evento')->name('mi-institucion.listado.confirmar');
+        });
+    });
+Route::middleware('auth:web')->prefix('administracion/revisiones-listado')->controller(RevisionesListadoController::class)->group(function (): void {
+    Route::get('/', 'index')->middleware('throttle:120,1,revisiones-listado-consulta:')->name('revisiones-listado.index');
+    Route::post('/{revision}', 'decidir')->whereNumber('revision')->middleware('throttle:60,1,revisiones-listado-decision:')->name('revisiones-listado.decidir');
+});
+Route::middleware('auth:web')->prefix('administracion/peticiones')->controller(PeticionesController::class)->group(function (): void {
+    Route::middleware('throttle:120,1,peticiones-consulta:')->group(function (): void {
+        Route::get('/', 'index')->name('peticiones.index');
+        Route::get('/{peticion}', 'show')->whereNumber('peticion')->name('peticiones.show');
+    });
+    Route::middleware('throttle:30,1,peticiones-decision:')->group(function (): void {
+        Route::post('/{peticion}/aprobacion', 'aprobar')->whereNumber('peticion')->name('peticiones.aprobar');
+        Route::post('/{peticion}/pregunta', 'preguntar')->whereNumber('peticion')->name('peticiones.preguntar');
+        Route::post('/{peticion}/rechazo', 'rechazar')->whereNumber('peticion')->name('peticiones.rechazar');
+    });
+});
 
 Route::middleware(['auth:web', 'throttle:30,1'])->prefix('mi-perfil')->controller(MiPerfilController::class)->group(function (): void {
     Route::get('/', 'show');
@@ -195,8 +245,19 @@ Route::get('/administracion/resumen', ResumenOperativoController::class)->middle
 Route::get('/instituciones', [InstitucionesController::class, 'index'])->middleware('auth:web')->name('instituciones.index');
 Route::middleware(['auth:web', 'throttle:60,1'])->prefix('administracion/instituciones')
     ->controller(InstitucionesController::class)->group(function (): void {
-        Route::get('/', 'aprobadas')->name('instituciones.aprobadas');
+        Route::get('/', 'listado')->name('instituciones.listado');
         Route::get('/{institucion}', 'detalle')->whereNumber('institucion')->name('instituciones.detalle');
+    });
+Route::middleware(['auth:web', 'throttle:30,1,institucion-administracion:'])->prefix('administracion/instituciones')
+    ->controller(InstitucionesController::class)->group(function (): void {
+        Route::post('/', 'store');
+        Route::post('/{institucion}', 'update')->whereNumber('institucion');
+        Route::post('/{institucion}/sedes', 'agregarSede')->whereNumber('institucion');
+        Route::post('/{institucion}/sedes/{sede}', 'renombrarSede')->whereNumber(['institucion', 'sede']);
+        Route::post('/{institucion}/invitaciones', 'invitar')->whereNumber('institucion');
+        Route::post('/representantes/{vinculo}/suspension', 'suspender')->whereNumber('vinculo');
+        Route::post('/representantes/{vinculo}/reactivacion', 'reactivar')->whereNumber('vinculo');
+        Route::post('/representantes/{vinculo}/alcance', 'alcance')->whereNumber('vinculo');
     });
 
 Route::middleware(['auth:web', 'throttle:120,1'])->prefix('administracion/gastos')

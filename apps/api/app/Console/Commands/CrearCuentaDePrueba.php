@@ -9,17 +9,18 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use PDOException;
 
 class CrearCuentaDePrueba extends Command
 {
-    protected $signature = 'auth:crear-cuenta-prueba';
+    protected $signature = 'auth:crear-cuenta-prueba {--desde-stdin : Recibe las cuentas en JSON desde el lanzador de pruebas}';
 
     protected $description = 'Crea una cuenta ficticia interna en la base MySQL local de desarrollo';
 
     public function handle(): int
     {
-        if (! app()->environment('local') || ! $this->input->isInteractive()) {
+        if (! app()->environment('local') || (! $this->option('desde-stdin') && ! $this->input->isInteractive())) {
             $this->error('Use una terminal interactiva en el entorno local.');
 
             return self::FAILURE;
@@ -42,7 +43,7 @@ class CrearCuentaDePrueba extends Command
                 return self::FAILURE;
             }
 
-            return $this->crearCuenta();
+            return $this->option('desde-stdin') ? $this->crearDesdeElLanzador() : $this->crearCuenta();
         } catch (UniqueConstraintViolationException) {
             $this->error('Ya existe una cuenta con ese correo.');
         } catch (PDOException) {
@@ -50,6 +51,37 @@ class CrearCuentaDePrueba extends Command
         }
 
         return self::FAILURE;
+    }
+
+    /** Las cuentas llegan por la entrada estándar para que ninguna contraseña quede en la línea de comandos. */
+    private function crearDesdeElLanzador(): int
+    {
+        $cuentas = json_decode((string) stream_get_contents(STDIN, 8192), true);
+        $valida = Validator::make(['cuentas' => $cuentas], [
+            'cuentas' => ['required', 'array', 'list', 'max:10'],
+            'cuentas.*.nombres' => ['required', 'string', 'max:100'],
+            'cuentas.*.apellidos' => ['required', 'string', 'max:100'],
+            'cuentas.*.correo' => ['required', 'email:rfc', 'max:255', 'lowercase', 'ends_with:@example.invalid'],
+            'cuentas.*.rol' => ['required', Rule::in(User::ROLES_INTERNOS)],
+            'cuentas.*.clave' => ['required', 'string', 'min:12', 'max:72'],
+        ])->passes();
+        if (! $valida) {
+            $this->error('Las cuentas de prueba no son válidas.');
+
+            return self::FAILURE;
+        }
+
+        DB::transaction(function () use ($cuentas): void {
+            foreach ($cuentas as $datos) {
+                $usuario = new User(['email' => $datos['correo'], 'password' => $datos['clave']]);
+                $usuario->asignarNombreInterno($datos, 'cuenta');
+                $usuario->save();
+                $usuario->roles()->attach(Rol::query()->where('codigo', $datos['rol'])->sole(['id'])->id);
+            }
+        });
+        $this->info('Cuentas ficticias creadas.');
+
+        return self::SUCCESS;
     }
 
     private function crearCuenta(): int

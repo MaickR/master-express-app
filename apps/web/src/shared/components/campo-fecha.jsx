@@ -1,13 +1,10 @@
-import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useState } from 'react';
 import { es } from 'date-fns/locale';
 import { CalendarDays, X } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { Calendar } from '@/shared/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
-import { cn } from '@/shared/lib/utils';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
-
-const valorNativo = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+import { CampoFlotante, useValorDeCampo } from './campo-flotante';
 
 // * El calendario trabaja con días civiles: nunca pasa por UTC, que movería la fecha un día en Bogotá.
 function aFecha(texto) {
@@ -23,7 +20,6 @@ function aTexto(fecha) {
 }
 
 const hoyEnBogota = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date());
-const detener = evento => evento.stopPropagation();
 const etiquetas = {
   labelNext: () => 'Mes siguiente', labelPrevious: () => 'Mes anterior',
   labelMonthDropdown: () => 'Mes', labelYearDropdown: () => 'Año',
@@ -31,44 +27,15 @@ const etiquetas = {
 };
 
 /**
- * Fecha civil. Se lee «16 de abril de 2027», se elige en un calendario y viaja como AAAA-MM-DD.
- * Conserva el contrato de un campo de formulario: name, value o defaultValue, min, max, required y onChange con evento.target.value.
+ * Fecha civil, el único campo de fecha de la aplicación. Se lee «16 de abril de 2027», se elige en un calendario que
+ * siempre se ve completo y viaja como AAAA-MM-DD. Admite min y max.
  * @type {import('react').ForwardRefExoticComponent<any>}
  */
-export const CampoFecha = forwardRef(function CampoFecha({
-  id, name, value, defaultValue, min, max, required, disabled, onChange, className, placeholder = 'Elige una fecha', ...atributos
-}, ref) {
-  const campo = useRef(null);
-  const activador = useRef(null);
+export const CampoFecha = forwardRef(function CampoFecha({ value, defaultValue, min, max, placeholder = 'Elige una fecha', ...atributos }, ref) {
   const [abierto, abrir] = useState(false);
-  const [propio, fijarPropio] = useState(value ?? defaultValue ?? '');
-  const texto = value ?? propio;
-  const idTexto = useId();
-  useImperativeHandle(ref, () => activador.current, []);
-
-  // * Los formularios limpian sus campos con reset() o con campo.value = '': el texto visible debe seguirlos.
-  useEffect(() => {
-    const nodo = campo.current;
-    const formulario = nodo.form;
-    const anterior = Object.getOwnPropertyDescriptor(nodo, 'value') ?? valorNativo;
-    Object.defineProperty(nodo, 'value', {
-      configurable: true,
-      get() { return anterior.get.call(this); },
-      set(nuevo) { anterior.set.call(this, nuevo); fijarPropio(nuevo ?? ''); },
-    });
-    const releer = () => setTimeout(() => fijarPropio(nodo.value));
-    formulario?.addEventListener('reset', releer);
-    return () => formulario?.removeEventListener('reset', releer);
-  }, []);
-  useLayoutEffect(() => { fijarPropio(campo.current.value); }, [defaultValue]);
-
-  function cambiar(nuevo) {
-    // * El evento nativo recorre el formulario como el de cualquier campo, sin que cada pantalla lo sepa.
-    valorNativo.set.call(campo.current, nuevo);
-    fijarPropio(nuevo);
-    campo.current.dispatchEvent(new Event('input', { bubbles: true }));
-    abrir(false);
-  }
+  const valor = useValorDeCampo({ value, defaultValue });
+  const { texto } = valor;
+  const elegir = nuevo => { valor.cambiar(nuevo); abrir(false); };
 
   const elegida = aFecha(texto);
   const hoy = hoyEnBogota();
@@ -80,31 +47,15 @@ export const CampoFecha = forwardRef(function CampoFecha({
   const referencia = texto || (max && hoy > max ? max : min && hoy < min ? min : hoy);
   const bloqueados = [...(min ? [{ before: aFecha(min) }] : []), ...(max ? [{ after: aFecha(max) }] : [])];
 
-  return <span className={cn('relative block w-full min-w-0 font-normal', className)}>
-    <Popover open={abierto} onOpenChange={abrir} modal>
-      <PopoverTrigger asChild>
-        <button {...atributos} ref={activador} id={id} type="button" disabled={disabled} data-campo-fecha=""
-          className="campo-base flex items-center justify-between gap-2 text-left">
-          <span id={idTexto} className={cn('min-w-0 truncate', !texto && 'text-muted-foreground')}>{fechaColombiana(texto) || placeholder}</span>
-          <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        </button>
-      </PopoverTrigger>
-      {/* * React propaga los eventos del calendario hasta el formulario: el mes y el año no son filtros. */}
-      <PopoverContent align="start" collisionPadding={8} aria-label="Elegir fecha" onChange={detener} onSubmit={detener} onClick={detener}
-        className="max-h-[var(--radix-popover-content-available-height)] w-auto max-w-[calc(100vw-1rem)] overflow-y-auto p-2 text-base font-normal">
-        <Calendar mode="single" locale={es} labels={etiquetas} initialFocus captionLayout="dropdown-buttons"
-          fromDate={new Date(desde, 0, 1)} toDate={new Date(hasta, 11, 31)} today={aFecha(hoy)}
-          defaultMonth={aFecha(referencia)} selected={elegida} disabled={bloqueados}
-          onSelect={dia => cambiar(aTexto(dia ?? elegida))} />
-        <div className="flex gap-2 border-t pt-2">
-          {hoyPermitido && <Button type="button" variant="outline" className="flex-1" onClick={() => cambiar(hoy)}>Hoy</Button>}
-          {texto && <Button type="button" variant="outline" className="flex-1" onClick={() => cambiar('')}><X aria-hidden="true" />Quitar fecha</Button>}
-        </div>
-      </PopoverContent>
-    </Popover>
-    <input ref={campo} type="text" name={name} required={required} disabled={disabled} tabIndex={-1} aria-hidden="true"
-      {...(value === undefined ? { defaultValue } : { value })} onChange={evento => onChange?.(evento)}
-      onFocus={() => activador.current?.focus()} data-fecha-iso=""
-      className="pointer-events-none absolute inset-x-0 bottom-0 !m-0 !h-px !min-h-0 w-full !border-0 !p-0 opacity-0" />
-  </span>;
+  return <CampoFlotante {...atributos} {...{ value, defaultValue, placeholder, valor, abierto, abrir }} referencia={ref} legible={fechaColombiana(texto)}
+    icono={CalendarDays} etiqueta="Elegir fecha" marca="data-campo-fecha">
+    <Calendar mode="single" locale={es} labels={etiquetas} initialFocus captionLayout="dropdown-buttons" className="p-0"
+      fromDate={new Date(desde, 0, 1)} toDate={new Date(hasta, 11, 31)} today={aFecha(hoy)}
+      defaultMonth={aFecha(referencia)} selected={elegida} disabled={bloqueados}
+      onSelect={dia => elegir(aTexto(dia ?? elegida))} />
+    {(hoyPermitido || texto) && <div className="ventana-campo__acciones">
+      {hoyPermitido && <Button type="button" variant="outline" className="flex-1" onClick={() => elegir(hoy)}>Hoy</Button>}
+      {texto && <Button type="button" variant="outline" className="flex-1 whitespace-nowrap" onClick={() => elegir('')}><X aria-hidden="true" />Quitar fecha</Button>}
+    </div>}
+  </CampoFlotante>;
 });

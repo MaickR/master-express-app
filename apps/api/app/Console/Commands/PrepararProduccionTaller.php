@@ -42,7 +42,7 @@ class PrepararProduccionTaller extends Command
         $taller = User::query()->where('email', 'qa.taller.varias@example.invalid')->firstOrFail();
         $admin = User::query()->where('email', 'qa.taller.admin@example.invalid')->firstOrFail();
         DB::transaction(function () use ($produccion, $taller, $admin): void {
-            $institucion = Institucion::query()->create(['nombre' => 'Instituto Horizonte', 'tipo' => 'universidad', 'nit' => '9001112230']);
+            $institucion = Institucion::query()->create(['nombre' => 'Instituto Horizonte', 'tipo' => 'universidad', 'nit' => '900111230']);
             $sede = $institucion->sedes()->create(['nombre' => 'Sede Central']);
             $ceremonia = $this->ceremonia($institucion, $admin, $sede->id, '2027-04-17', 'Ceremonia de Horizonte', 45);
             $vacia = $this->ceremonia($institucion, $admin, $sede->id, '2027-08-20', 'Ceremonia sin prendas', null);

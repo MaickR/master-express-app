@@ -58,9 +58,9 @@ export function Agenda({ filtros, actualizar, consulta, titulo, volvioDe, alAbri
       const formulario = new FormData(evento.currentTarget);
       actualizar({ q: String(formulario.get('q') ?? '').trim(), fecha: String(formulario.get('fecha') ?? ''), pagina: '' });
     }}>
-      <label className={etiqueta} htmlFor="buscar-ceremonia">Nombre<input id="buscar-ceremonia" name="q" type="search" placeholder="Ejemplo: Colegio San José" defaultValue={filtros.q} className={control} autoComplete="off" /></label>
+      <label className={etiqueta} htmlFor="buscar-ceremonia">Nombre<input id="buscar-ceremonia" name="q" type="search" placeholder="Busca por nombre" defaultValue={filtros.q} className={control} autoComplete="off" /></label>
       <button type="button" className={secundario + ' sm:w-full lg:hidden'} aria-expanded={masFiltros} onClick={() => fijarMasFiltros(valor => !valor)}>{masFiltros ? 'Ocultar filtros' : 'Más filtros' + (activos ? ` (${activos})` : '')}</button>
-      <label className={plegable} htmlFor="fecha-ceremonia">Fecha<CampoFecha id="fecha-ceremonia" name="fecha" defaultValue={filtros.fecha} placeholder="Cualquier fecha" /></label>
+      <label className={plegable} htmlFor="fecha-ceremonia">Fecha<CampoFecha id="fecha-ceremonia" name="fecha" defaultValue={filtros.fecha} placeholder="Elige una fecha" /></label>
       <label className={plegable} htmlFor="institucion-ceremonia">Institución
         <select id="institucion-ceremonia" className={control} value={filtros.institucion} onChange={evento => actualizar({ institucion: evento.target.value, sede: '', pagina: '' })}>
           <option value="">Todas</option>
@@ -176,7 +176,7 @@ function Graduandos({ actorId, ceremoniaId, ceremonia, filtros, actualizar }) {
       evento.preventDefault();
       actualizar({ buscar: String(new FormData(evento.currentTarget).get('buscar') ?? '').trim(), paginaPersonas: '', inscrito: '' });
     }}>
-      <label className="!text-base" htmlFor="buscar-graduando">Nombre del graduando<input id="buscar-graduando" name="buscar" type="search" placeholder="Ejemplo: María Gómez" defaultValue={filtros.buscar} className={control} autoComplete="off" /></label>
+      <label className="!text-base" htmlFor="buscar-graduando">Nombre del graduando<input id="buscar-graduando" name="buscar" type="search" placeholder="Busca por nombre" defaultValue={filtros.buscar} className={control} autoComplete="off" /></label>
       <button type="submit" className={primario}>Buscar</button>
     </form>
     <AvisoConsulta consulta={consulta} />

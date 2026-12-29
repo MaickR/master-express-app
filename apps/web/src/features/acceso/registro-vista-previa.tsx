@@ -3,46 +3,54 @@ import { Link } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
+import { FALTA_CELULAR, soloCelular } from '@/shared/utils/numeros-escritos';
 import AvisoAcceso from './aviso-acceso';
 import { ErrorSesion, mensajeSesion } from './cliente-sesion';
 import Button from './BotonAcceso';
 import { MarcoAcceso } from './Home';
 import CampoContrasena from './campo-contrasena';
 import {
-  errorNit, errorNumeroDocumento, permiteEditarNit, soloDigitosDocumento, tiposDocumento, validarCampoRegistro,
+  errorNumeroDocumento, esPasaporte, permiteDocumento, tiposDocumento, validarCampoRegistro,
   type CampoRegistro, type DatosRegistro, type VistaRegistro,
 } from './vistas-registro';
 import { camposDelServidor, datosDeCuenta, normalizarCorreo, useRegistroPublico } from './use-registro-graduando';
-import { tiposInstitucion } from './validacion-institucion';
+import { avisoNit } from '@/features/institucion/nit';
+import { tiposInstitucion } from '@/features/institucion/tipos';
+import { enlaceDeSeguimiento } from './estado-solicitud';
 import { useSesion } from './contexto-sesion';
 
 const Campo = Input as ComponentType<ComponentProps<'input'>>;
 const Etiqueta = Label as ComponentType<ComponentProps<'label'>>;
 const autocompletado: Partial<Record<CampoRegistro['id'], string>> = {
-  nombres: 'given-name', apellidos: 'family-name', correo: 'email', telefono: 'tel',
+  nombres: 'given-name', apellidos: 'family-name', correo: 'email', telefono: 'tel-national',
+  responsable: 'name', cargo: 'organization-title', razonSocial: 'organization', ciudad: 'address-level2',
 };
-const ejemplos: Partial<Record<CampoRegistro['id'], string>> = {
-  nombres: 'María Fernanda', apellidos: 'Gómez Ruiz', correo: 'nombre@correo.com', telefono: '3001234567',
-  numeroDocumento: '1023456789', razonSocial: 'Colegio San José', nit: '900123456-7', sede: 'Sede Norte', responsable: 'María Gómez',
+const indicaciones: Partial<Record<CampoRegistro['id'], string>> = {
+  nombres: 'Escribe tus nombres', apellidos: 'Escribe tus apellidos', correo: 'Escribe tu correo', telefono: 'Escribe los 10 dígitos',
+  numeroDocumento: 'Escribe el número', razonSocial: 'Escribe el nombre de la institución', nit: 'Escribe el NIT', ciudad: 'Escribe la ciudad',
+  sede: 'Escribe el nombre de la sede', responsable: 'Escribe tu nombre completo', cargo: 'Escribe tu cargo',
 };
 const erroresDeAlta: Partial<Record<CampoRegistro['id'], string>> = {
   correo: 'Ingresa un correo electrónico válido.',
   nombres: 'Usa letras y signos propios del nombre.',
   apellidos: 'Usa letras y signos propios del apellido.',
-  telefono: 'Ingresa entre 7 y 15 dígitos. Puedes incluir el indicativo.',
-  tipoDocumento: 'Selecciona Cédula de ciudadanía o Tarjeta de identidad.',
-  numeroDocumento: 'Ingresa hasta 32 dígitos del 0 al 9.',
+  telefono: FALTA_CELULAR,
+  tipoDocumento: 'Selecciona un tipo de documento de la lista.',
+  numeroDocumento: 'Revisa el número. Solo el pasaporte lleva letras.',
   contrasena: 'Usa al menos 12 caracteres. Si la contraseña es muy larga, elige una más corta.',
-  razonSocial: 'Ingresa la razón social (hasta 200 caracteres).',
-  nit: 'Ingresa el NIT con dígitos. Si usas un guion, debe separar dos grupos.',
+  confirmacion: 'Confirma la contraseña con el mismo valor.',
+  razonSocial: 'Escribe el nombre de la institución (hasta 200 caracteres).',
+  nit: 'Revisa el NIT. Puedes escribirlo con o sin puntos y guion.',
+  ciudad: 'Escribe la ciudad (hasta 100 caracteres).',
+  cargo: 'Escribe tu cargo (hasta 100 caracteres).',
   sede: 'Verifica la sede (hasta 150 caracteres).',
   responsable: 'Ingresa el nombre completo con letras y signos propios del nombre.',
   tipoInstitucion: 'Selecciona Colegio o Universidad.',
 };
 
-function errorDeEntrada(id: CampoRegistro['id'], valor: string) {
-  if (id === 'numeroDocumento' && !soloDigitosDocumento(valor)) return errorNumeroDocumento;
-  if (id === 'nit' && !permiteEditarNit(valor)) return errorNit;
+function errorDeEntrada(id: CampoRegistro['id'], valor: string, tipoDocumento?: string) {
+  if (id !== 'numeroDocumento' || permiteDocumento(tipoDocumento, valor)) return;
+  return esPasaporte(tipoDocumento) ? 'El pasaporte solo lleva letras y números.' : errorNumeroDocumento;
 }
 
 function enmascararCorreo(correo: string) {
@@ -74,7 +82,8 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
   const correoConfirmado = Boolean(verificado && verificado === correo);
   const verificaPorCodigo = (vista.registroPublico || institucional) && !sesion;
   const paso = vista.pasos[indice];
-  const pasos = [...vista.pasos.map(({ corto }) => corto), 'Revisión'];
+  const pasos = [...vista.pasos.map(({ corto }) => corto), institucional && !sesion ? 'Código' : 'Revisión'];
+  const pasoVisible = institucional && verificando ? vista.pasos.length : indice;
 
   useEffect(() => {
     if (campoConError.current) {
@@ -94,8 +103,9 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
     if (verificando && !enviandoCodigo && registro.solicitado === correo) campoCodigo.current?.focus();
   }, [verificando, enviandoCodigo, registro.solicitado, correo]);
 
-  const actualizar = (id: CampoRegistro['id'], valor: string) => {
-    const error = errorDeEntrada(id, valor);
+  const actualizar = (id: CampoRegistro['id'], escrito: string) => {
+    const valor = id === 'numeroDocumento' && esPasaporte(datos.tipoDocumento) ? escrito.toUpperCase() : escrito;
+    const error = errorDeEntrada(id, valor, datos.tipoDocumento);
     if (error) {
       establecerErrores(anteriores => ({ ...anteriores, [id]: error }));
       return;
@@ -109,9 +119,9 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
       envioAutomatico.current = '';
       registro.cambiarCorreo();
     }
-    const limpiarNumero = id === 'tipoDocumento' && !valor;
+    const limpiarNumero = id === 'tipoDocumento' && (!valor || !permiteDocumento(valor, datos.numeroDocumento ?? ''));
     establecerDatos(anteriores => limpiarNumero
-      ? { ...anteriores, tipoDocumento: '', numeroDocumento: '' }
+      ? { ...anteriores, tipoDocumento: valor, numeroDocumento: '' }
       : { ...anteriores, [id]: valor });
     establecerErrores(anteriores => limpiarNumero
       ? { ...anteriores, tipoDocumento: undefined, numeroDocumento: undefined }
@@ -161,7 +171,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
 
   function avisoDeRegistro(fallo: ErrorSesion) {
     if (fallo.estado === 419) return 'La protección de la sesión venció. Vuelve a intentar. Tus datos siguen en el formulario.';
-    if (fallo.estado >= 500) return 'El servicio de registro no pudo completar la solicitud. Vuelve a intentar.';
+    if (fallo.estado >= 500) return 'No pudimos completar el envío. Lo que escribiste sigue aquí: vuelve a intentar en un momento.';
     return mensajeSesion(fallo);
   }
 
@@ -181,7 +191,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
           : erroresDeAlta.correo });
       } else {
         establecerAviso(institucional && resultado.estado === 503
-          ? 'El envío de códigos no está disponible en este momento. Inténtalo más tarde.'
+          ? 'No pudimos enviarte el código en este momento. Lo que escribiste sigue aquí: vuelve a intentar en unos minutos.'
           : avisoDeRegistro(resultado));
       }
     }
@@ -200,6 +210,10 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
     if (resultado === true) {
       establecerVerificado(correo);
       establecerCodigo('');
+      if (institucional) {
+        await enviarSolicitud(true);
+        return;
+      }
       establecerVerificando(false);
       establecerIndice(vista.pasos.length);
     } else if (resultado instanceof ErrorSesion) {
@@ -248,19 +262,24 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
   }
 
   const camposServidorInstitucion = {
-    tipo: 'tipoInstitucion', razon_social: 'razonSocial', nit: 'nit', sede: 'sede',
-    representante: 'responsable', telefono: 'telefono', email: 'correo',
+    tipo: 'tipoInstitucion', razon_social: 'razonSocial', nit: 'nit', ciudad: 'ciudad', sede: 'sede',
+    representante: 'responsable', cargo: 'cargo', telefono: 'telefono', email: 'correo',
   } as const;
 
-  async function enviarSolicitud() {
-    if (registro.ocupado || (!sesion && !correoConfirmado)) return;
+  async function enviarSolicitud(recienConfirmado = false) {
+    if (registro.ocupado || (!sesion && !correoConfirmado && !recienConfirmado)) return;
     establecerAviso('');
+    // Si el envío falla después del código, la persona queda en la revisión con todo lo escrito.
+    establecerVerificando(false);
+    establecerIndice(vista.pasos.length);
     const cuerpo = {
       tipo: datos.tipoInstitucion ?? '',
       razon_social: datos.razonSocial?.trim() ?? '',
       nit: datos.nit?.trim() ?? '',
+      ciudad: datos.ciudad?.trim() ?? '',
       sede: datos.sede?.trim() ?? '',
       representante: datos.responsable?.trim() ?? '',
+      cargo: datos.cargo?.trim() ?? '',
       telefono: datos.telefono?.trim() ?? '',
     };
     const resultado = sesion
@@ -296,7 +315,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
       if (primero) {
         campoConError.current = primero;
         establecerEditandoRevision(true);
-        establecerErrores(Object.fromEntries(locales.map(campo => [campo, erroresDeAlta[campo]])));
+        establecerErrores(Object.fromEntries(locales.map((campo, posicion) => [campo, resultado.mensajes[resultado.campos[posicion]] ?? erroresDeAlta[campo]])));
         establecerIndice(vista.pasos[0].campos.some(campo => campo.id === primero) ? 0 : 1);
         return;
       }
@@ -314,19 +333,20 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
       campo.id === 'correo' && sesion && 'correo-sesion', error && campo.id + '-error']
       .filter(Boolean).join(' ') || undefined;
     const esNumeroDocumento = campo.tipo === 'numeroDocumento';
+    const ayudaDelNit = campo.tipo === 'nit' ? avisoNit(datos.nit ?? '') : null;
     const habilitado = !esNumeroDocumento || Boolean(datos.tipoDocumento);
     const props = {
       id: campo.id, name: campo.id, required: !campo.opcional && habilitado, maxLength: campo.limite ?? 150,
       disabled: !habilitado,
       'aria-invalid': Boolean(error), 'aria-describedby': descripcion, value: datos[campo.id] ?? '',
-      onChange: (evento: ChangeEvent<HTMLInputElement>) => actualizar(campo.id, evento.target.value),
+      onChange: (evento: ChangeEvent<HTMLInputElement>) => actualizar(campo.id, campo.tipo === 'tel' ? soloCelular(evento.target.value) : evento.target.value),
     };
     return (
       <div key={campo.id} className="grid min-w-0 gap-2">
         <Etiqueta htmlFor={campo.id}>{campo.etiqueta}{campo.opcional && ' (opcional)'}</Etiqueta>
         {campo.id === 'correo' && sesion && (
           <p id="correo-sesion" className="text-sm text-muted-foreground">
-            Usaremos el correo de tu sesión. No se crea otra cuenta ni se cambian tus roles.
+            Usaremos el correo con el que ya entraste. No se crea otra cuenta.
           </p>
         )}
         {campo.id === 'contrasena' && (
@@ -341,7 +361,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
             aria-invalid={props['aria-invalid']} aria-describedby={descripcion}
             className="acceso__campo h-12 w-full min-w-0 rounded-md border border-input px-3 text-base aria-[invalid=true]:border-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             onChange={evento => actualizar(campo.id, evento.target.value)}>
-            <option value="">Selecciona Colegio o Universidad</option>
+            <option value="" className="texto-indicacion">Selecciona Colegio o Universidad</option>
             {tiposInstitucion.map(tipo => <option key={tipo.valor} value={tipo.valor}>{tipo.etiqueta}</option>)}
           </select>
         ) : campo.tipo === 'tipoDocumento' ? (
@@ -349,7 +369,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
             aria-invalid={props['aria-invalid']} aria-describedby={descripcion}
             className="acceso__campo h-12 w-full min-w-0 rounded-md border border-input px-3 text-base aria-[invalid=true]:border-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             onChange={evento => actualizar(campo.id, evento.target.value)}>
-            <option value="">Selecciona un tipo</option>
+            <option value="" className="texto-indicacion">Selecciona un tipo</option>
             {tiposDocumento.map(tipo => <option key={tipo} value={tipo}>{tipo}</option>)}
           </select>
         ) : campo.tipo === 'password' ? (
@@ -357,22 +377,27 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
             autoComplete={vista.registroPublico ? 'new-password' : 'off'} />
         ) : (
           <Campo {...props} type={campo.tipo === 'tel' || campo.tipo === 'email' ? campo.tipo : 'text'}
-            placeholder={ejemplos[campo.id] && 'Ejemplo: ' + ejemplos[campo.id]}
+            placeholder={indicaciones[campo.id]}
             readOnly={campo.id === 'correo' && Boolean(sesion)}
             autoComplete={vista.registroPublico || institucional ? autocompletado[campo.id] : undefined}
-            inputMode={esNumeroDocumento ? 'numeric' : undefined}
-            onPaste={esNumeroDocumento || campo.tipo === 'nit' ? evento => {
+            inputMode={campo.tipo === 'tel' || esNumeroDocumento && !esPasaporte(datos.tipoDocumento) ? 'numeric' : undefined}
+            onPaste={esNumeroDocumento ? evento => {
               const { value, selectionStart, selectionEnd } = evento.currentTarget;
               const texto = evento.clipboardData.getData('text');
               const valor = value.slice(0, selectionStart ?? value.length) + texto
                 + value.slice(selectionEnd ?? value.length);
-              const error = errorDeEntrada(campo.id, valor);
+              const error = errorDeEntrada(campo.id, esPasaporte(datos.tipoDocumento) ? valor.toUpperCase() : valor, datos.tipoDocumento);
               if (error) {
                 evento.preventDefault();
                 establecerErrores(anteriores => ({ ...anteriores, [campo.id]: error }));
               }
             } : undefined}
             className="acceso__campo h-12 px-3.5 md:text-base" />
+        )}
+        {ayudaDelNit && !error && (
+          <p aria-live="polite" className={'text-sm ' + (ayudaDelNit.tono === 'error' ? 'text-error' : ayudaDelNit.tono === 'correcto' ? 'text-exito' : 'text-muted-foreground')}>
+            {ayudaDelNit.texto}
+          </p>
         )}
         {error && <p id={campo.id + '-error'} role="alert" className="text-sm text-error">{error}</p>}
       </div>
@@ -390,15 +415,22 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
     return valor;
   };
 
+  const seguimiento = institucional ? enlaceDeSeguimiento(registro.recibo) : '';
+
   if (creada && institucional) return (
     <MarcoAcceso>
       <h1 ref={tituloPaso} tabIndex={-1} className="acceso__titulo">Solicitud recibida</h1>
       <div className="mt-4">
-        <AvisoAcceso tono="confirmacion">Solicitud recibida y pendiente de revisión.</AvisoAcceso>
+        <AvisoAcceso tono="confirmacion">Master Express la revisa y te escribe a {correo}.</AvisoAcceso>
       </div>
       <p className="mt-4 text-sm text-muted-foreground">
-        Un administrador autorizado revisará la solicitud. Este envío no activa el acceso institucional.
+        No tienes que hacer nada más por ahora. También te enviamos por correo un enlace para ver cómo va.
       </p>
+      {seguimiento && (
+        <Link to={seguimiento} className="acceso__accion mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-md px-4 text-sm font-semibold">
+          Ver cómo va mi solicitud
+        </Link>
+      )}
       <Link to="/" className="acceso__enlace mt-4 inline-flex min-h-11 items-center text-sm">Volver al inicio</Link>
     </MarcoAcceso>
   );
@@ -420,19 +452,19 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
         : vista.registroPublico
           ? 'Crea tu cuenta y verifica tu correo electrónico.'
           : institucional
-            ? 'La solicitud queda pendiente hasta que un administrador la revise.'
+            ? 'Son tres pasos cortos.'
             : 'Vista previa · Envío aún no habilitado.'}
       </p>
 
       <ol aria-label="Progreso del registro" className="mt-5 grid list-none grid-cols-3 gap-2 text-xs sm:text-sm">
         {pasos.map((nombre, posicion) => (
-          <li key={nombre} aria-current={indice === posicion ? 'step' : undefined}
+          <li key={nombre} aria-current={pasoVisible === posicion ? 'step' : undefined}
             className={'min-w-0 rounded-md border px-1.5 py-2 text-center [overflow-wrap:anywhere] ' +
-              (indice === posicion ? 'border-ring bg-accent font-semibold text-accent-foreground' : 'text-muted-foreground')}>
+              (pasoVisible === posicion ? 'border-ring bg-accent font-semibold text-accent-foreground' : 'text-muted-foreground')}>
             <span className="block" aria-hidden="true">{posicion + 1}</span>
             <span className="sr-only">{'Paso ' + (posicion + 1) + '. '}</span>
             {nombre}
-            {posicion < indice && <span className="sr-only">. Completado.</span>}
+            {posicion < pasoVisible && <span className="sr-only">. Completado.</span>}
           </li>
         ))}
       </ol>
@@ -446,33 +478,34 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
           {enviandoCodigo && <p className="text-sm" role="status">Enviando código…</p>}
           {!enviandoCodigo && registro.solicitado === correo && (
             <AvisoAcceso tono="informacion">{institucional
-              ? 'La solicitud del código quedó registrada. Revisa tu correo, incluida la carpeta de correo no deseado.'
+              ? 'Te enviamos un código de seis números. Revisa también el correo no deseado.'
               : 'Si corresponde, recibirás un código de seis dígitos. Revisa también el correo no deseado.'}</AvisoAcceso>
           )}
           {aviso && <AvisoAcceso>{aviso}</AvisoAcceso>}
           {!enviandoCodigo && (
-            <Button type="button" variant="ghost" className="min-h-11 w-full border border-border" onClick={() => void enviarCodigo()}
+            <Button type="button" variant="ghost" className="order-2 min-h-11 w-full border border-border" onClick={() => void enviarCodigo()}
               disabled={registro.ocupado || registro.espera('codigo', correo) > 0}>
-              {registro.solicitado === correo ? 'Reenviar código' : 'Reintentar envío'}
+              {registro.solicitado === correo ? (institucional ? 'No me llegó. Enviar otro' : 'Reenviar código') : 'Reintentar envío'}
             </Button>
           )}
-          {registro.espera('codigo', correo) > 0 && <p className="text-sm text-muted-foreground" role="status">
+          {registro.espera('codigo', correo) > 0 && <p className="order-3 text-sm text-muted-foreground" role="status">
             Podrás solicitar otro código en {registro.espera('codigo', correo)} segundos.
           </p>}
-          <form className="grid gap-2" onSubmit={confirmarCodigo} noValidate>
+          <form className="order-1 grid gap-2" onSubmit={confirmarCodigo} noValidate>
             <Etiqueta htmlFor="codigo-registro">Código de verificación</Etiqueta>
-            <Campo ref={campoCodigo} id="codigo-registro" type="text" placeholder="Ejemplo: 123456" inputMode="numeric" autoComplete="one-time-code"
+            <Campo ref={campoCodigo} id="codigo-registro" type="text" placeholder="Escribe los 6 dígitos" inputMode="numeric" autoComplete="one-time-code"
               maxLength={6} value={codigo} disabled={registro.ocupado} aria-invalid={Boolean(errorCodigo)}
               aria-describedby={errorCodigo ? 'error-codigo-registro' : undefined}
               className="acceso__campo h-12 px-3.5 md:text-base"
               onChange={evento => { establecerCodigo(evento.target.value); establecerErrorCodigo(''); }} />
             {errorCodigo && <p id="error-codigo-registro" role="alert" className="text-sm text-error">{errorCodigo}</p>}
             <Button type="submit" className="acceso__accion min-h-11 w-full"
-              disabled={registro.ocupado || registro.espera('confirmacion') > 0}>Confirmar correo</Button>
+              disabled={registro.ocupado || registro.espera('confirmacion') > 0}>
+              {!institucional ? 'Confirmar correo' : registro.ocupado && !enviandoCodigo ? 'Enviando solicitud…' : 'Enviar solicitud'}</Button>
           </form>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="ghost" className="min-h-11" disabled={registro.ocupado} onClick={() => irAlPaso(1)}>Anterior</Button>
-            <Button type="button" variant="ghost" className="min-h-11" disabled={registro.ocupado} onClick={() => irAlPaso(0)}>Cambiar correo</Button>
+          <div className="order-4 acciones">
+            {!institucional && <Button type="button" variant="ghost" className="min-h-11" disabled={registro.ocupado} onClick={() => irAlPaso(1)}>Anterior</Button>}
+            <Button type="button" variant="ghost" className="min-h-11" disabled={registro.ocupado} onClick={() => irAlPaso(institucional ? 1 : 0)}>Cambiar correo</Button>
           </div>
         </div>
       ) : paso ? (
@@ -489,7 +522,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
               <Button type="button" variant="ghost" className="min-h-11" onClick={() => irAlPaso(indice - 1)}>Anterior</Button>
             )}
             <Button type="submit" className="acceso__accion min-h-11">
-              {editandoRevision ? 'Guardar cambios' : 'Continuar'}
+              {editandoRevision ? 'Guardar cambios' : institucional && indice === 1 && verificaPorCodigo && !correoConfirmado ? 'Enviarme el código' : 'Continuar'}
             </Button>
           </div>
         </form>

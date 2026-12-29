@@ -72,7 +72,7 @@ class GraduandosController extends Controller
             ->with(['institucion', 'sede', 'ceremonias'])->orderByDesc('fecha')->get();
 
         return response()->json(['data' => $eventos->map(fn ($evento) => [
-            'id' => $evento->id, 'nombre' => $evento->institucion->nombre.' · '.$evento->fecha->format('Y-m-d'),
+            'id' => $evento->id, 'nombre' => $evento->institucion->nombre.' · '.$evento->fecha->locale('es')->isoFormat('D [de] MMMM [de] YYYY'),
             'institucion' => ['id' => $evento->institucion->id, 'nombre' => $evento->institucion->nombre],
             'sede' => $evento->sede ? ['id' => $evento->sede->id, 'nombre' => $evento->sede->nombre] : null,
             'ceremonias' => $evento->ceremonias->map(fn ($fila) => ['id' => $fila->id, 'nombre' => $fila->nombre]),
@@ -87,7 +87,7 @@ class GraduandosController extends Controller
             ->with(['institucion', 'sede', 'ceremonias'])->orderBy('fecha')->orderBy('id')->simplePaginate(25);
 
         return response()->json(['data' => $pagina->getCollection()->map(fn ($evento) => [
-            'id' => $evento->id, 'nombre' => $evento->institucion->nombre.' · '.$evento->fecha->format('Y-m-d').' · '.($evento->sede?->nombre ?? 'Sin sede'),
+            'id' => $evento->id, 'nombre' => $evento->institucion->nombre.' · '.$evento->fecha->locale('es')->isoFormat('D [de] MMMM [de] YYYY').' · '.($evento->sede?->nombre ?? 'Sin sede'),
             'ceremonias' => $evento->ceremonias->map(fn ($ceremonia) => ['id' => $ceremonia->id, 'nombre' => $ceremonia->nombre]),
         ]), 'hayMas' => $pagina->hasMorePages()], headers: ['Cache-Control' => 'no-store']);
     }

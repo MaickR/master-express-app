@@ -31,7 +31,7 @@ export default function TrabajoDeEvento({ actorId, eventoId, alCancelar = false 
   if (trabajos === 0 && apartadas === 0 && prestadas === 0) return <p role="status" className="text-sm">Taller no tiene trabajo registrado para este evento.</p>;
 
   return <div role="status" className="grid gap-1 rounded-lg border border-aviso bg-aviso-suave p-3 text-left text-sm">
-    <p className="font-semibold">Taller tiene {trabajos === 1 ? '1 trabajo' : `${trabajos} trabajos`} para este evento</p>
+    <p className="aviso-linea font-semibold">Taller tiene {trabajos === 1 ? '1 trabajo' : `${trabajos} trabajos`} para este evento</p>
     <p>Sin empezar {por_hacer} · Empezadas {en_elaboracion} · Terminadas {listas} · Ya vienen hechas {ya_hechas}</p>
     {(apartadas > 0 || prestadas > 0) && <p>Separadas en la bodega {apartadas} · Prestadas por recibir {prestadas}</p>}
     <p>{alCancelar ? 'Al cancelar ya no se prepara, entrega ni presta nada. Taller todavía puede guardar lo terminado, dejar de separar lo que estaba para este evento y recibir lo prestado.'

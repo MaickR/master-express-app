@@ -89,7 +89,7 @@ function FiltrosVendedor({ seccion, listado, opciones }) {
     className="panel-filtros">
     <label>
       {catalogo ? 'Buscar por nombre o referencia' : ceremonia ? 'Buscar ceremonia, institución o sede' : seccion === 'graduandos' ? 'Buscar por nombre o documento' : 'Buscar por nombre'}
-      <Input name="buscar" type="search" placeholder={'Ejemplo: ' + (catalogo ? 'toga y birrete' : ceremonia ? 'Colegio San José' : 'María Gómez')} value={borrador.buscar ?? ''} onChange={editar} maxLength={catalogo ? 120 : 150} />
+      <Input name="buscar" type="search" placeholder={catalogo ? 'Busca por nombre o referencia' : 'Busca por nombre'} value={borrador.buscar ?? ''} onChange={editar} maxLength={catalogo ? 120 : 150} />
     </label>
     {!catalogo && <SelectorFiltro campo="institucion_id" valor={borrador.institucion_id ?? ''} texto="Institución"
       opciones={instituciones} inicial="Todas las instituciones" editar={editar} />}
@@ -160,7 +160,7 @@ function DatosEtiquetados({ campos }) {
 
 function DatosCeremonia({ ceremonia }) {
   return <DatosEtiquetados campos={[
-    ['Sede o ámbito', ceremonia.sede || 'Ámbito institucional'],
+    ['Sede', ceremonia.sede || 'Sin sede registrada'],
     ['Fecha', fechaColombiana(ceremonia.fecha)],
     ['Hora', horaColombiana(ceremonia.hora) || 'Por definir'],
     [ceremonia.lugar_particular ? 'Lugar de la ceremonia' : 'Lugar general del evento', ceremonia.lugar || 'Por definir'],
@@ -183,7 +183,7 @@ function DatosInscripcion({ inscripcion }) {
     ['Ceremonia', inscripcion.ceremonia],
     ['Fecha', fechaColombiana(inscripcion.fecha)],
     ['Hora', horaColombiana(inscripcion.hora) || 'Por definir'],
-    ['Sede o ámbito', inscripcion.sede || 'Ámbito institucional'],
+    ['Sede', inscripcion.sede || 'Sin sede registrada'],
   ]} />;
 }
 
@@ -422,7 +422,7 @@ export function CatalogoVendedor({ actorId }) {
     {detalle.id !== null && <DetalleConsulta {...detalle} consulta={ficha} titulo={ficha.datos?.nombre ?? 'Detalle de paquete'}
       descripcion={ficha.datos ? 'Referencia ' + ficha.datos.referencia : 'Paquete del catálogo activo'}>
       {paquete => <div className="space-y-4"><DatosPaquete paquete={paquete} />
-        {permitirSeleccion && <div className="flex flex-wrap gap-2">{agregarPaquete(paquete)}</div>}</div>}
+        {permitirSeleccion && <div className="acciones">{agregarPaquete(paquete)}</div>}</div>}
     </DetalleConsulta>}
   </section>;
 }

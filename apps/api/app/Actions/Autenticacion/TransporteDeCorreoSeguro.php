@@ -3,6 +3,7 @@
 namespace App\Actions\Autenticacion;
 
 use Illuminate\Mail\Transport\ArrayTransport;
+use Illuminate\Mail\Transport\ResendTransport;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
@@ -43,6 +44,12 @@ class TransporteDeCorreoSeguro
             && config('auth.url_spa') === 'http://127.0.0.1:5188';
     }
 
+    /** El lanzador del propietario: correo real solo hacia las direcciones autorizadas de su equipo. */
+    public function pruebaPorDestinatario(): bool
+    {
+        return app()->environment('local') && config('mail.default') === CorreoPorDestinatario::MAILER && config('mail.transaccional.prueba_real_local') === true;
+    }
+
     public function colaPara(string $cola): string
     {
         return $this->aceptacionSandbox() || $this->aceptacionVerificada() ? 'aceptacion-correo-'.$cola : $cola;
@@ -76,12 +83,21 @@ class TransporteDeCorreoSeguro
         }
 
         $mailer = config('mail.default');
+        if ($mailer === CorreoPorDestinatario::MAILER) {
+            if (! app()->environment('local')) {
+                return false;
+            }
+            $mailer = CorreoPorDestinatario::mailerPara($correo);
+        }
         $real = ! str_ends_with(strtolower($correo), '@example.invalid') && ! $this->demostracionInterna($correo);
+        if ($real && $mailer === 'resend') {
+            return $this->configuracionResendWeb() && Mail::mailer($mailer)->getSymfonyTransport() instanceof ResendTransport;
+        }
         if ($real ? $mailer !== 'smtp' || ! $this->configuracionResend() : ! in_array($mailer, ['array', 'smtp'], true)) {
             return false;
         }
 
-        $transporte = Mail::mailer()->getSymfonyTransport();
+        $transporte = Mail::mailer($mailer)->getSymfonyTransport();
         if (! $real && $transporte instanceof ArrayTransport) {
             return true;
         }
@@ -117,9 +133,24 @@ class TransporteDeCorreoSeguro
             && ($smtp['host'] ?? null) === self::HOST_RESEND && (int) ($smtp['port'] ?? 0) === 465
             && ($smtp['scheme'] ?? null) === 'smtps' && ($smtp['username'] ?? null) === 'resend'
             && is_string($secreto) && trim($secreto) !== '' && hash_equals($secreto, (string) ($smtp['password'] ?? ''))
-            && (config('mail.transaccional.resend_sandbox') === true
-                ? $this->sandboxLocalActivo()
-                : $this->remitenteDeDominioVerificado($remitente));
+            && $this->remitenteAutorizado($remitente);
+    }
+
+    /** Mismas exigencias que por SMTP: credencial, remitente de dominio verificado y ninguna opción que desvíe el envío. */
+    private function configuracionResendWeb(): bool
+    {
+        $secreto = config('services.resend.key');
+
+        return config('mail.mailers.resend') === ['transport' => 'resend']
+            && is_string($secreto) && trim($secreto) !== ''
+            && $this->remitenteAutorizado((string) config('mail.from.address'));
+    }
+
+    private function remitenteAutorizado(string $remitente): bool
+    {
+        return config('mail.transaccional.resend_sandbox') === true
+            ? $this->sandboxLocalActivo()
+            : $this->remitenteDeDominioVerificado($remitente);
     }
 
     private function remitenteDeDominioVerificado(string $remitente): bool

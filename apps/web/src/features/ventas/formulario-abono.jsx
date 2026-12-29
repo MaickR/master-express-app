@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
+import { avisar as mostrar } from '@/shared/utils/avisar';
 import { useSesion } from '@/features/acceso/contexto-sesion';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { CampoImporte } from '@/shared/components/campo-importe';
@@ -15,7 +15,7 @@ const campos = [
   ['medio', 'Medio de pago', 50], ['importe_cop', 'Importe', 10],
 ];
 
-const ejemplos = { serie: 'Ejemplo: A', referencia_fisica: 'Ejemplo: 000123', medio: 'Ejemplo: transferencia', importe_cop: 'Ejemplo: 100.000' };
+const indicaciones = { serie: 'Escribe la serie', referencia_fisica: 'Escribe el número', medio: 'Escribe cómo pagó', importe_cop: 'Escribe el importe' };
 
 export function validarAbono(datos, maximo) {
   const errores = {};
@@ -81,8 +81,8 @@ export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, e
       }, enviar);
       if (!formulario.current) return;
       if (fila.estado === 'borrador' || fila.resultado) {
-        toast.success(fila.resultado ? 'Abono registrado y por verificar.' : 'Borrador guardado en este dispositivo.',
-          { position: 'top-center', duration: 2200, style: { marginTop: '3rem', pointerEvents: 'none' } });
+        mostrar.exito(fila.resultado ? 'Abono registrado.' : 'Borrador guardado en este dispositivo.', fila.resultado ? 'Finanzas lo verifica y después cuenta como pagado.' : 'Envíalo desde Operaciones pendientes.',
+          { position: 'top-center', duration: 4000, style: { marginTop: '3rem', pointerEvents: 'none' } });
         cerrar(Boolean(fila.resultado));
       } else if ([401, 403, 419].includes(fila.codigo)) comprobar();
       else if (fila.codigo === 409) indicar({ referencia_fisica: 'La serie y el número ya están registrados o la operación cambió.' });
@@ -105,7 +105,7 @@ export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, e
     {ficha && <p aria-live="polite">{disponible ? 'Máximo disponible' : 'Último máximo conocido'} · <strong>{formatoCOP(maximo)}</strong></p>}
     {!disponible && ficha && <p>Sin conexión. Puedes guardar un borrador. El máximo se verificará al enviar.</p>}
     <div className="grid gap-3 sm:grid-cols-2">{campos.map(([name, titulo, limite]) => {
-      const props = { name, required: true, placeholder: ejemplos[name], maxLength: limite, defaultValue: entrada?.current[name] ?? borrador?.contenido[name], 'aria-invalid': !!errores[name],
+      const props = { name, required: true, placeholder: indicaciones[name], maxLength: limite, defaultValue: entrada?.current[name] ?? borrador?.contenido[name], 'aria-invalid': !!errores[name],
         'aria-describedby': errores[name] ? 'error-' + name : undefined };
       return <label key={name} className="grid min-w-0 content-start gap-1.5 text-sm font-medium">{titulo}
         {name === 'importe_cop'
@@ -122,7 +122,7 @@ export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, e
       </label>;
     })}</div>
     {mensaje && <p role="alert">{mensaje} <Link className="underline" to={rutaVendedor('pendientes')}>Operaciones pendientes</Link></p>}
-    <div className="flex flex-wrap gap-2">
+    <div className="acciones">
       <Button type="submit" disabled={ocupado || (revisarEnLinea && maximo === '0')}>
         {revisarEnLinea ? 'Revisar abono' : 'Guardar abono provisional'}</Button>
       {revisarEnLinea && <Button type="button" variant="outline" disabled={ocupado} onClick={() => preparar(false)}>Guardar borrador</Button>}

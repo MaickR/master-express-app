@@ -369,6 +369,7 @@ class VinculacionGraduandosTest extends CasoMySql
                 'evento_id' => $evento->id,
                 'graduando_id' => $graduando->id,
                 'programa_academico' => 'Programa ficticio '.$ceremonia->orden,
+                'confirmar_mismo_dia' => true,
             ])->assertCreated()->json('data.id');
         }
         $antes = Registro::query()->orderBy('id')->get()->map->getRawOriginal()->all();
@@ -382,7 +383,7 @@ class VinculacionGraduandosTest extends CasoMySql
 
         $this->actingAs($primera, 'web');
         $this->getJson('/api/mi-institucion')->assertForbidden();
-        $this->getJson('/api/mi-institucion/vinculos/1/eventos')->assertForbidden();
+        $this->getJson('/api/mi-institucion/1/graduaciones')->assertForbidden();
         foreach ($registros as $id) {
             $this->getJson('/api/registros/'.$id)->assertOk();
         }

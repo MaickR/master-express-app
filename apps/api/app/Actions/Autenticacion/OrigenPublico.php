@@ -20,7 +20,7 @@ class OrigenPublico
         }
 
         $origenLocal = $aceptacion ? 'http://127.0.0.1:5188' : 'http://127.0.0.1:5173';
-        if ($real && $origen === $origenLocal && ($transporte->sandboxLocalActivo() || $transporte->aceptacionVerificada())
+        if ($real && $origen === $origenLocal && ($transporte->sandboxLocalActivo() || $transporte->aceptacionVerificada() || $transporte->pruebaPorDestinatario())
             && $transporte->permiteDestinatario($correo)) {
             return $origen;
         }

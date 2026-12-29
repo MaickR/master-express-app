@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { avisar as mostrar } from '@/shared/utils/avisar';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Paginador } from '@/shared/components/paginador';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
+import { escribirDocumento, tiposDocumentoIdentidad } from '@/shared/utils/documento-identidad';
 import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana';
 
 const RUTA = '/api/comercial/asignaciones';
+
 const motivos = {
   alta_provisional: 'Alta con documento',
   sin_identificacion: 'Sin documento suficiente',
   fuera_ambito: 'Coincidencia fuera del ámbito',
+  otro_tipo: 'El número ya existe con otro tipo de documento',
 };
 
 export function AsignacionPorCeremonia({ actorId, filtros }) {
@@ -52,7 +55,7 @@ export function AsignacionPorCeremonia({ actorId, filtros }) {
     onSuccess: () => {
       avisar('');
       confirmar(null);
-      toast.success('La operación quedó registrada.');
+      mostrar.exito('El cambio quedó guardado.', 'El vendedor ya lo ve en su panel.');
       return Promise.all([
         cache.invalidateQueries({ queryKey: ['asignaciones-ceremonia', actorId] }),
         cache.invalidateQueries({ queryKey: ['asignaciones', actorId] }),
@@ -102,7 +105,7 @@ export function AsignacionPorCeremonia({ actorId, filtros }) {
           <ul className="divide-y">{ceremonia.vendedores.map(vendedor => <li key={vendedor.id} className="flex flex-wrap items-center justify-between gap-2 py-1">
             <span className="break-words">{vendedor.nombre}{vendedor.individuales > 0 && <span className="text-sm text-muted-foreground"> · {vendedor.individuales} individual{vendedor.individuales === 1 ? '' : 'es'}</span>}</span>
             <Button variant="ghost" className="min-h-11" disabled={mutacion.isPending} onClick={() => confirmar({
-              titulo: 'Retirar autorización de ceremonia',
+              titulo: 'Retirar autorización de ceremonia', peligro: true,
               descripcion: vendedor.individuales > 0
                 ? 'Se retira la autorización de ' + vendedor.nombre + ' sobre ' + ceremonia.nombre + '. Conserva ' + vendedor.individuales + (vendedor.individuales === 1 ? ' asignación individual' : ' asignaciones individuales') + ' en esta ceremonia. Las ventas anteriores se conservan.'
                 : 'Se retira la autorización de ' + vendedor.nombre + ' sobre ' + ceremonia.nombre + '. Dejará de ver las inscripciones de esta ceremonia. Las ventas anteriores se conservan.',
@@ -131,7 +134,7 @@ export function AsignacionPorCeremonia({ actorId, filtros }) {
     {datos?.ceremonias.total === 0 && <p>No hay ceremonias para estos filtros.</p>}
     {datos && <Paginador pagina={pagina} ultima={datos.ceremonias.last_page} total={datos.ceremonias.total} desde={datos.ceremonias.from} hasta={datos.ceremonias.to} cambiar={cambiarPagina} />}
     <RevisionesPendientes revisiones={revisiones} ocupado={mutacion.isPending} resolver={(ruta, cuerpo) => mutacion.mutate({ ruta, cuerpo })} />
-    {confirmacion && <ConfirmacionAccion abierta cambiar={abierta => { if (!abierta) confirmar(null); }} titulo={confirmacion.titulo} descripcion={confirmacion.descripcion}
+    {confirmacion && <ConfirmacionAccion peligro={confirmacion.peligro} abierta cambiar={abierta => { if (!abierta) confirmar(null); }} titulo={confirmacion.titulo} descripcion={confirmacion.descripcion}
       confirmar={() => {
         if (confirmacion.limpiar) marcar(actual => ({ ...actual, [confirmacion.limpiar]: [] }));
         mutacion.mutate({ ruta: RUTA + '/ceremonias', cuerpo: confirmacion.cuerpo });
@@ -161,16 +164,15 @@ function RevisionesPendientes({ revisiones, ocupado, resolver }) {
           <label className="grid gap-1.5 text-sm font-medium">Tipo
             <select className="campo-base" value={documento.tipo_documento}
               onChange={evento => editar(actual => ({ ...actual, [fila.id]: { ...documento, tipo_documento: evento.target.value } }))}>
-              <option value="CC">Cédula de ciudadanía</option>
-              <option value="TI">Tarjeta de identidad</option>
+              {tiposDocumentoIdentidad.map(tipo => <option key={tipo.codigo} value={tipo.codigo}>{tipo.nombre}</option>)}
             </select>
           </label>
           <label className="grid gap-1.5 text-sm font-medium">Número
-            <Input value={documento.numero_documento} placeholder="Ejemplo: 1023456789" inputMode="numeric" maxLength={30} className="min-h-11"
-              onChange={evento => editar(actual => ({ ...actual, [fila.id]: { ...documento, numero_documento: evento.target.value } }))} />
+            <Input value={documento.numero_documento} placeholder="Escribe el número" inputMode={documento.tipo_documento === 'PA' ? 'text' : 'numeric'} maxLength={30} className="min-h-11"
+              onChange={evento => editar(actual => ({ ...actual, [fila.id]: { ...documento, numero_documento: escribirDocumento(documento.tipo_documento, evento.target.value) } }))} />
           </label>
         </div>}
-        <div className="flex flex-wrap gap-2">
+        <div className="acciones">
           {fila.registro_id && <Button className="min-h-11" disabled={ocupado} onClick={() => resolver(RUTA + '/revisiones/' + fila.id, {
             accion: 'confirmar',
             ...(!fila.numero_documento && documento.numero_documento ? documento : {}),

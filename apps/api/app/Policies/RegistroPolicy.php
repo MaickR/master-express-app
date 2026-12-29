@@ -42,16 +42,6 @@ class RegistroPolicy
             return $consulta->where('actor_id', $actor->id);
         }
 
-        return $consulta->where(function (Builder $ambito) use ($actor, $roles): void {
-            $ambito->whereRaw('1 = 0');
-            if (in_array('graduando', $roles, true)) {
-                $ambito->orWhereHas('graduando.vinculos', fn ($vinculos) => $vinculos->where('user_id', $actor->id)->where('estado', 'activo'));
-            }
-            if (in_array('institucion', $roles, true)) {
-                $ambito->orWhereHas('ceremonia.evento', function ($eventos) use ($actor): void {
-                    app(GraduandoPolicy::class)->limitarEventosInstitucionales($eventos, $actor);
-                });
-            }
-        });
+        return $consulta->whereHas('graduando.vinculos', fn ($vinculos) => $vinculos->where('user_id', $actor->id)->where('estado', 'activo'));
     }
 }

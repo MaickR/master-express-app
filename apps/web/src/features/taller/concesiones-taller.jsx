@@ -116,7 +116,7 @@ export default function ConcesionesTaller({ actorId }) {
       fijarAviso('');
     }}>
       <label htmlFor="buscar-cuenta-taller">Cuenta Taller
-        <input id="buscar-cuenta-taller" name="cuenta" type="search" className={control} autoComplete="off" placeholder="Nombre o correo" />
+        <input id="buscar-cuenta-taller" name="cuenta" type="search" className={control} autoComplete="off" placeholder="Busca por nombre o correo" />
       </label>
       <button type="submit" className={buttonVariants()}>Buscar cuenta</button>
     </form>
@@ -157,7 +157,7 @@ export default function ConcesionesTaller({ actorId }) {
         fijarPaginaCeremonia(1);
       }}>
         <label htmlFor="buscar-ceremonia-taller">Institución o ceremonia
-          <input id="buscar-ceremonia-taller" name="ceremonia" type="search" placeholder="Ejemplo: Colegio San José" className={control} autoComplete="off" />
+          <input id="buscar-ceremonia-taller" name="ceremonia" type="search" placeholder="Busca por nombre" className={control} autoComplete="off" />
         </label>
         <button type="submit" className={buttonVariants()}>Buscar ceremonia</button>
       </form>
@@ -189,7 +189,7 @@ export default function ConcesionesTaller({ actorId }) {
     </>}
     {aviso && <p role="status">{aviso}</p>}
     <ConfirmacionAccion abierta={revocacion !== null} cambiar={abierta => { if (!abierta) fijarRevocacion(null); }}
-      titulo="Retirar autorización" accion="Retirar autorización"
+      peligro titulo="Retirar autorización" accion="Retirar autorización"
       descripcion={revocacion ? `${revocacion.nombre} dejará de verse en Taller para esta cuenta.` : ''}
       confirmar={() => revocacion && revocar.mutate(revocacion.id)} />
   </section>;

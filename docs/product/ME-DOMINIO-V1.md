@@ -97,7 +97,7 @@ La idempotencia sigue el [contrato PWA](ME-PWA.md#borradores-cola-y-sincronizaci
 | Finanzas | Denegado. | Denegado. | Futuras referencias mínimas para conciliación. | Futuros datos mínimos de facturación o conciliación. |
 | Inventario | Denegado. | Futuras referencias de programación de producción asignada. | Futura demanda agregada o datos imprescindibles de trabajo asignado. | Denegado. |
 | Graduando | Denegado. | Futura consulta de programación propia verificada. | Futuro acceso a sus registros con vínculo verificado. | Denegado. Cualquier acceso comercial requiere un vínculo específico. |
-| Institución | Futura consulta de institución y sedes asignadas expresamente. | Futura consulta de programación del ámbito verificado. | Futura consulta mínima o agregada, según finalidad y autorización. | Denegado. |
+| Institución | Consulta de su institución y de las sedes de su vínculo. Agrega sedes el Principal. | Consulta de su programación. Pide cambios; no los aplica. | Sus inscritos, con el documento abreviado y sin correo ni teléfono. Mantiene su listado. | Denegado. |
 
 Una cuenta con varios roles debe satisfacer completamente una concesión aplicable, incluido su ámbito, para cada acción. Los filtros del cliente y los IDs directos no amplían el alcance. Aplicar las mismas restricciones a listados, detalles y conteos, con permisos separados para exportaciones y adjuntos. Los cambios de rol, ámbito o vigencia se aplican al operar y al reintentar.
 
@@ -199,15 +199,17 @@ La notificación de la decisión tiene su propio estado: `pendiente`, `enviando`
 
 - Una solicitud `pendiente` puede aprobarse o rechazarse una sola vez.
 - Aprobar o rechazar ocurre en una transacción. El correo se encola después de confirmarla.
-- No se puede rechazar una solicitud `aprobada`. No hay todavía un procedimiento de revocación.
+- No se puede rechazar una solicitud `aprobada`. Para retirar el acceso se suspende el vínculo.
 - Un representante nuevo solo recibe el rol `institucion` y un vínculo `activo` cuando define su contraseña con el enlace de un solo uso.
 - Una cuenta que ya existía y tenía el correo verificado conserva sus roles. La aprobación agrega `institucion` y activa el vínculo, sin cambiar la contraseña.
 
 ### Colegio, universidad y representante
 
-`colegio` y `universidad` comparten este flujo. El tipo describe la institución y todavía no cambia los permisos. La sede nace con la aprobación y pertenece solo a esa institución. El representante es la persona de la solicitud. El rol `institucion` no alcanza por sí solo: hace falta un vínculo `activo` con esa institución. Sin ese par, no hay acceso a eventos, graduandos, ventas, pagos ni datos de otra institución.
+`colegio` y `universidad` comparten este flujo. El tipo cambia las palabras de la pantalla y el documento sugerido, no los permisos. Una institución puede tener varias sedes y varios representantes: Principal o Apoyo por sede. Administración también puede crear la institución y sus sedes sin que exista una cuenta. El rol `institucion` no alcanza por sí solo: hace falta un vínculo `activo` con esa institución. Sin ese par, no hay acceso a eventos, graduandos, ventas, pagos ni datos de otra institución.
 
-No se vincula una solicitud a una institución existente porque coincidan el nombre, el NIT o el dominio del correo. Si el NIT ya está registrado, la aprobación se detiene, la solicitud sigue `pendiente` y no se duplica la institución.
+Nada se une solo porque coincidan el nombre, el NIT o el correo. Si el NIT ya está registrado, Administración compara lo guardado con lo recibido, elige campo por campo, escribe cómo comprobó a la persona y une la solicitud a esa institución. No se crea otra. Quien se registra solo lee «Solicitud recibida».
+
+El NIT se guarda como número solo y es único. El dígito de verificación se calcula y se muestra como `900.123.456-8`.
 
 ### Permisos
 
@@ -217,14 +219,14 @@ Solo un administrador activo decide. Colaborador, Graduando y los demás roles n
 
 | Tema | Decisión pendiente |
 | --- | --- |
-| NIT | ¿El guion debe ser obligatorio? Hoy se conserva el texto y se admite un solo guion opcional entre dos grupos de dígitos, como el formulario ya aprobado. |
-| Varios representantes | ¿Una institución puede tener más de un representante y una persona puede representar más de una institución? Hoy hay como máximo una solicitud pendiente o aprobada por correo. |
+| NIT | Resuelta: se escribe como sea y se guarda el número solo. Queda abierto si varios colegios comparten NIT ([pregunta 64](ME-PREGUNTAS-ERNESTO.md#preguntas-del-rol-institución)). |
+| Varios representantes | ¿Quién puede representar y cómo se comprueba? Hoy hay varios por institución, aprobados por Administración (pregunta 54). |
 | Correo | ¿El correo del representante debe pertenecer a un dominio de la institución? Hoy no se exige. |
 | Cuenta sin verificar | ¿Qué camino tiene una cuenta ya creada cuyo correo todavía no está verificado? Hoy no puede usar el alta pública ni la sesión. |
-| Sede | ¿La sede es siempre obligatoria y una solicitud puede declarar varias? Hoy se exige una. |
-| Revocación | ¿Quién puede retirar una aprobación ya activada, con qué motivo y qué pasa con la sesión? Hoy no existe esa acción. |
+| Sede | ¿La sede es siempre obligatoria? Hoy el registro exige una y las demás se agregan después. |
+| Revocación | Resuelta de forma provisional: Administración suspende, limita por sede o reactiva el vínculo, y aplica en la siguiente consulta. |
 | Sesión visible | ¿Debe mostrarse Institución junto con los paneles de roles internos? ME-REG2B permite elegir entre Graduando e Institución cuando el vínculo está activo. Los roles internos mantienen su prioridad. |
-| Correo y enlace | ¿Se mantienen el asunto, el texto y los 30 minutos del enlace de activación? |
+| Correo y enlace | ¿Se mantienen el asunto, el texto y los tres días del enlace de activación? |
 
 ## 16. Vinculación provisional de la cuenta de Graduando
 
@@ -244,3 +246,21 @@ La operación no cambia inscripciones, pagos ni la `RegistroPolicy`. Anular o co
 | Revocación | La anulación retira el acceso activo, conserva la evidencia y no cierra la sesión de la cuenta. ¿Debe también cerrar la sesión? |
 | Traslado | ¿Una corrección de identidad puede mover inscripciones a otra ceremonia? Hoy no. Queda para una fase de rectificación operativa. |
 | Consulta del portal | ¿Qué ceremonias e inscripciones puede ver la cuenta después del vínculo? Hoy el portal no las muestra. |
+
+## 17. Solicitudes y listados de la institución
+
+Reglas provisionales del [plan del rol Institución](ME-INSTITUCION.md).
+
+| Concepto | Qué es | Relaciones |
+| --- | --- | --- |
+| Petición institucional | Lo que la institución pide: graduación, cambio, cancelación, corrección de datos, retiro de un graduando, representante o consulta. No programa ni aparta nada. | Pertenece a una institución. Al aprobarse apunta al evento creado, cambiado o unido. |
+| Mensaje de la petición | Pregunta, respuesta o decisión, con persona y fecha. | Pertenece a una petición. |
+| Confirmación de listado | Quién confirmó, cuándo y cuántos inscritos había. | Pertenece a un evento. Si algo cambia después, deja de estar vigente y no se borra. |
+| Revisión de listado | Fila que coincide con una persona que la institución no puede cambiar. | Pertenece a una ceremonia. La decide Administración. |
+
+- Una petición pasa por borrador, en revisión y falta un dato. Termina aprobada, no aprobada o retirada.
+- Solo cabe un cambio en revisión por graduación. Si la programación cambió mientras tanto, la aprobación se detiene.
+- Aprobar usa `ProgramarEvento` y `ModificarEvento`. No hay otra forma de programar.
+- La persona se reconoce por su documento, nunca por el nombre. Sin documento también se inscribe.
+- Guardar un listado entra completo o no entra. Subir otro archivo nunca borra a nadie.
+- Lo esperado nunca se suma a lo inscrito.

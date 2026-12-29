@@ -1,34 +1,26 @@
-"use client";
+import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Toaster as Sonner } from "sonner"
 
-const Toaster = ({
-  ...props
-}) => {
+const icono = Icono => <Icono aria-hidden="true" className="size-5" />
+
+/** Avisos breves. El color y el icono salen del tipo: verde, azul, ámbar o rojo. Se piden con `avisar`. Van arriba para no tapar los botones de guardar. */
+const Toaster = props => {
   const { theme = "system" } = useTheme()
 
   return (
-    (<Sonner
+    <Sonner
       theme={theme}
-      duration={4000}
+      duration={6000}
       closeButton
-      position="bottom-right"
+      position="top-right"
+      offset={{ top: 76, right: 24 }}
+      mobileOffset={{ top: 72, left: 16, right: 16 }}
       containerAriaLabel="Avisos"
-      className="toaster group"
-      toastOptions={{
-        closeButtonAriaLabel: "Cerrar aviso",
-        classNames: {
-          closeButton: "after:absolute after:inset-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2",
-          toast:
-            "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
-          description: "group-[.toast]:text-muted-foreground",
-          actionButton:
-            "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
-          cancelButton:
-            "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
-        },
-      }}
-      {...props} />)
+      className="toaster"
+      icons={{ success: icono(CircleCheck), info: icono(Info), warning: icono(TriangleAlert), error: icono(CircleAlert) }}
+      toastOptions={{ closeButtonAriaLabel: "Cerrar aviso", classNames: { toast: "aviso-breve" } }}
+      {...props} />
   );
 }
 

@@ -25,7 +25,7 @@ class RechazoInstitucional extends FormRequest
             'motivo' => ['bail', 'required', 'string', 'min:12', 'max:500', 'regex:/\A[^\p{C}]+\z/u',
                 function ($campo, $valor, $fallar): void {
                     if (is_string($valor) && preg_match('/\p{L}/u', $valor) !== 1) {
-                        $fallar('Escribe el motivo del rechazo con un texto claro.');
+                        $fallar('Escribe el motivo con un texto claro.');
                     }
                 }],
         ];
@@ -45,9 +45,9 @@ class RechazoInstitucional extends FormRequest
     public function messages(): array
     {
         return [
-            'motivo.required' => 'Escribe el motivo del rechazo.',
-            'motivo.min' => 'Escribe el motivo del rechazo con un texto claro.',
-            'motivo.*' => 'Escribe el motivo del rechazo con un texto claro de hasta 500 caracteres.',
+            'motivo.required' => 'Escribe el motivo.',
+            'motivo.min' => 'Escribe el motivo con un texto claro.',
+            'motivo.*' => 'Escribe el motivo con un texto claro de hasta 500 caracteres.',
         ];
     }
 }

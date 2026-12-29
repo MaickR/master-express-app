@@ -96,9 +96,10 @@ function ResumenReporte({ actorId }) {
     const signal = AbortSignal.timeout(20000);
     const fresco = await (await solicitar('/api/administracion/resumen', signal)).json();
     await comprobar(signal);
-    const generado = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota', dateStyle: 'short', timeStyle: 'medium' }).format(new Date());
+    const generado = new Date().toISOString();
+    const hoy = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota', dateStyle: 'short' }).format(new Date());
     const { crearLibro, descargarLibro, fechaArchivo } = await import('./libro-operativo');
-    descargarLibro(`reporte_resumen_operativo_historico_al_${fechaArchivo(generado)}.xlsx`, crearLibro({
+    descargarLibro(`reporte_resumen_operativo_historico_al_${fechaArchivo(hoy)}.xlsx`, crearLibro({
       titulo, generado, filtros: { Período: 'Acumulado de toda la operación hasta la generación' },
       encabezados: ['Indicador', 'Cantidad'], filas: indicadores(fresco).map(([k, v]) => [k, v ?? 'Sin información disponible']), totales: [],
     }));
@@ -251,7 +252,7 @@ function InformeGraduandos({ actorId }) {
       columnas={['Identificador', 'Nombre', 'Vinculado', 'Inscripciones']} consultar={listarGraduandos}
       mostrar={fila => <><p className="break-words font-semibold">{fila.nombre_completo}</p><p className="text-sm text-muted-foreground">{fila.vinculado ? 'Cuenta vinculada' : 'Sin vínculo de cuenta'}</p></>}
       presentar={datos => datos.filas.map(fila => [String(fila.id), fila.nombre, fila.vinculado ? 'Sí' : 'No', fila.inscripciones])}>
-      <label>Buscar graduando<Input placeholder="Ejemplo: María Gómez" name="buscar" type="search" maxLength={150} /></label>
+      <label>Buscar graduando<Input placeholder="Busca por nombre" name="buscar" type="search" maxLength={150} /></label>
       <label>Institución<select name="institucion_id" className={estilo}><option value="">Todas</option>
         {instituciones.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre}</option>)}
       </select></label>

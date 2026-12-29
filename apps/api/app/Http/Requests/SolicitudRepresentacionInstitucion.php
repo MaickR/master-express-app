@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Servicios\Celular;
 use Illuminate\Validation\Validator;
 
 class SolicitudRepresentacionInstitucion extends SolicitudRegistroInstitucion
@@ -12,10 +13,13 @@ class SolicitudRepresentacionInstitucion extends SolicitudRegistroInstitucion
             return;
         }
         $ajustes = [];
-        foreach (['razon_social', 'nit', 'sede', 'representante', 'telefono', 'tipo'] as $campo) {
+        foreach (['razon_social', 'nit', 'sede', 'representante', 'telefono', 'tipo', 'cargo', 'ciudad'] as $campo) {
             if (is_string($valor = $this->json($campo))) {
                 $ajustes[$campo] = trim($valor);
             }
+        }
+        if (isset($ajustes['telefono'])) {
+            $ajustes['telefono'] = Celular::normalizar($ajustes['telefono']);
         }
         if ($ajustes !== []) {
             $this->merge($ajustes);

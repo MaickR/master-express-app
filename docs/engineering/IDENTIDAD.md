@@ -31,7 +31,7 @@ La preparación operativa de Vendedor conserva el contexto de la ceremonia. La i
 ## Pendiente para etapas posteriores
 
 - Definir el alta productiva y la verificación de correo del personal interno.
-- El alta y la aprobación provisional de un representante requieren correo verificado y un vínculo activo con institución y sede. El rol `institucion` opera en ese ámbito. La evidencia adicional y la cardinalidad definitiva siguen abiertas. Véanse [ME-REG2A](../historial/ME-REG2A.md) y el [contrato del portal](../product/ME-DOMINIO-V1.md).
+- Un representante opera con correo verificado y un vínculo activo: Principal en toda la institución o Apoyo en sus sedes. Administración aprueba, suspende y reactiva. Quién puede representar sigue abierto en la pregunta 54. Véanse [ME-INSTITUCION](../product/ME-INSTITUCION.md) y [Permisos](../product/ME-PERMISOS.md#institución).
 - La anulación de un vínculo activo exige un administrador, un motivo y confirmación. Conserva la evidencia y no mueve inscripciones. La cardinalidad, la evidencia adicional y el traslado entre ceremonias siguen abiertos. El perfil de graduando y la relación con el comprador siguen separados.
 - Acordar la matriz de permisos, el actor que puede asignar o revocar roles y las relaciones que determinan acceso por institución y ceremonia. Las Policies deben validar la operación y el registro con esos vínculos, aunque la cuenta ya tenga un rol.
 

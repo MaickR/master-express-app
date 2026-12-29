@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['nombre'])]
 class Sede extends Model
 {
-    public const string AMBITO_INSTITUCIONAL = 'Ámbito institucional (sin sede declarada)';
+    /** La que recibe una institución que no declaró ninguna. */
+    public const string PRINCIPAL = 'Principal';
 
     protected $table = 'sedes';
 

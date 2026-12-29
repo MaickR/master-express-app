@@ -104,14 +104,14 @@ export function UbicacionesDeCuenta({ actorId, cuentaId, nombre, disponible }) {
     {libres.length > 0 && <form className="panel-busqueda" onSubmit={evento => { evento.preventDefault(); if (elegida && disponible) { fijarAviso(''); conceder.mutate(); } }}>
       <label htmlFor={base + 'ubicacion'}>Dar acceso a
         <select id={base + 'ubicacion'} className={control} value={elegida} onChange={evento => fijarElegida(evento.target.value)}>
-          <option value="">Elige una ubicación</option>
+          <option value="" className="texto-indicacion">Elige una ubicación</option>
           {libres.map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}
         </select>
       </label>
       <button type="submit" className={primario} disabled={!elegida || !disponible || conceder.isPending}>{conceder.isPending ? 'Concediendo…' : 'Conceder ubicación'}</button>
     </form>}
     {aviso && <p role="status">{aviso}</p>}
-    <ConfirmacionAccion abierta={revocacion !== null} cambiar={abierta => { if (!abierta) fijarRevocacion(null); }} titulo="Retirar acceso a la ubicación" accion="Retirar acceso"
+    <ConfirmacionAccion abierta={revocacion !== null} cambiar={abierta => { if (!abierta) fijarRevocacion(null); }} peligro titulo="Retirar acceso a la ubicación" accion="Retirar acceso"
       descripcion={revocacion ? `${nombre} dejará de ver y registrar movimientos en ${revocacion.ubicacion}. Lo registrado antes se conserva.` : ''}
       confirmar={() => revocacion && revocar.mutate(revocacion.id)} />
   </section>;
@@ -161,18 +161,18 @@ function GestionUbicaciones({ actorId }) {
     }}>
       <h3 className="font-semibold sm:col-span-2">Crear una ubicación</h3>
       <label className="grid gap-1 text-sm font-semibold" htmlFor={base + 'nombre'}>Nombre
-        <input id={base + 'nombre'} placeholder="Ejemplo: Bodega principal" className={control} maxLength={80} value={nombre} autoComplete="off" aria-invalid={Boolean(error)} aria-describedby={error ? base + 'nombre-error' : undefined}
+        <input id={base + 'nombre'} placeholder="Escribe el nombre del lugar" className={control} maxLength={80} value={nombre} autoComplete="off" aria-invalid={Boolean(error)} aria-describedby={error ? base + 'nombre-error' : undefined}
           onChange={evento => { fijarNombre(evento.target.value); fijarError(''); }} />
         {error && <span id={base + 'nombre-error'} className="font-semibold text-error">{error}</span>}
       </label>
       <label className="grid gap-1 text-sm font-semibold" htmlFor={base + 'descripcion'}>Descripción (opcional)
-        <input id={base + 'descripcion'} placeholder="Ejemplo: segundo piso, estante 3" className={control} maxLength={160} value={descripcion} autoComplete="off" onChange={evento => fijarDescripcion(evento.target.value)} />
+        <input id={base + 'descripcion'} placeholder="Escribe cómo encontrarlo" className={control} maxLength={160} value={descripcion} autoComplete="off" onChange={evento => fijarDescripcion(evento.target.value)} />
       </label>
       <button type="submit" className={primario + ' justify-self-start'} disabled={crear.isPending}>{crear.isPending ? 'Creando…' : 'Crear ubicación'}</button>
     </form>
     <p className="text-sm text-muted-foreground">Para que una cuenta Taller registre movimientos, dale acceso a la ubicación en «Acceso de Taller».</p>
     {aviso && <p role="status">{aviso}</p>}
-    <ConfirmacionAccion abierta={inactivar !== null} cambiar={abierta => { if (!abierta) fijarInactivar(null); }} titulo="Inactivar ubicación" accion="Inactivar"
+    <ConfirmacionAccion abierta={inactivar !== null} cambiar={abierta => { if (!abierta) fijarInactivar(null); }} peligro titulo="Inactivar ubicación" accion="Inactivar"
       descripcion={inactivar ? `${inactivar.nombre} dejará de admitir movimientos nuevos. Sus existencias e historial se conservan.` : ''}
       confirmar={() => inactivar && editar.mutate({ fila: inactivar, activa: false })} />
   </section>;

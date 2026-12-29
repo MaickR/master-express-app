@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { useState } from 'react';
 import { ArchiveRestore } from 'lucide-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -28,7 +28,7 @@ export default function PapeleraPaquetes({ actorId }) {
   const restaurar = useMutation({
     mutationFn: restaurarPaquete,
     onSuccess: () => {
-      toast.success('Paquete restaurado como inactivo.');
+      avisar.exito('Paquete restaurado.', 'Quedó inactivo: actívalo cuando quieras venderlo.');
       if (pagina > 1 && consulta.data?.data.length === 1) cambiarPagina(pagina - 1);
       else void consulta.refetch();
     },
@@ -39,7 +39,7 @@ export default function PapeleraPaquetes({ actorId }) {
       descripcion="Consulta los paquetes retirados y restáuralos al catálogo como inactivos." />
     {pendiente && <p role="status">La papelera de paquetes aún no está habilitada en este entorno.</p>}
     {!pendiente && <form {...formulario} className="panel-filtros">
-      <label>Buscar paquete<Input placeholder="Ejemplo: toga y birrete" name="buscar" type="search" maxLength={120} /></label>
+      <label>Buscar paquete<Input placeholder="Busca por nombre" name="buscar" type="search" maxLength={120} /></label>
       <label>Retirado desde<CampoFecha name="desde" /></label>
       <label>Retirado hasta<CampoFecha name="hasta" aria-invalid={rangoInvalido} /></label>
       {modificado && <Button type="reset" variant="outline">Limpiar filtros</Button>}

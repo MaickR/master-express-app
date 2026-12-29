@@ -2,8 +2,11 @@
 
 namespace App\Actions;
 
+use App\Jobs\AvisarCambioDirecto;
 use App\Models\Ceremonia;
 use App\Models\Evento;
+use App\Models\MovimientoGraduacion;
+use App\Models\PeticionMensaje;
 use App\Models\User;
 use Closure;
 use Illuminate\Support\Arr;
@@ -13,9 +16,12 @@ use Illuminate\Validation\ValidationException;
 
 class ModificarEvento
 {
-    public function actualizar(User $actor, string $id, array $datos): Evento
+    /** Con «avisar», la institución recibe un correo si cambia la fecha, la hora o el lugar. Lo que viene de una solicitud ya tiene su respuesta. */
+    public function actualizar(User $actor, string $id, array $datos, bool $avisar = false): Evento
     {
-        return $this->conBloqueo($actor, $id, 'update', function (Evento $evento) use ($datos): void {
+        $movimiento = null;
+        $evento = $this->conBloqueo($actor, $id, 'update', function (Evento $evento, User $actorVigente) use ($datos, &$movimiento): void {
+            $movimiento = null;
             $hoy = Evento::fechaOperativa();
             abort_unless(in_array($evento->estado($hoy), ['proximo', 'en_ejecucion'], true), 409, 'Solo se puede editar la programación activa.');
             abort_if($evento->revision !== (int) $datos['revision'], 409, 'Alguien actualizó el evento. Abre el formulario de nuevo para ver los cambios.');
@@ -24,6 +30,7 @@ class ModificarEvento
                 throw ValidationException::withMessages(['evento.fecha' => 'Selecciona hoy o una fecha futura en Colombia.']);
             }
 
+            $antes = $evento->programacion();
             $particularesHabilitados = Ceremonia::disponeDeDatosParticulares();
             foreach ($datos['ceremonias'] ?? [] as $indice => $cambio) {
                 $particulares = Arr::only($cambio, Ceremonia::CAMPOS_PARTICULARES);
@@ -38,18 +45,35 @@ class ModificarEvento
             $evento->fill(Arr::only($datos, ['fecha', 'lugar', 'graduandos_previstos', 'responsable', 'observaciones']));
             $evento->revision++;
             $evento->saveOrFail();
+            // * Un cambio solo de notas internas no aparece en el historial de la institución.
+            if ($cambios = Evento::cambios($antes, $evento->programacion())) {
+                $movimiento = MovimientoGraduacion::anotar($evento, $actorVigente, PeticionMensaje::MASTER_EXPRESS, 'cambiada', $cambios);
+            }
         });
+        if ($avisar) {
+            AvisarCambioDirecto::encolar($movimiento);
+        }
+
+        return $evento;
     }
 
-    public function cancelar(User $actor, string $id): Evento
+    public function cancelar(User $actor, string $id, bool $avisar = false): Evento
     {
-        return $this->conBloqueo($actor, $id, 'cancel', function (Evento $evento, User $actorVigente): void {
+        $movimiento = null;
+        $evento = $this->conBloqueo($actor, $id, 'cancel', function (Evento $evento, User $actorVigente) use (&$movimiento): void {
+            $movimiento = null;
             if ($evento->cancelado_en !== null) {
                 return;
             }
             abort_unless($evento->estado(Evento::fechaOperativa()) === 'proximo', 409, 'Solo se pueden cancelar eventos futuros.');
             $evento->forceFill(['cancelado_en' => now(), 'cancelado_por' => $actorVigente->id])->saveOrFail();
+            $movimiento = MovimientoGraduacion::anotar($evento, $actorVigente, PeticionMensaje::MASTER_EXPRESS, 'cancelada');
         });
+        if ($avisar) {
+            AvisarCambioDirecto::encolar($movimiento);
+        }
+
+        return $evento;
     }
 
     private function conBloqueo(User $actor, string $id, string $permiso, Closure $operacion): Evento

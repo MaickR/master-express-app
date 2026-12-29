@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\RegistrarAltaOperativa;
+use App\Servicios\DocumentoDeIdentidad;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -23,8 +24,8 @@ class AltasOperativasController extends Controller
             'ceremonia_id' => ['required', 'integer', 'min:1'],
             'nombres' => ['required', 'string', 'max:150', 'regex:/\p{L}/u'],
             'apellidos' => ['required', 'string', 'max:150', 'regex:/\p{L}/u'],
-            'tipo_documento' => ['nullable', 'required_with:numero_documento', 'in:CC,TI'],
-            'numero_documento' => ['nullable', 'required_with:tipo_documento', 'string', 'regex:/^[0-9]{1,30}$/D'],
+            'tipo_documento' => ['nullable', 'required_with:numero_documento', 'in:'.implode(',', DocumentoDeIdentidad::TIPOS)],
+            'numero_documento' => ['nullable', 'required_with:tipo_documento', 'bail', 'string', DocumentoDeIdentidad::reglaNumero($request->input('tipo_documento'))],
             'correo' => ['nullable', 'email', 'max:254'],
         ];
         $datos = $request->validate($reglas);

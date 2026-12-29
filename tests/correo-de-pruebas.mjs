@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { request } from 'node:http';
+import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { claveValida, correoValido, guardado, guardar, variables, variablesGuardadas } from '../scripts/correo-de-pruebas.mjs';
+
+const CLAVE = 're_ClaveFicticiaDePrueba_000';
+const PUERTO = 18026;
+let buzon;
+
+before(async () => {
+  buzon = spawn(process.execPath, [fileURLToPath(new URL('./correo-registro-local.mjs', import.meta.url))],
+    { env: { ...process.env, ME_QA_SMTP_PUERTO: '12526', ME_QA_CORREO_PUERTO: String(PUERTO) }, stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise((listo, fallar) => { buzon.stdout.once('data', listo); buzon.once('exit', fallar); });
+});
+after(() => buzon.kill());
+
+const abrir = (path, headers) => new Promise((listo, fallar) => {
+  request({ host: '127.0.0.1', port: PUERTO, path, headers }, respuesta => { respuesta.resume(); listo(respuesta.statusCode); }).once('error', fallar).end();
+});
+const clic = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' };
+
+test('el buzón se abre con un clic desde otra página y no entrega sus mensajes a otro sitio', async () => {
+  assert.equal(await abrir('/', clic), 200);
+  assert.equal(await abrir('/', { ...clic, 'sec-fetch-dest': 'iframe' }), 403);
+  assert.equal(await abrir('/', { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' }), 403);
+  assert.equal(await abrir('/mensajes', { ...clic, accept: 'application/json' }), 403);
+  assert.equal(await abrir('/mensajes', { origin: 'https://otro.example', accept: 'application/json' }), 403);
+  assert.equal(await abrir('/', { host: 'otro.example' }), 403);
+  assert.equal(await abrir('/mensajes', { accept: 'application/json' }), 200);
+});
+
+test('un enlace partido justo antes de un punto llega completo', async () => {
+  const lineas = ['EHLO local', 'MAIL FROM:<no-reply@example.invalid>', 'RCPT TO:<punto@example.invalid>', 'DATA', 'Subject: Prueba\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nhttp://127.0.0=\r\n..1:5173/activar-institucion#token=3Dabc\r\n\r\n--fin\r\n.', 'QUIT'];
+  await new Promise((listo, fallar) => {
+    const cliente = connect(12526, '127.0.0.1');
+    cliente.on('data', () => { const linea = lineas.shift(); if (linea) cliente.write(linea + '\r\n'); }).once('close', listo).once('error', fallar);
+  });
+  const mensajes = await (await fetch(`http://127.0.0.1:${PUERTO}/mensajes`, { headers: { accept: 'application/json' } })).json();
+  assert.equal(mensajes.find(({ destinatario }) => destinatario === 'punto@example.invalid')?.activacion, 'http://127.0.0.1:5173/activar-institucion#token=abc');
+});
+
+test('solo el correo de pruebas y sus cinco alias reciben correo real', () => {
+  const valores = variables({ correo: 'Persona@bandeja.co', clave: CLAVE });
+  assert.deepEqual(valores.ME_CORREO_DESTINATARIOS.split(','), ['persona@bandeja.co', 'persona+admin@bandeja.co', 'persona+institucion@bandeja.co',
+    'persona+rechazo@bandeja.co', 'persona+graduando@bandeja.co', 'persona+colaborador@bandeja.co']);
+  assert.equal(valores.ME_CORREO_AVISOS_ADMIN, 'persona+admin@bandeja.co');
+  assert.ok(correoValido('persona@bandeja.co') && claveValida(CLAVE));
+  for (const malo of ['persona+otro@bandeja.co', 'persona@example.invalid', 'persona@bandeja.co,otra@bandeja.co', 'persona', '']) assert.ok(!correoValido(malo), malo);
+  for (const mala of ['', 're_corta', `${CLAVE}\nOTRA=1`]) assert.ok(!claveValida(mala));
+});
+
+test('la clave queda cifrada por Windows y se puede quitar', { skip: process.platform !== 'win32' }, async () => {
+  const carpeta = mkdtempSync(join(tmpdir(), 'me-correo-'));
+  const archivo = join(carpeta, 'correo.json');
+  try {
+    assert.equal(guardado(archivo), undefined);
+    await guardar({ correo: 'persona@bandeja.co', clave: CLAVE }, archivo);
+    assert.ok(!readFileSync(archivo, 'utf8').includes(CLAVE));
+    assert.equal((await variablesGuardadas(archivo)).RESEND_API_KEY, CLAVE);
+    await guardar(undefined, archivo);
+    assert.deepEqual(guardado(archivo), {});
+    assert.equal(await variablesGuardadas(archivo), undefined);
+  } finally {
+    rmSync(carpeta, { recursive: true, force: true });
+  }
+});

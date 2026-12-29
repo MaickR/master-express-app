@@ -58,11 +58,12 @@ function NavegacionPanel({ grupos, activo, alSeleccionar, alCerrar }) {
   );
 }
 
-function MarcaPanel() {
+/** Con entidad, bajo la marca va a quién representa la persona. */
+function MarcaPanel({ entidad }) {
   return (
     <div className="panel-marca">
       <img src="/master-express.png" alt="" width="44" height="44" />
-      <span>MasterExpress <strong>Control</strong></span>
+      <span className="min-w-0">MasterExpress <strong>Control</strong>{entidad && <span className="mt-1 block font-normal [overflow-wrap:anywhere]">{entidad}</span>}</span>
     </div>
   );
 }
@@ -71,10 +72,10 @@ function MarcaPanel() {
  * @param {{
  *   grupos: Grupo[], activo: string, rol: string, codigoRol?: string, nombre: string,
  *   alSeleccionar?: (id: string) => void, avatar?: React.ReactNode, alAbrirPerfil?: () => void,
- *   children: React.ReactNode, sincronizacion?: any, estadoRetornoPerfil?: object
+ *   children: React.ReactNode, sincronizacion?: any, estadoRetornoPerfil?: object, avisoAlCerrar?: () => string, entidad?: string
  * }} props
  */
-export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre, alSeleccionar, avatar, alAbrirPerfil, children, sincronizacion, estadoRetornoPerfil, avisoAlCerrar }) {
+export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre, alSeleccionar, avatar, alAbrirPerfil, children, sincronizacion, estadoRetornoPerfil, avisoAlCerrar, entidad }) {
   // * Un panel puede pedir confirmación antes de salir cuando deja algo pendiente; sin aviso, sale como siempre.
   const [avisoSalida, fijarAvisoSalida] = useState("");
   const navegar = useNavigate();
@@ -124,7 +125,7 @@ export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre,
       {codigoRol && identidad && <BienvenidaRol codigo={codigoRol} identidad={identidad} />}
       <a href="#contenido-panel" className="panel-salto">Saltar al contenido</a>
       <aside className="panel-lateral hidden lg:flex">
-        <MarcaPanel />
+        <MarcaPanel entidad={entidad} />
         <NavegacionPanel grupos={grupos} activo={activo} alSeleccionar={alSeleccionar} />
       </aside>
       <div className="min-w-0 flex-1">
@@ -152,7 +153,7 @@ export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre,
                 }}
                 className="panel-menu-movil w-[90vw] max-w-80 gap-0 bg-sidebar p-0 sm:max-w-80 motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none">
                 <SheetTitle className="sr-only">Menú del panel</SheetTitle>
-                <MarcaPanel />
+                <MarcaPanel entidad={entidad} />
                 <NavegacionPanel grupos={grupos} activo={activo} alSeleccionar={alSeleccionar}
                   alCerrar={id => {
                     enfocarAlCerrarMenu.current = id !== activo;

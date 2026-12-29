@@ -26,9 +26,29 @@ El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habili
 | Cambiar instituciones, ceremonias, precios, usuarios o asignaciones | Según su panel | Denegado | Denegado |
 | Confirmar dinero únicamente en almacenamiento local | Denegado | Denegado | Denegado |
 
-Graduando e Institución no reciben facultades nuevas. Taller, código `inventario`, consulta y registra producción solo en las ceremonias concedidas. Administración supervisa esa misma proyección y no recibe una escritura nueva. La [entrega de ME-TAL-F2](../historial/ME-TAL-F2.md) precisa el contrato. La validación comercial del ámbito sigue abierta.
+Graduando no recibe facultades nuevas. Las de Institución están en [su sección](#institución). Taller, código `inventario`, consulta y registra producción solo en las ceremonias concedidas. Administración supervisa esa misma proyección y no recibe una escritura nueva. La [entrega de ME-TAL-F2](../historial/ME-TAL-F2.md) precisa el contrato. La validación comercial del ámbito sigue abierta.
 
 Desde ME-TAL-F3, Taller registra movimientos físicos solo en las ubicaciones que Administración le concede con nombre: conteo inicial, entradas, ingreso desde producción, consumo, daño, inspección, diferencia, apartado, liberación, entrega, préstamo y devolución. Con la concesión de ubicación no se abren ceremonias, y con la de ceremonia no se abren ubicaciones; apartar y despachar exigen las dos. Administración crea, edita e inactiva ubicaciones, concede y revoca su acceso y supervisa existencias y movimientos en lectura, sin escritura física (403). Vendedor, Finanzas, Colaborador, Graduando e Institución no ven el inventario (403). La [entrega de ME-TAL-F3](../historial/ME-TAL-F3.md) precisa el contrato.
+
+## Institución
+
+El rol `institucion` no alcanza por sí solo: hace falta un vínculo activo con la institución. Laravel resuelve institución y sede en cada lectura, conteo, descarga, escritura y reintento (`AmbitoInstitucional`). Lo ajeno y lo inexistente reciben el mismo mensaje. Las reglas salen del [plan del rol](ME-INSTITUCION.md) y siguen provisionales en las [preguntas 54 a 66](ME-PREGUNTAS-ERNESTO.md#preguntas-del-rol-institución).
+
+| Acción | Principal | Apoyo | Administración |
+| --- | --- | --- | --- |
+| Ver graduaciones, graduandos y solicitudes | Toda la institución | Solo sus sedes | Todas |
+| Pedir una graduación o un cambio, responder y retirar lo pedido | Sí | En sus sedes | Decide: aprueba, pide un dato o no aprueba |
+| Pedir la cancelación | Sí | No | Decide |
+| Agregar y renombrar sedes, y proponer representantes | Sí | No | Crea y renombra sedes, invita y aprueba |
+| Agregar, corregir, mover de ceremonia, quitar, subir y confirmar el listado | Sí | En sus sedes | Decide las filas en revisión |
+| Mover o quitar a quien tiene venta, prenda o cuenta | Se pide como solicitud | Se pide como solicitud | Decide |
+| Cambiar nombre, NIT o ciudad | Se pide como solicitud | Se pide como solicitud | Sí |
+| Crear una institución o suspender, limitar y reactivar un acceso | No | No | Sí. Aplica en la siguiente consulta |
+| Ver ventas, saldos, pagos, prendas, responsable, observaciones, correo o teléfono | No | No | Según su matriz |
+
+El documento de un graduando le llega a la institución con solo los últimos cuatro números. Cada dato tiene un dueño: la programación es de Administración, el listado de la institución, las ventas de Vendedor y Finanzas, y las prendas de Taller. La tabla completa está en [Quién manda sobre cada dato](ME-INSTITUCION.md#quién-manda-sobre-cada-dato).
+
+Al aprobar una segunda cuenta para una institución que ya existe, Administración debe escribir cómo comprobó a la persona.
 
 ## Historial y acceso vigente
 

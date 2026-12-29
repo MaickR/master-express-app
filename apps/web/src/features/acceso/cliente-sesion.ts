@@ -41,6 +41,9 @@ export class ErrorSesion extends Error {
     readonly aviso = '',
     /** Mensajes de validación por campo, solo para los campos pedidos por quien llama. */
     readonly mensajes: Readonly<Record<string, string>> = {},
+    /** Qué falta confirmar en un 409 y los datos para preguntarlo. */
+    readonly codigo = '',
+    readonly datos: Readonly<Record<string, unknown>> = {},
   ) {
     super('Falló la operación de sesión.');
   }
@@ -61,6 +64,21 @@ export function leerCsrf(): string {
 }
 
 const camposSesion = ['email', 'password', 'password_confirmation', 'token'];
+
+let sesionAbierta = false;
+let apertura: Promise<void> | undefined;
+
+/**
+ * La primera respuesta de la página fija la cookie de sesión y las demás esperan por ella.
+ * Dos a la vez, sin cookie previa, abren dos sesiones: el token de una no sirve en la otra y Laravel responde 419.
+ */
+async function enSesion(enviar: () => Promise<Response>): Promise<Response> {
+  while (!sesionAbierta && apertura) await apertura;
+  if (sesionAbierta) return enviar();
+  const envio = enviar();
+  apertura = envio.then(() => { sesionAbierta = true; }, () => { apertura = undefined; });
+  return envio;
+}
 
 export async function solicitar(
   ruta: string, signal: AbortSignal, cuerpo?: object, camposValidacion: readonly string[] = camposSesion, csrfVerificado?: string,
@@ -84,7 +102,7 @@ export async function solicitar(
 
   let respuesta: Response;
   try {
-    respuesta = await fetch(origen + ruta, {
+    respuesta = await enSesion(() => fetch(origen + ruta, {
       method: cuerpo ? 'POST' : 'GET',
       headers,
       credentials: 'include',
@@ -92,7 +110,7 @@ export async function solicitar(
       redirect: 'error',
       body: cuerpo ? JSON.stringify(cuerpo) : undefined,
       signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
-    });
+    }));
   } catch {
     throw new ErrorSesion(0);
   }
@@ -113,7 +131,9 @@ export async function solicitar(
       const texto = cuerpo?.errors?.[campo];
       if (Array.isArray(texto) && typeof texto[0] === 'string') mensajes[campo] = texto[0];
     }
-    throw new ErrorSesion(respuesta.status, segundos > 0 && Number.isFinite(segundos) ? segundos : undefined, campos, aviso, mensajes);
+    throw new ErrorSesion(respuesta.status, segundos > 0 && Number.isFinite(segundos) ? segundos : undefined, campos, aviso, mensajes,
+      respuesta.status === 409 && typeof cuerpo?.codigo === 'string' ? cuerpo.codigo : '',
+      respuesta.status === 409 && cuerpo && typeof cuerpo === 'object' ? cuerpo : {});
   }
 
   return respuesta;
@@ -187,7 +207,7 @@ export async function terminarSesion(signal: AbortSignal): Promise<void> {
 }
 
 const rutaSolicitudes = '/api/administracion/solicitudes-institucionales';
-const camposSolicitud = ['motivo', 'solicitud'];
+const camposSolicitud = ['motivo', 'solicitud', 'aprobacion.comprobacion'];
 
 export type EstadoSolicitud = 'pendiente' | 'aprobada' | 'rechazada';
 export type ResumenSolicitud = {
@@ -196,8 +216,12 @@ export type ResumenSolicitud = {
   tipo: 'colegio' | 'universidad';
   razon_social: string;
   nit: string;
+  ciudad: string | null;
   sede: string;
   representante: string;
+  cargo: string | null;
+  origen: string;
+  institucion_existente: boolean;
   email: string;
   telefono: string;
   cuenta_existente: boolean;
@@ -210,28 +234,34 @@ export type DetalleSolicitud = ResumenSolicitud & {
   activada_en: string | null;
   institucion_id: number | null;
   sede_id: number | null;
+  /** Falso cuando el registro dejó la sede en blanco: `sede` trae entonces solo un aviso. */
+  sede_declarada?: boolean;
   acceso_habilitado?: boolean;
   puede_renovar_activacion?: boolean;
   decision: { estado: string; en: string; administrador_id: number | null; responsable?: string | null; motivo: string | null } | null;
   notificacion: { estado: string; detalle: string | null; reintentable?: boolean } | null;
+  comprobacion?: string | null;
+  comparacion?: { mismo_nit: InstitucionComparada | null; parecidas: InstitucionComparada[] };
 };
-export type AmbitoInstitucional = {
-  vinculo_id: number;
+export type InstitucionComparada = z.infer<typeof institucionComparada>;
+export type UnionInstitucional = {
   institucion_id: number;
-  nombre: string | null;
-  tipo: string | null;
-  nit: string | null;
-  sede: { id: number; nombre: string } | null;
-  representante: string | null;
-  correo: string;
-  correo_verificado: boolean;
+  campos: Partial<Record<'nombre' | 'tipo' | 'ciudad', 'guardado' | 'recibido'>>;
+  sede_id?: number;
+  nivel?: 'principal' | 'apoyo';
+  sedes?: number[];
 };
-
 async function leerJson<T>(respuesta: Response, esquema: { safeParse: (dato: unknown) => { success: boolean; data?: T } }): Promise<T> {
   const resultado = esquema.safeParse(await respuesta.json().catch(() => null));
   if (!resultado.success || resultado.data === undefined) throw new ErrorSesion(0);
   return resultado.data;
 }
+
+const institucionComparada = z.object({
+  id: z.number().int(), nombre: z.string(), tipo: z.enum(['colegio', 'universidad']), nit: z.string().nullable(), ciudad: z.string().nullable(),
+  sedes: z.array(z.object({ id: z.number().int(), nombre: z.string() })),
+  graduaciones: z.number().int(), tiene_principal: z.boolean(),
+});
 
 const resumenSolicitud = z.object({
   id: z.number().int(),
@@ -239,8 +269,12 @@ const resumenSolicitud = z.object({
   tipo: z.enum(['colegio', 'universidad']),
   razon_social: z.string(),
   nit: z.string(),
+  ciudad: z.string().nullable(),
   sede: z.string(),
   representante: z.string(),
+  cargo: z.string().nullable(),
+  origen: z.string(),
+  institucion_existente: z.boolean(),
   email: z.string(),
   telefono: z.string(),
   cuenta_existente: z.boolean(),
@@ -262,6 +296,7 @@ const detalleSolicitud = z.object({
     activada_en: z.string().nullable(),
     institucion_id: z.number().int().nullable(),
     sede_id: z.number().int().nullable(),
+    sede_declarada: z.boolean().optional(),
     acceso_habilitado: z.boolean().optional(),
     puede_renovar_activacion: z.boolean().optional(),
     decision: z.object({
@@ -276,22 +311,10 @@ const detalleSolicitud = z.object({
       detalle: z.string().nullable(),
       reintentable: z.boolean().optional(),
     }).nullable(),
+    comprobacion: z.string().nullish(),
+    comparacion: z.object({ mismo_nit: institucionComparada.nullable(), parecidas: z.array(institucionComparada) }).optional(),
   }),
 });
-const ambitoInstitucional = z.object({
-  data: z.array(z.object({
-    vinculo_id: z.number().int().positive(),
-    institucion_id: z.number().int(),
-    nombre: z.string().nullable(),
-    tipo: z.string().nullable(),
-    nit: z.string().nullable(),
-    sede: z.object({ id: z.number().int(), nombre: z.string() }).nullable(),
-    representante: z.string().nullable(),
-    correo: z.string(),
-    correo_verificado: z.boolean(),
-  })),
-});
-
 export async function listarSolicitudesInstitucionales(
   estado: EstadoSolicitud, pagina: number, signal: AbortSignal, buscar = '',
 ) {
@@ -306,10 +329,11 @@ export async function consultarSolicitudInstitucional(id: number, signal: AbortS
   return leerJson(respuesta, detalleSolicitud);
 }
 
-export async function decidirSolicitudInstitucional(id: number, decision: 'aprobacion' | 'rechazo', motivo?: string) {
+export async function decidirSolicitudInstitucional(
+  id: number, decision: 'aprobacion' | 'rechazo', cuerpo: { motivo: string } | { comprobacion: string; union?: UnionInstitucional },
+) {
   const signal = AbortSignal.timeout(15000);
   await solicitar('/sanctum/csrf-cookie', signal);
-  const cuerpo = decision === 'rechazo' ? { motivo } : {};
   const respuesta = await solicitar(`${rutaSolicitudes}/${id}/${decision}`, signal, cuerpo, camposSolicitud);
   return leerJson(respuesta, detalleSolicitud);
 }
@@ -444,11 +468,6 @@ export async function corregirVinculoGraduando(id: number, cuentaId: number, mot
   await solicitar('/sanctum/csrf-cookie', signal);
   const respuesta = await solicitar(`${rutaVinculos}/${id}/correccion`, signal, { motivo, cuenta_id: cuentaId });
   return leerJson(respuesta, correccionVinculo);
-}
-
-export async function consultarMiInstitucion(signal: AbortSignal) {
-  const respuesta = await solicitar('/api/mi-institucion', signal);
-  return leerJson(respuesta, ambitoInstitucional);
 }
 
 export function mensajeSesion(error: unknown): string {

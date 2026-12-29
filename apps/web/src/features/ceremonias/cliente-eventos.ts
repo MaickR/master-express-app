@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ErrorSesion, mensajeSesion, solicitar } from '@/features/acceso/cliente-sesion';
 
-const contratoInstitucion = z.object({ id: z.number().int(), nombre: z.string(), tipo: z.string() });
+const contratoInstitucion = z.object({ id: z.number().int(), nombre: z.string(), tipo: z.string(), nit: z.string().nullish(), ciudad: z.string().nullish() });
 const contratoSede = z.object({ id: z.number().int(), nombre: z.string() });
 const contratoCatalogo = contratoInstitucion.extend({ sedes: z.array(contratoSede) });
 const contratoCeremonia = z.object({
@@ -14,6 +14,7 @@ const contratoCeremonia = z.object({
   programas: z.array(z.string()).optional(),
   lugar: z.string().nullish(),
   graduandos_previstos: z.number().int().nullish(),
+  programas_previstos: z.string().nullish(),
   responsable: z.string().nullish(),
   observaciones: z.string().nullish(),
 });
@@ -31,11 +32,11 @@ const contratoListado = z.object({
   links: z.object({ next: z.string().nullable() }),
 });
 const contratoEventoConCeremonias = contratoEvento.extend({ ceremonias: z.array(contratoCeremonia) });
-const contratoProgramacionInstitucional = contratoListado.extend({ data: z.array(contratoEventoConCeremonias) });
 const contratoDetalle = contratoEventoConCeremonias.extend({
   revision: z.number().int(),
   datos_ceremonias_habilitados: z.boolean().optional(),
   total_inscripciones: z.number().int().optional(),
+  peticion: z.object({ id: z.number().int(), numero: z.string() }).nullable(),
   graduandos_previstos: z.number().int().nullable(),
   responsable: z.string().nullable(),
   observaciones: z.string().nullable(),
@@ -63,7 +64,12 @@ export type AltaEvento = {
   numero_ceremonias: number;
   ceremonias?: { nombre: string | null; hora: string | null }[];
   operation_id: string;
+  confirmar_repetida?: true;
 };
+
+/** Dos colegios pueden llamarse igual: el NIT y la ciudad los distinguen al elegir. */
+export const nombreConSenas = (institucion: { nombre: string; nit?: string | null; ciudad?: string | null }) =>
+  [institucion.nombre, institucion.nit ? 'NIT ' + institucion.nit : 'sin NIT', institucion.ciudad].filter(Boolean).join(' · ');
 
 async function leer<T>(respuesta: Response, contrato: z.ZodType<T>): Promise<T> {
   const resultado = contrato.safeParse(await respuesta.json().catch(() => null));
@@ -83,12 +89,6 @@ export async function consultarEventos(pagina: number, signal: AbortSignal, filt
     await solicitar('/api/eventos?' + parametros, signal), contratoListaOperativa,
   );
   return { eventos: data, hayMas: links.next !== null, total: meta.total, desde: meta.from, hasta: meta.to, fechaOperativa: fecha_operativa, datosCeremonias: datos_ceremonias_habilitados };
-}
-
-export async function consultarProgramacionInstitucional(vinculoId: number, pagina: number, signal: AbortSignal) {
-  const ruta = `/api/mi-institucion/vinculos/${vinculoId}/eventos?page=${pagina}`;
-  const { data, links } = await leer(await solicitar(ruta, signal), contratoProgramacionInstitucional);
-  return { eventos: data, hayMas: links.next !== null };
 }
 
 export async function consultarEvento(eventoId: number, signal: AbortSignal) {

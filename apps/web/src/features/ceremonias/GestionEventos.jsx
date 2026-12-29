@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { AccionIcono, EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { listarInscritosEnCeremonia, mensajeGraduandos } from '@/features/graduandos/cliente-graduandos';
@@ -23,8 +23,10 @@ import {
 } from "@/shared/ui/alert-dialog";
 import DatosEvento from "./datos-evento";
 import { EditorEvento } from "./editor-evento";
+import { serviciosDistintos } from '@/features/institucion/servicios-distintos';
+import { nombresServicios } from '@/features/institucion/solicitudes-contrato';
 import TrabajoDeEvento from "@/features/taller/trabajo-de-evento";
-import { cancelarEvento, consultarEvento, consultarEventos, consultarInstituciones, mensajeEventos } from "./cliente-eventos";
+import { cancelarEvento, consultarEvento, consultarEventos, consultarInstituciones, mensajeEventos, nombreConSenas } from "./cliente-eventos";
 import { CampoFecha } from '@/shared/components/campo-fecha';
 import { SelectorVistas } from "@/shared/components/selector-vistas";
 
@@ -65,7 +67,10 @@ function EstadoConsulta({ consulta, alReintentar = consulta.refetch }) {
   return null;
 }
 
-export default function GestionEventos({ actorId, estadoInicial, ambitoInicial, navegar, regreso }) {
+export default function GestionEventos({ actorId, estadoInicial, ambitoInicial: ambito, navegar, regreso }) {
+  // * «nueva» abre el alta con esa institución ya elegida; no es un filtro.
+  const [{ nueva, ...contexto }] = useState(ambito ?? {});
+  const ambitoInicial = ambito && contexto;
   const [vista, setVista] = useState(regreso?.vista ?? "activa");
   const [pagina, setPagina] = useState(1);
   const [filtros, setFiltros] = useState(() => regreso ? { evento_id: String(regreso.id) } : ambitoInicial ?? (estadoInicial ? { estado: estadoInicial } : {}));
@@ -95,12 +100,12 @@ export default function GestionEventos({ actorId, estadoInicial, ambitoInicial, 
     .flatMap(fila => fila.sedes.map(sede => ({ ...sede, etiqueta: filtros.institucion_id ? sede.nombre : fila.nombre + ' · ' + sede.nombre })));
   const revisarSesion = () => sesion?.comprobar();
 
-  function actualizar(evento, mensaje) {
+  function actualizar(evento, mensaje, queSigue) {
     const claveDetalle = [...clave, "detalle", evento.id];
     if (consultaCliente.getQueryState(claveDetalle)) consultaCliente.setQueryData(claveDetalle, evento);
     void consultaCliente.invalidateQueries({ queryKey: clave });
     if (evento.estado === "cancelado" && pagina > 1 && listado?.eventos.length === 1) setPagina(pagina - 1);
-    toast.success(mensaje);
+    avisar.exito(mensaje, queSigue);
     if (evento.estado === "cancelado") setTimeout(() => encabezado.current?.focus(), 0);
   }
 
@@ -117,7 +122,7 @@ export default function GestionEventos({ actorId, estadoInicial, ambitoInicial, 
     <div className="space-y-6">
       <EncabezadoOperativo ayuda={<AyudaModulo id="eventos" />} titulo="Eventos y ceremonias" icono={CalendarDays} referencia={encabezado}
         descripcion="Organiza la programación, consulta los horarios y revisa el historial de eventos."
-        acciones={<EditorEvento datosCeremonias={listado?.datosCeremonias} catalogo={catalogo} conectado={conectado} clave={clave} alGuardar={actualizar} alVencerSesion={revisarSesion}>
+        acciones={<EditorEvento institucionInicial={nueva && contexto.institucion_id} datosCeremonias={listado?.datosCeremonias} catalogo={catalogo} conectado={conectado} clave={clave} alGuardar={actualizar} alVencerSesion={revisarSesion}>
           <Button type="button"><Plus aria-hidden="true" /> Crear evento</Button>
         </EditorEvento>} />
       {!conectado && <p role="status" className="rounded-md bg-aviso-suave p-3 text-sm text-aviso">Sin conexión. Puedes consultar la información que ya está abierta. Conéctate para actualizarla o guardar cambios.</p>}
@@ -133,13 +138,13 @@ export default function GestionEventos({ actorId, estadoInicial, ambitoInicial, 
         className="panel-filtros items-start">
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="eventos-buscar">Institución, ceremonia o lugar</Label>
-          <Input id="eventos-buscar" placeholder="Ejemplo: Colegio San José" name="buscar" type="search" maxLength={120} />
+          <Input id="eventos-buscar" placeholder="Busca por nombre o lugar" name="buscar" type="search" maxLength={120} />
         </div>
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="eventos-institucion">Institución</Label>
           <select id="eventos-institucion" name="institucion_id" className={selector} value={institucionVisible} disabled={!catalogo.data}>
             <option value="">Todas</option>
-            {catalogo.data?.map(opcion => <option key={opcion.id} value={opcion.id}>{opcion.nombre}</option>)}
+            {catalogo.data?.map(opcion => <option key={opcion.id} value={opcion.id}>{nombreConSenas(opcion)}</option>)}
           </select>
         </div>
         <div className="grid min-w-0 gap-1.5">
@@ -272,10 +277,12 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, regre
                 </header>
                 <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
                   {[
-                    ['Institución', datos.institucion.nombre], ['Sede o ámbito', datos.sede?.nombre || 'General de la institución'],
+                    ['Institución', datos.institucion.nombre], ['Sede', datos.sede?.nombre],
                     ['Fecha', fechaColombiana(datos.fecha)], ['Lugar', datos.lugar], ['Estado', estados[datos.estado].texto],
                     ['Responsable operativo', datos.responsable], ['Ceremonias', datos.numero_ceremonias],
                     ['Graduandos previstos', datos.graduandos_previstos], ['Inscripciones', datos.total_inscripciones],
+                    ...(datos.servicios ? [['Servicios para el día', nombresServicios(datos.servicios, datos.servicio_otro) || 'Ninguno']] : []),
+                    ['Origen', datos.peticion ? 'La pidió la institución (solicitud ' + datos.peticion.numero + ')' : 'La creó Master Express'],
                     ...(datos.cancelado_en ? [['Fecha de cancelación', fechaColombiana(datos.cancelado_en)]] : []),
                   ].map(([etiqueta, valor]) => <div key={etiqueta} className="min-w-0">
                     <dt className="text-muted-foreground">{etiqueta}</dt><dd className="break-words font-medium">{valor ?? 'Sin registrar'}</dd>
@@ -296,9 +303,11 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, regre
                       <div><dt className="font-semibold">Horario</dt><dd>{ceremonia.hora ? <time dateTime={ceremonia.hora}>{horaColombiana(ceremonia.hora)}</time> : "Por definir"}</dd></div>
                       <div><dt className="font-semibold">Graduandos inscritos</dt><dd>{ceremonia.graduandos_vinculados}</dd></div>
                       <div><dt className="font-semibold">Programas de las inscripciones</dt><dd>{ceremonia.programas?.length ? ceremonia.programas.join(", ") : "Sin programas registrados"}</dd></div>
+                      {serviciosDistintos(ceremonia, datos) && <div><dt className="font-semibold">Necesita algo distinto</dt><dd>{nombresServicios(ceremonia.servicios, ceremonia.servicio_otro) || 'Ningún servicio'}</dd></div>}
                       {datos.datos_ceremonias_habilitados && <>
                         <div><dt className="font-semibold">Lugar o auditorio</dt><dd>{ceremonia.lugar ?? 'Sin registrar'}</dd></div>
                         <div><dt className="font-semibold">Graduandos previstos</dt><dd>{ceremonia.graduandos_previstos ?? 'Sin registrar'}</dd></div>
+                        {ceremonia.programas_previstos && <div><dt className="font-semibold">Grados o programas previstos</dt><dd>{ceremonia.programas_previstos}</dd></div>}
                         <div><dt className="font-semibold">Responsable operativo de la ceremonia</dt><dd>{ceremonia.responsable ?? 'Sin registrar'}</dd></div>
                         {ceremonia.observaciones && <div><dt className="font-semibold">Observaciones de la ceremonia</dt><dd className="whitespace-pre-wrap">{ceremonia.observaciones}</dd></div>}
                       </>}
@@ -374,7 +383,7 @@ function ConfirmarCancelacion({ evento, actorId, conectado, alGuardar, alVencerS
     try {
       const actualizado = await cancelacion.mutateAsync();
       setAbierto(false);
-      alGuardar(actualizado, "Evento cancelado. Puedes consultarlo en Historial.");
+      alGuardar(actualizado, "Evento cancelado.", "Lo encuentras en Historial. Las ventas y los pagos no se borraron.");
     } catch (error) {
       if (error instanceof ErrorSesion && error.estado === 401) alVencerSesion();
     } finally {
@@ -392,7 +401,7 @@ function ConfirmarCancelacion({ evento, actorId, conectado, alGuardar, alVencerS
       <AlertDialogContent className="max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
         <AlertDialogHeader>
           <AlertDialogTitle>¿Cancelar este evento?</AlertDialogTitle>
-          <AlertDialogDescription>El evento pasará al historial. Sus ceremonias e inscripciones se conservarán y se cerrarán nuevas inscripciones.</AlertDialogDescription>
+          <AlertDialogDescription>El evento pasará al historial. Sus ceremonias e inscripciones se conservarán y se cerrarán nuevas inscripciones. Avisamos por correo a los representantes de la institución que tengan acceso.</AlertDialogDescription>
         </AlertDialogHeader>
         <TrabajoDeEvento actorId={actorId} eventoId={evento.id} alCancelar />
         {(!conectado || cancelacion.isError) && <p role="alert" className="text-sm text-error">{!conectado ? "Recupera la conexión para confirmar la cancelación." : mensajeEventos(cancelacion.error)}</p>}

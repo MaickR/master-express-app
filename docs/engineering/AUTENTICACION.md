@@ -72,9 +72,25 @@ El correo apunta a `/restablecer-contrasena` con el token y el correo en el frag
 En local se usan únicamente destinatarios `@example.invalid`, el transporte `array` o un sumidero SMTP de bucle local. La suite de navegador levanta su propio sumidero y comprueba el correo sin guardar el mensaje. Para producción:
 
 - Configure `APP_URL` con el origen HTTPS público de la SPA, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true` y `SESSION_DRIVER=database`. Las tablas `sessions`, `jobs`, `failed_jobs` y `password_reset_tokens` deben estar en la base de identidad ya migrada. Use caché compartida para los límites.
+- El correo de producción sale por la conexión web de Resend (`MAIL_MAILER=resend` y `RESEND_API_KEY`), que usa HTTPS y no depende del puerto 465. `TransporteDeCorreoSeguro` conserva sus comprobaciones: exige clave, remitente de un dominio verificado y ninguna opción que desvíe el envío. El SMTP por 465 sigue admitido. Mantenga encendido el trabajador: `php artisan queue:work database --queue=registro-institucion,registro-graduando,cambio-correo,recuperacion`.
 - Configure el [perfil SMTP de Resend](../historial/ME-REG1B-CORREO.md) con el dominio remitente verificado y su clave privada de entorno. Ejecute y supervise `php artisan queue:work database --queue=recuperacion`. El endpoint confirma recepción, por lo que el seguimiento de entrega se realiza en el trabajador y en el proveedor.
 - Mantenga `QUEUE_FAILED_DRIVER=database-uuids` y revise `php artisan queue:failed` junto con los logs del trabajador. Los fallos distinguen entre configuración, preparación del enlace y entrega sin confirmación. Laravel conserva el trabajo cifrado y registra una excepción con un mensaje fijo. El trabajo tiene un solo intento automático. Antes de considerar un reintento manual, confirme con el proveedor si aceptó el mensaje. Una desconexión SMTP puede ocurrir después de la aceptación.
 - Configure proxy, APM y proveedor de correo para excluir cuerpos de autenticación, cookies y credenciales de trazas, y para desactivar la reescritura y seguimiento de enlaces de recuperación. Sirva la SPA en la ruta de restablecimiento y aplique `Referrer-Policy: same-origin` y `Cache-Control: no-store` en la respuesta HTML de esa ruta.
+
+### Correo real en el equipo del propietario
+
+`Probar MasterExpress.cmd` puede enviar por Resend con el mismo camino que producción. `MAIL_MAILER=pruebas` elige según el destinatario: `@example.invalid` va al buzón del equipo y lo demás a Resend, solo si está en `ME_CORREO_DESTINATARIOS`. `CorreoPorDestinatario` repite la comprobación al enviar y no funciona fuera de `local`. El lanzador entrega la clave solo a Laravel y al trabajador; no la escribe en `.env`. También les pasa certificados raíz, porque PHP en Windows no los trae y rechaza la conexión. Los enlaces apuntan a `http://127.0.0.1:5173`: se abren en el mismo equipo.
+
+### Qué correos salen
+
+| Quién | Cuándo |
+| --- | --- |
+| Master Express (`ME_CORREO_AVISOS_ADMIN`) | Registro de institución, graduación nueva, cambio de fecha y cancelación |
+| Institución | Código, invitación o activación, solicitud recibida, aprobada, no aprobada con motivo y «falta un dato» |
+| Representante principal y encargado de la sede | Cambio directo de fecha, hora o lugar, o cancelación, hecho por Administración sin una solicitud (`AvisarCambioDirecto`) |
+| Graduando | Código y recuperación |
+
+Los listados, los borradores y las consultas no envían correo: se responden en el portal. Si un aviso de registro o invitación no logró conectarse con el servicio, Administración puede enviarlo otra vez. Si la conexión se cortó a mitad del envío, no se ofrece repetirlo porque pudo llegar.
 
 Para ME-SEC1 queda validar en preproducción el correo, la configuración real del proxy y la redacción de datos en telemetría, además de formalizar la verificación y custodia del correo de las cuentas internas.
 
@@ -97,7 +113,7 @@ La base preexistente incluye `sessions` y `cache`. El limitador usa caché `data
 
 ## Cuentas ficticias
 
-Desde `apps/api/`, ejecute `php artisan auth:crear-cuenta-prueba`. El comando requiere una terminal interactiva, `APP_ENV=local` y confirma que MySQL abrió `masterexpress_control_dev` en `127.0.0.1`. Solicita nombre ficticio, un correo bajo `example.invalid`, uno o ambos roles internos y una contraseña oculta. Laravel aplica el hash y una transacción conserva la cuenta y sus roles juntos. Un correo existente se rechaza. Las pruebas automatizadas crean sus propias cuentas ficticias dentro de transacciones revertidas en `masterexpress_control_test`.
+Desde `apps/api/`, ejecute `php artisan auth:crear-cuenta-prueba`. El comando requiere una terminal interactiva, `APP_ENV=local` y confirma que MySQL abrió `masterexpress_control_dev` en `127.0.0.1`. Solicita nombre ficticio, un correo bajo `example.invalid`, uno o ambos roles internos y una contraseña oculta. Laravel aplica el hash y una transacción conserva la cuenta y sus roles juntos. Un correo existente se rechaza. Con `--desde-stdin`, `Probar MasterExpress.cmd` crea sus cuentas por la entrada estándar, con las mismas comprobaciones de entorno, base y dominio; admite los cinco roles internos. Las pruebas automatizadas crean sus propias cuentas ficticias dentro de transacciones revertidas en `masterexpress_control_test`.
 
 ## Integración React desde ME-AUTH1B
 
@@ -138,5 +154,7 @@ La aplicación carece de un flujo administrativo aprobado para alta productiva o
 ## Cambio de contraseña y renovación de activación
 
 El cambio voluntario de contraseña desde Mi perfil usa la prueba de identidad de diez minutos registrada al ingresar. Si sigue vigente, el formulario solo pide la contraseña nueva y su confirmación. Si caducó, una sola confirmación con la contraseña actual renueva la prueba y el cambio posterior no vuelve a pedirla. La sesión ordinaria, sin esa prueba, no autoriza el cambio. El servidor revalida la prueba dentro de la transacción. Invalida la recuperación previa, elimina sesiones persistidas y revoca cookies recordadas mediante la versión nueva. Tras el commit, el guard genera un ID de sesión y un CSRF nuevos para la sesión que realizó la operación. La versión y la huella de la credencial de la nueva sesión corresponden al hash actualizado. La sesión actual permanece en Mi perfil. El cambio inicial usa la prueba vigente obtenida durante el ingreso y renueva esa sesión. La recuperación pública y el restablecimiento administrativo aplican revocación completa.
+
+El enlace de activación de una institución, aprobada o invitada, vence a los tres días. Quien se registra recibe además un enlace para consultar el estado de su solicitud en `/estado-solicitud`, que no revela si la institución ya existe. Suspender el vínculo cierra el portal en la siguiente consulta, sin suspender la cuenta.
 
 La solicitud institucional aprobada admite la renovación administrativa de un enlace cuyo vencimiento se comprueba con el registro de emisión. El endpoint exige autorización, vínculo pendiente, correo verificado y destinatario habilitado. El trabajo genera un nuevo enlace, conserva la aprobación original y audita la renovación. El perfil verificado de aceptación usa el origen http://127.0.0.1:5188 para que el titular active desde el mismo equipo. Producción exige un origen público HTTPS configurado. El operador verifica su DNS y certificado al preparar la publicación.

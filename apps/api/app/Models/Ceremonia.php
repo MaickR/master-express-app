@@ -8,10 +8,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Schema;
 
-#[Fillable(['nombre', 'hora', 'orden', 'lugar', 'graduandos_previstos', 'responsable', 'observaciones'])]
+#[Fillable(['nombre', 'hora', 'orden', 'lugar', 'graduandos_previstos', 'programas_previstos', 'responsable', 'observaciones'])]
 class Ceremonia extends Model
 {
-    public const array CAMPOS_PARTICULARES = ['lugar', 'graduandos_previstos', 'responsable', 'observaciones'];
+    public const array CAMPOS_PARTICULARES = ['lugar', 'graduandos_previstos', 'programas_previstos', 'responsable', 'observaciones'];
 
     public static function disponeDeDatosParticulares(): bool
     {
@@ -19,6 +19,11 @@ class Ceremonia extends Model
     }
 
     protected $table = 'ceremonias';
+
+    protected function casts(): array
+    {
+        return ['servicios' => 'array'];
+    }
 
     /** @return BelongsTo<Evento, $this> */
     public function evento(): BelongsTo

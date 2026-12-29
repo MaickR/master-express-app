@@ -1,4 +1,5 @@
 import XLSX from 'xlsx-js-style';
+import { fechaColombiana } from '../../shared/utils/fecha-colombiana.js';
 
 const { utils, write } = XLSX;
 
@@ -35,8 +36,17 @@ export function importeMoneda(cadena) {
   return { moneda: true, valor: importeExcel(cadena) };
 }
 
+/** Un día civil viaja como fecha real de Excel, que se ordena y filtra, y se lee «31 de diciembre de 2026». */
+const formatoFecha = '[$-240A]d" de "mmmm" de "yyyy';
+const esDia = valor => typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(valor) && fechaColombiana(valor) !== '';
+const esInstante = valor => typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(valor);
+const diaExcel = valor => Math.round(Date.parse(valor + 'T00:00:00Z') / 86400000) + 25569;
+/** Fuera de la tabla, cualquier fecha es texto legible. */
+const legible = valor => esDia(valor) || esInstante(valor) ? fechaColombiana(valor) || valor : valor;
+
 function textoVisible(valor) {
   if (valor && typeof valor === 'object') return String(valor.valor ?? valor.v ?? '');
+  if (esDia(valor) || esInstante(valor)) return legible(valor);
   return valor == null ? '' : String(valor);
 }
 
@@ -46,7 +56,8 @@ function celda(valor, estilo) {
       ? { v: valor.valor, t: 'n', z: formatoPeso }
       : { v: celdaSegura(valor.valor), t: 's', s: { alignment: { horizontal: 'right' } } };
   }
-  const limpio = celdaSegura(valor);
+  if (esDia(valor)) return { v: diaExcel(valor), t: 'n', z: formatoFecha, s: { alignment: { horizontal: 'left' } } };
+  const limpio = celdaSegura(legible(valor));
   if (typeof limpio === 'number') return { v: limpio, t: 'n' };
   return { v: limpio, t: 's', ...(estilo ?? (limpio.length > anchoMaximo ? { s: ajustado } : {})) };
 }
@@ -64,18 +75,26 @@ function hoja(filas, estiloPrimeraFila) {
   return ws;
 }
 
+/** Plantilla para llenar: la hoja «Listado» va vacía y el ejemplo queda aparte para que nadie lo suba. */
+export function crearPlantilla({ encabezados, ejemplo }) {
+  const libro = utils.book_new();
+  utils.book_append_sheet(libro, hoja([encabezados], encabezado), 'Listado');
+  utils.book_append_sheet(libro, hoja([encabezados, ...ejemplo], encabezado), 'Ejemplo');
+  return write(libro, { type: 'array', bookType: 'xlsx' });
+}
+
 /**
  * Hoja Registros con encabezado, anchos, autofiltro y formato de pesos. Hoja Resumen con período, filtros y totales.
  * SheetJS 0.18 no escribe paneles congelados: el encabezado no queda fijo al desplazarse.
  */
-export function crearLibro({ titulo, generado, filtros, encabezados, filas, totales }) {
+export function crearLibro({ titulo, generado, filtros, encabezados, filas, totales, conImportes = true }) {
   const libro = utils.book_new();
   const registros = hoja([encabezados, ...filas], encabezado);
   registros['!autofilter'] = { ref: utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(filas.length, 1), c: encabezados.length - 1 } }) };
   utils.book_append_sheet(libro, registros, 'Registros');
   const resumen = hoja([
-    ['Informe', titulo], ['Generado en Bogotá', generado], ...Object.entries(filtros),
-    ['Valores', 'Importes con símbolo $. Los enteros de más de quince dígitos se conservan como texto exacto.'],
+    ['Informe', titulo], ['Generado en Bogotá', legible(generado)], ...Object.entries(filtros).map(([nombre, valor]) => [nombre, legible(valor)]),
+    ...(conImportes ? [['Valores', 'Importes con símbolo $. Los enteros de más de quince dígitos se conservan como texto exacto.']] : []),
     ...totales,
   ]);
   resumen['!cols'] = [{ wch: Math.min(32, resumen['!cols'][0].wch) }, { wch: 60 }];

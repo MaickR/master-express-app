@@ -5,7 +5,10 @@ namespace App\Actions;
 use App\Models\Ceremonia;
 use App\Models\Evento;
 use App\Models\Institucion;
+use App\Models\MovimientoGraduacion;
+use App\Models\PeticionMensaje;
 use App\Models\User;
+use App\Servicios\PorConfirmar;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -38,7 +41,7 @@ class ProgramarEvento
         }
         $huella = hash('sha256', json_encode($huellaEntrada, JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($actor, $institucionId, $sedeId, $ceremonias, $operationId, $programacion, $huella): Evento {
+        return DB::transaction(function () use ($actor, $entrada, $institucionId, $sedeId, $ceremonias, $operationId, $programacion, $huella): Evento {
             // * Serializa los reintentos del actor y coordina el alta con la revocación de su sesión.
             $actorVigente = User::query()->lockForUpdate()->find($actor->id);
             abort_if(! $actorVigente || $actorVigente->version_sesion !== $actor->version_sesion, 401, 'Tu sesión terminó.');
@@ -58,7 +61,7 @@ class ProgramarEvento
                 throw ValidationException::withMessages(['evento.fecha' => 'Selecciona hoy o una fecha futura en Colombia.']);
             }
 
-            $institucion = Institucion::query()->find($institucionId);
+            $institucion = Institucion::query()->lockForUpdate()->find($institucionId);
             if (! $institucion) {
                 throw ValidationException::withMessages(['evento.institucion_id' => 'La institución seleccionada no existe.']);
             }
@@ -66,6 +69,16 @@ class ProgramarEvento
             $sede = $institucion->sedes()->sharedLock()->find($sedeId);
             if (! $sede) {
                 throw ValidationException::withMessages(['evento.sede_id' => 'Selecciona una sede de la institución elegida.']);
+            }
+
+            if (! ($entrada['confirmar_repetida'] ?? false)) {
+                $repetida = Evento::query()->where('institucion_id', $institucion->id)->where('sede_id', $sede->id)
+                    ->whereNull('cancelado_en')->where('fecha', $programacion['fecha'])->first();
+                if ($repetida) {
+                    PorConfirmar::pedir('graduacion_repetida', 'Ya hay una ese día. ¿Es otra?', [
+                        'evento' => ['id' => $repetida->id, 'lugar' => $repetida->lugar, 'ceremonias' => $repetida->ceremonias()->pluck('nombre')],
+                    ]);
+                }
             }
 
             $evento = new Evento($programacion);
@@ -82,6 +95,8 @@ class ProgramarEvento
                 $ceremonia = $evento->ceremonias()->make($datos);
                 throw_unless($ceremonia->save(), RuntimeException::class, 'No se pudo guardar la ceremonia.');
             }
+
+            MovimientoGraduacion::anotar($evento, $actorVigente, PeticionMensaje::MASTER_EXPRESS, 'creada');
 
             return $evento;
         }, 3);

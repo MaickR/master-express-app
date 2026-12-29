@@ -78,7 +78,7 @@ class RegistrosTest extends CasoMySql
         $this->assertDatabaseHas('registros', ['id' => $id, 'actor_id' => $actor->id]);
 
         $this->postJson($this->ruta($ceremonia), $this->entrada($ceremonia, $homonimo))->assertCreated();
-        $this->postJson($this->ruta($otra), $this->entrada($otra, $homonimo))->assertCreated();
+        $this->postJson($this->ruta($otra), $this->entrada($otra, $homonimo) + ['confirmar_mismo_dia' => true])->assertCreated();
         $this->getJson('/api/registros/'.$id)->assertOk()->assertExactJson($respuesta->json());
         $this->getJson('/api/registros?ceremonia_id='.$ceremonia->id)->assertOk()->assertJsonCount(2, 'data');
         $this->getJson('/api/registros?evento_id='.$otra->evento_id)->assertOk()->assertJsonCount(1, 'data');
@@ -110,7 +110,7 @@ class RegistrosTest extends CasoMySql
 
         $this->actingAs($this->administrador, 'web');
         $this->postJson($ruta, $entrada)->assertConflict()->assertJsonMissingPath('data.id');
-        $this->postJson($this->ruta($otra), array_replace($entrada, ['evento_id' => $otra->evento_id]))->assertCreated();
+        $this->postJson($this->ruta($otra), array_replace($entrada, ['evento_id' => $otra->evento_id, 'confirmar_mismo_dia' => true]))->assertCreated();
 
         $original = Registro::query()->findOrFail($datos['data']['id']);
         $this->assertDatabaseCount('registros', 2);
