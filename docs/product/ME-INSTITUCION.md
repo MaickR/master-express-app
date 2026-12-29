@@ -1,6 +1,6 @@
 # Plan del rol Institución
 
-28 dic 2026 · @Mike
+28 dic 2026 · @Mike · actualizado el 29 dic 2026 con las notas de prueba
 
 La institución pide y prepara sus graduaciones desde la app, y Master Express decide. Todo queda sobre la misma ceremonia que ya usan Administración, Vendedor, Finanzas y Taller.
 
@@ -28,6 +28,13 @@ La institución pide y prepara sus graduaciones desde la app, y Master Express d
 Una solicitud no aparta fechas, prendas ni vendedores. Solo al aprobarla nace la ceremonia, y desde ahí cada rol trabaja sobre ese mismo registro.
 
 En la app, **graduación** es el día (fecha, sede y lugar) y **ceremonia** es cada acto de ese día. Una graduación tiene de una a seis ceremonias, como ya funciona hoy en Administración.
+
+| Es del día | Es de cada ceremonia |
+| --- | --- |
+| Fecha, sede, lugar, persona de contacto y su celular | Hora, cantidad esperada, grados o programas y nombre |
+| Servicios, una sola selección | Solo si «Esta ceremonia necesita algo distinto» |
+
+Otra fecha u otra sede es otra solicitud. «Pedir otra con estos datos» copia la sede, los servicios y el contacto; nunca la fecha.
 
 ## Quién crea la institución y la graduación
 
@@ -110,28 +117,28 @@ Responde qué viene y qué falta.
 
 ### 2. Graduaciones
 
-Lista de próximas, realizadas y canceladas, con búsqueda y filtros por sede y año. Las solicitudes que aún no se aprueban salen aparte, para que nadie crea que ya tiene fecha.
+Lista de próximas, realizadas y canceladas, con búsqueda y filtros por sede y año. Las solicitudes que aún no se aprueban salen aparte, con «Esperando respuesta de Master Express», para que nadie crea que ya tiene fecha.
 
 Al abrir una hay tres pestañas:
 
 | Pestaña | Qué muestra | Qué se puede hacer |
 | --- | --- | --- |
 | Información | Fecha, sede, lugar y cada ceremonia con su hora, programas o grados y cantidad | Pedir un cambio, pedir cancelación |
-| Graduandos | Inscritos por ceremonia y estado del listado | Agregar uno, subir Excel, corregir, confirmar, descargar |
+| Graduandos | Inscritos por ceremonia y estado del listado | Agregar uno, subir Excel, corregir, mover de ceremonia, quitar, confirmar, descargar |
 | Movimientos | Solicitudes, respuestas y cambios, con persona y fecha | Consultar |
 
 ### Formulario: Pedir una graduación
 
 Se abre desde Inicio o Graduaciones y tiene cuatro pasos. No se avanza sin completar el anterior, y se puede guardar como borrador.
 
-1. **Cuándo y dónde.** Sede, fecha en calendario sin días pasados, fecha alterna opcional y lugar si ya lo saben.
+1. **Cuándo y dónde.** Sede, fecha en calendario sin días pasados y lugar si ya lo saben. Una sola fecha.
 2. **Ceremonias.** Cuántas son, de una a seis. Por cada una: nombre, hora si la saben, cantidad esperada y programas o grados.
-3. **Qué necesitan.** Fotografía, togas, birretes, estolas u otro, con observaciones. También la persona de contacto y su celular.
-4. **Revisar y enviar.** Resumen completo con «Corregir» en cada parte. Avisa que enviar no reserva la fecha.
+3. **Qué necesitan.** Fotografía, togas, birretes, estolas u otro, para todo el día. Una ceremonia puede pedir algo distinto. También la persona de contacto y su celular. Al aprobar, los servicios quedan en la graduación.
+4. **Revisar y enviar.** Cuatro bloques: cuándo y dónde, cada ceremonia, servicios y contacto, cada uno con «Corregir». Avisa que enviar no reserva la fecha. Al enviar dice la fecha, el número de la solicitud y dónde llega la respuesta.
 
 ### 3. Graduandos
 
-Todos los graduandos de sus ceremonias, buscables por nombre y filtrables por ceremonia, programa y pendiente. En un colegio la columna se llama Grado o grupo; en una universidad, Programa. No aparecen ventas, saldos ni prendas.
+Todos los graduandos de sus ceremonias, buscables por nombre y filtrables por ceremonia, programa y pendiente. En un colegio la columna se llama Grado o grupo; en una universidad, Programa. No aparecen ventas, saldos ni prendas. «Subir el listado» y «Agregar graduando» están aquí y en la pestaña de cada graduación. Sin una graduación aprobada, la pantalla explica por qué no salen.
 
 ### 4. Solicitudes
 
@@ -139,19 +146,19 @@ Todo lo que la institución pidió y lo que respondió Master Express, con núme
 
 ### 5. Mi institución
 
-Datos de la entidad, sedes y representantes. El nombre y el NIT solo se cambian con una solicitud. La cuenta personal, la contraseña y el tema siguen en el menú de perfil, igual que en los demás roles.
+Datos de la entidad, representantes y una tarjeta por sede con sus próximas graduaciones, graduandos y encargado. El Principal agrega y renombra sedes; Administración, igual desde Instituciones. Una institución sin sede queda con «Principal». El nombre y el NIT solo se cambian con una solicitud. La cuenta personal, la contraseña y el tema siguen en el menú de perfil, igual que en los demás roles.
 
 ### Lo que se agrega en Administración
 
 - **Solicitudes de graduación.** Bandeja nueva con lo pedido, lo que ya hay programado ese día y tres botones: Aprobar, Pedir un dato y No aprobar. Aprobar abre el formulario de evento ya lleno, para ajustarlo antes de confirmar.
 - **Cambios.** Muestra cómo está hoy y cómo quedaría. También cuántos inscritos y ventas hay, y si Taller ya empezó.
-- **Instituciones.** Crear una institución, agregar sedes y manejar el acceso de los representantes.
+- **Instituciones.** Crear una institución, agregar y renombrar sedes y manejar el acceso de los representantes.
 
 ## Funciones internas
 
 ### Solicitudes
 
-Una sola mecánica sirve para pedir una graduación, cambiar fecha, hora, lugar o cantidad, cancelar, corregir datos de la institución y hacer una consulta.
+Una sola mecánica sirve para pedir una graduación, cambiar fecha, hora, lugar o cantidad, cancelar, corregir datos de la institución, mover o quitar a un graduando comprometido y hacer una consulta.
 
 | Estado | Qué significa | Quién sigue |
 | --- | --- | --- |
@@ -171,9 +178,9 @@ Una sola mecánica sirve para pedir una graduación, cambiar fecha, hora, lugar 
 
 1. **Elegir la ceremonia y bajar la plantilla.** Trae Nombres, Apellidos, Tipo de documento, Número, Programa o Grado, Correo y Celular. Los dos últimos son opcionales. El botón **?** muestra un ejemplo.
 2. **Subir el archivo.** Se acepta Excel o CSV con otros nombres de columnas, colores o títulos arriba. No se ejecutan fórmulas ni macros.
-3. **Decir qué es cada columna.** La app propone y la persona corrige.
+3. **Emparejar las columnas.** La app lo hace sola y solo pregunta por las que no reconoce.
 4. **Unir programas repetidos.** «Ing. Sistemas» e «INGENIERÍA DE SISTEMAS» se muestran juntos para dejar un solo nombre.
-5. **Revisar fila por fila.** Cada una queda como Lista, Con error, Ya está inscrita o Necesita revisión. Los errores se corrigen ahí mismo.
+5. **Revisar fila por fila.** Cada una queda como Lista, Con error, Ya está inscrita o Necesita revisión. Los errores se corrigen ahí mismo. Se puede quitar una fila o «Quitar todas las repetidas».
 6. **Guardar las listas.** Entran todas juntas o ninguna. Al final se descarga el resumen.
 
 Reglas del listado:
@@ -183,6 +190,8 @@ Reglas del listado:
 - **Sin documento también entra**, marcada como «Falta el documento». Si hay dos nombres iguales en la ceremonia, la app pregunta antes.
 - **Tipos de documento.** Hoy solo se aceptan cédula y tarjeta de identidad. Se suman cédula de extranjería, pasaporte y PPT para no dejar por fuera a extranjeros.
 - **Quitar a alguien** solo se puede si no tiene venta, prenda ni cuenta unida. Si la tiene, se convierte en solicitud.
+- **Mover de ceremonia** sigue la misma regla. La inscripción es la misma, así que su venta, sus prendas y su cuenta van con ella.
+- **Quien ya está en otra ceremonia** de la misma institución que no ha pasado se avisa al subir o agregar, con «Mover a esta» o «Va en las dos». De otra institución no se dice nada.
 
 ### Confirmar el listado
 
@@ -196,7 +205,7 @@ Cuando está completo, el representante toca «Confirmar listado» y queda escri
 | Listados | Sí | Sí |
 | Pedir graduaciones y cambios | Sí | Sí |
 | Pedir cancelación | Sí | No |
-| Agregar sedes y proponer representantes | Sí | No |
+| Agregar y renombrar sedes, y proponer representantes | Sí | No |
 
 - Una sola persona puede manejar todo: por defecto, el primero que se aprueba es Principal.
 - Nadie entra solo por saber el NIT. Quien pida representar una institución que ya existe queda pendiente, y el Principal actual recibe un aviso.
@@ -205,7 +214,15 @@ Cuando está completo, el representante toca «Confirmar listado» y queda escri
 
 ### Avisos
 
-Las novedades salen en «Por atender» y en Solicitudes. También se envía correo cuando se aprueba, no se aprueba o falta un dato. Una campana común para todos los roles conviene hacerla en la revisión final, no solo aquí.
+Las novedades salen en «Por atender» y en Solicitudes. Estos son los únicos correos:
+
+| Quién | Cuándo |
+| --- | --- |
+| Master Express | Registro de una institución, graduación nueva, cambio de fecha y cancelación. A la dirección de `ME_CORREO_AVISOS_ADMIN`. |
+| Institución | Invitación o activación, solicitud recibida, aprobada, no aprobada con motivo y «falta un dato» |
+| Graduando | Su código y la recuperación de la contraseña |
+
+Los listados, los borradores y las consultas no envían correo; tampoco pedir que se mueva o se quite a un graduando. Se responden en el portal. Una campana común para todos los roles conviene hacerla en la revisión final, no solo aquí.
 
 ## Relación con los otros roles
 
@@ -293,14 +310,14 @@ Entra todo lo descrito arriba. Esto queda fuera de la V1, aunque está en las no
 
 ## Preguntas para Ernesto
 
-Ninguna frena la construcción. Mientras responde se usa la regla provisional. La lista del proyecto va en la 53, así que estas serían de la 54 a la 64.
+Ninguna frena la construcción. Mientras responde se usa la regla provisional. La lista del proyecto va en la 53, así que estas van de la 54 a la 66.
 
 | Nº | Pregunta | Mientras tanto |
 | --- | --- | --- |
 | 54 | ¿Quién puede representar a un colegio o universidad y cómo lo comprueba usted? | Administración aprueba y escribe cómo lo comprobó. |
 | 55 | ¿Las instituciones le pagan algo directamente a Master Express, o solo pagan las familias? | La institución no ve precios ni pagos. |
 | 56 | ¿Con cuántos días de anticipación se puede pedir una graduación? | Cualquier fecha desde hoy. Administración decide. |
-| 57 | ¿Hasta cuándo se puede cambiar la fecha o el listado? | La fecha, siempre con aprobación. El listado, hasta el día de la ceremonia. |
+| 57 | ¿Hasta cuándo puede la institución cambiar la fecha o el listado? | La fecha, siempre con aprobación. El listado, hasta el día de la ceremonia. |
 | 58 | ¿Qué pasa si se cancela cuando ya hay ventas o prendas preparadas? | Se pide como solicitud y Administración ve lo que ya está en marcha antes de decidir. |
 | 59 | ¿Quién confirma el listado final y qué datos exige: documento, correo, celular? | Confirma el representante. Obligatorios: nombre y programa o grado. El documento se pide, pero no bloquea. |
 | 60 | ¿Se le puede vender a un graduando del listado que no tiene documento? | Sí, porque la institución responde por él. Hoy, si lo agrega un vendedor sin documento, no se puede. |
@@ -308,6 +325,8 @@ Ninguna frena la construcción. Mientras responde se usa la regla provisional. L
 | 62 | ¿Qué número de WhatsApp atiende a las instituciones y en qué horario? | El botón no aparece hasta tener el número. |
 | 63 | ¿Quién consigue la autorización para usar datos de estudiantes menores? | La institución declara que la tiene al subir el listado, y queda registrado quién y cuándo. |
 | 64 | ¿Hay colegios distintos que usan el mismo NIT, por ejemplo de una misma comunidad? | Se registra una institución y cada colegio como sede. |
+| 65 | ¿Qué correo recibe los avisos de Master Express en producción? | El que se escriba en `ME_CORREO_AVISOS_ADMIN`. Sin él no sale ningún aviso y todo sigue en Administración. |
+| 66 | Si mueven a un graduando que ya compró, ¿lo sigue atendiendo el mismo vendedor? | La venta va con la persona. Administración revisa en Asignaciones quién atiende la ceremonia nueva. |
 
 La 63 debe revisarla un abogado antes de cargar estudiantes reales. La [Ley 1581 de 2012](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981), artículo 7, restringe de forma especial el uso de datos de menores.
 

@@ -32,16 +32,16 @@ Desde ME-TAL-F3, Taller registra movimientos físicos solo en las ubicaciones qu
 
 ## Institución
 
-El rol `institucion` no alcanza por sí solo: hace falta un vínculo activo con la institución. Laravel resuelve institución y sede en cada lectura, conteo, descarga, escritura y reintento (`AmbitoInstitucional`). Lo ajeno y lo inexistente reciben el mismo mensaje. Las reglas salen del [plan del rol](ME-INSTITUCION.md) y siguen provisionales en las [preguntas 54 a 64](ME-PREGUNTAS-ERNESTO.md#preguntas-del-rol-institución).
+El rol `institucion` no alcanza por sí solo: hace falta un vínculo activo con la institución. Laravel resuelve institución y sede en cada lectura, conteo, descarga, escritura y reintento (`AmbitoInstitucional`). Lo ajeno y lo inexistente reciben el mismo mensaje. Las reglas salen del [plan del rol](ME-INSTITUCION.md) y siguen provisionales en las [preguntas 54 a 66](ME-PREGUNTAS-ERNESTO.md#preguntas-del-rol-institución).
 
 | Acción | Principal | Apoyo | Administración |
 | --- | --- | --- | --- |
 | Ver graduaciones, graduandos y solicitudes | Toda la institución | Solo sus sedes | Todas |
 | Pedir una graduación o un cambio, responder y retirar lo pedido | Sí | En sus sedes | Decide: aprueba, pide un dato o no aprueba |
 | Pedir la cancelación | Sí | No | Decide |
-| Agregar sedes y proponer representantes | Sí | No | Crea sedes, invita y aprueba |
-| Agregar, corregir, quitar, subir y confirmar el listado | Sí | En sus sedes | Decide las filas en revisión |
-| Quitar a quien tiene venta, prenda o cuenta | Se pide como solicitud | Se pide como solicitud | Decide |
+| Agregar y renombrar sedes, y proponer representantes | Sí | No | Crea y renombra sedes, invita y aprueba |
+| Agregar, corregir, mover de ceremonia, quitar, subir y confirmar el listado | Sí | En sus sedes | Decide las filas en revisión |
+| Mover o quitar a quien tiene venta, prenda o cuenta | Se pide como solicitud | Se pide como solicitud | Decide |
 | Cambiar nombre, NIT o ciudad | Se pide como solicitud | Se pide como solicitud | Sí |
 | Crear una institución o suspender, limitar y reactivar un acceso | No | No | Sí. Aplica en la siguiente consulta |
 | Ver ventas, saldos, pagos, prendas, responsable, observaciones, correo o teléfono | No | No | Según su matriz |
