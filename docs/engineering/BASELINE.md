@@ -43,6 +43,7 @@ También existen `/MiPerfil`, `/recuperar-contrasena`, `/restablecer-contrasena`
 | Pruebas Feature | 48 pruebas, sin SQL. |
 | Pruebas MySQL | 48 clases, cada una sobre una base temporal. |
 | Suites de Chrome de Administrador y eventos | Fallan desde antes: no cierran la bienvenida y esperan campos anteriores. Pendientes de actualizar. |
+| `tests/registro-graduando.mjs` | Espera los textos y pasos del registro anterior. Pendiente de actualizar. |
 | `npm audit` | 4 vulnerabilidades: `react-router`, `react-router-dom` y `zod` piden una versión mayor; `xlsx`, solo para pruebas, no tiene arreglo publicado. |
 
 ## Límites conocidos
