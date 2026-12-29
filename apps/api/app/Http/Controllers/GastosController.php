@@ -83,7 +83,7 @@ class GastosController extends Controller
                     'id' => $evento->id,
                     'institucion_id' => $evento->institucion_id,
                     'nombre' => implode(' · ', array_filter([$evento->institucion->nombre,
-                        $evento->fecha->toDateString(), $evento->sede?->nombre, $evento->lugar])),
+                        Evento::fechaLarga($evento->fecha->toDateString()), $evento->sede?->nombre, $evento->lugar])),
                     'ceremonias' => $evento->ceremonias->map->only(['id', 'nombre'])->values(),
                 ]),
             'categorias' => Gasto::query()->select('categoria')->distinct()->orderBy('categoria')->pluck('categoria'),

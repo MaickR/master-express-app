@@ -23,10 +23,18 @@ const ESQUEMA = 'masterexpress_control_dev'; // Nombre que exige auth:crear-cuen
 const PUERTO = 3399;
 const PUERTOS_DE_LA_APLICACION = [8000, 5173, 8026, 2526];
 const CUENTAS = [
-  { rol: 'administrador', titulo: 'Administrador', nombres: 'Ada', apellidos: 'Administradora Ficticia', correo: 'administrador@example.invalid' },
-  { rol: 'vendedor', titulo: 'Vendedor', nombres: 'Valentín', apellidos: 'Vendedor Ficticio', correo: 'vendedor@example.invalid' },
-  { rol: 'finanzas', titulo: 'Finanzas', nombres: 'Fabiola', apellidos: 'Finanzas Ficticia', correo: 'finanzas@example.invalid' },
-  { rol: 'inventario', titulo: 'Taller', nombres: 'Tomás', apellidos: 'Taller Ficticio', correo: 'taller@example.invalid' },
+  { rol: 'administrador', titulo: 'Administrador', nombres: 'Ada', apellidos: 'Administradora Ficticia', correo: 'administrador@example.invalid', para: 'decide solicitudes, programa eventos y ve toda la operación' },
+  { rol: 'vendedor', titulo: 'Vendedor', nombres: 'Valentín', apellidos: 'Vendedor Ficticio', correo: 'vendedor@example.invalid', para: 'vende paquetes y registra recibos en las ceremonias que le asignaron' },
+  { rol: 'finanzas', titulo: 'Finanzas', nombres: 'Fabiola', apellidos: 'Finanzas Ficticia', correo: 'finanzas@example.invalid', para: 'confirma recibos, paga gastos y mira la cartera' },
+  { rol: 'inventario', titulo: 'Taller', nombres: 'Tomás', apellidos: 'Taller Ficticio', correo: 'taller@example.invalid', para: 'prepara, presta y recibe prendas' },
+];
+// Las crea datos:cargar-ejemplo junto con sus datos.
+const CUENTAS_DE_EJEMPLO = [
+  { rol: 'colegio', titulo: 'Institución · colegio', correo: 'colegio@example.invalid', para: 'pide graduaciones y sube el listado del Colegio Los Almendros' },
+  { rol: 'universidad', titulo: 'Institución · universidad', correo: 'universidad@example.invalid', para: 'representante principal de la Universidad del Litoral, con dos sedes' },
+  { rol: 'apoyo', titulo: 'Institución · apoyo de una sede', correo: 'apoyo@example.invalid', para: 'ayuda en la Sede Centro de la universidad y solo ve esa sede' },
+  { rol: 'graduando', titulo: 'Graduando', correo: 'graduando@example.invalid', para: 'cuenta unida a su registro: ve su ceremonia y sus datos' },
+  { rol: 'colaborador', titulo: 'Colaborador', correo: 'colaborador@example.invalid', para: 'registra graduandos y ve solo los que registró' },
 ];
 
 if (process.platform !== 'win32' || !process.env.LOCALAPPDATA) salir('Este lanzador es para Windows.');
@@ -85,11 +93,29 @@ async function preparar() {
   await artisan(['migrate', '--seed', '--force', '--no-interaction'], 'preparar las tablas');
   if (nueva) {
     await artisan(['auth:crear-cuenta-prueba', '--desde-stdin'], 'crear las cuentas de prueba',
-      JSON.stringify(CUENTAS.map(({ titulo: _, ...cuenta }) => ({ ...cuenta, clave: configuracion.cuentas[cuenta.rol] }))));
+      JSON.stringify(CUENTAS.map(({ titulo: _, para: __, ...cuenta }) => ({ ...cuenta, clave: configuracion.cuentas[cuenta.rol] }))));
     configuracion.lista = true;
     guardarConfiguracion();
   }
+  await cargarEjemplo();
   escribirClaves();
+}
+
+/** Agrega los datos ficticios una sola vez, sin tocar lo que ya hay. Si no se puede, MasterExpress abre igual. */
+async function cargarEjemplo() {
+  if (configuracion.ejemplo) return;
+  // Las claves se guardan antes: si la ventana se cierra a mitad, la próxima vez son las mismas.
+  for (const { rol } of CUENTAS_DE_EJEMPLO) configuracion.cuentas[rol] ??= claveLegible();
+  guardarConfiguracion();
+  const claves = Object.fromEntries(CUENTAS_DE_EJEMPLO.map(({ rol }) => [rol, configuracion.cuentas[rol]]));
+  console.log('Se agregan datos ficticios para que ningún rol se vea vacío. Tarda cerca de medio minuto.');
+  try {
+    await artisan(['datos:cargar-ejemplo'], 'agregar los datos de ejemplo', JSON.stringify(claves));
+    configuracion.ejemplo = true;
+    guardarConfiguracion();
+  } catch (error) {
+    console.error(`No se agregaron los datos de ejemplo. Lo que ya tenías sigue igual.\n${error.message}\n`);
+  }
 }
 
 async function abrir() {
@@ -120,6 +146,7 @@ async function empezarDeCero() {
   await apagarInstanciaAnterior();
   if (configuracion) {
     configuracion.lista = false;
+    configuracion.ejemplo = false;
     guardarConfiguracion();
   }
   borrarDatos();
@@ -232,7 +259,7 @@ function escribirClaves() {
     'CUENTAS DE PRUEBA DE MASTEREXPRESS CONTROL', '',
     'Entra en http://127.0.0.1:5173/ con «Probar MasterExpress.cmd» abierto.',
     'Los correos llegan al buzón de prueba: http://127.0.0.1:8026/', '',
-    ...CUENTAS.flatMap(({ rol, titulo, correo }) => [titulo, `  Correo:     ${correo}`, `  Contraseña: ${configuracion.cuentas[rol]}`, '']),
+    ...[...CUENTAS, ...(configuracion.ejemplo ? CUENTAS_DE_EJEMPLO : [])].flatMap(({ rol, titulo, correo, para }) => [titulo, `  Sirve para: ${para}`, `  Correo:     ${correo}`, `  Contraseña: ${configuracion.cuentas[rol]}`, '']),
     ...(guardado()?.correo ? ['CORREO REAL DE PRUEBA', '  Con estas direcciones los mensajes llegan a tu buzón, por Resend:',
       ...Object.entries(ALIAS).map(([alias, uso]) => `  ${conAlias(guardado().correo, alias)}  para ${uso}`), '  Se cambia con «Cambiar correo de pruebas.cmd».', ''] : []),
     'Son cuentas ficticias: solo sirven en este equipo. Si cambias una contraseña dentro de la aplicación, aquí queda la anterior.', '',

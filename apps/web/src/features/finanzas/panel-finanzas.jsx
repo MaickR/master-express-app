@@ -19,7 +19,7 @@ import { GastosPendientes, PagoGasto } from './pagos-gastos';
 import Conciliacion from './conciliacion';
 
 const InformeVentas = lazy(() => import('@/features/reportes/Reportes').then(m => ({ default: m.InformeVentas })));
-const hora = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' });
+const hora = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit' });
 
 function grupos(gastos) {
   const destinos = [

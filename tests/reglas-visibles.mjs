@@ -25,6 +25,13 @@ test('los avisos breves salen por avisar, con qué pasó y qué sigue', () => {
   assert.deepEqual(sinSeguir, []);
 });
 
+test('un texto que arma la API lleva la fecha en palabras', () => {
+  const api = fileURLToPath(new URL('../apps/api/app/', import.meta.url));
+  const php = carpeta => readdirSync(carpeta).flatMap(nombre => { const ruta = join(carpeta, nombre); return statSync(ruta).isDirectory() ? php(ruta) : nombre.endsWith('.php') ? [ruta] : []; });
+  const crudas = php(api).filter(ruta => /' · '[^;=]{0,200}(?<!fechaLarga\(\$\w+->fecha)->toDateString\(\)/.test(readFileSync(ruta, 'utf8')));
+  assert.deepEqual(crudas.map(ruta => relative(api, ruta)), []);
+});
+
 test('el celular son diez dígitos: quita espacios, signos y +57', () => {
   for (const escrito of ['3001234567', '300 123 4567', '+57 300 123 4567', '0057-300-123-4567', '(300) 123.4567']) assert.equal(soloCelular(escrito), '3001234567');
   assert.equal(soloCelular('300123456789'), '3001234567');
