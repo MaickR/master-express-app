@@ -49,7 +49,7 @@ function Tarea({ icono: Icono, cantidad, singular, plural, ayuda, importe, desti
 function SinCifras({ mensaje }) {
   return <>
     <div role="alert" className="space-y-1 rounded-xl bg-error-suave p-4 text-error">
-      <h2 className="font-bold">{mensaje}</h2><p>Las cifras no están disponibles. Intenta consultar de nuevo.</p>
+      <h2 className="aviso-linea font-bold">{mensaje}</h2><p>Las cifras no están disponibles. Intenta consultar de nuevo.</p>
     </div>
     <section className="rounded-xl border bg-card p-4">
       <h2 className="mb-3 text-lg font-bold">Por atender</h2>
@@ -141,7 +141,7 @@ export default function PanelFinanzas({ identidad }) {
   else if (vista === 'panel') contenido = <Inicio retorno={nav.contexto?.retorno} identidad={identidad} consulta={panel} impedimento={impedimento} reintentar={reintentar} />;
   else if (!disponible) {
     contenido = <div role="alert" className="space-y-3 rounded-xl bg-error-suave p-5 text-error">
-      <h1 className="text-xl font-bold">{impedimento}</h1>
+      <h1 className="aviso-linea text-xl font-bold">{impedimento}</h1>
       <p>Las cifras no están disponibles. Verifica la conexión y vuelve a consultar.</p>
       <Button variant="outline" onClick={reintentar}>Reintentar</Button>
     </div>;

@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import type { ComponentType, HTMLAttributes, LabelHTMLAttributes, ButtonHTMLAttributes } from 'react';
 import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -43,7 +43,7 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
   const guardar = useMutation({
     mutationFn: () => cambiarPersonal('/api/mi-perfil', nombreEditado, ['perfil.nombres', 'perfil.apellidos']),
     onSuccess: async () => {
-      toast.success('Tu perfil se guardó correctamente.');
+      avisar.exito('Tu perfil quedó guardado.', 'Tu nombre se ve así desde ahora.');
       await cliente.invalidateQueries({ queryKey: ['mi-perfil', identidad.id] });
       setNombre({});
       await actualizarIdentidad();
@@ -117,7 +117,7 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
       escribirClave(inicial);
       marcarIntento(false);
       await actualizarIdentidad();
-      toast.success('Contraseña actualizada correctamente.');
+      avisar.exito('Contraseña actualizada.', 'Desde ahora entras con la nueva.');
     } catch (error) {
       if (error instanceof ErrorSesion && error.campos.includes('clave.password')) {
         marcarRepetida(true);
@@ -194,7 +194,7 @@ export default function MiPerfil({ identidad }: { identidad: Identidad }) {
                   </dl>
                   {datos.data.identificador_sin_buzon
                     ? <CambiarIdentificador correo={datos.data.correo} alActualizar={async () => {
-                      toast.success('Identificador actualizado. Esta sesión continúa activa.');
+                      avisar.exito('Identificador actualizado.', 'Esta sesión sigue abierta. La próxima vez entras con el nuevo.');
                       await cliente.invalidateQueries({ queryKey: ['mi-perfil', identidad.id] });
                       await actualizarIdentidad();
                     }} />

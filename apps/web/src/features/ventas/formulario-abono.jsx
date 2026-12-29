@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
+import { avisar as mostrar } from '@/shared/utils/avisar';
 import { useSesion } from '@/features/acceso/contexto-sesion';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { CampoImporte } from '@/shared/components/campo-importe';
@@ -15,7 +15,7 @@ const campos = [
   ['medio', 'Medio de pago', 50], ['importe_cop', 'Importe', 10],
 ];
 
-const ejemplos = { serie: 'Ejemplo: A', referencia_fisica: 'Ejemplo: 000123', medio: 'Ejemplo: transferencia', importe_cop: 'Ejemplo: 100.000' };
+const ejemplos = { serie: 'A', referencia_fisica: '000123', medio: 'Transferencia', importe_cop: '100.000' };
 
 export function validarAbono(datos, maximo) {
   const errores = {};
@@ -81,8 +81,8 @@ export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, e
       }, enviar);
       if (!formulario.current) return;
       if (fila.estado === 'borrador' || fila.resultado) {
-        toast.success(fila.resultado ? 'Abono registrado y por verificar.' : 'Borrador guardado en este dispositivo.',
-          { position: 'top-center', duration: 2200, style: { marginTop: '3rem', pointerEvents: 'none' } });
+        mostrar.exito(fila.resultado ? 'Abono registrado.' : 'Borrador guardado en este dispositivo.', fila.resultado ? 'Finanzas lo verifica y después cuenta como pagado.' : 'Envíalo desde Operaciones pendientes.',
+          { position: 'top-center', duration: 4000, style: { marginTop: '3rem', pointerEvents: 'none' } });
         cerrar(Boolean(fila.resultado));
       } else if ([401, 403, 419].includes(fila.codigo)) comprobar();
       else if (fila.codigo === 409) indicar({ referencia_fisica: 'La serie y el número ya están registrados o la operación cambió.' });
@@ -122,7 +122,7 @@ export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, e
       </label>;
     })}</div>
     {mensaje && <p role="alert">{mensaje} <Link className="underline" to={rutaVendedor('pendientes')}>Operaciones pendientes</Link></p>}
-    <div className="flex flex-wrap gap-2">
+    <div className="acciones">
       <Button type="submit" disabled={ocupado || (revisarEnLinea && maximo === '0')}>
         {revisarEnLinea ? 'Revisar abono' : 'Guardar abono provisional'}</Button>
       {revisarEnLinea && <Button type="button" variant="outline" disabled={ocupado} onClick={() => preparar(false)}>Guardar borrador</Button>}

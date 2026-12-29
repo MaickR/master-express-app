@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CheckCheck, ChevronLeft, CircleHelp, FilePenLine, Hourglass, Inbox, MessageSquareReply, MessageSquareText, Plus, Undo2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { z } from 'zod';
 import { EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Paginador } from '@/shared/components/paginador';
@@ -102,12 +102,12 @@ function FichaSolicitud({ portal, id }: { portal: Portal; id: string }) {
       </Tarjeta>
     </div>
     {retiro.aviso && <Aviso>{retiro.aviso}</Aviso>}
-    <div className="flex flex-col gap-2 sm:flex-row">
+    <div className="acciones">
       <EnlaceWhatsApp portal={portal} texto={`Hola. Escribo de ${institucion.nombre} por la solicitud ${solicitud.numero}.`} />
       {abierta && <Boton variante="outline" icono={Undo2} disabled={retiro.ocupado} onClick={() => confirmar(true)}>{retiro.ocupado ? 'Retirando…' : 'Retirar la solicitud'}</Boton>}
     </div>
     <Confirmacion abierta={confirmando} cambiar={confirmar} titulo="¿Retirar la solicitud?" descripcion="Master Express deja de revisarla. Si la necesitas otra vez, tendrás que enviar una nueva." accion="Retirar"
-      confirmar={() => { confirmar(false); void retiro.enviarSinClave(() => enviar(`${portal.ruta}/solicitudes/${id}/retiro`, {}, respuestaSolicitud), () => { void refrescar(); toast.success('Solicitud retirada.'); }); }} />
+      confirmar={() => { confirmar(false); void retiro.enviarSinClave(() => enviar(`${portal.ruta}/solicitudes/${id}/retiro`, {}, respuestaSolicitud), () => { void refrescar(); avisar.exito('Retiramos tu solicitud.', 'Master Express ya no la revisa. Si la necesitas otra vez, envía una nueva.'); }); }} />
   </>;
 }
 
@@ -119,10 +119,10 @@ function Responder({ portal, solicitud, turno }: { portal: Portal; solicitud: De
   function guardar(evento: FormEvent) {
     evento.preventDefault();
     if (!texto.trim()) { marcar('Escribe tu respuesta.'); return; }
-    void envio.enviar({ texto: texto.trim() }, cuerpo => enviar(`${portal.ruta}/solicitudes/${solicitud.id}/respuesta`, cuerpo, respuestaSolicitud, ['texto']), () => { void refrescar(); toast.success(turno ? 'Respuesta enviada.' : 'Mensaje enviado.'); });
+    void envio.enviar({ texto: texto.trim() }, cuerpo => enviar(`${portal.ruta}/solicitudes/${solicitud.id}/respuesta`, cuerpo, respuestaSolicitud, ['texto']), () => { void refrescar(); avisar.exito(turno ? 'Enviamos tu respuesta.' : 'Enviamos tu mensaje.', 'Master Express lo revisa y te responde aquí y a tu correo.'); });
   }
   return <form noValidate className="grid gap-4" onSubmit={guardar}>
-    <CampoTexto etiqueta={turno ? 'Tu respuesta' : '¿Quieres agregar algo?'} ejemplo={turno ? 'sí, la segunda es a las 2 de la tarde' : 'el lugar ya quedó confirmado'} maxLength={1000} value={texto} disabled={envio.ocupado || envio.incierto}
+    <CampoTexto etiqueta={turno ? 'Tu respuesta' : '¿Quieres agregar algo?'} ejemplo={turno ? 'Sí, la segunda es a las 2 de la tarde' : 'El lugar ya quedó confirmado'} maxLength={1000} value={texto} disabled={envio.ocupado || envio.incierto}
       onChange={evento => { escribir(evento.target.value); marcar(''); }} error={falta || envio.errores.texto} />
     <AccionesEnvio envio={envio} accion={turno ? 'Enviar respuesta' : 'Enviar mensaje'} ocupadoTexto="Enviando…" />
   </form>;
@@ -138,11 +138,11 @@ export function Escribir({ portal, tipo, cerrar, alEnviar }: { portal: Portal; t
     evento.preventDefault();
     if (mensaje.trim().length < 5) { marcar('Cuéntanos qué necesitas.'); return; }
     void envio.enviar({ tipo, datos: { mensaje: mensaje.trim() } }, cuerpo => enviar(portal.ruta + '/solicitudes', cuerpo, respuestaSolicitud, ['datos.mensaje']),
-      ({ data }) => { void refrescar(); toast.success(`Pregunta ${data.numero} enviada.`); alEnviar(); });
+      ({ data }) => { void refrescar(); avisar.exito('Enviamos tu pregunta.', `Es la número ${data.numero}. Te respondemos aquí y a tu correo.`); alEnviar(); });
   }
   return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo="Hacer una pregunta" descripcion="Master Express te responde aquí y por correo.">
     <form noValidate className="grid gap-4" onSubmit={guardar}>
-      <CampoTexto etiqueta="Cuéntanos qué necesitas" ejemplo="¿hasta cuándo puedo corregir el listado?" maxLength={1000} value={mensaje} disabled={envio.ocupado || envio.incierto}
+      <CampoTexto etiqueta="Cuéntanos qué necesitas" ejemplo="¿Hasta cuándo puedo corregir el listado?" maxLength={1000} value={mensaje} disabled={envio.ocupado || envio.incierto}
         onChange={evento => { escribir(evento.target.value); marcar(''); }} error={falta || envio.errores['datos.mensaje']} />
       <AccionesEnvio envio={envio} accion="Enviar pregunta" ocupadoTexto="Enviando…" cancelar={cerrar} />
     </form>

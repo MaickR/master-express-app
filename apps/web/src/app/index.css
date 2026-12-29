@@ -160,10 +160,55 @@
     @apply grid items-end gap-3 rounded-xl border border-border bg-card p-4 text-sm sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4;
   }
   .panel-filtros label { @apply grid min-w-0 gap-1.5 font-medium; }
-  .panel-filtros :is(input, select, [data-campo-fecha]) { @apply font-normal; }
+  .panel-filtros :is(input, select, [data-campo-flotante]) { @apply font-normal; }
   .panel-filtros > :is([role="alert"], [role="status"]) { @apply col-span-full; }
   .panel-busqueda { @apply grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]; }
   .panel-busqueda label { @apply grid min-w-0 gap-1.5 text-sm font-medium; }
+
+  /* Fecha y hora. El valor que viaja (AAAA-MM-DD, HH:MM) nunca se lee en pantalla. */
+  .valor-campo {
+    @apply pointer-events-none absolute inset-x-0 bottom-0 !m-0 !h-px !min-h-0 w-full !border-0 !p-0 !text-[0px] text-transparent opacity-0;
+    clip-path: inset(50%);
+  }
+  /* La ventana se ve completa en cualquier pantalla: el alto de cada día sale del alto disponible. */
+  .ventana-campo {
+    --dia: clamp(1.75rem, calc((100dvh - 12rem) / 6), 2.75rem);
+    @apply flex flex-col gap-2 overflow-y-auto text-base font-normal;
+    max-height: calc(100dvh - 1rem);
+  }
+  .ventana-campo__acciones { @apply flex gap-2 border-t border-border pt-2; }
+  .ventana-hora { @apply grid w-[min(20rem,calc(100vw-2.25rem))] gap-3; }
+  .opcion-hora {
+    @apply relative grid cursor-pointer place-items-center rounded-md border border-border bg-card text-base font-medium transition-colors duration-150 hover:border-ring hover:bg-accent has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ring;
+    height: min(2.75rem, calc((100dvh - 9rem) / 5));
+  }
+  .opcion-hora:has(:checked) { @apply border-primary bg-primary font-bold text-primary-foreground; }
+  @media (max-height: 479px) and (min-width: 500px) {
+    .ventana-campo { --dia: clamp(1.75rem, calc((100dvh - 8.5rem) / 6), 2.75rem); @apply flex-row; }
+    .ventana-campo__acciones { @apply w-36 flex-col justify-end border-l border-t-0 pl-2 pt-0; }
+    .ventana-campo__acciones > * { flex: none !important; }
+  }
+
+  /* Botones de una misma decisión: llenan el ancho y, si no caben, bajan sin desbordar. */
+  .acciones { @apply flex flex-wrap gap-2; }
+  .acciones > :is(a, button) { flex: 1 1 11rem; min-width: 0; }
+
+  /* Mensajes en la página: color, icono y texto en todos los roles. El icono lo pone aquí quien no use Aviso. */
+  :is(p, div)[role="alert"], :is(p, div)[class*="-suave"], .aviso-linea { --icono-aviso: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4m0 4h.01'/%3E%3C/svg%3E"); }
+  :is(p, div)[class*="info-suave"] { --icono-aviso: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4m0-4h.01'/%3E%3C/svg%3E"); }
+  :is(p, div)[class*="exito-suave"] { --icono-aviso: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E"); }
+  :is(p, div)[class*="aviso-suave"], [class*="aviso-suave"] > .aviso-linea { --icono-aviso: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3M12 9v4m0 4h.01'/%3E%3C/svg%3E"); }
+  p[role="alert"] { @apply text-error; }
+  :is(p[role="alert"], p[class*="-suave"], div.flex[role="alert"], .aviso-linea):not(:empty, :has(svg))::before {
+    content: "";
+    display: inline-block;
+    width: 1.15em;
+    height: 1.15em;
+    margin-inline-end: .4em;
+    vertical-align: -.2em;
+    background: currentColor;
+    mask: var(--icono-aviso) center / contain no-repeat;
+  }
 
   /* Pestañas y opciones: la elegida se ve rellena, igual en todos los roles. */
   .pestanas { @apply flex w-full flex-wrap gap-2 sm:w-fit; }
@@ -514,6 +559,28 @@
   .panel-pagina :is(.p-4, .p-5) { @apply p-2; }
   .panel-pagina .panel-indicadores-vendedor { @apply grid-cols-1; }
 }
+
+/* Avisos breves (Sonner). El tono sale del tipo del aviso y se lee en claro y en oscuro. */
+[data-sonner-toaster] .aviso-breve {
+  --tinta: var(--info);
+  --fondo: var(--info-suave);
+  font-family: inherit;
+  font-size: 1rem;
+  align-items: flex-start;
+  color: hsl(var(--tinta));
+  background: hsl(var(--fondo));
+  border: 1px solid hsl(var(--tinta) / .45);
+  border-radius: .75rem;
+  box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .18);
+}
+[data-sonner-toaster] .aviso-breve[data-type="success"] { --tinta: var(--exito); --fondo: var(--exito-suave); }
+[data-sonner-toaster] .aviso-breve[data-type="warning"] { --tinta: var(--aviso); --fondo: var(--aviso-suave); }
+[data-sonner-toaster] .aviso-breve[data-type="error"] { --tinta: var(--error); --fondo: var(--error-suave); }
+[data-sonner-toaster] .aviso-breve [data-icon] { width: 1.25rem; height: 1.25rem; margin: .125rem .25rem 0 0; }
+[data-sonner-toaster] .aviso-breve [data-title] { font-weight: 600; line-height: 1.4; }
+[data-sonner-toaster] .aviso-breve [data-description] { color: hsl(var(--foreground)); font-size: .9375rem; }
+[data-sonner-toaster] .aviso-breve [data-close-button] { color: hsl(var(--foreground)); background: hsl(var(--card)); border-color: hsl(var(--tinta) / .45); }
+[data-sonner-toaster] .aviso-breve [data-close-button]::after { content: ""; position: absolute; inset: 50%; width: 2.75rem; height: 2.75rem; translate: -50% -50%; }
 
 @keyframes aparece { from { opacity: 0; transform: translateY(6px); } }
 @keyframes confirma { from { opacity: 0; transform: scale(.94); } 60% { transform: scale(1.02); } }

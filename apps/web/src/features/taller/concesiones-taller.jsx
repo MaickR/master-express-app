@@ -157,7 +157,7 @@ export default function ConcesionesTaller({ actorId }) {
         fijarPaginaCeremonia(1);
       }}>
         <label htmlFor="buscar-ceremonia-taller">Institución o ceremonia
-          <input id="buscar-ceremonia-taller" name="ceremonia" type="search" placeholder="Ejemplo: Colegio San José" className={control} autoComplete="off" />
+          <input id="buscar-ceremonia-taller" name="ceremonia" type="search" placeholder="Colegio San José" className={control} autoComplete="off" />
         </label>
         <button type="submit" className={buttonVariants()}>Buscar ceremonia</button>
       </form>

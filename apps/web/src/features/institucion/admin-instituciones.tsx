@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, CalendarPlus, ChevronLeft, Hash, List, MailPlus, MapPin, Pencil, Plus, ShieldCheck, ShieldOff, UserRoundX, Users } from 'lucide-react';
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { z } from 'zod';
 import { reintentarAvisoInstitucional, type ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { AvatarIniciales, EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo } from '@/shared/components/composicion-operativa';
@@ -64,7 +64,7 @@ export default function AdminInstituciones({ actorId, navegar, inicial }: { acto
       <SelectorVistas etiqueta="Filtrar instituciones" opciones={vistas.map(opcion => ({ ...opcion, cantidad: opcion.id === vista ? datos?.total : undefined }))}
         actual={vista} alElegir={id => { cambiarVista(id); cambiarPagina(1); }} />
       <form aria-label="Buscar instituciones" className="panel-busqueda" {...formulario}>
-        <label>Buscar por nombre, NIT o ciudad<input name="buscar" type="search" maxLength={120} placeholder="Ejemplo: Colegio San José" className={control} /></label>
+        <label>Buscar por nombre, NIT o ciudad<input name="buscar" type="search" maxLength={120} placeholder="Colegio San José" className={control} /></label>
         {modificado && <Boton variante="outline" type="reset">Limpiar filtros</Boton>}
       </form>
     </div>
@@ -144,7 +144,7 @@ function FormularioInstitucion({ actual, cerrar, alGuardar, abrirExistente }: {
       contacto_nombre: datos.contacto_nombre.trim() || null, contacto_dato: datos.contacto_dato.trim() || null,
     };
     const logrado = (respuesta: { data: Ficha }) => {
-      toast.success(actual ? 'Datos guardados.' : 'Institución guardada.');
+      avisar.exito(actual ? 'Guardamos los datos.' : 'Creamos la institución.', actual ? 'La institución ya los ve en su portal.' : 'Ya puedes crear su graduación o invitarla.');
       void cliente.invalidateQueries({ queryKey: [CLAVE] });
       void cliente.invalidateQueries({ queryKey: ['programacion'] });
       alGuardar(respuesta.data, programar.current);
@@ -166,7 +166,7 @@ function FormularioInstitucion({ actual, cerrar, alGuardar, abrirExistente }: {
           <Campo etiqueta="Ciudad" ejemplo="Barranquilla" maxLength={100} value={datos.ciudad} onChange={fijar('ciudad')} error={error('ciudad')} />
           {!actual && <Campo etiqueta="Sede" ejemplo="Principal" maxLength={150} value={datos.sede} onChange={fijar('sede')} error={error('sede')} ayuda="Si solo hay una, deja «Principal»." />}
           <Campo etiqueta="Persona de contacto" opcional ejemplo="Rosa Díaz" maxLength={150} value={datos.contacto_nombre} onChange={fijar('contacto_nombre')} error={error('contacto_nombre')} />
-          <Campo etiqueta="Celular o correo" opcional ejemplo="300 123 4567" maxLength={254} value={datos.contacto_dato} onChange={fijar('contacto_dato')} error={error('contacto_dato')} />
+          <Campo etiqueta="Celular o correo" opcional ejemplo="3001234567" maxLength={254} value={datos.contacto_dato} onChange={fijar('contacto_dato')} error={error('contacto_dato')} />
         </div>
       </fieldset>
       {repetida && <section aria-label="Institución parecida" className="aparece grid gap-3 rounded-xl border border-border bg-aviso-suave p-4">
@@ -200,10 +200,10 @@ function DetalleInstitucion({ id, accionInicial, actorId, navegar, volver }: { i
   const visible = Boolean(datos);
   useEffect(() => { if (visible) titulo.current?.focus(); }, [visible]);
 
-  function guardado(respuesta?: { data: Ficha } | void, mensaje = 'Cambios guardados.') {
+  function guardado(respuesta?: { data: Ficha } | void, mensaje = 'Guardamos los cambios.', queSigue = 'Ya están en la ficha de la institución.') {
     if (respuesta) cliente.setQueryData([CLAVE, actorId, 'detalle', id], respuesta);
     void cliente.invalidateQueries({ queryKey: [CLAVE] });
-    toast.success(mensaje);
+    avisar.exito(mensaje, queSigue);
     abrirAccion(null);
   }
   const filtro = { institucion_id: String(id) };
@@ -244,15 +244,15 @@ function DetalleInstitucion({ id, accionInicial, actorId, navegar, volver }: { i
         {!datos.representantes.length && <Vacio icono={Users} titulo="Sin cuenta todavía">Invita al representante cuando quiera entrar a la app.</Vacio>}
         <ul className="grid gap-3 lg:grid-cols-2">
           {datos.representantes.map(quien => <TarjetaRepresentante key={quien.id} quien={quien} ocupado={envio.ocupado} varias={datos.sedes.length > 1} alElegir={abrirAccion}
-            reactivar={() => void envio.enviarSinClave(() => enviar(`${RUTA}/representantes/${quien.id}/reactivacion`, {}, ficha), respuesta => guardado(respuesta, 'Acceso reactivado.'))}
-            reenviar={renovar => void envio.enviarSinClave(() => reintentarAvisoInstitucional(quien.solicitud_id, renovar), () => guardado(undefined, 'Enlace enviado.'))} />)}
+            reactivar={() => void envio.enviarSinClave(() => enviar(`${RUTA}/representantes/${quien.id}/reactivacion`, {}, ficha), respuesta => guardado(respuesta, 'Reactivamos el acceso.', 'La persona ya puede volver a entrar.'))}
+            reenviar={renovar => void envio.enviarSinClave(() => reintentarAvisoInstitucional(quien.solicitud_id, renovar), () => guardado(undefined, 'Enviamos otro enlace.', 'La persona lo recibe en su correo y crea su contraseña.'))} />)}
         </ul>
       </section>
       {accion?.clase === 'editar' && <FormularioInstitucion actual={datos} cerrar={() => abrirAccion(null)} abrirExistente={() => abrirAccion(null)} alGuardar={nueva => guardado({ data: nueva })} />}
-      {accion?.clase === 'sede' && <NuevaSede id={id} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Sede agregada.')} />}
-      {accion?.clase === 'invitar' && <Invitacion institucion={datos} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Invitación enviada.')} />}
+      {accion?.clase === 'sede' && <NuevaSede id={id} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Agregamos la sede.', 'Ya puedes programar graduaciones en ella.')} />}
+      {accion?.clase === 'invitar' && <Invitacion institucion={datos} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Enviamos la invitación.', 'La persona la recibe en su correo y crea su contraseña.')} />}
       {accion?.clase === 'alcance' && <Alcance institucion={datos} quien={accion.quien} cerrar={() => abrirAccion(null)} alGuardar={guardado} />}
-      {accion?.clase === 'suspender' && <Suspension quien={accion.quien} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Acceso suspendido.')} />}
+      {accion?.clase === 'suspender' && <Suspension quien={accion.quien} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Suspendimos el acceso.', 'La persona ya no puede entrar. Puedes reactivarla aquí.')} />}
     </>}
   </section>;
 }
@@ -345,7 +345,7 @@ function Invitacion({ institucion, cerrar, alGuardar }: { institucion: Ficha; ce
       <fieldset disabled={envio.ocupado || envio.incierto} className="grid min-w-0 gap-5">
         <Campo etiqueta="Correo del representante" type="email" ejemplo="secretaria@colegio.edu.co" maxLength={254} value={datos.email} onChange={fijar('email')} error={faltas.email ?? envio.errores.email} />
         <Campo etiqueta="Nombre completo" ejemplo="Rosa Díaz" maxLength={150} value={datos.representante} onChange={fijar('representante')} error={faltas.representante ?? envio.errores.representante} />
-        <Campo etiqueta="Cargo" opcional ejemplo="secretaria académica" maxLength={100} value={datos.cargo} onChange={fijar('cargo')} error={envio.errores.cargo} />
+        <Campo etiqueta="Cargo" opcional ejemplo="Secretaria académica" maxLength={100} value={datos.cargo} onChange={fijar('cargo')} error={envio.errores.cargo} />
         {(institucion.sedes.length > 1 || tienePrincipal) && <ElegirAlcance sedes={institucion.sedes} nivel={nivel} elegidas={sedes} cambiarNivel={cambiarNivel} cambiarSedes={cambiarSedes} error={faltas.sedes} />}
       </fieldset>
       <AccionesEnvio envio={envio} accion="Enviar invitación" ocupadoTexto="Enviando…" cancelar={cerrar} />
@@ -379,7 +379,7 @@ function Suspension({ quien, cerrar, alGuardar }: { quien: Representante; cerrar
       if (motivo.trim().length < 5) return envio.avisar('Escribe por qué suspendes el acceso.');
       void envio.enviarSinClave(() => enviar(`${RUTA}/representantes/${quien.id}/suspension`, { motivo: motivo.trim() }, ficha, ['motivo']), alGuardar);
     }}>
-      <CampoTexto etiqueta="¿Por qué?" ejemplo="ya no trabaja en el colegio" maxLength={500} value={motivo} disabled={envio.ocupado || envio.incierto} onChange={evento => escribir(evento.target.value)} />
+      <CampoTexto etiqueta="¿Por qué?" ejemplo="Ya no trabaja en el colegio" maxLength={500} value={motivo} disabled={envio.ocupado || envio.incierto} onChange={evento => escribir(evento.target.value)} />
       <AccionesEnvio envio={envio} accion="Suspender acceso" cancelar={cerrar} />
     </form>
   </Dialogo>;

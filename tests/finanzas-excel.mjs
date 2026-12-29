@@ -50,8 +50,8 @@ assert.equal(completo.hoja['B' + (completo.registros.indexOf(fila('Cartera al co
 assert.equal(fila('Ventas registradas')[1], 0);
 assert.equal(completo.registros.length, 13);
 assert.equal(completo.resumen.Informe, 'Conciliación operativa');
-assert.equal(completo.resumen['Generado en Bogotá'], corte.generado_en);
-assert.equal(completo.resumen['Hasta y fecha de corte'], '2026-12-10');
+assert.equal(completo.resumen['Generado en Bogotá'], '14 de diciembre de 2026 a las 12:00 p. m.');
+assert.equal(completo.resumen['Hasta y fecha de corte'], '10 de diciembre de 2026');
 assert.equal(completo.resumen['ID de institución'], '7');
 assert.equal(completo.resumen['Zona horaria'], 'America/Bogota');
 assert.match(completo.resumen['Criterio temporal'], /instante de confirmación/);

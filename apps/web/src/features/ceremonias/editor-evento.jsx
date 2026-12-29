@@ -9,6 +9,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shar
 import { Textarea } from "@/shared/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { actualizarEvento, camposAlta, crearEvento, mensajeEventos, nombreConSenas } from "./cliente-eventos";
+import { CampoCantidad } from "@/shared/components/campo-numerico";
+import { CampoHora } from "@/shared/components/campo-hora";
 import { CampoFecha } from "@/shared/components/campo-fecha";
 
 const formatoOperativo = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Bogota", dateStyle: "short" });
@@ -119,7 +121,7 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
       const actualizado = await guardado.mutateAsync(entrada);
       operacion.current = null;
       setAbierto(false);
-      alGuardar(actualizado, ceremoniaId ? "Ceremonia actualizada" : evento ? "Evento actualizado" : "Evento creado");
+      alGuardar(actualizado, ceremoniaId ? "Ceremonia actualizada." : evento ? "Evento actualizado." : "Evento creado.", evento ? "Todos los roles ya ven los datos nuevos." : "Ya aparece en la programación. Puedes inscribir graduandos.");
     } catch (error) {
       if (error instanceof ErrorSesion) {
         if (error.estado === 401) alVencerSesion();
@@ -194,7 +196,7 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
               </div>
               <div className="space-y-1">
                 <Label htmlFor="lugar">Lugar</Label>
-                <Input id="lugar" placeholder="Ejemplo: Auditorio principal" name="lugar" maxLength={255} defaultValue={edicion?.lugar ?? ""} {...atributos("lugar")} />
+                <Input id="lugar" placeholder="Auditorio principal" name="lugar" maxLength={255} defaultValue={edicion?.lugar ?? ""} {...atributos("lugar")} />
                 {avisoCampo("lugar")}
               </div>
             </>}
@@ -203,26 +205,26 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
                 {!ceremoniaId && <>
                   <div className="space-y-1">
                     <Label htmlFor="previstos">Graduandos previstos</Label>
-                    <Input id="previstos" placeholder="Ejemplo: 120" name="previstos" type="number" min={0} max={4294967295} defaultValue={edicion.graduandos_previstos ?? ""} />
+                    <CampoCantidad id="previstos" placeholder="120" name="previstos" maximo={4294967295} defaultValue={edicion.graduandos_previstos ?? ""} />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="responsable">Responsable operativo del evento</Label>
-                    <Input id="responsable" placeholder="Ejemplo: María Gómez" name="responsable" maxLength={120} defaultValue={edicion.responsable ?? ""} />
+                    <Input id="responsable" placeholder="María Gómez" name="responsable" maxLength={120} defaultValue={edicion.responsable ?? ""} />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="observaciones">Observaciones de operación</Label>
-                    <Textarea id="observaciones" placeholder="Ejemplo: llegada del equipo a las 7:00 a. m." name="observaciones" maxLength={2000} defaultValue={edicion.observaciones ?? ""} />
+                    <Textarea id="observaciones" placeholder="Llegada del equipo a las 7:00 a. m." name="observaciones" maxLength={2000} defaultValue={edicion.observaciones ?? ""} />
                   </div>
                 </>}
                 {ceremoniaId && edicion.ceremonias.filter(fila => fila.id === ceremoniaId).map(ceremonia => (
                   <fieldset key={ceremonia.id} className="min-w-0 space-y-2 rounded-md border border-border p-3">
                     <legend className="px-1 text-sm font-semibold">Ceremonia {ceremonia.orden}</legend>
                     <Label htmlFor={"nombre-" + ceremonia.id}>Nombre</Label>
-                    <Input id={"nombre-" + ceremonia.id} placeholder="Ejemplo: Ceremonia de Derecho" name={"nombre-" + ceremonia.id} required maxLength={255} defaultValue={ceremonia.nombre}
+                    <Input id={"nombre-" + ceremonia.id} placeholder="Ceremonia de Derecho" name={"nombre-" + ceremonia.id} required maxLength={255} defaultValue={ceremonia.nombre}
                       {...atributos("nombre-" + ceremonia.id)} />
                     {avisoCampo("nombre-" + ceremonia.id)}
                     <Label htmlFor={"hora-" + ceremonia.id}>Hora</Label>
-                    <Input id={"hora-" + ceremonia.id} name={"hora-" + ceremonia.id} type="time" defaultValue={ceremonia.hora?.slice(0, 5) ?? ""} />
+                    <CampoHora id={"hora-" + ceremonia.id} name={"hora-" + ceremonia.id} defaultValue={ceremonia.hora?.slice(0, 5) ?? ""} />
                     {edicion.datos_ceremonias_habilitados && <DatosParticulares sufijo={ceremonia.id} datos={ceremonia} />}
                   </fieldset>
                 ))}
@@ -240,7 +242,7 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
                   <Label htmlFor={"nueva-ceremonia-" + indice}>Nombre</Label>
                   <Input id={"nueva-ceremonia-" + indice} name={"nueva-ceremonia-" + indice} maxLength={255} placeholder={"Ceremonia " + (indice + 1)} />
                   <Label htmlFor={"nueva-hora-" + indice}>Hora (opcional)</Label>
-                  <Input id={"nueva-hora-" + indice} name={"nueva-hora-" + indice} type="time" className="min-w-0" />
+                  <CampoHora id={"nueva-hora-" + indice} name={"nueva-hora-" + indice} />
                   {datosCeremonias && <DatosParticulares sufijo={"alta-" + indice} />}
                 </fieldset>)}
               </div>
@@ -255,7 +257,7 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
             <p>Ese día ya está programada {repetida.lugar ? "en " + repetida.lugar : "sin lugar definido"}: {repetida.ceremonias?.join(", ")}.</p>
             <Button type="button" className="min-h-11" disabled={guardado.isPending} onClick={e => guardar(e, true)}>Sí, es otra: crearla</Button>
           </div>}
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="acciones">
             <Button type="button" variant="outline" className="min-h-11" disabled={guardado.isPending} onClick={() => alternar(false)}>{repetida ? "No, es la misma" : "Cerrar"}</Button>
             <Button type="submit" className="min-h-11" disabled={guardado.isPending || !conectado || (!evento && !sede)}>
               {guardado.isPending ? "Guardando…" : evento ? "Guardar cambios" : "Crear evento"}
@@ -271,16 +273,16 @@ function DatosParticulares({ sufijo, datos }) {
   const campo = nombre => nombre + '-ceremonia-' + sufijo;
   return <div className="grid gap-2">
     <Label htmlFor={campo('lugar')}>Lugar o auditorio de la ceremonia</Label>
-    <Input id={campo('lugar')} placeholder="Ejemplo: Auditorio principal" name={campo('lugar')} maxLength={255} defaultValue={datos?.lugar ?? ''} />
+    <Input id={campo('lugar')} placeholder="Auditorio principal" name={campo('lugar')} maxLength={255} defaultValue={datos?.lugar ?? ''} />
     <Label htmlFor={campo('previstos')}>Graduandos previstos en esta ceremonia</Label>
-    <Input id={campo('previstos')} placeholder="Ejemplo: 120" name={campo('previstos')} type="number" min={0} max={4294967295} defaultValue={datos?.graduandos_previstos ?? ''} />
+    <CampoCantidad id={campo('previstos')} placeholder="120" name={campo('previstos')} maximo={4294967295} defaultValue={datos?.graduandos_previstos ?? ''} />
     <Label htmlFor={campo('programas')}>Grados o programas</Label>
-    <Input id={campo('programas')} placeholder="Ejemplo: 11 A y 11 B" name={campo('programas')} maxLength={255} defaultValue={datos?.programas_previstos ?? ''} />
+    <Input id={campo('programas')} placeholder="11 A y 11 B" name={campo('programas')} maxLength={255} defaultValue={datos?.programas_previstos ?? ''} />
     <Label htmlFor={campo('responsable')}>Responsable operativo de la ceremonia</Label>
-    <Input id={campo('responsable')} placeholder="Ejemplo: María Gómez" name={campo('responsable')} maxLength={120} defaultValue={datos?.responsable ?? ''}
+    <Input id={campo('responsable')} placeholder="María Gómez" name={campo('responsable')} maxLength={120} defaultValue={datos?.responsable ?? ''}
       aria-describedby={campo('ayuda-responsable')} />
     <p id={campo('ayuda-responsable')} className="text-xs text-muted-foreground">Nombre para coordinar la ceremonia. No concede acceso.</p>
     <Label htmlFor={campo('observaciones')}>Observaciones de la ceremonia</Label>
-    <Textarea id={campo('observaciones')} placeholder="Ejemplo: ensayo una hora antes" name={campo('observaciones')} maxLength={2000} defaultValue={datos?.observaciones ?? ''} />
+    <Textarea id={campo('observaciones')} placeholder="Ensayo una hora antes" name={campo('observaciones')} maxLength={2000} defaultValue={datos?.observaciones ?? ''} />
   </div>;
 }

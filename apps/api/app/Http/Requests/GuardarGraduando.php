@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Graduando;
+use App\Servicios\Celular;
 use App\Servicios\DocumentoDeIdentidad;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -21,7 +22,9 @@ class GuardarGraduando extends FormRequest
         foreach (['nombre_completo', 'correo', 'telefono', 'tipo_documento', 'numero_documento'] as $campo) {
             if (is_string($this->input($campo))) {
                 $valor = trim($this->input($campo));
-                $this->merge([$campo => $campo === 'correo' ? mb_strtolower($valor) : $valor]);
+                $this->merge([$campo => match ($campo) {
+                    'correo' => mb_strtolower($valor), 'telefono' => Celular::normalizar($valor), default => $valor,
+                }]);
             }
         }
     }
@@ -37,7 +40,7 @@ class GuardarGraduando extends FormRequest
             'graduando' => ['required', 'array:nombre_completo,correo,telefono,tipo_documento,numero_documento,operation_id,revision,confirmar_documento'],
             'graduando.nombre_completo' => ['required', 'string', 'max:255', 'regex:/\p{L}/u'],
             'graduando.correo' => ['nullable', 'string', 'email:rfc', 'max:254'],
-            'graduando.telefono' => ['nullable', 'string', 'regex:/^[0-9]{7,15}$/D'],
+            'graduando.telefono' => ReglasDeContacto::telefono(obligatorio: false),
             'graduando.tipo_documento' => ['nullable', 'required_with:graduando.numero_documento', 'in:'.implode(',', DocumentoDeIdentidad::TIPOS)],
             'graduando.numero_documento' => ['nullable', 'required_with:graduando.tipo_documento', 'bail', 'string', DocumentoDeIdentidad::reglaNumero($this->input('tipo_documento'))],
             'graduando.confirmar_documento' => ['sometimes', 'boolean'],
@@ -52,7 +55,7 @@ class GuardarGraduando extends FormRequest
             'graduando.array' => 'Envía únicamente los campos del perfil operativo.',
             'graduando.nombre_completo.*' => 'Ingresa un nombre de hasta 255 caracteres.',
             'graduando.correo.*' => 'Ingresa un correo válido.',
-            'graduando.telefono.*' => 'Ingresa de 7 a 15 dígitos para el teléfono.',
+            'graduando.telefono.*' => Celular::MENSAJE,
             'graduando.tipo_documento.*' => DocumentoDeIdentidad::MENSAJE_TIPO,
             'graduando.numero_documento.*' => DocumentoDeIdentidad::MENSAJE_NUMERO,
             'graduando.operation_id.*' => 'La operación requiere un identificador válido.',

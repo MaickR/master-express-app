@@ -141,7 +141,7 @@ function FormularioAcceso({ aviso }: { aviso?: string }) {
       <form className="mt-4 grid gap-2.5 sm:mt-6 sm:gap-4" onSubmit={enviar} noValidate aria-busy={ocupado}>
         <div className="grid gap-2">
           <Etiqueta htmlFor="correo">Correo electrónico</Etiqueta>
-          <Campo ref={correo} id="correo" name="email" type="email" placeholder="Ejemplo: nombre@correo.com" autoComplete="username" required
+          <Campo ref={correo} id="correo" name="email" type="email" placeholder="nombre@correo.com" autoComplete="username" required
             onChange={() => limpiarErrorCampo('correo')}
             maxLength={255} disabled={ocupado} aria-invalid={campoInvalido === 'correo'}
             aria-describedby={campoInvalido === 'correo' ? 'error-correo' : undefined} className="acceso__campo h-12 px-3.5 md:text-base sm:h-[3.25rem]" />

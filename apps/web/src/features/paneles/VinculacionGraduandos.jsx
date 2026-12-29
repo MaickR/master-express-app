@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import { AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
@@ -114,21 +114,21 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
   const correccion = useMutation({
     mutationFn: () => corregirVinculoGraduando(graduando.vinculo.id, Number(cuentaId), motivo.trim()),
     onSuccess: async (respuesta) => {
-      toast.success('Vínculo corregido. El acceso se actualizó para ' + respuesta.data.cuenta.nombre + '.');
+      avisar.exito('Vínculo corregido.', respuesta.data.cuenta.nombre + ' ya ve sus ceremonias.');
       await cerrarDialogos();
     },
   });
   const anulacion = useMutation({
     mutationFn: () => anularVinculoGraduando(anular.vinculo.id, motivo.trim()),
     onSuccess: async () => {
-      toast.success('Se retiró el acceso al perfil operativo. Las inscripciones se conservan.');
+      avisar.exito('Se retiró el acceso de la cuenta.', 'Las inscripciones se conservan. Puedes unirla otra vez cuando haga falta.');
       await cerrarDialogos();
     },
   });
   const vinculacion = useMutation({
     mutationFn: () => vincularGraduando(graduando.id, Number(cuentaId)),
     onSuccess: async (respuesta) => {
-      toast.success(respuesta.data.cuenta.nombre + ' ya tiene acceso al perfil de ' + respuesta.data.graduando.nombre_completo + '.');
+      avisar.exito('Cuenta unida con el registro de ' + respuesta.data.graduando.nombre_completo + '.', respuesta.data.cuenta.nombre + ' ya ve sus ceremonias.');
       await cerrarDialogos();
     },
   });
@@ -251,7 +251,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
                       {item.vinculo.cuenta_correo && <p>{item.vinculo.cuenta_correo}</p>}
                       <p className="text-muted-foreground">Vinculada el {fecha(item.vinculo.decidida_en)}</p>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="acciones">
                       <Button type="button" className="min-h-11 h-auto whitespace-normal" onClick={evento => preparar(item, "corregir", evento.currentTarget)}>
                         Corregir vínculo
                       </Button>
@@ -338,7 +338,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
               {modo === "corregir" && (
                 <label className="grid gap-1 font-medium" htmlFor="motivo-correccion">
                   Motivo de la corrección
-                  <textarea id="motivo-correccion" placeholder="Ejemplo: la cuenta se vinculó a otra persona" value={motivo} onChange={evento => establecerMotivo(evento.target.value)}
+                  <textarea id="motivo-correccion" placeholder="La cuenta se vinculó a otra persona" value={motivo} onChange={evento => establecerMotivo(evento.target.value)}
                     required minLength={12} maxLength={500} rows={3}
                     className="campo-base py-2" />
                   {errorMotivo && <span className="font-normal text-destructive">{errorMotivo}</span>}
@@ -349,7 +349,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
                   {avisos.map(aviso => <li key={aviso}>{aviso}</li>)}
                 </ul>
               )}
-              <div className="flex flex-wrap gap-2">
+              <div className="acciones">
                 <Button type="button" variant="outline" className="min-h-11" disabled={paginaCuentas === 1 || cuentas.isPending}
                   onClick={() => establecerPaginaCuentas(actual => Math.max(1, actual - 1))}>Anterior</Button>
                 <Button type="button" variant="outline" className="min-h-11" disabled={!cuentas.data?.hayMas || cuentas.isPending}
@@ -407,7 +407,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
           </AlertDialogHeader>
           <label className="grid gap-1 text-sm font-medium" htmlFor="motivo-anulacion">
             Motivo de la anulación
-            <textarea id="motivo-anulacion" placeholder="Ejemplo: la cuenta se vinculó a otra persona" value={motivo} onChange={evento => establecerMotivo(evento.target.value)}
+            <textarea id="motivo-anulacion" placeholder="La cuenta se vinculó a otra persona" value={motivo} onChange={evento => establecerMotivo(evento.target.value)}
               required minLength={12} maxLength={500} rows={3}
               className="campo-base py-2" />
             {errorMotivo && <span className="font-normal text-destructive">{errorMotivo}</span>}

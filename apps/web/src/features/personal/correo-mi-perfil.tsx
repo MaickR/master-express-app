@@ -80,22 +80,22 @@ export function CambiarCorreo({ correo, requiereCorreoActual }: { correo: string
       </DialogHeader>
       <form onSubmit={enviar} className="space-y-4" key={destino ? 'confirmar' : 'solicitar'}>
         {destino ? <label className="block space-y-2"><span>Código de verificación</span>
-          <Input name="codigo" placeholder="Ejemplo: 123456" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoComplete="one-time-code" autoFocus />
+          <Input name="codigo" placeholder="123456" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoComplete="one-time-code" autoFocus />
         </label> : <>
           <label className="block space-y-2"><span>Nuevo correo</span>
-            <Input name="email" placeholder="Ejemplo: nombre@correo.com" type="email" autoComplete="email" maxLength={254} required defaultValue={correo} />
+            <Input name="email" placeholder="nombre@correo.com" type="email" autoComplete="email" maxLength={254} required defaultValue={correo} />
           </label>
           <label className="block space-y-2" htmlFor="correo-clave-actual"><span>Contraseña actual</span>
             <CampoContrasena id="correo-clave-actual" name="current_password" required autoComplete="current-password" etiqueta="contraseña actual" />
           </label>
           {requiereCorreoActual && <label className="block space-y-2"><span>Código del correo actual</span>
-            <Input name="codigo_actual" placeholder="Ejemplo: 123456" inputMode="numeric" maxLength={6} autoComplete="one-time-code" aria-describedby="instruccion-codigo-actual" />
+            <Input name="codigo_actual" placeholder="123456" inputMode="numeric" maxLength={6} autoComplete="one-time-code" aria-describedby="instruccion-codigo-actual" />
             <span id="instruccion-codigo-actual" className="block text-sm text-muted-foreground">Usa el código solicitado por el administrador para esta dirección o pide uno al correo actual.</span>
           </label>}
         </>}
         {aviso && <p role="status" className="text-sm">{aviso}</p>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <div className="flex flex-wrap gap-2">
+        <div className="acciones">
           <Button type="submit" disabled={pendiente}>{destino ? 'Confirmar correo' : requiereCorreoActual ? 'Verificar y enviar nuevo código' : 'Solicitar código'}</Button>
           {!destino && requiereCorreoActual && <Button type="submit" value="codigo-actual" disabled={pendiente}>Pedir código al correo actual</Button>}
           {destino && <Button type="button" disabled={pendiente} onClick={() => { elegir(''); avisar(''); }}>Cambiar dirección o pedir otro código</Button>}
@@ -150,7 +150,7 @@ export function CambiarIdentificador({ correo, alActualizar }: { correo: string;
       </DialogHeader>
       <form onSubmit={enviar} className="space-y-4">
         <label className="block space-y-2"><span>Nuevo identificador</span>
-          <Input name="email" placeholder="Ejemplo: nombre@correo.com" type="email" autoComplete="username" maxLength={254} required defaultValue={correo} />
+          <Input name="email" placeholder="nombre@correo.com" type="email" autoComplete="username" maxLength={254} required defaultValue={correo} />
         </label>
         <label className="block space-y-2" htmlFor="identificador-clave-actual"><span>Contraseña actual</span>
           <CampoContrasena id="identificador-clave-actual" name="current_password" required autoComplete="current-password" etiqueta="contraseña actual" />

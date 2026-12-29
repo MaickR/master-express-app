@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { Paginador } from '@/shared/components/paginador';
 import { EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Building2, CircleCheck, CircleX, Clock, Eye } from 'lucide-react';
@@ -79,7 +79,8 @@ export default function SolicitudesInstitucionales() {
     networkMode: "always",
     mutationFn: accion => decidirSolicitudInstitucional(accion.id, accion.tipo, accion.cuerpo),
     onSuccess: async resultado => {
-      toast.success(resultado.data.estado === "aprobada" ? "Solicitud aprobada." : "Solicitud rechazada.");
+      if (resultado.data.estado === "aprobada") avisar.exito("Solicitud aprobada.", "Le enviamos un correo para que cree su contraseña.");
+      else avisar.exito("La solicitud quedó sin aprobar.", "Le enviamos un correo con el motivo.");
       aprobar(false);
       establecerRechazo(false);
       establecerMotivo("");
@@ -93,7 +94,7 @@ export default function SolicitudesInstitucionales() {
     networkMode: "always",
     mutationFn: ({ id, renovacion }) => reintentarAvisoInstitucional(id, renovacion),
     onSuccess: async () => {
-      toast.success("Se solicitó un nuevo aviso.");
+      avisar.exito("Pedimos enviar el aviso otra vez.", "El estado cambia aquí cuando el correo salga.");
       await cliente.invalidateQueries({ queryKey: ["solicitud-institucional", seleccion] });
       await cliente.invalidateQueries({ queryKey: ["solicitudes-institucionales"] });
     },
@@ -170,7 +171,7 @@ export default function SolicitudesInstitucionales() {
           {detalle.isPending && <p role="status">Cargando solicitud…</p>}
           {ficha && <Ficha detalle={ficha} />}
           {(detalle.isError || reintento.isError) && <p role="alert">{mensajeError(detalle.error || reintento.error)}</p>}
-          <DialogFooter className="flex-wrap gap-2">
+          <DialogFooter>
             {ficha?.estado === "pendiente" && (
               <>
                 <button type="button" className={buttonVariants()} disabled={ocupado}
@@ -225,7 +226,7 @@ export default function SolicitudesInstitucionales() {
 function Ficha({ detalle }) {
   const grupos = [
     ['Institución', [['Nombre', detalle.razon_social], ['Tipo', tipos[detalle.tipo]], ['NIT', detalle.nit], ['Ciudad', detalle.ciudad], ['Sede', detalle.sede]]],
-    ['Representante', [['Nombre', detalle.representante], ['Cargo', detalle.cargo], ['Correo', detalle.email], ['Teléfono', detalle.telefono]]],
+    ['Representante', [['Nombre', detalle.representante], ['Cargo', detalle.cargo], ['Correo', detalle.email], ['Celular', detalle.telefono]]],
   ];
   return <div className="grid gap-3">
     {grupos.map(([titulo, filas]) => <section key={titulo} className="space-y-2 rounded-lg border bg-muted/25 p-3 sm:p-4">

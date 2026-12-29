@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { GraduationCap, Link2, UserRound } from 'lucide-react';
@@ -44,7 +44,7 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
       await solicitar(RUTA, signal, datos);
     },
     onSuccess: (_, cambio) => {
-      toast.success(cambio.asignar ? 'Vendedor asignado.' : 'Asignación retirada.');
+      avisar.exito(cambio.asignar ? 'Vendedor asignado.' : 'Asignación retirada.', cambio.asignar ? 'Ya puede venderle a este graduando.' : 'El graduando queda libre para otro vendedor.');
       return cache.invalidateQueries({ queryKey: ['asignaciones', actorId] });
     },
   });
@@ -83,7 +83,7 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
         <option value="">Todas</option>
         {(ultimoResultado?.opciones.ceremonias ?? []).map(fila => <option key={fila.id} value={fila.id}>{[fila.nombre, fila.hora && horaColombiana(fila.hora), 'Ceremonia ' + fila.orden].filter(Boolean).join(' · ')}</option>)}
       </select></label>
-      <label>Graduando, institución o ceremonia<Input placeholder="Ejemplo: María Gómez" name="buscar" type="search" maxLength={150} /></label>
+      <label>Graduando, institución o ceremonia<Input placeholder="María Gómez" name="buscar" type="search" maxLength={150} /></label>
       {vendedor && <label>Estado<select key={vendedor} className={opcion} name="asignacion">
         <option value="">Todas las inscripciones</option><option value="vigente">Asignadas a este vendedor</option>
       </select></label>}

@@ -88,7 +88,7 @@ function PagosPropios({ nav }) {
   }
   return <div className="space-y-4">
     <form aria-label="Filtrar mis pagos" {...formulario} className="panel-filtros">
-      <label>Concepto<Input placeholder="Ejemplo: transporte" name="buscar" type="search" maxLength={150} defaultValue={filtros.buscar} /></label>
+      <label>Concepto<Input placeholder="Transporte" name="buscar" type="search" maxLength={150} defaultValue={filtros.buscar} /></label>
       <label>Pago desde<CampoFecha name="desde" defaultValue={filtros.desde} /></label>
       <label>Pago hasta<CampoFecha name="hasta" defaultValue={filtros.hasta} /></label>
       {(modificado || filtros.buscar || filtros.desde || filtros.hasta) && <Button type="reset" variant="outline" onClick={evento => { evento.preventDefault(); for (const campo of evento.currentTarget.form.elements) if ('value' in campo) campo.value = ''; formulario.onReset(); }}>Limpiar filtros</Button>}
@@ -271,8 +271,8 @@ export function PagoGasto({ nav, pago }) {
       <h2 id="datos-pago" className={titulo}>Datos del pago realizado</h2>
       <fieldset disabled={!editable} className="grid items-start gap-3 sm:grid-cols-3">
         {[['fecha_pago', 'Fecha de pago', { max: hoyBogota(), min: '1000-01-01', required: true }],
-          ['medio', 'Medio (opcional)', { maxLength: 50, autoComplete: 'off', placeholder: 'Ejemplo: transferencia' }],
-          ['referencia', 'Referencia (opcional)', { maxLength: 120, autoComplete: 'off', inputMode: 'text', placeholder: 'Ejemplo: comprobante 45821' }]].map(([campo, etiqueta, atributos]) => {
+          ['medio', 'Medio (opcional)', { maxLength: 50, autoComplete: 'off', placeholder: 'Transferencia' }],
+          ['referencia', 'Referencia (opcional)', { maxLength: 120, autoComplete: 'off', inputMode: 'text', placeholder: 'Comprobante 45821' }]].map(([campo, etiqueta, atributos]) => {
           const Control = campo === 'fecha_pago' ? CampoFecha : Input;
           return <label key={campo} className="grid min-w-0 gap-1.5 font-medium">{etiqueta}
             <Control name={campo} value={mostrado[campo] ?? ''} onChange={escribir} {...atributos}

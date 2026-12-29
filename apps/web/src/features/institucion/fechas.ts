@@ -1,16 +1,16 @@
-const dia = new Intl.DateTimeFormat('es-CO', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+import { fechaColombiana } from '../../shared/utils/fecha-colombiana.js';
+
 const operativa = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota', dateStyle: 'short' });
 const hora = new Intl.DateTimeFormat('es-CO', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true });
 
 export const hoyEnColombia = (ahora = new Date()) => operativa.format(ahora);
 
-/** «Sábado 20 de marzo de 2027». Solo para fechas civiles: el día no depende del equipo. */
+/** «20 de marzo de 2027». Solo para fechas civiles: una que no existe no se inventa. */
 export function fechaLarga(fecha?: string | null): string {
   if (!fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return '';
   const instante = new Date(fecha + 'T00:00:00Z');
   if (Number.isNaN(instante.getTime()) || instante.toISOString().slice(0, 10) !== fecha) return '';
-  const partes = Object.fromEntries(dia.formatToParts(instante).map(({ type, value }) => [type, value]));
-  return partes.weekday.charAt(0).toLocaleUpperCase('es-CO') + partes.weekday.slice(1) + ` ${partes.day} de ${partes.month} de ${partes.year}`;
+  return fechaColombiana(fecha);
 }
 
 export function horaCorta(valor?: string | null): string {

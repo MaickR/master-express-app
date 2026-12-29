@@ -24,7 +24,7 @@ export default function CamposNombre({ id, nombre, editar, errores, deshabilitad
       const error = errores.some(clave => clave.endsWith('.' + campo));
       return <div className="min-w-0 space-y-2" key={campo}>
         <Label htmlFor={control}>{etiqueta}</Label>
-        <Input id={control} placeholder={campo === 'nombres' ? 'Ejemplo: María Fernanda' : 'Ejemplo: Gómez Ruiz'} name={campo} required maxLength={127} disabled={deshabilitado}
+        <Input id={control} placeholder={campo === 'nombres' ? 'María Fernanda' : 'Gómez Ruiz'} name={campo} required maxLength={127} disabled={deshabilitado}
           autoComplete={autocompletar}
           {...(editar ? { value: nombre?.[campo] ?? '', onChange: evento => editar(campo, evento.target.value) }
             : { defaultValue: nombre?.[campo] ?? '' })}

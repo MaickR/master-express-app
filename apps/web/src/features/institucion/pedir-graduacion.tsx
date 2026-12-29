@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent, type MutableRefObject } from 'react';
 import { ChevronLeft, ChevronRight, Minus, Pencil, Plus, Save, Send } from 'lucide-react';
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
+import { celularCompleto, FALTA_CELULAR } from '@/shared/utils/numeros-escritos';
 import { fechaLarga, hoyEnColombia } from './fechas';
 import { Pedido } from './pedido';
 import { enviar, useEnvio } from './peticiones-http';
-import { Aviso, AyudaModulo, Boton, Campo, CampoFecha, CampoLista, CampoTexto, EstadoConsulta, Vacio } from './piezas';
+import { Aviso, AyudaModulo, Boton, Campo, CampoCantidad, CampoCelular, CampoFecha, CampoHora, CampoLista, CampoTexto, EstadoConsulta, Vacio } from './piezas';
 import { Pasos, Tarjeta, useConsulta, useRefrescar, type Portal } from './portal-comun';
 import { agrupacion } from './portal-contrato';
 import { respuestaSolicitud, servicios, type DatosSolicitud, type DetalleSolicitud } from './solicitudes-contrato';
@@ -56,7 +57,7 @@ export function faltantes(f: Formulario, paso: number, hoy = hoyEnColombia()): R
   if (paso === 2) {
     if (f.servicios.includes('otro') && !f.otro.trim()) faltan.servicio_otro = 'Cuenta en pocas palabras qué más necesitan.';
     if (f.contacto.trim().length < 2) faltan.contacto_nombre = 'Escribe el nombre de la persona de contacto.';
-    if (!/^\d{7,15}$/.test(f.celular.replace(/[\s().+-]/g, ''))) faltan.contacto_celular = 'Escribe un celular, entre 7 y 15 dígitos.';
+    if (!celularCompleto(f.celular)) faltan.contacto_celular = FALTA_CELULAR;
   }
   return faltan;
 }
@@ -115,7 +116,7 @@ function Asistente({ portal, guardado, inicial }: { portal: Portal; guardado: Gu
     const logrado = ({ data }: { data: DetalleSolicitud }) => {
       guardado.current = null;
       void refrescar();
-      toast.success(`Solicitud ${data.numero} enviada.`);
+      avisar.exito(`Enviamos tu solicitud de graduación del ${fechaLarga(data.fecha)}.`, `Es la número ${data.numero}. Te respondemos aquí y a tu correo.`);
       portal.ir({ seccion: 'solicitudes', solicitud: data.id });
     };
     if (f.id) void envio.enviarSinClave(() => enviar(`${ruta}/${f.id}/envio`, { revision: f.revision, datos }, respuestaSolicitud, camposServidor), logrado);
@@ -127,7 +128,7 @@ function Asistente({ portal, guardado, inicial }: { portal: Portal; guardado: Gu
     const logrado = () => {
       guardado.current = null;
       void refrescar();
-      toast.success('Borrador guardado. Lo encuentras en Graduaciones, en «En revisión».');
+      avisar.exito('Guardamos tu borrador.', 'Todavía no lo hemos recibido. Ábrelo desde «En revisión» para seguir y enviarlo.');
       portal.ir({ seccion: 'graduaciones', vista: 'revision' });
     };
     if (f.id) void envio.enviarSinClave(() => enviar(`${ruta}/${f.id}`, { revision: f.revision, datos }, respuestaSolicitud, camposServidor), logrado);
@@ -146,7 +147,7 @@ function Asistente({ portal, guardado, inicial }: { portal: Portal; guardado: Gu
               <option value="">Elige la sede</option>{portal.institucion.sedes.map(sede => <option key={sede.id} value={sede.id}>{sede.nombre}</option>)}
             </CampoLista>}
             <CampoFecha etiqueta="Fecha" valor={f.fecha} min={hoyEnColombia()} alCambiar={fecha => cambiar({ fecha }, 'fecha')} error={faltan.fecha}
-              ayuda={fechaLarga(f.fecha) && `Elegiste ${fechaLarga(f.fecha).toLocaleLowerCase('es-CO')}. La fecha queda firme cuando Master Express la apruebe.`} />
+              ayuda={fechaLarga(f.fecha) && `Elegiste ${fechaLarga(f.fecha)}. La fecha queda firme cuando Master Express la apruebe.`} />
             <CampoFecha etiqueta="Otra fecha que les sirva" opcional valor={f.alterna} min={hoyEnColombia()} alCambiar={alterna => cambiar({ alterna }, 'fecha_alterna')} error={faltan.fecha_alterna} />
             <Campo etiqueta="Lugar, si ya lo saben" ejemplo="Auditorio Central" maxLength={255} value={f.lugar} onChange={evento => cambiar({ lugar: evento.target.value }, 'lugar')} error={faltan.lugar} />
           </div>
@@ -162,8 +163,8 @@ function Asistente({ portal, guardado, inicial }: { portal: Portal; guardado: Gu
           </Tarjeta>
           {f.ceremonias.map((fila, indice) => <Tarjeta key={indice} titulo={'Ceremonia ' + (indice + 1)}>
             <div className="grid gap-5 sm:grid-cols-2">
-              <Campo etiqueta="Hora, si ya la saben" type="time" value={fila.hora} onChange={evento => deCeremonia(indice, 'hora', evento.target.value)} error={faltan[`ceremonias.${indice}.hora`]} />
-              <Campo etiqueta="Cuántos graduandos" type="number" inputMode="numeric" min={1} max={5000} ejemplo="60" value={fila.cuantos} onChange={evento => deCeremonia(indice, 'cuantos', evento.target.value)} error={faltan[`ceremonias.${indice}.graduandos_previstos`]} />
+              <CampoHora etiqueta="Hora, si ya la saben" valor={fila.hora} alCambiar={hora => deCeremonia(indice, 'hora', hora)} error={faltan[`ceremonias.${indice}.hora`]} />
+              <CampoCantidad etiqueta="Cuántos graduandos" maximo={5000} value={fila.cuantos} alCambiar={cuantos => deCeremonia(indice, 'cuantos', cuantos)} error={faltan[`ceremonias.${indice}.graduandos_previstos`]} />
               <Campo etiqueta={agrupa.nombre} opcional ejemplo={agrupa.ejemplo} maxLength={255} value={fila.programas} onChange={evento => deCeremonia(indice, 'programas', evento.target.value)} />
               <Campo etiqueta="Nombre de la ceremonia" opcional ejemplo="Bachilleres de la mañana" maxLength={120} value={fila.nombre} onChange={evento => deCeremonia(indice, 'nombre', evento.target.value)} />
             </div>
@@ -179,9 +180,9 @@ function Asistente({ portal, guardado, inicial }: { portal: Portal; guardado: Gu
           <Tarjeta titulo="¿Con quién hablamos?">
             <div className="grid gap-5 sm:grid-cols-2">
               <Campo etiqueta="Persona de contacto" ejemplo="Marta Gómez" maxLength={150} value={f.contacto} onChange={evento => cambiar({ contacto: evento.target.value }, 'contacto_nombre')} error={faltan.contacto_nombre} />
-              <Campo etiqueta="Celular" type="tel" inputMode="tel" ejemplo="300 123 4567" maxLength={30} value={f.celular} onChange={evento => cambiar({ celular: evento.target.value }, 'contacto_celular')} error={faltan.contacto_celular} />
+              <CampoCelular etiqueta="Celular" value={f.celular} alCambiar={celular => cambiar({ celular }, 'contacto_celular')} error={faltan.contacto_celular} />
             </div>
-            <CampoTexto etiqueta="Algo más que debamos saber" opcional ejemplo="hay dos graduandos en silla de ruedas" maxLength={1000} value={f.observaciones} onChange={evento => cambiar({ observaciones: evento.target.value }, 'observaciones')} error={faltan.observaciones} />
+            <CampoTexto etiqueta="Algo más que debamos saber" opcional ejemplo="Hay dos graduandos en silla de ruedas" maxLength={1000} value={f.observaciones} onChange={evento => cambiar({ observaciones: evento.target.value }, 'observaciones')} error={faltan.observaciones} />
           </Tarjeta>
         </>}
         {f.paso === 3 && <Tarjeta titulo="Revisa antes de enviar">
@@ -191,12 +192,12 @@ function Asistente({ portal, guardado, inicial }: { portal: Portal; guardado: Gu
         </Tarjeta>}
       </fieldset>
       {envio.aviso && <Aviso tono={envio.incierto ? 'aviso' : 'error'}>{envio.aviso}</Aviso>}
-      <div className="grid gap-2 sm:flex sm:flex-row-reverse">
+      <div className="acciones flex-row-reverse">
         {envio.incierto ? <Boton key="reintentar" disabled={envio.ocupado} onClick={envio.reintentar}>{envio.ocupado ? 'Comprobando…' : 'Volver a intentar'}</Boton>
           : f.paso === 3 ? <Boton key="enviar" type="submit" icono={Send} disabled={quieto}>{envio.ocupado ? 'Enviando…' : 'Enviar solicitud'}</Boton>
             : <Boton key={'continuar' + f.paso} type="submit" disabled={quieto}>Continuar<ChevronRight aria-hidden="true" className="size-5" /></Boton>}
         {f.paso > 0 && <Boton key="atras" variante="outline" disabled={quieto} onClick={() => irA(f.paso - 1)}>Atrás</Boton>}
-        <Boton key="borrador" variante="ghost" icono={Save} disabled={quieto} className="sm:mr-auto" onClick={guardarBorrador}>Guardar borrador</Boton>
+        <Boton key="borrador" variante="ghost" icono={Save} disabled={quieto} onClick={guardarBorrador}>Guardar borrador</Boton>
       </div>
     </form>
   </>;

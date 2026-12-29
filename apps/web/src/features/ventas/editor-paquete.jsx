@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
+import { CampoCantidad } from "@/shared/components/campo-numerico";
 import { CampoImporte } from "@/shared/components/campo-importe";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
@@ -10,7 +11,7 @@ import { ErrorSesion } from "@/features/acceso/cliente-sesion";
 import { formatoCop, guardarPaquete, mensajePaquetes, precioValido, referenciaValida } from "./cliente-paquetes";
 
 const mensajes = {
-  referencia: "Usa una referencia única. Ejemplo: PREMIUM001.",
+  referencia: "Usa una referencia única. Puede ser PREMIUM001.",
   nombre: "Ingresa un nombre de hasta 120 caracteres.",
   descripcion: "Usa hasta 1.000 caracteres.",
   precio: "Ingresa un entero de 0 a 4.294.967.295, sin separadores.",
@@ -25,7 +26,7 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
   const envio = useMutation({
     mutationFn: ({ datos, referencia }) => guardarPaquete(datos, referencia, paquete),
     retry: false,
-    onSuccess: () => alGuardar(paquete ? "Paquete actualizado." : "Paquete creado."),
+    onSuccess: () => alGuardar(paquete ? "Paquete actualizado." : "Paquete creado.", paquete ? "Las ventas nuevas usan estos datos. Las anteriores no cambian." : "Los vendedores ya lo pueden ofrecer si está activo."),
     onError: error => {
       alFallar(error);
       if (!(error instanceof ErrorSesion) || error.estado !== 422) return;
@@ -90,15 +91,15 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
         <form ref={formulario} noValidate onSubmit={enviar} className="min-w-0 space-y-3">
           <div className="space-y-1">
             <Label htmlFor="paquete-nombre">Nombre</Label>
-            <Input {...atributos("nombre")} placeholder="Ejemplo: toga y birrete" required maxLength={120} className="min-h-11" defaultValue={paquete?.nombre} />
+            <Input {...atributos("nombre")} placeholder="Toga y birrete" required maxLength={120} className="min-h-11" defaultValue={paquete?.nombre} />
             {errorCampo("nombre")}
           </div>
           <div className="space-y-1">
             <Label htmlFor="paquete-referencia">Referencia</Label>
-            <Input {...atributos("referencia")} placeholder="Ejemplo: PAQ-001" required maxLength={40} readOnly={Boolean(paquete)}
+            <Input {...atributos("referencia")} placeholder="PAQ-001" required maxLength={40} readOnly={Boolean(paquete)}
               aria-describedby={errores.referencia ? "paquete-error-referencia" : "paquete-ayuda-referencia"}
               className="min-h-11" value={referenciaVisible} onChange={evento => actualizarReferencia(evento.target.value)} />
-            <p id="paquete-ayuda-referencia" className="text-xs text-muted-foreground">Usa una referencia única. Ejemplo: PREMIUM001.</p>
+            <p id="paquete-ayuda-referencia" className="text-xs text-muted-foreground">Usa una referencia única. Puede ser PREMIUM001.</p>
             {!paquete && <Button type="button" variant="outline" className="min-h-11" onClick={() => {
               const base = String(new FormData(formulario.current).get('nombre') ?? '').normalize('NFD')
                 .replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || 'PAQ';
@@ -109,7 +110,7 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
           </div>
           <div className="space-y-1">
             <Label htmlFor="paquete-precio">Precio</Label>
-            <CampoImporte {...atributos("precio")} placeholder="Ejemplo: 180.000" required
+            <CampoImporte {...atributos("precio")} placeholder="180.000" required
               aria-describedby={errores.precio ? "paquete-error-precio" : "paquete-ayuda-precio"}
               className="min-h-11" value={precio} cambiar={valor => {
                 atributos("precio").onChange();
@@ -122,7 +123,7 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
           </div>
           <div className="space-y-1">
             <Label htmlFor="paquete-descripcion">Descripción (opcional)</Label>
-            <Textarea {...atributos("descripcion")} placeholder="Ejemplo: incluye la entrega en la sede" rows={2} maxLength={1000} defaultValue={paquete?.descripcion ?? ""} />
+            <Textarea {...atributos("descripcion")} placeholder="Incluye la entrega en la sede" rows={2} maxLength={1000} defaultValue={paquete?.descripcion ?? ""} />
             {errorCampo("descripcion")}
           </div>
           <fieldset className="min-w-0 space-y-2">
@@ -136,11 +137,11 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
                   </select>
                 </label>
                 <label className="text-sm">Nombre
-                  <Input aria-label={'Nombre del componente ' + (indice + 1)} placeholder="Ejemplo: toga" maxLength={120} value={componente.nombre}
+                  <Input aria-label={'Nombre del componente ' + (indice + 1)} placeholder="Toga" maxLength={120} value={componente.nombre}
                     onChange={e => setComponentes(componentes.map((c, i) => i === indice ? { ...c, nombre: e.target.value } : c))} className="min-h-11" />
                 </label>
                 <label className="text-sm">Cantidad
-                  <Input aria-label={'Cantidad del componente ' + (indice + 1)} placeholder="Ejemplo: 1" inputMode="numeric" value={componente.cantidad}
+                  <CampoCantidad aria-label={'Cantidad del componente ' + (indice + 1)} placeholder="1" value={componente.cantidad}
                     onChange={e => setComponentes(componentes.map((c, i) => i === indice ? { ...c, cantidad: e.target.value } : c))} className="min-h-11" />
                 </label>
                 <Button type="button" variant="outline" className="min-h-11" onClick={() => setComponentes(componentes.filter((_, i) => i !== indice))}>Quitar componente {indice + 1}</Button>
@@ -152,7 +153,7 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
           </fieldset>
           {!conectado && <p role="status" className="text-sm text-aviso">Recupera la conexión para guardar.</p>}
           {envio.isError && <p role="alert" className="text-sm text-error">{mensajePaquetes(envio.error)}</p>}
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="acciones">
             <Button type="button" variant="outline" className="min-h-11" disabled={envio.isPending} onClick={alCerrar}>Cancelar</Button>
             <Button type="submit" className="min-h-11" disabled={!conectado || envio.isPending}>
               {envio.isPending ? "Guardando…" : paquete ? "Guardar cambios" : "Crear paquete"}

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { cuantasCeremonias, diasQueFaltan, fechaLarga, hoyEnColombia, lasHoras } from '../apps/web/src/features/institucion/fechas.ts';
 
 test('la fecha civil no cambia de día y una imposible no se inventa', () => {
-  assert.equal(fechaLarga('2027-03-20'), 'Sábado 20 de marzo de 2027');
+  assert.equal(fechaLarga('2027-03-20'), '20 de marzo de 2027');
   assert.equal(fechaLarga('2027-02-30'), '');
   assert.equal(fechaLarga(null), '');
 });

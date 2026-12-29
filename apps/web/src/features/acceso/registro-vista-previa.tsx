@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
+import { FALTA_CELULAR, soloCelular } from '@/shared/utils/numeros-escritos';
 import AvisoAcceso from './aviso-acceso';
 import { ErrorSesion, mensajeSesion } from './cliente-sesion';
 import Button from './BotonAcceso';
@@ -21,7 +22,7 @@ import { useSesion } from './contexto-sesion';
 const Campo = Input as ComponentType<ComponentProps<'input'>>;
 const Etiqueta = Label as ComponentType<ComponentProps<'label'>>;
 const autocompletado: Partial<Record<CampoRegistro['id'], string>> = {
-  nombres: 'given-name', apellidos: 'family-name', correo: 'email', telefono: 'tel',
+  nombres: 'given-name', apellidos: 'family-name', correo: 'email', telefono: 'tel-national',
   responsable: 'name', cargo: 'organization-title', razonSocial: 'organization', ciudad: 'address-level2',
 };
 const ejemplos: Partial<Record<CampoRegistro['id'], string>> = {
@@ -33,7 +34,7 @@ const erroresDeAlta: Partial<Record<CampoRegistro['id'], string>> = {
   correo: 'Ingresa un correo electrónico válido.',
   nombres: 'Usa letras y signos propios del nombre.',
   apellidos: 'Usa letras y signos propios del apellido.',
-  telefono: 'Ingresa entre 7 y 15 dígitos. Puedes incluir el indicativo.',
+  telefono: FALTA_CELULAR,
   tipoDocumento: 'Selecciona un tipo de documento de la lista.',
   numeroDocumento: 'Revisa el número. Solo el pasaporte lleva letras.',
   contrasena: 'Usa al menos 12 caracteres. Si la contraseña es muy larga, elige una más corta.',
@@ -338,7 +339,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
       id: campo.id, name: campo.id, required: !campo.opcional && habilitado, maxLength: campo.limite ?? 150,
       disabled: !habilitado,
       'aria-invalid': Boolean(error), 'aria-describedby': descripcion, value: datos[campo.id] ?? '',
-      onChange: (evento: ChangeEvent<HTMLInputElement>) => actualizar(campo.id, evento.target.value),
+      onChange: (evento: ChangeEvent<HTMLInputElement>) => actualizar(campo.id, campo.tipo === 'tel' ? soloCelular(evento.target.value) : evento.target.value),
     };
     return (
       <div key={campo.id} className="grid min-w-0 gap-2">
@@ -376,10 +377,10 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
             autoComplete={vista.registroPublico ? 'new-password' : 'off'} />
         ) : (
           <Campo {...props} type={campo.tipo === 'tel' || campo.tipo === 'email' ? campo.tipo : 'text'}
-            placeholder={ejemplos[campo.id] && 'Ejemplo: ' + ejemplos[campo.id]}
+            placeholder={ejemplos[campo.id]}
             readOnly={campo.id === 'correo' && Boolean(sesion)}
             autoComplete={vista.registroPublico || institucional ? autocompletado[campo.id] : undefined}
-            inputMode={esNumeroDocumento && !esPasaporte(datos.tipoDocumento) ? 'numeric' : undefined}
+            inputMode={campo.tipo === 'tel' || esNumeroDocumento && !esPasaporte(datos.tipoDocumento) ? 'numeric' : undefined}
             onPaste={esNumeroDocumento ? evento => {
               const { value, selectionStart, selectionEnd } = evento.currentTarget;
               const texto = evento.clipboardData.getData('text');
@@ -492,7 +493,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
           </p>}
           <form className="order-1 grid gap-2" onSubmit={confirmarCodigo} noValidate>
             <Etiqueta htmlFor="codigo-registro">Código de verificación</Etiqueta>
-            <Campo ref={campoCodigo} id="codigo-registro" type="text" placeholder="Ejemplo: 123456" inputMode="numeric" autoComplete="one-time-code"
+            <Campo ref={campoCodigo} id="codigo-registro" type="text" placeholder="123456" inputMode="numeric" autoComplete="one-time-code"
               maxLength={6} value={codigo} disabled={registro.ocupado} aria-invalid={Boolean(errorCodigo)}
               aria-describedby={errorCodigo ? 'error-codigo-registro' : undefined}
               className="acceso__campo h-12 px-3.5 md:text-base"
@@ -502,7 +503,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
               disabled={registro.ocupado || registro.espera('confirmacion') > 0}>
               {!institucional ? 'Confirmar correo' : registro.ocupado && !enviandoCodigo ? 'Enviando solicitud…' : 'Enviar solicitud'}</Button>
           </form>
-          <div className="order-4 flex flex-wrap gap-2">
+          <div className="order-4 acciones">
             {!institucional && <Button type="button" variant="ghost" className="min-h-11" disabled={registro.ocupado} onClick={() => irAlPaso(1)}>Anterior</Button>}
             <Button type="button" variant="ghost" className="min-h-11" disabled={registro.ocupado} onClick={() => irAlPaso(institucional ? 1 : 0)}>Cambiar correo</Button>
           </div>

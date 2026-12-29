@@ -46,7 +46,7 @@ export function ListaGraduandos({ portal, evento }: { portal: Portal; evento?: s
   }
 
   return <>
-    {(abiertas.length > 0 || Boolean(vigentes?.total)) && <div className="grid gap-2 sm:flex sm:flex-wrap">
+    {(abiertas.length > 0 || Boolean(vigentes?.total)) && <div className="acciones">
       {abiertas.length > 0 && <>
         <Boton variante={evento && vigentes?.total ? 'outline' : 'default'} icono={FileUp} onClick={() => actualizar({ subir: filtros.ceremonia_id || (abiertas.length === 1 ? abiertas[0].id : 'elegir') })}>Subir Excel</Boton>
         <Boton variante="outline" icono={UserPlus} onClick={() => hacer({ que: 'agregar' })}>Agregar uno</Boton>

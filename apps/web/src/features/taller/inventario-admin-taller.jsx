@@ -161,12 +161,12 @@ function GestionUbicaciones({ actorId }) {
     }}>
       <h3 className="font-semibold sm:col-span-2">Crear una ubicación</h3>
       <label className="grid gap-1 text-sm font-semibold" htmlFor={base + 'nombre'}>Nombre
-        <input id={base + 'nombre'} placeholder="Ejemplo: Bodega principal" className={control} maxLength={80} value={nombre} autoComplete="off" aria-invalid={Boolean(error)} aria-describedby={error ? base + 'nombre-error' : undefined}
+        <input id={base + 'nombre'} placeholder="Bodega principal" className={control} maxLength={80} value={nombre} autoComplete="off" aria-invalid={Boolean(error)} aria-describedby={error ? base + 'nombre-error' : undefined}
           onChange={evento => { fijarNombre(evento.target.value); fijarError(''); }} />
         {error && <span id={base + 'nombre-error'} className="font-semibold text-error">{error}</span>}
       </label>
       <label className="grid gap-1 text-sm font-semibold" htmlFor={base + 'descripcion'}>Descripción (opcional)
-        <input id={base + 'descripcion'} placeholder="Ejemplo: segundo piso, estante 3" className={control} maxLength={160} value={descripcion} autoComplete="off" onChange={evento => fijarDescripcion(evento.target.value)} />
+        <input id={base + 'descripcion'} placeholder="Segundo piso, estante 3" className={control} maxLength={160} value={descripcion} autoComplete="off" onChange={evento => fijarDescripcion(evento.target.value)} />
       </label>
       <button type="submit" className={primario + ' justify-self-start'} disabled={crear.isPending}>{crear.isPending ? 'Creando…' : 'Crear ubicación'}</button>
     </form>

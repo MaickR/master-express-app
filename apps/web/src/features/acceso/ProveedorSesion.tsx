@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { toast } from '@/shared/ui/use-toast';
+import { avisar } from '@/shared/utils/avisar';
 import { consultarSesion, ErrorSesion, esFalloDeServicio, iniciarSesion, mensajeSesion, terminarSesion, type Credenciales } from './cliente-sesion';
 import { limpiarConsultas } from '@/shared/pwa/deposito-indexeddb';
 import CambioInicial from './cambio-inicial';
@@ -28,7 +28,7 @@ function limpiarCopias(id: number) {
 
 export default function ProveedorSesion({ children }: { children: ReactNode }) {
   const [estado, establecerEstado] = useState<EstadoSesion>({ tipo: 'comprobando' });
-  const avisoSalida = useRef<ReturnType<typeof toast>>();
+  const avisoSalida = useRef<string | number>();
   const consulta = useRef<AbortController>();
   const operacion = useRef<AbortController>();
   const cierreEnCurso = useRef<Promise<void>>();
@@ -162,7 +162,7 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
       const siguiente = await accion(control.signal);
       if (!control.signal.aborted) {
         clienteConsultas.clear();
-        if (siguiente.tipo === 'autenticado') avisoSalida.current?.dismiss();
+        if (siguiente.tipo === 'autenticado' && avisoSalida.current !== undefined) avisar.quitar(avisoSalida.current);
         establecerEstado(siguiente);
       }
     } finally {
@@ -198,8 +198,7 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
       salidaLocal.current = false;
       marcar(salidaPendiente, null);
       marcar(cambioSesion, 'salida:' + crypto.randomUUID());
-      avisoSalida.current?.dismiss();
-      avisoSalida.current = toast({ title: 'Cerraste sesión', duration: 4000 });
+      avisoSalida.current = avisar.exito('Cerraste sesión.', 'Para volver, escribe tu correo y tu contraseña.', { id: 'salida' });
       return { tipo: 'anonimo' };
     } catch {
       return { tipo: 'anonimo', aviso: avisoSalidaPendiente };
@@ -236,7 +235,7 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
   const finalizarCambioInicial = async () => {
     navegar('/', { replace: true });
     await actualizarIdentidad();
-    toast({ title: 'Contraseña actualizada correctamente.', duration: 4000 });
+    avisar.exito('Contraseña actualizada.', 'Desde ahora entras con la nueva.');
   };
 
   return <ContextoSesion.Provider value={{ estado, iniciar, cerrar, comprobar, actualizarIdentidad, finalizarCambioDeCredencial }}>

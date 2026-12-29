@@ -92,7 +92,7 @@ function Existencias({ actorId, lugares, filtros, actualizar }) {
     }}>
       <Lugar id="lugar-existencias" nombre="Dónde" opciones={lugares} valor={String(lugar.id)} alCambiar={valor => actualizar({ ubicacion: valor, pagina: '' })} />
       <label className={etiqueta} htmlFor="buscar-existencias">Prenda o material
-        <input id="buscar-existencias" name="q" type="search" placeholder="Ejemplo: toga azul" defaultValue={filtros.q} className={control} autoComplete="off" />
+        <input id="buscar-existencias" name="q" type="search" placeholder="Toga azul" defaultValue={filtros.q} className={control} autoComplete="off" />
       </label>
       <button type="submit" className={primario + ' max-sm:w-full'}>Buscar</button>
     </form>
@@ -186,7 +186,7 @@ function Llego({ material, ...datos }) {
     <h2 id="titulo-llego" className="font-heading text-xl font-semibold">Llegaron más</h2>
     <p className="text-base">{material ? 'Suma el material que acaba de llegar.' : 'Suma las que llegaron nuevas y buenas. Las prestadas que vuelven se anotan en «Recibir».'}</p>
     <FormularioCantidades escritura={escritura} principal contadores={[{ campo: 'cantidad', nombre: '¿Cuántas llegaron?' }]}
-      texto={{ campo: 'motivo', nombre: '¿De dónde llegaron?', ejemplo: 'compra al proveedor', falta: 'Escribe de dónde llegaron.' }}
+      texto={{ campo: 'motivo', nombre: '¿De dónde llegaron?', ejemplo: 'Compra al proveedor', falta: 'Escribe de dónde llegaron.' }}
       boton={total => total ? `Sumar ${total}` : 'Sumar a la bodega'} alEnviar={(cuerpo, total) => enviar('entradas', { tipo: material ? 'material' : 'prendas', ...cuerpo }, total)} />
   </section>;
 }
@@ -202,7 +202,7 @@ function Usar(datos) {
   if (disponibles <= 0) return <SinNinguna escritura={escritura}>No queda para usar.</SinNinguna>;
   return <FormularioCantidades escritura={escritura} tope={disponibles} excede={`Solo hay ${disponibles} para usar.`}
     contadores={[{ campo: 'cantidad', nombre: '¿Cuánto se usó?', maximo: disponibles, ayuda: `Hay ${disponibles} para usar.` }]}
-    texto={{ campo: 'motivo', nombre: '¿Para qué se usó?', ejemplo: 'bordado de estolas', falta: 'Escribe para qué se usó.' }}
+    texto={{ campo: 'motivo', nombre: '¿Para qué se usó?', ejemplo: 'Bordado de estolas', falta: 'Escribe para qué se usó.' }}
     boton={total => total ? `Anotar ${total} de material usado` : 'Anotar material usado'} alEnviar={(cuerpo, total) => enviar('consumos', { revision, ...cuerpo }, total)} />;
 }
 
@@ -213,7 +213,7 @@ function Danadas(datos) {
   if (disponibles <= 0) return <SinNinguna escritura={escritura}>No hay ninguna libre para poner aparte.{apartadas > 0 && ' Si la dañada está separada para una ceremonia, ábrela en Ceremonias y toca «Dejar de separar».'}</SinNinguna>;
   return <FormularioCantidades escritura={escritura} tope={disponibles} excede={`Solo hay ${disponibles} para usar.`}
     contadores={[{ campo: 'cantidad', nombre: '¿Cuántas están dañadas?', maximo: disponibles }]}
-    texto={{ campo: 'motivo', nombre: '¿Qué les pasó?', ejemplo: 'costura abierta en la manga', falta: 'Escribe qué les pasó.' }}
+    texto={{ campo: 'motivo', nombre: '¿Qué les pasó?', ejemplo: 'Costura abierta en la manga', falta: 'Escribe qué les pasó.' }}
     boton={total => total ? `Poner aparte ${total}` : 'Poner aparte'} alEnviar={(cuerpo, total) => enviar('danos', { revision, ...cuerpo }, total)}>
     <p className="text-base">Dejan de contar como «Para usar», pero siguen anotadas en la bodega.{apartadas > 0 && ' Si la dañada está separada para una ceremonia, primero toca «Dejar de separar» en esa ceremonia.'}</p>
   </FormularioCantidades>;
@@ -234,7 +234,7 @@ function NoCuadran(datos) {
   const { escritura, enviar } = useBodega(datos, 'diferencia', 'Avisar que no cuadran las cuentas',
     (cuerpo, _, cuantasSon, lugar) => ({ titulo: `Se avisó a Administración una diferencia de ${cuantasSon}`, detalle: `En ${lugar}: ${conPunto(cuerpo.descripcion)}` }));
   return <FormularioCantidades escritura={escritura} contadores={[{ campo: 'cantidad', nombre: '¿Cuántas de diferencia?' }]}
-    texto={{ campo: 'descripcion', nombre: '¿Qué encontraste?', ejemplo: 'hay 2 togas menos', falta: 'Escribe qué encontraste.', maximo: 240 }}
+    texto={{ campo: 'descripcion', nombre: '¿Qué encontraste?', ejemplo: 'Hay 2 togas menos', falta: 'Escribe qué encontraste.', maximo: 240 }}
     boton={() => 'Avisar a Administración'} alEnviar={(cuerpo, total) => enviar('diferencias', cuerpo, total)}>
     <p className="text-base">Si cuentas y no da lo mismo que aquí, déjalo anotado. Las cifras no cambian: Administración decide la corrección.</p>
   </FormularioCantidades>;

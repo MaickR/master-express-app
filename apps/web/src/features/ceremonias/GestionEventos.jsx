@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { AccionIcono, EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { listarInscritosEnCeremonia, mensajeGraduandos } from '@/features/graduandos/cliente-graduandos';
@@ -98,12 +98,12 @@ export default function GestionEventos({ actorId, estadoInicial, ambitoInicial: 
     .flatMap(fila => fila.sedes.map(sede => ({ ...sede, etiqueta: filtros.institucion_id ? sede.nombre : fila.nombre + ' · ' + sede.nombre })));
   const revisarSesion = () => sesion?.comprobar();
 
-  function actualizar(evento, mensaje) {
+  function actualizar(evento, mensaje, queSigue) {
     const claveDetalle = [...clave, "detalle", evento.id];
     if (consultaCliente.getQueryState(claveDetalle)) consultaCliente.setQueryData(claveDetalle, evento);
     void consultaCliente.invalidateQueries({ queryKey: clave });
     if (evento.estado === "cancelado" && pagina > 1 && listado?.eventos.length === 1) setPagina(pagina - 1);
-    toast.success(mensaje);
+    avisar.exito(mensaje, queSigue);
     if (evento.estado === "cancelado") setTimeout(() => encabezado.current?.focus(), 0);
   }
 
@@ -136,7 +136,7 @@ export default function GestionEventos({ actorId, estadoInicial, ambitoInicial: 
         className="panel-filtros items-start">
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="eventos-buscar">Institución, ceremonia o lugar</Label>
-          <Input id="eventos-buscar" placeholder="Ejemplo: Colegio San José" name="buscar" type="search" maxLength={120} />
+          <Input id="eventos-buscar" placeholder="Colegio San José" name="buscar" type="search" maxLength={120} />
         </div>
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="eventos-institucion">Institución</Label>
@@ -379,7 +379,7 @@ function ConfirmarCancelacion({ evento, actorId, conectado, alGuardar, alVencerS
     try {
       const actualizado = await cancelacion.mutateAsync();
       setAbierto(false);
-      alGuardar(actualizado, "Evento cancelado. Puedes consultarlo en Historial.");
+      alGuardar(actualizado, "Evento cancelado.", "Lo encuentras en Historial. Las ventas y los pagos no se borraron.");
     } catch (error) {
       if (error instanceof ErrorSesion && error.estado === 401) alVencerSesion();
     } finally {

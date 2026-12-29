@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CheckCircle2, Package, Search, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { avisar as mostrar } from '@/shared/utils/avisar';
 import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { useSesion } from '@/features/acceso/contexto-sesion';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
@@ -188,9 +188,8 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
           abono: abono && !abono.resultado && abono.estado === 'borrador' ? abono.operationId : '',
         });
       } else if (fila.estado === 'borrador') {
-        toast.success('Borrador guardado en este dispositivo.', {
-          position: 'top-center', duration: 2200, style: { marginTop: '3rem', pointerEvents: 'none' },
-        });
+        mostrar.exito('Borrador guardado en este dispositivo.', 'Envíalo desde Operaciones pendientes.',
+          { position: 'top-center', duration: 4000, style: { marginTop: '3rem', pointerEvents: 'none' } });
         navegar(rutaVendedor('pendientes'));
       } else if ([401, 403, 419].includes(fila.codigo)) {
         comprobar();
@@ -242,7 +241,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
             ? <EstadoConsulta consulta={registro} cargando="Comprobando inscripción…" />
             : <form className="grid gap-3 sm:grid-cols-2" onSubmit={filtrosGraduando.onSubmit}>
               <label className="grid gap-1 text-sm font-medium sm:col-span-2">Buscar por nombre, apellido o documento
-                <Input name="buscar" type="search" placeholder="Ejemplo: María Gómez" value={busqueda} onChange={evento => {
+                <Input name="buscar" type="search" placeholder="María Gómez" value={busqueda} onChange={evento => {
                   cambiarBusqueda(evento.target.value);
                   filtrosGraduando.onChange({ currentTarget: evento.target.form, target: evento.target });
                 }} maxLength={150} className="min-h-11" />
@@ -298,7 +297,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
           </article>)}
           <form className="panel-busqueda" onSubmit={filtrosCatalogo.onSubmit}>
             <label>Buscar paquete
-              <Input name="buscar" type="search" placeholder="Ejemplo: toga y birrete" value={textoCatalogo} onChange={evento => {
+              <Input name="buscar" type="search" placeholder="Toga y birrete" value={textoCatalogo} onChange={evento => {
                 cambiarTextoCatalogo(evento.target.value);
                 filtrosCatalogo.onChange({ currentTarget: evento.target.form, target: evento.target });
               }} maxLength={120} className="min-h-11" />
@@ -340,9 +339,9 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
         </fieldset>
         {pago !== 'sin' && completa && <form ref={formulario} className="grid gap-2 text-sm" onSubmit={evento => evento.preventDefault()}>
           {[['serie', 'Serie o talonera', 40, 'A'], ['referencia_fisica', 'Número del recibo físico', 64, '000123'], ['medio', 'Medio de pago', 50, 'transferencia']].map(([nombre, etiqueta, limite, ejemplo]) =>
-            <label key={nombre} className="grid gap-1 font-medium">{etiqueta}<Input name={nombre} placeholder={'Ejemplo: ' + ejemplo} maxLength={limite} required /></label>)}
+            <label key={nombre} className="grid gap-1 font-medium">{etiqueta}<Input name={nombre} placeholder={ejemplo} maxLength={limite} required /></label>)}
           {pago === 'parcial' && <label className="grid gap-1 font-medium">Importe
-            <CampoImporte name="importe_cop" placeholder="Ejemplo: 100.000" required maxLength={10} cambiar={(valor, campo) => { campo.value = valor; }} />
+            <CampoImporte name="importe_cop" placeholder="100.000" required maxLength={10} cambiar={(valor, campo) => { campo.value = valor; }} />
           </label>}
           {pago === 'completo' && <p>Se registrará {formatoCOP(total.toString())}. Finanzas debe confirmar el recaudo.</p>}
         </form>}

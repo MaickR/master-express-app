@@ -133,7 +133,7 @@ Desde la raíz:
 | `composer --working-dir=apps/api test` | API sin SQL |
 | `npm run test:mysql` | API con MySQL: cada clase sobre una base temporal recién sembrada |
 | `npm run test:mysql -- Taller` | Solo las clases cuyo nombre contiene ese texto |
-| `node --test tests/taller-pendientes.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel.mjs tests/nit.mjs tests/institucion.mjs tests/listado-institucion.mjs` | Lógica del frontend, sin navegador |
+| `node --test tests/reglas-visibles.mjs tests/taller-pendientes.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel.mjs tests/nit.mjs tests/institucion.mjs tests/listado-institucion.mjs` | Lógica del frontend, sin navegador |
 
 `npm run test:mysql` necesita PHP y los programas de MySQL 8.4, no un servidor encendido ni un `.env.testing`. Crea instancias propias en puertos libres y en la carpeta temporal, siembra, corre y las borra al terminar; no se conecta a ninguna instancia existente. Si no encuentra `mysqld`, indique su carpeta en `ME_MYSQL_BIN`. `ME_PRUEBAS_CARRILES` cambia cuántas instancias corren a la vez.
 

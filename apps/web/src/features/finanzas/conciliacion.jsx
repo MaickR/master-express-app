@@ -204,7 +204,7 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
       <label>Desde<CampoFecha name="desde" min="1000-01-01" max={hoy} defaultValue={filtros.desde} /></label>
       <label>Hasta y fecha de corte<CampoFecha name="hasta" min="1000-01-01" max={hoy} defaultValue={filtros.hasta} /></label>
       {(catalogo.data?.instituciones.length ?? 0) > 12 && <label className="col-span-full">Buscar institución, evento o ceremonia
-        <Input type="search" placeholder="Ejemplo: Colegio San José" value={busqueda} onChange={evento => buscar(evento.target.value)} /></label>}
+        <Input type="search" placeholder="Colegio San José" value={busqueda} onChange={evento => buscar(evento.target.value)} /></label>}
       <label>Institución
         <select className="campo-base" name="institucion_id" key={String(catalogo.dataUpdatedAt) + (filtros.institucion_id ?? '')} defaultValue={filtros.institucion_id ?? ''}>
           <option value="">Todas</option>

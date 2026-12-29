@@ -21,7 +21,7 @@ export default function MiGraduacion({ actorId, perfil }: { actorId: number; per
     ['Nombre', perfil.nombre_completo],
     ['Documento', perfil.tipo_documento && perfil.numero_documento ? perfil.tipo_documento + ' ' + perfil.numero_documento : 'Sin registrar'],
     ['Correo', perfil.correo || 'Sin registrar'],
-    ['Teléfono', perfil.telefono || 'Sin registrar'],
+    ['Celular', perfil.telefono || 'Sin registrar'],
   ];
   return (
     <div className="space-y-6 [overflow-wrap:anywhere]">
@@ -49,7 +49,7 @@ export default function MiGraduacion({ actorId, perfil }: { actorId: number; per
           ))}
         </ul>
         {(pagina > 1 || hayMas) && (
-          <div className="flex flex-wrap gap-2">
+          <div className="acciones">
             <button type="button" className={boton} disabled={pagina === 1 || inscripciones.isFetching} onClick={() => cambiarPagina(pagina - 1)}>Anteriores</button>
             <button type="button" className={boton} disabled={!hayMas || inscripciones.isFetching} onClick={() => cambiarPagina(pagina + 1)}>Siguientes</button>
           </div>

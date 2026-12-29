@@ -7,7 +7,7 @@ import { formatoCOP } from './cliente-gastos';
 export function AvisoResultado({ referencia, estado }) {
   if (estado?.fase !== 'incierto') return null;
   return <section className="space-y-2 rounded-xl bg-aviso-suave p-4 text-aviso">
-    <h2 ref={referencia} tabIndex={-1} className="font-bold">Resultado por comprobar</h2>
+    <h2 ref={referencia} tabIndex={-1} className="aviso-linea font-bold">Resultado por comprobar</h2>
     <p role="status">{estado.mensaje ?? 'El recibo figura pendiente. Consulta el estado antes de intentar nuevamente.'}</p>
   </section>;
 }

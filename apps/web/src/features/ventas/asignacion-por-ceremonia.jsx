@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { avisar as mostrar } from '@/shared/utils/avisar';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { EstadoOperativo } from '@/shared/components/composicion-operativa';
@@ -55,7 +55,7 @@ export function AsignacionPorCeremonia({ actorId, filtros }) {
     onSuccess: () => {
       avisar('');
       confirmar(null);
-      toast.success('La operación quedó registrada.');
+      mostrar.exito('El cambio quedó guardado.', 'El vendedor ya lo ve en su panel.');
       return Promise.all([
         cache.invalidateQueries({ queryKey: ['asignaciones-ceremonia', actorId] }),
         cache.invalidateQueries({ queryKey: ['asignaciones', actorId] }),
@@ -168,11 +168,11 @@ function RevisionesPendientes({ revisiones, ocupado, resolver }) {
             </select>
           </label>
           <label className="grid gap-1.5 text-sm font-medium">Número
-            <Input value={documento.numero_documento} placeholder="Ejemplo: 1023456789" inputMode={documento.tipo_documento === 'PA' ? 'text' : 'numeric'} maxLength={30} className="min-h-11"
+            <Input value={documento.numero_documento} placeholder="1023456789" inputMode={documento.tipo_documento === 'PA' ? 'text' : 'numeric'} maxLength={30} className="min-h-11"
               onChange={evento => editar(actual => ({ ...actual, [fila.id]: { ...documento, numero_documento: escribirDocumento(documento.tipo_documento, evento.target.value) } }))} />
           </label>
         </div>}
-        <div className="flex flex-wrap gap-2">
+        <div className="acciones">
           {fila.registro_id && <Button className="min-h-11" disabled={ocupado} onClick={() => resolver(RUTA + '/revisiones/' + fila.id, {
             accion: 'confirmar',
             ...(!fila.numero_documento && documento.numero_documento ? documento : {}),

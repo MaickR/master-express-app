@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Ban, CalendarCheck, CalendarDays, CalendarX2, ChevronLeft, History, Hourglass, Info, Pencil, Plus, Users } from 'lucide-react';
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Paginador } from '@/shared/components/paginador';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
@@ -10,7 +10,7 @@ import { ListaGraduandos } from './graduandos';
 import { dondeYCuando } from './inicio';
 import { ComoQueda } from './pedido';
 import { enviar, useEnvio } from './peticiones-http';
-import { AccionesEnvio, Avance, Aviso, AyudaModulo, Boton, Campo, CampoFecha, CampoLista, CampoTexto, Dialogo, EstadoConsulta, SelectorVistas, Vacio } from './piezas';
+import { AccionesEnvio, Avance, Aviso, AyudaModulo, Boton, Campo, CampoCantidad, CampoFecha, CampoHora, CampoLista, CampoTexto, Dialogo, EstadoConsulta, SelectorVistas, Vacio } from './piezas';
 import { Filtros, Tarjeta, useConsulta, useRefrescar, type Portal } from './portal-comun';
 import { agrupacion, estadosGraduacion, graduacion as contratoGraduacion, graduaciones, solicitudes, type DetalleGraduacion, type Movimiento } from './portal-contrato';
 import { estadoDe, respuestaSolicitud, type DetalleSolicitud } from './solicitudes-contrato';
@@ -122,7 +122,7 @@ function FichaGraduacion({ portal, id }: { portal: Portal; id: string }) {
             <p className="text-base text-muted-foreground">{agrupa.nombre}: {ceremonia.programas_previstos ?? (ceremonia.programas.join(', ') || 'por definir')}</p>
             <Avance hay={ceremonia.inscritos} esperados={ceremonia.esperados} etiqueta="en el listado" />
           </Tarjeta></li>)}</ul>
-          {datos.estado === 'proximo' && !datos.cambio_abierto && <div className="flex flex-col gap-2 sm:flex-row">
+          {datos.estado === 'proximo' && !datos.cambio_abierto && <div className="acciones">
             <Boton variante="outline" icono={Pencil} onClick={() => pedir('cambio')}>Pedir un cambio</Boton>
             {institucion.nivel === 'principal' && <Boton variante="outline" icono={Ban} onClick={() => pedir('cancelacion')}>Pedir cancelación</Boton>}
           </div>}
@@ -130,7 +130,7 @@ function FichaGraduacion({ portal, id }: { portal: Portal; id: string }) {
         {parte === 'graduandos' && <><ConfirmarListado portal={portal} graduacion={datos} /><ListaGraduandos portal={portal} evento={id} /></>}
         {parte === 'movimientos' && <Movimientos filas={datos.movimientos} abrir={abrirSolicitud} />}
       </div>
-      {pidiendo && <PedirCambio portal={portal} graduacion={datos} tipo={pidiendo} cerrar={() => pedir(null)} alEnviar={solicitud => { pedir(null); actualizar({}); toast.success(`Solicitud ${solicitud.numero} enviada.`); }} />}
+      {pidiendo && <PedirCambio portal={portal} graduacion={datos} tipo={pidiendo} cerrar={() => pedir(null)} alEnviar={solicitud => { pedir(null); actualizar({}); avisar.exito(`Enviamos tu solicitud para ${pidiendo === 'cancelacion' ? 'cancelar' : 'cambiar'} la graduación del ${fechaLarga(datos.fecha)}.`, `Es la número ${solicitud.numero}. Te respondemos aquí y a tu correo. Mientras tanto, la graduación sigue igual.`); }} />}
     </>}
   </>;
 }
@@ -213,13 +213,13 @@ function PedirCambio({ portal, graduacion, tipo, cerrar, alEnviar }: { portal: P
           </div>
           {ceremonias.map((fila, indice) => <fieldset key={fila.id} className="grid min-w-0 gap-4 rounded-xl border border-border p-4 sm:grid-cols-2">
             <legend className="px-1 text-base font-semibold">{fila.nombre}</legend>
-            <Campo etiqueta="Hora" type="time" value={fila.hora} onChange={evento => editar(indice, 'hora', evento.target.value)} />
-            <Campo etiqueta="Cuántos graduandos" type="number" inputMode="numeric" min={1} max={5000} ejemplo="60" value={fila.cuantos} onChange={evento => editar(indice, 'cuantos', evento.target.value)} />
+            <CampoHora etiqueta="Hora" valor={fila.hora} alCambiar={hora => editar(indice, 'hora', hora)} />
+            <CampoCantidad etiqueta="Cuántos graduandos" maximo={5000} value={fila.cuantos} alCambiar={cuantos => editar(indice, 'cuantos', cuantos)} />
             <Campo className="sm:col-span-2" etiqueta={agrupa.nombre} ejemplo={agrupa.ejemplo} maxLength={255} value={fila.programas} onChange={evento => editar(indice, 'programas', evento.target.value)} />
           </fieldset>)}
         </>}
         <CampoTexto etiqueta="Cuéntanos qué necesitas" opcional={!cancelar} maxLength={1000} value={mensaje} onChange={evento => { escribir(evento.target.value); marcar({}); }} error={error('mensaje')}
-          ejemplo={cancelar ? 'este año la haremos en privado' : 'el auditorio solo está libre por la tarde'} />
+          ejemplo={cancelar ? 'Este año la haremos en privado' : 'El auditorio solo está libre por la tarde'} />
         {cancelar && graduacion.inscritos > 0 && <Aviso tono="aviso">Hay {graduacion.inscritos} graduandos en el listado. Master Express revisa lo que ya está en marcha antes de responder.</Aviso>}
       </fieldset>
       <AccionesEnvio envio={envio} accion="Enviar solicitud" ocupadoTexto="Enviando…" cancelar={cerrar} />

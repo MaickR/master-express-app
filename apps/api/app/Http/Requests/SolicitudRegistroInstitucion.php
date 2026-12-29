@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Servicios\Celular;
 use App\Servicios\Nit;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -22,6 +23,9 @@ class SolicitudRegistroInstitucion extends FormRequest
             if (is_string($valor = $this->json($campo))) {
                 $ajustes[$campo] = trim($valor);
             }
+        }
+        if (isset($ajustes['telefono'])) {
+            $ajustes['telefono'] = Celular::normalizar($ajustes['telefono']);
         }
         if ($ajustes !== []) {
             $this->merge($ajustes);
@@ -99,7 +103,7 @@ class SolicitudRegistroInstitucion extends FormRequest
             'ciudad.*' => 'Escribe la ciudad (hasta 100 caracteres).',
             'sede.*' => 'Verifica la sede (hasta 150 caracteres).',
             'representante.*' => 'Ingresa el nombre completo con letras y signos propios del nombre (hasta 150 caracteres).',
-            'telefono.*' => 'Ingresa entre 7 y 15 dígitos. Puedes incluir el indicativo.',
+            'telefono.*' => Celular::MENSAJE,
         ];
     }
 }

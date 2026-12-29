@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Servicios\Celular;
 use App\Servicios\Nit;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -44,11 +45,17 @@ class GuardarPeticion extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        if (is_string($correo = $this->json('datos.email'))) {
-            $datos = $this->json()->all();
-            $datos['datos']['email'] = mb_strtolower(trim($correo));
-            $this->json()->replace($datos);
+        $datos = $this->json()->all();
+        if (! is_array($datos['datos'] ?? null)) {
+            return;
         }
+        foreach (['email' => fn (string $valor): string => mb_strtolower(trim($valor)),
+            'telefono' => Celular::normalizar(...), 'contacto_celular' => Celular::normalizar(...)] as $campo => $limpiar) {
+            if (is_string($datos['datos'][$campo] ?? null)) {
+                $datos['datos'][$campo] = $limpiar($datos['datos'][$campo]);
+            }
+        }
+        $this->json()->replace($datos);
     }
 
     public function rules(): array
@@ -117,7 +124,7 @@ class GuardarPeticion extends FormRequest
                 'datos.nombre' => ReglasDeContacto::nombre(),
                 'datos.cargo' => ReglasDeContacto::textoInstitucional(100, obligatorio: false),
                 'datos.email' => ReglasDeContacto::correo(),
-                'datos.telefono' => ['nullable', ...array_slice(ReglasDeContacto::telefono(), 2)],
+                'datos.telefono' => ReglasDeContacto::telefono(obligatorio: false),
                 'datos.nivel' => ['required', 'in:principal,apoyo'],
                 'datos.sedes' => ['nullable', 'required_if:datos.nivel,apoyo', 'array', 'list', 'max:50'],
                 'datos.sedes.*' => ['integer', 'min:1', 'distinct'],
@@ -159,7 +166,7 @@ class GuardarPeticion extends FormRequest
             'datos.ceremonias.*' => 'Son entre una y seis ceremonias.',
             'datos.servicio_otro.*' => 'Cuenta en pocas palabras qué más necesitan.',
             'datos.contacto_nombre.*' => 'Escribe el nombre de la persona de contacto.',
-            'datos.contacto_celular.*' => 'Escribe un celular, entre 7 y 15 dígitos.',
+            'datos.contacto_celular.*' => Celular::MENSAJE,
             'datos.observaciones.*' => 'Escribe hasta 1000 caracteres.',
             'datos.mensaje.required_without_all' => 'Escribe el dato correcto o cuéntanos qué está mal.',
             'datos.mensaje.*' => 'Cuéntanos qué necesitas, entre 5 y 1000 caracteres.',
@@ -167,7 +174,7 @@ class GuardarPeticion extends FormRequest
             'datos.ciudad.*' => 'Escribe la ciudad.',
             'datos.cargo.*' => 'Escribe el cargo (hasta 100 caracteres).',
             'datos.email.*' => 'Escribe un correo válido.',
-            'datos.telefono.*' => 'Escribe un celular, entre 7 y 15 dígitos.',
+            'datos.telefono.*' => Celular::MENSAJE,
             'datos.nivel.*' => 'Elige si maneja toda la institución o solo una sede.',
             'datos.sedes.*' => 'Elige al menos una sede.',
             'datos.array' => 'La solicitud contiene campos no admitidos.',

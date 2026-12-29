@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ClipboardCheck, ShieldQuestion } from 'lucide-react';
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { enviar, useEnvio } from './peticiones-http';
 import { Aviso, Boton, Confirmacion } from './piezas';
@@ -26,7 +26,7 @@ export function ConfirmarListado({ portal, graduacion }: { portal: Portal; gradu
     if (!vista) return;
     const huella = vista.huella;
     pedir(null);
-    void envio.enviar({ huella }, cuerpo => enviar(`${portal.ruta}/graduaciones/${graduacion.id}/confirmacion`, cuerpo, contratoGraduacion), () => { void refrescar(); toast.success('Listado confirmado.'); });
+    void envio.enviar({ huella }, cuerpo => enviar(`${portal.ruta}/graduaciones/${graduacion.id}/confirmacion`, cuerpo, contratoGraduacion), () => { void refrescar(); avisar.exito('Confirmamos el listado.', 'Master Express ya sabe que está completo. Si cambias algo, confírmalo otra vez.'); });
   }
 
   return <>

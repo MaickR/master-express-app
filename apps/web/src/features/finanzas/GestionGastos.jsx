@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import { AccionIcono, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
@@ -68,7 +68,7 @@ export function FiltrosGastos({ cambiar, opciones, contexto }) {
     <form className="panel-filtros" {...formulario} onChange={cambiarAmbito}
       onReset={() => { elegirAmbito({}); formulario.onReset(); }} aria-label="Filtros de gastos">
       <Campo etiqueta="Concepto o referencia">
-        <Input name="buscar" placeholder="Ejemplo: transporte" type="search" maxLength={160} />
+        <Input name="buscar" placeholder="Transporte" type="search" maxLength={160} />
       </Campo>
       <Campo etiqueta="Desde"><CampoFecha name="desde" /></Campo>
       <Campo etiqueta="Hasta"><CampoFecha name="hasta" aria-invalid={rangoInvalido} /></Campo>
@@ -106,7 +106,7 @@ function EditorGasto({ actorId, operacion, cerrar, opciones, conectado }) {
     retry: false,
     onSuccess: () => {
       void cache.invalidateQueries({ queryKey: ['gastos', actorId] });
-      cerrar(anulando ? 'El gasto se anuló.' : 'El gasto se guardó.');
+      cerrar(anulando ? 'El gasto se anuló.' : 'El gasto se guardó.', anulando ? 'Ya no suma. Queda en el historial con su motivo.' : 'Finanzas ya lo ve en los gastos por pagar.');
     },
     onError: error => {
       if (error instanceof ErrorSesion && error.estado === 422) {
@@ -166,19 +166,19 @@ function EditorGasto({ actorId, operacion, cerrar, opciones, conectado }) {
               <p className="break-words font-semibold sm:col-span-2">{gasto.concepto} · {formatoCOP(gasto.importe_cop)}</p>
               <div className="sm:col-span-2">
                 <Campo etiqueta="Motivo de anulación" error={errores.motivo}>
-                  <Textarea required placeholder="Ejemplo: el gasto se registró dos veces" value={motivo} onChange={e => setMotivo(e.target.value)} maxLength={500}
+                  <Textarea required placeholder="El gasto se registró dos veces" value={motivo} onChange={e => setMotivo(e.target.value)} maxLength={500}
                     aria-invalid={Boolean(errores.motivo)} />
                 </Campo>
               </div>
             </> : <>
               {[['concepto', 'Concepto', 160], ['categoria', 'Categoría', 80]].map(([clave, etiqueta, maximo]) => (
                 <Campo key={clave} etiqueta={etiqueta} error={errores[clave]}>
-                  <Input required placeholder={'Ejemplo: ' + (clave === 'concepto' ? 'transporte de togas' : 'transporte')} value={datos[clave]} onChange={e => cambiar(clave, e.target.value)}
+                  <Input required placeholder={(clave === 'concepto' ? 'transporte de togas' : 'transporte')} value={datos[clave]} onChange={e => cambiar(clave, e.target.value)}
                     maxLength={maximo} aria-invalid={Boolean(errores[clave])} />
                 </Campo>
               ))}
               <Campo etiqueta="Importe" error={errores.importe_cop}>
-                <CampoImporte required placeholder="Ejemplo: 150.000" ref={importe} value={datos.importe_cop}
+                <CampoImporte required placeholder="150.000" ref={importe} value={datos.importe_cop}
                   cambiar={valor => cambiar('importe_cop', valor)} aria-invalid={Boolean(errores.importe_cop)} />
               </Campo>
               <Campo etiqueta="Fecha del gasto" error={errores.fecha}>
@@ -191,7 +191,7 @@ function EditorGasto({ actorId, operacion, cerrar, opciones, conectado }) {
                 opciones={seleccion?.ceremonias ?? []} cambiar={valor => cambiar('ceremonia_id', valor)} />
               <div className="sm:col-span-2">
                 <Campo etiqueta="Descripción (opcional)" error={errores.descripcion}>
-                  <Textarea placeholder="Ejemplo: viaje a la sede norte" value={datos.descripcion} maxLength={500} onChange={e => cambiar('descripcion', e.target.value)}
+                  <Textarea placeholder="Viaje a la sede norte" value={datos.descripcion} maxLength={500} onChange={e => cambiar('descripcion', e.target.value)}
                     aria-invalid={Boolean(errores.descripcion)} />
                 </Campo>
               </div>
@@ -199,7 +199,7 @@ function EditorGasto({ actorId, operacion, cerrar, opciones, conectado }) {
           </fieldset>
           {!conectado && <p role="status">Sin conexión. Podrás guardar cuando vuelvas a estar en línea.</p>}
           {aviso && <p role="alert" className="text-sm text-error">{aviso}</p>}
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="acciones">
             <Button type="button" variant="outline" disabled={mutacion.isPending} onClick={() => cerrar()}>Cancelar</Button>
             <Button type="submit" variant={anulando ? 'destructive' : 'default'}
               disabled={mutacion.isPending || !conectado}>{mutacion.isPending ? 'Procesando…' : anulando ? 'Confirmar anulación' : 'Guardar gasto'}</Button>
@@ -229,9 +229,9 @@ export default function GestionGastos({ actorId, contexto }) {
     activador.current = e.currentTarget;
     setOperacion({ tipo, gasto });
   };
-  const cerrar = mensaje => {
+  const cerrar = (mensaje, queSigue) => {
     setOperacion(null);
-    if (mensaje) toast.success(mensaje);
+    if (mensaje) avisar.exito(mensaje, queSigue);
     requestAnimationFrame(() => {
       (activador.current?.isConnected ? activador.current : nuevo.current)?.focus();
     });

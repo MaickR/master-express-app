@@ -92,11 +92,11 @@ export default function AprobarRegistro({ solicitud, ocupado, aviso, cerrar, con
         <ElegirAlcance sedes={guardada.sedes} nivel={nivel} elegidas={sedes} cambiarNivel={cambiarNivel} cambiarSedes={cambiarSedes} error={faltas.sedes} />
         {!misma && <Boton variante="ghost" onClick={() => unirCon(null)}>No es la misma: crear una nueva</Boton>}
       </>}
-      <CampoTexto etiqueta="¿Cómo comprobaste que trabaja ahí?" ejemplo="llamé al teléfono publicado por el colegio" maxLength={500} value={comprobacion} disabled={ocupado}
+      <CampoTexto etiqueta="¿Cómo comprobaste que trabaja ahí?" ejemplo="Llamé al teléfono publicado por el colegio" maxLength={500} value={comprobacion} disabled={ocupado}
         onChange={evento => { escribir(evento.target.value); marcar(({ comprobacion: _, ...resto }) => resto); }} error={faltas.comprobacion}
         ayuda="No sirve el teléfono que vino en la solicitud." />
       {aviso && <Aviso>{aviso}</Aviso>}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div className="acciones flex-wrap-reverse">
         <Boton variante="outline" disabled={ocupado} onClick={cerrar}>Cancelar</Boton>
         <Boton type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : guardada ? 'Unir y dar acceso' : 'Aprobar y dar acceso'}</Boton>
       </div>

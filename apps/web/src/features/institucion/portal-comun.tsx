@@ -46,7 +46,7 @@ export function Filtros({ etiqueta, buscar, ejemplo, valorBuscar, aplicados, chi
   const abierto = useRef(aplicados > 0);
   return <form key={version} aria-label={etiqueta} className="grid gap-3" {...formulario}>
     <div className="panel-busqueda">
-      <label>{buscar}<input name="buscar" type="search" maxLength={120} defaultValue={valorBuscar} placeholder={'Ejemplo: ' + ejemplo} className={control} /></label>
+      <label>{buscar}<input name="buscar" type="search" maxLength={120} defaultValue={valorBuscar} placeholder={ejemplo} className={control} /></label>
       {(valorBuscar || aplicados > 0) && <Boton variante="outline" onClick={() => { cancelarPendiente(); alCambiar({}); reiniciar(version + 1); }}>Limpiar filtros</Boton>}
     </div>
     {children && <Plegable abierto={abierto.current} titulo={<span className="inline-flex items-center gap-2"><ListFilter aria-hidden="true" className="size-5" />Filtros{aplicados > 0 && <span className="pestana-cantidad">{aplicados}</span>}</span>}>

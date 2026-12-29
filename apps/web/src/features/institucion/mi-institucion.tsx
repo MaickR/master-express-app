@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { Building2, Pencil, Plus, UserPlus } from 'lucide-react';
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { z } from 'zod';
 import { EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { celularCompleto, FALTA_CELULAR } from '@/shared/utils/numeros-escritos';
 import { avisoNit, leerNit } from './nit';
 import { enviar, useEnvio } from './peticiones-http';
-import { AccionesEnvio, AyudaModulo, Boton, Campo, CampoTexto, Dialogo, EstadoConsulta, Opciones } from './piezas';
+import { AccionesEnvio, AyudaModulo, Boton, Campo, CampoCelular, CampoTexto, Dialogo, EstadoConsulta, Opciones } from './piezas';
 import { Tarjeta, useConsulta, useRefrescar, type Portal } from './portal-comun';
 import { datosInstitucion } from './portal-contrato';
 import { respuestaSolicitud, type DetalleSolicitud } from './solicitudes-contrato';
@@ -17,7 +18,7 @@ export function MiInstitucion({ portal }: { portal: Portal }) {
   const datos = vigentes?.data;
   const principal = datos?.nivel === 'principal';
   const cerrar = () => abrir(null);
-  const enviada = (solicitud: DetalleSolicitud) => { cerrar(); toast.success(`Solicitud ${solicitud.numero} enviada.`); };
+  const enviada = (solicitud: DetalleSolicitud) => { cerrar(); avisar.exito('Enviamos tu solicitud.', `Es la número ${solicitud.numero}. Te respondemos aquí y a tu correo.`); };
   return <>
     <EncabezadoOperativo nivel={1} titulo="Mi institución" icono={Building2} referencia={portal.titulo} ayuda={<AyudaModulo id="mi-institucion" />} descripcion="Sus datos, sus sedes y quién la representa." />
     <EstadoConsulta consulta={consulta} cargando="Abriendo los datos…" />
@@ -78,7 +79,7 @@ function Correccion({ portal, actual, cerrar, alEnviar }: { portal: Portal; actu
         <Campo etiqueta="Nombre" ejemplo="Colegio San Telmo" maxLength={200} value={datos.nombre} onChange={fijar('nombre')} error={error('nombre')} />
         <Campo etiqueta="NIT" ejemplo="900.123.456-8" maxLength={20} value={datos.nit} onChange={fijar('nit')} error={error('nit') ?? (nit.tono === 'error' ? nit.texto : undefined)} />
         <Campo etiqueta="Ciudad" ejemplo="Barranquilla" maxLength={100} value={datos.ciudad} onChange={fijar('ciudad')} error={error('ciudad')} />
-        <CampoTexto etiqueta="¿Algo más?" opcional ejemplo="cambiamos de nombre en enero" maxLength={1000} value={datos.mensaje} onChange={fijar('mensaje')} error={error('mensaje')} />
+        <CampoTexto etiqueta="¿Algo más?" opcional ejemplo="Cambiamos de nombre en enero" maxLength={1000} value={datos.mensaje} onChange={fijar('mensaje')} error={error('mensaje')} />
       </fieldset>
       <AccionesEnvio envio={envio} accion="Enviar solicitud" ocupadoTexto="Enviando…" cancelar={cerrar} />
     </form>
@@ -95,7 +96,7 @@ function NuevaSede({ portal, cerrar }: { portal: Portal; cerrar: () => void }) {
   function guardar(evento: FormEvent) {
     evento.preventDefault();
     if (nombre.trim().length < 2) { marcar('Escribe el nombre de la sede.'); return; }
-    void envio.enviarSinClave(() => enviar(portal.ruta + '/sedes', { nombre: nombre.trim() }, sedeCreada, ['nombre']), () => { void refrescar(); toast.success('Sede agregada.'); cerrar(); });
+    void envio.enviarSinClave(() => enviar(portal.ruta + '/sedes', { nombre: nombre.trim() }, sedeCreada, ['nombre']), () => { void refrescar(); avisar.exito('Agregamos la sede.', 'Ya puedes pedir graduaciones en ella.'); cerrar(); });
   }
   return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo="Agregar sede" descripcion="Después puedes pedir graduaciones para ella.">
     <form noValidate className="grid gap-5" onSubmit={guardar}>
@@ -121,6 +122,7 @@ function Representante({ portal, sedes, cerrar, alEnviar }: { portal: Portal; se
     const vacios: Record<string, string> = {};
     if (datos.nombre.trim().length < 2) vacios.nombre = 'Escribe el nombre.';
     if (!/^\S+@\S+\.\S+$/.test(datos.email.trim())) vacios.email = 'Escribe un correo válido.';
+    if (datos.telefono && !celularCompleto(datos.telefono)) vacios.telefono = FALTA_CELULAR;
     if (!nivel) vacios.nivel = 'Elige qué va a manejar.';
     if (nivel === 'apoyo' && !elegidas.length) vacios.sedes = 'Elige al menos una sede.';
     marcar(vacios);
@@ -135,7 +137,7 @@ function Representante({ portal, sedes, cerrar, alEnviar }: { portal: Portal; se
         <Campo etiqueta="Nombre completo" ejemplo="Julián Peña" maxLength={150} value={datos.nombre} onChange={fijar('nombre')} error={error('nombre')} />
         <Campo etiqueta="Cargo" opcional ejemplo="Coordinador" maxLength={100} value={datos.cargo} onChange={fijar('cargo')} error={error('cargo')} />
         <Campo etiqueta="Correo" type="email" inputMode="email" ejemplo="nombre@colegio.edu.co" maxLength={254} value={datos.email} onChange={fijar('email')} error={error('email')} />
-        <Campo etiqueta="Celular" opcional type="tel" inputMode="tel" ejemplo="300 123 4567" maxLength={30} value={datos.telefono} onChange={fijar('telefono')} error={error('telefono')} />
+        <CampoCelular etiqueta="Celular" opcional value={datos.telefono} alCambiar={telefono => fijar('telefono')({ target: { value: telefono } })} error={error('telefono')} />
         <div className="sm:col-span-2"><Opciones etiqueta="¿Qué va a manejar?" opciones={niveles} valor={nivel} alElegir={valor => { elegirNivel(valor); marcar(({ nivel: _, sedes: __, ...resto }) => resto); }} error={error('nivel')} /></div>
         {nivel === 'apoyo' && <fieldset className="aparece min-w-0 sm:col-span-2"><legend className="mb-2 text-base font-semibold">¿Cuáles sedes?</legend>
           <div className="grid gap-2 sm:grid-cols-2">{sedes.map(sede => <button key={sede.id} type="button" aria-pressed={elegidas.includes(sede.id)} className="opcion-tarjeta place-content-center !p-3 text-center text-base font-semibold"

@@ -12,6 +12,20 @@ Una propuesta visual que el propietario acepte pasa a ser referencia obligatoria
 
 Un estado corto, como «Por verificar», se lee completo en una línea con su icono a tamaño estable. Si la columna no alcanza, la tabla pasa a tarjetas; no se parte la palabra ni se encoge el icono. El estado general de una tarjeta va arriba a la derecha (`EncabezadoTarjeta`). Las demás etiquetas van juntas y centradas bajo los datos (`GrupoEtiquetas`).
 
+## Reglas visibles de todos los roles
+
+Valen para cualquier pantalla, aviso, correo o descarga, en los siete roles. `tests/reglas-visibles.mjs` falla si el código las incumple.
+
+| Regla | Qué se cumple | Con qué |
+| --- | --- | --- |
+| ME-REG-DESIGN-03 · Ejemplos | El texto de ejemplo es solo el valor: `nombre@correo.com`. Nunca «Ejemplo:». | `placeholder` |
+| ME-REG-DESIGN-04 · Fecha | Un solo campo de fecha. El calendario completo, con «Hoy» y «Quitar fecha», se ve sin desplazarse en cualquier pantalla, también a 360×640 y en horizontal. | `CampoFecha` |
+| ME-REG-DESIGN-05 · Hora | Un solo campo de hora, con el reloj al extremo derecho. Se lee «9:00 a. m.» y se elige con el dedo o con el teclado. Viaja como HH:MM. | `CampoHora` |
+| ME-REG-DESIGN-06 · Fecha que se lee | «31 de diciembre de 2026» en pantallas, avisos, correos y descargas. AAAA-MM-DD solo viaja y se guarda. En Excel la celda sigue siendo una fecha. | `fechaColombiana`; en Laravel, `isoFormat('D [de] MMMM [de] YYYY')` |
+| ME-REG-DESIGN-07 · Avisos | Verde éxito, azul información, ámbar precaución, rojo peligro. Siempre con icono y un texto que dice qué pasó y qué sigue. | `avisar.exito`, `.info`, `.precaucion`, `.peligro`; en la página, `bg-*-suave` o `.aviso-linea` |
+| ME-REG-DESIGN-08 · Celular y cantidades | El celular son 10 dígitos exactos: el campo no deja escribir más ni signos, y Laravel y el Excel quitan espacios y +57 antes de validar. Ninguna cantidad acepta negativos. | `CampoCelular`, `CampoCantidad`, `CampoImporte`; en Laravel, `Celular` |
+| ME-REG-DESIGN-09 · Botones | Los botones de una misma decisión llenan el ancho de su contenedor y, si no caben, bajan de línea sin desbordar. | `.acciones` y los pies de diálogo |
+
 ## Patrones aprobados en Taller
 
 Taller se diseñó para una persona mayor que trabaja desde el celular. Las [reglas de sus pantallas](../product/ME-INVENTARIO.md#rediseño-de-las-pantallas-de-taller) tienen el detalle del negocio. Para cualquier rol:
@@ -37,12 +51,12 @@ Taller se diseñó para una persona mayor que trabaja desde el celular. Las [reg
 | Encabezado | `EncabezadoOperativo` y `AyudaModulo` | Icono, título, descripción y una acción principal. La ayuda va pegada a la última palabra del título, con 44 px que no aumentan el alto ni abren otra fila. |
 | Cifras | `Metrica`, `ListaMetricas` | Nombre centrado sobre la cifra. `detalle` dice qué cuenta. Seleccionada: borde dorado y fondo suave. Alerta: icono y color de aviso, nunca dorado. `sinDato` explica por qué falta. |
 | Pestañas y filtros de opción | `Tabs`, `SelectorVistas` | Icono Lucide y selección con fondo dorado. `cantidad` dice cuántos trae cada opción. |
-| Búsqueda y filtros | `panel-filtros`, `panel-busqueda` | Etiqueta visible arriba, campos y botones a la misma altura. El ejemplo empieza por «Ejemplo:». |
+| Búsqueda y filtros | `panel-filtros`, `panel-busqueda` | Etiqueta visible arriba, campos y botones a la misma altura. |
 | Listados | `TablaAdaptable`, `Paginador` | Encabezados y valores centrados. Si no caben, cada fila es una tarjeta: nombre a la izquierda, valor a la derecha. |
 | Estados y acciones | `EstadoOperativo`, `AccionIcono` | El color siempre va con texto. Solo icono en acciones inequívocas, con nombre accesible y ayuda. |
 | Confirmar | `ConfirmacionAccion` | Antes de una operación sensible. Foco inicial en «Cancelar» y retorno al botón que la abrió. |
-| Avisar | Sonner | Un solo aviso por operación, unos cuatro segundos y con cierre. En Taller, por debajo de 922 px, es una franja bajo la cabecera que empuja el contenido. Un fallo que exige actuar queda fijo; un error de dato va junto a su campo. |
-| Fecha, dinero, contraseña | `CampoFecha`, `CampoImporte`, `CampoContrasena` | La fecha se lee «16 de abril de 2027» y se envía AAAA-MM-DD. No use el selector nativo de fecha; la hora sí es nativa. |
+| Avisar | `avisar` | Un solo aviso por operación, unos seis segundos y con cierre. En Taller, por debajo de 922 px, es una franja bajo la cabecera que empuja el contenido. Un fallo que exige actuar queda fijo; un error de dato va junto a su campo. |
+| Fecha, hora, dinero, celular, cantidad, contraseña | `CampoFecha`, `CampoHora`, `CampoImporte`, `CampoCelular`, `CampoCantidad`, `CampoContrasena` | Ninguno usa el control nativo del navegador para fecha, hora o número. |
 | Plegar | `details` con `plegable` | El resumen completo es la zona táctil. |
 
 `shared/ui` conserva `select`, `table`, `switch`, `radio-group`, `progress`, `avatar` y `scroll-area` para los próximos roles, aunque hoy no se usen. Los filtros actuales usan el `select` nativo con `campo-base`.

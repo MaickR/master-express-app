@@ -4,6 +4,7 @@ import { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import { useEstadoConexion } from '@/shared/components/indicador-conexion';
 import { Metrica } from '@/shared/components/metrica';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import { soloCantidad } from '@/shared/utils/numeros-escritos';
 import { cn } from '@/shared/lib/utils';
 import { buttonVariants } from '@/shared/ui/button';
 import { accesoRetirado, CANTIDAD_MAXIMA } from './cliente-taller';
@@ -33,7 +34,7 @@ export function nombreArticulo(trabajo) {
 
 const etiquetasCampo = { color: 'Color', talla: 'Talla', medida_prenda: 'Medida de la prenda', bordado: 'Bordado', texto: 'Texto' };
 export const nombreCampo = campo => etiquetasCampo[campo] || campo;
-const ejemplosCampo = { color: 'azul', talla: 'M', medida_prenda: '1,20 m de largo', bordado: 'María Gómez', texto: 'Promoción 2027' };
+const ejemplosCampo = { color: 'Azul', talla: 'M', medida_prenda: '1,20 m de largo', bordado: 'María Gómez', texto: 'Promoción 2027' };
 
 /** «Estolas azules» dentro de una frase: estolas azules. Una sigla se deja igual. */
 export function enFrase(nombre) {
@@ -56,7 +57,7 @@ export function CamposEspecificacion({ campos, valor, alCambiar, prefijo = '' })
   if (!campos?.length) return null;
   return <fieldset className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"><legend className="mb-3 text-base font-semibold">Cómo es la prenda</legend>
     {campos.map(campo => <label key={campo} className={etiqueta} htmlFor={prefijo + 'campo-' + campo}>{nombreCampo(campo)}
-      <input id={prefijo + 'campo-' + campo} placeholder={'Ejemplo: ' + ejemplosCampo[campo]} className={control} value={valor[campo] || ''} autoComplete="off" onChange={evento => alCambiar({ ...valor, [campo]: evento.target.value })} />
+      <input id={prefijo + 'campo-' + campo} placeholder={ejemplosCampo[campo]} className={control} value={valor[campo] || ''} autoComplete="off" onChange={evento => alCambiar({ ...valor, [campo]: evento.target.value })} />
     </label>)}
   </fieldset>;
 }
@@ -106,7 +107,7 @@ export function Contador({ id, nombre, valor, alCambiar, maximo, cero = false, e
     <div className="flex items-center gap-3">
       <button type="button" className={paso} aria-label="Quitar una" disabled={numero <= 0 && !(cero && valor === '')} onClick={() => poner(numero - 1)}><Minus aria-hidden="true" /></button>
       <input id={id} inputMode="numeric" autoComplete="off" placeholder="Vacío" className={control + ' !min-h-14 max-w-36 flex-1 px-2 text-center !text-2xl font-bold tabular-nums placeholder:text-base placeholder:font-normal'} value={valor}
-        onChange={evento => alCambiar(evento.target.value)} aria-invalid={Boolean(error)} aria-describedby={id + '-ayuda'} />
+        onChange={evento => alCambiar(soloCantidad(evento.target.value))} aria-invalid={Boolean(error)} aria-describedby={id + '-ayuda'} />
       <button type="button" className={paso} aria-label="Sumar una" disabled={numero >= tope} onClick={() => poner(numero + 1)}><Plus aria-hidden="true" /></button>
       {maximo > 1 && <button type="button" className={boton('min-h-14 w-auto px-2 text-base', { variant: 'link' })} onClick={() => poner(maximo)}>Todas ({maximo})</button>}
     </div>

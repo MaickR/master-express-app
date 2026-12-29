@@ -105,7 +105,7 @@ export default function RegistroActividad({ actorId, cuenta }) {
   const selector = 'campo-base';
   return <section className="space-y-4" aria-label="Registro de actividad">
     <form aria-label="Filtrar actividad" className="panel-filtros xl:!grid-cols-3" {...formulario}>
-      <label>Responsable<Input placeholder="Ejemplo: María Gómez" name="actor" maxLength={120} type="search" /></label>
+      <label>Responsable<Input placeholder="María Gómez" name="actor" maxLength={120} type="search" /></label>
       <label>Rol del responsable<select name="rol" className={selector}><option value="">Todos</option>
         {etiquetasRoles.map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
       </select></label>
@@ -115,7 +115,7 @@ export default function RegistroActividad({ actorId, cuenta }) {
       <label>Acción<select name="accion" className={selector}><option value="">Todas</option>
         {Object.entries(acciones).map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
       </select></label>
-      <label>Registro o referencia operativa<Input placeholder="Ejemplo: V-000003" name="referencia" maxLength={120} type="search" /></label>
+      <label>Registro o referencia operativa<Input placeholder="V-000003" name="referencia" maxLength={120} type="search" /></label>
       <label>Desde<CampoFecha name="desde" /></label>
       <label>Hasta<CampoFecha name="hasta" aria-invalid={rangoInvalido} /></label>
       {modificado && <Button type="reset" variant="outline" className="self-end">Limpiar filtros</Button>}

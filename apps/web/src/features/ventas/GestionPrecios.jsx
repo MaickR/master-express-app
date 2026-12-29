@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { AccionIcono, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { useContext, useRef, useState, useSyncExternalStore } from "react";
@@ -48,8 +48,9 @@ function ConfirmarEstado({ paquete, retiro, papeleraDisponible, conectado, alCer
     mutationFn: () => retiro ? retirarPaquete(paquete) : cambiarEstadoPaquete(paquete),
     retry: false,
     onSuccess: resultado => alGuardar(retiro
-      ? resultado.en_papelera ? "Paquete retirado. Puedes restaurarlo desde Papelera." : "Paquete inactivo. Puedes reactivarlo desde Inactivos."
-      : paquete.activo ? "Paquete desactivado." : "Paquete activado."),
+      ? resultado.en_papelera ? "Paquete retirado." : "Paquete inactivo."
+      : paquete.activo ? "Paquete desactivado." : "Paquete activado.",
+    retiro && resultado.en_papelera ? "Puedes restaurarlo desde Papelera." : retiro || paquete.activo ? "Ya no se ofrece. Lo encuentras en Inactivos." : "Los vendedores ya lo pueden ofrecer."),
     onError: alFallar,
   });
 
@@ -124,14 +125,14 @@ export default function GestionPrecios({ actorId }) {
     });
   }
 
-  function alGuardar(mensaje) {
+  function alGuardar(mensaje, queSigue) {
     const cambiaListado = dialogo.tipo === "retiro" && listado?.papelera_disponible
       || ["retiro", "estado"].includes(dialogo.tipo) && filtros.estado;
     if (cambiaListado) activador.current = null;
     if (cambiaListado && listado?.data.length === 1 && pagina > 1) setPagina(pagina - 1);
     setDialogo(null);
     void cliente.invalidateQueries({ queryKey: clave });
-    toast.success(mensaje);
+    avisar.exito(mensaje, queSigue);
   }
 
   function alFallar(error) {
@@ -160,7 +161,7 @@ export default function GestionPrecios({ actorId }) {
         className="panel-filtros">
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="catalogo-buscar">Buscar por nombre o referencia</Label>
-          <Input id="catalogo-buscar" placeholder="Ejemplo: toga y birrete" name="buscar" maxLength={120} type="search" />
+          <Input id="catalogo-buscar" placeholder="Toga y birrete" name="buscar" maxLength={120} type="search" />
         </div>
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="catalogo-estado">Estado</Label>

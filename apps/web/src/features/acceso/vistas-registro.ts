@@ -1,4 +1,5 @@
 import { documentoValido, tiposDocumentoIdentidad } from '@/shared/utils/documento-identidad';
+import { celularCompleto, FALTA_CELULAR } from '@/shared/utils/numeros-escritos';
 import { leerNit } from '@/features/institucion/nit';
 
 export type CampoRegistro = {
@@ -57,7 +58,7 @@ export const vistasRegistro: readonly VistaRegistro[] = [
           { id: 'nombres', etiqueta: 'Nombres', tipo: 'nombre' },
           { id: 'apellidos', etiqueta: 'Apellidos', tipo: 'nombre' },
           { id: 'correo', etiqueta: 'Correo electrónico', tipo: 'email', limite: 254 },
-          { id: 'telefono', etiqueta: 'Teléfono', tipo: 'tel', limite: 30 },
+          { id: 'telefono', etiqueta: 'Celular', tipo: 'tel', limite: 30 },
           { id: 'tipoDocumento', etiqueta: 'Documento de identidad', tipo: 'tipoDocumento', opcional: true },
           { id: 'numeroDocumento', etiqueta: 'Número de documento', tipo: 'numeroDocumento', limite: 32 },
         ],
@@ -100,7 +101,7 @@ export const vistasRegistro: readonly VistaRegistro[] = [
           { id: 'responsable', etiqueta: 'Tu nombre completo', tipo: 'nombre' },
           { id: 'cargo', etiqueta: 'Tu cargo', tipo: 'text', limite: 100 },
           { id: 'correo', etiqueta: 'Correo electrónico', tipo: 'email', limite: 254 },
-          { id: 'telefono', etiqueta: 'Teléfono', tipo: 'tel', limite: 30 },
+          { id: 'telefono', etiqueta: 'Celular', tipo: 'tel', limite: 30 },
         ],
       },
     ],
@@ -126,10 +127,7 @@ export function validarCampoRegistro(campo: CampoRegistro, datos: DatosRegistro,
       if (correoInvalido) return 'Ingresa un correo electrónico válido.';
       break;
     case 'tel': {
-      const digitos = valor.replace(/\D/g, '').length;
-      if (!/^\+?[\d\s().-]+$/.test(valor) || digitos < 7 || digitos > 15) {
-        return 'Ingresa entre 7 y 15 dígitos. Puedes incluir el indicativo.';
-      }
+      if (!celularCompleto(valor)) return FALTA_CELULAR;
       break;
     }
     case 'tipoDocumento':

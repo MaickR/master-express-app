@@ -89,7 +89,7 @@ export default function SupervisionTaller({ actorId }) {
       descripcion="Ves el mismo avance que Taller. Esta pantalla no cambia cantidades ni dinero." />
     <form className="panel-busqueda" onSubmit={evento => { evento.preventDefault(); fijarFiltros({ ...filtros, q: String(new FormData(evento.currentTarget).get('q') ?? '').trim(), page: '1' }); }}>
       <label htmlFor="buscar-supervision">Institución, ceremonia o prenda
-        <input id="buscar-supervision" name="q" type="search" placeholder="Ejemplo: toga, Colegio San José" className={control} defaultValue={filtros.q} />
+        <input id="buscar-supervision" name="q" type="search" placeholder="Toga, Colegio San José" className={control} defaultValue={filtros.q} />
       </label>
       <button type="submit" className={buttonVariants()}>Buscar</button>
     </form>

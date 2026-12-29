@@ -15,11 +15,12 @@ function Calendar({
   return (
     (<DayPicker
       showOutsideDays={showOutsideDays}
+      fixedWeeks
       captionLayout={captionLayout}
       className={cn("p-3", className)}
       classNames={{
         months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
-        month: "space-y-4",
+        month: "space-y-2",
         caption: "relative flex min-h-11 items-center justify-center px-12",
         caption_dropdowns: "flex min-w-0 gap-1",
         dropdown_month: "relative min-w-0",
@@ -38,7 +39,7 @@ function Calendar({
         head_row: "flex",
         head_cell:
           "text-muted-foreground rounded-md w-11 font-normal text-sm max-[359px]:w-9",
-        row: "flex w-full mt-1",
+        row: "flex w-full mt-0.5",
         cell: cn(
           "relative p-0 text-center text-sm focus-within:relative focus-within:z-20 [&:has([aria-selected])]:bg-accent [&:has([aria-selected].day-outside)]:bg-accent/50 [&:has([aria-selected].day-range-end)]:rounded-r-md",
           props.mode === "range"
@@ -47,7 +48,7 @@ function Calendar({
         ),
         day: cn(
           buttonVariants({ variant: "ghost" }),
-          "size-11 p-0 text-base font-normal aria-selected:opacity-100 sm:w-11 max-[359px]:w-9"
+          "h-[var(--dia,2.75rem)] min-h-0 w-11 p-0 text-base font-normal aria-selected:opacity-100 sm:w-11 max-[359px]:w-9"
         ),
         day_range_start: "day-range-start",
         day_range_end: "day-range-end",

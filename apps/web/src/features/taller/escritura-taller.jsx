@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
@@ -39,7 +39,7 @@ function fijarAvisoEnPagina(aviso) {
 
 /** Retira la confirmación a la vista: al cambiar de artículo, ceremonia, sección o cuenta no se arrastra. */
 export function cerrarConfirmacion() {
-  if (confirmacion !== null) toast.dismiss(confirmacion);
+  if (confirmacion !== null) avisar.quitar(confirmacion);
   confirmacion = null;
   if (avisoEnPagina) fijarAvisoEnPagina(null);
 }
@@ -57,7 +57,7 @@ function mostrarAviso(id, tono, titulo, detalle, duracion) {
   cerrarConfirmacion();
   confirmacion = id;
   if (window.matchMedia(ANCHO_CELULAR).matches) fijarAvisoEnPagina({ id, tono, titulo, detalle });
-  else toast[tono === 'exito' ? 'success' : 'error'](titulo, { id, description: detalle || undefined, ...(duracion ? { duration: duracion } : {}) });
+  else avisar[tono === 'exito' ? 'exito' : 'peligro'](titulo, detalle || undefined, { id, ...(duracion ? { duration: duracion } : {}) });
 }
 
 // * Dice qué se hizo, con qué prenda, cuántas y para quién. El comprobante se consulta en el Historial.
@@ -108,7 +108,7 @@ export function AvisoEnPagina() {
   const exito = aviso?.tono === 'exito';
   const Icono = exito ? CheckCircle2 : AlertTriangle;
   return <div role="status" aria-label="Avisos" ref={marco} data-aviso-taller={aviso ? '' : undefined} className={aviso ? 'sticky z-10 -mx-4 !-mt-4 mb-8 sm:-mx-6 sm:!-mt-6 sm:mb-10' : 'sr-only'}>
-    {aviso && <div key={id} className={'flex items-start gap-2 border-b-2 py-1 pl-4 pr-2 text-base sm:pl-6 ' + (exito ? 'border-exito bg-exito-suave' : 'border-error bg-card')}>
+    {aviso && <div key={id} className={'flex items-start gap-2 border-b-2 py-1 pl-4 pr-2 text-base sm:pl-6 ' + (exito ? 'border-exito bg-exito-suave' : 'border-error bg-error-suave')}>
       <Icono className={'mt-2.5 size-5 shrink-0 ' + (exito ? 'text-exito' : 'text-error')} aria-hidden="true" />
       <div className="min-w-0 flex-1 py-2 [overflow-wrap:anywhere]"><p className="font-semibold">{aviso.titulo}</p>{aviso.detalle && <p>{aviso.detalle}</p>}</div>
       <button type="button" className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-muted" aria-label="Cerrar aviso" onClick={cerrarConfirmacion}><X className="size-5" aria-hidden="true" /></button>
@@ -149,7 +149,7 @@ function hidratar(actorId) {
   }
 }
 
-function avisar() {
+function difundir() {
   const pendiente = [...memoria.values()].some(entrada => entrada?.incierta);
   if (pendiente) document.body.dataset.recuperacion = 'pendiente';
   else delete document.body.dataset.recuperacion;
@@ -163,7 +163,7 @@ function avisar() {
 async function renovar(cliente, actorId) {
   const cuenta = String(actorId);
   renovando.set(cuenta, (renovando.get(cuenta) ?? 0) + 1);
-  avisar();
+  difundir();
   let reloj;
   // * Con una red muy lenta no se deja el formulario bloqueado: pasado el tope, decide el servidor.
   const tope = new Promise(listo => { reloj = setTimeout(listo, TOPE_RENOVAR); });
@@ -172,14 +172,14 @@ async function renovar(cliente, actorId) {
   } finally {
     clearTimeout(reloj);
     renovando.set(cuenta, renovando.get(cuenta) - 1);
-    avisar();
+    difundir();
   }
 }
 
 function publicar(clave, valor) {
   if (valor === null) memoria.delete(clave);
   else memoria.set(clave, valor);
-  avisar();
+  difundir();
 }
 
 // * Otra ventana de la misma cuenta guardó o resolvió una pendiente.
@@ -190,14 +190,14 @@ if (typeof window !== 'undefined') {
     const actual = memoria.get(partes.clave);
     if (evento.newValue === null && actual?.incierta && actual.intencion === partes.intencion) memoria.delete(partes.clave);
     adoptar(partes.clave);
-    avisar();
+    difundir();
   });
 }
 
 function useMemoria(actorId) {
   hidratar(actorId);
   const [, refrescar] = useState(0);
-  useEffect(() => { avisar(); }, [actorId]);
+  useEffect(() => { difundir(); }, [actorId]);
   useEffect(() => {
     const oir = () => refrescar(valor => valor + 1);
     oyentes.add(oir);
@@ -235,7 +235,7 @@ async function enviarGuardada(clave, entrada, reintento) {
     throw new ErrorSesion(0);
   }
   enCurso.add(clave);
-  avisar();
+  difundir();
   try {
     const resultado = await operarTaller(entrada.ruta, entrada.cuerpo);
     resolver(clave, entrada, resultado);
@@ -252,7 +252,7 @@ async function enviarGuardada(clave, entrada, reintento) {
     throw error;
   } finally {
     enCurso.delete(clave);
-    avisar();
+    difundir();
   }
 }
 
@@ -261,7 +261,7 @@ async function comprobarGuardada(clave) {
   const entrada = memoria.get(clave);
   if (!entrada?.intencion || enCurso.has(clave)) return;
   enCurso.add(clave);
-  avisar();
+  difundir();
   try {
     const respuesta = await solicitar('/api/taller/operaciones/' + entrada.intencion, AbortSignal.timeout(15000));
     resolver(clave, entrada, await respuesta.json());
@@ -274,7 +274,7 @@ async function comprobarGuardada(clave) {
         : 'Todavía no se pudo comprobar el resultado. Revisa la conexión.' });
   } finally {
     enCurso.delete(clave);
-    avisar();
+    difundir();
   }
 }
 
@@ -379,7 +379,7 @@ function ResumenPendiente({ entrada }) {
 
 function AccionesInciertas({ ocupada, repetir, comprobar, descartar }) {
   const [confirmar, fijarConfirmar] = useState(false);
-  return <div className="flex flex-wrap gap-3">
+  return <div className="acciones">
     <button type="button" className={secundario + ' !h-auto max-sm:w-full'} disabled={ocupada} onClick={() => void comprobar()}>Comprobar resultado</button>
     <button type="button" className={secundario + ' !h-auto max-sm:w-full'} disabled={ocupada} onClick={() => void repetir()}>Volver a enviar la misma operación</button>
     <button type="button" className={enlace} disabled={ocupada} onClick={() => fijarConfirmar(true)}>Dejar de comprobar</button>
@@ -400,7 +400,7 @@ export function Recuperacion({ escritura, marcados = [] }) {
   // * Solo cuenta como «en pantalla» el formulario que muestra su recuperación.
   useEffect(() => {
     montadas.set(clave, (montadas.get(clave) ?? 0) + 1);
-    avisar();
+    difundir();
     return () => {
       const resto = (montadas.get(clave) ?? 1) - 1;
       if (resto > 0) montadas.set(clave, resto);
@@ -409,7 +409,7 @@ export function Recuperacion({ escritura, marcados = [] }) {
       // * Un aviso ya resuelto no reaparece al volver: se confundiría con la siguiente operación.
       queueMicrotask(() => {
         if (!montadas.has(clave) && !enCurso.has(clave) && !memoria.get(clave)?.incierta) memoria.delete(clave);
-        avisar();
+        difundir();
       });
     };
   }, [clave]);

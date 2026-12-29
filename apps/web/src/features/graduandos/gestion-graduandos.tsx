@@ -1,11 +1,13 @@
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import { Eye, GraduationCap, Pencil, SlidersHorizontal } from 'lucide-react';
 import { AccionIcono, AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
-import { useEffect, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorSesion } from '@/features/acceso/cliente-sesion';
+import { CampoCelular } from '@/shared/components/campo-numerico';
+import { FALTA_CELULAR } from '@/shared/utils/numeros-escritos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { escribirDocumento, nombreTipoDocumento, tiposDocumentoIdentidad } from '@/shared/utils/documento-identidad';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader } from '@/shared/ui/dialog';
@@ -69,10 +71,10 @@ export default function GestionGraduandos({ actorId, contexto, etiquetasContexto
       requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
     }
   }, onSuccess: async () => {
-    cambiarAbierto(false); toast.success('El perfil quedó guardado.'); await invalidar();
+    cambiarAbierto(false); avisar.exito('El perfil quedó guardado.', 'Ya puedes inscribirlo en una ceremonia.'); await invalidar();
   } });
   const inscribir = useMutation({ mutationFn: (confirmarMismoDia: boolean) => inscribirGraduando(seleccion!.id, Number(evento), Number(ceremonia), programa, operacionInscripcion.current, confirmarMismoDia),
-    onSuccess: async () => { toast.success('La inscripción quedó confirmada.'); confirmar(false); await invalidar(); } });
+    onSuccess: async () => { avisar.exito('La inscripción quedó confirmada.', 'El graduando ya aparece en el listado de la ceremonia.'); confirmar(false); await invalidar(); } });
   const ocupado = guardar.isPending || inscribir.isPending;
   const porConfirmar = (error: unknown, codigo: string) => error instanceof ErrorSesion && error.codigo === codigo;
   const otraPersona = guardar.error instanceof ErrorSesion ? guardar.error.datos.coincidencia as { id: number; nombre: string; tipo_documento: string } | null | undefined : null;
@@ -172,17 +174,17 @@ export default function GestionGraduandos({ actorId, contexto, etiquetasContexto
         <EncabezadoDialogo><TituloDialogo>{editar ? seleccion ? 'Editar perfil operativo' : 'Registrar graduando' : 'Detalle del graduando'}</TituloDialogo><DescripcionDialogo>Los históricos se conservan. Revisa la identidad antes de confirmar.</DescripcionDialogo></EncabezadoDialogo>
         {editar ? <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (confirmado && conectado && !ocupado) guardar.mutate(false); }}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1 text-sm font-medium sm:col-span-2">Nombre completo<input placeholder="Ejemplo: María Gómez" autoFocus className={estiloCampo} required maxLength={255} {...erroresCampo('nombre_completo')} value={datos.nombre_completo} onChange={e => cambiarDatos({ ...datos, nombre_completo: e.target.value })} /></label>
+            <label className="grid gap-1 text-sm font-medium sm:col-span-2">Nombre completo<input placeholder="María Gómez" autoFocus className={estiloCampo} required maxLength={255} {...erroresCampo('nombre_completo')} value={datos.nombre_completo} onChange={e => cambiarDatos({ ...datos, nombre_completo: e.target.value })} /></label>
             <label className="grid gap-1 text-sm font-medium">Tipo de documento<select className={estiloCampo} {...erroresCampo('tipo_documento')} value={datos.tipo_documento} onChange={e => cambiarDatos({ ...datos, tipo_documento: e.target.value, numero_documento: '' })}><option value="">Sin documento</option>{tiposDocumentoIdentidad.map(tipo => <option key={tipo.codigo} value={tipo.codigo}>{tipo.nombre}</option>)}</select></label>
-            <label className="grid gap-1 text-sm font-medium">Número de documento<input placeholder="Ejemplo: 1023456789" className={estiloCampo} disabled={!datos.tipo_documento} required={!!datos.tipo_documento} inputMode={datos.tipo_documento === 'PA' ? 'text' : 'numeric'} pattern={datos.tipo_documento === 'PA' ? '[A-Z0-9]{1,30}' : '[0-9]{1,30}'} maxLength={30} {...erroresCampo('numero_documento')} value={datos.numero_documento} onChange={e => cambiarDatos({ ...datos, numero_documento: escribirDocumento(datos.tipo_documento, e.target.value) })} /></label>
-            <label className="grid gap-1 text-sm font-medium">Correo<input placeholder="Ejemplo: nombre@correo.com" className={estiloCampo} type="email" maxLength={254} {...erroresCampo('correo')} value={datos.correo} onChange={e => cambiarDatos({ ...datos, correo: e.target.value })} /></label>
-            <label className="grid gap-1 text-sm font-medium">Teléfono<input placeholder="Ejemplo: 3001234567" className={estiloCampo} type="tel" pattern="[0-9]{7,15}" maxLength={15} {...erroresCampo('telefono')} value={datos.telefono} onChange={e => cambiarDatos({ ...datos, telefono: e.target.value })} /></label>
+            <label className="grid gap-1 text-sm font-medium">Número de documento<input placeholder="1023456789" className={estiloCampo} disabled={!datos.tipo_documento} required={!!datos.tipo_documento} inputMode={datos.tipo_documento === 'PA' ? 'text' : 'numeric'} pattern={datos.tipo_documento === 'PA' ? '[A-Z0-9]{1,30}' : '[0-9]{1,30}'} maxLength={30} {...erroresCampo('numero_documento')} value={datos.numero_documento} onChange={e => cambiarDatos({ ...datos, numero_documento: escribirDocumento(datos.tipo_documento, e.target.value) })} /></label>
+            <label className="grid gap-1 text-sm font-medium">Correo<input placeholder="nombre@correo.com" className={estiloCampo} type="email" maxLength={254} {...erroresCampo('correo')} value={datos.correo} onChange={e => cambiarDatos({ ...datos, correo: e.target.value })} /></label>
+            <label className="grid gap-1 text-sm font-medium">Celular<CampoCelular className={estiloCampo} pattern="[0-9]{10}" title={FALTA_CELULAR} {...erroresCampo('telefono')} value={datos.telefono} onChange={(e: ChangeEvent<HTMLInputElement>) => cambiarDatos({ ...datos, telefono: e.target.value })} /></label>
           </div>
           <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" required checked={confirmado} onChange={e => confirmar(e.target.checked)} />Confirmé la identidad. Un nombre o correo coincidente requiere revisión y no fusiona personas.</label>
           {guardar.isError && <p id="error-perfil-graduando" role="alert" className="text-destructive">{mensajeGraduandos(guardar.error)}</p>}
           {porConfirmar(guardar.error, 'documento_con_otro_tipo') && <div className="aparece grid gap-2 rounded-lg border border-border bg-aviso-suave p-3 text-sm">
             <p>{otraPersona ? `${otraPersona.nombre} ya tiene ese número como ${nombreTipoDocumento(otraPersona.tipo_documento)}. Le pasa a quien cumple 18 años y cambia de documento.` : 'La persona que ya tiene ese número está fuera de tu consulta.'}</p>
-            {otraPersona && <button type="button" key="misma" className="panel-accion" disabled={ocupado} onClick={() => consultarGraduando(otraPersona.id, AbortSignal.timeout(12000)).then(({ data }) => abrir(data, true)).catch(error => toast.error(mensajeGraduandos(error)))}>Es la misma persona: abrir su registro</button>}
+            {otraPersona && <button type="button" key="misma" className="panel-accion" disabled={ocupado} onClick={() => consultarGraduando(otraPersona.id, AbortSignal.timeout(12000)).then(({ data }) => abrir(data, true)).catch(error => avisar.peligro('No pudimos abrir su registro.', mensajeGraduandos(error)))}>Es la misma persona: abrir su registro</button>}
             <button type="button" key="otra" className="panel-accion" disabled={ocupado || !confirmado} onClick={() => guardar.mutate(true)}>Es otra persona: guardar</button>
           </div>}
           <button type="submit" className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={ocupado || !conectado || !confirmado}>{guardar.isPending ? 'Guardando…' : 'Guardar perfil'}</button>
@@ -192,7 +194,7 @@ export default function GestionGraduandos({ actorId, contexto, etiquetasContexto
             <dl className="grid gap-2 text-sm sm:grid-cols-2">
               <div><dt className="text-muted-foreground">Documento</dt><dd>{actual?.tipo_documento && actual.numero_documento ? actual.tipo_documento + ' ' + actual.numero_documento : 'Sin registrar'}</dd></div>
               <div><dt className="text-muted-foreground">Correo</dt><dd>{actual?.correo || 'Sin registrar'}</dd></div>
-              <div><dt className="text-muted-foreground">Teléfono</dt><dd>{actual?.telefono || 'Sin registrar'}</dd></div>
+              <div><dt className="text-muted-foreground">Celular</dt><dd>{actual?.telefono || 'Sin registrar'}</dd></div>
             </dl>
           </section>}
           <h3 className="font-semibold">Inscripciones autorizadas</h3>
@@ -209,7 +211,7 @@ export default function GestionGraduandos({ actorId, contexto, etiquetasContexto
             <label className="grid gap-1 text-sm font-medium">Evento disponible<select className={estiloCampo} required value={evento} onChange={e => { cambiarEvento(e.target.value); cambiarCeremonia(''); confirmar(false); operacionInscripcion.current = crypto.randomUUID(); inscribir.reset(); }}><option value="">Selecciona un evento</option>{programacion.data?.data.map(fila => <option key={fila.id} value={fila.id}>{nombreEvento(fila.nombre)}</option>)}</select></label>
             <div className="flex flex-wrap gap-2"><button type="button" className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={paginaEventos === 1} onClick={() => cambiarPaginaEventos(paginaEventos - 1)}>Eventos anteriores</button><button type="button" className="panel-accion disabled:cursor-not-allowed disabled:opacity-50" disabled={!programacion.data?.hayMas} onClick={() => cambiarPaginaEventos(paginaEventos + 1)}>Más eventos</button></div>
             <label className="grid gap-1 text-sm font-medium">Ceremonia<select className={estiloCampo} required value={ceremonia} onChange={e => { cambiarCeremonia(e.target.value); confirmar(false); operacionInscripcion.current = crypto.randomUUID(); }}><option value="">Selecciona una ceremonia</option>{eventoVisible?.ceremonias.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre}</option>)}</select></label>
-            <label className="grid gap-1 text-sm font-medium">Programa académico (opcional)<input placeholder="Ejemplo: Ingeniería Industrial" className={estiloCampo} maxLength={255} value={programa} onChange={e => { cambiarPrograma(e.target.value); confirmar(false); operacionInscripcion.current = crypto.randomUUID(); }} /></label>
+            <label className="grid gap-1 text-sm font-medium">Programa académico (opcional)<input placeholder="Ingeniería Industrial" className={estiloCampo} maxLength={255} value={programa} onChange={e => { cambiarPrograma(e.target.value); confirmar(false); operacionInscripcion.current = crypto.randomUUID(); }} /></label>
             {eventoVisible && ceremoniaVisible && <p className="text-sm">{nombreEvento(eventoVisible.nombre)} · {ceremoniaVisible.nombre}</p>}
             <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" required checked={confirmado} onChange={e => confirmar(e.target.checked)} />Confirmo el graduando y la ceremonia seleccionados.</label>
             {inscribir.isError && <p role="alert" className="text-destructive">{mensajeGraduandos(inscribir.error)}</p>}

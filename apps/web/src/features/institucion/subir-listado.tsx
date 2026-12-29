@@ -67,7 +67,7 @@ export function SubirListado({ portal }: { portal: Portal }) {
         </CampoLista>)}</div>
       </Tarjeta>}
       {problema && <Aviso tono="aviso">{problema}</Aviso>}
-      <div className="grid gap-2 sm:flex sm:flex-row-reverse">
+      <div className="acciones flex-row-reverse">
         <Boton disabled={Boolean(problema) || !leidas.length} onClick={() => { fijarFilas(unir(leidas, grupos, uniones)); irA(2); }}>Revisar las filas<ChevronRight aria-hidden="true" className="size-5" /></Boton>
         <Boton variante="outline" onClick={() => irA(0)}>Atrás</Boton>
       </div>
@@ -133,7 +133,7 @@ function PasoArchivo({ portal, ceremonias, ceremonia, elegir, consulta, archivo,
       <div className="grid gap-2 sm:flex sm:items-center"><span className="text-base text-muted-foreground">¿No tienes uno?</span>
         <Boton variante="outline" icono={Download} onClick={() => void descargarPlantilla(portal).catch(() => avisar('No pudimos preparar la plantilla. Vuelve a intentar.'))}>Descargar la plantilla</Boton></div>
     </Tarjeta>
-    <div className="grid gap-2 sm:flex sm:flex-row-reverse"><Boton disabled={!archivo || !ceremonia || leyendo} onClick={continuar}>Continuar<ChevronRight aria-hidden="true" className="size-5" /></Boton></div>
+    <div className="acciones flex-row-reverse"><Boton disabled={!archivo || !ceremonia || leyendo} onClick={continuar}>Continuar<ChevronRight aria-hidden="true" className="size-5" /></Boton></div>
   </>;
 }
 
@@ -227,7 +227,7 @@ function PasoRevisar({ portal, ceremonia, filas, cambiar, programas, atras, alGu
     {cambio && <Aviso tono="aviso">El listado cambió mientras lo revisabas y no se guardó nada. Ya lo revisamos otra vez: mira lo que quedó por resolver.</Aviso>}
     {envio.aviso && <Aviso tono={envio.incierto ? 'aviso' : 'error'}>{envio.aviso}</Aviso>}
     {resolver > 0 && porGuardar > 0 && !comprobando && <p className="text-base text-muted-foreground">{resolver === 1 ? 'Una fila queda por fuera.' : `${resolver} filas quedan por fuera.`} Puedes resolverlas ahora o subirlas después.</p>}
-    <div className="grid gap-2 sm:flex sm:flex-row-reverse">
+    <div className="acciones flex-row-reverse">
       {envio.incierto ? <Boton key="reintentar" disabled={envio.ocupado} onClick={envio.reintentar}>{envio.ocupado ? 'Comprobando…' : 'Volver a intentar'}</Boton>
         : <Boton key="guardar" icono={Save} disabled={quieto || comprobando || consulta.isError || porGuardar === 0} onClick={guardar}>{envio.ocupado ? 'Guardando…' : listas ? `Guardar ${listas} ${listas === 1 ? 'graduando' : 'graduandos'}` : revision ? 'Enviar a revisión' : 'Guardar'}</Boton>}
       <Boton key="atras" variante="outline" disabled={quieto} onClick={atras}>Atrás</Boton>
@@ -263,7 +263,7 @@ function PasoListo({ portal, ceremonia, guardado }: { portal: Portal; ceremonia:
     <dl className="grid gap-2">{partes.filter(([, cantidad], indice) => cantidad > 0 || indice === 0).map(([nombre, cantidad]) => <div key={nombre} className="flex items-baseline justify-between gap-4 border-b border-border pb-2 text-base"><dt>{nombre}</dt><dd className="text-xl font-bold tabular-nums">{cantidad}</dd></div>)}</dl>
     {fuera > 0 && <Plegable titulo="Por qué no se guardaron"><ul className="grid gap-2 text-base">{lineas.filter(linea => linea.resultado === 'No se guardó').slice(0, 50).map(({ fila, detalle }) => <li key={fila.posicion}><strong>Fila {fila.posicion}, {nombreDe(fila) || 'sin nombre'}:</strong> {detalle}</li>)}</ul></Plegable>}
     {error && <Aviso>{error}</Aviso>}
-    <div className="grid gap-2 sm:flex sm:justify-center">
+    <div className="acciones">
       <Boton icono={Users} onClick={() => portal.actualizar({ subir: '', ceremonia: ceremonia.id, pagina: '', buscar: '', pendiente: '' })}>Ver graduandos</Boton>
       <Boton variante="outline" icono={Download} onClick={() => void descargarResumen(portal, tituloCeremonia(ceremonia), resultado, lineas).catch(() => avisar('No pudimos preparar el resumen. Vuelve a intentar.'))}>Descargar resumen</Boton>
     </div>

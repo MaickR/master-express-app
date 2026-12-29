@@ -1,7 +1,7 @@
 import { useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, CalendarCheck, CheckCheck, ChevronLeft, CircleHelp, Hourglass, Inbox, Link2, MessagesSquare, ThumbsDown, UserSearch } from 'lucide-react';
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import type { ErrorSesion } from '@/features/acceso/cliente-sesion';
 import SolicitudesInstitucionales from '@/features/paneles/SolicitudesInstitucionales.jsx';
 import TrabajoDeEventoJs from '@/features/taller/trabajo-de-evento';
@@ -13,7 +13,7 @@ import { ListadosPorRevisar } from './admin-listados';
 import { fechaLarga, hoyEnColombia, lasHoras } from './fechas';
 import { Conversacion, Pedido } from './pedido';
 import { accesoPerdido, enviar, leer, parametros, useEnvio } from './peticiones-http';
-import { AccionesEnvio, Aviso, AyudaModulo, Boton, Campo, CampoFecha, CampoLista, CampoTexto, control, Dialogo, EstadoConsulta, SelectorVistas, Vacio } from './piezas';
+import { AccionesEnvio, Aviso, AyudaModulo, Boton, Campo, CampoCantidad, CampoFecha, CampoHora, CampoLista, CampoTexto, control, Dialogo, EstadoConsulta, SelectorVistas, Vacio } from './piezas';
 import { bandeja, estadoDe, solicitudPorDecidir, tiposSolicitud, type SolicitudPorDecidir } from './solicitudes-contrato';
 
 const RUTA = '/api/administracion/peticiones';
@@ -53,7 +53,7 @@ function Pedidos({ actorId, abrir }: { actorId: number; abrir: (id: number) => v
         { id: 'resueltas', nombre: 'Resueltas', icono: CheckCheck, cantidad: datos?.conteos.resueltas },
       ]} />
       <form aria-label="Buscar solicitudes" className="panel-busqueda" {...formulario}>
-        <label>Buscar por institución o número<input name="buscar" type="search" maxLength={120} placeholder="Ejemplo: 0043" className={control} /></label>
+        <label>Buscar por institución o número<input name="buscar" type="search" maxLength={120} placeholder="0043" className={control} /></label>
         {modificado && <Boton variante="outline" type="reset">Limpiar filtros</Boton>}
       </form>
     </div>
@@ -98,12 +98,12 @@ function Decidir({ id, actorId, navegar, volver }: { id: number; actorId: number
     refetchInterval: accion ? false : 20000, refetchOnWindowFocus: accion ? false : 'always',
   });
   const solicitud = accesoPerdido(consulta.error) ? undefined : consulta.data?.data;
-  function decidida(respuesta: { data: SolicitudPorDecidir }, texto: string) {
+  function decidida(respuesta: { data: SolicitudPorDecidir }, quePaso: string, queSigue: string) {
     cliente.setQueryData([CLAVE, actorId, 'detalle', id], respuesta);
     for (const clave of [CLAVE, 'eventos', 'instituciones-admin', 'resumen-operativo']) void cliente.invalidateQueries({ queryKey: [clave] });
     elegir(null);
     elegirUnir(null);
-    toast.success(texto);
+    avisar.exito(quePaso, queSigue);
   }
   if (!solicitud) return <div className="grid gap-4"><Boton variante="ghost" icono={ChevronLeft} className="justify-self-start" onClick={volver}>Solicitudes</Boton><EstadoConsulta consulta={consulta} cargando="Abriendo la solicitud…" /></div>;
   const estado = estadoDe(solicitud);
@@ -151,7 +151,7 @@ function Decidir({ id, actorId, navegar, volver }: { id: number; actorId: number
 
     {abierta && <section aria-label="Qué decides" className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:p-5">
       <h3 className="font-heading text-lg font-semibold">¿Qué decides?</h3>
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+      <div className="acciones">
         <Boton icono={CalendarCheck} disabled={cancelada && solicitud.tipo !== 'consulta'} onClick={() => { elegirUnir(null); elegir('aprobar'); }}>{aprobar[solicitud.tipo]}</Boton>
         <Boton variante="outline" icono={CircleHelp} onClick={() => elegir('preguntar')}>Pedir un dato</Boton>
         {solicitud.tipo !== 'consulta' && <Boton variante="outline" icono={ThumbsDown} onClick={() => elegir('rechazar')}>No aprobar</Boton>}
@@ -162,7 +162,20 @@ function Decidir({ id, actorId, navegar, volver }: { id: number; actorId: number
   </section>;
 }
 
-type AlLograr = (respuesta: { data: SolicitudPorDecidir }, texto: string) => void;
+type AlLograr = (respuesta: { data: SolicitudPorDecidir }, quePaso: string, queSigue: string) => void;
+
+/** Qué pasó y qué sigue, según lo que se aprobó. */
+function logrado(tipo: SolicitudPorDecidir['tipo'], unida: boolean): [string, string] {
+  switch (tipo) {
+    case 'graduacion': return unida ? ['Unimos la solicitud.', 'La institución ya ve la graduación que estaba programada.'] : ['Aprobamos la graduación.', 'Ya está programada para todos. La institución recibe el aviso y puede subir su listado.'];
+    case 'cambio': return ['Aprobamos el cambio.', 'La graduación ya quedó con los datos nuevos.'];
+    case 'cancelacion': return ['Cancelamos la graduación.', 'La institución recibe el aviso. Las ventas y los pagos se conservan.'];
+    case 'correccion': return ['Aprobamos la corrección.', 'Los datos de la institución ya cambiaron.'];
+    case 'representante': return ['Aprobamos al representante.', 'Recibe un correo para crear su contraseña.'];
+    case 'retiro': return ['Quitamos a la persona del listado.', 'La institución recibe el aviso.'];
+    case 'consulta': return ['Enviamos tu respuesta.', 'La institución la lee en su portal y en su correo.'];
+  }
+}
 
 function Escribir({ accion, solicitud, cerrar, alLograr }: { accion: 'preguntar' | 'rechazar'; solicitud: SolicitudPorDecidir; cerrar: () => void; alLograr: AlLograr }) {
   const [texto, escribir] = useState('');
@@ -174,13 +187,14 @@ function Escribir({ accion, solicitud, cerrar, alLograr }: { accion: 'preguntar'
     evento.preventDefault();
     if (texto.trim().length < 5) { marcar(pregunta ? 'Escribe qué dato falta.' : 'Escribe por qué no se aprueba.'); return; }
     void envio.enviar({ [campo]: texto.trim() }, cuerpo => enviar(`${RUTA}/${solicitud.id}/${pregunta ? 'pregunta' : 'rechazo'}`, cuerpo, solicitudPorDecidir, [campo]),
-      respuesta => alLograr(respuesta, pregunta ? 'Pregunta enviada.' : 'La solicitud quedó sin aprobar.'));
+      respuesta => pregunta ? alLograr(respuesta, 'Enviamos tu pregunta.', 'La institución la recibe en su portal y en su correo. Te avisamos aquí cuando responda.')
+        : alLograr(respuesta, 'La solicitud quedó sin aprobar.', 'La institución recibe el motivo en su portal y en su correo.'));
   }
   return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo={pregunta ? 'Pedir un dato' : 'No aprobar'}
     descripcion={pregunta ? 'La solicitud sigue abierta mientras responden.' : 'La institución lee este mensaje en su portal y en su correo.'}>
     <form noValidate className="grid gap-4" onSubmit={guardar}>
       <CampoTexto etiqueta="Escribe el mensaje para la institución" maxLength={1000} value={texto} disabled={envio.ocupado || envio.incierto}
-        ejemplo={pregunta ? '¿a qué hora es la segunda ceremonia?' : 'ese día ya tenemos otra graduación. ¿Les sirve el 27?'}
+        ejemplo={pregunta ? '¿A qué hora es la segunda ceremonia?' : 'Ese día ya tenemos otra graduación. ¿Les sirve el 27?'}
         error={falta || envio.errores[campo]} onChange={evento => { escribir(evento.target.value); marcar(''); }} />
       <AccionesEnvio envio={envio} accion={pregunta ? 'Enviar pregunta' : 'No aprobar'} ocupadoTexto="Enviando…" cancelar={cerrar} />
     </form>
@@ -254,7 +268,7 @@ function Aprobar({ solicitud, unirA, cerrar, recargar, alLograr }: {
       ...(tipo === 'graduacion' && unirA === null ? { evento: { sede_id: Number(sede), numero_ceremonias: filas.length, ...programa }, ...(esOtra ? { confirmar_repetida: true } : {}) } : {}),
     };
     void envio.enviar(cuerpo, listo => enviar(`${RUTA}/${solicitud.id}/aprobacion`, listo, solicitudPorDecidir, ['mensaje', 'comprobacion', 'evento.fecha', 'evento.sede_id', 'evento.lugar']),
-      respuesta => alLograr(respuesta, tipo === 'consulta' ? 'Respuesta enviada.' : 'Solicitud aprobada.'));
+      respuesta => alLograr(respuesta, ...logrado(tipo, unirA !== null)));
   }
 
   if (cambio) return <Dialogo abierto cerrar={recargar} titulo="La graduación cambió"><Aviso tono="aviso">{cambio}</Aviso><Boton onClick={recargar} className="sm:justify-self-end">Ver cómo está hoy</Boton></Dialogo>;
@@ -279,15 +293,15 @@ function Aprobar({ solicitud, unirA, cerrar, recargar, alLograr }: {
         {ceremonias.map((fila, indice) => <fieldset key={fila.id ?? indice} className="grid min-w-0 gap-4 rounded-xl border border-border p-4 sm:grid-cols-2">
           <legend className="px-1 font-semibold">Ceremonia {indice + 1}</legend>
           <Campo etiqueta="Nombre" maxLength={255} value={fila.nombre} disabled={quieto} error={faltas['ceremonia-' + indice]} onChange={evento => cambiarFila(indice, 'nombre', evento.target.value)} />
-          <Campo etiqueta="Hora" opcional type="time" value={fila.hora} disabled={quieto} onChange={evento => cambiarFila(indice, 'hora', evento.target.value)} />
-          <Campo etiqueta="Graduandos esperados" opcional type="number" inputMode="numeric" min={0} ejemplo="60" value={fila.graduandos_previstos} disabled={quieto} onChange={evento => cambiarFila(indice, 'graduandos_previstos', evento.target.value)} />
+          <CampoHora etiqueta="Hora" opcional valor={fila.hora} disabled={quieto} alCambiar={hora => cambiarFila(indice, 'hora', hora)} />
+          <CampoCantidad etiqueta="Graduandos esperados" opcional maximo={5000} value={fila.graduandos_previstos} disabled={quieto} alCambiar={cuantos => cambiarFila(indice, 'graduandos_previstos', cuantos)} />
           <Campo etiqueta={solicitud.institucion.tipo === 'colegio' ? 'Grado y grupo' : 'Programa'} opcional maxLength={255} ejemplo={solicitud.institucion.tipo === 'colegio' ? '11 A y 11 B' : 'Enfermería'} value={fila.programas_previstos} disabled={quieto} onChange={evento => cambiarFila(indice, 'programas_previstos', evento.target.value)} />
           {tipo === 'graduacion' && <Campo className="sm:col-span-2" etiqueta="Responsable de Master Express" opcional maxLength={120} ejemplo="María Gómez" ayuda="Es interno: la institución no lo ve." value={fila.responsable} disabled={quieto} onChange={evento => cambiarFila(indice, 'responsable', evento.target.value)} />}
         </fieldset>)}
       </>}
-      {tipo === 'representante' && <CampoTexto etiqueta="¿Cómo comprobaste que trabaja ahí?" ejemplo="llamé al teléfono publicado por el colegio" ayuda="No sirve el teléfono que vino en la solicitud." maxLength={500}
+      {tipo === 'representante' && <CampoTexto etiqueta="¿Cómo comprobaste que trabaja ahí?" ejemplo="Llamé al teléfono publicado por el colegio" ayuda="No sirve el teléfono que vino en la solicitud." maxLength={500}
         value={comprobacion} disabled={quieto} error={faltas.comprobacion ?? envio.errores.comprobacion} onChange={evento => { comprobar(evento.target.value); marcar({}); }} />}
-      <CampoTexto etiqueta={tipo === 'consulta' ? 'Tu respuesta' : 'Mensaje para la institución'} opcional={tipo !== 'consulta'} maxLength={1000} ejemplo={tipo === 'consulta' ? 'sí, las togas incluyen el birrete' : 'nos vemos ese día'}
+      <CampoTexto etiqueta={tipo === 'consulta' ? 'Tu respuesta' : 'Mensaje para la institución'} opcional={tipo !== 'consulta'} maxLength={1000} ejemplo={tipo === 'consulta' ? 'Sí, las togas incluyen el birrete' : 'Nos vemos ese día'}
         value={mensaje} disabled={quieto} error={faltas.mensaje ?? envio.errores.mensaje} onChange={evento => { escribir(evento.target.value); marcar(({ mensaje: _, ...resto }) => resto); }} />
       {repetida && <div role="alert" className="aparece grid gap-3 rounded-xl bg-aviso-suave p-4 text-base text-aviso">
         <p className="font-semibold">Ya hay una ese día{repetida.lugar && ' en ' + repetida.lugar}. ¿Es otra?</p>

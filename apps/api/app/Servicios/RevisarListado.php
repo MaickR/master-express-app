@@ -88,7 +88,7 @@ class RevisarListado
         $fila['nombre'] = $fila['nombres'] !== null || $fila['apellidos'] !== null ? trim($fila['nombres'].' '.$fila['apellidos']) : $fila['nombre'];
         $fila['numero_documento'] = $fila['numero_documento'] === null ? null : (mb_strtoupper(preg_replace('/[\s.,\'-]/u', '', $fila['numero_documento'])) ?: null);
         $fila['tipo_documento'] = $fila['numero_documento'] === null ? null : ($fila['tipo_documento'] === null ? null : mb_strtoupper($fila['tipo_documento']));
-        $fila['telefono'] = $fila['telefono'] === null ? null : (preg_replace('/[\s().+-]/', '', $fila['telefono']) ?: null);
+        $fila['telefono'] = $fila['telefono'] === null ? null : (Celular::normalizar($fila['telefono']) ?: null);
         $fila['correo'] = $fila['correo'] === null ? null : mb_strtolower($fila['correo']);
         $fila['posicion'] = is_int($entrada['posicion'] ?? null) ? $entrada['posicion'] : null;
         $fila['decision'] = in_array($entrada['decision'] ?? null, ['corregir', 'otra'], true) ? $entrada['decision'] : null;
@@ -122,8 +122,8 @@ class RevisarListado
         if ($fila['correo'] !== null && (strlen($fila['correo']) > 254 || filter_var($fila['correo'], FILTER_VALIDATE_EMAIL) === false)) {
             $errores['correo'] = 'El correo no está bien escrito.';
         }
-        if ($fila['telefono'] !== null && preg_match('/\A\d{7,15}\z/', $fila['telefono']) !== 1) {
-            $errores['telefono'] = 'El celular lleva entre 7 y 15 números.';
+        if ($fila['telefono'] !== null && ! Celular::valido($fila['telefono'])) {
+            $errores['telefono'] = 'El celular lleva 10 dígitos.';
         }
 
         return $errores;

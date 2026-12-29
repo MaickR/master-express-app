@@ -1,10 +1,11 @@
 import { useId, useState, type FormEvent } from 'react';
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { z } from 'zod';
+import { celularCompleto, FALTA_CELULAR, soloCelular } from '@/shared/utils/numeros-escritos';
 import { fechaLarga, horaCorta } from './fechas';
 import { nombreDe, type FilaListado } from './listado-archivo';
 import { enviar, useEnvio } from './peticiones-http';
-import { AccionesEnvio, Aviso, Boton, Campo, CampoLista, CampoTexto, Dialogo } from './piezas';
+import { AccionesEnvio, Aviso, Boton, Campo, CampoCelular, CampoLista, CampoTexto, Dialogo } from './piezas';
 import { useRefrescar, type Portal } from './portal-comun';
 import { agrupacion, listadoGuardado, revisionListado, unGraduando, type Inscrito, type ListadoGuardado, type ResultadoFila } from './portal-contrato';
 import { respuestaSolicitud } from './solicitudes-contrato';
@@ -43,14 +44,14 @@ export function CamposDeGraduando({ portal, valores, cambiar, errores, programas
     <datalist id={lista}>{programas.map(programa => <option key={programa} value={programa} />)}</datalist>
     {conContacto && <>
       <Campo etiqueta="Correo" opcional type="email" ejemplo="valentina@correo.com" maxLength={254} value={valores.correo} onChange={evento => cambiar({ correo: evento.target.value })} error={errores.correo} />
-      <Campo etiqueta="Celular" opcional type="tel" inputMode="tel" ejemplo="300 123 4567" maxLength={30} value={valores.telefono} onChange={evento => cambiar({ telefono: evento.target.value })} error={errores.telefono} />
+      <CampoCelular etiqueta="Celular" opcional value={valores.telefono} alCambiar={telefono => cambiar({ telefono })} error={errores.telefono} />
     </>}
   </div>;
 }
 
 export const camposDe = (fila: FilaListado, tipo: string): CamposGraduando => ({
   nombres: fila.nombres ?? (fila.apellidos ? '' : fila.nombre ?? ''), apellidos: fila.apellidos ?? '', tipo: fila.tipo_documento ?? tipo, numero: fila.numero_documento ?? '',
-  programa: fila.programa ?? '', correo: fila.correo ?? '', telefono: fila.telefono ?? '',
+  programa: fila.programa ?? '', correo: fila.correo ?? '', telefono: soloCelular(fila.telefono),
 });
 export function filaDe(valores: CamposGraduando, posicion: number): FilaListado {
   const fila: FilaListado = { posicion };
@@ -59,7 +60,7 @@ export function filaDe(valores: CamposGraduando, posicion: number): FilaListado 
   return fila;
 }
 export function faltasDe(valores: CamposGraduando, el: string): Record<string, string> {
-  return { ...(valores.nombres.trim() || valores.apellidos.trim() ? {} : { nombres: 'Escribe los nombres.' }), ...(valores.programa.trim() ? {} : { programa: `Escribe ${el}.` }) };
+  return { ...(valores.nombres.trim() || valores.apellidos.trim() ? {} : { nombres: 'Escribe los nombres.' }), ...(valores.programa.trim() ? {} : { programa: `Escribe ${el}.` }), ...(valores.telefono && !celularCompleto(valores.telefono) ? { telefono: FALTA_CELULAR } : {}) };
 }
 /** Cómo se lee cada decisión según lo que preguntó Laravel. */
 export const textoOpcion = (resultado: ResultadoFila, opcion: 'corregir' | 'otra') => opcion === 'corregir'
@@ -88,8 +89,8 @@ export function AgregarGraduando({ portal, ceremonias, elegida, programas, cerra
       const nombre = nombreDe(filaDe(valores, 1));
       if (data.ya_estaban) { envio.avisar(`${nombre} ya está en el listado.`); return; }
       void refrescar();
-      if (data.en_revision) toast.info(`${nombre} necesita revisión de Master Express. Entra al listado cuando se resuelva.`);
-      else toast.success(data.corregidos ? `Datos de ${nombre} corregidos.` : `${nombre} ya está en el listado.`);
+      if (data.en_revision) avisar.info(`${nombre} necesita revisión de Master Express.`, 'Entra al listado cuando se resuelva. No tienes que hacer nada.');
+      else avisar.exito(data.corregidos ? `Corregimos los datos de ${nombre}.` : `Agregamos a ${nombre}.`, 'Ya aparece en el listado. Cuando esté completo, confírmalo.');
       cerrar();
     });
   }
@@ -109,7 +110,7 @@ export function AgregarGraduando({ portal, ceremonias, elegida, programas, cerra
         <CamposDeGraduando portal={portal} valores={valores} cambiar={cambiar} errores={errores} programas={programas} conContacto />
         <Autorizacion valor={autorizada} cambiar={valor => { autorizar(valor); marcar(({ autorizacion: _, ...resto }) => resto); }} error={errores.autorizacion} />
         {duda && <div className="grid gap-3"><Aviso tono="aviso">{duda.mensaje}</Aviso>
-          <div className="flex flex-col gap-2 sm:flex-row">{duda.opciones.map(opcion => <Boton key={opcion} variante="outline" onClick={() => mandar(opcion)}>{textoOpcion(duda, opcion)}</Boton>)}</div></div>}
+          <div className="acciones">{duda.opciones.map(opcion => <Boton key={opcion} variante="outline" onClick={() => mandar(opcion)}>{textoOpcion(duda, opcion)}</Boton>)}</div></div>}
       </fieldset>
       <AccionesEnvio envio={envio} accion="Agregar" cancelar={cerrar} deshabilitado={duda !== null} />
     </form>
@@ -135,7 +136,7 @@ export function CorregirGraduando({ portal, inscrito, programas, cerrar }: { por
       ...(base.identidad_editable ? { nombres: limpios.nombres ?? limpios.apellidos, apellidos: limpios.nombres ? limpios.apellidos ?? null : null, ...(limpios.numero_documento ? { tipo_documento: valores.tipo, numero_documento: limpios.numero_documento } : {}) } : {}),
     };
     void envio.enviarSinClave(() => enviar(`${portal.ruta}/graduandos/${base.id}`, cuerpo, unGraduando, ['nombres', 'apellidos', 'tipo_documento', 'numero_documento', 'programa']),
-      () => { void refrescar(); toast.success('Datos corregidos.'); cerrar(); });
+      () => { void refrescar(); avisar.exito('Corregimos los datos.', 'Master Express ya los ve igual que tú.'); cerrar(); });
   }
   return <Dialogo abierto amplio cerrar={cerrar} bloqueado={envio.ocupado} titulo={'Corregir a ' + base.nombre} descripcion={base.ceremonia.nombre}>
     <form noValidate className="grid gap-5" onSubmit={guardar}>
@@ -160,18 +161,18 @@ export function QuitarGraduando({ portal, inscrito, cerrar }: { portal: Portal; 
   function quitar(evento: FormEvent) {
     evento.preventDefault();
     if (!porSolicitud) {
-      void retiro.enviarSinClave(() => enviar(`${portal.ruta}/graduandos/${inscrito.id}/retiro`, {}, z.undefined()), () => { void refrescar(); toast.success(`${inscrito.nombre} ya no está en el listado.`); cerrar(); });
+      void retiro.enviarSinClave(() => enviar(`${portal.ruta}/graduandos/${inscrito.id}/retiro`, {}, z.undefined()), () => { void refrescar(); avisar.exito(`Quitamos a ${inscrito.nombre} del listado.`, 'Si fue un error, agrégala otra vez.'); cerrar(); });
       return;
     }
     if (motivo.trim().length < 5) { marcar('Cuéntanos por qué.'); return; }
     void solicitud.enviar({ tipo: 'retiro', datos: { registro_id: inscrito.id, mensaje: motivo.trim() } }, cuerpo => enviar(portal.ruta + '/solicitudes', cuerpo, respuestaSolicitud, ['datos.mensaje']),
-      ({ data }) => { void refrescar(); toast.success(`Solicitud ${data.numero} enviada.`); cerrar(); });
+      ({ data }) => { void refrescar(); avisar.exito(`Enviamos tu solicitud para quitar a ${inscrito.nombre}.`, `Es la número ${data.numero}. Te respondemos aquí y a tu correo.`); cerrar(); });
   }
   const envio = porSolicitud ? solicitud : retiro;
   return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo={porSolicitud ? 'Pedir que la quiten del listado' : `¿Quitar a ${inscrito.nombre}?`}
     descripcion={porSolicitud ? `${inscrito.nombre} ya tiene algo en marcha con Master Express. Lo revisamos y te respondemos.` : `Sale del listado de ${inscrito.ceremonia.nombre}. Si fue un error, puedes agregarla otra vez.`}>
     <form noValidate className="grid gap-4" onSubmit={quitar}>
-      {porSolicitud && <CampoTexto etiqueta="¿Por qué la quitamos?" ejemplo="se graduará el próximo año" maxLength={1000} value={motivo} disabled={envio.ocupado || envio.incierto} onChange={evento => { escribir(evento.target.value); marcar(''); }} error={falta || solicitud.errores['datos.mensaje']} />}
+      {porSolicitud && <CampoTexto etiqueta="¿Por qué la quitamos?" ejemplo="Se graduará el próximo año" maxLength={1000} value={motivo} disabled={envio.ocupado || envio.incierto} onChange={evento => { escribir(evento.target.value); marcar(''); }} error={falta || solicitud.errores['datos.mensaje']} />}
       <AccionesEnvio key={String(porSolicitud)} envio={envio} accion={porSolicitud ? 'Enviar solicitud' : 'Quitar'} ocupadoTexto={porSolicitud ? 'Enviando…' : 'Quitando…'} cancelar={cerrar} />
     </form>
   </Dialogo>;

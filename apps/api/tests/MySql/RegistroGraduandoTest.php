@@ -86,7 +86,7 @@ class RegistroGraduandoTest extends CasoMySql
         $this->assertSame([], $usuario->codigosDeAcceso());
         $this->assertSame('María-José D’Ávila', $usuario->name);
         $this->assertSame('000421', $usuario->numero_documento);
-        $this->assertSame('+57 (031) 000-1234', $usuario->telefono);
+        $this->assertSame('0310001234', $usuario->telefono);
         $this->assertNotNull($usuario->email_verified_at);
         $this->assertTrue(Hash::check($this->datos()['password'], $usuario->password));
         $this->assertArrayNotHasKey('numero_documento', $usuario->toArray());
@@ -198,7 +198,8 @@ class RegistroGraduandoTest extends CasoMySql
     #[TestWith(['nombres', 'María2', 'nombres'])]
     #[TestWith(['nombres', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'nombres'])]
     #[TestWith(['telefono', 3101234567, 'telefono'])]
-    #[TestWith(['telefono', '123456', 'telefono'])]
+    #[TestWith(['telefono', '310123456', 'telefono'])]
+    #[TestWith(['telefono', '31012345678', 'telefono'])]
     #[TestWith(['tipo_documento', 'licencia', 'tipo_documento'])]
     #[TestWith(['tipo_documento', null, 'tipo_documento'])]
     #[TestWith(['numero_documento', null, 'numero_documento'])]

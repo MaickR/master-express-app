@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCheck, Inbox, UserCheck, UserPlus, UserX } from 'lucide-react';
-import { toast } from 'sonner';
+import { avisar } from '@/shared/utils/avisar';
 import { z } from 'zod';
 import { EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Paginador } from '@/shared/components/paginador';
@@ -25,10 +25,10 @@ type Decision = 'misma' | 'otra' | 'descartar';
 const lista = z.object({ data: z.array(revision), ...paginado, conteos: z.object({ por_decidir: numero, resueltas: numero }) });
 const documento = (de: z.infer<typeof persona>) => [de.tipo_documento, de.numero_documento].filter(Boolean).join(' ');
 
-const textos: Record<Decision, { titulo: string; descripcion: (fila: Revision) => string; accion: string; hecho: string }> = {
-  misma: { titulo: '¿Es la misma persona?', descripcion: fila => `Entra al listado con la ficha que ya existe: ${fila.guardado.nombre}, ${documento(fila.guardado)}. Sus datos no cambian.`, accion: 'Sí, es la misma', hecho: 'Agregada al listado con su ficha.' },
-  otra: { titulo: '¿Es otra persona?', descripcion: fila => `Se crea una ficha nueva para ${fila.recibido.nombre}, ${documento(fila.recibido)}.`, accion: 'Sí, es otra', hecho: 'Agregada como una persona nueva.' },
-  descartar: { titulo: 'No agregar al listado', descripcion: () => 'La institución lee el motivo en su graduación.', accion: 'No agregar', hecho: 'No se agregó. La institución ya ve el motivo.' },
+const textos: Record<Decision, { titulo: string; descripcion: (fila: Revision) => string; accion: string; hecho: [string, string] }> = {
+  misma: { titulo: '¿Es la misma persona?', descripcion: fila => `Entra al listado con la ficha que ya existe: ${fila.guardado.nombre}, ${documento(fila.guardado)}. Sus datos no cambian.`, accion: 'Sí, es la misma', hecho: ['La agregamos al listado.', 'Quedó con la ficha que ya existía.'] },
+  otra: { titulo: '¿Es otra persona?', descripcion: fila => `Se crea una ficha nueva para ${fila.recibido.nombre}, ${documento(fila.recibido)}.`, accion: 'Sí, es otra', hecho: ['La agregamos al listado.', 'Quedó como una persona nueva.'] },
+  descartar: { titulo: 'No agregar al listado', descripcion: () => 'La institución lee el motivo en su graduación.', accion: 'No agregar', hecho: ['No la agregamos al listado.', 'La institución ya ve el motivo en su graduación.'] },
 };
 
 /** Personas de un listado cuyo documento ya existe con otro nombre u otro tipo. La institución solo sabe que se está revisando. */
@@ -62,7 +62,7 @@ export function ListadosPorRevisar({ actorId }: { actorId: number }) {
         {fila.respuesta && <p className="text-base">«{fila.respuesta}»</p>}
         <p className="text-sm text-muted-foreground">{fila.estado === 'pendiente' ? `La envió ${fila.autor} el ${fechaColombiana(fila.enviada_en)}` : `La decidió ${fila.decidida_por} el ${fechaColombiana(fila.decidida_en)}`}</p>
       </div>
-      {fila.estado === 'pendiente' && <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+      {fila.estado === 'pendiente' && <div className="acciones">
         <Boton icono={UserCheck} aria-label={`Es la misma persona: ${fila.recibido.nombre}`} onClick={() => decidir({ fila, decision: 'misma' })}>Es la misma persona</Boton>
         {fila.motivo === 'otro_tipo' && <Boton variante="outline" icono={UserPlus} aria-label={`Es otra persona: ${fila.recibido.nombre}`} onClick={() => decidir({ fila, decision: 'otra' })}>Es otra persona</Boton>}
         <Boton variante="outline" icono={UserX} aria-label={`No agregar a ${fila.recibido.nombre}`} onClick={() => decidir({ fila, decision: 'descartar' })}>No agregar</Boton>
@@ -71,7 +71,7 @@ export function ListadosPorRevisar({ actorId }: { actorId: number }) {
     {datos && <Paginador pagina={datos.current_page} ultima={datos.last_page} total={datos.total} desde={datos.from} hasta={datos.to} cambiar={cambiarPagina} ocupado={consulta.isFetching} />}
     {decidiendo && <Decidir {...decidiendo} cerrar={() => decidir(null)} alDecidir={() => {
       for (const clave of [CLAVE, 'resumen-operativo']) void cliente.invalidateQueries({ queryKey: [clave] });
-      toast.success(textos[decidiendo.decision].hecho);
+      avisar.exito(...textos[decidiendo.decision].hecho);
       decidir(null);
     }} />}
   </div>;
@@ -90,7 +90,7 @@ function Decidir({ fila, decision, cerrar, alDecidir }: { fila: Revision; decisi
   return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo={texto.titulo} descripcion={texto.descripcion(fila)}>
     <form noValidate className="grid gap-4" onSubmit={guardar}>
       {decision === 'misma' && fila.motivo === 'otro_nombre' && <Aviso tono="aviso">Los nombres no coinciden. Confírmalo antes por teléfono si tienes dudas.</Aviso>}
-      {decision === 'descartar' && <CampoTexto etiqueta="Motivo" ejemplo="el documento es de otra persona, revísenlo" maxLength={1000} value={mensaje} disabled={envio.ocupado || envio.incierto} onChange={evento => { escribir(evento.target.value); marcar(''); }} error={falta || envio.errores.mensaje} />}
+      {decision === 'descartar' && <CampoTexto etiqueta="Motivo" ejemplo="El documento es de otra persona, revísenlo" maxLength={1000} value={mensaje} disabled={envio.ocupado || envio.incierto} onChange={evento => { escribir(evento.target.value); marcar(''); }} error={falta || envio.errores.mensaje} />}
       <AccionesEnvio envio={envio} accion={texto.accion} cancelar={cerrar} />
     </form>
   </Dialogo>;

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Servicios\Celular;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Validator;
@@ -12,6 +13,9 @@ class SolicitudRegistroGraduando extends FormRequest
     {
         if ($this->isJson() && is_string($correo = $this->json('email'))) {
             $this->merge(['email' => Str::lower(trim($correo))]);
+        }
+        if ($this->isJson() && is_string($telefono = $this->json('telefono'))) {
+            $this->merge(['telefono' => Celular::normalizar($telefono)]);
         }
     }
 
@@ -62,7 +66,7 @@ class SolicitudRegistroGraduando extends FormRequest
             'codigo.*' => 'Ingresa un código de seis dígitos.',
             'nombres.*' => 'Ingresa los nombres con letras y signos propios del nombre (hasta 150 caracteres).',
             'apellidos.*' => 'Ingresa los apellidos con letras y signos propios del nombre (hasta 150 caracteres).',
-            'telefono.*' => 'Ingresa entre 7 y 15 dígitos. Puedes incluir el indicativo.',
+            'telefono.*' => Celular::MENSAJE,
             'tipo_documento.*' => 'Selecciona el tipo de documento.',
             'numero_documento.*' => 'Ingresa hasta 32 dígitos. El pasaporte también admite letras.',
             'password.min' => 'Usa al menos 12 caracteres.',
