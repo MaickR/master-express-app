@@ -46,7 +46,8 @@ const correo = smtp(socket => {
           destinatario = '';
           socket.write('250 recibido\r\n');
         } else {
-          cuerpo += linea + '\r\n';
+          // SMTP duplica el punto con que empieza una línea: sin quitarlo, un enlace partido ahí se pierde.
+          cuerpo += (linea.startsWith('.') ? linea.slice(1) : linea) + '\r\n';
         }
       } else if (/^RCPT TO:/i.test(linea)) {
         destinatario = linea.match(/^RCPT TO:<([a-z0-9._%+-]+@example\.invalid)>/i)?.[1] || '';

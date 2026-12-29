@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -32,6 +33,16 @@ test('el buzón se abre con un clic desde otra página y no entrega sus mensajes
   assert.equal(await abrir('/mensajes', { origin: 'https://otro.example', accept: 'application/json' }), 403);
   assert.equal(await abrir('/', { host: 'otro.example' }), 403);
   assert.equal(await abrir('/mensajes', { accept: 'application/json' }), 200);
+});
+
+test('un enlace partido justo antes de un punto llega completo', async () => {
+  const lineas = ['EHLO local', 'MAIL FROM:<no-reply@example.invalid>', 'RCPT TO:<punto@example.invalid>', 'DATA', 'Subject: Prueba\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nhttp://127.0.0=\r\n..1:5173/activar-institucion#token=3Dabc\r\n\r\n--fin\r\n.', 'QUIT'];
+  await new Promise((listo, fallar) => {
+    const cliente = connect(12526, '127.0.0.1');
+    cliente.on('data', () => { const linea = lineas.shift(); if (linea) cliente.write(linea + '\r\n'); }).once('close', listo).once('error', fallar);
+  });
+  const mensajes = await (await fetch(`http://127.0.0.1:${PUERTO}/mensajes`, { headers: { accept: 'application/json' } })).json();
+  assert.equal(mensajes.find(({ destinatario }) => destinatario === 'punto@example.invalid')?.activacion, 'http://127.0.0.1:5173/activar-institucion#token=abc');
 });
 
 test('solo el correo de pruebas y sus cinco alias reciben correo real', () => {

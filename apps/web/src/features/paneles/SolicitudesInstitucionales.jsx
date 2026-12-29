@@ -79,7 +79,7 @@ export default function SolicitudesInstitucionales() {
     networkMode: "always",
     mutationFn: accion => decidirSolicitudInstitucional(accion.id, accion.tipo, accion.cuerpo),
     onSuccess: async resultado => {
-      if (resultado.data.estado === "aprobada") avisar.exito("Solicitud aprobada.", "Le enviamos un correo para que cree su contraseña.");
+      if (resultado.data.estado === "aprobada") avisar.exito("Solicitud aprobada.", "Le enviamos un correo para que pueda entrar.");
       else avisar.exito("La solicitud quedó sin aprobar.", "Le enviamos un correo con el motivo.");
       aprobar(false);
       establecerRechazo(false);
