@@ -185,6 +185,25 @@ Salen del [plan del rol](ME-INSTITUCION.md#preguntas-para-ernesto). La columna �
 
 La 63 debe revisarla un abogado antes de cargar estudiantes reales: la Ley 1581 de 2012, artículo 7, restringe de forma especial el uso de datos de menores.
 
+## Preguntas del rol Graduando
+
+Salen del [plan del rol](ME-GRADUANDO.md#preguntas-para-ernesto). La columna «Mientras tanto» es lo que la aplicación hace hoy; ninguna está aprobada por Ernesto. Las fotos, los envíos y Ayuda son de la segunda parte.
+
+| Nº | Pregunta | Mientras tanto | Estado |
+| --- | --- | --- | --- |
+| 67 | ¿A qué cuenta y con qué QR se paga? ¿Quiere también un enlace para tarjeta? | Administración escribe los medios de pago y cada cambio avisa a los demás administradores. Sin medios, el portal explica que todavía no se puede pagar. En «Probar MasterExpress» hay uno de ejemplo que no recibe dinero. | Abierta |
+| 68 | ¿Cuántas fotos digitales e impresas trae cada paquete y cuánto pesa cada foto? | Administración escribe las cantidades en cada paquete. Los anteriores quedan «sin definir». El peso de cada foto se define con la segunda parte. | Abierta |
+| 69 | ¿Quién revisa que las fotos sean de la persona correcta? | Sin construir. Se propone que sea quien publica, y que quede su nombre. | Abierta |
+| 70 | ¿Quién autoriza el uso de datos y fotos de un menor? | Su acudiente, al crear la cuenta o al entrar con una anterior. Quedan nombre, celular, fecha y versión del texto. La aplicación no comprueba que esa persona sea el acudiente. | Abierta |
+| 71 | ¿Qué se hace con el dinero si se cancela la ceremonia, pagan de más o se arrepienten? | Se conserva la compra y el portal pide escribir a Master Express, sin prometer devolución. Lo que llega de más queda anotado en el reporte como excedente por resolver. | Abierta |
+| 72 | ¿Qué número de WhatsApp atiende a los graduandos y en qué horario? | El botón no aparece. Va con Ayuda, en la segunda parte. | Abierta |
+| 73 | ¿Cómo se corrige una venta hecha a la persona equivocada? | Una venta no se anula ni se traslada. Master Express lo resuelve por fuera. | Abierta |
+| 74 | ¿Quién paga el envío, con qué transportadora y cuánto tarda? | Sin construir. Se propone registrar dirección y guía, sin cobrar envío. | Abierta |
+| 75 | ¿En cuánto tiempo se revisa un pago y quién lo hace el fin de semana? | El portal dice «un día hábil». Finanzas ve primero los más antiguos. | Abierta |
+| 76 | ¿Las ventas del portal le dan comisión a algún vendedor? | No. La venta del portal no tiene vendedor y se muestra como «Portal». | Abierta |
+
+La 70 y la 71 debe revisarlas un abogado antes de cargar estudiantes reales.
+
 ## Decisión de alojamiento
 
 29 de diciembre de 2026, tomada por Mike. En producción todo va en Railway: la web, la API, MySQL y el trabajador de la cola. El correo sale por la API web de Resend, desde `no-reply@notificaciones.masterexpress.com.co`.

@@ -6,10 +6,11 @@ Qué hay hoy en el repositorio. No es un historial: los informes de fase están 
 
 | Pieza | Estado |
 | --- | --- |
-| `apps/web` | React 18 y Vite 6 con una sola entrada, `src/app/main.tsx`. Todas las pantallas leen y escriben en Laravel. 186 archivos en `src`, 71 de ellos TS o TSX. |
+| `apps/web` | React 18 y Vite 6 con una sola entrada, `src/app/main.tsx`. Todas las pantallas leen y escriben en Laravel. 207 archivos en `src`, 88 de ellos TS o TSX. |
 | `apps/api` | Laravel 13 con Fortify y Sanctum. Requiere PHP 8.3 o posterior. Es el único que escribe datos. |
-| Base de datos | MySQL, con 36 migraciones. Las cinco últimas son de Institución: NIT, representantes, solicitudes, listados y servicios de la graduación. |
+| Base de datos | MySQL, con 38 migraciones. Las dos últimas son de Graduando: unión de cuentas, y pedidos, pagos avisados y medios de pago. |
 | `base44/` | Archivo de la integración anterior: esquemas, configuración y el adaptador en `integracion-web/`. La aplicación no lo importa ni lo compila, y sus paquetes ya no se instalan. |
+| Archivos | El QR y los comprobantes van a un disco privado (`ME_ARCHIVOS_DISCO`) y se entregan por una ruta que revisa el permiso. En el equipo es una carpeta; el almacén de producción está pendiente. |
 | Correo | Laravel lo envía por cola. No hay envío desde el navegador. |
 | PWA | Manifiesto y Service Worker propio (`apps/web/public/sw.js`). Guarda solo la pantalla pública sin conexión y sus iconos. Los datos del Vendedor viven aparte, en IndexedDB. |
 
@@ -24,7 +25,7 @@ Qué hay hoy en el repositorio. No es un historial: los informes de fase están 
 | Vendedor | `/comercial/ventas` | `features/ventas` |
 | Finanzas | `/comercial/finanzas` | `features/finanzas` |
 | Taller (`inventario`) | `/taller` | `features/taller` |
-| Graduando | `/portal/graduando` | `features/acceso` |
+| Graduando | `/portal/graduando` | `features/graduandos` |
 | Institución | `/portal/institucion` | `features/institucion` |
 
 También existen `/MiPerfil`, `/recuperar-contrasena`, `/restablecer-contrasena`, `/activar-institucion`, `/registro/graduando`, `/registro/institucion` y `/estado-solicitud`.
@@ -40,7 +41,7 @@ También existen `/MiPerfil`, `/recuperar-contrasena`, `/restablecer-contrasena`
 | `npm run lint`, `npm run typecheck`, `npm run build` | Sin errores. |
 | `npm run typecheck:legacy` | 860 diagnósticos heredados al revisar JS y JSX con `checkJs`. No bloquea. |
 | Pruebas Feature | 48 pruebas, sin SQL. |
-| Pruebas MySQL | 43 clases, cada una sobre una base temporal. |
+| Pruebas MySQL | 48 clases, cada una sobre una base temporal. |
 | Suites de Chrome de Administrador y eventos | Fallan desde antes: no cierran la bienvenida y esperan campos anteriores. Pendientes de actualizar. |
 | `npm audit` | 4 vulnerabilidades: `react-router`, `react-router-dom` y `zod` piden una versión mayor; `xlsx`, solo para pruebas, no tiene arreglo publicado. |
 
@@ -49,7 +50,8 @@ También existen `/MiPerfil`, `/recuperar-contrasena`, `/restablecer-contrasena`
 - No hay despliegue de producción registrado. Irá en Railway ([decisión](../product/ME-PREGUNTAS-ERNESTO.md#decisión-de-alojamiento)); Laravel todavía no sirve la web.
 - El Administrador no puede dar de baja ni restaurar graduandos. Papelera cubre paquetes.
 - No hay envío manual ni masivo de correos. Comunicaciones muestra los avisos del sistema.
-- No se guardan fotos de recibos.
+- No se guardan fotos de los recibos del vendedor. Sí el comprobante que adjunta el graduando.
+- El portal del graduando no tiene todavía Mis fotos, envíos ni Ayuda. Los pagos avisados los confirma una persona de Finanzas; no hay pasarela.
 - El correo real por Resend está probado con respuestas simuladas. El dominio `notificaciones.masterexpress.com.co` ya está verificado. En el equipo se prueba desde «Probar MasterExpress».
 - El botón de WhatsApp para instituciones no aparece hasta definir `ME_WHATSAPP_INSTITUCIONES`.
 - Una persona con historial de asignación de vendedor no se puede borrar, ni siquiera aprobando su retiro del listado.

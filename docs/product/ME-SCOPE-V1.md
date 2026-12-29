@@ -24,6 +24,13 @@ V1 se entrega sin autenticación multifactor (MFA). La matriz de permisos de est
 
 El alcance describe el producto. La [línea base técnica](../engineering/BASELINE.md) identifica las capacidades observadas en el código y las verificaciones pendientes.
 
+## Portal del graduando
+
+Se entrega en dos partes, según [ME-GRADUANDO](ME-GRADUANDO.md):
+
+- Primera, construida y pendiente de aceptación: registro con autorización, unión de cuentas, «Buscar mi graduación», Inicio, Mi compra, Mi perfil, paquetes del portal, medios de pago y verificación de pagos.
+- Segunda, sin construir: Mis fotos, envíos, Ayuda y los correos de fotos y de cambios de la ceremonia.
+
 ## Reglas globales de diseño
 
 - Aplicar mínimo privilegio y proteger el acceso a los registros y datos personales.
@@ -36,7 +43,7 @@ El alcance describe el producto. La [línea base técnica](../engineering/BASELI
 - Fotografía avanzada y reconocimiento facial.
 - Evolución a SaaS.
 - Para Institución: propuestas con precio, documentos y contratos, avance de prendas, permisos por ceremonia y uso sin conexión ([motivos](ME-INSTITUCION.md#qué-entra-en-la-v1)).
-- «Buscar mi graduación», que se construye con el rol Graduando.
+- Para Graduando: reconocimiento de caras, video, pasarela que confirme sola, elegir fotos para imprimir, código por mensaje al teléfono y fotos sin conexión.
 
 ## Decisiones provisionales para validar con Ernesto
 

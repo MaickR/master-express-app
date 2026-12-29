@@ -57,7 +57,7 @@ Taller se diseñó para una persona mayor que trabaja desde el celular. Las [reg
 | Estados y acciones | `EstadoOperativo`, `AccionIcono` | El color siempre va con texto. Solo icono en acciones inequívocas, con nombre accesible y ayuda. |
 | Confirmar | `ConfirmacionAccion` | Antes de una operación sensible. Foco inicial en «Cancelar» y retorno al botón que la abrió. |
 | Avisar | `avisar` | Un solo aviso por operación, unos seis segundos y con cierre. En Taller, por debajo de 922 px, es una franja bajo la cabecera que empuja el contenido. Un fallo que exige actuar queda fijo; un error de dato va junto a su campo. |
-| Fecha, hora, dinero, celular, cantidad, contraseña | `CampoFecha`, `CampoHora`, `CampoImporte`, `CampoCelular`, `CampoCantidad`, `CampoContrasena` | Ninguno usa el control nativo del navegador para fecha, hora o número. |
+| Fecha, hora, dinero, celular, cantidad, contraseña | `CampoFecha`, `CampoHora`, `CampoImporte`, `CampoCelular`, `CampoCantidad`, `CampoContrasena`; en los portales, `CampoValor` (`features/institucion/piezas.tsx`) | Ninguno usa el control nativo del navegador para fecha, hora o número. |
 | Plegar | `details` con `plegable` | El resumen completo es la zona táctil. |
 
 `shared/ui` conserva `select`, `table`, `switch`, `radio-group`, `progress`, `avatar` y `scroll-area` para los próximos roles, aunque hoy no se usen. Los filtros actuales usan el `select` nativo con `campo-base`.
@@ -136,7 +136,10 @@ Conserve estas composiciones al tocar la pantalla. El detalle de cada fase está
 
 ### Portales y Mi perfil
 
-- El Graduando sin vínculo ve el estado de su cuenta y qué sigue; con vínculo, sus ceremonias, sin buscador. La Institución ve la programación de su sede.
+- Graduando: referencia visual en [graduando-f0](../product/graduando-f0.html). Menú Inicio, Mi compra y Mi perfil; en celular, abajo. Inicio cambia con el momento: sin unir, en revisión, por venir, hoy, realizada y cancelada. Una ceremonia va primero y las demás debajo. Un cambio de fecha, hora o lugar se ve arriba, con lo de antes y lo de ahora, hasta tocar «Entendido».
+- Pagar son tres pasos en la misma pantalla: valor, datos para pagar y aviso. Al enviar se dice que el saldo no baja hasta que Finanzas lo confirme.
+- «Pagos por verificar» y «Graduandos por unir» ponen lo que escribió la persona junto a lo registrado, y la diferencia se dice con palabras, no solo con color.
+- La Institución ve la programación de su sede.
 - Mi perfil: identidad arriba y dos pestañas. La contraseña nueva se pide sola si la prueba de identidad del ingreso sigue vigente; si venció, se renueva en un diálogo aparte.
 
 ## Pendiente de aprobación o evaluación

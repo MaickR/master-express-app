@@ -14,7 +14,7 @@ Administración y quien tenga permiso de consulta comercial deben poder localiza
 
 Institución, sede o ámbito, evento, ceremonia, identidad operativa del graduando, inscripción, asignación de vendedor, venta, paquete histórico, abono y confirmación de Finanzas.
 
-La cuenta pública de Graduando no es la identidad operativa. El vínculo lo confirma un administrador. Institución opera con rol y vínculo activo, dentro de sus sedes.
+La cuenta pública de Graduando no es la identidad operativa. Se unen solas cuando coinciden correo verificado, tipo y número de documento con una sola persona del listado; lo demás lo decide un administrador. Institución opera con rol y vínculo activo, dentro de sus sedes.
 
 ## Regla provisional vigente
 
@@ -37,6 +37,20 @@ Mientras Ernesto responde las [preguntas 54 a 64](ME-PREGUNTAS-ERNESTO.md#pregun
 - Quitar a alguien con venta, prenda o cuenta unida exige una solicitud. Aprobarla tampoco borra una venta.
 - La institución declara que tiene la autorización de los datos al subir el listado, y queda quién y cuándo.
 - La institución no ve precios, ventas, pagos ni prendas.
+
+## Graduando, provisional
+
+Mientras Ernesto responde las [preguntas 67 a 76](ME-PREGUNTAS-ERNESTO.md#preguntas-del-rol-graduando):
+
+- Una cuenta tiene un graduando. La excepción es la misma persona repetida con el mismo número de documento, y solo la une Administración. Un par separado o descartado no vuelve a unirse solo.
+- Un pago avisado no es un abono: no cambia el saldo, lo abonado, lo pendiente por verificar ni el máximo. Está en verificación, le falta un dato, se confirmó o no llegó.
+- El mismo comprobante no se acepta dos veces para el mismo medio, ni contra otro aviso vigente ni contra un abono registrado. Espacios, guiones y mayúsculas no lo hacen distinto.
+- Finanzas responde «Sí llegó», «Ya estaba registrado», «Falta un dato» o «No llegó». «Sí llegó» exige escribir el valor visto en la cuenta. Crea el abono a nombre de quien avisó y lo confirma en el mismo paso, hasta el máximo de la venta. Lo que sobra queda anotado como excedente por resolver.
+- Un pago avisado antes de cancelar la ceremonia todavía se puede confirmar. En una ceremonia cancelada no se ofrece pagar.
+- Un pedido guarda nombre, precio y contenido durante cinco días y no es una venta: no aparece en cartera, reportes ni Taller. Con un pago en verificación no vence. El primer pago confirmado lo convierte en venta una sola vez, con el precio guardado.
+- La venta del portal no tiene vendedor. Se muestra como «Portal» en Finanzas, Administración, reportes y Excel, y no aparece en Vendedor.
+- Un graduando con pedido abierto o pago sin resolver cuenta como comprometido: solo Administración lo quita o lo mueve.
+- Las cantidades de fotos se guardan en la venta con el resto del contenido. En paquetes y ventas anteriores están sin definir, que no es cero.
 
 ## Asignación por ceremonia, provisional de ME-VEN-08B
 

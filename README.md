@@ -10,7 +10,7 @@ Aplicación web para apoyar la operación de ceremonias de grado. El frontend us
 | Vendedor | Graduandos asignados, ventas de uno o varios paquetes, abonos, recibos y registro sin conexión |
 | Finanzas | Panel, confirmación de recaudos y de pagos de gastos, ventas, corte y cartera, Excel |
 | Taller (`inventario`) | Hoy, Ceremonias, Producción y Bodega: preparar, contar, entregar, prestar y recibir |
-| Graduando | Registro, y portal con su estado y sus ceremonias |
+| Graduando | Registro, y portal con sus ceremonias, su compra, pagos avisados, paquetes y su perfil |
 | Institución | Registro o invitación, y portal para pedir graduaciones, seguir la respuesta, subir y confirmar el listado, y manejar sedes y representantes |
 | Colaborador | Consulta y registro de graduandos e inscripciones |
 
@@ -48,7 +48,7 @@ Haga doble clic en [Probar MasterExpress.cmd](./Probar%20MasterExpress.cmd). Req
 
 - Enciende un MySQL propio en `127.0.0.1:3399`, la API, la web, el buzón de prueba y el trabajador de correo, y abre el navegador. **Enter** en esa ventana cierra todo.
 - La primera vez crea la base, `apps/api/.env` con los módulos encendidos y cuatro cuentas ficticias: Administrador, Vendedor, Finanzas y Taller. Tarda cerca de un minuto. Después conserva los datos y aplica las migraciones nuevas.
-- Agrega una sola vez datos de ejemplo, sin tocar lo que ya haya: un colegio, una universidad con dos sedes y un apoyo, un graduando unido a su registro y un colaborador, con graduaciones, solicitudes en cada estado, listados, ventas, recaudos, gastos y prendas. Las fechas se cuentan desde el día en que se cargan. Lo hace `php artisan datos:cargar-ejemplo`, por las mismas rutas de la aplicación y solo en esta base.
+- Agrega una sola vez datos de ejemplo, sin tocar lo que ya haya: un colegio, una universidad con dos sedes y un apoyo, un graduando unido a su registro, nueve más, uno por cada momento del portal, y un colaborador, con graduaciones, solicitudes en cada estado, listados, ventas, recaudos, gastos y prendas. Las fechas se cuentan desde el día en que se cargan. Lo hace `php artisan datos:cargar-ejemplo`, por las mismas rutas de la aplicación y solo en esta base.
 - Los datos y las claves quedan en `%LOCALAPPDATA%\MasterExpress-Pruebas`, fuera del repositorio. Las cuentas están en `CLAVES DE PRUEBA.txt`.
 - La primera vez pregunta si quiere recibir correos reales. Con su correo de pruebas y una clave de Resend, los mensajes para ese correo y sus alias `+admin`, `+institucion`, `+rechazo`, `+graduando` y `+colaborador` llegan a su buzón. Las cuentas `@example.invalid` siguen en el buzón del equipo. Enter sigue sin correo real.
 - [Cambiar correo de pruebas.cmd](./Cambiar%20correo%20de%20pruebas.cmd) cambia o quita el correo y la clave. Windows guarda la clave cifrada para su usuario en `correo.json`, en la misma carpeta.
@@ -115,6 +115,7 @@ Se definen en `apps/api/.env`; la [plantilla](apps/api/.env.example) trae los va
 | `ME_GRADUANDOS_HABILITADOS` | Registros de graduandos | `false` |
 | `ME_CATALOGO_PAQUETES_HABILITADO` | Catálogo de paquetes | `false` |
 | `ME_COMERCIAL_HABILITADO` | Vendedor, Finanzas, asignaciones y ventas | `false` |
+| `ME_ARCHIVOS_DISCO` | Disco privado de los QR y los comprobantes | `local` |
 | `ME_GASTOS_HABILITADOS` | Gastos, sus pagos y la conciliación | `false` |
 | `ME_TALLER_HABILITADO` | Taller | `true` |
 | `ME_CORREO_AVISOS_ADMIN` | Correo que recibe los avisos a Master Express: registro de institución, graduación nueva, cambio de fecha y cancelación | Vacío: no se envían |

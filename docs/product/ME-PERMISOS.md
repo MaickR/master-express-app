@@ -26,7 +26,7 @@ El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habili
 | Cambiar instituciones, ceremonias, precios, usuarios o asignaciones | Según su panel | Denegado | Denegado |
 | Confirmar dinero únicamente en almacenamiento local | Denegado | Denegado | Denegado |
 
-Graduando no recibe facultades nuevas. Las de Institución están en [su sección](#institución). Taller, código `inventario`, consulta y registra producción solo en las ceremonias concedidas. Administración supervisa esa misma proyección y no recibe una escritura nueva. La [entrega de ME-TAL-F2](../historial/ME-TAL-F2.md) precisa el contrato. La validación comercial del ámbito sigue abierta.
+Las facultades de [Graduando](#graduando) y de [Institución](#institución) están en su sección. Taller, código `inventario`, consulta y registra producción solo en las ceremonias concedidas. Administración supervisa esa misma proyección y no recibe una escritura nueva. La [entrega de ME-TAL-F2](../historial/ME-TAL-F2.md) precisa el contrato. La validación comercial del ámbito sigue abierta.
 
 Desde ME-TAL-F3, Taller registra movimientos físicos solo en las ubicaciones que Administración le concede con nombre: conteo inicial, entradas, ingreso desde producción, consumo, daño, inspección, diferencia, apartado, liberación, entrega, préstamo y devolución. Con la concesión de ubicación no se abren ceremonias, y con la de ceremonia no se abren ubicaciones; apartar y despachar exigen las dos. Administración crea, edita e inactiva ubicaciones, concede y revoca su acceso y supervisa existencias y movimientos en lectura, sin escritura física (403). Vendedor, Finanzas, Colaborador, Graduando e Institución no ven el inventario (403). La [entrega de ME-TAL-F3](../historial/ME-TAL-F3.md) precisa el contrato.
 
@@ -49,6 +49,24 @@ El rol `institucion` no alcanza por sí solo: hace falta un vínculo activo con 
 El documento de un graduando le llega a la institución con solo los últimos cuatro números. Cada dato tiene un dueño: la programación es de Administración, el listado de la institución, las ventas de Vendedor y Finanzas, y las prendas de Taller. La tabla completa está en [Quién manda sobre cada dato](ME-INSTITUCION.md#quién-manda-sobre-cada-dato).
 
 Al aprobar una segunda cuenta para una institución que ya existe, Administración debe escribir cómo comprobó a la persona.
+
+## Graduando
+
+El rol `graduando` no alcanza por sí solo: hace falta una unión activa con una persona del listado y la autorización de uso de datos aceptada. Laravel lo comprueba en cada lectura, escritura y archivo (`PortalGraduando`). Lo ajeno y lo inexistente reciben el mismo mensaje. Las reglas salen del [plan del rol](ME-GRADUANDO.md) y siguen provisionales en las [preguntas 67 a 76](ME-PREGUNTAS-ERNESTO.md#preguntas-del-rol-graduando).
+
+| Acción | Graduando | Administración | Finanzas | Vendedor |
+| --- | --- | --- | --- | --- |
+| Ver sus ceremonias, su compra, su saldo y sus abonos | Solo lo suyo | Consulta comercial | Consulta comercial | Solo sus ventas |
+| Buscar su graduación | Sí. La respuesta es siempre la misma | Compara y decide | No | No |
+| Unir, separar o descartar una cuenta | No | Sí, con historial | No | No |
+| Cambiar celular, correo y contraseña | Los suyos | Según Cuentas | No | No |
+| Cambiar nombre, documento o datos de la graduación | No. Solo los lee | Sí | No | No |
+| Pedir un paquete del portal | Sí, uno abierto por paquete | No | No | No |
+| Avisar un pago, corregirlo y ver su comprobante | Los suyos | No | Ve y responde | Solo ve que hay un pago avisado en su venta |
+| Decidir sobre un pago avisado | No | No | Sí. No puede ser quien lo avisó | No |
+| Definir los medios de pago | Los ve para pagar | Sí, con identidad confirmada e historial | No | No |
+
+Ninguna respuesta del portal trae prendas, notas internas, vendedor, comisiones ni datos de otra persona.
 
 ## Historial y acceso vigente
 

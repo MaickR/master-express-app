@@ -25,8 +25,9 @@ Taller es el nombre visible del rol con código `inventario`. Producción e Inve
 
 La preparación operativa de Vendedor conserva el contexto de la ceremonia. La identidad e inscripción provisionales se crean al validar el alta en Laravel. El acceso a un portal requiere el contrato de cuenta correspondiente.
 
-- El [registro público](../historial/ME-REG1A.md) verifica la posesión del correo y concede exclusivamente el rol `graduando`. Conserva nombres, apellidos, teléfono y documento opcional en la cuenta. La cuenta queda sin un vínculo operativo con el catálogo de graduandos.
-- La vinculación posterior es una decisión aparte. Un administrador activo la confirma por los identificadores de la cuenta y del graduando operativo. Los criterios provisionales y las preguntas abiertas están en el [contrato de dominio](../product/ME-DOMINIO-V1.md#16-vinculación-provisional-de-la-cuenta-de-graduando).
+- El [registro público](../historial/ME-REG1A.md) verifica la posesión del correo y concede exclusivamente el rol `graduando`. Conserva nombres, apellidos, teléfono y documento en la cuenta. El documento es obligatorio, y guarda la autorización de uso de datos y fotos con fecha, versión del texto y quién la da: la persona, si ya cumplió 18 años, o su acudiente. Una cuenta anterior la acepta al entrar.
+- Si el correo ya tiene cuenta, la pantalla responde igual y a ese correo le llega «Ya tienes cuenta».
+- `VincularGraduando` une sola la cuenta cuando el correo verificado, el tipo y el número de documento coinciden con un único graduando. La unión queda como automática, sin atribuirla a una persona. Todo lo demás lo confirma un administrador activo. Un par separado o descartado no se une solo otra vez. Los criterios provisionales y las preguntas abiertas están en el [contrato de dominio](../product/ME-DOMINIO-V1.md#16-vinculación-provisional-de-la-cuenta-de-graduando).
 
 ## Pendiente para etapas posteriores
 
