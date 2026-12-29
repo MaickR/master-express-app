@@ -32,7 +32,7 @@ En la app, **graduación** es el día (fecha, sede y lugar) y **ceremonia** es c
 | Es del día | Es de cada ceremonia |
 | --- | --- |
 | Fecha, sede, lugar, persona de contacto y su celular | Hora, cantidad esperada, grados o programas y nombre |
-| Servicios, una sola selección | Solo si «Esta ceremonia necesita algo distinto» |
+| Servicios, una sola selección | Solo si «Esta ceremonia necesita algo distinto». Si queda igual a lo del día, no se guarda ni se muestra |
 
 Otra fecha u otra sede es otra solicitud. «Pedir otra con estos datos» copia la sede, los servicios y el contacto; nunca la fecha.
 
@@ -103,7 +103,7 @@ Estos fallos se corrigen antes de construir pantallas nuevas:
 
 ## Pantallas
 
-Son cinco en el menú, no las ocho de las notas, para que una secretaria encuentre todo sin aprender el sistema. Todas siguen lo acordado en Taller: botones completos en teléfono, tarjeta activa resaltada, iconos en pestañas, ejemplos en los campos, claro y oscuro.
+Son cinco en el menú, no las ocho de las notas, para que una secretaria encuentre todo sin aprender el sistema. Todas siguen lo acordado en Taller: botones completos en teléfono, tarjeta activa resaltada, iconos en pestañas, indicaciones en los campos, claro y oscuro.
 
 ### 1. Inicio
 
@@ -191,7 +191,7 @@ Reglas del listado:
 - **Tipos de documento.** Hoy solo se aceptan cédula y tarjeta de identidad. Se suman cédula de extranjería, pasaporte y PPT para no dejar por fuera a extranjeros.
 - **Quitar a alguien** solo se puede si no tiene venta, prenda ni cuenta unida. Si la tiene, se convierte en solicitud.
 - **Mover de ceremonia** sigue la misma regla. La inscripción es la misma, así que su venta, sus prendas y su cuenta van con ella.
-- **Quien ya está en otra ceremonia** de la misma institución que no ha pasado se avisa al subir o agregar, con «Mover a esta» o «Va en las dos». De otra institución no se dice nada.
+- **Quien ya está en otra ceremonia** de la misma institución que no ha pasado se avisa al subir o agregar, con «Mover a esta» o «Va en las dos». Si son varias, «Mover todas aquí» y «Todas van en las dos» deciden por todas, después de confirmar la cantidad. Quedan fuera, con su cantidad y el motivo, las que tienen venta, prendas o cuenta, las que solo coinciden en el nombre y las que están en varias ceremonias o en otra sede. Nada cambia hasta guardar. De otra institución no se dice nada.
 
 ### Confirmar el listado
 
@@ -220,6 +220,7 @@ Las novedades salen en «Por atender» y en Solicitudes. Estos son los únicos c
 | --- | --- |
 | Master Express | Registro de una institución, graduación nueva, cambio de fecha y cancelación. A la dirección de `ME_CORREO_AVISOS_ADMIN`. |
 | Institución | Invitación o activación, solicitud recibida, aprobada, no aprobada con motivo y «falta un dato» |
+| Representante principal y encargado de la sede | Administración cambió la fecha, la hora o el lugar, o canceló, sin una solicitud. Un correo a cada uno con lo de antes y lo de ahora. Otros cambios no avisan, y al aprobar una solicitud solo sale la respuesta |
 | Graduando | Su código y la recuperación de la contraseña |
 
 Los listados, los borradores y las consultas no envían correo; tampoco pedir que se mueva o se quite a un graduando. Se responden en el portal. Una campana común para todos los roles conviene hacerla en la revisión final, no solo aquí.
@@ -294,7 +295,7 @@ La app nunca le dice al graduando si un documento está en un listado, porque as
 | El representante deja el colegio | Se suspende su acceso; la institución y su historial quedan |
 | Alguien se hace pasar por el colegio | Administración comprueba por un teléfono público y escribe cómo lo hizo |
 | Se corta internet al enviar | Lo escrito se conserva y reintentar no lo duplica |
-| La persona tiene poca práctica | Una acción principal por pantalla, palabras comunes, ejemplo en cada campo y la siguiente tarea siempre en Inicio |
+| La persona tiene poca práctica | Una acción principal por pantalla, palabras comunes, una indicación en cada campo y la siguiente tarea siempre en Inicio |
 
 ## Qué entra en la V1
 

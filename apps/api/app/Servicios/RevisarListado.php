@@ -194,7 +194,7 @@ class RevisarListado
                 }
 
                 return $fila['decision'] === 'corregir' ? $this->respuesta(self::LISTA, accion: 'corregir', registro: $registro->id)
-                    : $this->respuesta(self::CORRECCION, 'Ya está en '.($registro->programa_academico ?? 'el listado sin grado').'. ¿La pasamos a '.$fila['programa'].'?', opciones: ['corregir']);
+                    : $this->respuesta(self::CORRECCION, 'Ya está en '.($registro->programa_academico ?? 'el listado sin grado').'. ¿Cambia a '.$fila['programa'].'?', opciones: ['corregir']);
             }
 
             $suyas = $enOtras->where('graduando_id', $ficha->id)->values();
@@ -232,7 +232,15 @@ class RevisarListado
     private function enOtra(array $fila, Collection $suyas, bool $porNombre = false): array
     {
         $una = $suyas->first();
-        $mueve = $suyas->count() === 1 && $una->a_la_vista && ! $una->comprometida;
+        // * Dice por qué se puede mover o no. El Apoyo no se entera de lo que pasa en otra sede.
+        $enOtra = match (true) {
+            ! $suyas->every('a_la_vista') => 'sede',
+            $suyas->count() > 1 => 'varias',
+            (bool) $una->comprometida => 'comprometida',
+            $porNombre => 'nombre',
+            default => 'mover',
+        };
+        $mueve = in_array($enOtra, ['mover', 'nombre'], true);
         if ($fila['decision'] === 'dos') {
             return $this->respuesta(self::LISTA, accion: 'agregar', graduando: $una->graduando_id);
         }
@@ -244,14 +252,14 @@ class RevisarListado
             : 'otra graduación de tu institución';
 
         return $this->respuesta(self::CONFIRMAR, ($porNombre ? 'Hay alguien con ese nombre en ' : 'Ya está en ').$donde.'.'
-            .($mueve ? '' : ($suyas->count() === 1 && $una->a_la_vista ? ' Para moverla, pídelo a Master Express desde su ficha.' : '')),
-            opciones: [...($mueve ? ['mover'] : []), 'dos', ...($porNombre ? ['otra'] : [])]);
+            .($enOtra === 'comprometida' ? ' Ya tiene venta, prendas o cuenta: para cambiar su ceremonia, pídelo a Master Express desde su ficha.' : ''),
+            opciones: [...($mueve ? ['mover'] : []), 'dos', ...($porNombre ? ['otra'] : [])], enOtra: $enOtra);
     }
 
     /** @param array<string, string> $errores @param list<string> $opciones @return array<string, mixed> */
-    private function respuesta(string $estado, string $mensaje = '', array $errores = [], array $opciones = [], ?string $accion = null, ?int $registro = null, ?int $graduando = null, ?string $motivo = null): array
+    private function respuesta(string $estado, string $mensaje = '', array $errores = [], array $opciones = [], ?string $accion = null, ?int $registro = null, ?int $graduando = null, ?string $motivo = null, ?string $enOtra = null): array
     {
-        return compact('estado', 'mensaje', 'errores', 'opciones', 'accion', 'registro', 'graduando', 'motivo');
+        return compact('estado', 'mensaje', 'errores', 'opciones', 'accion', 'registro', 'graduando', 'motivo') + ['en_otra' => $enOtra];
     }
 
     private function igual(?string $uno, ?string $otro): bool
@@ -281,6 +289,7 @@ class RevisarListado
     {
         return array_map(fn (array $fila): array => [
             'estado' => $fila['estado'], 'mensaje' => $fila['mensaje'], 'errores' => (object) $fila['errores'], 'opciones' => $fila['opciones'],
+            'en_otra' => $fila['en_otra'],
         ], $analisis);
     }
 

@@ -67,6 +67,8 @@ export const unGraduando = z.object({ data: inscrito });
 export const informe = z.object({ institucion: z.string(), data: z.array(inscrito) });
 const resultadoFila = z.object({
   estado: z.enum(['lista', 'error', 'inscrita', 'correccion', 'confirmar', 'revision']), mensaje: z.string(), errores: z.record(z.string()), opciones: z.array(z.enum(['corregir', 'otra', 'mover', 'dos'])),
+  /** Por qué se puede mover o no a quien ya está en otra ceremonia. */
+  en_otra: z.enum(['mover', 'nombre', 'comprometida', 'varias', 'sede']).nullable().optional(),
 });
 export type ResultadoFila = z.infer<typeof resultadoFila>;
 export type Decision = ResultadoFila['opciones'][number];
@@ -86,5 +88,5 @@ export const datosInstitucion = z.object({ data: z.object({
 
 /** El mismo dato con la palabra de cada tipo de institución. */
 export const agrupacion = (de: Contexto['tipo']) => de === 'colegio'
-  ? { nombre: 'Grado y grupo', plural: 'Todos los grados', ejemplo: '11 A y 11 B', uno: '11 A', el: 'el grado', documento: 'TI' }
-  : { nombre: 'Programa', plural: 'Todos los programas', ejemplo: 'Enfermería y Derecho', uno: 'Enfermería', el: 'el programa', documento: 'CC' };
+  ? { nombre: 'Grado y grupo', plural: 'Todos los grados', indicacion: 'Escribe el grado y el grupo', uno: '11 A', el: 'el grado', documento: 'TI' }
+  : { nombre: 'Programa', plural: 'Todos los programas', indicacion: 'Escribe el programa', uno: 'Enfermería', el: 'el programa', documento: 'CC' };

@@ -38,15 +38,15 @@ export function useRefrescar(portal: Portal) {
 }
 
 /** Buscador a la vista y lo demás en «Filtros». Un filtro con una sola opción no aparece. */
-export function Filtros({ etiqueta, buscar, ejemplo, valorBuscar, aplicados, children, alCambiar }: {
-  etiqueta: string; buscar: string; ejemplo: string; valorBuscar: string; aplicados: number; children?: ReactNode; alCambiar: (valores: Record<string, string>) => void;
+export function Filtros({ etiqueta, buscar, indicacion, valorBuscar, aplicados, children, alCambiar }: {
+  etiqueta: string; buscar: string; indicacion: string; valorBuscar: string; aplicados: number; children?: ReactNode; alCambiar: (valores: Record<string, string>) => void;
 }) {
   const [version, reiniciar] = useState(0);
   const { formulario, cancelarPendiente } = useFiltrosAutomaticos(alCambiar);
   const abierto = useRef(aplicados > 0);
   return <form key={version} aria-label={etiqueta} className="grid gap-3" {...formulario}>
     <div className="panel-busqueda">
-      <label>{buscar}<input name="buscar" type="search" maxLength={120} defaultValue={valorBuscar} placeholder={ejemplo} className={control} /></label>
+      <label>{buscar}<input name="buscar" type="search" maxLength={120} defaultValue={valorBuscar} placeholder={indicacion} className={control} /></label>
       {(valorBuscar || aplicados > 0) && <Boton variante="outline" onClick={() => { cancelarPendiente(); alCambiar({}); reiniciar(version + 1); }}>Limpiar filtros</Boton>}
     </div>
     {children && <Plegable abierto={abierto.current} titulo={<span className="inline-flex items-center gap-2"><ListFilter aria-hidden="true" className="size-5" />Filtros{aplicados > 0 && <span className="pestana-cantidad">{aplicados}</span>}</span>}>

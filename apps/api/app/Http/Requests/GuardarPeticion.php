@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Servicios\Celular;
 use App\Servicios\Nit;
+use App\Servicios\ServiciosPedidos;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -163,7 +164,7 @@ class GuardarPeticion extends FormRequest
             $datos['nit'] = Nit::normalizar($datos['nit']);
         }
 
-        return $datos;
+        return ServiciosPedidos::soloDistintos($datos);
     }
 
     public function messages(): array

@@ -18,12 +18,21 @@ class MovimientoGraduacion extends Model
     }
 
     /** @param array<string, mixed>|list<array<string, mixed>>|null $detalle */
-    public static function anotar(Evento $evento, User $actor, string $lado, string $accion, ?array $detalle = null, ?Peticion $peticion = null): void
+    public static function anotar(Evento $evento, User $actor, string $lado, string $accion, ?array $detalle = null, ?Peticion $peticion = null): self
     {
-        (new self)->forceFill([
+        $movimiento = (new self)->forceFill([
             'evento_id' => $evento->id, 'actor_id' => $actor->id, 'lado' => $lado, 'accion' => $accion,
             'detalle' => $detalle, 'peticion_id' => $peticion?->id,
-        ])->saveOrFail();
+        ]);
+        $movimiento->saveOrFail();
+
+        return $movimiento;
+    }
+
+    /** @return BelongsTo<Evento, $this> */
+    public function evento(): BelongsTo
+    {
+        return $this->belongsTo(Evento::class);
     }
 
     /** @return BelongsTo<User, $this> */

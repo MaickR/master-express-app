@@ -6,7 +6,9 @@ use App\Actions\ActivarRepresentanteInstitucional;
 use App\Actions\RegistrarSolicitudInstitucional;
 use App\Models\Institucion;
 use App\Models\Rol;
+use App\Models\SolicitudInstitucional;
 use App\Models\User;
+use App\Servicios\Nit;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Console\Command;
@@ -40,6 +42,8 @@ class CargarDatosDePrueba extends Command
 
     private const string NIT_UNIVERSIDAD = '901000022-0';
 
+    private const string NIT_REGISTRO = '901000033-1';
+
     private const array CUENTAS = ['colegio', 'universidad', 'apoyo', 'graduando', 'colaborador'];
 
     private const array NOMBRES = ['Valentina', 'Samuel', 'Luciana', 'Mateo', 'Salomé', 'Emiliano', 'Antonia', 'Jerónimo', 'Gabriela', 'Tomás', 'Mariana', 'Simón', 'Sara', 'Martín', 'Juliana', 'Nicolás'];
@@ -68,6 +72,8 @@ class CargarDatosDePrueba extends Command
             return self::FAILURE;
         }
         if (Institucion::query()->where('nit', 'like', substr(self::NIT_COLEGIO, 0, 9).'%')->exists()) {
+            // * Las bases cargadas antes guardaron el NIT de este registro con guion.
+            SolicitudInstitucional::query()->where('nit', self::NIT_REGISTRO)->where('estado', SolicitudInstitucional::PENDIENTE)->update(['nit' => Nit::normalizar(self::NIT_REGISTRO)]);
             $this->info('Los datos de ejemplo ya estaban.');
 
             return self::SUCCESS;
@@ -187,7 +193,7 @@ class CargarDatosDePrueba extends Command
         $this->subir('colegio', $colegio, $this->ceremonia($proximaColegio, 1), [['posicion' => 1, 'nombres' => 'Andrea', 'apellidos' => 'Quintero Paz', 'tipo_documento' => 'TI', 'numero_documento' => '1990000001', 'programa' => '11 C']]);
         $aspirante = $this->cuenta('aspirante', 'Camila', 'Aspirante Ficticia', $claves['colaborador'], []);
         app(RegistrarSolicitudInstitucional::class)->representar($aspirante, [
-            'tipo' => 'colegio', 'razon_social' => 'Colegio Mirador del Valle', 'nit' => '901000033-1', 'sede' => 'Principal', 'representante' => 'Camila Aspirante Ficticia',
+            'tipo' => 'colegio', 'razon_social' => 'Colegio Mirador del Valle', 'nit' => Nit::normalizar(self::NIT_REGISTRO), 'sede' => 'Principal', 'representante' => 'Camila Aspirante Ficticia',
             'telefono' => '3005550199', 'cargo' => 'Rectora', 'ciudad' => 'Cali',
         ]);
         $this->cuenta('colaborador', 'Camilo', 'Colaborador Ficticio', $claves['colaborador'], ['colaborador']);

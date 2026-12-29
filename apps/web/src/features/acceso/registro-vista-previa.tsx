@@ -25,10 +25,10 @@ const autocompletado: Partial<Record<CampoRegistro['id'], string>> = {
   nombres: 'given-name', apellidos: 'family-name', correo: 'email', telefono: 'tel-national',
   responsable: 'name', cargo: 'organization-title', razonSocial: 'organization', ciudad: 'address-level2',
 };
-const ejemplos: Partial<Record<CampoRegistro['id'], string>> = {
-  nombres: 'María Fernanda', apellidos: 'Gómez Ruiz', correo: 'nombre@correo.com', telefono: '3001234567',
-  numeroDocumento: '1023456789', razonSocial: 'Colegio San José', nit: '900.123.456-8', ciudad: 'Barranquilla',
-  sede: 'Sede Norte', responsable: 'María Gómez', cargo: 'secretaria académica',
+const indicaciones: Partial<Record<CampoRegistro['id'], string>> = {
+  nombres: 'Escribe tus nombres', apellidos: 'Escribe tus apellidos', correo: 'Escribe tu correo', telefono: 'Escribe los 10 dígitos',
+  numeroDocumento: 'Escribe el número', razonSocial: 'Escribe el nombre de la institución', nit: 'Escribe el NIT', ciudad: 'Escribe la ciudad',
+  sede: 'Escribe el nombre de la sede', responsable: 'Escribe tu nombre completo', cargo: 'Escribe tu cargo',
 };
 const erroresDeAlta: Partial<Record<CampoRegistro['id'], string>> = {
   correo: 'Ingresa un correo electrónico válido.',
@@ -361,7 +361,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
             aria-invalid={props['aria-invalid']} aria-describedby={descripcion}
             className="acceso__campo h-12 w-full min-w-0 rounded-md border border-input px-3 text-base aria-[invalid=true]:border-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             onChange={evento => actualizar(campo.id, evento.target.value)}>
-            <option value="">Selecciona Colegio o Universidad</option>
+            <option value="" className="texto-indicacion">Selecciona Colegio o Universidad</option>
             {tiposInstitucion.map(tipo => <option key={tipo.valor} value={tipo.valor}>{tipo.etiqueta}</option>)}
           </select>
         ) : campo.tipo === 'tipoDocumento' ? (
@@ -369,7 +369,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
             aria-invalid={props['aria-invalid']} aria-describedby={descripcion}
             className="acceso__campo h-12 w-full min-w-0 rounded-md border border-input px-3 text-base aria-[invalid=true]:border-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             onChange={evento => actualizar(campo.id, evento.target.value)}>
-            <option value="">Selecciona un tipo</option>
+            <option value="" className="texto-indicacion">Selecciona un tipo</option>
             {tiposDocumento.map(tipo => <option key={tipo} value={tipo}>{tipo}</option>)}
           </select>
         ) : campo.tipo === 'password' ? (
@@ -377,7 +377,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
             autoComplete={vista.registroPublico ? 'new-password' : 'off'} />
         ) : (
           <Campo {...props} type={campo.tipo === 'tel' || campo.tipo === 'email' ? campo.tipo : 'text'}
-            placeholder={ejemplos[campo.id]}
+            placeholder={indicaciones[campo.id]}
             readOnly={campo.id === 'correo' && Boolean(sesion)}
             autoComplete={vista.registroPublico || institucional ? autocompletado[campo.id] : undefined}
             inputMode={campo.tipo === 'tel' || esNumeroDocumento && !esPasaporte(datos.tipoDocumento) ? 'numeric' : undefined}
@@ -493,7 +493,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
           </p>}
           <form className="order-1 grid gap-2" onSubmit={confirmarCodigo} noValidate>
             <Etiqueta htmlFor="codigo-registro">Código de verificación</Etiqueta>
-            <Campo ref={campoCodigo} id="codigo-registro" type="text" placeholder="123456" inputMode="numeric" autoComplete="one-time-code"
+            <Campo ref={campoCodigo} id="codigo-registro" type="text" placeholder="Escribe los 6 dígitos" inputMode="numeric" autoComplete="one-time-code"
               maxLength={6} value={codigo} disabled={registro.ocupado} aria-invalid={Boolean(errorCodigo)}
               aria-describedby={errorCodigo ? 'error-codigo-registro' : undefined}
               className="acceso__campo h-12 px-3.5 md:text-base"

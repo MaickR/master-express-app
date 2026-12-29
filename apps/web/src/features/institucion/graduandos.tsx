@@ -67,7 +67,7 @@ export function ListaGraduandos({ portal, evento }: { portal: Portal; evento?: s
       <SelectorVistas etiqueta="Ver graduandos" actual={filtros.pendiente || (enPestanas.length ? filtros.ceremonia_id : '')} alElegir={id => actualizar({ pagina: '', ...(id === 'documento' ? { pendiente: id } : { pendiente: '', ...(enPestanas.length ? { ceremonia: id } : {}) }) })} opciones={[
         { id: '', nombre: 'Todos', icono: Users, cantidad: filtros.ceremonia_id ? undefined : vigentes?.conteos.todos }, ...enPestanas.map(fila => ({ id: String(fila.id), nombre: fila.nombre, icono: GraduationCap, cantidad: filtros.ceremonia_id === String(fila.id) ? vigentes?.conteos.todos : undefined })), { id: 'documento', nombre: 'Falta documento', icono: FileWarning, cantidad: vigentes?.conteos.sin_documento },
       ]} />
-      <Filtros etiqueta="Buscar graduandos" buscar="Buscar por nombre" ejemplo="Valentina Ruiz" valorBuscar={filtros.buscar} aplicados={aplicados} alCambiar={nuevos => actualizar({
+      <Filtros etiqueta="Buscar graduandos" buscar="Buscar por nombre" indicacion="Busca por nombre" valorBuscar={filtros.buscar} aplicados={aplicados} alCambiar={nuevos => actualizar({
         buscar: nuevos.buscar, programa: nuevos.programa, pagina: '',
         // * Una ceremonia pertenece a su graduación: al cambiarla, la anterior ya no aplica.
         ceremonia: (nuevos.evento ?? '') === valor('evento') || evento ? nuevos.ceremonia ?? (enPestanas.length ? filtros.ceremonia_id : '') : '', ...(evento ? {} : { evento: nuevos.evento, momento: nuevos.momento }),

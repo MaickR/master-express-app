@@ -35,7 +35,7 @@ const acciones = {
   'crear-evento': 'Programó el evento', 'cancelar-evento': 'Canceló el evento',
   confirmado: 'Vinculó una cuenta', anulado: 'Anuló el vínculo', asignar: 'Asignó al vendedor', retirar: 'Retiró la asignación',
   vender: 'Registró una venta', abonar: 'Registró un recibo', confirmar: 'Confirmó el recaudo', pagar: 'Confirmó el pago del gasto',
-  aprobada: 'Aprobó la solicitud', rechazada: 'Rechazó la solicitud',
+  aprobada: 'Aprobó la solicitud', rechazada: 'No aprobó la solicitud',
   'otp_registro-institucion': 'Procesó la verificación institucional', 'otp_registro-graduando': 'Procesó la verificación del graduando',
   'otp_autorizar-cambio-correo': 'Procesó la autorización del correo vigente',
   'otp_cambio-correo': 'Procesó la verificación del correo nuevo', recuperacion: 'Procesó la recuperación de contraseña',
@@ -43,7 +43,7 @@ const acciones = {
 const resultados = {
   aceptado: 'Aceptado por el proveedor', encolado: 'En cola', fallido: 'Fallido',
   entregado: 'Entregado', procesado_local: 'Procesado en entorno local', completada: 'Verificación completada',
-  aprobada: 'Aprobada', rechazada: 'Rechazada', confirmado: 'Confirmado',
+  aprobada: 'Aprobada', rechazada: 'No aprobada', confirmado: 'Confirmado',
 };
 
 function textoAccion(fila) {
@@ -105,7 +105,7 @@ export default function RegistroActividad({ actorId, cuenta }) {
   const selector = 'campo-base';
   return <section className="space-y-4" aria-label="Registro de actividad">
     <form aria-label="Filtrar actividad" className="panel-filtros xl:!grid-cols-3" {...formulario}>
-      <label>Responsable<Input placeholder="María Gómez" name="actor" maxLength={120} type="search" /></label>
+      <label>Responsable<Input placeholder="Busca por nombre" name="actor" maxLength={120} type="search" /></label>
       <label>Rol del responsable<select name="rol" className={selector}><option value="">Todos</option>
         {etiquetasRoles.map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
       </select></label>
@@ -115,7 +115,7 @@ export default function RegistroActividad({ actorId, cuenta }) {
       <label>Acción<select name="accion" className={selector}><option value="">Todas</option>
         {Object.entries(acciones).map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
       </select></label>
-      <label>Registro o referencia operativa<Input placeholder="V-000003" name="referencia" maxLength={120} type="search" /></label>
+      <label>Registro o referencia operativa<Input placeholder="Busca por referencia" name="referencia" maxLength={120} type="search" /></label>
       <label>Desde<CampoFecha name="desde" /></label>
       <label>Hasta<CampoFecha name="hasta" aria-invalid={rangoInvalido} /></label>
       {modificado && <Button type="reset" variant="outline" className="self-end">Limpiar filtros</Button>}

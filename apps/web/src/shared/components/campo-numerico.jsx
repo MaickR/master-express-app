@@ -16,5 +16,5 @@ export const CampoCantidad = forwardRef(function CampoCantidad({ onChange, maxim
 
 /** @type {import('react').ForwardRefExoticComponent<any>} */
 export const CampoCelular = forwardRef(function CampoCelular({ onChange, ...atributos }, ref) {
-  return <Input placeholder="3001234567" autoComplete="tel-national" {...atributos} ref={ref} type="tel" inputMode="numeric" onChange={alEscribir(soloCelular, onChange)} />;
+  return <Input placeholder="Escribe los 10 dígitos" autoComplete="tel-national" {...atributos} ref={ref} type="tel" inputMode="numeric" onChange={alEscribir(soloCelular, onChange)} />;
 });

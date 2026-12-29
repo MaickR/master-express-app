@@ -14,6 +14,7 @@ use App\Models\Registro;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
 use App\Servicios\PorConfirmar;
+use App\Servicios\ServiciosPedidos;
 use Closure;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Bus;
@@ -132,9 +133,10 @@ class DecidirPeticion
     private function conservarServicios(Peticion $peticion, Evento $evento): void
     {
         $pedidos = fn (array $datos): array => ['servicios' => $datos['servicios'] ?? null, 'servicio_otro' => $datos['servicio_otro'] ?? null];
-        $evento->forceFill($pedidos($peticion->datos))->saveOrFail();
+        $datos = ServiciosPedidos::soloDistintos($peticion->datos);
+        $evento->forceFill($pedidos($datos))->saveOrFail();
         foreach ($evento->ceremonias()->get() as $ceremonia) {
-            $ceremonia->forceFill($pedidos($peticion->datos['ceremonias'][$ceremonia->orden - 1] ?? []))->saveOrFail();
+            $ceremonia->forceFill($pedidos($datos['ceremonias'][$ceremonia->orden - 1] ?? []))->saveOrFail();
         }
     }
 

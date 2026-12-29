@@ -61,7 +61,7 @@ export function HistorialBodega({ actorId, ubicaciones, filtros, actualizar }) {
       actualizar({ q: String(new FormData(evento.currentTarget).get('q') ?? '').trim(), pagina: '' });
     }}>
       <label className={etiqueta} htmlFor="buscar-movimientos">Prenda o persona que lo anotó
-        <input id="buscar-movimientos" name="q" type="search" placeholder="Birrete" defaultValue={filtros.q} className={control} autoComplete="off" />
+        <input id="buscar-movimientos" name="q" type="search" placeholder="Busca por prenda o persona" defaultValue={filtros.q} className={control} autoComplete="off" />
       </label>
       <button type="button" className={secundario + ' sm:w-full lg:hidden'} aria-expanded={masFiltros} onClick={() => fijarMasFiltros(valor => !valor)}>{masFiltros ? 'Ocultar filtros' : 'Más filtros' + (activos ? ` (${activos})` : '')}</button>
       <label className={plegable} htmlFor="tipo-movimientos">Qué pasó

@@ -297,6 +297,82 @@ class InstitucionSolicitudesTest extends CasoMySql
         $this->assertSame([], $this->enviados());
     }
 
+    public function test_un_cambio_directo_de_administracion_avisa_una_vez_a_quien_corresponde(): void
+    {
+        [$centro, $norte] = $this->colegio->sedes->all();
+        $evento = $this->programar($this->admin, $this->colegio, $norte, ['fecha' => $this->dia(60)]);
+        $deNorte = $this->representante($this->colegio, 'apoyo', [$norte]);
+        $this->representante($this->colegio, 'apoyo', [$centro]);
+        $this->representante($this->institucion('Colegio Ajeno', '800123456'));
+        $suspendida = $this->representante($this->colegio);
+        VinculoInstitucional::query()->where('user_id', $suspendida->id)->update(['estado' => VinculoInstitucional::SUSPENDIDO]);
+        $avisados = fn (string $asunto): array => collect([$this->marta->email, $deNorte->email])->map(fn (string $correo): string => $correo.': '.$asunto.' | MasterExpress')->sort()->values()->all();
+        $enviados = fn (): array => collect($this->enviados())->sort()->values()->all();
+        $texto = fn (): string => Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage()->getTextBody();
+        $antes = $evento->programacion();
+        $cambiar = function (array $cambios, array $deLaPrimera = []) use ($evento) {
+            $ceremonias = $evento->refresh()->ceremonias()->get()->map(fn ($fila, int $indice) => ($indice === 0 ? $deLaPrimera : []) + ['id' => $fila->id, 'nombre' => $fila->nombre, 'hora' => $fila->hora === null ? null : substr($fila->hora, 0, 5)])->all();
+
+            return $this->como($this->admin)->postJson('/api/eventos/'.$evento->id, $cambios + ['revision' => $evento->revision, 'fecha' => $evento->fecha->toDateString(), 'lugar' => $evento->lugar, 'ceremonias' => $ceremonias]);
+        };
+
+        // Nombre, cantidad, programas y notas no avisan.
+        $cambiar(['observaciones' => 'NOTA-INTERNA', 'responsable' => 'RESPONSABLE-INTERNO'], ['nombre' => 'Primera', 'graduandos_previstos' => 45, 'programas_previstos' => '11 Z'])->assertOk();
+        $this->assertSame([], $enviados());
+
+        // Fecha, hora y lugar a la vez: un correo por persona, con lo de antes y lo de ahora.
+        $cambiar(['fecha' => $this->dia(62), 'lugar' => 'Coliseo Nuevo'], ['hora' => '14:30'])->assertOk();
+        $this->assertSame($avisados('Cambió una graduación'), $enviados());
+        $cuerpo = $texto();
+        foreach (['Fecha, antes: '.Evento::fechaLarga($this->dia(60)), 'Fecha, ahora: '.Evento::fechaLarga($this->dia(62)), 'Lugar, antes: '.($antes['lugar'] ?? 'Por definir'), 'Lugar, ahora: Coliseo Nuevo', 'Hora de «Primera», ahora: 2:30 p. m.'] as $esperado) {
+            $this->assertStringContainsString($esperado, $cuerpo);
+        }
+        $this->assertDoesNotMatchRegularExpression('/\d{4}-\d{2}-\d{2}|INTERN|11 Z/', $cuerpo);
+        $this->assertSame([], $enviados(), 'Repetir la cola no los vuelve a enviar.');
+        $cambiar([])->assertOk();
+        $cambiar(['fecha' => $this->dia(63), 'revision' => 1])->assertConflict();
+        $this->como($this->marta)->postJson('/api/eventos/'.$evento->id.'/cancelacion')->assertForbidden();
+        $this->assertSame([], $enviados(), 'Guardar igual, un choque o quien no tiene permiso no avisan.');
+
+        // Lo que viene de una solicitud solo lleva su respuesta.
+        $evento->refresh();
+        $pedida = $this->pedir('cambio', ['evento_id' => $evento->id, 'evento_revision' => $evento->revision, 'fecha' => $this->dia(70), 'mensaje' => 'Por favor.']);
+        $this->enviados();
+        $this->como($this->admin)->postJson(self::BANDEJA.'/'.$pedida['id'].'/aprobacion', ['operation_id' => $this->uuid(), 'evento' => ['revision' => $evento->revision, 'fecha' => $this->dia(70), 'lugar' => $evento->lugar,
+            'ceremonias' => $evento->ceremonias()->get()->map(fn ($fila) => ['id' => $fila->id, 'nombre' => $fila->nombre, 'hora' => substr((string) $fila->hora, 0, 5) ?: null])->all()]])->assertOk();
+        $this->assertSame([$this->marta->email.': Aprobamos tu solicitud '.$pedida['numero'].' | MasterExpress'], $enviados());
+
+        // Cancelar directamente avisa una vez; repetirlo, no. Al perder el acceso ya no le llega.
+        VinculoInstitucional::query()->where('user_id', $deNorte->id)->update(['estado' => VinculoInstitucional::SUSPENDIDO]);
+        $this->como($this->admin)->postJson('/api/eventos/'.$evento->id.'/cancelacion')->assertOk();
+        $this->assertSame([$this->marta->email.': Cancelamos una graduación | MasterExpress'], $enviados());
+        $this->assertStringContainsString('Antes: Programada para el '.Evento::fechaLarga($this->dia(70)), $texto());
+        $this->assertStringContainsString('Ahora: Cancelada', $texto());
+        $this->postJson('/api/eventos/'.$evento->id.'/cancelacion')->assertOk();
+        $this->assertSame([], $enviados());
+
+        // Si la cancelación venía de una solicitud, tampoco se duplica.
+        $otra = $this->programar($this->admin, $this->colegio, $norte, ['fecha' => $this->dia(80)]);
+        $pedida = $this->pedir('cancelacion', ['evento_id' => $otra->id, 'mensaje' => 'Ya no va.']);
+        $this->enviados();
+        $this->como($this->admin)->postJson(self::BANDEJA.'/'.$pedida['id'].'/aprobacion', ['operation_id' => $this->uuid(), 'revision' => $otra->revision])->assertOk();
+        $this->assertSame([$this->marta->email.': Aprobamos tu solicitud '.$pedida['numero'].' | MasterExpress'], $enviados());
+    }
+
+    public function test_una_ceremonia_guarda_servicios_propios_solo_si_son_distintos(): void
+    {
+        $id = $this->pedir('graduacion', $this->graduacion(['ceremonias' => [
+            ['nombre' => 'Mañana', 'graduandos_previstos' => 60, 'servicios' => ['otro', 'togas'], 'servicio_otro' => ' sonido '],
+            ['nombre' => 'Tarde', 'graduandos_previstos' => 36, 'servicios' => ['fotografia']],
+        ]]))['id'];
+        $guardadas = Peticion::query()->findOrFail($id)->datos['ceremonias'];
+        $this->assertArrayNotHasKey('servicios', $guardadas[0], 'Lo mismo del día en otro orden no es algo distinto.');
+        $this->assertArrayNotHasKey('servicio_otro', $guardadas[0]);
+        $this->assertSame(['fotografia'], $guardadas[1]['servicios']);
+        $this->como($this->admin)->postJson(self::BANDEJA.'/'.$id.'/aprobacion', ['operation_id' => $this->uuid(), 'evento' => $this->programa()])->assertOk();
+        $this->assertSame([null, ['fotografia']], Evento::query()->sole()->ceremonias()->get()->pluck('servicios')->all());
+    }
+
     public function test_la_decision_queda_aunque_el_correo_falle(): void
     {
         $id = $this->pedir('graduacion', $this->graduacion())['id'];

@@ -5,10 +5,11 @@ import { EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo } from '@/share
 import { Paginador } from '@/shared/components/paginador';
 import { descargarPlantilla, descargarResumen, resultadosFila, type LineaResumen } from './descargas';
 import { ArchivoNoLegible, leerListado, type Hoja } from './leer-listado';
+import { enOtraCeremonia, fueraDelGrupo } from './en-otra-ceremonia';
 import { avisar as avisarArriba } from '@/shared/utils/avisar';
 import { campos as todosLosCampos, columnasConDuda, construir, nombreDe, parecidos, porPreguntar, problemaDeColumnas, proponer, unir, type CampoListado, type FilaListado } from './listado-archivo';
 import { enviar, useEnvio } from './peticiones-http';
-import { AccionesEnvio, Aviso, AyudaModulo, Boton, CampoLista, Dialogo, EstadoConsulta, Plegable, SelectorVistas, Vacio } from './piezas';
+import { AccionesEnvio, Aviso, AyudaModulo, Boton, CampoLista, Confirmacion, Dialogo, EstadoConsulta, Plegable, SelectorVistas, Vacio } from './piezas';
 import { Pasos, Tarjeta, useConsulta, useRefrescar, type Portal } from './portal-comun';
 import { agrupacion, graduandos, listadoGuardado, revisionListado, type ListadoGuardado, type ResultadoFila } from './portal-contrato';
 import { Autorizacion, camposDe, CamposDeGraduando, faltasDe, filaDe, textoOpcion, tiposDocumento, tituloCeremonia, type CamposGraduando, type CeremoniaAbierta } from './un-graduando';
@@ -131,7 +132,7 @@ function PasoArchivo({ portal, ceremonias, ceremonia, elegir, consulta, archivo,
   return <>
     <Tarjeta titulo={ceremonias.length > 1 ? 'Elige la ceremonia y el archivo' : 'Elige el archivo'}>
       {ceremonias.length > 1 && <CampoLista etiqueta="Ceremonia" value={ceremonia?.id ?? ''} onChange={evento => elegir(evento.target.value)}>
-        <option value="">Elige la ceremonia</option>{ceremonias.map(fila => <option key={fila.id} value={fila.id}>{tituloCeremonia(fila)}</option>)}
+        <option value="" className="texto-indicacion">Elige la ceremonia</option>{ceremonias.map(fila => <option key={fila.id} value={fila.id}>{tituloCeremonia(fila)}</option>)}
       </CampoLista>}
       <input ref={entrada} type="file" accept=".xlsx,.csv,.txt,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={evento => void abrir(evento.target.files?.[0])} />
       <button type="button" disabled={leyendo} onClick={() => entrada.current?.click()} onDragOver={evento => { evento.preventDefault(); marcar(true); }} onDragLeave={() => marcar(false)}
@@ -166,6 +167,7 @@ function PasoRevisar({ portal, ceremonia, filas, cambiar, programas, atras, colu
   const [autorizada, autorizar] = useState(false);
   const [falta, marcar] = useState('');
   const [cambio, avisarCambio] = useState(false);
+  const [paraTodas, confirmarTodas] = useState<'mover' | 'dos' | null>(null);
   const activas = useMemo(() => filas.filter(fila => !fuera.has(fila.posicion)), [filas, fuera]);
   // * Varias correcciones seguidas se comprueban juntas.
   const [porMirar, mirar] = useState(activas);
@@ -188,6 +190,14 @@ function PasoRevisar({ portal, ceremonia, filas, cambiar, programas, atras, colu
   const porGuardar = listas + revision;
   const quieto = envio.ocupado || envio.incierto;
   const repetidas = revisadas.filter(({ resultado }) => esRepetida(resultado)).map(({ fila }) => fila.posicion);
+  const enOtra = enOtraCeremonia(revisadas);
+  const juntas = enOtra.juntas.length;
+  const decidirTodas = (decision: 'mover' | 'dos') => {
+    const elegidas = new Set(enOtra.juntas);
+    cambiar(todas => todas.map(fila => elegidas.has(fila.posicion) ? { ...fila, decision } : fila));
+    confirmarTodas(null);
+    avisarArriba.exito(decision === 'mover' ? `${juntas} personas pasan a esta ceremonia.` : `${juntas} personas van en las dos ceremonias.`, 'Están en «Listas». Se aplica cuando guardes el listado.');
+  };
   const quitar = (posiciones: readonly number[]) => sacar(actuales => new Set([...actuales, ...posiciones]));
   const reemplazar = (nueva: FilaListado) => cambiar(todas => todas.map(fila => fila.posicion === nueva.posicion ? nueva : fila));
 
@@ -198,7 +208,7 @@ function PasoRevisar({ portal, ceremonia, filas, cambiar, programas, atras, colu
     const listasParaIr = revisadas.filter(({ resultado }) => grupoDe(resultado.estado) !== 'resolver');
     const lineas = [
       ...revisadas.map(({ fila, resultado }) => ({ fila, resultado: grupoDe(resultado.estado) === 'resolver' ? 'No se guardó' : resultado.estado === 'lista' ? fila.decision === 'corregir' ? 'Corregida' : fila.decision === 'mover' ? 'Movida a esta ceremonia' : 'Agregada' : resultadosFila[resultado.estado], detalle: resultado.mensaje })),
-      ...filas.filter(fila => fuera.has(fila.posicion)).map(fila => ({ fila, resultado: 'No se guardó', detalle: 'La quitaste antes de guardar.' })),
+      ...filas.filter(fila => fuera.has(fila.posicion)).map(fila => ({ fila, resultado: 'No se guardó', detalle: 'Quitaste esta fila antes de guardar.' })),
     ].sort((a, b) => a.fila.posicion - b.fila.posicion);
     void envio.enviar({ filas: listasParaIr.map(({ fila }) => fila), autorizacion: true }, cuerpo => enviar(ruta, cuerpo, listadoGuardado), ({ data }) => {
       void refrescar();
@@ -209,7 +219,7 @@ function PasoRevisar({ portal, ceremonia, filas, cambiar, programas, atras, colu
   if (!consulta.data && activas.length) return <><EstadoConsulta consulta={consulta} cargando="Revisando cada fila…" /><Boton variante="outline" className="justify-self-start" onClick={atras}>Atrás</Boton></>;
   return <>
     <section aria-label="Resumen" className="grid gap-1 rounded-xl border border-border bg-card p-4 sm:p-5">
-      <p aria-live="polite" className="font-heading text-xl font-semibold">{comprobando ? 'Comprobando…' : porGuardar === 0 ? (ya && !resolver ? 'Todas ya están en el listado' : 'Ninguna está lista todavía') : `${listas} de ${filas.length} ${listas === 1 ? 'está lista' : 'están listas'}`}</p>
+      <p aria-live="polite" className="font-heading text-xl font-semibold">{comprobando ? 'Comprobando…' : porGuardar === 0 ? (ya && !resolver ? 'Todas ya están en el listado' : resolver && enOtra.total === resolver ? `Solo falta decidir qué hacer con ${resolver === 1 ? 'una persona que aparece' : `${resolver} personas que aparecen`} en otra ceremonia` : 'Ninguna está lista todavía') : `${listas} de ${filas.length} ${listas === 1 ? 'está lista' : 'están listas'}`}</p>
       <p className="text-base text-muted-foreground">Lo demás no se guarda hasta resolverlo. Nadie se borra ni se repite.{tipoSupuesto && ` Los documentos sin tipo quedan como ${tipoSupuesto.toLowerCase()}.`}</p>
       <div className="acciones mt-2">
         {repetidas.length > 0 && <Boton variante="outline" icono={Ban} disabled={quieto || comprobando} onClick={() => { quitar(repetidas); avisarArriba.exito(repetidas.length === 1 ? 'Quitamos una fila repetida.' : `Quitamos ${repetidas.length} filas repetidas.`, 'Están en «Quitadas», por si necesitas volver a incluir alguna.'); }}>Quitar todas las repetidas ({repetidas.length})</Boton>}
@@ -225,6 +235,17 @@ function PasoRevisar({ portal, ceremonia, filas, cambiar, programas, atras, colu
         ...(fuera.size ? [{ id: 'fuera', nombre: 'Quitadas', icono: Ban, cantidad: fuera.size }] : []),
       ]} />
       {actual === 'revision' && <Aviso tono="info">Su documento ya existe con otros datos. Al guardar, Master Express las revisa y te responde aquí. No tienes que hacer nada.</Aviso>}
+      {actual === 'resolver' && juntas > 1 && <section aria-label="Ya están en otra ceremonia" className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div className="grid gap-1">
+          <h3 className="text-lg font-semibold">{juntas} personas ya están en otra ceremonia</h3>
+          <p className="text-base text-muted-foreground">Decide por todas de una vez, o una por una más abajo.</p>
+        </div>
+        <div className="acciones">
+          <Boton disabled={comprobando} onClick={() => confirmarTodas('mover')}>Mover todas aquí ({juntas})</Boton>
+          <Boton variante="outline" disabled={comprobando} onClick={() => confirmarTodas('dos')}>Todas van en las dos ({juntas})</Boton>
+        </div>
+        {fueraDelGrupo(enOtra).map(texto => <p key={texto} className="text-base">{texto}</p>)}
+      </section>}
       {!visibles.length && <Vacio icono={ListChecks} titulo={actual === 'resolver' ? 'No queda nada por resolver' : 'No hay filas aquí'} />}
       <ul key={actual} className="aparece grid gap-3 lg:grid-cols-2">{visibles.slice((enPagina - 1) * POR_PAGINA, enPagina * POR_PAGINA).map(({ fila, resultado }) => <li key={fila.posicion} className="grid content-between gap-3 rounded-xl border border-border bg-card p-4">
         <div className="grid gap-1">
@@ -232,10 +253,12 @@ function PasoRevisar({ portal, ceremonia, filas, cambiar, programas, atras, colu
           <h3 className="text-base font-semibold [overflow-wrap:anywhere]">{nombreDe(fila) || 'Sin nombre'}</h3>
           <p className="text-base text-muted-foreground [overflow-wrap:anywhere]">{[fila.programa, fila.numero_documento ? `${fila.tipo_documento} ${fila.numero_documento}` : 'Sin documento'].filter(Boolean).join(' · ')}</p>
           {resultado && Object.values(resultado.errores).length > 0 ? [...new Set([resultado.mensaje, ...Object.values(resultado.errores)])].map(texto => <p key={texto} className="text-base font-medium text-error">{texto}</p>)
+            : resultado?.estado === 'lista' && (fila.decision === 'mover' || fila.decision === 'dos') ? <p className="text-base font-medium">{fila.decision === 'mover' ? 'Pasa a esta ceremonia.' : 'Va en las dos ceremonias.'}</p>
             : resultado?.mensaje && resultado.estado !== 'revision' && <p className="text-base font-medium">{resultado.mensaje}</p>}
         </div>
         {resultado ? <div className="grid gap-2">
           {resultado.opciones.map(opcion => <Boton key={opcion} ancho variante={resultado.estado === 'inscrita' ? 'outline' : 'default'} disabled={comprobando} onClick={() => reemplazar({ ...fila, decision: opcion })}>{textoOpcion(resultado, opcion)}</Boton>)}
+          {resultado.estado === 'lista' && (fila.decision === 'mover' || fila.decision === 'dos') && <Boton ancho variante="outline" icono={Undo2} aria-label={`Volver a decidir la fila ${fila.posicion}`} onClick={() => reemplazar({ ...fila, decision: undefined })}>Volver a decidir</Boton>}
           <div className="grid grid-cols-2 gap-2">
             <Boton ancho variante="outline" icono={Pencil} aria-label={`Corregir la fila ${fila.posicion}`} onClick={() => corregir(fila)}>Corregir</Boton>
             <Boton ancho variante="outline" icono={Ban} aria-label={`Quitar la fila ${fila.posicion}`} onClick={() => quitar([fila.posicion])}>Quitar</Boton>
@@ -253,6 +276,9 @@ function PasoRevisar({ portal, ceremonia, filas, cambiar, programas, atras, colu
         : <Boton key="guardar" icono={Save} disabled={quieto || comprobando || consulta.isError || porGuardar === 0} onClick={guardar}>{envio.ocupado ? 'Guardando…' : listas ? `Guardar ${listas} ${listas === 1 ? 'graduando' : 'graduandos'}` : revision ? 'Enviar a revisión' : 'Guardar'}</Boton>}
       <Boton key="atras" variante="outline" disabled={quieto} onClick={atras}>Atrás</Boton>
     </div>
+    <Confirmacion abierta={paraTodas !== null} cambiar={abierta => { if (!abierta) confirmarTodas(null); }} titulo={paraTodas === 'mover' ? `¿Mover a ${juntas} personas a esta ceremonia?` : `¿Dejar a ${juntas} personas en las dos ceremonias?`}
+      descripcion={paraTodas === 'mover' ? `Salen de la otra ceremonia y quedan solo en «${ceremonia.nombre}». Se aplica cuando guardes el listado.` : `Siguen donde están y también quedan en «${ceremonia.nombre}». Se aplica cuando guardes el listado.`}
+      accion={paraTodas === 'mover' ? `Mover a las ${juntas}` : `Dejar a las ${juntas} en las dos`} confirmar={() => { if (paraTodas) decidirTodas(paraTodas); }} />
     {corrigiendo && <CorregirFila portal={portal} fila={corrigiendo} errores={revisadas.find(({ fila }) => fila === corrigiendo)?.resultado.errores ?? {}} programas={[...new Set([...programas, ...filas.flatMap(fila => fila.programa ?? [])])]}
       cerrar={() => corregir(null)} alCorregir={nueva => { reemplazar(nueva); corregir(null); }} />}
   </>;

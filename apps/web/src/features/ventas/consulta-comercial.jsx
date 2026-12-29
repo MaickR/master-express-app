@@ -31,10 +31,10 @@ export function Ventas({ actorId, periodo = {}, atencion = '', alFiltrarAtencion
           formulario.onChange(evento);
         }} onReset={() => { validar(false); formulario.onReset(); }}>
         <label className="grid min-w-0 gap-1.5 text-sm font-medium">Vendedor que registró la venta
-          <Input className="min-h-11" name="vendedor" type="search" maxLength={150} placeholder="Carlos Ruiz" />
+          <Input className="min-h-11" name="vendedor" type="search" maxLength={150} placeholder="Busca por nombre" />
         </label>
         <label className="grid min-w-0 gap-1.5 text-sm font-medium">Cuenta interna
-          <Input placeholder="12" name="vendedor_id" inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} aria-invalid={invalida} aria-describedby={invalida ? "error-cuenta" : undefined} />
+          <Input placeholder="Escribe el número" name="vendedor_id" inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} aria-invalid={invalida} aria-describedby={invalida ? "error-cuenta" : undefined} />
         </label>
         {modificado && <Button type="reset" variant="outline" className="min-h-11">Limpiar vendedor</Button>}
       </form>

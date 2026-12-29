@@ -89,7 +89,7 @@ function FiltrosVendedor({ seccion, listado, opciones }) {
     className="panel-filtros">
     <label>
       {catalogo ? 'Buscar por nombre o referencia' : ceremonia ? 'Buscar ceremonia, institución o sede' : seccion === 'graduandos' ? 'Buscar por nombre o documento' : 'Buscar por nombre'}
-      <Input name="buscar" type="search" placeholder={(catalogo ? 'toga y birrete' : ceremonia ? 'Colegio San José' : 'María Gómez')} value={borrador.buscar ?? ''} onChange={editar} maxLength={catalogo ? 120 : 150} />
+      <Input name="buscar" type="search" placeholder={catalogo ? 'Busca por nombre o referencia' : 'Busca por nombre'} value={borrador.buscar ?? ''} onChange={editar} maxLength={catalogo ? 120 : 150} />
     </label>
     {!catalogo && <SelectorFiltro campo="institucion_id" valor={borrador.institucion_id ?? ''} texto="Institución"
       opciones={instituciones} inicial="Todas las instituciones" editar={editar} />}

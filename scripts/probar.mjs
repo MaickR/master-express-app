@@ -28,6 +28,8 @@ const CUENTAS = [
   { rol: 'finanzas', titulo: 'Finanzas', nombres: 'Fabiola', apellidos: 'Finanzas Ficticia', correo: 'finanzas@example.invalid', para: 'confirma recibos, paga gastos y mira la cartera' },
   { rol: 'inventario', titulo: 'Taller', nombres: 'Tomás', apellidos: 'Taller Ficticio', correo: 'taller@example.invalid', para: 'prepara, presta y recibe prendas' },
 ];
+// Al subir este número, la próxima apertura vuelve a llamar a datos:cargar-ejemplo, que corrige lo ya cargado sin repetirlo.
+const VERSION_DEL_EJEMPLO = 2;
 // Las crea datos:cargar-ejemplo junto con sus datos.
 const CUENTAS_DE_EJEMPLO = [
   { rol: 'colegio', titulo: 'Institución · colegio', correo: 'colegio@example.invalid', para: 'pide graduaciones y sube el listado del Colegio Los Almendros' },
@@ -103,15 +105,15 @@ async function preparar() {
 
 /** Agrega los datos ficticios una sola vez, sin tocar lo que ya hay. Si no se puede, MasterExpress abre igual. */
 async function cargarEjemplo() {
-  if (configuracion.ejemplo) return;
+  if (configuracion.ejemplo === VERSION_DEL_EJEMPLO) return;
   // Las claves se guardan antes: si la ventana se cierra a mitad, la próxima vez son las mismas.
   for (const { rol } of CUENTAS_DE_EJEMPLO) configuracion.cuentas[rol] ??= claveLegible();
   guardarConfiguracion();
   const claves = Object.fromEntries(CUENTAS_DE_EJEMPLO.map(({ rol }) => [rol, configuracion.cuentas[rol]]));
-  console.log('Se agregan datos ficticios para que ningún rol se vea vacío. Tarda cerca de medio minuto.');
+  console.log(configuracion.ejemplo ? 'Se revisan los datos de ejemplo. Lo que registraste no cambia.' : 'Se agregan datos ficticios para que ningún rol se vea vacío. Tarda cerca de medio minuto.');
   try {
     await artisan(['datos:cargar-ejemplo'], 'agregar los datos de ejemplo', JSON.stringify(claves));
-    configuracion.ejemplo = true;
+    configuracion.ejemplo = VERSION_DEL_EJEMPLO;
     guardarConfiguracion();
   } catch (error) {
     console.error(`No se agregaron los datos de ejemplo. Lo que ya tenías sigue igual.\n${error.message}\n`);

@@ -62,7 +62,7 @@ export default function InformeAgrupado({ actorId, tipo }) {
   return <section className="space-y-3">
     <h3 className="font-semibold">{informe.titulo}</h3>
     {informe.filtros.length > 0 && <form className="panel-filtros" aria-label="Filtrar informe" {...formulario}>
-      {informe.filtros.map(([nombre, etiqueta, clase = 'number']) => <label key={nombre}>{clase === 'number' ? 'ID de ' + etiqueta.toLowerCase() : etiqueta}{clase === 'date' ? <CampoFecha name={nombre} /> : clase === 'number' ? <CampoCantidad name={nombre} placeholder="12" /> : <Input name={nombre} placeholder="Transporte" />}</label>)}
+      {informe.filtros.map(([nombre, etiqueta, clase = 'number']) => <label key={nombre}>{clase === 'number' ? 'ID de ' + etiqueta.toLowerCase() : etiqueta}{clase === 'date' ? <CampoFecha name={nombre} /> : clase === 'number' ? <CampoCantidad name={nombre} placeholder="Escribe el número" /> : <Input name={nombre} placeholder="Busca por nombre" />}</label>)}
       {modificado && <Button type="reset" variant="outline" className="self-end">Limpiar filtros</Button>}
       {rangoInvalido && <p className="text-sm text-error" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
     </form>}

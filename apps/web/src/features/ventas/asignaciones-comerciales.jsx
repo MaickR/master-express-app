@@ -83,7 +83,7 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
         <option value="">Todas</option>
         {(ultimoResultado?.opciones.ceremonias ?? []).map(fila => <option key={fila.id} value={fila.id}>{[fila.nombre, fila.hora && horaColombiana(fila.hora), 'Ceremonia ' + fila.orden].filter(Boolean).join(' · ')}</option>)}
       </select></label>
-      <label>Graduando, institución o ceremonia<Input placeholder="María Gómez" name="buscar" type="search" maxLength={150} /></label>
+      <label>Graduando, institución o ceremonia<Input placeholder="Busca por nombre" name="buscar" type="search" maxLength={150} /></label>
       {vendedor && <label>Estado<select key={vendedor} className={opcion} name="asignacion">
         <option value="">Todas las inscripciones</option><option value="vigente">Asignadas a este vendedor</option>
       </select></label>}
@@ -100,7 +100,7 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
       <select name="vendedor_id" className="campo-base" value={vendedor} onChange={evento => {
         elegir(evento.target.value); aplicar(({ asignacion: _asignacion, ...otros }) => otros); cambiar(1); mutacion.reset();
       }}>
-        <option value="">Selecciona un vendedor</option>
+        <option value="" className="texto-indicacion">Selecciona un vendedor</option>
         {ultimoResultado?.vendedores.map(fila => <option key={fila.id} value={fila.id}>{fila.name}{!fila.disponible && ' · Sin acceso'}</option>)}
       </select>
     </label>
@@ -141,7 +141,7 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
       </footer>}
     </article>)}</div>
     {datos && <Paginador pagina={pagina} ultima={datos.inscripciones.last_page} total={datos.inscripciones.total} desde={datos.inscripciones.from} hasta={datos.inscripciones.to} cambiar={cambiar} />}
-    {confirmacion && <ConfirmacionAccion abierta cambiar={abierta => { if (!abierta) confirmar(null); }}
+    {confirmacion && <ConfirmacionAccion peligro={!confirmacion.asignar} abierta cambiar={abierta => { if (!abierta) confirmar(null); }}
       titulo={confirmacion.asignar ? 'Confirmar asignación' : 'Confirmar retiro'}
       descripcion={confirmacion.asignar
         ? confirmacion.vendedor.name + ' atenderá a ' + confirmacion.fila.graduando + '. ' + contextoInscripcion(confirmacion.fila) + '.'

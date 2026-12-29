@@ -107,10 +107,10 @@ function Correccion({ portal, actual, cerrar, alEnviar }: { portal: Portal; actu
   return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo="Pedir una corrección" descripcion="Cambia solo lo que esté mal. Master Express lo revisa antes de guardarlo.">
     <form noValidate className="grid gap-5" onSubmit={guardar}>
       <fieldset disabled={envio.ocupado || envio.incierto} className="grid min-w-0 gap-5">
-        <Campo etiqueta="Nombre" ejemplo="Colegio San Telmo" maxLength={200} value={datos.nombre} onChange={fijar('nombre')} error={error('nombre')} />
-        <Campo etiqueta="NIT" ejemplo="900.123.456-8" maxLength={20} value={datos.nit} onChange={fijar('nit')} error={error('nit') ?? (nit.tono === 'error' ? nit.texto : undefined)} />
-        <Campo etiqueta="Ciudad" ejemplo="Barranquilla" maxLength={100} value={datos.ciudad} onChange={fijar('ciudad')} error={error('ciudad')} />
-        <CampoTexto etiqueta="¿Algo más?" opcional ejemplo="Cambiamos de nombre en enero" maxLength={1000} value={datos.mensaje} onChange={fijar('mensaje')} error={error('mensaje')} />
+        <Campo etiqueta="Nombre" indicacion="Escribe el nombre" maxLength={200} value={datos.nombre} onChange={fijar('nombre')} error={error('nombre')} />
+        <Campo etiqueta="NIT" indicacion="Escribe el NIT" maxLength={20} value={datos.nit} onChange={fijar('nit')} error={error('nit') ?? (nit.tono === 'error' ? nit.texto : undefined)} />
+        <Campo etiqueta="Ciudad" indicacion="Escribe la ciudad" maxLength={100} value={datos.ciudad} onChange={fijar('ciudad')} error={error('ciudad')} />
+        <CampoTexto etiqueta="¿Algo más?" opcional indicacion="Escribe lo que debamos saber" maxLength={1000} value={datos.mensaje} onChange={fijar('mensaje')} error={error('mensaje')} />
       </fieldset>
       <AccionesEnvio envio={envio} accion="Enviar solicitud" ocupadoTexto="Enviando…" cancelar={cerrar} />
     </form>
@@ -131,7 +131,7 @@ function NombreSede({ portal, actual, cerrar }: { portal: Portal; actual?: Sede;
   }
   return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo={actual ? 'Cambiar el nombre de la sede' : 'Agregar sede'} descripcion={actual ? 'Sus graduaciones y su listado no cambian.' : 'Después puedes pedir graduaciones para ella.'}>
     <form noValidate className="grid gap-5" onSubmit={guardar}>
-      <Campo etiqueta="Nombre de la sede" ejemplo="Sede Centro" maxLength={150} value={nombre} disabled={envio.ocupado || envio.incierto} onChange={evento => { escribir(evento.target.value); marcar(''); envio.limpiar(); }} error={falta || envio.errores.nombre} />
+      <Campo etiqueta="Nombre de la sede" indicacion="Escribe el nombre de la sede" maxLength={150} value={nombre} disabled={envio.ocupado || envio.incierto} onChange={evento => { escribir(evento.target.value); marcar(''); envio.limpiar(); }} error={falta || envio.errores.nombre} />
       <AccionesEnvio envio={envio} accion={actual ? 'Guardar' : 'Agregar sede'} cancelar={cerrar} />
     </form>
   </Dialogo>;
@@ -165,9 +165,9 @@ function Representante({ portal, sedes, cerrar, alEnviar }: { portal: Portal; se
   return <Dialogo abierto amplio cerrar={cerrar} bloqueado={envio.ocupado} titulo="Proponer representante" descripcion="Master Express comprueba quién es antes de darle acceso.">
     <form noValidate className="grid gap-5" onSubmit={guardar}>
       <fieldset disabled={envio.ocupado || envio.incierto} className="grid min-w-0 gap-5 sm:grid-cols-2">
-        <Campo etiqueta="Nombre completo" ejemplo="Julián Peña" maxLength={150} value={datos.nombre} onChange={fijar('nombre')} error={error('nombre')} />
-        <Campo etiqueta="Cargo" opcional ejemplo="Coordinador" maxLength={100} value={datos.cargo} onChange={fijar('cargo')} error={error('cargo')} />
-        <Campo etiqueta="Correo" type="email" inputMode="email" ejemplo="nombre@colegio.edu.co" maxLength={254} value={datos.email} onChange={fijar('email')} error={error('email')} />
+        <Campo etiqueta="Nombre completo" indicacion="Escribe el nombre completo" maxLength={150} value={datos.nombre} onChange={fijar('nombre')} error={error('nombre')} />
+        <Campo etiqueta="Cargo" opcional indicacion="Escribe el cargo" maxLength={100} value={datos.cargo} onChange={fijar('cargo')} error={error('cargo')} />
+        <Campo etiqueta="Correo" type="email" inputMode="email" indicacion="Escribe el correo" maxLength={254} value={datos.email} onChange={fijar('email')} error={error('email')} />
         <CampoCelular etiqueta="Celular" opcional value={datos.telefono} alCambiar={telefono => fijar('telefono')({ target: { value: telefono } })} error={error('telefono')} />
         <div className="sm:col-span-2"><Opciones etiqueta="¿Qué va a manejar?" opciones={niveles} valor={nivel} alElegir={valor => { elegirNivel(valor); marcar(({ nivel: _, sedes: __, ...resto }) => resto); }} error={error('nivel')} /></div>
         {nivel === 'apoyo' && <fieldset className="aparece min-w-0 sm:col-span-2"><legend className="mb-2 text-base font-semibold">¿Cuáles sedes?</legend>

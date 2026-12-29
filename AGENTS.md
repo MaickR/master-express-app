@@ -36,7 +36,7 @@ Los demás, en el [README](README.md#pruebas).
 
 - Trabaje en modo automático dentro de lo autorizado. Deténgase solo ante una discrepancia del repositorio (rama, commit, cambios ajenos o fuentes que se contradicen) o antes de un paso irreversible.
 - Lea lo necesario, haga el cambio más pequeño que resuelva la tarea y reutilice lo que existe. No amplíe funciones.
-- Las [reglas visibles de todos los roles](docs/engineering/DESIGN.md#reglas-visibles-de-todos-los-roles) (ejemplos, fecha, hora, avisos, celular, cantidades y botones) se cumplen en cada pantalla, correo y descarga.
+- Las [reglas visibles de todos los roles](docs/engineering/DESIGN.md#reglas-visibles-de-todos-los-roles) (indicaciones, fecha, hora, avisos, celular, cantidades y botones) se cumplen en cada pantalla, correo y descarga.
 - Si falta una decisión comercial, no la invente: siga el [procedimiento de preguntas](docs/product/ME-PREGUNTAS-ERNESTO.md#procedimiento-acumulativo).
 - Al terminar, borre lo temporal que usted creó e informe cuánto ocupaba ([ME-REG-STORAGE-01](docs/engineering/STANDARDS.md#me-reg-storage-01)).
 

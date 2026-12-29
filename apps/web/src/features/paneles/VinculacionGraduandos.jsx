@@ -6,7 +6,7 @@ import { Link2 } from 'lucide-react';
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fechaColombiana } from "@/shared/utils/fecha-colombiana";
-import { Button } from "@/shared/ui/button";
+import { Button, buttonVariants } from "@/shared/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -181,7 +181,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
       <label htmlFor="buscar-graduando-operativo">
         Buscar graduando
         <input ref={filtroGraduandos} id="buscar-graduando-operativo" type="search" maxLength={150} value={busquedaEnCurso} onChange={evento => escribirBusqueda(evento.target.value)}
-          placeholder="Nombre o documento"
+          placeholder="Busca por nombre o documento"
           className="campo-base" />
       </label>
       <label htmlFor="estado-vinculo-graduando">
@@ -314,7 +314,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
                 Buscar cuenta
                 <input id="buscar-cuenta-graduando" type="search" maxLength={150} value={cuentaEnCurso}
                   onChange={evento => { escribirCuenta(evento.target.value); establecerCuentaId(""); }}
-                  placeholder="Nombre o correo"
+                  placeholder="Busca por nombre o correo"
                   className="campo-base" />
               </label>
               {cuentas.isPending && <p role="status">Cargando cuentas…</p>}
@@ -338,7 +338,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
               {modo === "corregir" && (
                 <label className="grid gap-1 font-medium" htmlFor="motivo-correccion">
                   Motivo de la corrección
-                  <textarea id="motivo-correccion" placeholder="La cuenta se vinculó a otra persona" value={motivo} onChange={evento => establecerMotivo(evento.target.value)}
+                  <textarea id="motivo-correccion" placeholder="Escribe por qué se corrige" value={motivo} onChange={evento => establecerMotivo(evento.target.value)}
                     required minLength={12} maxLength={500} rows={3}
                     className="campo-base py-2" />
                   {errorMotivo && <span className="font-normal text-destructive">{errorMotivo}</span>}
@@ -407,7 +407,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
           </AlertDialogHeader>
           <label className="grid gap-1 text-sm font-medium" htmlFor="motivo-anulacion">
             Motivo de la anulación
-            <textarea id="motivo-anulacion" placeholder="La cuenta se vinculó a otra persona" value={motivo} onChange={evento => establecerMotivo(evento.target.value)}
+            <textarea id="motivo-anulacion" placeholder="Escribe por qué se anula" value={motivo} onChange={evento => establecerMotivo(evento.target.value)}
               required minLength={12} maxLength={500} rows={3}
               className="campo-base py-2" />
             {errorMotivo && <span className="font-normal text-destructive">{errorMotivo}</span>}
@@ -416,7 +416,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
           <p role="status" className="text-sm text-muted-foreground">{anulacion.isPending ? "Anulando la vinculación…" : ""}</p>
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-11" disabled={ocupado}>Volver</AlertDialogCancel>
-            <AlertDialogAction className="min-h-11" disabled={ocupado} onClick={evento => {
+            <AlertDialogAction className={buttonVariants({ variant: "destructive", className: "min-h-11" })} disabled={ocupado} onClick={evento => {
               evento.preventDefault();
               pedirAnulacion();
             }}>

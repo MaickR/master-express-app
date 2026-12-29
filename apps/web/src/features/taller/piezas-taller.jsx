@@ -34,7 +34,7 @@ export function nombreArticulo(trabajo) {
 
 const etiquetasCampo = { color: 'Color', talla: 'Talla', medida_prenda: 'Medida de la prenda', bordado: 'Bordado', texto: 'Texto' };
 export const nombreCampo = campo => etiquetasCampo[campo] || campo;
-const ejemplosCampo = { color: 'Azul', talla: 'M', medida_prenda: '1,20 m de largo', bordado: 'María Gómez', texto: 'Promoción 2027' };
+const indicacionesCampo = { color: 'Escribe el color', talla: 'Escribe la talla', medida_prenda: 'Escribe la medida', bordado: 'Escribe qué se borda', texto: 'Escribe el texto' };
 
 /** «Estolas azules» dentro de una frase: estolas azules. Una sigla se deja igual. */
 export function enFrase(nombre) {
@@ -57,7 +57,7 @@ export function CamposEspecificacion({ campos, valor, alCambiar, prefijo = '' })
   if (!campos?.length) return null;
   return <fieldset className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"><legend className="mb-3 text-base font-semibold">Cómo es la prenda</legend>
     {campos.map(campo => <label key={campo} className={etiqueta} htmlFor={prefijo + 'campo-' + campo}>{nombreCampo(campo)}
-      <input id={prefijo + 'campo-' + campo} placeholder={ejemplosCampo[campo]} className={control} value={valor[campo] || ''} autoComplete="off" onChange={evento => alCambiar({ ...valor, [campo]: evento.target.value })} />
+      <input id={prefijo + 'campo-' + campo} placeholder={indicacionesCampo[campo]} className={control} value={valor[campo] || ''} autoComplete="off" onChange={evento => alCambiar({ ...valor, [campo]: evento.target.value })} />
     </label>)}
   </fieldset>;
 }

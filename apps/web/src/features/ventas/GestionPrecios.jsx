@@ -71,7 +71,7 @@ function ConfirmarEstado({ paquete, retiro, papeleraDisponible, conectado, alCer
         {cambio.isError && <p role="alert" className="text-sm text-error">{mensajePaquetes(cambio.error)}</p>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={cambio.isPending}>Cancelar</AlertDialogCancel>
-          <Button type="button" onClick={() => cambio.mutate()} disabled={!conectado || cambio.isPending}>
+          <Button type="button" variant={retiro || paquete.activo ? 'destructive' : 'default'} onClick={() => cambio.mutate()} disabled={!conectado || cambio.isPending}>
             {cambio.isPending ? "Guardando…" : accion}
           </Button>
         </AlertDialogFooter>
@@ -161,7 +161,7 @@ export default function GestionPrecios({ actorId }) {
         className="panel-filtros">
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="catalogo-buscar">Buscar por nombre o referencia</Label>
-          <Input id="catalogo-buscar" placeholder="Toga y birrete" name="buscar" maxLength={120} type="search" />
+          <Input id="catalogo-buscar" placeholder="Busca por nombre o referencia" name="buscar" maxLength={120} type="search" />
         </div>
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="catalogo-estado">Estado</Label>

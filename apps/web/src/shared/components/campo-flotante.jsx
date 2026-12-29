@@ -68,7 +68,7 @@ export function CampoFlotante({
       <button {...atributos} {...{ [marca]: '' }} data-campo-flotante="" ref={activador} id={id} type="button" disabled={disabled}
         aria-haspopup="dialog" aria-expanded={abierto} aria-controls={abierto ? idVentana : undefined} onClick={() => abrir(!abierto)}
         className="campo-base flex items-center justify-between gap-2 text-left">
-        <span className={cn('min-w-0 truncate', !legible && 'text-muted-foreground')}>{legible || placeholder}</span>
+        <span className={cn('min-w-0 truncate', !legible && 'texto-indicacion')}>{legible || placeholder}</span>
         <Icono aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       </button>
       {/* * React propaga los eventos de la ventana hasta el formulario: lo que se toca adentro no son filtros. */}

@@ -232,7 +232,7 @@ export default function ActivacionInstitucion() {
               <div className="grid gap-2">
                 <Etiqueta htmlFor="dato_por_corregir">¿Qué dato está mal?</Etiqueta>
                 <Campo id="dato_por_corregir" name="dato_por_corregir" maxLength={500} disabled={ocupado} autoFocus
-                  placeholder="El NIT termina en 457" className="acceso__campo h-12 px-3.5 md:text-base"
+                  placeholder="Escribe qué está mal y cómo es" className="acceso__campo h-12 px-3.5 md:text-base"
                   aria-invalid={Boolean(errores.dato_por_corregir)} onChange={quitarError('dato_por_corregir')} />
                 {errorDe('dato_por_corregir') || <p className="text-muted-foreground">Se lo contamos a Master Express. Puedes seguir y crear tu cuenta.</p>}
               </div>
@@ -240,7 +240,7 @@ export default function ActivacionInstitucion() {
           </section>
           <div className="grid gap-2">
             <Etiqueta htmlFor="nombre">Tu nombre completo</Etiqueta>
-            <Campo id="nombre" name="nombre" required maxLength={150} disabled={ocupado} autoComplete="name" placeholder="Rosa Díaz"
+            <Campo id="nombre" name="nombre" required maxLength={150} disabled={ocupado} autoComplete="name" placeholder="Escribe tu nombre completo"
               defaultValue={invitacion.representante ?? ''} className="acceso__campo h-12 px-3.5 md:text-base"
               aria-invalid={Boolean(errores.nombre)} aria-describedby={errores.nombre ? 'nombre-error' : undefined} onChange={quitarError('nombre')} />
             {errorDe('nombre')}
@@ -248,14 +248,14 @@ export default function ActivacionInstitucion() {
           <div className="grid gap-2">
             <Etiqueta htmlFor="cargo">Tu cargo</Etiqueta>
             <Campo id="cargo" name="cargo" required maxLength={100} disabled={ocupado} autoComplete="organization-title"
-              placeholder="Secretaria académica" defaultValue={invitacion.cargo ?? ''} className="acceso__campo h-12 px-3.5 md:text-base"
+              placeholder="Escribe tu cargo" defaultValue={invitacion.cargo ?? ''} className="acceso__campo h-12 px-3.5 md:text-base"
               aria-invalid={Boolean(errores.cargo)} aria-describedby={errores.cargo ? 'cargo-error' : undefined} onChange={quitarError('cargo')} />
             {errorDe('cargo')}
           </div>
           <div className="grid gap-2">
             <Etiqueta htmlFor="password">Crea una contraseña de 12 caracteres o más</Etiqueta>
             <CampoContrasena id="password" name="password" required disabled={ocupado} autoComplete="new-password"
-              placeholder="Mis flores azules" etiqueta="contraseña" aria-invalid={Boolean(errores.password)}
+              placeholder="Usa varias palabras" etiqueta="contraseña" aria-invalid={Boolean(errores.password)}
               aria-describedby={errores.password ? 'password-error' : undefined} onChange={quitarError('password')} />
             {errorDe('password')}
           </div>

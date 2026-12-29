@@ -327,14 +327,14 @@ function CorregirPersona({ actorId, trabajo, persona, alCerrar }) {
     <CamposEspecificacion campos={trabajo.campos} valor={spec} alCambiar={fijarSpec} prefijo={'corregir-' + persona.registro_id + '-'} />
     <ErrorCampo id={'error-especificacion-' + persona.registro_id} texto={servidor.especificacion} />
     <label className={etiqueta} htmlFor={idCausa}>Por qué cambia
-      <input id={idCausa} placeholder="Cambió la talla" className={control} value={causa} maxLength={120} autoComplete="off" onChange={evento => { fijarCausa(evento.target.value); fijarError(''); escritura.olvidar(); }} aria-invalid={Boolean(error || servidor.causa)} aria-describedby={'error-' + idCausa} />
+      <input id={idCausa} placeholder="Escribe por qué cambia" className={control} value={causa} maxLength={120} autoComplete="off" onChange={evento => { fijarCausa(evento.target.value); fijarError(''); escritura.olvidar(); }} aria-invalid={Boolean(error || servidor.causa)} aria-describedby={'error-' + idCausa} />
       <ErrorCampo id={'error-' + idCausa} texto={error || servidor.causa} />
     </label>
     <div className="acciones">
       {trabajo.campos.length > 0 && <button type="submit" className={primario} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Guardar'}</button>}
       {persona.estado === 'por_hacer' && <button type="button" className={secundario} disabled={escritura.ocupada} onClick={() => { if (conCausa()) fijarQuitar(true); }}>Quitarle el nombre</button>}
     </div>
-    <ConfirmacionAccion abierta={quitar} cambiar={fijarQuitar} titulo="Quitar el nombre de la prenda" accion="Quitar el nombre"
+    <ConfirmacionAccion peligro abierta={quitar} cambiar={fijarQuitar} titulo="Quitar el nombre de la prenda" accion="Quitar el nombre"
       descripcion={`${persona.nombre} dejará de tener una prenda a su nombre. La prenda sigue contando y se le puede poner el nombre de otra persona.`}
       confirmar={() => { fijarQuitar(false); enviar('quitar'); }} />
     <Recuperacion escritura={escritura} marcados={['especificacion', 'causa']} />
@@ -374,7 +374,7 @@ function Asignar({ actorId, trabajo }) {
   }}>
     <p className="text-base">Hay {tope} {sinNombre}. Poner un nombre no aumenta la cantidad.</p>
     <label className={etiqueta} htmlFor="buscar-asignar">Nombre del graduando
-      <input id="buscar-asignar" type="search" placeholder="María Gómez" autoComplete="off" className={control} value={buscar} onChange={evento => { fijarBuscar(evento.target.value); fijarPagina(1); }} />
+      <input id="buscar-asignar" type="search" placeholder="Busca por nombre" autoComplete="off" className={control} value={buscar} onChange={evento => { fijarBuscar(evento.target.value); fijarPagina(1); }} />
     </label>
     <AvisoConsulta consulta={consulta} />
     {lista && disponibles.length === 0 && <p className="text-base">No hay más graduandos confirmados para elegir aquí.</p>}
@@ -454,8 +454,8 @@ function Tiempo({ actorId, trabajo }) {
       </select>
     </label>}
     {!recursoId && <>
-      <label className={etiqueta} htmlFor="equipo">Nombre de la persona o el equipo<input id="equipo" placeholder="Costura" name="nombre" autoComplete="off" className={control} onChange={() => corregir('nombre')} aria-invalid={Boolean(errores.nombre)} /><ErrorCampo id="error-equipo" texto={errores.nombre || servidor.nombre} /></label>
-      <label className={etiqueta} htmlFor="ritmo">Cuántas hace al día<input id="ritmo" placeholder="20" name="ritmo" inputMode="numeric" autoComplete="off" className={control} onChange={evento => { evento.target.value = soloCantidad(evento.target.value); corregir('ritmo'); }} aria-invalid={Boolean(errores.ritmo)} /><ErrorCampo id="error-ritmo" texto={errores.ritmo || servidor.unidades_por_jornada} /></label>
+      <label className={etiqueta} htmlFor="equipo">Nombre de la persona o el equipo<input id="equipo" placeholder="Escribe el nombre" name="nombre" autoComplete="off" className={control} onChange={() => corregir('nombre')} aria-invalid={Boolean(errores.nombre)} /><ErrorCampo id="error-equipo" texto={errores.nombre || servidor.nombre} /></label>
+      <label className={etiqueta} htmlFor="ritmo">Cuántas hace al día<input id="ritmo" placeholder="Escribe la cantidad" name="ritmo" inputMode="numeric" autoComplete="off" className={control} onChange={evento => { evento.target.value = soloCantidad(evento.target.value); corregir('ritmo'); }} aria-invalid={Boolean(errores.ritmo)} /><ErrorCampo id="error-ritmo" texto={errores.ritmo || servidor.unidades_por_jornada} /></label>
       <div className="grid gap-2">
         <label className={etiqueta} htmlFor="dia-jornada">Qué días va a trabajar<CampoFecha id="dia-jornada" value={dia} placeholder="Elige un día" onChange={evento => agregarDia(evento.target.value)} /></label>
         <ErrorCampo id="error-dias" texto={errores.dias || servidor.jornadas} />
@@ -485,7 +485,7 @@ function FaltaMaterial({ actorId, trabajo }) {
   }}>
     <h3 className="font-heading text-lg font-semibold">Falta material</h3>
     <p className="text-base">Es una nota para el equipo: no cambia ninguna cantidad.</p>
-    <label className={etiqueta} htmlFor="aviso-material">Qué falta<input id="aviso-material" placeholder="Tela azul" className={control} maxLength={240} autoComplete="off" value={texto}
+    <label className={etiqueta} htmlFor="aviso-material">Qué falta<input id="aviso-material" placeholder="Escribe qué falta" className={control} maxLength={240} autoComplete="off" value={texto}
       onChange={evento => { fijarTexto(evento.target.value); fijarError(''); escritura.olvidar(); }} aria-invalid={Boolean(error)} /><ErrorCampo id="error-material" texto={error || escritura.campos?.texto} /></label>
     <button type="submit" className={secundario + ' sm:justify-self-start'} disabled={escritura.ocupada}>{escritura.ocupada ? 'Guardando…' : 'Avisar que falta'}</button>
     <Guardado escritura={escritura} />

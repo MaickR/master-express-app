@@ -9,6 +9,7 @@ import { enviar, useEnvio } from './peticiones-http';
 import { Aviso, AyudaModulo, Boton, Campo, CampoCantidad, CampoCelular, CampoFecha, CampoHora, CampoLista, CampoTexto, EstadoConsulta, Vacio } from './piezas';
 import { Pasos, Tarjeta, useConsulta, useRefrescar, type Portal } from './portal-comun';
 import { agrupacion } from './portal-contrato';
+import { serviciosDistintos } from './servicios-distintos';
 import { nombresServicios, respuestaSolicitud, servicios, type DatosSolicitud, type DetalleSolicitud } from './solicitudes-contrato';
 
 /** `servicios` nulo: usa los del día. */
@@ -48,10 +49,11 @@ const comoServicios = (elegidos: string[], otro: string) => ({ servicios: elegid
 function comoSolicitud(f: Formulario): DatosSolicitud {
   // * Con una sola ceremonia, los servicios del día son los suyos.
   const varias = f.ceremonias.length > 1;
+  const dia = comoServicios(f.servicios, f.otro);
   return {
     ...(f.sede ? { sede_id: Number(f.sede) } : {}), fecha: o(f.fecha), lugar: o(f.lugar),
-    ceremonias: f.ceremonias.map(fila => ({ nombre: o(fila.nombre), hora: o(fila.hora), graduandos_previstos: fila.cuantos ? Number(fila.cuantos) : null, programas_previstos: o(fila.programas), ...(varias && fila.servicios ? comoServicios(fila.servicios, fila.otro) : {}) })),
-    ...comoServicios(f.servicios, f.otro), contacto_nombre: o(f.contacto), contacto_celular: o(f.celular), observaciones: o(f.observaciones),
+    ceremonias: f.ceremonias.map(fila => ({ nombre: o(fila.nombre), hora: o(fila.hora), graduandos_previstos: fila.cuantos ? Number(fila.cuantos) : null, programas_previstos: o(fila.programas), ...(varias && fila.servicios && serviciosDistintos(comoServicios(fila.servicios, fila.otro), dia) ? comoServicios(fila.servicios, fila.otro) : {}) })),
+    ...dia, contacto_nombre: o(f.contacto), contacto_celular: o(f.celular), observaciones: o(f.observaciones),
   };
 }
 
@@ -166,16 +168,16 @@ function Asistente({ portal, guardado, inicial }: { portal: Portal; guardado: Gu
           <p className="text-base text-muted-foreground">{f.copia ? 'Copiamos la sede, los servicios y el contacto de tu otra solicitud. Elige la fecha.' : 'Estos datos valen para todas las ceremonias de ese día. Otra fecha u otra sede se pide aparte.'}</p>
           <div className="grid gap-5 md:grid-cols-2">
             {portal.institucion.sedes.length > 1 && <CampoLista etiqueta="Sede" value={f.sede} onChange={evento => cambiar({ sede: evento.target.value }, 'sede_id')} error={faltan.sede_id}>
-              <option value="">Elige la sede</option>{portal.institucion.sedes.map(sede => <option key={sede.id} value={sede.id}>{sede.nombre}</option>)}
+              <option value="" className="texto-indicacion">Elige la sede</option>{portal.institucion.sedes.map(sede => <option key={sede.id} value={sede.id}>{sede.nombre}</option>)}
             </CampoLista>}
             <CampoFecha etiqueta="Fecha" valor={f.fecha} min={hoyEnColombia()} alCambiar={fecha => cambiar({ fecha }, 'fecha')} error={faltan.fecha}
               ayuda={fechaLarga(f.fecha) && "La fecha queda firme cuando Master Express la apruebe."} />
-            <Campo etiqueta="Lugar, si ya lo saben" ejemplo="Auditorio Central" maxLength={255} value={f.lugar} onChange={evento => cambiar({ lugar: evento.target.value }, 'lugar')} error={faltan.lugar} />
+            <Campo etiqueta="Lugar, si ya lo saben" indicacion="Escribe el lugar" maxLength={255} value={f.lugar} onChange={evento => cambiar({ lugar: evento.target.value }, 'lugar')} error={faltan.lugar} />
           </div>
         </Tarjeta>
         <Tarjeta titulo="¿Con quién hablamos?">
           <div className="grid gap-5 sm:grid-cols-2">
-            <Campo etiqueta="Persona de contacto" ejemplo="Marta Gómez" maxLength={150} value={f.contacto} onChange={evento => cambiar({ contacto: evento.target.value }, 'contacto_nombre')} error={faltan.contacto_nombre} />
+            <Campo etiqueta="Persona de contacto" indicacion="Escribe el nombre" maxLength={150} value={f.contacto} onChange={evento => cambiar({ contacto: evento.target.value }, 'contacto_nombre')} error={faltan.contacto_nombre} />
             <CampoCelular etiqueta="Celular" value={f.celular} alCambiar={celular => cambiar({ celular }, 'contacto_celular')} error={faltan.contacto_celular} />
           </div>
         </Tarjeta></>}
@@ -192,8 +194,8 @@ function Asistente({ portal, guardado, inicial }: { portal: Portal; guardado: Gu
             <div className="grid gap-5 sm:grid-cols-2">
               <CampoHora etiqueta="Hora, si ya la saben" valor={fila.hora} alCambiar={hora => deCeremonia(indice, { hora }, 'hora')} error={faltan[`ceremonias.${indice}.hora`]} />
               <CampoCantidad etiqueta="Cuántos graduandos" maximo={5000} value={fila.cuantos} alCambiar={cuantos => deCeremonia(indice, { cuantos }, 'graduandos_previstos')} error={faltan[`ceremonias.${indice}.graduandos_previstos`]} />
-              <Campo etiqueta={agrupa.nombre} opcional ejemplo={agrupa.ejemplo} maxLength={255} value={fila.programas} onChange={evento => deCeremonia(indice, { programas: evento.target.value }, 'programas_previstos')} />
-              <Campo etiqueta="Nombre de la ceremonia" opcional ejemplo="Bachilleres de la mañana" maxLength={120} value={fila.nombre} onChange={evento => deCeremonia(indice, { nombre: evento.target.value }, 'nombre')} />
+              <Campo etiqueta={agrupa.nombre} opcional indicacion={agrupa.indicacion} maxLength={255} value={fila.programas} onChange={evento => deCeremonia(indice, { programas: evento.target.value }, 'programas_previstos')} />
+              <Campo etiqueta="Nombre de la ceremonia" opcional indicacion="Escribe el nombre" maxLength={120} value={fila.nombre} onChange={evento => deCeremonia(indice, { nombre: evento.target.value }, 'nombre')} />
             </div>
           </Tarjeta>)}
         </>}
@@ -215,7 +217,7 @@ function Asistente({ portal, guardado, inicial }: { portal: Portal; guardado: Gu
             </> : <p className="text-base text-muted-foreground">Usa los del día: {nombresServicios(f.servicios, f.otro) || 'ninguno todavía'}.</p>}
           </Tarjeta>)}
           <Tarjeta titulo="¿Algo más?">
-            <CampoTexto etiqueta="Algo más que debamos saber" opcional ejemplo="Hay dos graduandos en silla de ruedas" maxLength={1000} value={f.observaciones} onChange={evento => cambiar({ observaciones: evento.target.value }, 'observaciones')} error={faltan.observaciones} />
+            <CampoTexto etiqueta="Algo más que debamos saber" opcional indicacion="Escribe lo que debamos saber" maxLength={1000} value={f.observaciones} onChange={evento => cambiar({ observaciones: evento.target.value }, 'observaciones')} error={faltan.observaciones} />
           </Tarjeta>
         </>}
         {f.paso === 3 && <Tarjeta titulo="Revisa antes de enviar">
@@ -240,7 +242,7 @@ function ElegirServicios({ elegidos, otro, error, alCambiar }: { elegidos: strin
   return <>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">{servicios.map(servicio => <button key={servicio.id} type="button" aria-pressed={elegidos.includes(servicio.id)} className="opcion-tarjeta min-h-12 place-content-center !p-3 text-center text-base font-semibold"
       onClick={() => alCambiar(elegidos.includes(servicio.id) ? elegidos.filter(uno => uno !== servicio.id) : [...elegidos, servicio.id], otro)}>{servicio.nombre}</button>)}</div>
-    {elegidos.includes('otro') ? <Campo etiqueta="¿Qué más?" ejemplo="Sonido" maxLength={120} value={otro} onChange={evento => alCambiar(elegidos, evento.target.value)} error={error} />
+    {elegidos.includes('otro') ? <Campo etiqueta="¿Qué más?" indicacion="Escribe qué necesitan" maxLength={120} value={otro} onChange={evento => alCambiar(elegidos, evento.target.value)} error={error} />
       : error && <p role="alert" className="text-sm font-medium text-error">{error}</p>}
   </>;
 }

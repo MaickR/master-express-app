@@ -68,7 +68,7 @@ export function FiltrosGastos({ cambiar, opciones, contexto }) {
     <form className="panel-filtros" {...formulario} onChange={cambiarAmbito}
       onReset={() => { elegirAmbito({}); formulario.onReset(); }} aria-label="Filtros de gastos">
       <Campo etiqueta="Concepto o referencia">
-        <Input name="buscar" placeholder="Transporte" type="search" maxLength={160} />
+        <Input name="buscar" placeholder="Busca por concepto o referencia" type="search" maxLength={160} />
       </Campo>
       <Campo etiqueta="Desde"><CampoFecha name="desde" /></Campo>
       <Campo etiqueta="Hasta"><CampoFecha name="hasta" aria-invalid={rangoInvalido} /></Campo>
@@ -166,19 +166,19 @@ function EditorGasto({ actorId, operacion, cerrar, opciones, conectado }) {
               <p className="break-words font-semibold sm:col-span-2">{gasto.concepto} · {formatoCOP(gasto.importe_cop)}</p>
               <div className="sm:col-span-2">
                 <Campo etiqueta="Motivo de anulación" error={errores.motivo}>
-                  <Textarea required placeholder="El gasto se registró dos veces" value={motivo} onChange={e => setMotivo(e.target.value)} maxLength={500}
+                  <Textarea required placeholder="Escribe por qué se anula" value={motivo} onChange={e => setMotivo(e.target.value)} maxLength={500}
                     aria-invalid={Boolean(errores.motivo)} />
                 </Campo>
               </div>
             </> : <>
               {[['concepto', 'Concepto', 160], ['categoria', 'Categoría', 80]].map(([clave, etiqueta, maximo]) => (
                 <Campo key={clave} etiqueta={etiqueta} error={errores[clave]}>
-                  <Input required placeholder={(clave === 'concepto' ? 'transporte de togas' : 'transporte')} value={datos[clave]} onChange={e => cambiar(clave, e.target.value)}
+                  <Input required placeholder={(clave === 'concepto' ? 'Escribe en qué se gastó' : 'Escribe la categoría')} value={datos[clave]} onChange={e => cambiar(clave, e.target.value)}
                     maxLength={maximo} aria-invalid={Boolean(errores[clave])} />
                 </Campo>
               ))}
               <Campo etiqueta="Importe" error={errores.importe_cop}>
-                <CampoImporte required placeholder="150.000" ref={importe} value={datos.importe_cop}
+                <CampoImporte required placeholder="Escribe el importe" ref={importe} value={datos.importe_cop}
                   cambiar={valor => cambiar('importe_cop', valor)} aria-invalid={Boolean(errores.importe_cop)} />
               </Campo>
               <Campo etiqueta="Fecha del gasto" error={errores.fecha}>
@@ -191,7 +191,7 @@ function EditorGasto({ actorId, operacion, cerrar, opciones, conectado }) {
                 opciones={seleccion?.ceremonias ?? []} cambiar={valor => cambiar('ceremonia_id', valor)} />
               <div className="sm:col-span-2">
                 <Campo etiqueta="Descripción (opcional)" error={errores.descripcion}>
-                  <Textarea placeholder="Viaje a la sede norte" value={datos.descripcion} maxLength={500} onChange={e => cambiar('descripcion', e.target.value)}
+                  <Textarea placeholder="Escribe los detalles" value={datos.descripcion} maxLength={500} onChange={e => cambiar('descripcion', e.target.value)}
                     aria-invalid={Boolean(errores.descripcion)} />
                 </Campo>
               </div>

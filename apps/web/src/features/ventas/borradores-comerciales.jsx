@@ -238,7 +238,7 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
     })}
     {filtradas.length > 0 && <Paginador pagina={pagina} ultima={ultima} total={filtradas.length} desde={inicio + 1}
       hasta={Math.min(inicio + 10, filtradas.length)} cambiar={pagina => filtrar({ ...filtro, pagina })} etiqueta="Páginas de operaciones" />}
-    {retiro && <ConfirmacionAccion abierta cambiar={abierta => { if (!abierta) seleccionarRetiro(null); }}
+    {retiro && <ConfirmacionAccion peligro abierta cambiar={abierta => { if (!abierta) seleccionarRetiro(null); }}
       titulo="Eliminar copia del dispositivo"
       descripcion="Las operaciones registradas en el servidor se conservan."
       accion="Eliminar copia" confirmar={() => void ejecutar(() => conCola(actorId, () => eliminarBorrador(actorId, retiro)))} />}

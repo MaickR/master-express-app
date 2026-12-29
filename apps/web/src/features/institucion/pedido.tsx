@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/utils';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { fechaLarga, horaCorta } from './fechas';
 import { Boton, Fila } from './piezas';
+import { serviciosDistintos } from './servicios-distintos';
 import { nombreCampo, nombresServicios, valorCampo, type Cambio, type DatosSolicitud, type MensajeSolicitud, type TipoSolicitud } from './solicitudes-contrato';
 
 /** Cada cambio con lo de hoy al lado de lo pedido. */
@@ -35,7 +36,7 @@ function Bloque({ titulo, corregir, children }: { titulo: string; corregir?: () 
 function Graduacion({ datos, sede, agrupa, corregir }: { datos: DatosSolicitud; sede: string | null; agrupa: string; corregir?: Corregir }) {
   const ir = (parte: ParteGraduacion) => corregir && (() => corregir(parte));
   const ceremonias = datos.ceremonias ?? [];
-  const distintas = ceremonias.some(ceremonia => ceremonia.servicios);
+  const distintas = ceremonias.some(ceremonia => serviciosDistintos(ceremonia, datos));
   return <div className="grid gap-3">
     <Bloque titulo="Cuándo y dónde" corregir={ir('dia')}>
       <Fila titulo="Fecha">{fechaLarga(datos.fecha)}</Fila>
@@ -46,7 +47,7 @@ function Graduacion({ datos, sede, agrupa, corregir }: { datos: DatosSolicitud; 
       <Fila titulo="Hora">{horaCorta(ceremonia.hora) || 'Todavía no se sabe'}</Fila>
       <Fila titulo="Graduandos esperados">{ceremonia.graduandos_previstos ?? 'Sin definir'}</Fila>
       {ceremonia.programas_previstos && <Fila titulo={agrupa}>{ceremonia.programas_previstos}</Fila>}
-      {ceremonia.servicios && <Fila titulo="Necesita algo distinto">{nombresServicios(ceremonia.servicios, ceremonia.servicio_otro) || 'Ningún servicio'}</Fila>}
+      {serviciosDistintos(ceremonia, datos) && <Fila titulo="Necesita algo distinto">{nombresServicios(ceremonia.servicios, ceremonia.servicio_otro) || 'Ningún servicio'}</Fila>}
     </Bloque>)}
     <Bloque titulo="Servicios" corregir={ir('servicios')}>
       <Fila titulo={distintas ? 'Para el día, menos las que piden algo distinto' : 'Para todo el día'}>{nombresServicios(datos.servicios, datos.servicio_otro) || 'No eligieron ninguno'}</Fila>

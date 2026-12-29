@@ -18,13 +18,14 @@ Valen para cualquier pantalla, aviso, correo o descarga, en los siete roles. `te
 
 | Regla | Qué se cumple | Con qué |
 | --- | --- | --- |
-| ME-REG-DESIGN-03 · Ejemplos | El texto de ejemplo es solo el valor: `nombre@correo.com`. Nunca «Ejemplo:». | `placeholder` |
+| ME-REG-DESIGN-03 · Indicaciones | El texto dentro de un campo vacío dice qué hacer: «Escribe los nombres», «Busca por folio». Nunca parece un dato ya escrito, como `nombre@correo.com`, ni lleva «Ejemplo:». Su color es más suave que el de lo escrito y se lee en claro y oscuro. | `placeholder`, `indicacion` y el color `--indicacion` |
 | ME-REG-DESIGN-04 · Fecha | Un solo campo de fecha. El calendario completo, con «Hoy» y «Quitar fecha», se ve sin desplazarse en cualquier pantalla, también a 360×640 y en horizontal. | `CampoFecha` |
 | ME-REG-DESIGN-05 · Hora | Un solo campo de hora, con el reloj al extremo derecho. Se lee «9:00 a. m.» y se elige con el dedo o con el teclado. Viaja como HH:MM. | `CampoHora` |
 | ME-REG-DESIGN-06 · Fecha que se lee | «31 de diciembre de 2026» en pantallas, avisos, correos y descargas. AAAA-MM-DD solo viaja y se guarda. En Excel la celda sigue siendo una fecha. | `fechaColombiana`; en Laravel, `isoFormat('D [de] MMMM [de] YYYY')` |
 | ME-REG-DESIGN-07 · Avisos | Verde éxito, azul información, ámbar precaución, rojo peligro. Siempre con icono y un texto que dice qué pasó y qué sigue. | `avisar.exito`, `.info`, `.precaucion`, `.peligro`; en la página, `bg-*-suave` o `.aviso-linea` |
 | ME-REG-DESIGN-08 · Celular y cantidades | El celular son 10 dígitos exactos: el campo no deja escribir más ni signos, y Laravel y el Excel quitan espacios y +57 antes de validar. Ninguna cantidad acepta negativos. | `CampoCelular`, `CampoCantidad`, `CampoImporte`; en Laravel, `Celular` |
 | ME-REG-DESIGN-09 · Botones | Los botones de una misma decisión llenan el ancho de su contenedor y, si no caben, bajan de línea sin desbordar. | `.acciones` y los pies de diálogo |
+| ME-REG-DESIGN-10 · Lo que quita | Quitar, retirar, suspender, anular, cancelar una graduación, rechazar o no aprobar se confirma con un botón rojo. El botón que abre la confirmación no es rojo de fondo. En toda la aplicación se dice «No aprobar» y «No aprobada». | `peligro` en `ConfirmacionAccion` y `AccionesEnvio`; variante `destructive` |
 
 ## Patrones aprobados en Taller
 

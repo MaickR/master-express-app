@@ -177,7 +177,7 @@ export default function Recuperacion({ modo }: { modo: 'solicitar' | 'restablece
       <div className="grid gap-2">
         <Etiqueta htmlFor={nombre}>{etiqueta}</Etiqueta>
         {nombre === 'email' ? (
-          <Campo {...props} type="email" placeholder="nombre@correo.com" autoComplete="email" maxLength={255}
+          <Campo {...props} type="email" placeholder="Escribe tu correo" autoComplete="email" maxLength={255}
             className="acceso__campo h-12 px-3.5 md:text-base sm:h-[3.25rem]" />
         ) : (
           <CampoContrasena {...props} autoComplete="new-password"

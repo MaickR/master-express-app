@@ -13,6 +13,7 @@ import { enviar, useEnvio } from './peticiones-http';
 import { AccionesEnvio, Avance, Aviso, AyudaModulo, Boton, Campo, CampoCantidad, CampoFecha, CampoHora, CampoLista, CampoTexto, Dialogo, EstadoConsulta, SelectorVistas, Vacio } from './piezas';
 import { Filtros, Tarjeta, useConsulta, useRefrescar, type Portal } from './portal-comun';
 import { agrupacion, estadosGraduacion, graduacion as contratoGraduacion, graduaciones, solicitudes, type DetalleGraduacion, type Movimiento } from './portal-contrato';
+import { serviciosDistintos } from './servicios-distintos';
 import { estadoDe, nombresServicios, respuestaSolicitud, type DetalleSolicitud } from './solicitudes-contrato';
 
 const vistas = [
@@ -44,7 +45,7 @@ function Listado({ portal, vista }: { portal: Portal; vista: string }) {
   return <>
     <div className="grid gap-3 rounded-xl border border-border bg-card p-3 sm:p-4">
       <SelectorVistas etiqueta="Ver graduaciones" actual={vista} alElegir={id => actualizar({ vista: id === 'proximas' ? '' : id, pagina: '' })} opciones={vistas.map(opcion => ({ ...opcion, cantidad: conteos[opcion.id] }))} />
-      {!enRevision && <Filtros etiqueta="Buscar graduaciones" buscar="Buscar por lugar o programa" ejemplo="Auditorio Central" valorBuscar={filtros.buscar} aplicados={aplicados}
+      {!enRevision && <Filtros etiqueta="Buscar graduaciones" buscar="Buscar por lugar o programa" indicacion="Busca por lugar o programa" valorBuscar={filtros.buscar} aplicados={aplicados}
         alCambiar={({ buscar, sede, anio }) => actualizar({ buscar, sede, anio, pagina: '' })}>
         {(institucion.sedes.length > 1 || anios.length > 1) && <>
           {institucion.sedes.length > 1 && <CampoLista etiqueta="Sede" name="sede" defaultValue={filtros.sede_id}><option value="">Todas las sedes</option>{institucion.sedes.map(sede => <option key={sede.id} value={sede.id}>{sede.nombre}</option>)}</CampoLista>}
@@ -120,7 +121,7 @@ function FichaGraduacion({ portal, id }: { portal: Portal; id: string }) {
           <ul className="grid gap-4 md:grid-cols-2">{datos.ceremonias.map(ceremonia => <li key={ceremonia.id}><Tarjeta titulo={ceremonia.nombre} className="h-full">
             <p className="text-base">{horaCorta(ceremonia.hora) || 'Hora por definir'}{ceremonia.lugar && ceremonia.lugar !== datos.lugar && ' · ' + ceremonia.lugar}</p>
             <p className="text-base text-muted-foreground">{agrupa.nombre}: {ceremonia.programas_previstos ?? (ceremonia.programas.join(', ') || 'por definir')}</p>
-            {ceremonia.servicios && <p className="text-base">Necesita algo distinto: <strong>{nombresServicios(ceremonia.servicios, ceremonia.servicio_otro) || 'ningún servicio'}</strong></p>}
+            {serviciosDistintos(ceremonia, datos) && <p className="text-base">Necesita algo distinto: <strong>{nombresServicios(ceremonia.servicios, ceremonia.servicio_otro) || 'ningún servicio'}</strong></p>}
             <Avance hay={ceremonia.inscritos} esperados={ceremonia.esperados} etiqueta="en el listado" />
           </Tarjeta></li>)}</ul>
           {datos.servicios && <Tarjeta titulo="Servicios"><p className="text-base">{datos.ceremonias.length > 1 ? 'Para el día: ' : ''}<strong>{nombresServicios(datos.servicios, datos.servicio_otro) || 'No se pidió ninguno'}</strong></p></Tarjeta>}
@@ -197,7 +198,7 @@ function PedirCambio({ portal, graduacion, tipo, cerrar, alEnviar }: { portal: P
       });
       if (cambiadas.length) datos.ceremonias = cambiadas;
       if (!Object.keys(vacios).length && Object.keys(datos).length === 2 && mensaje.trim().length < 5) vacios.mensaje = 'Cambia algún dato o cuéntanos qué necesitas.';
-    } else if (mensaje.trim().length < 5) vacios.mensaje = 'Cuéntanos por qué se cancela.';
+    } else if (mensaje.trim().length < 5) vacios.mensaje = 'Escribe por qué la cancelan.';
     marcar(vacios);
     if (Object.keys(vacios).length) return;
     if (mensaje.trim()) datos.mensaje = mensaje.trim();
@@ -212,20 +213,20 @@ function PedirCambio({ portal, graduacion, tipo, cerrar, alEnviar }: { portal: P
           <p className="text-base text-muted-foreground">Cambia solo lo que necesitas. Lo demás queda como está.</p>
           <div className="grid gap-5 sm:grid-cols-2">
             <CampoFecha etiqueta="Fecha" valor={base.fecha} min={hoyEnColombia()} alCambiar={fijarFecha} error={error('fecha')} />
-            <Campo etiqueta="Lugar" ejemplo="Auditorio Central" maxLength={255} value={lugar} onChange={evento => fijarLugar(evento.target.value)} error={error('lugar')} />
+            <Campo etiqueta="Lugar" indicacion="Escribe el lugar" maxLength={255} value={lugar} onChange={evento => fijarLugar(evento.target.value)} error={error('lugar')} />
           </div>
           {ceremonias.map((fila, indice) => <fieldset key={fila.id} className="grid min-w-0 gap-4 rounded-xl border border-border p-4 sm:grid-cols-2">
             <legend className="px-1 text-base font-semibold">{fila.nombre}</legend>
             <CampoHora etiqueta="Hora" valor={fila.hora} alCambiar={hora => editar(indice, 'hora', hora)} />
             <CampoCantidad etiqueta="Cuántos graduandos" maximo={5000} value={fila.cuantos} alCambiar={cuantos => editar(indice, 'cuantos', cuantos)} />
-            <Campo className="sm:col-span-2" etiqueta={agrupa.nombre} ejemplo={agrupa.ejemplo} maxLength={255} value={fila.programas} onChange={evento => editar(indice, 'programas', evento.target.value)} />
+            <Campo className="sm:col-span-2" etiqueta={agrupa.nombre} indicacion={agrupa.indicacion} maxLength={255} value={fila.programas} onChange={evento => editar(indice, 'programas', evento.target.value)} />
           </fieldset>)}
         </>}
-        <CampoTexto etiqueta="Cuéntanos qué necesitas" opcional={!cancelar} maxLength={1000} value={mensaje} onChange={evento => { escribir(evento.target.value); marcar({}); }} error={error('mensaje')}
-          ejemplo={cancelar ? 'Este año la haremos en privado' : 'El auditorio solo está libre por la tarde'} />
+        <CampoTexto etiqueta={cancelar ? '¿Por qué la cancelan?' : 'Cuéntanos qué necesitas'} opcional={!cancelar} maxLength={1000} value={mensaje} onChange={evento => { escribir(evento.target.value); marcar({}); }} error={error('mensaje')}
+          indicacion={cancelar ? 'Escribe el motivo' : 'Escribe qué necesitas'} />
         {cancelar && graduacion.inscritos > 0 && <Aviso tono="aviso">Hay {graduacion.inscritos} graduandos en el listado. Master Express revisa lo que ya está en marcha antes de responder.</Aviso>}
       </fieldset>
-      <AccionesEnvio envio={envio} accion="Enviar solicitud" ocupadoTexto="Enviando…" cancelar={cerrar} textoCancelar={cancelar ? 'Volver' : 'Cancelar'} />
+      <AccionesEnvio envio={envio} accion="Enviar solicitud" ocupadoTexto="Enviando…" cancelar={cerrar} textoCancelar={cancelar ? 'Volver' : 'Cancelar'} peligro={cancelar} />
     </form>
   </Dialogo>;
 }

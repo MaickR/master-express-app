@@ -15,7 +15,7 @@ const campos = [
   ['medio', 'Medio de pago', 50], ['importe_cop', 'Importe', 10],
 ];
 
-const ejemplos = { serie: 'A', referencia_fisica: '000123', medio: 'Transferencia', importe_cop: '100.000' };
+const indicaciones = { serie: 'Escribe la serie', referencia_fisica: 'Escribe el número', medio: 'Escribe cómo pagó', importe_cop: 'Escribe el importe' };
 
 export function validarAbono(datos, maximo) {
   const errores = {};
@@ -105,7 +105,7 @@ export default function FormularioAbono({ actorId, ficha, dependeDe, borrador, e
     {ficha && <p aria-live="polite">{disponible ? 'Máximo disponible' : 'Último máximo conocido'} · <strong>{formatoCOP(maximo)}</strong></p>}
     {!disponible && ficha && <p>Sin conexión. Puedes guardar un borrador. El máximo se verificará al enviar.</p>}
     <div className="grid gap-3 sm:grid-cols-2">{campos.map(([name, titulo, limite]) => {
-      const props = { name, required: true, placeholder: ejemplos[name], maxLength: limite, defaultValue: entrada?.current[name] ?? borrador?.contenido[name], 'aria-invalid': !!errores[name],
+      const props = { name, required: true, placeholder: indicaciones[name], maxLength: limite, defaultValue: entrada?.current[name] ?? borrador?.contenido[name], 'aria-invalid': !!errores[name],
         'aria-describedby': errores[name] ? 'error-' + name : undefined };
       return <label key={name} className="grid min-w-0 content-start gap-1.5 text-sm font-medium">{titulo}
         {name === 'importe_cop'

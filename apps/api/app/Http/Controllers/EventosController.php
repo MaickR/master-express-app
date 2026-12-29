@@ -85,12 +85,12 @@ class EventosController extends Controller
 
     public function update(ActualizarEvento $request, string $evento, ModificarEvento $modificar): JsonResponse
     {
-        return $this->detalle($modificar->actualizar($request->user(), $evento, $request->validated('evento')));
+        return $this->detalle($modificar->actualizar($request->user(), $evento, $request->validated('evento'), avisar: true));
     }
 
     public function cancelar(Request $request, string $evento, ModificarEvento $modificar): JsonResponse
     {
-        return $this->detalle($modificar->cancelar($request->user(), $evento));
+        return $this->detalle($modificar->cancelar($request->user(), $evento, avisar: true));
     }
 
     private function detalle(Evento $evento): JsonResponse

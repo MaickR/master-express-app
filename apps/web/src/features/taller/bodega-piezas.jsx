@@ -200,7 +200,7 @@ export function FormularioCantidades({ escritura, contadores, tope = CANTIDAD_MA
         }} />)}
     </div>
     {texto && <label className={etiqueta} htmlFor={base + 'nota'}>{texto.nombre}
-      <input id={base + 'nota'} className={control} value={nota} maxLength={texto.maximo ?? 180} placeholder={texto.ejemplo} autoComplete="off" aria-invalid={Boolean(errorDe(texto.campo))} aria-describedby={base + 'nota-error'}
+      <input id={base + 'nota'} className={control} value={nota} maxLength={texto.maximo ?? 180} placeholder={texto.indicacion} autoComplete="off" aria-invalid={Boolean(errorDe(texto.campo))} aria-describedby={base + 'nota-error'}
         onChange={evento => { fijarNota(evento.target.value); fijarErrores(actual => ({ ...actual, [texto.campo]: '' })); escritura.olvidar(); }} />
       <ErrorCampo id={base + 'nota-error'} texto={errorDe(texto.campo)} />
     </label>}

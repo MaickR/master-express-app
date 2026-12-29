@@ -64,7 +64,7 @@ export default function AdminInstituciones({ actorId, navegar, inicial }: { acto
       <SelectorVistas etiqueta="Filtrar instituciones" opciones={vistas.map(opcion => ({ ...opcion, cantidad: opcion.id === vista ? datos?.total : undefined }))}
         actual={vista} alElegir={id => { cambiarVista(id); cambiarPagina(1); }} />
       <form aria-label="Buscar instituciones" className="panel-busqueda" {...formulario}>
-        <label>Buscar por nombre, NIT o ciudad<input name="buscar" type="search" maxLength={120} placeholder="Colegio San José" className={control} /></label>
+        <label>Buscar por nombre, NIT o ciudad<input name="buscar" type="search" maxLength={120} placeholder="Busca por nombre" className={control} /></label>
         {modificado && <Boton variante="outline" type="reset">Limpiar filtros</Boton>}
       </form>
     </div>
@@ -159,14 +159,14 @@ function FormularioInstitucion({ actual, cerrar, alGuardar, abrirExistente }: {
     <form noValidate className="grid gap-5" onSubmit={evento => { programar.current = false; guardar(evento); }}>
       <fieldset disabled={envio.ocupado || envio.incierto} className="grid min-w-0 gap-5">
         <Opciones etiqueta="¿Qué es?" opciones={tiposInstitucion} valor={clase} alElegir={valor => { elegirClase(valor); marcar(({ tipo: _, ...resto }) => resto); }} error={error('tipo')} />
-        <Campo etiqueta="Nombre" ejemplo="Colegio San Telmo" maxLength={200} value={datos.nombre} onChange={fijar('nombre')} error={error('nombre')} />
+        <Campo etiqueta="Nombre" indicacion="Escribe el nombre" maxLength={200} value={datos.nombre} onChange={fijar('nombre')} error={error('nombre')} />
         <div className="grid gap-5 sm:grid-cols-2">
-          <Campo etiqueta="NIT, si ya lo tienes" ejemplo="900.123.456-8" maxLength={20} value={datos.nit} onChange={fijar('nit')}
+          <Campo etiqueta="NIT, si ya lo tienes" indicacion="Escribe el NIT" maxLength={20} value={datos.nit} onChange={fijar('nit')}
             error={error('nit') ?? (nit.tono === 'error' ? nit.texto : undefined)} ayuda={<span className={nit.tono === 'correcto' ? 'text-exito' : undefined}>{nit.texto}</span>} />
-          <Campo etiqueta="Ciudad" ejemplo="Barranquilla" maxLength={100} value={datos.ciudad} onChange={fijar('ciudad')} error={error('ciudad')} />
-          {!actual && <Campo etiqueta="Sede" ejemplo="Principal" maxLength={150} value={datos.sede} onChange={fijar('sede')} error={error('sede')} ayuda="Si solo hay una, deja «Principal»." />}
-          <Campo etiqueta="Persona de contacto" opcional ejemplo="Rosa Díaz" maxLength={150} value={datos.contacto_nombre} onChange={fijar('contacto_nombre')} error={error('contacto_nombre')} />
-          <Campo etiqueta="Celular o correo" opcional ejemplo="3001234567" maxLength={254} value={datos.contacto_dato} onChange={fijar('contacto_dato')} error={error('contacto_dato')} />
+          <Campo etiqueta="Ciudad" indicacion="Escribe la ciudad" maxLength={100} value={datos.ciudad} onChange={fijar('ciudad')} error={error('ciudad')} />
+          {!actual && <Campo etiqueta="Sede" indicacion="Escribe el nombre de la sede" maxLength={150} value={datos.sede} onChange={fijar('sede')} error={error('sede')} ayuda="Si solo hay una, deja «Principal»." />}
+          <Campo etiqueta="Persona de contacto" opcional indicacion="Escribe el nombre completo" maxLength={150} value={datos.contacto_nombre} onChange={fijar('contacto_nombre')} error={error('contacto_nombre')} />
+          <Campo etiqueta="Celular o correo" opcional indicacion="Escribe el celular o el correo" maxLength={254} value={datos.contacto_dato} onChange={fijar('contacto_dato')} error={error('contacto_dato')} />
         </div>
       </fieldset>
       {repetida && <section aria-label="Institución parecida" className="aparece grid gap-3 rounded-xl border border-border bg-aviso-suave p-4">
@@ -254,7 +254,7 @@ function DetalleInstitucion({ id, accionInicial, actorId, navegar, volver }: { i
       {accion?.clase === 'renombrar' && <NombreSede id={id} actual={accion.lugar} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Cambiamos el nombre de la sede.', 'Todos la ven con el nombre nuevo.')} />}
       {accion?.clase === 'invitar' && <Invitacion institucion={datos} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Enviamos la invitación.', 'La persona la recibe en su correo y crea su contraseña.')} />}
       {accion?.clase === 'alcance' && <Alcance institucion={datos} quien={accion.quien} cerrar={() => abrirAccion(null)} alGuardar={guardado} />}
-      {accion?.clase === 'suspender' && <Suspension quien={accion.quien} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Suspendimos el acceso.', 'La persona ya no puede entrar. Puedes reactivarla aquí.')} />}
+      {accion?.clase === 'suspender' && <Suspension quien={accion.quien} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Suspendimos el acceso.', 'La persona ya no puede entrar. Puedes reactivar su acceso aquí.')} />}
     </>}
   </section>;
 }
@@ -293,7 +293,7 @@ function NombreSede({ id, actual, cerrar, alGuardar }: { id: number; actual?: z.
       if (!nombre.trim()) return envio.avisar('Escribe el nombre de la sede.');
       void envio.enviarSinClave(() => enviar(`${RUTA}/${id}/sedes${actual ? '/' + actual.id : ''}`, { nombre: nombre.trim() }, ficha, ['nombre']), alGuardar);
     }}>
-      <Campo etiqueta="Nombre de la sede" ejemplo="Sede Norte" maxLength={150} value={nombre} disabled={envio.ocupado || envio.incierto} onChange={evento => escribir(evento.target.value)} error={envio.errores.nombre} />
+      <Campo etiqueta="Nombre de la sede" indicacion="Escribe el nombre de la sede" maxLength={150} value={nombre} disabled={envio.ocupado || envio.incierto} onChange={evento => escribir(evento.target.value)} error={envio.errores.nombre} />
       <AccionesEnvio envio={envio} accion={actual ? 'Guardar' : 'Agregar sede'} cancelar={cerrar} />
     </form>
   </Dialogo>;
@@ -345,9 +345,9 @@ function Invitacion({ institucion, cerrar, alGuardar }: { institucion: Ficha; ce
       }, ficha, ['email', 'representante', 'cargo']), alGuardar);
     }}>
       <fieldset disabled={envio.ocupado || envio.incierto} className="grid min-w-0 gap-5">
-        <Campo etiqueta="Correo del representante" type="email" ejemplo="secretaria@colegio.edu.co" maxLength={254} value={datos.email} onChange={fijar('email')} error={faltas.email ?? envio.errores.email} />
-        <Campo etiqueta="Nombre completo" ejemplo="Rosa Díaz" maxLength={150} value={datos.representante} onChange={fijar('representante')} error={faltas.representante ?? envio.errores.representante} />
-        <Campo etiqueta="Cargo" opcional ejemplo="Secretaria académica" maxLength={100} value={datos.cargo} onChange={fijar('cargo')} error={envio.errores.cargo} />
+        <Campo etiqueta="Correo del representante" type="email" indicacion="Escribe el correo" maxLength={254} value={datos.email} onChange={fijar('email')} error={faltas.email ?? envio.errores.email} />
+        <Campo etiqueta="Nombre completo" indicacion="Escribe el nombre completo" maxLength={150} value={datos.representante} onChange={fijar('representante')} error={faltas.representante ?? envio.errores.representante} />
+        <Campo etiqueta="Cargo" opcional indicacion="Escribe el cargo" maxLength={100} value={datos.cargo} onChange={fijar('cargo')} error={envio.errores.cargo} />
         {(institucion.sedes.length > 1 || tienePrincipal) && <ElegirAlcance sedes={institucion.sedes} nivel={nivel} elegidas={sedes} cambiarNivel={cambiarNivel} cambiarSedes={cambiarSedes} error={faltas.sedes} />}
       </fieldset>
       <AccionesEnvio envio={envio} accion="Enviar invitación" ocupadoTexto="Enviando…" cancelar={cerrar} />
@@ -381,8 +381,8 @@ function Suspension({ quien, cerrar, alGuardar }: { quien: Representante; cerrar
       if (motivo.trim().length < 5) return envio.avisar('Escribe por qué suspendes el acceso.');
       void envio.enviarSinClave(() => enviar(`${RUTA}/representantes/${quien.id}/suspension`, { motivo: motivo.trim() }, ficha, ['motivo']), alGuardar);
     }}>
-      <CampoTexto etiqueta="¿Por qué?" ejemplo="Ya no trabaja en el colegio" maxLength={500} value={motivo} disabled={envio.ocupado || envio.incierto} onChange={evento => escribir(evento.target.value)} />
-      <AccionesEnvio envio={envio} accion="Suspender acceso" cancelar={cerrar} />
+      <CampoTexto etiqueta="¿Por qué?" indicacion="Escribe el motivo" maxLength={500} value={motivo} disabled={envio.ocupado || envio.incierto} onChange={evento => escribir(evento.target.value)} />
+      <AccionesEnvio envio={envio} accion="Suspender acceso" cancelar={cerrar} peligro />
     </form>
   </Dialogo>;
 }

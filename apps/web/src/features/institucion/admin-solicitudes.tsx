@@ -14,6 +14,7 @@ import { fechaLarga, hoyEnColombia, lasHoras } from './fechas';
 import { Conversacion, Pedido } from './pedido';
 import { accesoPerdido, enviar, leer, parametros, useEnvio } from './peticiones-http';
 import { AccionesEnvio, Aviso, AyudaModulo, Boton, Campo, CampoCantidad, CampoFecha, CampoHora, CampoLista, CampoTexto, control, Dialogo, EstadoConsulta, SelectorVistas, Vacio } from './piezas';
+import { serviciosDistintos } from './servicios-distintos';
 import { bandeja, estadoDe, nombresServicios, respondePorCorreo, solicitudPorDecidir, tiposSolicitud, type SolicitudPorDecidir } from './solicitudes-contrato';
 
 const RUTA = '/api/administracion/peticiones';
@@ -53,7 +54,7 @@ function Pedidos({ actorId, abrir }: { actorId: number; abrir: (id: number) => v
         { id: 'resueltas', nombre: 'Resueltas', icono: CheckCheck, cantidad: datos?.conteos.resueltas },
       ]} />
       <form aria-label="Buscar solicitudes" className="panel-busqueda" {...formulario}>
-        <label>Buscar por institución o número<input name="buscar" type="search" maxLength={120} placeholder="0043" className={control} /></label>
+        <label>Buscar por institución o número<input name="buscar" type="search" maxLength={120} placeholder="Escribe el número" className={control} /></label>
         {modificado && <Boton variante="outline" type="reset">Limpiar filtros</Boton>}
       </form>
     </div>
@@ -196,9 +197,9 @@ function Escribir({ accion, solicitud, cerrar, alLograr }: { accion: 'preguntar'
     descripcion={pregunta ? 'La solicitud sigue abierta mientras responden.' : `La institución lee este mensaje ${donde}.`}>
     <form noValidate className="grid gap-4" onSubmit={guardar}>
       <CampoTexto etiqueta="Escribe el mensaje para la institución" maxLength={1000} value={texto} disabled={envio.ocupado || envio.incierto}
-        ejemplo={pregunta ? '¿A qué hora es la segunda ceremonia?' : 'Ese día ya tenemos otra graduación. ¿Les sirve el 27?'}
+        indicacion={pregunta ? 'Escribe qué dato falta' : 'Escribe por qué no se aprueba'}
         error={falta || envio.errores[campo]} onChange={evento => { escribir(evento.target.value); marcar(''); }} />
-      <AccionesEnvio envio={envio} accion={pregunta ? 'Enviar pregunta' : 'No aprobar'} ocupadoTexto="Enviando…" cancelar={cerrar} />
+      <AccionesEnvio envio={envio} accion={pregunta ? 'Enviar pregunta' : 'No aprobar'} ocupadoTexto="Enviando…" cancelar={cerrar} peligro={!pregunta} />
     </form>
   </Dialogo>;
 }
@@ -224,7 +225,7 @@ function Aprobar({ solicitud, unirA, cerrar, recargar, alLograr }: {
       graduandos_previstos: String(pedido('graduandos_previstos', fila.id, fila.graduandos_previstos)), programas_previstos: String(pedido('programas_previstos', fila.id, fila.programas_previstos)),
     })) : (datos.ceremonias ?? []).map((fila, indice) => ({
       ...filaVacia(indice), nombre: fila.nombre || 'Ceremonia ' + (indice + 1), hora: fila.hora ?? '', graduandos_previstos: String(fila.graduandos_previstos ?? ''), programas_previstos: fila.programas_previstos ?? '',
-      ...(fila.servicios ? { distintos: nombresServicios(fila.servicios, fila.servicio_otro) || 'ningún servicio' } : {}),
+      ...(serviciosDistintos(fila, datos) ? { distintos: nombresServicios(fila.servicios, fila.servicio_otro) || 'ningún servicio' } : {}),
     })));
   const [mensaje, escribir] = useState('');
   const [comprobacion, comprobar] = useState('');
@@ -282,11 +283,11 @@ function Aprobar({ solicitud, unirA, cerrar, recargar, alLograr }: {
       {conPrograma && <>
         <div className="grid gap-4 sm:grid-cols-2">
           {tipo === 'graduacion' && <CampoLista etiqueta="Sede" value={sede} disabled={quieto} error={faltas.sede ?? envio.errores['evento.sede_id']} onChange={evento => elegirSede(evento.target.value)}>
-            <option value="">Elige la sede</option>{solicitud.institucion.sedes.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre}</option>)}
+            <option value="" className="texto-indicacion">Elige la sede</option>{solicitud.institucion.sedes.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre}</option>)}
           </CampoLista>}
           <CampoFecha etiqueta="Fecha" valor={fecha} min={hoyEnColombia()} disabled={quieto} error={faltas.fecha ?? envio.errores['evento.fecha']}
             alCambiar={valor => { fijarFecha(valor); marcar(({ fecha: _, ...resto }) => resto); }} />
-          <Campo etiqueta="Lugar" opcional ejemplo="Auditorio Central" maxLength={255} value={lugar} disabled={quieto} onChange={evento => fijarLugar(evento.target.value)} />
+          <Campo etiqueta="Lugar" opcional indicacion="Escribe el lugar" maxLength={255} value={lugar} disabled={quieto} onChange={evento => fijarLugar(evento.target.value)} />
           {tipo === 'graduacion' && <CampoLista etiqueta="Ceremonias" value={ceremonias.length} disabled={quieto} onChange={evento => cuantas(Number(evento.target.value))}>
             {[1, 2, 3, 4, 5, 6].map(cantidad => <option key={cantidad} value={cantidad}>{cantidad}</option>)}
           </CampoLista>}
@@ -298,19 +299,19 @@ function Aprobar({ solicitud, unirA, cerrar, recargar, alLograr }: {
           <Campo etiqueta="Nombre" maxLength={255} value={fila.nombre} disabled={quieto} error={faltas['ceremonia-' + indice]} onChange={evento => cambiarFila(indice, 'nombre', evento.target.value)} />
           <CampoHora etiqueta="Hora" opcional valor={fila.hora} disabled={quieto} alCambiar={hora => cambiarFila(indice, 'hora', hora)} />
           <CampoCantidad etiqueta="Graduandos esperados" opcional maximo={5000} value={fila.graduandos_previstos} disabled={quieto} alCambiar={cuantos => cambiarFila(indice, 'graduandos_previstos', cuantos)} />
-          <Campo etiqueta={solicitud.institucion.tipo === 'colegio' ? 'Grado y grupo' : 'Programa'} opcional maxLength={255} ejemplo={solicitud.institucion.tipo === 'colegio' ? '11 A y 11 B' : 'Enfermería'} value={fila.programas_previstos} disabled={quieto} onChange={evento => cambiarFila(indice, 'programas_previstos', evento.target.value)} />
-          {tipo === 'graduacion' && <Campo className="sm:col-span-2" etiqueta="Responsable de Master Express" opcional maxLength={120} ejemplo="María Gómez" ayuda="Es interno: la institución no lo ve." value={fila.responsable} disabled={quieto} onChange={evento => cambiarFila(indice, 'responsable', evento.target.value)} />}
+          <Campo etiqueta={solicitud.institucion.tipo === 'colegio' ? 'Grado y grupo' : 'Programa'} opcional maxLength={255} indicacion={solicitud.institucion.tipo === 'colegio' ? 'Escribe los grados' : 'Escribe los programas'} value={fila.programas_previstos} disabled={quieto} onChange={evento => cambiarFila(indice, 'programas_previstos', evento.target.value)} />
+          {tipo === 'graduacion' && <Campo className="sm:col-span-2" etiqueta="Responsable de Master Express" opcional maxLength={120} indicacion="Escribe el nombre" ayuda="Es interno: la institución no lo ve." value={fila.responsable} disabled={quieto} onChange={evento => cambiarFila(indice, 'responsable', evento.target.value)} />}
         </fieldset>)}
       </>}
-      {tipo === 'representante' && <CampoTexto etiqueta="¿Cómo comprobaste que trabaja ahí?" ejemplo="Llamé al teléfono publicado por el colegio" ayuda="No sirve el teléfono que vino en la solicitud." maxLength={500}
+      {tipo === 'representante' && <CampoTexto etiqueta="¿Cómo comprobaste que trabaja ahí?" indicacion="Escribe cómo lo comprobaste" ayuda="No sirve el teléfono que vino en la solicitud." maxLength={500}
         value={comprobacion} disabled={quieto} error={faltas.comprobacion ?? envio.errores.comprobacion} onChange={evento => { comprobar(evento.target.value); marcar({}); }} />}
-      <CampoTexto etiqueta={tipo === 'consulta' ? 'Tu respuesta' : 'Mensaje para la institución'} opcional={tipo !== 'consulta'} maxLength={1000} ejemplo={tipo === 'consulta' ? 'Sí, las togas incluyen el birrete' : tipo === 'cancelacion' ? 'Quedó cancelada, como lo pidieron' : 'Nos vemos ese día'}
+      <CampoTexto etiqueta={tipo === 'consulta' ? 'Tu respuesta' : 'Mensaje para la institución'} opcional={tipo !== 'consulta'} maxLength={1000} indicacion={tipo === 'consulta' ? 'Escribe la respuesta' : 'Escribe el mensaje'}
         value={mensaje} disabled={quieto} error={faltas.mensaje ?? envio.errores.mensaje} onChange={evento => { escribir(evento.target.value); marcar(({ mensaje: _, ...resto }) => resto); }} />
       {repetida && <div role="alert" className="aparece grid gap-3 rounded-xl bg-aviso-suave p-4 text-base text-aviso">
         <p className="font-semibold">Ya hay una ese día{repetida.lugar && ' en ' + repetida.lugar}. ¿Es otra?</p>
         <Boton key="otra" variante="outline" icono={MessagesSquare} disabled={envio.ocupado} onClick={() => guardar(undefined, true)}>Sí, es otra: programarla</Boton>
       </div>}
-      <AccionesEnvio envio={envio} accion={unirA !== null ? 'Unir la solicitud' : tipo === 'consulta' ? 'Enviar respuesta' : aprobar[tipo]} cancelar={cerrar} textoCancelar={tipo === 'cancelacion' ? 'Volver' : 'Cancelar'} deshabilitado={Boolean(repetida)} />
+      <AccionesEnvio envio={envio} accion={unirA !== null ? 'Unir la solicitud' : tipo === 'consulta' ? 'Enviar respuesta' : aprobar[tipo]} cancelar={cerrar} textoCancelar={tipo === 'cancelacion' ? 'Volver' : 'Cancelar'} deshabilitado={Boolean(repetida)} peligro={tipo === 'cancelacion' || tipo === 'retiro'} />
     </form>
   </Dialogo>;
 }

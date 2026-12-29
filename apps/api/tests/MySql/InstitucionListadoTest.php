@@ -123,6 +123,7 @@ class InstitucionListadoTest extends CasoMySql
         // Otra fecha también se avisa, diciendo dónde está. Sin documento puede ser otra persona.
         [$ana, $luis, $nuevo] = $revisar([$this->fila('Ana', 'Ruiz', '1001', '11 B'), $this->fila('Luis', 'Peña'), $this->fila('Leo', 'Paz', '1009')], $destino);
         $this->assertSame([['mover', 'dos'], ['mover', 'dos', 'otra'], 'lista'], [$ana['opciones'], $luis['opciones'], $nuevo['estado']]);
+        $this->assertSame(['mover', 'nombre', null], [$ana['en_otra'], $luis['en_otra'], $nuevo['en_otra']]);
         $this->assertStringContainsString('«Ceremonia de la mañana», el ', $ana['mensaje']);
         $this->assertDoesNotMatchRegularExpression('/\d{4}-\d{2}-\d{2}/', $ana['mensaje']);
         $this->subir([$this->fila('Ana', 'Ruiz', '1001')], ceremonia: $destino)->assertConflict()->assertJsonPath('codigo', 'listado_por_resolver');
@@ -152,7 +153,7 @@ class InstitucionListadoTest extends CasoMySql
         $this->como($this->representante($this->colegio, 'apoyo', [$this->colegio->sedes[0]]));
         $mover($this->ceremonia())->assertNotFound();
         [$oculta] = $revisar([$this->fila('Eva', 'Mora', '1003')], $this->ceremonia());
-        $this->assertSame([['dos'], 'Ya está en otra graduación de tu institución.'], [$oculta['opciones'], $oculta['mensaje']]);
+        $this->assertSame([['dos'], 'Ya está en otra graduación de tu institución.', 'sede'], [$oculta['opciones'], $oculta['mensaje'], $oculta['en_otra']]);
 
         // Las que ya pasaron no cuentan.
         DB::table('eventos')->where('id', $otroDia->id)->update(['fecha' => '2026-01-10']);
@@ -169,7 +170,11 @@ class InstitucionListadoTest extends CasoMySql
         $this->postJson($this->ruta('graduandos/'.$eva->id.'/ceremonia'), ['ceremonia_id' => $destino])->assertConflict()->assertJsonPath('codigo', 'traslado_por_solicitud');
         $revision = $this->postJson($this->ruta('ceremonias/'.$destino.'/listado/revision'), ['filas' => [$this->fila('Eva', 'Mora', '1003', mas: ['decision' => 'mover'])]])->assertOk();
         $this->assertSame(['dos'], $revision->json('data.0.opciones'));
-        $this->assertStringNotContainsString('cuenta', $revision->json('data.0.mensaje'));
+        $this->assertSame('comprometida', $revision->json('data.0.en_otra'));
+        $this->assertStringContainsString('Ya tiene venta, prendas o cuenta', $revision->json('data.0.mensaje'));
+        $this->assertStringNotContainsString('moverla', $revision->json('data.0.mensaje'));
+        $this->subir([$this->fila('Eva', 'Mora', '1003', mas: ['decision' => 'mover'])], ceremonia: $destino)->assertConflict()->assertJsonPath('codigo', 'listado_por_resolver');
+        $this->assertDatabaseHas('registros', ['id' => $eva->id, 'ceremonia_id' => $this->ceremonia()]);
 
         $pedir = fn (int $a) => $this->postJson($this->ruta('solicitudes'), ['tipo' => 'traslado', 'datos' => ['registro_id' => $eva->id, 'ceremonia_id' => $a], 'operation_id' => $this->uuid()]);
         $pedir($this->ceremonia())->assertConflict();

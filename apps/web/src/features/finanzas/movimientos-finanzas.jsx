@@ -63,15 +63,15 @@ function Filtros({ recibos, filtros, aplicar, invalidar }) {
     className="panel-filtros">
     <label>{recibos ? 'Graduando, serie o número' : 'Vendedor'}
       <span className="relative block"><Input name={nombre} type="search" defaultValue={filtros[nombre]} maxLength={150}
-        className="pr-9" placeholder={recibos ? 'María Gómez' : 'Carlos Ruiz'} /><Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden /></span>
+        className="pr-9" placeholder="Busca por nombre" /><Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden /></span>
     </label>
     <label>Folio de venta<Input name="folio" type="search" maxLength={13} pattern="([Vv]-?)?[0-9]{1,10}"
       aria-invalid={folioInvalido} aria-describedby={folioInvalido ? 'error-folio-finanzas' : undefined}
-      defaultValue={filtros.folio} placeholder="V-000003" autoComplete="off" /></label>
+      defaultValue={filtros.folio} placeholder="Escribe el folio" autoComplete="off" /></label>
     {!recibos && <>
       <label>Cuenta interna<Input name="vendedor_id" inputMode="numeric" maxLength={19} pattern="[1-9][0-9]*"
         aria-invalid={cuentaInvalida} aria-describedby={cuentaInvalida ? 'error-cuenta-finanzas' : undefined}
-        defaultValue={filtros.vendedor_id} placeholder="12" /></label>
+        defaultValue={filtros.vendedor_id} placeholder="Escribe el número" /></label>
       <label>Estado<select name="atencion" defaultValue={filtros.atencion} className={selector}>
         <option value="">Todas las ventas</option><option value="saldo-pendiente">Con saldo</option>
         <option value="abonos-por-confirmar">Con abonos por verificar</option><option value="pagada">Pagadas</option>

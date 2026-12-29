@@ -28,7 +28,7 @@ export const SelectorVistas = SelectorJs as unknown as ComponentType<{
   opciones: { id: string; nombre: string; icono: LucideIcon; cantidad?: number }[]; alElegir: (id: string) => void;
 }>;
 export const Confirmacion = ConfirmacionJs as unknown as ComponentType<{
-  abierta: boolean; cambiar: (abierta: boolean) => void; titulo: string; descripcion: string; detalle?: ReactNode; accion?: string; confirmar: () => void; amplia?: boolean;
+  abierta: boolean; cambiar: (abierta: boolean) => void; titulo: string; descripcion: string; detalle?: ReactNode; accion?: string; confirmar: () => void; amplia?: boolean; peligro?: boolean;
 }>;
 
 type Variante = 'default' | 'outline' | 'ghost' | 'destructive' | 'link';
@@ -68,19 +68,19 @@ function Marco({ id, etiqueta, ayuda, error, opcional, className, children }: Ba
 const describe = (id: string, error?: string, ayuda?: ReactNode) => error ? id + '-error' : ayuda ? id + '-ayuda' : undefined;
 export const control = 'campo-base min-h-12 bg-card !text-base';
 
-export function Campo({ etiqueta, ayuda, error, opcional, className, ejemplo, id: dado, ...props }: BaseCampo & ComponentProps<'input'> & { ejemplo?: string }) {
+export function Campo({ etiqueta, ayuda, error, opcional, className, indicacion, id: dado, ...props }: BaseCampo & ComponentProps<'input'> & { indicacion?: string }) {
   const propio = useId();
   const id = dado ?? propio;
   return <Marco {...{ id, etiqueta, ayuda, error, opcional, className }}>
-    <input autoComplete="off" {...props} id={id} placeholder={ejemplo} className={control}
+    <input autoComplete="off" {...props} id={id} placeholder={indicacion} className={control}
       aria-invalid={Boolean(error)} aria-describedby={describe(id, error, ayuda)} />
   </Marco>;
 }
 
-export function CampoTexto({ etiqueta, ayuda, error, opcional, className, ejemplo, ...props }: BaseCampo & ComponentProps<'textarea'> & { ejemplo?: string }) {
+export function CampoTexto({ etiqueta, ayuda, error, opcional, className, indicacion, ...props }: BaseCampo & ComponentProps<'textarea'> & { indicacion?: string }) {
   const id = useId();
   return <Marco {...{ id, etiqueta, ayuda, error, opcional, className }}>
-    <textarea rows={3} {...props} id={id} placeholder={ejemplo} className={cn(control, 'min-h-24 py-2')}
+    <textarea rows={3} {...props} id={id} placeholder={indicacion} className={cn(control, 'min-h-24 py-2')}
       aria-invalid={Boolean(error)} aria-describedby={describe(id, error, ayuda)} />
   </Marco>;
 }
@@ -94,12 +94,12 @@ export function CampoLista({ etiqueta, ayuda, error, opcional, className, childr
 
 /** Celular de diez dígitos. Lo que sobra o no es número no se escribe. */
 export function CampoCelular({ alCambiar, ...props }: Omit<ComponentProps<typeof Campo>, 'onChange' | 'type'> & { alCambiar: (valor: string) => void }) {
-  return <Campo ejemplo="3001234567" inputMode="numeric" {...props} type="tel" onChange={evento => alCambiar(soloCelular(evento.target.value))} />;
+  return <Campo indicacion="Escribe los 10 dígitos" inputMode="numeric" {...props} type="tel" onChange={evento => alCambiar(soloCelular(evento.target.value))} />;
 }
 
 /** Cantidad sin signo ni decimales. */
 export function CampoCantidad({ alCambiar, maximo, ...props }: Omit<ComponentProps<typeof Campo>, 'onChange' | 'type'> & { alCambiar: (valor: string) => void; maximo?: number }) {
-  return <Campo ejemplo="60" inputMode="numeric" {...props} type="text" onChange={evento => alCambiar(soloCantidad(evento.target.value, maximo))} />;
+  return <Campo indicacion="Escribe la cantidad" inputMode="numeric" {...props} type="text" onChange={evento => alCambiar(soloCantidad(evento.target.value, maximo))} />;
 }
 
 const grande = '[&_[data-campo-flotante]]:min-h-12 [&_[data-campo-flotante]]:!text-base';
@@ -137,8 +137,8 @@ export function Opciones<T extends string>({ etiqueta, opciones, valor, alElegir
 }
 
 /** Cierre de un formulario: cancelar y guardar, o repetir el mismo envío si no hubo respuesta. */
-export function AccionesEnvio({ envio, accion, ocupadoTexto = 'Guardando…', cancelar, textoCancelar = 'Cancelar', deshabilitado = false }: {
-  envio: { ocupado: boolean; incierto: boolean; aviso: string; reintentar: () => void }; accion: string; ocupadoTexto?: string; cancelar?: () => void; textoCancelar?: string; deshabilitado?: boolean;
+export function AccionesEnvio({ envio, accion, ocupadoTexto = 'Guardando…', cancelar, textoCancelar = 'Cancelar', deshabilitado = false, peligro = false }: {
+  envio: { ocupado: boolean; incierto: boolean; aviso: string; reintentar: () => void }; accion: string; ocupadoTexto?: string; cancelar?: () => void; textoCancelar?: string; deshabilitado?: boolean; /** Lo que quita, rechaza o cancela. */ peligro?: boolean;
 }) {
   return <div className="grid gap-3">
     {envio.aviso && <Aviso tono={envio.incierto ? 'aviso' : 'error'}>{envio.aviso}</Aviso>}
@@ -146,7 +146,7 @@ export function AccionesEnvio({ envio, accion, ocupadoTexto = 'Guardando…', ca
       {cancelar && <Boton key="cancelar" variante="outline" disabled={envio.ocupado} onClick={cancelar}>{textoCancelar}</Boton>}
       {envio.incierto
         ? <Boton key="reintentar" disabled={envio.ocupado} onClick={envio.reintentar}>{envio.ocupado ? 'Comprobando…' : 'Volver a intentar'}</Boton>
-        : <Boton key="enviar" type="submit" disabled={envio.ocupado || deshabilitado}>{envio.ocupado ? ocupadoTexto : accion}</Boton>}
+        : <Boton key="enviar" type="submit" variante={peligro ? 'destructive' : 'default'} disabled={envio.ocupado || deshabilitado}>{envio.ocupado ? ocupadoTexto : accion}</Boton>}
     </div>
   </div>;
 }

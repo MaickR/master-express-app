@@ -23,6 +23,7 @@ import {
 } from "@/shared/ui/alert-dialog";
 import DatosEvento from "./datos-evento";
 import { EditorEvento } from "./editor-evento";
+import { serviciosDistintos } from '@/features/institucion/servicios-distintos';
 import { nombresServicios } from '@/features/institucion/solicitudes-contrato';
 import TrabajoDeEvento from "@/features/taller/trabajo-de-evento";
 import { cancelarEvento, consultarEvento, consultarEventos, consultarInstituciones, mensajeEventos, nombreConSenas } from "./cliente-eventos";
@@ -137,7 +138,7 @@ export default function GestionEventos({ actorId, estadoInicial, ambitoInicial: 
         className="panel-filtros items-start">
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="eventos-buscar">Institución, ceremonia o lugar</Label>
-          <Input id="eventos-buscar" placeholder="Colegio San José" name="buscar" type="search" maxLength={120} />
+          <Input id="eventos-buscar" placeholder="Busca por nombre o lugar" name="buscar" type="search" maxLength={120} />
         </div>
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="eventos-institucion">Institución</Label>
@@ -302,7 +303,7 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, regre
                       <div><dt className="font-semibold">Horario</dt><dd>{ceremonia.hora ? <time dateTime={ceremonia.hora}>{horaColombiana(ceremonia.hora)}</time> : "Por definir"}</dd></div>
                       <div><dt className="font-semibold">Graduandos inscritos</dt><dd>{ceremonia.graduandos_vinculados}</dd></div>
                       <div><dt className="font-semibold">Programas de las inscripciones</dt><dd>{ceremonia.programas?.length ? ceremonia.programas.join(", ") : "Sin programas registrados"}</dd></div>
-                      {ceremonia.servicios && <div><dt className="font-semibold">Necesita algo distinto</dt><dd>{nombresServicios(ceremonia.servicios, ceremonia.servicio_otro) || 'Ningún servicio'}</dd></div>}
+                      {serviciosDistintos(ceremonia, datos) && <div><dt className="font-semibold">Necesita algo distinto</dt><dd>{nombresServicios(ceremonia.servicios, ceremonia.servicio_otro) || 'Ningún servicio'}</dd></div>}
                       {datos.datos_ceremonias_habilitados && <>
                         <div><dt className="font-semibold">Lugar o auditorio</dt><dd>{ceremonia.lugar ?? 'Sin registrar'}</dd></div>
                         <div><dt className="font-semibold">Graduandos previstos</dt><dd>{ceremonia.graduandos_previstos ?? 'Sin registrar'}</dd></div>
@@ -400,7 +401,7 @@ function ConfirmarCancelacion({ evento, actorId, conectado, alGuardar, alVencerS
       <AlertDialogContent className="max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
         <AlertDialogHeader>
           <AlertDialogTitle>¿Cancelar este evento?</AlertDialogTitle>
-          <AlertDialogDescription>El evento pasará al historial. Sus ceremonias e inscripciones se conservarán y se cerrarán nuevas inscripciones.</AlertDialogDescription>
+          <AlertDialogDescription>El evento pasará al historial. Sus ceremonias e inscripciones se conservarán y se cerrarán nuevas inscripciones. Avisamos por correo a los representantes de la institución que tengan acceso.</AlertDialogDescription>
         </AlertDialogHeader>
         <TrabajoDeEvento actorId={actorId} eventoId={evento.id} alCancelar />
         {(!conectado || cancelacion.isError) && <p role="alert" className="text-sm text-error">{!conectado ? "Recupera la conexión para confirmar la cancelación." : mensajeEventos(cancelacion.error)}</p>}

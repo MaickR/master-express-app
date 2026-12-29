@@ -92,7 +92,7 @@ export default function AprobarRegistro({ solicitud, ocupado, aviso, cerrar, con
         <ElegirAlcance sedes={guardada.sedes} nivel={nivel} elegidas={sedes} cambiarNivel={cambiarNivel} cambiarSedes={cambiarSedes} error={faltas.sedes} />
         {!misma && <Boton variante="ghost" onClick={() => unirCon(null)}>No es la misma: crear una nueva</Boton>}
       </>}
-      <CampoTexto etiqueta="¿Cómo comprobaste que trabaja ahí?" ejemplo="Llamé al teléfono publicado por el colegio" maxLength={500} value={comprobacion} disabled={ocupado}
+      <CampoTexto etiqueta="¿Cómo comprobaste que trabaja ahí?" indicacion="Escribe cómo lo comprobaste" maxLength={500} value={comprobacion} disabled={ocupado}
         onChange={evento => { escribir(evento.target.value); marcar(({ comprobacion: _, ...resto }) => resto); }} error={faltas.comprobacion}
         ayuda="No sirve el teléfono que vino en la solicitud." />
       {aviso && <Aviso>{aviso}</Aviso>}

@@ -49,7 +49,7 @@ export function CatalogoPrendas({ actorId, filtros, actualizar }) {
     <PrendaNueva actorId={actorId} abierto={creando} alGuardar={() => fijarCreando(false)} />
     <form className="grid items-end gap-4 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_auto]" onSubmit={evento => { evento.preventDefault(); actualizar({ q: String(new FormData(evento.currentTarget).get('q') ?? '').trim(), pagina: '' }); }}>
       <label className={etiqueta} htmlFor="buscar-articulo">Nombre o código
-        <input id="buscar-articulo" name="q" type="search" placeholder="Toga azul" defaultValue={filtros.q} className={control} autoComplete="off" /></label>
+        <input id="buscar-articulo" name="q" type="search" placeholder="Busca por nombre o código" defaultValue={filtros.q} className={control} autoComplete="off" /></label>
       <button type="submit" className={secundario + ' max-sm:w-full'}>Buscar</button>
     </form>
     <AvisoConsulta consulta={consulta} />
@@ -62,10 +62,10 @@ export function CatalogoPrendas({ actorId, filtros, actualizar }) {
 // ---------------------------------------------------------------- Prenda nueva
 
 const camposNuevos = [
-  { nombre: 'nombre', titulo: 'Nombre', ejemplo: 'Toga', ayuda: 'Como la llaman en el Taller.', maximo: 120, falta: 'Escribe el nombre.' },
-  { nombre: 'variante', titulo: 'Cuál es (opcional)', ejemplo: 'Azul, talla M', ayuda: 'Para distinguirla de otras con el mismo nombre.', maximo: 80 },
-  { nombre: 'referencia', titulo: 'Código', ejemplo: 'TOG-AZU', ayuda: 'Un código corto que inventas tú. Solo se puede repetir si cambia «Cuál es».', maximo: 40, falta: 'Escribe un código corto.' },
-  { nombre: 'unidad', titulo: 'Cómo se cuenta', ejemplo: 'Pieza', ayuda: 'Deja «pieza» si se cuenta de a una. La bodega solo lleva la cuenta de piezas.', maximo: 24, inicial: 'pieza', falta: 'Escribe cómo se cuenta. Casi siempre es pieza.' },
+  { nombre: 'nombre', titulo: 'Nombre', indicacion: 'Escribe el nombre', ayuda: 'Como la llaman en el Taller.', maximo: 120, falta: 'Escribe el nombre.' },
+  { nombre: 'variante', titulo: 'Cuál es (opcional)', indicacion: 'Escribe el color o la talla', ayuda: 'Para distinguirla de otras con el mismo nombre.', maximo: 80 },
+  { nombre: 'referencia', titulo: 'Código', indicacion: 'Escribe un código corto', ayuda: 'Un código corto que inventas tú. Solo se puede repetir si cambia «Cuál es».', maximo: 40, falta: 'Escribe un código corto.' },
+  { nombre: 'unidad', titulo: 'Cómo se cuenta', indicacion: 'Escribe cómo se cuenta', ayuda: 'Deja «pieza» si se cuenta de a una. La bodega solo lleva la cuenta de piezas.', maximo: 24, inicial: 'pieza', falta: 'Escribe cómo se cuenta. Casi siempre es pieza.' },
 ];
 const servidorDe = { unidad: 'unidad_base' };
 
@@ -97,8 +97,8 @@ function PrendaNueva({ actorId, abierto, alGuardar }) {
         titulo: `Se agregó «${[leer('nombre'), leer('variante')].filter(Boolean).join(' ')}» a la lista`, detalle: 'Ya se puede pedir en una ceremonia.' });
     }}>
       <h2 className="font-heading text-xl font-semibold">Prenda nueva</h2>
-      <div className="grid gap-5 lg:grid-cols-2">{camposNuevos.map(({ nombre, titulo, ejemplo, ayuda, maximo, inicial }) => <label key={nombre} className={etiqueta + ' content-start'} htmlFor={nombre + '-articulo'}>{titulo}
-        <input id={nombre + '-articulo'} name={nombre} placeholder={ejemplo} defaultValue={inicial} maxLength={maximo} autoComplete="off" className={control} aria-invalid={Boolean(errorDe(nombre))} aria-describedby={'ayuda-' + nombre} onChange={() => olvidar(nombre)} />
+      <div className="grid gap-5 lg:grid-cols-2">{camposNuevos.map(({ nombre, titulo, indicacion, ayuda, maximo, inicial }) => <label key={nombre} className={etiqueta + ' content-start'} htmlFor={nombre + '-articulo'}>{titulo}
+        <input id={nombre + '-articulo'} name={nombre} placeholder={indicacion} defaultValue={inicial} maxLength={maximo} autoComplete="off" className={control} aria-invalid={Boolean(errorDe(nombre))} aria-describedby={'ayuda-' + nombre} onChange={() => olvidar(nombre)} />
         <span id={'ayuda-' + nombre} className="font-normal text-muted-foreground">{errorDe(nombre) ? <ErrorCampo texto={errorDe(nombre)} /> : ayuda}</span>
       </label>)}</div>
       <OpcionesClaras id="modalidad-articulo" nombre="modalidad" titulo="¿Cómo se maneja?" opciones={modalidades} valor={modalidad} error={errorDe('modalidad')} className="lg:grid-cols-2"

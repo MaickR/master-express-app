@@ -21,9 +21,9 @@ import AprobarRegistro from "@/features/institucion/aprobar-registro";
 const filtros = [
   { id: "pendiente", nombre: "Pendientes", icono: Clock },
   { id: "aprobada", nombre: "Aprobadas", icono: CircleCheck },
-  { id: "rechazada", nombre: "Rechazadas", icono: CircleX },
+  { id: "rechazada", nombre: "No aprobadas", icono: CircleX },
 ];
-const decisionEstado = { pendiente: ['Pendiente', 'aviso'], aprobada: ['Aprobada', 'exito'], rechazada: ['Rechazada', 'error'] };
+const decisionEstado = { pendiente: ['Pendiente', 'aviso'], aprobada: ['Aprobada', 'exito'], rechazada: ['No aprobada', 'error'] };
 const avisoEstado = {
   pendiente: ['Correo pendiente de envío', 'aviso'],
   enviando: ['Correo en proceso', 'info'],
@@ -42,7 +42,7 @@ function mensajeError(error) {
     if (error.estado === 409 && error.aviso) return error.aviso;
     if (error.estado === 403) return "Tu cuenta no puede decidir registros de instituciones.";
     if (error.estado === 404) return "La solicitud ya no está disponible.";
-    if (error.estado === 422) return "Revisa el motivo del rechazo. Debe ser un texto claro de 12 a 500 caracteres.";
+    if (error.estado === 422) return "Revisa el motivo. Debe ser un texto claro de 12 a 500 caracteres.";
   }
   return mensajeSesion(error);
 }
@@ -122,7 +122,7 @@ export default function SolicitudesInstitucionales() {
         <label htmlFor="buscar-solicitud">
         Buscar solicitudes
         <input id="buscar-solicitud" name="buscar" type="search" maxLength={160}
-          placeholder="Institución, NIT, representante o correo"
+          placeholder="Busca por institución, NIT, representante o correo"
           className="campo-base" />
         </label>
         {modificado && <Button variant="outline" type="reset" className="min-h-11">Limpiar filtros</Button>}
@@ -176,8 +176,8 @@ export default function SolicitudesInstitucionales() {
               <>
                 <button type="button" className={buttonVariants()} disabled={ocupado}
                   onClick={() => { decision.reset(); aprobar(true); }}>{ficha.comparacion?.mismo_nit ? "Comparar y unir" : "Aprobar"}</button>
-                <button type="button" className={buttonVariants({ variant: "destructive" })} disabled={ocupado}
-                  onClick={() => { decision.reset(); establecerMotivo(""); establecerRechazo(true); establecerErrorMotivo(""); }}>Rechazar</button>
+                <button type="button" className={buttonVariants({ variant: "outline" })} disabled={ocupado}
+                  onClick={() => { decision.reset(); establecerMotivo(""); establecerRechazo(true); establecerErrorMotivo(""); }}>No aprobar</button>
               </>
             )}
             {ficha?.puede_renovar_activacion && <Button type="button" variant="outline" disabled={ocupado}
@@ -200,7 +200,7 @@ export default function SolicitudesInstitucionales() {
       <Dialog open={rechazo} onOpenChange={establecerRechazo}>
         <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl">
           <DialogHeader>
-            <DialogTitle>Rechazar solicitud</DialogTitle>
+            <DialogTitle>No aprobar</DialogTitle>
             <DialogDescription>Institución: {ficha?.razon_social}. El motivo se enviará por correo.</DialogDescription>
           </DialogHeader>
           <label className="grid gap-1 text-sm font-medium" htmlFor="motivo-rechazo">Motivo
@@ -215,7 +215,7 @@ export default function SolicitudesInstitucionales() {
             <button type="button" className={buttonVariants({ variant: "outline" })} disabled={ocupado}
               onClick={() => establecerRechazo(false)}>Cancelar</button>
             <button type="button" className={buttonVariants({ variant: "destructive" })} disabled={ocupado}
-              onClick={rechazar}>Confirmar rechazo</button>
+              onClick={rechazar}>No aprobar</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

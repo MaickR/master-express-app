@@ -15,7 +15,40 @@ const archivos = carpeta => readdirSync(carpeta).flatMap(nombre => {
 const fuentes = archivos(raiz).map(ruta => ({ ruta: relative(raiz, ruta).replaceAll('\\', '/'), texto: readFileSync(ruta, 'utf8') }));
 const incumplen = (regla, permitidos = []) => fuentes.filter(({ ruta, texto }) => regla.test(texto) && !permitidos.includes(ruta)).map(({ ruta }) => ruta);
 
-test('ningún ejemplo empieza por «Ejemplo:»', () => assert.deepEqual(incumplen(/Ejemplo:/), []));
+test('ninguna ayuda dentro de un campo empieza por «Ejemplo:»', () => assert.deepEqual(incumplen(/Ejemplo:/), []));
+test('la ayuda dentro de un campo dice qué hacer y no parece un dato escrito', () => {
+  const textos = /\b(?:placeholder|indicacion)=(?:"([^"]*)"|'([^']*)'|\{([^}]*)\})/g;
+  const malas = fuentes.flatMap(({ ruta, texto }) => [...texto.matchAll(textos)].flatMap(([, doble, simple, expresion]) =>
+    // * En una condición se miran los resultados, no lo que se compara.
+    doble ?? simple !== undefined ? [doble ?? simple] : [...expresion.replace(/[=!]==?\s*(['"`]).*?\1/g, '').matchAll(/(['"`])(.*?)\1/g)].map(([, , cadena]) => cadena))
+    .filter(cadena => !/^(Escribe|Busca|Elige|Usa|Cantidad|Vacío)\b/.test(cadena) || /\d{3}|@/.test(cadena)).map(cadena => ruta + ': ' + cadena));
+  assert.deepEqual(malas, []);
+});
+test('la ayuda se distingue de lo escrito y se lee, en claro y en oscuro', () => {
+  const css = readFileSync(join(raiz, 'app/index.css'), 'utf8');
+  // * Con «::placeholder» solo, el gris de fábrica de Tailwind gana.
+  assert.match(css, /input::placeholder, textarea::placeholder[^{]*\{[^}]*--indicacion/);
+  assert.deepEqual(incumplen(/placeholder:text-(?!base|\[hsl\(var\(--indicacion)/), []);
+  const luz = ([h, s, l]) => { const f = n => { const k = (n + h / 30) % 12; const c = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(0) + 0.7152 * f(8) + 0.0722 * f(4); };
+  const valores = nombre => [...css.matchAll(new RegExp('--' + nombre + ':\\s*([\\d.]+) ([\\d.]+)% ([\\d.]+)%', 'g'))].map(([, h, s, l]) => luz([+h, s / 100, l / 100]));
+  const contraste = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const [indicacion, tarjeta, texto] = ['indicacion', 'card', 'foreground'].map(valores);
+  assert.equal(indicacion.length, 2);
+  indicacion.forEach((color, tema) => {
+    assert.ok(contraste(color, tarjeta[tema]) >= 4.5, 'se lee: ' + contraste(color, tarjeta[tema]).toFixed(2));
+    assert.ok(contraste(texto[tema], tarjeta[tema]) / contraste(color, tarjeta[tema]) >= 1.8, 'es claramente más suave: ' + (contraste(texto[tema], tarjeta[tema]) / contraste(color, tarjeta[tema])).toFixed(2));
+  });
+});
+test('a una persona no se le dice «la quiten» ni «agregarla», y a un registro no se le «rechaza»', () => {
+  assert.deepEqual(incumplen(/la quit(en|amos|aste)|(quitar|agregar|mover|reactivar)la\b|agrégala|la agregamos|que la muevan|la pasamos/i,   // * Aquí «la» es una institución, una prenda o una copia.
+    ['features/ventas/borradores-comerciales.jsx', 'features/institucion/aprobar-registro.tsx', 'features/taller/entregar-taller.jsx', 'features/taller/prendas-taller.jsx']), []);
+  assert.deepEqual(fuentes.filter(({ ruta, texto }) => /^features\/(paneles\/Solicitudes|correo|institucion|personal)/.test(ruta) && /[>'"«](Rechaz(ar|ó|ad[ao]s?)|Confirmar rechazo)\b/.test(texto)).map(({ ruta }) => ruta), []);
+});
+test('lo que quita, suspende o no aprueba se confirma en rojo', () => {
+  const rojos = { 'features/institucion/un-graduando.tsx': 1, 'features/institucion/admin-listados.tsx': 1, 'features/institucion/admin-solicitudes.tsx': 2, 'features/institucion/admin-instituciones.tsx': 1, 'features/institucion/solicitudes.tsx': 1, 'features/institucion/graduaciones.tsx': 1,
+    'features/taller/concesiones-taller.jsx': 1, 'features/taller/hacer-taller.jsx': 1, 'features/taller/inventario-admin-taller.jsx': 2, 'features/ventas/asignaciones-comerciales.jsx': 1, 'features/ventas/borradores-comerciales.jsx': 1, 'features/personal/GestionCuentasInternas.tsx': 1 };
+  for (const [ruta, cuantos] of Object.entries(rojos)) assert.ok((fuentes.find(fuente => fuente.ruta === ruta).texto.match(/\bpeligro\b/g) ?? []).length >= cuantos, ruta);
+});
 test('la fecha y la hora no usan el control del navegador', () => assert.deepEqual(incumplen(/type=(["'{]+)(date|time|datetime-local|month|week)["'}]/), []));
 test('las cantidades no usan type="number", que acepta signos', () => assert.deepEqual(incumplen(/type=(["'{]+)number["'}]/), []));
 test('un celular se escribe en CampoCelular', () => assert.deepEqual(incumplen(/type=(["'{]+)tel["'}]/, ['shared/components/campo-numerico.jsx', 'features/institucion/piezas.tsx']), []));

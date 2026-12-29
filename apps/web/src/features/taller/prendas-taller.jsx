@@ -30,14 +30,14 @@ function SelectorArticulo({ actorId, id, elegido, alElegir }) {
   return <div className="grid gap-4">
     <div className="grid gap-5 lg:grid-cols-2">
       <label className={etiqueta + ' content-start'} htmlFor={'buscar-' + id}>Buscar la prenda
-        <input id={'buscar-' + id} type="search" placeholder="Toga azul" className={control} value={buscar} autoComplete="off" onChange={evento => { fijarBuscar(evento.target.value); fijarPagina(1); }} />
+        <input id={'buscar-' + id} type="search" placeholder="Busca por nombre" className={control} value={buscar} autoComplete="off" onChange={evento => { fijarBuscar(evento.target.value); fijarPagina(1); }} />
       </label>
       <label className={etiqueta + ' content-start'} htmlFor={id}>¿Cuál prenda?
         <select id={id} name="articulo" className={control} value={elegido?.id ?? ''} onChange={evento => {
           const siguiente = evento.target.value ? Number(evento.target.value) : null;
           alElegir(visible.find(item => item.id === siguiente) ?? null);
         }}>
-          <option value="">Elige la prenda</option>
+          <option value="" className="texto-indicacion">Elige la prenda</option>
           {visible.map(articulo => <option key={articulo.id} value={articulo.id}>{articulo.nombre}{articulo.variante ? ` · ${articulo.variante}` : ''}</option>)}
         </select>
       </label>
@@ -247,7 +247,7 @@ function Prenda({ actorId, fila, responsables, abierta, alAlternar, alAbrirTraba
         </div>}
         {conDatos && <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           <label className={etiqueta + ' content-start'} htmlFor={'cantidad-' + fila.id}>Cuántas
-            <input id={'cantidad-' + fila.id} placeholder="50" inputMode="numeric" autoComplete="off" className={control} value={valores.cantidad} onChange={evento => cambiar({ cantidad: soloCantidad(evento.target.value) })}
+            <input id={'cantidad-' + fila.id} placeholder="Escribe la cantidad" inputMode="numeric" autoComplete="off" className={control} value={valores.cantidad} onChange={evento => cambiar({ cantidad: soloCantidad(evento.target.value) })}
               aria-invalid={Boolean(error('cantidad'))} aria-describedby={error('cantidad') ? 'error-cantidad-' + fila.id : undefined} />
             <ErrorCampo id={'error-cantidad-' + fila.id} texto={error('cantidad')} />
           </label>
@@ -265,7 +265,7 @@ function Prenda({ actorId, fila, responsables, abierta, alAlternar, alAbrirTraba
           {fila.campos.length > 0 && <label className="flex min-h-11 items-center gap-3 text-base font-semibold"><input type="checkbox" className="size-6 accent-primary" checked={valores.cambiarEspecificacion} onChange={evento => cambiar({ cambiarEspecificacion: evento.target.checked })} />Cambiar también cómo es la prenda</label>}
           {valores.cambiarEspecificacion && <CamposEspecificacion campos={fila.campos} valor={valores.especificacion} alCambiar={especificacion => cambiar({ especificacion })} prefijo={fila.id + '-'} />}
           <label className={etiqueta} htmlFor={'causa-' + fila.id}>Por qué cambia
-            <input id={'causa-' + fila.id} placeholder="Aumentaron los graduandos" autoComplete="off" className={control} value={valores.causa} maxLength={180} onChange={evento => cambiar({ causa: evento.target.value })}
+            <input id={'causa-' + fila.id} placeholder="Escribe por qué cambia" autoComplete="off" className={control} value={valores.causa} maxLength={180} onChange={evento => cambiar({ causa: evento.target.value })}
               aria-invalid={Boolean(error('causa'))} aria-describedby={error('causa') ? 'error-causa-' + fila.id : undefined} />
             <ErrorCampo id={'error-causa-' + fila.id} texto={error('causa')} />
           </label>
@@ -317,7 +317,7 @@ function NuevaPrenda({ actorId, ceremoniaId, ceremonia, responsables, alGuardar 
   }}>
     <h3 className="font-heading text-lg font-semibold">Agregar una prenda</h3>
     <label className={etiqueta} htmlFor="finalidad">¿Para qué es?
-      <input id="finalidad" placeholder="Togas de los graduandos" name="finalidad" autoComplete="off" className={control} maxLength={120} onChange={() => corregir('finalidad')} aria-invalid={Boolean(errores.finalidad || servidor.finalidad)} />
+      <input id="finalidad" placeholder="Escribe para qué es" name="finalidad" autoComplete="off" className={control} maxLength={120} onChange={() => corregir('finalidad')} aria-invalid={Boolean(errores.finalidad || servidor.finalidad)} />
       <ErrorCampo id="error-finalidad" texto={errores.finalidad || servidor.finalidad} />
     </label>
     <OpcionesClaras id="estado-necesidad" nombre="estado" titulo="¿Se necesita?" opciones={decisiones} valor={estado} alCambiar={valor => { fijarEstado(valor); fijarErrores({}); escritura.olvidar(); }} />
@@ -328,7 +328,7 @@ function NuevaPrenda({ actorId, ceremoniaId, ceremonia, responsables, alGuardar 
     {estado === 'confirmado' && <>
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         <label className={etiqueta + ' content-start'} htmlFor="cantidad-necesidad">Cuántas
-          <input id="cantidad-necesidad" placeholder="50" name="cantidad" inputMode="numeric" autoComplete="off" className={control} onChange={evento => { evento.target.value = soloCantidad(evento.target.value); corregir('cantidad'); }} aria-invalid={Boolean(errores.cantidad || servidor.cantidad)} />
+          <input id="cantidad-necesidad" placeholder="Escribe la cantidad" name="cantidad" inputMode="numeric" autoComplete="off" className={control} onChange={evento => { evento.target.value = soloCantidad(evento.target.value); corregir('cantidad'); }} aria-invalid={Boolean(errores.cantidad || servidor.cantidad)} />
           <ErrorCampo id="error-cantidad-necesidad" texto={errores.cantidad || servidor.cantidad} />
         </label>
         <label className={etiqueta + ' content-start'} htmlFor="plazo-necesidad">Para cuándo<CampoFecha id="plazo-necesidad" name="plazo" onChange={() => corregir('plazo')} /><ErrorCampo id="error-plazo-necesidad" texto={servidor.plazo} /></label>

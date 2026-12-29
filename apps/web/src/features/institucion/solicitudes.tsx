@@ -107,7 +107,7 @@ function FichaSolicitud({ portal, id }: { portal: Portal; id: string }) {
       <EnlaceWhatsApp portal={portal} texto={`Hola. Escribo de ${institucion.nombre} por la solicitud ${solicitud.numero}.`} />
       {abierta && <Boton variante="outline" icono={Undo2} disabled={retiro.ocupado} onClick={() => confirmar(true)}>{retiro.ocupado ? 'Retirando…' : 'Retirar la solicitud'}</Boton>}
     </div>
-    <Confirmacion abierta={confirmando} cambiar={confirmar} titulo="¿Retirar la solicitud?" descripcion="Master Express deja de revisarla. Si la necesitas otra vez, tendrás que enviar una nueva." accion="Retirar"
+    <Confirmacion abierta={confirmando} cambiar={confirmar} titulo="¿Retirar la solicitud?" descripcion="Master Express deja de revisarla. Si la necesitas otra vez, tendrás que enviar una nueva." accion="Retirar" peligro
       confirmar={() => { confirmar(false); void retiro.enviarSinClave(() => enviar(`${portal.ruta}/solicitudes/${id}/retiro`, {}, respuestaSolicitud), () => { void refrescar(); avisar.exito('Retiramos tu solicitud.', 'Master Express ya no la revisa. Si la necesitas otra vez, envía una nueva.'); }); }} />
   </>;
 }
@@ -123,7 +123,7 @@ function Responder({ portal, solicitud, turno }: { portal: Portal; solicitud: De
     void envio.enviar({ texto: texto.trim() }, cuerpo => enviar(`${portal.ruta}/solicitudes/${solicitud.id}/respuesta`, cuerpo, respuestaSolicitud, ['texto']), () => { void refrescar(); avisar.exito(turno ? 'Enviamos tu respuesta.' : 'Enviamos tu mensaje.', `Master Express lo revisa y te responde ${dondeResponde(solicitud.tipo)}.`); });
   }
   return <form noValidate className="grid gap-4" onSubmit={guardar}>
-    <CampoTexto etiqueta={turno ? 'Tu respuesta' : '¿Quieres agregar algo?'} ejemplo={turno ? 'Sí, la segunda es a las 2 de la tarde' : 'El lugar ya quedó confirmado'} maxLength={1000} value={texto} disabled={envio.ocupado || envio.incierto}
+    <CampoTexto etiqueta={turno ? 'Tu respuesta' : '¿Quieres agregar algo?'} indicacion={turno ? 'Escribe la respuesta' : 'Escribe el mensaje'} maxLength={1000} value={texto} disabled={envio.ocupado || envio.incierto}
       onChange={evento => { escribir(evento.target.value); marcar(''); }} error={falta || envio.errores.texto} />
     <AccionesEnvio envio={envio} accion={turno ? 'Enviar respuesta' : 'Enviar mensaje'} ocupadoTexto="Enviando…" />
   </form>;
@@ -143,7 +143,7 @@ export function Escribir({ portal, tipo, cerrar, alEnviar }: { portal: Portal; t
   }
   return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo="Hacer una pregunta" descripcion="Master Express te responde aquí y por correo.">
     <form noValidate className="grid gap-4" onSubmit={guardar}>
-      <CampoTexto etiqueta="Cuéntanos qué necesitas" ejemplo="¿Hasta cuándo puedo corregir el listado?" maxLength={1000} value={mensaje} disabled={envio.ocupado || envio.incierto}
+      <CampoTexto etiqueta="Cuéntanos qué necesitas" indicacion="Escribe tu pregunta" maxLength={1000} value={mensaje} disabled={envio.ocupado || envio.incierto}
         onChange={evento => { escribir(evento.target.value); marcar(''); }} error={falta || envio.errores['datos.mensaje']} />
       <AccionesEnvio envio={envio} accion="Enviar pregunta" ocupadoTexto="Enviando…" cancelar={cerrar} />
     </form>

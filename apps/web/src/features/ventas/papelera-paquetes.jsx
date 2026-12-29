@@ -39,7 +39,7 @@ export default function PapeleraPaquetes({ actorId }) {
       descripcion="Consulta los paquetes retirados y restáuralos al catálogo como inactivos." />
     {pendiente && <p role="status">La papelera de paquetes aún no está habilitada en este entorno.</p>}
     {!pendiente && <form {...formulario} className="panel-filtros">
-      <label>Buscar paquete<Input placeholder="Toga y birrete" name="buscar" type="search" maxLength={120} /></label>
+      <label>Buscar paquete<Input placeholder="Busca por nombre" name="buscar" type="search" maxLength={120} /></label>
       <label>Retirado desde<CampoFecha name="desde" /></label>
       <label>Retirado hasta<CampoFecha name="hasta" aria-invalid={rangoInvalido} /></label>
       {modificado && <Button type="reset" variant="outline">Limpiar filtros</Button>}

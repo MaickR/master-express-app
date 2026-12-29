@@ -41,7 +41,7 @@ export function ColaProduccion({ actorId, filtros, alAbrir, alFiltrar, alPaginar
     <CifrasPrendas datos={datos?.prendas} ambito={filtros.q ? `en lo que buscaste («${filtros.q}»)` : 'para tus ceremonias de hoy y las que vienen'} />
     <form className="panel-busqueda" onSubmit={evento => { evento.preventDefault(); alFiltrar({ q: String(new FormData(evento.currentTarget).get('q') ?? '').trim(), pagina: '' }); }}>
       <label className="!text-base" htmlFor="buscar-produccion">Institución, ceremonia o prenda
-        <input id="buscar-produccion" name="q" type="search" placeholder="Toga, Colegio San José" defaultValue={filtros.q || ''} className={control} autoComplete="off" />
+        <input id="buscar-produccion" name="q" type="search" placeholder="Busca por nombre" defaultValue={filtros.q || ''} className={control} autoComplete="off" />
       </label>
       <button type="submit" className={primario}>Buscar</button>
     </form>

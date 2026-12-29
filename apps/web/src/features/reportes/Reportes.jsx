@@ -252,7 +252,7 @@ function InformeGraduandos({ actorId }) {
       columnas={['Identificador', 'Nombre', 'Vinculado', 'Inscripciones']} consultar={listarGraduandos}
       mostrar={fila => <><p className="break-words font-semibold">{fila.nombre_completo}</p><p className="text-sm text-muted-foreground">{fila.vinculado ? 'Cuenta vinculada' : 'Sin vínculo de cuenta'}</p></>}
       presentar={datos => datos.filas.map(fila => [String(fila.id), fila.nombre, fila.vinculado ? 'Sí' : 'No', fila.inscripciones])}>
-      <label>Buscar graduando<Input placeholder="María Gómez" name="buscar" type="search" maxLength={150} /></label>
+      <label>Buscar graduando<Input placeholder="Busca por nombre" name="buscar" type="search" maxLength={150} /></label>
       <label>Institución<select name="institucion_id" className={estilo}><option value="">Todas</option>
         {instituciones.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre}</option>)}
       </select></label>
