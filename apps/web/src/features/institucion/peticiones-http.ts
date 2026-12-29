@@ -10,9 +10,9 @@ export async function leer<T extends z.ZodTypeAny>(ruta: string, contrato: T, si
 }
 
 /** Envía un cuerpo JSON y valida la respuesta. Sin conexión no sale nada del equipo. */
-export async function enviar<T extends z.ZodTypeAny>(ruta: string, cuerpo: object, contrato: T, campos: readonly string[] = []): Promise<z.infer<T>> {
+export async function enviar<T extends z.ZodTypeAny>(ruta: string, cuerpo: object, contrato: T, campos: readonly string[] = [], espera = 30000): Promise<z.infer<T>> {
   if (!navigator.onLine) throw new ErrorSesion(0);
-  const signal = AbortSignal.timeout(30000);
+  const signal = AbortSignal.timeout(espera);
   await solicitar('/sanctum/csrf-cookie', signal);
   const respuesta = await solicitar(ruta, signal, cuerpo, campos);
   if (respuesta.status === 204) return undefined;

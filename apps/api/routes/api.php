@@ -16,10 +16,13 @@ use App\Http\Controllers\Institucion\PortalController;
 use App\Http\Controllers\Institucion\SolicitudesController;
 use App\Http\Controllers\InstitucionesController;
 use App\Http\Controllers\InventarioTallerController;
+use App\Http\Controllers\MediosDePagoController;
 use App\Http\Controllers\MiGraduacionController;
 use App\Http\Controllers\MiPerfilController;
 use App\Http\Controllers\MiSesionController;
 use App\Http\Controllers\PagosGastosController;
+use App\Http\Controllers\PagosGraduandoController;
+use App\Http\Controllers\PagosReportadosController;
 use App\Http\Controllers\PaquetesController;
 use App\Http\Controllers\PeticionesController;
 use App\Http\Controllers\ProduccionTallerController;
@@ -252,8 +255,36 @@ Route::middleware('auth:web')->prefix('mi-graduacion')->name('mi-graduacion.')->
         Route::post('/busqueda', 'buscar')->middleware('throttle:10,10,graduando-busqueda:')->name('buscar');
         Route::post('/ceremonias/{registro}/entendido', 'entender')->whereNumber('registro')->middleware('throttle:30,1,graduando-entendido:')->name('entender');
         Route::post('/celular', 'celular')->middleware('throttle:10,1,graduando-celular:')->name('celular');
-        Route::get('/compras', 'compras')->middleware('throttle:120,1,graduando-compras:')->name('compras');
     });
+    Route::controller(PagosGraduandoController::class)->group(function (): void {
+        Route::middleware('throttle:240,1,graduando-compras:')->group(function (): void {
+            Route::get('/compras', 'compras')->name('compras');
+            Route::get('/paquetes', 'paquetes')->name('paquetes');
+            Route::get('/medios-de-pago', 'medios')->name('medios');
+            Route::get('/medios-de-pago/qr', 'qr')->name('qr');
+            Route::get('/reportes/{reporte}/comprobante', 'comprobante')->whereNumber('reporte')->name('comprobante');
+        });
+        Route::middleware('throttle:20,1,graduando-pagos:')->group(function (): void {
+            Route::post('/pedidos', 'pedir')->name('pedir');
+            Route::post('/pedidos/{pedido}/cierre', 'desistir')->whereNumber('pedido')->name('desistir');
+            Route::post('/reportes', 'reportar')->name('reportar');
+            Route::post('/reportes/{reporte}/correccion', 'corregir')->whereNumber('reporte')->name('corregir');
+            Route::post('/reportes/{reporte}/entendido', 'entendido')->whereNumber('reporte')->name('entendido');
+        });
+    });
+});
+
+Route::middleware('auth:web')->prefix('administracion/medios-de-pago')->controller(MediosDePagoController::class)->group(function (): void {
+    Route::get('/', 'index')->middleware('throttle:60,1,medios-de-pago:');
+    Route::get('/{medio}/qr', 'qr')->whereNumber('medio')->middleware('throttle:60,1,medios-de-pago:');
+    Route::post('/', 'guardar')->middleware('throttle:8,1,cambiar-medio-de-pago:');
+});
+
+Route::middleware('auth:web')->prefix('comercial/pagos-reportados')->controller(PagosReportadosController::class)->group(function (): void {
+    Route::get('/', 'index')->middleware('throttle:120,1,pagos-reportados:');
+    Route::get('/{reporte}', 'show')->whereNumber('reporte')->middleware('throttle:120,1,pagos-reportados:');
+    Route::get('/{reporte}/comprobante', 'comprobante')->whereNumber('reporte')->middleware('throttle:120,1,pagos-reportados:');
+    Route::post('/{reporte}/respuesta', 'resolver')->whereNumber('reporte')->middleware('throttle:60,1,responder-pago:');
 });
 
 Route::get('/administracion/comunicaciones/historial', [DecisionInstitucionalController::class, 'historialComunicaciones'])->middleware(['auth:web', 'throttle:60,1']);

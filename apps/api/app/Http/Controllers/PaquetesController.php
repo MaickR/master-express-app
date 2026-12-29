@@ -143,7 +143,8 @@ class PaquetesController extends Controller
             $vigente = $this->buscar($paquete, bloquear: true);
             abort_if($vigente->revision !== (int) $request->validated('revision'), 409, 'El paquete cambió. Revisa la versión vigente.');
             $referenciado = Schema::hasTable('ventas') ? DB::table('ventas')->where('paquete_id', $vigente->id)->exists()
-                || (Schema::hasTable('lineas_venta') && DB::table('lineas_venta')->where('paquete_id', $vigente->id)->exists()) : null;
+                || (Schema::hasTable('lineas_venta') && DB::table('lineas_venta')->where('paquete_id', $vigente->id)->exists())
+                || DB::table('pedidos')->where('paquete_id', $vigente->id)->exists() : null;
             if ($papeleraDisponible) {
                 abort_if($vigente->retirado_en !== null, 409, 'El paquete ya está en la papelera.');
                 $vigente->forceFill(['retirado_en' => now()]);

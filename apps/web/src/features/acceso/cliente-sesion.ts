@@ -100,6 +100,9 @@ export async function solicitar(
     headers.set('X-XSRF-TOKEN', csrfVerificado ?? leerCsrf());
   }
 
+  const texto = cuerpo ? JSON.stringify(cuerpo) : undefined;
+  // Una foto por datos móviles tarda más que un formulario.
+  const espera = texto && texto.length > 200000 ? 90000 : 12000;
   let respuesta: Response;
   try {
     respuesta = await enSesion(() => fetch(origen + ruta, {
@@ -108,8 +111,8 @@ export async function solicitar(
       credentials: 'include',
       cache: 'no-store',
       redirect: 'error',
-      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
-      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+      body: texto,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(espera)]),
     }));
   } catch {
     throw new ErrorSesion(0);

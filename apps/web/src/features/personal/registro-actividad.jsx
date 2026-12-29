@@ -36,6 +36,7 @@ const acciones = {
   'corregir-documento': 'Corrigió su documento', 'cambiar-celular': 'Cambió su celular',
   cuenta_existente: 'Avisó que el correo ya tenía cuenta',
   automatico: 'La cuenta se unió sola: coincidían el documento y el correo', confirmado: 'Vinculó una cuenta', anulado: 'Anuló el vínculo', asignar: 'Asignó al vendedor', retirar: 'Retiró la asignación',
+  pago_reportado: 'Avisó la respuesta a un pago', medio_de_pago: 'Avisó un cambio de los medios de pago', 'vender-portal': 'Compró un paquete en el portal',
   vender: 'Registró una venta', abonar: 'Registró un recibo', confirmar: 'Confirmó el recaudo', pagar: 'Confirmó el pago del gasto',
   aprobada: 'Aprobó la solicitud', rechazada: 'No aprobó la solicitud',
   'otp_registro-institucion': 'Procesó la verificación institucional', 'otp_registro-graduando': 'Procesó la verificación del graduando',

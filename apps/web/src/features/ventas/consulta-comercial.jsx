@@ -12,6 +12,7 @@ import ImportesVenta from './importes-venta';
 const RUTA = '/api/comercial/ventas';
 
 function Autoria({ fila }) {
+  if (fila.origen === 'portal') return <span className="block text-sm text-muted-foreground">Portal · La compró el graduando, sin vendedor</span>;
   return <span className="block text-sm text-muted-foreground">
     {fila.vendedor} · Cuenta {fila.vendedor_id} · {!fila.cuenta_activa ? 'Cuenta suspendida' :
       fila.rol_vendedor ? 'Vendedor activo' : 'Sin rol Vendedor'}
@@ -31,7 +32,7 @@ export function Ventas({ actorId, periodo = {}, atencion = '', alFiltrarAtencion
           formulario.onChange(evento);
         }} onReset={() => { validar(false); formulario.onReset(); }}>
         <label className="grid min-w-0 gap-1.5 text-sm font-medium">Vendedor que registró la venta
-          <Input className="min-h-11" name="vendedor" type="search" maxLength={150} placeholder="Busca por nombre" />
+          <Input className="min-h-11" name="vendedor" type="search" maxLength={150} placeholder="Busca por nombre o Portal" />
         </label>
         <label className="grid min-w-0 gap-1.5 text-sm font-medium">Cuenta interna
           <Input placeholder="Escribe el número" name="vendedor_id" inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} aria-invalid={invalida} aria-describedby={invalida ? "error-cuenta" : undefined} />

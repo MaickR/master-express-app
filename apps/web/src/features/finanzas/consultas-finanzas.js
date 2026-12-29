@@ -140,7 +140,7 @@ export function useNavegacionFinanciera(actorId) {
   const navegar = useNavigate();
   const cliente = useQueryClient();
   const params = new URLSearchParams(ubicacion.search);
-  const vista = ['ventas', 'recaudos', 'gastos', 'conciliacion'].includes(params.get('vista')) ? params.get('vista') : 'panel';
+  const vista = ['ventas', 'recaudos', 'pagos', 'gastos', 'conciliacion'].includes(params.get('vista')) ? params.get('vista') : 'panel';
   const clave = ubicacion.state?.finanzas ?? ubicacion.key;
   const llave = id => ['contexto-finanzas', actorId, id];
   const contexto = cliente.getQueryData(llave(clave));

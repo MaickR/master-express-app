@@ -4,7 +4,7 @@ import {
   Users, CalendarDays, DollarSign, GraduationCap,
   Shield, Factory,
   ClipboardList, BarChart3, Wallet, PiggyBank, Home, Mail, Trash2,
-  ArrowUpRight, Building2, Inbox, Link2, Boxes, UserRoundCheck
+  ArrowUpRight, Building2, Inbox, Link2, Boxes, QrCode, UserRoundCheck
 } from "lucide-react";
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
@@ -30,6 +30,7 @@ import GestionCorreos from "@/features/correo/GestionCorreos";
 import AdminSolicitudes from "@/features/institucion/admin-solicitudes";
 import AdminInstituciones from "@/features/institucion/admin-instituciones";
 import VinculacionGraduandos from "@/features/paneles/VinculacionGraduandos.jsx";
+import MediosDePago from './medios-de-pago';
 import GraduandosPorUnir from '@/features/graduandos/admin-por-unir';
 import ConcesionesTaller from "@/features/taller/concesiones-taller";
 import SupervisionTaller from "@/features/taller/supervision-taller";
@@ -39,6 +40,7 @@ const TABS = [
   { id: "panel",         label: "Panel Principal",     icon: Home,          group: "inicio" },
   { id: "eventos",       label: "Eventos",              icon: CalendarDays,  group: "gestion" },
   { id: "precios",       label: "Paquetes",             icon: DollarSign,    group: "gestion" },
+  { id: "medios-de-pago", label: "Medios de pago",      icon: QrCode,        group: "financiero" },
   { id: "gastos",        label: "Gastos",               icon: Wallet,        group: "financiero" },
   { id: "resumen",       label: "Resumen Financiero",   icon: PiggyBank,     group: "financiero" },
   { id: "registros",     label: "Registros de Graduandos", icon: ClipboardList, group: "datos" },
@@ -98,6 +100,7 @@ export default function AdminDashboard({ identidad }) {
       case "panel":           return <PanelHome actorId={identidad.id} onNavigate={navegar} />;
       case "eventos":         return <GestionEventos actorId={identidad.id} estadoInicial={contexto ? "" : filtroPendiente} ambitoInicial={contexto} navegar={navegar} regreso={regresoEvento} />;
       case "precios":         return <GestionPrecios actorId={identidad.id} />;
+      case "medios-de-pago":  return <MediosDePago actorId={identidad.id} />;
       case "gastos":          return <GestionGastos actorId={identidad.id} contexto={contexto} />;
       case "resumen":         return <ResumenFinanciero actorId={identidad.id} navegar={navegar} atencionInicial={filtroPendiente} />;
       case "registros":       return <GestionGraduandos actorId={identidad.id} contexto={contexto} etiquetasContexto={etiquetasContexto} />;
@@ -128,7 +131,7 @@ export default function AdminDashboard({ identidad }) {
             navegar('eventos');
             fijarRegresoEvento(origenEvento);
           }}>Volver al detalle del evento</button>}
-        {activeTab !== "panel" && activeTab !== "cuentas-internas" && activeTab !== "acceso-taller" && activeTab !== "produccion-taller" && activeTab !== "inventario-taller" && <h1 className="sr-only" tabIndex={-1}>{activeTabDef?.label}</h1>}
+        {activeTab !== "panel" && activeTab !== "cuentas-internas" && activeTab !== "acceso-taller" && activeTab !== "produccion-taller" && activeTab !== "inventario-taller" && activeTab !== "medios-de-pago" && <h1 className="sr-only" tabIndex={-1}>{activeTabDef?.label}</h1>}
         {conexion.red && !conexion.apiInaccesible ? renderContent() : <ConsultaAdministrativaLocal copia={sincronizacion.copia} />}
       </div>
     </PanelOperativo>

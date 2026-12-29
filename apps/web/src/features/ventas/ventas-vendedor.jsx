@@ -13,6 +13,7 @@ import { EstadoConsulta, FiltrosVendedor, PaginasConsulta, useListado, VolverAlO
 import RevisionVenta, { ResultadoVenta } from './revision-venta';
 import FormularioAbono from './formulario-abono';
 import { porResolver } from './sincronizar-borradores';
+import { Aviso } from '@/shared/components/aviso';
 import { CampoFecha } from '@/shared/components/campo-fecha';
 import { EncabezadoTarjeta } from '@/shared/components/composicion-operativa';
 
@@ -101,6 +102,7 @@ function Listado({ actorId }) {
           <div><dt>Total vendido</dt><dd className="font-semibold">{formatoCOP(fila.precio_cop)}</dd></div>
           <div><dt>Saldo por recaudar</dt><dd className="font-semibold">{formatoCOP(fila.saldo_cop)}</dd></div>
         </dl>
+        <PagoReportado pago={fila.pago_reportado} />
         <Button asChild variant="outline"><Link to={rutaVendedor('ventas', { venta_id: fila.id })}
           state={{ origen: { seccion: 'ventas', url: listado.url, estado: listado.estado } }}>Consultar venta</Link></Button>
       </div>
@@ -108,6 +110,13 @@ function Listado({ actorId }) {
     <PaginasConsulta listado={listado} datos={datos} ocupado={consulta.isFetching} etiqueta="Páginas de ventas" />
     </>}</div>
   </section>;
+}
+
+/** El graduando ya avisó un pago desde su portal: el vendedor no debe registrarlo otra vez. */
+function PagoReportado({ pago, detalle = false }) {
+  if (!pago) return null;
+  return <Aviso tono="info" className="w-full">{pago.cantidad === 1 ? 'El graduando avisó un pago' : `El graduando avisó ${pago.cantidad} pagos`} de {formatoCOP(pago.importe_cop)}.
+    {' '}<span className="font-normal">{detalle ? 'Finanzas lo está verificando y todavía no baja el saldo. No registres ese mismo dinero como abono.' : 'Finanzas lo está verificando. No lo registres otra vez.'}</span></Aviso>;
 }
 
 function Recibos({ actorId }) {
@@ -211,6 +220,7 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
         <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Revisar borradores de abono</Link>}
       {ubicacion.state?.abonoPendiente && !pendiente && <p role="status">La venta quedó registrada.
         {' '}<Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Revisar el estado del abono</Link></p>}
+      <PagoReportado pago={ficha.pago_reportado} detalle />
       {pendiente ? <p role="status">Revisa el resultado del abono antes de continuar. <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Operaciones pendientes</Link></p> :
         ficha.maximo_cop === '0' ? <p role="status">{ficha.saldo_cop === '0' ? 'El recaudo está confirmado.' : 'Ya se registró el total. Finanzas debe verificar los abonos.'}</p> :
         abierto ? (borradorId && !borrador ? <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Revisar operación en el dispositivo</Link> :

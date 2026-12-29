@@ -10,7 +10,7 @@ const guias = {
   finanzas: {
     titulo: 'Finanzas',
     proposito: 'Compruebas el dinero recibido, registras el pago de gastos ya creados y consultas la caja y la cartera.',
-    modulos: ['Recaudos por verificar y su historial', 'Ventas y cartera', 'Gastos pendientes de pago', 'Conciliación y sus archivos'],
+    modulos: ['Pagos que avisan los graduandos en su portal', 'Recaudos por verificar y su historial', 'Ventas y cartera', 'Gastos pendientes de pago', 'Conciliación y sus archivos'],
   },
   vendedor: {
     titulo: 'Vendedor',
@@ -20,7 +20,7 @@ const guias = {
   administrador: {
     titulo: 'Administración',
     proposito: 'Administras cuentas, programación, catálogo y gastos. No confirmas recaudos ni registras el pago de un gasto.',
-    modulos: ['Cuentas y roles', 'Instituciones, eventos y ceremonias', 'Graduandos y paquetes', 'Gastos e informes'],
+    modulos: ['Cuentas y roles', 'Instituciones, eventos y ceremonias', 'Graduandos y paquetes', 'Medios de pago del portal', 'Gastos e informes'],
   },
   colaborador: {
     titulo: 'Colaborador',
@@ -30,7 +30,7 @@ const guias = {
   graduando: {
     titulo: 'Graduando',
     proposito: 'Este es el lugar de tu graduación con Master Express.',
-    modulos: ['Inicio: fecha, hora y lugar de tu ceremonia', 'Mi compra: lo que compraste, tus abonos y tu saldo', 'Mi perfil: tu celular, tu correo y tu contraseña'],
+    modulos: ['Inicio: fecha, hora y lugar de tu ceremonia', 'Mi compra: tus paquetes, tus pagos y tu saldo', 'Mi perfil: tu celular, tu correo y tu contraseña'],
   },
   institucion: {
     titulo: 'Institución',
@@ -114,7 +114,7 @@ const ayudas = {
   'cuentas-internas': ['Ayuda de cuentas internas', 'Creas cuentas del personal, asignas su rol y administras su acceso.', 'Entrega la contraseña temporal por un canal privado. Suspender o cambiar el rol cierra las sesiones.'],
   'gastos-admin': ['Ayuda de gastos', 'Registras, corriges o anulas los gastos de la operación.', 'El pago lo registra Finanzas. Un gasto pagado ya no se edita.'],
   eventos: ['Ayuda de eventos', 'Programas eventos y ceremonias por institución y sede.', 'Cancelar un evento detiene las ventas nuevas de sus ceremonias.'],
-  paquetes: ['Ayuda de paquetes', 'Defines los paquetes, su precio y sus componentes.', 'Cambiar un precio no modifica las ventas ya registradas.'],
+  paquetes: ['Ayuda de paquetes', 'Defines los paquetes, su precio, sus componentes, cuántas fotos traen y si se venden en el portal.', 'Cambiar un precio no modifica las ventas ya registradas.'],
   reportes: ['Ayuda de reportes', 'Consultas y descargas informes de la operación.', 'Cada archivo dice su período o corte y se genera con una consulta nueva.'],
   'resumen-financiero': ['Ayuda del resumen financiero', 'Reúne ventas, recaudos, cartera y gastos del período elegido.', 'Ventas y abonos van por fecha de registro; recaudos por confirmación y pagos por fecha efectiva.'],
   asignaciones: ['Ayuda de asignaciones', 'Asignas vendedores a inscripciones y ceremonias.', 'Reasignar no cambia el autor de las ventas anteriores.'],
@@ -123,7 +123,9 @@ const ayudas = {
   solicitudes: ['Ayuda de solicitudes', 'Reúnes lo que piden las instituciones: cuentas nuevas, graduaciones y cambios.', 'Antes de dar acceso, comprueba a la persona por un teléfono público, no por el que vino en la solicitud.'],
   vinculacion: ['Ayuda de vinculación', 'Relacionas la cuenta de un graduando con su registro operativo.', 'Confirma la persona antes de vincular. Una vinculación errónea expone datos ajenos.'],
   'portal-graduando': ['Ayuda de Inicio', 'Aquí ves qué sigue: tu ceremonia, con fecha, hora y lugar, o cómo encontrarla si tu cuenta no está unida.', 'Si cambia la fecha, la hora o el lugar, sale un aviso con lo de antes y lo de ahora hasta que toques «Entendido».'],
-  'compra-graduando': ['Ayuda de Mi compra', 'Aquí ves cada compra con lo que incluye, el total, lo pagado y el saldo.', 'El saldo solo baja con los abonos que Master Express ya confirmó.'],
+  'compra-graduando': ['Ayuda de Mi compra', 'Aquí ves cada compra, compras paquetes de fotos y avisas tus pagos.', 'Paga desde tu banco y avísanos con el número del comprobante. El saldo baja cuando Master Express encuentra el dinero.'],
+  'pagos-por-verificar': ['Ayuda de Pagos por verificar', 'Son los pagos que los graduandos avisaron desde su portal. Todavía no cuentan como dinero recibido.', 'Búscalo en el banco, escribe el valor que ves y mira si el vendedor ya lo había registrado.'],
+  'medios-de-pago': ['Ayuda de Medios de pago', 'Defines el QR, la cuenta y el enlace que ven los graduandos para pagar.', 'Compara el número y el titular con el banco antes de guardar. Cada cambio pide tu contraseña y queda en el historial.'],
   'graduandos-por-unir': ['Ayuda de Graduandos por unir', 'Cada tarjeta compara lo que escribió la persona con lo que dice el listado. Las que coinciden en documento y correo se unen solas.', 'Antes de tocar «Unir», mira el motivo de la diferencia: quien quede unido ve la ceremonia y la compra de esa persona.'],
   'portal-institucion': ['Ayuda de Inicio', 'Aquí ves tu próxima graduación y lo que falta por hacer. Toca una cifra para abrir su lista.', 'Empieza por «Por atender»: cada fila te lleva al lugar exacto.'],
   'graduaciones-institucion': ['Ayuda de graduaciones', 'Una graduación es el día. Cada acto de ese día es una ceremonia.', 'Las que están «En revisión» todavía no tienen fecha firme.'],

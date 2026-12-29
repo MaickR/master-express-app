@@ -43,7 +43,7 @@ class PortalGraduandoTest extends CasoMySql
             $this->como($this->cuenta($rol))->getJson('/api/mi-graduacion/compras')->assertForbidden();
         }
         config(['comercial.habilitado' => false]);
-        $this->como($cuenta)->getJson('/api/mi-graduacion/compras')->assertOk()->assertExactJson(['data' => ['disponible' => false, 'ventas' => []]]);
+        $this->como($cuenta)->getJson('/api/mi-graduacion/compras')->assertOk()->assertExactJson(['data' => ['disponible' => false, 'se_puede_pagar' => false, 'ventas' => [], 'pedidos' => []]]);
     }
 
     public function test_cambia_su_celular_y_no_toca_el_del_listado(): void

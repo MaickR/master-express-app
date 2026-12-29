@@ -33,7 +33,7 @@ export default function PortalGraduando({ identidad }: { identidad: Identidad })
   const ir = (destino: Destino) => fijar(new URLSearchParams(Object.entries(destino)
     .filter(([clave, dato]) => dato !== undefined && dato !== '' && !(clave === 'seccion' && dato === 'inicio')).map(([clave, dato]) => [clave, String(dato)])));
 
-  const pantalla = [datos?.autorizacion.pendiente, datos?.union === 'unida', seccion, valor('buscar')].join('|');
+  const pantalla = [datos?.autorizacion.pendiente, datos?.union === 'unida', seccion, valor('buscar'), valor('ver'), valor('pagar'), valor('corregir'), valor('enviado')].join('|');
   useEffect(() => { titulo.current?.focus(); }, [pantalla]);
 
   const portal: Portal | null = datos ? {

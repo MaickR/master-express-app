@@ -9,7 +9,6 @@ use App\Models\EventoDeCuenta;
 use App\Models\User;
 use App\Servicios\AutorizacionDeDatos;
 use App\Servicios\Celular;
-use App\Servicios\ComprasDeGraduando;
 use App\Servicios\DocumentoDeIdentidad;
 use App\Servicios\PortalGraduando;
 use Illuminate\Http\JsonResponse;
@@ -119,13 +118,6 @@ class MiGraduacionController extends Controller
         });
 
         return response()->json(['celular' => $datos['celular']], headers: self::SIN_CACHE);
-    }
-
-    public function compras(Request $request, ComprasDeGraduando $compras): JsonResponse
-    {
-        $cuenta = $this->portal->exigirCuenta($request->user());
-
-        return response()->json(['data' => $compras->todo($cuenta)], headers: self::SIN_CACHE);
     }
 
     /** @return array<string, mixed> */

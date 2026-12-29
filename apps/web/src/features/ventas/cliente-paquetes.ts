@@ -17,6 +17,8 @@ const contratoPaquete = z.object({
   moneda: z.literal('COP'),
   componentes: z.array(z.object({ tipo: z.enum(['producto', 'servicio']), nombre: z.string(), cantidad: z.number().int().positive() })),
   activo: z.boolean(),
+  // Sin definir no es cero: nadie ha dicho cuántas fotos trae.
+  fotos_digitales: z.number().int().nullish(), fotos_impresas: z.number().int().nullish(), vende_portal: z.boolean().optional(),
   retirado_en: z.string().datetime().nullish(),
   revision: z.number().int(),
   actualizado_en: z.string().datetime().nullable(),
@@ -28,7 +30,11 @@ const contratoListado = z.object({
 });
 
 export type Paquete = z.infer<typeof contratoPaquete>;
-type DatosPaquete = { nombre: string; descripcion: string | null; precio: string };
+type DatosPaquete = { nombre: string; descripcion: string | null; precio: string; fotos_digitales: number | null; fotos_impresas: number | null; vende_portal: boolean };
+
+export const cuantasFotos = (cantidad?: number | null) => cantidad ?? 'Sin definir';
+/** Una prenda tiene que pasar por Taller antes de la ceremonia. */
+export const traePrenda = (componentes: { nombre: string }[]) => componentes.some(uno => /toga|birrete|estola/i.test(uno.nombre));
 
 async function leer<T>(respuesta: Response, contrato: z.ZodType<T>): Promise<T> {
   const resultado = contrato.safeParse(await respuesta.json().catch(() => null));
@@ -54,7 +60,7 @@ async function guardar(destino: string, datos: object) {
   const signal = AbortSignal.timeout(15000);
   await solicitar('/sanctum/csrf-cookie', signal);
   return leer(
-    await solicitar(destino, signal, datos, ['referencia', 'nombre', 'descripcion', 'precio', 'revision', 'activo']),
+    await solicitar(destino, signal, datos, ['referencia', 'nombre', 'descripcion', 'precio', 'revision', 'activo', 'fotos_digitales', 'fotos_impresas', 'vende_portal']),
     z.object({ data: contratoPaquete }),
   );
 }

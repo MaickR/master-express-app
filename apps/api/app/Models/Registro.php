@@ -18,13 +18,15 @@ class Registro extends Model
 
     private const array PRENDAS = ['cubiertas_preparacion', 'custodias_taller', 'salidas_taller'];
 
-    /** Con venta, prendas o cuenta: la institución no la quita ni la mueve sola. @param Builder<Registro> $registros */
+    /** Con cuenta, venta, pedido, pago por verificar o prendas: la institución no la quita ni la mueve sola. @param Builder<Registro> $registros */
     #[Scope]
     protected function comprometidos(Builder $registros): void
     {
         $registros->where(function (Builder $alguno): void {
             $alguno->whereExists(fn ($cuenta) => $cuenta->from('vinculos_de_graduandos')->whereColumn('vinculos_de_graduandos.graduando_id', 'registros.graduando_id')
                 ->where('vinculos_de_graduandos.estado', VinculoGraduando::ACTIVO));
+            $alguno->orWhereExists(fn ($fila) => $fila->from('pedidos')->whereColumn('pedidos.registro_id', 'registros.id')->whereIn('pedidos.id', Pedido::query()->enPie()->select('id')))
+                ->orWhereExists(fn ($fila) => $fila->from('reportes_de_pago')->whereColumn('reportes_de_pago.registro_id', 'registros.id')->whereIn('reportes_de_pago.estado', ReporteDePago::SIN_RESOLVER));
             foreach (['ventas', ...self::PRENDAS] as $tabla) {
                 $alguno->orWhereExists(fn ($fila) => $fila->from($tabla)->whereColumn($tabla.'.registro_id', 'registros.id'));
             }
@@ -39,6 +41,8 @@ class Registro extends Model
         return array_keys(array_filter([
             'una cuenta de graduando unida' => VinculoGraduando::query()->where('graduando_id', $this->graduando_id)->where('estado', VinculoGraduando::ACTIVO)->exists(),
             'ventas' => $tiene('ventas'),
+            'un pedido del portal abierto' => Pedido::query()->where('registro_id', $this->id)->enPie()->exists(),
+            'un pago por verificar' => ReporteDePago::query()->where('registro_id', $this->id)->whereIn('estado', ReporteDePago::SIN_RESOLVER)->exists(),
             'prendas en Taller' => $this->conPrendas(),
         ]));
     }

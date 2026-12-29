@@ -7,6 +7,7 @@ use App\Actions\ConsultarGastos;
 use App\Models\Ceremonia;
 use App\Models\Evento;
 use App\Models\Paquete;
+use App\Models\ReporteDePago;
 use App\Models\User;
 use App\Servicios\AmbitoComercial;
 use App\Servicios\FolioVenta;
@@ -29,6 +30,8 @@ use Illuminate\Validation\ValidationException;
  */
 class ComercialController extends Controller
 {
+    private const string AUTOR = "CASE WHEN ventas.origen = 'portal' THEN 'Portal' ELSE autor.name END";
+
     private function autorizar(User $actor, array $roles): void
     {
         abort_unless($actor->activa && ! $actor->cambio_clave_pendiente && $actor->roles()->whereIn('codigo', $roles)->exists(), 403);
@@ -463,8 +466,9 @@ class ComercialController extends Controller
     {
         $this->autorizar($actor, ['administrador', 'finanzas']);
         // El rol de hoy describe el estado de la cuenta. Nunca determina la autoría.
-        $consulta->join('users as autor', 'autor.id', '=', 'ventas.vendedor_id')
-            ->addSelect('autor.name as vendedor', 'autor.activa as cuenta_activa')
+        // Una venta del portal no tiene vendedor: se conserva y se nombra «Portal».
+        $consulta->leftJoin('users as autor', 'autor.id', '=', 'ventas.vendedor_id')
+            ->selectRaw(self::AUTOR.' as vendedor')->addSelect('autor.activa as cuenta_activa', 'ventas.origen')
             ->selectSub(DB::table('rol_user')->join('roles', 'roles.id', '=', 'rol_user.rol_id')
                 ->whereColumn('rol_user.user_id', 'autor.id')->where('roles.codigo', 'vendedor')
                 ->selectRaw('COUNT(*)'), 'rol_vendedor');
@@ -495,7 +499,7 @@ class ComercialController extends Controller
         if ($request->boolean('historial')) {
             $this->incluirAutoria($consulta, $request->user());
             $consulta->addSelect('ventas.vendedor_id');
-            $this->buscarEn($consulta, ['buscar' => $entrada['vendedor'] ?? null], ['autor.name']);
+            $this->buscarEn($consulta, ['buscar' => $entrada['vendedor'] ?? null], [self::AUTOR]);
             if (isset($entrada['vendedor_id'])) {
                 $consulta->where('ventas.vendedor_id', $entrada['vendedor_id']);
             }
@@ -564,8 +568,8 @@ class ComercialController extends Controller
         $consulta->select(
             'abonos.id', 'abonos.venta_id', 'abonos.serie', 'abonos.referencia_fisica', 'abonos.medio',
             'abonos.created_at', 'abonos.confirmado_en', 'graduandos.nombre_completo as nombre', 'ceremonias.nombre as ceremonia',
-            'vendedor_venta.name as vendedor'
-        )->selectRaw('CAST(abonos.importe_cop AS CHAR) importe_cop')
+        )->selectRaw("CASE WHEN ventas.origen = 'portal' THEN 'Portal' ELSE vendedor_venta.name END as vendedor")
+            ->selectRaw('CAST(abonos.importe_cop AS CHAR) importe_cop')
             ->selectRaw(FolioVenta::sql('ventas.folio').' as folio');
         if (Schema::hasTable('lineas_venta')) {
             $consulta->selectSub(DB::table('lineas_venta')->selectRaw('COUNT(*)')->whereColumn('lineas_venta.venta_id', 'ventas.id'), 'lineas_total');
@@ -655,6 +659,7 @@ class ComercialController extends Controller
         $fila->precio_cop = $this->textoEntero($fila->precio_cop);
         $fila->lineas = $this->lineasDeVenta($venta, $fila);
         $fila->lineas_total = count($fila->lineas);
+        $fila->pago_reportado = $this->pagosReportados([$venta])->get($venta);
         $recibos = DB::table('abonos')->where('venta_id', $venta)
             ->when(isset($entrada['atencion']), fn (Builder $recibos) => $recibos->whereNull('confirmado_en'))
             ->orderByDesc('created_at')->orderByDesc('id')
@@ -752,7 +757,7 @@ class ComercialController extends Controller
                     $venta = (string) Str::uuid();
                     $this->registrarVenta($venta, $actor->id, (int) $datos['registro_id'], $this->lineasPedidas($datos));
                 } elseif ($accion === 'abonar') {
-                    $disponible = (int) $fila->precio_cop - (int) DB::table('abonos')->where('venta_id', $venta)->sum('importe_cop');
+                    $disponible = (int) $fila->precio_cop - (int) DB::table('abonos')->where('venta_id', $venta)->lockForUpdate()->sum('importe_cop');
                     if ((int) $datos['importe_cop'] > $disponible) {
                         throw ValidationException::withMessages(['importe_cop' => "El máximo disponible es $disponible COP."]);
                     }
@@ -844,7 +849,9 @@ class ComercialController extends Controller
     private function adjuntarResumenLineas(Collection $filas): void
     {
         $grupos = $this->gruposDeLineas($filas->pluck('id'));
-        $filas->each(function (object $fila) use ($grupos): void {
+        $reportados = $this->pagosReportados($filas->pluck('id')->all());
+        $filas->each(function (object $fila) use ($grupos, $reportados): void {
+            $fila->pago_reportado = $reportados->get($fila->id);
             $lineas = $grupos->get($fila->id);
             $fila->lineas = $lineas ? $lineas->map(fn (object $linea): array => [
                 'paquete_id' => (int) $linea->paquete_id,
@@ -857,6 +864,14 @@ class ComercialController extends Controller
             ]];
             $fila->lineas_total = count($fila->lineas);
         });
+    }
+
+    /** Lo que el graduando avisó y Finanzas todavía no responde. Sirve para no registrarlo dos veces. No es un abono. @param list<string> $ids */
+    private function pagosReportados(array $ids): Collection
+    {
+        return DB::table('reportes_de_pago')->whereIn('venta_id', $ids)->whereIn('estado', ReporteDePago::SIN_RESOLVER)->groupBy('venta_id')
+            ->selectRaw('venta_id, COUNT(*) cantidad, CAST(SUM(importe_cop) AS CHAR) importe_cop')->get()->keyBy('venta_id')
+            ->map(fn (object $fila): array => ['cantidad' => (int) $fila->cantidad, 'importe_cop' => $this->textoEntero($fila->importe_cop)]);
     }
 
     /** @param  Collection<int, mixed>  $ids */
@@ -902,6 +917,7 @@ class ComercialController extends Controller
             'nombre_paquete' => $linea->nombre_paquete,
             'precio_cop' => $this->textoEntero($linea->precio_cop),
             'componentes' => json_decode($linea->componentes, true, flags: JSON_THROW_ON_ERROR),
+            'fotos_digitales' => $linea->fotos_digitales, 'fotos_impresas' => $linea->fotos_impresas,
         ])->all();
     }
 
@@ -945,6 +961,7 @@ class ComercialController extends Controller
                 'revision_paquete' => $paquete->revision, 'referencia' => $paquete->referencia,
                 'nombre_paquete' => $paquete->nombre, 'precio_cop' => $precio,
                 'componentes' => json_encode($paquete->componentes ?? [], JSON_THROW_ON_ERROR),
+                'fotos_digitales' => $paquete->fotos_digitales, 'fotos_impresas' => $paquete->fotos_impresas,
             ];
         }
         $primera = $filas[0];

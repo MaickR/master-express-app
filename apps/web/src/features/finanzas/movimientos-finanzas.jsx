@@ -197,8 +197,9 @@ function Lineas({ venta, contenida = false }) {
   return <section className={tarjeta}><h2 className={titulo}>Paquetes de la venta</h2>{cuerpo}</section>;
 }
 
+/** El portal vende sin vendedor: se nombra y no lleva cuenta. */
 function Autor({ nombre, id }) {
-  return <>{nombre} <span className="text-xs font-normal text-muted-foreground">· Cuenta {id}</span></>;
+  return id == null ? <>{nombre}</> : <>{nombre} <span className="text-xs font-normal text-muted-foreground">· Cuenta {id}</span></>;
 }
 
 function FichaRecibo({ venta, nav, volver, flujo }) {
@@ -244,7 +245,7 @@ function FichaRecibo({ venta, nav, volver, flujo }) {
 function FichaVenta({ venta, nav, volver }) {
   const { filtros, cambiar } = nav;
   const recibos = venta.recibos;
-  const estado = !venta.cuenta_activa ? 'Cuenta suspendida' : venta.rol_vendedor ? 'Vendedor activo' : 'Sin rol Vendedor';
+  const estado = venta.origen === 'portal' ? 'La compró el graduando en su portal' : !venta.cuenta_activa ? 'Cuenta suspendida' : venta.rol_vendedor ? 'Vendedor activo' : 'Sin rol Vendedor';
   return <>
     <EncabezadoOperativo nivel={1} icono={Wallet} titulo={(venta.folio || 'Venta') + ' · ' + venta.vendedor}
       descripcion={fechaColombiana(venta.created_at) + ' · ' + estado} acciones={volver} />

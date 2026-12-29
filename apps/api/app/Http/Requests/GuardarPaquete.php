@@ -37,6 +37,10 @@ class GuardarPaquete extends FormRequest
             'componentes.*.tipo' => ['required', 'in:producto,servicio'],
             'componentes.*.nombre' => ['required', 'string', 'max:120'],
             'componentes.*.cantidad' => ['required', 'integer:strict', 'between:1,1000000'],
+            // Sin enviar se conservan; en nulo quedan «sin definir».
+            'fotos_digitales' => ['sometimes', 'nullable', 'integer:strict', 'between:0,5000'],
+            'fotos_impresas' => ['sometimes', 'nullable', 'integer:strict', 'between:0,5000'],
+            'vende_portal' => ['sometimes', 'boolean:strict'],
             'nombre' => ['required', 'string', 'max:120'],
             'descripcion' => ['nullable', 'string', 'max:1000'],
             'precio' => ['required', function (string $campo, mixed $valor, Closure $rechazar): void {
