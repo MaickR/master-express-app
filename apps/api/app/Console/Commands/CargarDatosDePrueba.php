@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -88,13 +89,10 @@ class CargarDatosDePrueba extends Command
             }
         });
         $this->hoy = CarbonImmutable::now('America/Bogota')->startOfDay();
-        $ultimoCorreo = (int) DB::table('jobs')->max('id');
+        // * Son avisos de otros días sobre personas inventadas: no se encolan, así no llegan a ningún buzón.
+        Queue::fake();
         try {
-            DB::transaction(function () use ($claves, $ultimoCorreo): void {
-                $this->cargar($claves);
-                // * Son correos de otros días sobre personas inventadas: no llenan el buzón.
-                DB::table('jobs')->where('id', '>', $ultimoCorreo)->delete();
-            });
+            DB::transaction(fn () => $this->cargar($claves));
         } catch (Throwable $error) {
             $this->error('No se cargaron los datos de ejemplo. '.$error->getMessage());
 
