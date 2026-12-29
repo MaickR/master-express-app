@@ -7,6 +7,7 @@ use App\Models\Institucion;
 use App\Models\MovimientoGraduacion;
 use App\Models\Peticion;
 use App\Models\PeticionMensaje;
+use App\Models\Registro;
 use App\Models\Sede;
 use App\Models\User;
 use App\Models\VinculoInstitucional;
@@ -131,6 +132,15 @@ class PedirAMasterExpress
         });
     }
 
+    public function renombrarSede(User $actor, int $institucion, int $sede, string $nombre): Sede
+    {
+        return $this->conVinculo($actor, $institucion, function (VinculoInstitucional $vinculo) use ($sede, $nombre): Sede {
+            abort_unless($vinculo->esPrincipal(), 403, 'Solo el representante principal cambia el nombre de una sede.');
+
+            return $this->instituciones->sedeConOtroNombre(Institucion::query()->lockForUpdate()->findOrFail($vinculo->institucion_id), $sede, $nombre);
+        });
+    }
+
     /** La persona avisó un dato mal al activar su cuenta. Corre dentro de esa transacción. */
     public function avisarDatoMal(VinculoInstitucional $vinculo, string $mensaje, string $operacion): void
     {
@@ -157,6 +167,7 @@ class PedirAMasterExpress
             'representante' => $this->revisarRepresentante($vinculo, $datos),
             'consulta' => null,
             'retiro' => $evento = $this->revisarRetiro($peticion, $vinculo, $datos),
+            'traslado' => $evento = $this->revisarTraslado($peticion, $vinculo, $datos),
         };
         if ($evento) {
             $peticion->forceFill(['evento_id' => $evento->id, 'sede_id' => $evento->sede_id]);
@@ -175,9 +186,7 @@ class PedirAMasterExpress
         if (! $this->ambito->permiteSede($vinculo, (int) $datos['sede_id'])) {
             throw ValidationException::withMessages(['datos.sede_id' => 'Elige una de tus sedes.']);
         }
-        foreach (['fecha', 'fecha_alterna'] as $campo) {
-            $this->exigirFechaFutura($datos[$campo] ?? null, $campo);
-        }
+        $this->exigirFechaFutura($datos['fecha'] ?? null, 'fecha');
         $peticion->sede_id = (int) $datos['sede_id'];
     }
 
@@ -247,15 +256,38 @@ class PedirAMasterExpress
     /** @param array<string, mixed> $datos */
     private function revisarRetiro(Peticion $peticion, VinculoInstitucional $vinculo, array $datos): Evento
     {
-        $registro = $this->ambito->registros($vinculo)->with(['graduando', 'ceremonia'])->find($datos['registro_id']);
-        abort_unless($registro, 404, AmbitoInstitucional::NO_DISPONIBLE);
-        abort_if(Peticion::query()->where('institucion_id', $vinculo->institucion_id)->where('tipo', 'retiro')->whereIn('estado', Peticion::ABIERTAS)
-            ->where('datos->registro_id', $registro->id)->exists(), 409, 'Ya pediste quitar a esta persona. La respuesta llega a Solicitudes.');
+        $registro = $this->sinPedidoAbierto($vinculo, (int) $datos['registro_id']);
         $peticion->datos = [
             'registro_id' => $registro->id, 'graduando' => $registro->graduando->nombre_completo, 'ceremonia' => $registro->ceremonia->nombre, 'mensaje' => $datos['mensaje'],
         ];
 
         return $this->ambito->evento($vinculo, $registro->ceremonia->evento_id, bloquear: true);
+    }
+
+    /** @param array<string, mixed> $datos */
+    private function revisarTraslado(Peticion $peticion, VinculoInstitucional $vinculo, array $datos): Evento
+    {
+        $registro = $this->sinPedidoAbierto($vinculo, (int) $datos['registro_id']);
+        $destino = $this->ambito->ceremonia($vinculo, (int) $datos['ceremonia_id'], bloquear: true);
+        GestionarListado::exigirDestino($registro, $destino);
+        $peticion->datos = [
+            'registro_id' => $registro->id, 'graduando' => $registro->graduando->nombre_completo, 'ceremonia' => $registro->ceremonia->nombre,
+            'ceremonia_id' => $destino->id, 'destino' => $destino->nombre, 'destino_fecha' => $destino->evento->fecha->toDateString(), 'mensaje' => $datos['mensaje'] ?? null,
+        ];
+
+        return $this->ambito->evento($vinculo, $registro->ceremonia->evento_id, bloquear: true);
+    }
+
+    /** Una persona tiene a lo sumo un pedido en revisión: quitarla o moverla. */
+    private function sinPedidoAbierto(VinculoInstitucional $vinculo, int $id): Registro
+    {
+        $registro = $this->ambito->registros($vinculo)->with(['graduando', 'ceremonia'])->find($id);
+        abort_unless($registro, 404, AmbitoInstitucional::NO_DISPONIBLE);
+        $previa = Peticion::query()->where('institucion_id', $vinculo->institucion_id)->whereIn('tipo', ['retiro', 'traslado'])->whereIn('estado', Peticion::ABIERTAS)
+            ->where('datos->registro_id', $registro->id)->first();
+        abort_if($previa !== null, 409, 'Ya pediste '.($previa?->tipo === 'traslado' ? 'mover' : 'quitar').' a esta persona. La respuesta llega a Solicitudes.');
+
+        return $registro;
     }
 
     private function exigirSinCambioAbierto(Evento $evento): void

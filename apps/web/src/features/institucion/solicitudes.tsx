@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCheck, ChevronLeft, CircleHelp, FilePenLine, Hourglass, Inbox, MessageSquareReply, MessageSquareText, Plus, Undo2 } from 'lucide-react';
+import { CheckCheck, ChevronLeft, CircleHelp, FilePenLine, CopyPlus, Hourglass, Inbox, MessageSquareReply, MessageSquareText, Plus, Undo2 } from 'lucide-react';
 import { avisar } from '@/shared/utils/avisar';
 import { z } from 'zod';
 import { EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo } from '@/shared/components/composicion-operativa';
@@ -83,7 +83,7 @@ function FichaSolicitud({ portal, id }: { portal: Portal; id: string }) {
     <EncabezadoOperativo nivel={1} titulo={tiposSolicitud[solicitud.tipo]} referencia={titulo} icono={MessageSquareText} descripcion={`Solicitud ${solicitud.numero} · La envió ${solicitud.autor} el ${fechaColombiana(solicitud.enviada_en)}`}
       acciones={<EstadoOperativo tono={estado.tono}>{estado.nombre}</EstadoOperativo>} />
     <EstadoConsulta consulta={consulta} cargando="" />
-    {solicitud.estado === 'en_revision' && <Aviso tono="info">Master Express la está revisando. Te respondemos aquí y por correo.{solicitud.tipo === 'graduacion' && ' Todavía no es una fecha firme.'}</Aviso>}
+    {solicitud.estado === 'en_revision' && <Aviso tono="info">Esperando respuesta de Master Express. Te llega aquí y a tu correo.</Aviso>}
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <div className="grid gap-4">
         {!abierta && <Tarjeta titulo={estado.nombre}>
@@ -103,6 +103,7 @@ function FichaSolicitud({ portal, id }: { portal: Portal; id: string }) {
     </div>
     {retiro.aviso && <Aviso>{retiro.aviso}</Aviso>}
     <div className="acciones">
+      {solicitud.tipo === 'graduacion' && <Boton variante="outline" icono={CopyPlus} onClick={() => ir({ seccion: 'graduaciones', pedir: 'nueva', copiar: solicitud.id })}>Pedir otra con estos datos</Boton>}
       <EnlaceWhatsApp portal={portal} texto={`Hola. Escribo de ${institucion.nombre} por la solicitud ${solicitud.numero}.`} />
       {abierta && <Boton variante="outline" icono={Undo2} disabled={retiro.ocupado} onClick={() => confirmar(true)}>{retiro.ocupado ? 'Retirando…' : 'Retirar la solicitud'}</Boton>}
     </div>

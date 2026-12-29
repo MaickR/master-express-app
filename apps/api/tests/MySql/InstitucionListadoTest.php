@@ -81,11 +81,11 @@ class InstitucionListadoTest extends CasoMySql
 
         $operacion = $this->uuid();
         $guardar = [...$filas, ...$repetidas];
-        $esperado = ['agregados' => 111, 'corregidos' => 0, 'en_revision' => 0, 'ya_estaban' => 1];
+        $esperado = ['agregados' => 111, 'corregidos' => 0, 'movidos' => 0, 'en_revision' => 0, 'ya_estaban' => 1];
         $this->subir($guardar, $operacion)->assertOk()->assertExactJson(['data' => $esperado]);
         $this->subir($guardar, $operacion)->assertOk()->assertExactJson(['data' => $esperado]);
         $this->subir(array_slice($guardar, 1), $operacion)->assertConflict();
-        $this->subir($guardar)->assertOk()->assertExactJson(['data' => ['agregados' => 0, 'corregidos' => 0, 'en_revision' => 0, 'ya_estaban' => 112]]);
+        $this->subir($guardar)->assertOk()->assertExactJson(['data' => ['agregados' => 0, 'corregidos' => 0, 'movidos' => 0, 'en_revision' => 0, 'ya_estaban' => 112]]);
         $this->assertDatabaseCount('registros', 111)->assertDatabaseCount('graduandos', 111);
         $this->assertDatabaseHas('graduandos', ['numero_documento' => '1060000001', 'nombre_completo' => 'Josefa Lara']);
         $this->assertDatabaseHas('graduandos', ['nombres' => 'Ñandú José Ba', 'apellidos' => 'PEÑA Muñoz']);
@@ -107,10 +107,85 @@ class InstitucionListadoTest extends CasoMySql
         $this->assertDatabaseCount('graduandos', 3)->assertDatabaseHas('graduandos', ['nombre_completo' => 'Luis Peña', 'numero_documento' => '1002']);
         $this->assertDatabaseHas('registros', ['programa_academico' => '11 B']);
 
-        // La misma persona en la otra ceremonia de ese día se pregunta antes.
+        // La misma persona en otra ceremonia de la institución se pregunta antes.
         $this->assertSame(['confirmar'], $this->estados([$this->fila('Eva', 'Mora', '1003')], $this->ceremonia(1)));
-        $this->subir([$this->fila('Eva', 'Mora', '1003', mas: ['decision' => 'otra'])], ceremonia: $this->ceremonia(1))->assertOk()->assertJsonPath('data.agregados', 1);
+        $this->subir([$this->fila('Eva', 'Mora', '1003', mas: ['decision' => 'dos'])], ceremonia: $this->ceremonia(1))->assertOk()->assertJsonPath('data.agregados', 1);
         $this->assertDatabaseCount('graduandos', 3);
+    }
+
+    public function test_quien_esta_en_otra_ceremonia_se_mueve_o_va_en_las_dos(): void
+    {
+        $otroDia = $this->programar($this->admin, $this->colegio, $this->colegio->sedes[1], ['fecha' => $this->dia(45)]);
+        $destino = $otroDia->ceremonias[0]->id;
+        $this->como($this->principal)->subir([$this->fila('Ana', 'Ruiz', '1001'), $this->fila('Luis', 'Peña'), $this->fila('Eva', 'Mora', '1003')])->assertOk();
+        $revisar = fn (array $filas, int $ceremonia) => $this->postJson($this->ruta('ceremonias/'.$ceremonia.'/listado/revision'), ['filas' => $filas])->assertOk()->json('data');
+
+        // Otra fecha también se avisa, diciendo dónde está. Sin documento puede ser otra persona.
+        [$ana, $luis, $nuevo] = $revisar([$this->fila('Ana', 'Ruiz', '1001', '11 B'), $this->fila('Luis', 'Peña'), $this->fila('Leo', 'Paz', '1009')], $destino);
+        $this->assertSame([['mover', 'dos'], ['mover', 'dos', 'otra'], 'lista'], [$ana['opciones'], $luis['opciones'], $nuevo['estado']]);
+        $this->assertStringContainsString('«Ceremonia de la mañana», el ', $ana['mensaje']);
+        $this->assertDoesNotMatchRegularExpression('/\d{4}-\d{2}-\d{2}/', $ana['mensaje']);
+        $this->subir([$this->fila('Ana', 'Ruiz', '1001')], ceremonia: $destino)->assertConflict()->assertJsonPath('codigo', 'listado_por_resolver');
+
+        $operacion = $this->uuid();
+        $filas = [$this->fila('Ana', 'Ruiz', '1001', '11 B', ['decision' => 'mover']), $this->fila('Luis', 'Peña', '1002', mas: ['decision' => 'dos'])];
+        $this->subir($filas, $operacion, $destino)->assertOk()->assertJsonPath('data.movidos', 1)->assertJsonPath('data.agregados', 1);
+        $this->subir($filas, $operacion, $destino)->assertOk()->assertJsonPath('data.movidos', 1);
+        $this->assertDatabaseCount('graduandos', 3)->assertDatabaseHas('graduandos', ['nombre_completo' => 'Luis Peña', 'numero_documento' => '1002']);
+        $en = fn (string $numero) => Registro::query()->whereHas('graduando', fn ($persona) => $persona->where('numero_documento', $numero))->orderBy('ceremonia_id')->pluck('ceremonia_id')->all();
+        $this->assertSame([[$destino], [$this->ceremonia(), $destino]], [$en('1001'), $en('1002')]);
+        $this->assertDatabaseHas('registros', ['ceremonia_id' => $destino, 'programa_academico' => '11 B']);
+        $this->assertDatabaseHas('movimientos_graduacion', ['evento_id' => $this->evento->id, 'accion' => 'listado_movido']);
+
+        // Una sola persona, desde su ficha. Repetirlo no hace nada.
+        $eva = Registro::query()->whereHas('graduando', fn ($persona) => $persona->where('numero_documento', '1003'))->sole();
+        $mover = fn (int $a) => $this->postJson($this->ruta('graduandos/'.$eva->id.'/ceremonia'), ['ceremonia_id' => $a]);
+        $mover($destino)->assertOk()->assertJsonPath('data.ceremonia.id', $destino);
+        $mover($destino)->assertOk();
+        $luisAqui = Registro::query()->where('ceremonia_id', $this->ceremonia())->sole();
+        $this->postJson($this->ruta('graduandos/'.$luisAqui->id.'/ceremonia'), ['ceremonia_id' => $destino])->assertConflict();
+
+        // Nadie saca a una persona hacia otra institución ni desde una sede que no ve.
+        $ajena = $this->programar($this->admin, $this->institucion('Colegio Ajeno', '800197268'));
+        $this->como($this->principal);
+        $mover($ajena->ceremonias[0]->id)->assertNotFound();
+        $this->como($this->representante($this->colegio, 'apoyo', [$this->colegio->sedes[0]]));
+        $mover($this->ceremonia())->assertNotFound();
+        [$oculta] = $revisar([$this->fila('Eva', 'Mora', '1003')], $this->ceremonia());
+        $this->assertSame([['dos'], 'Ya está en otra graduación de tu institución.'], [$oculta['opciones'], $oculta['mensaje']]);
+
+        // Las que ya pasaron no cuentan.
+        DB::table('eventos')->where('id', $otroDia->id)->update(['fecha' => '2026-01-10']);
+        $this->como($this->principal)->assertSame(['lista'], $this->estados([$this->fila('Eva', 'Mora', '1003')]));
+    }
+
+    public function test_con_cuenta_venta_o_prendas_mover_se_pide_y_administracion_decide(): void
+    {
+        $this->subir([$this->fila('Eva', 'Mora', '1003')])->assertOk();
+        $eva = Registro::query()->sole();
+        $vinculo = (new VinculoGraduando)->forceFill(['user_id' => $this->cuenta('graduando')->id, 'graduando_id' => $eva->graduando_id, 'decidido_por' => $this->admin->id, 'decidida_en' => now(), 'estado' => VinculoGraduando::ACTIVO]);
+        $vinculo->save();
+        $destino = $this->ceremonia(1);
+        $this->postJson($this->ruta('graduandos/'.$eva->id.'/ceremonia'), ['ceremonia_id' => $destino])->assertConflict()->assertJsonPath('codigo', 'traslado_por_solicitud');
+        $revision = $this->postJson($this->ruta('ceremonias/'.$destino.'/listado/revision'), ['filas' => [$this->fila('Eva', 'Mora', '1003', mas: ['decision' => 'mover'])]])->assertOk();
+        $this->assertSame(['dos'], $revision->json('data.0.opciones'));
+        $this->assertStringNotContainsString('cuenta', $revision->json('data.0.mensaje'));
+
+        $pedir = fn (int $a) => $this->postJson($this->ruta('solicitudes'), ['tipo' => 'traslado', 'datos' => ['registro_id' => $eva->id, 'ceremonia_id' => $a], 'operation_id' => $this->uuid()]);
+        $pedir($this->ceremonia())->assertConflict();
+        $solicitud = $pedir($destino)->assertCreated()->assertJsonPath('data.datos.graduando', 'Eva Mora')->assertJsonPath('data.datos.destino', 'Ceremonia de la tarde')->json('data.id');
+        $pedir($destino)->assertConflict();
+        $aprobar = fn () => $this->como($this->admin)->postJson('/api/administracion/peticiones/'.$solicitud.'/aprobacion', ['operation_id' => $this->uuid()]);
+
+        // Las prendas se resuelven antes. La cuenta acompaña a la persona.
+        DB::statement('SET FOREIGN_KEY_CHECKS = 0');
+        DB::table('cubiertas_preparacion')->insert(['renglon_id' => 1, 'registro_id' => $eva->id, 'cantidad' => 1, 'estado' => 'por_hacer']);
+        DB::statement('SET FOREIGN_KEY_CHECKS = 1');
+        $this->assertStringContainsString('prendas en Taller', $aprobar()->assertConflict()->json('message'));
+        DB::table('cubiertas_preparacion')->delete();
+        $aprobar()->assertOk()->assertJsonPath('data.estado', 'aprobada');
+        $this->assertDatabaseHas('registros', ['id' => $eva->id, 'ceremonia_id' => $destino])->assertDatabaseHas('vinculos_de_graduandos', ['id' => $vinculo->id, 'estado' => VinculoGraduando::ACTIVO]);
+        $this->como($this->principal)->getJson($this->ruta('graduandos'))->assertOk()->assertJsonPath('data.0.ceremonia.id', $destino);
     }
 
     public function test_dos_colegios_comparten_un_estudiante_y_ninguno_ve_lo_del_otro(): void
@@ -219,6 +294,7 @@ class InstitucionListadoTest extends CasoMySql
         $fila = ['filas' => [$this->fila('Eva', 'Mora')], 'autorizacion' => true, 'operation_id' => $this->uuid()];
         $escrituras = [
             'ceremonias/'.$this->ceremonia().'/listado/revision' => $fila, 'ceremonias/'.$this->ceremonia().'/listado' => $fila, 'graduandos/'.$registro->id.'/retiro' => [],
+            'graduandos/'.$registro->id.'/ceremonia' => ['ceremonia_id' => $this->ceremonia(1)],
             'graduandos/'.$registro->id => ['revision' => 'x', 'programa' => '11 Z'], 'graduaciones/'.$this->evento->id.'/confirmacion' => ['huella' => str_repeat('a', 64), 'operation_id' => $this->uuid()],
         ];
         foreach ([[$ajeno, 403], [$apoyo, 404]] as [$cuenta, $codigo]) {

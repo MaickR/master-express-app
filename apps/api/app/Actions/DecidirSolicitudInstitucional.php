@@ -78,7 +78,7 @@ class DecidirSolicitudInstitucional
             abort(409, 'Ya existe una institución con ese NIT. Compárala y une la solicitud a ella.');
         }
         $sede = $institucion->sedes()->create([
-            'nombre' => $solicitud->sede_nombre !== '' ? $solicitud->sede_nombre : Sede::AMBITO_INSTITUCIONAL,
+            'nombre' => $solicitud->sede_nombre !== '' ? $solicitud->sede_nombre : Sede::PRINCIPAL,
         ]);
 
         return [$institucion, $sede];
@@ -117,11 +117,11 @@ class DecidirSolicitudInstitucional
             return [$institucion, $sede];
         }
         if ($solicitud->sede_nombre === '') {
-            // * Sin sede en el registro se usa una guardada. Solo una institución sin sedes recibe el ámbito general.
+            // * Sin sede en el registro se usa una guardada. Solo una institución sin sedes recibe «Principal».
             $propuesta = ($union['sedes'] ?? []) !== [] ? $institucion->sedes()->find($union['sedes'][0]) : null;
 
             return [$institucion, $propuesta ?? $institucion->sedes()->orderBy('id')->first()
-                ?? $institucion->sedes()->create(['nombre' => Sede::AMBITO_INSTITUCIONAL])];
+                ?? $institucion->sedes()->create(['nombre' => Sede::PRINCIPAL])];
         }
         $nombre = $solicitud->sede_nombre;
 

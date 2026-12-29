@@ -59,6 +59,14 @@ class ListadoController extends Controller
         return response()->noContent(204, self::SIN_CACHE);
     }
 
+    public function mover(Request $request, int $institucion, int $registro): JsonResponse
+    {
+        $datos = $request->validate(['ceremonia_id' => ['required', 'integer', 'min:1']], ['ceremonia_id.*' => 'Elige a qué ceremonia pasa.']);
+        $this->listado->mover($request->user(), $institucion, $registro, $datos['ceremonia_id']);
+
+        return response()->json(['data' => $this->portal->unGraduando($this->ambito->vinculo($request->user(), $institucion), $registro)], headers: self::SIN_CACHE);
+    }
+
     public function confirmar(Request $request, int $institucion, int $evento): JsonResponse
     {
         $datos = $request->validate(['operation_id' => ['required', 'uuid'], 'huella' => ['required', 'string', 'size:64']]);

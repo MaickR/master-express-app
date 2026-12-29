@@ -13,7 +13,7 @@ import { enviar, useEnvio } from './peticiones-http';
 import { AccionesEnvio, Avance, Aviso, AyudaModulo, Boton, Campo, CampoCantidad, CampoFecha, CampoHora, CampoLista, CampoTexto, Dialogo, EstadoConsulta, SelectorVistas, Vacio } from './piezas';
 import { Filtros, Tarjeta, useConsulta, useRefrescar, type Portal } from './portal-comun';
 import { agrupacion, estadosGraduacion, graduacion as contratoGraduacion, graduaciones, solicitudes, type DetalleGraduacion, type Movimiento } from './portal-contrato';
-import { estadoDe, respuestaSolicitud, type DetalleSolicitud } from './solicitudes-contrato';
+import { estadoDe, nombresServicios, respuestaSolicitud, type DetalleSolicitud } from './solicitudes-contrato';
 
 const vistas = [
   { id: 'proximas', nombre: 'Próximas', icono: CalendarDays }, { id: 'revision', nombre: 'En revisión', icono: Hourglass },
@@ -68,7 +68,7 @@ function Listado({ portal, vista }: { portal: Portal; vista: string }) {
         return <TarjetaGraduacion key={fila.id} estado={estadoDe(fila)} esquina={borrador ? 'Sin enviar' : 'Solicitud ' + fila.numero} titulo={fechaLarga(fila.fecha) || 'Sin fecha todavía'}
           detalle={`${fila.lugar || 'Lugar por definir'}. ${cuantasCeremonias(fila.ceremonias)}.`} accion={borrador ? 'Seguir y enviar' : fila.estado === 'falta_dato' ? 'Responder' : 'Ver solicitud'}
           abrir={() => borrador ? actualizar({ pedir: fila.id }) : portal.ir({ seccion: 'solicitudes', solicitud: fila.id })}>
-          <p className="text-base text-muted-foreground">Todavía no es una fecha firme</p>
+          <p className="text-base text-muted-foreground">{borrador ? 'Todavía no la has enviado' : fila.estado === 'falta_dato' ? 'Master Express espera tu respuesta' : 'Esperando respuesta de Master Express'}</p>
         </TarjetaGraduacion>;
       })}
     </ul>
@@ -120,8 +120,10 @@ function FichaGraduacion({ portal, id }: { portal: Portal; id: string }) {
           <ul className="grid gap-4 md:grid-cols-2">{datos.ceremonias.map(ceremonia => <li key={ceremonia.id}><Tarjeta titulo={ceremonia.nombre} className="h-full">
             <p className="text-base">{horaCorta(ceremonia.hora) || 'Hora por definir'}{ceremonia.lugar && ceremonia.lugar !== datos.lugar && ' · ' + ceremonia.lugar}</p>
             <p className="text-base text-muted-foreground">{agrupa.nombre}: {ceremonia.programas_previstos ?? (ceremonia.programas.join(', ') || 'por definir')}</p>
+            {ceremonia.servicios && <p className="text-base">Necesita algo distinto: <strong>{nombresServicios(ceremonia.servicios, ceremonia.servicio_otro) || 'ningún servicio'}</strong></p>}
             <Avance hay={ceremonia.inscritos} esperados={ceremonia.esperados} etiqueta="en el listado" />
           </Tarjeta></li>)}</ul>
+          {datos.servicios && <Tarjeta titulo="Servicios"><p className="text-base">{datos.ceremonias.length > 1 ? 'Para el día: ' : ''}<strong>{nombresServicios(datos.servicios, datos.servicio_otro) || 'No se pidió ninguno'}</strong></p></Tarjeta>}
           {datos.estado === 'proximo' && !datos.cambio_abierto && <div className="acciones">
             <Boton variante="outline" icono={Pencil} onClick={() => pedir('cambio')}>Pedir un cambio</Boton>
             {institucion.nivel === 'principal' && <Boton variante="outline" icono={Ban} onClick={() => pedir('cancelacion')}>Pedir cancelación</Boton>}
@@ -145,6 +147,7 @@ function queHizo({ accion, cantidad, ceremonia }: Movimiento): string {
   switch (accion) {
     case 'listado_agregado': return `agregó ${cuantos} a ${ceremonia}`;
     case 'listado_corregido': return `corrigió ${cuantos} de ${ceremonia}`;
+    case 'listado_movido': return `movió ${cuantos} a ${ceremonia}`;
     case 'listado_quitado': return `quitó ${cuantos} de ${ceremonia}`;
     case 'listado_confirmado': return `confirmó el listado con ${cuantos}`;
     default: return acciones[accion] ?? 'hizo un cambio';
@@ -222,7 +225,7 @@ function PedirCambio({ portal, graduacion, tipo, cerrar, alEnviar }: { portal: P
           ejemplo={cancelar ? 'Este año la haremos en privado' : 'El auditorio solo está libre por la tarde'} />
         {cancelar && graduacion.inscritos > 0 && <Aviso tono="aviso">Hay {graduacion.inscritos} graduandos en el listado. Master Express revisa lo que ya está en marcha antes de responder.</Aviso>}
       </fieldset>
-      <AccionesEnvio envio={envio} accion="Enviar solicitud" ocupadoTexto="Enviando…" cancelar={cerrar} />
+      <AccionesEnvio envio={envio} accion="Enviar solicitud" ocupadoTexto="Enviando…" cancelar={cerrar} textoCancelar={cancelar ? 'Volver' : 'Cancelar'} />
     </form>
   </Dialogo>;
 }

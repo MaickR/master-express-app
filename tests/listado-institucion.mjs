@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import Papa from 'papaparse';
 import { readSheet } from 'read-excel-file/node';
 import XLSX from 'xlsx';
-import { claveDePrograma, comoTabla, construir, formatoDe, parecidos, problemaDeColumnas, proponer, textoDe, tipoDocumento, unir } from '../apps/web/src/features/institucion/listado-archivo.ts';
+import { claveDePrograma, columnasConDuda, comoTabla, construir, formatoDe, parecidos, porPreguntar, problemaDeColumnas, proponer, textoDe, tipoDocumento, unir } from '../apps/web/src/features/institucion/listado-archivo.ts';
 
 const leerCsv = bytes => comoTabla(Papa.parse(textoDe(bytes), { skipEmptyLines: false, delimitersToGuess: [';', ',', '\t', '|'] }).data);
 
@@ -74,4 +74,17 @@ test('los programas parecidos se juntan con un solo nombre y los distintos no', 
   for (const nombres of [['11-a', '11 A'], ['11 A', '11-a'], ['11-a', '11-a', '11A', '11 A']]) assert.equal(parecidos(grados(nombres))[0].sugerido, '11 A');
   assert.equal(parecidos(grados(['11 a', '11 A']), ['11 a'])[0].sugerido, '11 a');
   assert.equal(parecidos(grados(['11-a', '11-a', '11A']))[0].sugerido, '11-a');
+});
+
+test('solo se pregunta la columna que deja duda', () => {
+  const dudas = (...hoja) => { const tabla = comoTabla(hoja); return columnasConDuda(tabla, proponer(tabla), 'el grado').map(columna => tabla.encabezados[columna]); };
+  assert.deepEqual(dudas(['Nombre completo', 'Documento', 'Grado', 'Observaciones', 'Ruta'], ['Ana Ruiz', '1040000001', '11 A', 'Zurda', '7']), []);
+  assert.deepEqual(dudas(['Nombre completo', 'Grado', 'Referencia'], ['Ana Ruiz', '11 A', '1040000001']), ['Referencia']);
+  assert.deepEqual(dudas(['Nombre completo', 'Documento', 'Cédula', 'Grado'], ['Ana Ruiz', '1040000001', '1040000002', '11 A']), ['Cédula']);
+  assert.deepEqual(dudas(['Nombre completo', 'Documento', 'Nivel'], ['Ana Ruiz', '1040000001', 'once A']), ['Nivel']);
+});
+
+test('el grado escrito distinto se une solo; un programa parecido se pregunta', () => {
+  const grupos = parecidos(['11a', '11-A', 'Ing. Sistemas', 'Ingeniería de Sistemas'].map((programa, posicion) => ({ posicion, programa })));
+  assert.deepEqual(porPreguntar(grupos).map(grupo => grupo.clave), ['ingenieria sistemas']);
 });

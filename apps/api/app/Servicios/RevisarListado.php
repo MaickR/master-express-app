@@ -3,10 +3,12 @@
 namespace App\Servicios;
 
 use App\Models\Ceremonia;
+use App\Models\Evento;
 use App\Models\Graduando;
 use App\Models\Registro;
 use App\Models\RevisionListado;
 use App\Models\VinculoGraduando;
+use App\Models\VinculoInstitucional;
 use Illuminate\Support\Collection;
 
 /**
@@ -37,7 +39,7 @@ class RevisarListado
      * @param  list<mixed>  $filas
      * @return list<array<string, mixed>>
      */
-    public function analizar(Ceremonia $ceremonia, array $filas): array
+    public function analizar(Ceremonia $ceremonia, array $filas, VinculoInstitucional $vinculo): array
     {
         $limpias = array_map($this->limpiar(...), $filas);
         $inscritos = Registro::query()->with('graduando')->where('ceremonia_id', $ceremonia->id)->get();
@@ -46,11 +48,11 @@ class RevisarListado
         $numeros = array_values(array_unique(array_filter(array_column($limpias, 'numero_documento'))));
         $conocidos = collect(array_chunk($numeros, 500))
             ->flatMap(fn (array $parte) => Graduando::query()->whereIn('numero_documento', $parte)->get())->groupBy('numero_documento');
-        $mismoDia = $this->enOtraCeremoniaEseDia($ceremonia, $conocidos->flatten(1)->pluck('id'));
+        $enOtras = $this->enOtrasCeremonias($ceremonia, $vinculo);
         $vistos = $nombres = [];
         $salida = [];
         foreach ($limpias as $indice => $fila) {
-            $salida[] = $this->resolver($fila, $indice, $porPersona, $porNombre, $conocidos, $mismoDia, $vistos, $nombres) + ['fila' => $fila];
+            $salida[] = $this->resolver($fila, $indice, $porPersona, $porNombre, $conocidos, $enOtras, $vistos, $nombres) + ['fila' => $fila];
         }
 
         return $salida;
@@ -91,7 +93,7 @@ class RevisarListado
         $fila['telefono'] = $fila['telefono'] === null ? null : (Celular::normalizar($fila['telefono']) ?: null);
         $fila['correo'] = $fila['correo'] === null ? null : mb_strtolower($fila['correo']);
         $fila['posicion'] = is_int($entrada['posicion'] ?? null) ? $entrada['posicion'] : null;
-        $fila['decision'] = in_array($entrada['decision'] ?? null, ['corregir', 'otra'], true) ? $entrada['decision'] : null;
+        $fila['decision'] = in_array($entrada['decision'] ?? null, ['corregir', 'otra', 'mover', 'dos'], true) ? $entrada['decision'] : null;
 
         return $fila;
     }
@@ -135,7 +137,7 @@ class RevisarListado
      * @param  array<string, int>  $nombres
      * @return array<string, mixed>
      */
-    private function resolver(array $fila, int $indice, Collection $porPersona, Collection $porNombre, Collection $conocidos, Collection $mismoDia, array &$vistos, array &$nombres): array
+    private function resolver(array $fila, int $indice, Collection $porPersona, Collection $porNombre, Collection $conocidos, Collection $enOtras, array &$vistos, array &$nombres): array
     {
         $posicion = $fila['posicion'] ?? $indice + 1;
         if ($errores = $this->errores($fila)) {
@@ -172,7 +174,7 @@ class RevisarListado
                 return $this->respuesta(self::CONFIRMAR, 'Ya hay alguien con ese nombre en '.($homonimos->first()->programa_academico ?? 'la ceremonia').'.', opciones: $unico ? ['corregir', 'otra'] : ['otra']);
             }
 
-            return $enArchivo === null ? $this->respuesta(self::LISTA, accion: 'agregar')
+            return $enArchivo === null ? $this->porNombreEnOtra($fila, $nombre, $enOtras)
                 : $this->respuesta(self::CONFIRMAR, 'Tiene el mismo nombre que la fila '.$enArchivo.'.', opciones: ['otra']);
         }
 
@@ -195,20 +197,55 @@ class RevisarListado
                     : $this->respuesta(self::CORRECCION, 'Ya está en '.($registro->programa_academico ?? 'el listado sin grado').'. ¿La pasamos a '.$fila['programa'].'?', opciones: ['corregir']);
             }
 
-            return $mismoDia->contains($ficha->id) && $fila['decision'] !== 'otra'
-                ? $this->respuesta(self::CONFIRMAR, 'Ya está en otra ceremonia ese mismo día. ¿Va en las dos?', opciones: ['otra'])
-                : $this->respuesta(self::LISTA, accion: 'agregar', graduando: $ficha->id);
+            $suyas = $enOtras->where('graduando_id', $ficha->id)->values();
+
+            return $suyas->isEmpty() ? $this->respuesta(self::LISTA, accion: 'agregar', graduando: $ficha->id) : $this->enOtra($fila, $suyas);
         }
 
         $sinDocumento = $homonimos->filter(fn (Registro $otro): bool => $otro->graduando->numero_documento === null);
-        if ($sinDocumento->isEmpty() || $fila['decision'] === 'otra') {
+        if ($fila['decision'] === 'otra') {
             return $this->respuesta(self::LISTA, accion: 'agregar');
+        }
+        if ($sinDocumento->isEmpty()) {
+            return $this->porNombreEnOtra($fila, $nombre, $enOtras->filter(fn (Registro $otro): bool => $otro->graduando->numero_documento === null));
         }
         if ($sinDocumento->count() === 1 && $fila['decision'] === 'corregir') {
             return $this->respuesta(self::LISTA, accion: 'corregir', registro: $sinDocumento->first()->id);
         }
 
         return $this->respuesta(self::CORRECCION, 'Ya hay alguien con ese nombre y sin documento. ¿Es la misma persona?', opciones: $sinDocumento->count() === 1 ? ['corregir', 'otra'] : ['otra']);
+    }
+
+    /** Sin documento que lo confirme, el mismo nombre en otra ceremonia puede ser otra persona. @param array<string, mixed> $fila @return array<string, mixed> */
+    private function porNombreEnOtra(array $fila, string $nombre, Collection $enOtras): array
+    {
+        $iguales = $enOtras->where('nombre_plegado', $nombre)->values();
+        if ($iguales->isEmpty()) {
+            return $this->respuesta(self::LISTA, accion: 'agregar');
+        }
+
+        return $iguales->unique('graduando_id')->count() === 1 ? $this->enOtra($fila, $iguales, porNombre: true)
+            : $this->respuesta(self::CONFIRMAR, 'Ya hay varias personas con ese nombre en otras ceremonias de tu institución.', opciones: ['otra']);
+    }
+
+    /** La misma persona en otra ceremonia que no ha pasado: se mueve o va en las dos. @param array<string, mixed> $fila @param Collection<int, Registro> $suyas @return array<string, mixed> */
+    private function enOtra(array $fila, Collection $suyas, bool $porNombre = false): array
+    {
+        $una = $suyas->first();
+        $mueve = $suyas->count() === 1 && $una->a_la_vista && ! $una->comprometida;
+        if ($fila['decision'] === 'dos') {
+            return $this->respuesta(self::LISTA, accion: 'agregar', graduando: $una->graduando_id);
+        }
+        if ($fila['decision'] === 'mover' && $mueve) {
+            return $this->respuesta(self::LISTA, accion: 'mover', registro: $una->id);
+        }
+        $donde = $una->a_la_vista
+            ? '«'.$una->ceremonia->nombre.'», el '.$una->ceremonia->evento->fecha->locale('es')->isoFormat('D [de] MMMM [de] YYYY')
+            : 'otra graduación de tu institución';
+
+        return $this->respuesta(self::CONFIRMAR, ($porNombre ? 'Hay alguien con ese nombre en ' : 'Ya está en ').$donde.'.'
+            .($mueve ? '' : ($suyas->count() === 1 && $una->a_la_vista ? ' Para moverla, pídelo a Master Express desde su ficha.' : '')),
+            opciones: [...($mueve ? ['mover'] : []), 'dos', ...($porNombre ? ['otra'] : [])]);
     }
 
     /** @param array<string, string> $errores @param list<string> $opciones @return array<string, mixed> */
@@ -222,13 +259,21 @@ class RevisarListado
         return $this->clave->plegar((string) $uno) === $this->clave->plegar((string) $otro);
     }
 
-    /** Solo entre graduaciones de la misma institución: de otra no se dice nada. @return Collection<int, int> */
-    private function enOtraCeremoniaEseDia(Ceremonia $ceremonia, Collection $graduandos): Collection
+    /** Solo graduaciones de la misma institución que no han pasado: de otra no se dice nada. @return Collection<int, Registro> */
+    private function enOtrasCeremonias(Ceremonia $ceremonia, VinculoInstitucional $vinculo): Collection
     {
-        return Registro::query()->whereIn('graduando_id', $graduandos)->where('ceremonia_id', '<>', $ceremonia->id)
+        $sedes = $vinculo->esPrincipal() ? null : $vinculo->sedesPermitidas()->pluck('id');
+        $filas = Registro::query()->with(['graduando', 'ceremonia.evento'])->where('ceremonia_id', '<>', $ceremonia->id)
             ->whereHas('ceremonia.evento', fn ($eventos) => $eventos->whereNull('cancelado_en')
-                ->where('institucion_id', $ceremonia->evento->institucion_id)->where('fecha', $ceremonia->evento->fecha->toDateString()))
-            ->pluck('graduando_id');
+                ->where('institucion_id', $ceremonia->evento->institucion_id)->where('fecha', '>=', Evento::fechaOperativa()))->orderBy('id')->get();
+        $comprometidas = Registro::query()->whereKey($filas->modelKeys())->comprometidos()->pluck('id')->flip();
+
+        return $filas->toBase()->each(function (Registro $fila) use ($sedes, $comprometidas): void {
+            $fila->setAttribute('nombre_plegado', $this->nombre($fila->graduando->nombre_completo));
+            $fila->setAttribute('comprometida', $comprometidas->has($fila->id));
+            // * El Apoyo de una sede no lee lo de las demás.
+            $fila->setAttribute('a_la_vista', $sedes === null || $sedes->contains($fila->ceremonia->evento->sede_id));
+        });
     }
 
     /** Lo que se le responde a la institución: sin la ficha con la que coincide. @param list<array<string, mixed>> $analisis @return list<array<string, mixed>> */

@@ -7,7 +7,7 @@ import { nombreDe, type FilaListado } from './listado-archivo';
 import { enviar, useEnvio } from './peticiones-http';
 import { AccionesEnvio, Aviso, Boton, Campo, CampoCelular, CampoLista, CampoTexto, Dialogo } from './piezas';
 import { useRefrescar, type Portal } from './portal-comun';
-import { agrupacion, listadoGuardado, revisionListado, unGraduando, type Inscrito, type ListadoGuardado, type ResultadoFila } from './portal-contrato';
+import { agrupacion, listadoGuardado, revisionListado, unGraduando, type Decision, type Inscrito, type ListadoGuardado, type ResultadoFila } from './portal-contrato';
 import { respuestaSolicitud } from './solicitudes-contrato';
 
 export const tiposDocumento = [['TI', 'Tarjeta de identidad'], ['CC', 'Cédula'], ['CE', 'Cédula de extranjería'], ['PA', 'Pasaporte'], ['PT', 'Permiso (PPT)']] as const;
@@ -63,8 +63,14 @@ export function faltasDe(valores: CamposGraduando, el: string): Record<string, s
   return { ...(valores.nombres.trim() || valores.apellidos.trim() ? {} : { nombres: 'Escribe los nombres.' }), ...(valores.programa.trim() ? {} : { programa: `Escribe ${el}.` }), ...(valores.telefono && !celularCompleto(valores.telefono) ? { telefono: FALTA_CELULAR } : {}) };
 }
 /** Cómo se lee cada decisión según lo que preguntó Laravel. */
-export const textoOpcion = (resultado: ResultadoFila, opcion: 'corregir' | 'otra') => opcion === 'corregir'
-  ? (/pasamos/.test(resultado.mensaje) ? 'Sí, cambiarla' : 'Es la misma: actualizarla') : /las dos/.test(resultado.mensaje) ? 'Sí, va en las dos' : 'Es otra persona';
+export function textoOpcion(resultado: ResultadoFila, opcion: Decision) {
+  switch (opcion) {
+    case 'corregir': return /pasamos/.test(resultado.mensaje) ? 'Sí, cambiarla' : 'Es la misma: actualizarla';
+    case 'mover': return 'Mover a esta';
+    case 'dos': return 'Va en las dos';
+    case 'otra': return 'Es otra persona';
+  }
+}
 
 export function AgregarGraduando({ portal, ceremonias, elegida, programas, cerrar }: { portal: Portal; ceremonias: readonly CeremoniaAbierta[]; elegida: string; programas: readonly string[]; cerrar: () => void }) {
   const refrescar = useRefrescar(portal);
@@ -84,12 +90,13 @@ export function AgregarGraduando({ portal, ceremonias, elegida, programas, cerra
   });
   const cambiar = (cambios: Partial<CamposGraduando>) => { fijar(actual => ({ ...actual, ...cambios })); marcar({}); dudar(null); };
 
-  function mandar(decision?: 'corregir' | 'otra') {
+  function mandar(decision?: Decision) {
     void envio.enviar({ filas: [{ ...filaDe(valores, 1), ...(decision ? { decision } : {}) }], autorizacion: true }, cuerpo => enviar(`${portal.ruta}/ceremonias/${ceremonia}/listado`, cuerpo, listadoGuardado), ({ data }) => {
       const nombre = nombreDe(filaDe(valores, 1));
       if (data.ya_estaban) { envio.avisar(`${nombre} ya está en el listado.`); return; }
       void refrescar();
       if (data.en_revision) avisar.info(`${nombre} necesita revisión de Master Express.`, 'Entra al listado cuando se resuelva. No tienes que hacer nada.');
+      else if (data.movidos) avisar.exito(`Movimos a ${nombre} a esta ceremonia.`, 'Ya no aparece en la otra. Revisa los dos listados y confírmalos.');
       else avisar.exito(data.corregidos ? `Corregimos los datos de ${nombre}.` : `Agregamos a ${nombre}.`, 'Ya aparece en el listado. Cuando esté completo, confírmalo.');
       cerrar();
     });
@@ -174,6 +181,43 @@ export function QuitarGraduando({ portal, inscrito, cerrar }: { portal: Portal; 
     <form noValidate className="grid gap-4" onSubmit={quitar}>
       {porSolicitud && <CampoTexto etiqueta="¿Por qué la quitamos?" ejemplo="Se graduará el próximo año" maxLength={1000} value={motivo} disabled={envio.ocupado || envio.incierto} onChange={evento => { escribir(evento.target.value); marcar(''); }} error={falta || solicitud.errores['datos.mensaje']} />}
       <AccionesEnvio key={String(porSolicitud)} envio={envio} accion={porSolicitud ? 'Enviar solicitud' : 'Quitar'} ocupadoTexto={porSolicitud ? 'Enviando…' : 'Quitando…'} cancelar={cerrar} />
+    </form>
+  </Dialogo>;
+}
+
+/** Cambia de ceremonia a un inscrito. Con venta, prendas o cuenta se le pide a Master Express, igual que al quitarlo. */
+export function MoverGraduando({ portal, inscrito, destinos, cerrar }: { portal: Portal; inscrito: Inscrito; destinos: readonly CeremoniaAbierta[]; cerrar: () => void }) {
+  const refrescar = useRefrescar(portal);
+  const [destino, elegir] = useState(destinos.length === 1 ? String(destinos[0].id) : '');
+  const [porSolicitud, pasar] = useState(false);
+  const [mensaje, escribir] = useState('');
+  const [falta, marcar] = useState('');
+  const cambio = useEnvio<{ data: Inscrito }>(error => { if (error.codigo !== 'traslado_por_solicitud') return false; pasar(true); return true; });
+  const solicitud = useEnvio<z.infer<typeof respuestaSolicitud>>();
+  const elegida = destinos.find(fila => String(fila.id) === destino);
+  function mover(evento: FormEvent) {
+    evento.preventDefault();
+    if (!elegida) { marcar('Elige la ceremonia.'); return; }
+    if (!porSolicitud) {
+      void cambio.enviarSinClave(() => enviar(`${portal.ruta}/graduandos/${inscrito.id}/ceremonia`, { ceremonia_id: elegida.id }, unGraduando, ['ceremonia_id']),
+        () => { void refrescar(); avisar.exito(`Movimos a ${inscrito.nombre} a ${elegida.nombre}.`, 'Master Express ya lo ve igual que tú.'); cerrar(); });
+      return;
+    }
+    void solicitud.enviar({ tipo: 'traslado', datos: { registro_id: inscrito.id, ceremonia_id: elegida.id, mensaje: mensaje.trim() || null } }, cuerpo => enviar(portal.ruta + '/solicitudes', cuerpo, respuestaSolicitud, ['datos.mensaje', 'datos.ceremonia_id']),
+      ({ data }) => { void refrescar(); avisar.exito(`Enviamos tu solicitud para mover a ${inscrito.nombre}.`, `Es la número ${data.numero}. Te respondemos aquí y a tu correo.`); cerrar(); });
+  }
+  const envio = porSolicitud ? solicitud : cambio;
+  const quieto = envio.ocupado || envio.incierto;
+  return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo={porSolicitud ? 'Pedir que la muevan' : `Mover a ${inscrito.nombre}`}
+    descripcion={porSolicitud ? `${inscrito.nombre} ya tiene algo en marcha con Master Express. Lo revisamos y te respondemos.` : `Hoy está en ${inscrito.ceremonia.nombre}, el ${fechaLarga(inscrito.evento.fecha)}.`}>
+    <form noValidate className="grid gap-4" onSubmit={mover}>
+      {porSolicitud ? <>
+        <p className="text-base">Pasaría a <strong>{elegida && tituloCeremonia(elegida)}</strong>.</p>
+        <CampoTexto etiqueta="¿Algo que debamos saber?" opcional ejemplo="Pidió graduarse con su hermana" maxLength={1000} value={mensaje} disabled={quieto} onChange={evento => escribir(evento.target.value)} error={solicitud.errores['datos.mensaje'] ?? solicitud.errores['datos.ceremonia_id']} />
+      </> : <CampoLista etiqueta="¿A cuál ceremonia pasa?" value={destino} disabled={quieto} onChange={evento => { elegir(evento.target.value); marcar(''); }} error={falta || cambio.errores.ceremonia_id}>
+        <option value="">Elige la ceremonia</option>{destinos.map(fila => <option key={fila.id} value={fila.id}>{tituloCeremonia(fila)}</option>)}
+      </CampoLista>}
+      <AccionesEnvio key={String(porSolicitud)} envio={envio} accion={porSolicitud ? 'Enviar solicitud' : 'Mover'} ocupadoTexto={porSolicitud ? 'Enviando…' : 'Moviendo…'} cancelar={cerrar} />
     </form>
   </Dialogo>;
 }

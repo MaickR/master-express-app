@@ -1,19 +1,21 @@
 import { useState, type FormEvent } from 'react';
-import { Building2, Pencil, Plus, UserPlus } from 'lucide-react';
+import { Building2, CalendarDays, MapPin, Pencil, Plus, UserPlus } from 'lucide-react';
 import { avisar } from '@/shared/utils/avisar';
 import { z } from 'zod';
-import { EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { celularCompleto, FALTA_CELULAR } from '@/shared/utils/numeros-escritos';
+import { cn } from '@/shared/lib/utils';
+import { fechaLarga } from './fechas';
 import { avisoNit, leerNit } from './nit';
 import { enviar, useEnvio } from './peticiones-http';
-import { AccionesEnvio, AyudaModulo, Boton, Campo, CampoCelular, CampoTexto, Dialogo, EstadoConsulta, Opciones } from './piezas';
+import { AccionesEnvio, AyudaModulo, Boton, Campo, CampoCelular, CampoTexto, Dialogo, EstadoConsulta, Fila, Opciones } from './piezas';
 import { Tarjeta, useConsulta, useRefrescar, type Portal } from './portal-comun';
 import { datosInstitucion } from './portal-contrato';
 import { respuestaSolicitud, type DetalleSolicitud } from './solicitudes-contrato';
 import { nombreTipoInstitucion } from './tipos';
 
 export function MiInstitucion({ portal }: { portal: Portal }) {
-  const [abierto, abrir] = useState<'correccion' | 'sede' | 'representante' | null>(null);
+  const [abierto, abrir] = useState<'correccion' | 'sede' | 'representante' | { sede: Sede } | null>(null);
   const { consulta, vigentes } = useConsulta(portal, '/datos', datosInstitucion);
   const datos = vigentes?.data;
   const principal = datos?.nivel === 'principal';
@@ -24,33 +26,62 @@ export function MiInstitucion({ portal }: { portal: Portal }) {
     <EstadoConsulta consulta={consulta} cargando="Abriendo los datos…" />
     {datos && <>
       <Tarjeta>
-        <EncabezadoTarjeta estado={<EstadoOperativo>{nombreTipoInstitucion(datos.tipo)}</EstadoOperativo>}><h2 className="font-heading text-xl font-semibold">{datos.nombre}</h2></EncabezadoTarjeta>
-        <dl className="divide-y divide-border">{[['NIT', datos.nit], ['Ciudad', datos.ciudad]].map(([nombre, dato]) => <div key={nombre} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 py-3 text-base">
-          <dt className="text-muted-foreground">{nombre}</dt><dd className="font-semibold [overflow-wrap:anywhere]">{dato ?? 'Falta este dato'}</dd></div>)}</dl>
-        <p className="text-base text-muted-foreground">El nombre y el NIT los corrige Master Express.</p>
-        <Boton ancho variante="outline" icono={Pencil} onClick={() => abrir('correccion')}>Pedir una corrección</Boton>
+        <div className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+          <span aria-hidden="true" className="grid size-14 place-items-center rounded-xl bg-[hsl(var(--primary-suave))] text-[hsl(var(--primary-suave-foreground))]"><Building2 className="size-7" /></span>
+          <div className="min-w-0"><h2 className="font-heading text-2xl font-bold leading-tight [overflow-wrap:anywhere]">{datos.nombre}</h2>
+            <p className="text-base text-muted-foreground">{[nombreTipoInstitucion(datos.tipo), datos.ciudad ?? 'Falta la ciudad', datos.nit ? 'NIT ' + datos.nit : 'Falta el NIT'].join(' · ')}</p></div>
+          <Boton variante="outline" icono={Pencil} onClick={() => abrir('correccion')}>Pedir una corrección</Boton>
+        </div>
       </Tarjeta>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Tarjeta titulo={principal ? 'Sedes' : 'Tus sedes'}>
-          <ul className="divide-y divide-border border-y border-border">{datos.sedes.map(sede => <li key={sede.id} className="py-3 text-base font-semibold [overflow-wrap:anywhere]">{sede.nombre}</li>)}</ul>
-          {principal && <Boton ancho variante="outline" icono={Plus} onClick={() => abrir('sede')}>Agregar sede</Boton>}
-        </Tarjeta>
-        <Tarjeta titulo="Representantes">
-          <ul className="divide-y divide-border border-y border-border">{datos.representantes.map(fila => <li key={fila.id} className="flex items-center justify-between gap-3 py-3 text-base">
-            <span className="min-w-0 [overflow-wrap:anywhere]"><strong className="block font-semibold">{fila.nombre}{fila.soy_yo && ' (tú)'}</strong>
-              <span className="text-muted-foreground">{[fila.cargo, fila.nivel === 'principal' ? 'Toda la institución' : 'Solo ' + (fila.sedes.join(', ') || 'su sede'), !fila.activo && 'Falta que active su cuenta'].filter(Boolean).join(' · ')}</span></span>
-            <EstadoOperativo tono={fila.nivel === 'principal' ? 'exito' : 'neutro'}>{fila.nivel === 'principal' ? 'Principal' : 'Apoyo'}</EstadoOperativo>
-          </li>)}</ul>
-          {principal && <Boton ancho variante="outline" icono={UserPlus} onClick={() => abrir('representante')}>Proponer representante</Boton>}
-        </Tarjeta>
-      </div>
+
+      <section aria-label={principal ? 'Sedes' : 'Tus sedes'} className="grid gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-heading text-xl font-semibold">{principal ? 'Sedes' : 'Tus sedes'}</h2>
+          {principal && <Boton variante="outline" icono={Plus} onClick={() => abrir('sede')}>Agregar sede</Boton>}
+        </div>
+        <ul className={cn('grid gap-4', datos.sedes.length > 1 && 'md:grid-cols-2', datos.sedes.length > 2 && 'xl:grid-cols-3')}>{datos.sedes.map(sede => <li key={sede.id} className="grid content-between gap-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+          <div className="grid gap-4">
+            <div className="flex items-center gap-3"><MapPin aria-hidden="true" className="size-6 shrink-0 text-[hsl(var(--interactivo))]" /><h3 className="min-w-0 font-heading text-lg font-semibold [overflow-wrap:anywhere]">{sede.nombre}</h3></div>
+            <dl className={cn('grid grid-cols-2 gap-3', datos.sedes.length === 1 && 'lg:grid-cols-4')}>
+              {([['Próximas graduaciones', sede.graduaciones], ['Graduandos', sede.graduandos]] as const).map(([nombre, cantidad]) => <div key={nombre} className="flex flex-col-reverse justify-end rounded-lg bg-muted p-3">
+                <dt className="text-sm text-muted-foreground">{nombre}</dt><dd className="font-heading text-2xl font-bold tabular-nums">{cantidad}</dd></div>)}
+              <div className={cn('col-span-2 grid gap-3', datos.sedes.length === 1 && 'lg:grid-cols-2 lg:items-center')}>
+                <Fila titulo="La más cercana">{sede.proxima ? fechaLarga(sede.proxima) : 'Nada programado'}</Fila>
+                <Fila titulo={sede.encargados.length > 1 ? 'Encargados' : 'Encargado'}>{sede.encargados.join(', ') || 'Nadie todavía'}</Fila>
+              </div>
+            </dl>
+          </div>
+          <div className="acciones">
+            <Boton variante="outline" icono={CalendarDays} aria-label={'Ver las graduaciones de ' + sede.nombre} onClick={() => portal.ir({ seccion: 'graduaciones', sede: datos.sedes.length > 1 ? sede.id : '' })}>Ver graduaciones</Boton>
+            {principal && <Boton variante="outline" icono={Pencil} aria-label={'Cambiar el nombre de ' + sede.nombre} onClick={() => abrir({ sede })}>Renombrar</Boton>}
+          </div>
+        </li>)}</ul>
+      </section>
+
+      <section aria-label="Representantes" className="grid gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-heading text-xl font-semibold">Representantes</h2>
+          {principal && <Boton variante="outline" icono={UserPlus} onClick={() => abrir('representante')}>Proponer representante</Boton>}
+        </div>
+        <ul className="grid gap-4 md:grid-cols-2">{datos.representantes.map(fila => <li key={fila.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-xl border border-border bg-card p-4">
+          <AvatarIniciales nombre={fila.nombre} />
+          <div className="grid min-w-0 gap-2 text-base [overflow-wrap:anywhere]">
+            <p><strong className="block font-semibold">{fila.nombre}{fila.soy_yo && ' (tú)'}</strong>
+              <span className="text-muted-foreground">{[fila.cargo, fila.nivel === 'principal' ? 'Toda la institución' : 'Solo ' + (fila.sedes.join(', ') || 'su sede')].filter(Boolean).join(' · ')}</span></p>
+            <div className="flex flex-wrap gap-2"><EstadoOperativo tono={fila.nivel === 'principal' ? 'exito' : 'neutro'}>{fila.nivel === 'principal' ? 'Principal' : 'Apoyo'}</EstadoOperativo>
+              {!fila.activo && <EstadoOperativo tono="aviso">Falta que active su cuenta</EstadoOperativo>}</div>
+          </div>
+        </li>)}</ul>
+      </section>
       {abierto === 'correccion' && <Correccion portal={portal} actual={datos} cerrar={cerrar} alEnviar={enviada} />}
-      {abierto === 'sede' && <NuevaSede portal={portal} cerrar={cerrar} />}
+      {abierto === 'sede' && <NombreSede portal={portal} cerrar={cerrar} />}
+      {abierto !== null && typeof abierto === 'object' && <NombreSede portal={portal} actual={abierto.sede} cerrar={cerrar} />}
       {abierto === 'representante' && <Representante portal={portal} sedes={datos.sedes} cerrar={cerrar} alEnviar={enviada} />}
     </>}
   </>;
 }
 
+type Sede = { id: number; nombre: string };
 type AlEnviar = (solicitud: DetalleSolicitud) => void;
 
 function Correccion({ portal, actual, cerrar, alEnviar }: { portal: Portal; actual: { nombre: string; nit: string | null; ciudad: string | null }; cerrar: () => void; alEnviar: AlEnviar }) {
@@ -88,20 +119,20 @@ function Correccion({ portal, actual, cerrar, alEnviar }: { portal: Portal; actu
 
 const sedeCreada = z.object({ data: z.object({ id: z.number().int(), nombre: z.string() }) });
 
-function NuevaSede({ portal, cerrar }: { portal: Portal; cerrar: () => void }) {
+function NombreSede({ portal, actual, cerrar }: { portal: Portal; actual?: Sede; cerrar: () => void }) {
   const refrescar = useRefrescar(portal);
-  const [nombre, escribir] = useState('');
+  const [nombre, escribir] = useState(actual?.nombre ?? '');
   const [falta, marcar] = useState('');
   const envio = useEnvio<z.infer<typeof sedeCreada>>();
   function guardar(evento: FormEvent) {
     evento.preventDefault();
     if (nombre.trim().length < 2) { marcar('Escribe el nombre de la sede.'); return; }
-    void envio.enviarSinClave(() => enviar(portal.ruta + '/sedes', { nombre: nombre.trim() }, sedeCreada, ['nombre']), () => { void refrescar(); avisar.exito('Agregamos la sede.', 'Ya puedes pedir graduaciones en ella.'); cerrar(); });
+    void envio.enviarSinClave(() => enviar(`${portal.ruta}/sedes${actual ? '/' + actual.id : ''}`, { nombre: nombre.trim() }, sedeCreada, ['nombre']), () => { void refrescar(); if (actual) avisar.exito('Cambiamos el nombre de la sede.', 'Master Express ya la ve con el nombre nuevo.'); else avisar.exito('Agregamos la sede.', 'Ya puedes pedir graduaciones en ella.'); cerrar(); });
   }
-  return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo="Agregar sede" descripcion="Después puedes pedir graduaciones para ella.">
+  return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo={actual ? 'Cambiar el nombre de la sede' : 'Agregar sede'} descripcion={actual ? 'Sus graduaciones y su listado no cambian.' : 'Después puedes pedir graduaciones para ella.'}>
     <form noValidate className="grid gap-5" onSubmit={guardar}>
       <Campo etiqueta="Nombre de la sede" ejemplo="Sede Centro" maxLength={150} value={nombre} disabled={envio.ocupado || envio.incierto} onChange={evento => { escribir(evento.target.value); marcar(''); envio.limpiar(); }} error={falta || envio.errores.nombre} />
-      <AccionesEnvio envio={envio} accion="Agregar sede" cancelar={cerrar} />
+      <AccionesEnvio envio={envio} accion={actual ? 'Guardar' : 'Agregar sede'} cancelar={cerrar} />
     </form>
   </Dialogo>;
 }

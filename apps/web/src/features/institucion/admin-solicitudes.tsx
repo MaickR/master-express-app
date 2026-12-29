@@ -14,7 +14,7 @@ import { fechaLarga, hoyEnColombia, lasHoras } from './fechas';
 import { Conversacion, Pedido } from './pedido';
 import { accesoPerdido, enviar, leer, parametros, useEnvio } from './peticiones-http';
 import { AccionesEnvio, Aviso, AyudaModulo, Boton, Campo, CampoCantidad, CampoFecha, CampoHora, CampoLista, CampoTexto, control, Dialogo, EstadoConsulta, SelectorVistas, Vacio } from './piezas';
-import { bandeja, estadoDe, solicitudPorDecidir, tiposSolicitud, type SolicitudPorDecidir } from './solicitudes-contrato';
+import { bandeja, estadoDe, nombresServicios, solicitudPorDecidir, tiposSolicitud, type SolicitudPorDecidir } from './solicitudes-contrato';
 
 const RUTA = '/api/administracion/peticiones';
 const CLAVE = 'peticiones-admin';
@@ -85,7 +85,7 @@ const Tarjeta = ({ titulo, children }: { titulo: string; children: ReactNode }) 
 
 const aprobar: Record<string, string> = {
   graduacion: 'Aprobar y programar', cambio: 'Aprobar el cambio', cancelacion: 'Aprobar y cancelar la graduación', correccion: 'Aprobar y corregir',
-  consulta: 'Responder', representante: 'Aprobar e invitar', retiro: 'Aprobar y quitar',
+  consulta: 'Responder', representante: 'Aprobar e invitar', retiro: 'Aprobar y quitar', traslado: 'Aprobar y mover',
 };
 
 function Decidir({ id, actorId, navegar, volver }: { id: number; actorId: number; navegar: Navegar; volver: () => void }) {
@@ -173,6 +173,7 @@ function logrado(tipo: SolicitudPorDecidir['tipo'], unida: boolean): [string, st
     case 'correccion': return ['Aprobamos la corrección.', 'Los datos de la institución ya cambiaron.'];
     case 'representante': return ['Aprobamos al representante.', 'Recibe un correo para crear su contraseña.'];
     case 'retiro': return ['Quitamos a la persona del listado.', 'La institución recibe el aviso.'];
+    case 'traslado': return ['Movimos a la persona de ceremonia.', 'La institución recibe el aviso. Si tenía una venta, revisa en Asignaciones quién la atiende ahora.'];
     case 'consulta': return ['Enviamos tu respuesta.', 'La institución la lee en su portal y en su correo.'];
   }
 }
@@ -201,7 +202,7 @@ function Escribir({ accion, solicitud, cerrar, alLograr }: { accion: 'preguntar'
   </Dialogo>;
 }
 
-type FilaCeremonia = { id?: number; nombre: string; hora: string; graduandos_previstos: string; programas_previstos: string; responsable: string };
+type FilaCeremonia = { id?: number; nombre: string; hora: string; graduandos_previstos: string; programas_previstos: string; responsable: string; distintos?: string };
 const filaVacia = (indice: number): FilaCeremonia => ({ nombre: 'Ceremonia ' + (indice + 1), hora: '', graduandos_previstos: '', programas_previstos: '', responsable: '' });
 
 /** El formulario de evento ya lleno con lo pedido, para ajustarlo antes de confirmar. */
@@ -214,7 +215,6 @@ function Aprobar({ solicitud, unirA, cerrar, recargar, alLograr }: {
   const pedido = (campo: string, ceremonia: number | null | undefined, ahora: string | number | null | undefined) =>
     datos.cambios?.find(cambio => cambio.campo === campo && cambio.ceremonia_id === (ceremonia ?? null))?.despues ?? ahora ?? '';
   const [fecha, fijarFecha] = useState(String(tipo === 'cambio' ? pedido('fecha', null, actual?.fecha) : datos.fecha ?? ''));
-  const [versionFecha, reiniciarFecha] = useState(0);
   const [lugar, fijarLugar] = useState(String(tipo === 'cambio' ? pedido('lugar', null, actual?.lugar) : datos.lugar ?? ''));
   const [sede, elegirSede] = useState(String(solicitud.sede_id ?? ''));
   const [ceremonias, fijarCeremonias] = useState<FilaCeremonia[]>(tipo === 'cambio'
@@ -223,6 +223,7 @@ function Aprobar({ solicitud, unirA, cerrar, recargar, alLograr }: {
       graduandos_previstos: String(pedido('graduandos_previstos', fila.id, fila.graduandos_previstos)), programas_previstos: String(pedido('programas_previstos', fila.id, fila.programas_previstos)),
     })) : (datos.ceremonias ?? []).map((fila, indice) => ({
       ...filaVacia(indice), nombre: fila.nombre || 'Ceremonia ' + (indice + 1), hora: fila.hora ?? '', graduandos_previstos: String(fila.graduandos_previstos ?? ''), programas_previstos: fila.programas_previstos ?? '',
+      ...(fila.servicios ? { distintos: nombresServicios(fila.servicios, fila.servicio_otro) || 'ningún servicio' } : {}),
     })));
   const [mensaje, escribir] = useState('');
   const [comprobacion, comprobar] = useState('');
@@ -282,16 +283,17 @@ function Aprobar({ solicitud, unirA, cerrar, recargar, alLograr }: {
           {tipo === 'graduacion' && <CampoLista etiqueta="Sede" value={sede} disabled={quieto} error={faltas.sede ?? envio.errores['evento.sede_id']} onChange={evento => elegirSede(evento.target.value)}>
             <option value="">Elige la sede</option>{solicitud.institucion.sedes.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre}</option>)}
           </CampoLista>}
-          <CampoFecha key={versionFecha} etiqueta="Fecha" valor={fecha} min={hoyEnColombia()} disabled={quieto} error={faltas.fecha ?? envio.errores['evento.fecha']} ayuda={fechaLarga(fecha)}
+          <CampoFecha etiqueta="Fecha" valor={fecha} min={hoyEnColombia()} disabled={quieto} error={faltas.fecha ?? envio.errores['evento.fecha']}
             alCambiar={valor => { fijarFecha(valor); marcar(({ fecha: _, ...resto }) => resto); }} />
           <Campo etiqueta="Lugar" opcional ejemplo="Auditorio Central" maxLength={255} value={lugar} disabled={quieto} onChange={evento => fijarLugar(evento.target.value)} />
           {tipo === 'graduacion' && <CampoLista etiqueta="Ceremonias" value={ceremonias.length} disabled={quieto} onChange={evento => cuantas(Number(evento.target.value))}>
             {[1, 2, 3, 4, 5, 6].map(cantidad => <option key={cantidad} value={cantidad}>{cantidad}</option>)}
           </CampoLista>}
         </div>
-        {tipo === 'graduacion' && datos.fecha_alterna && fecha !== datos.fecha_alterna && <Boton variante="outline" disabled={quieto} onClick={() => { fijarFecha(datos.fecha_alterna!); reiniciarFecha(valor => valor + 1); }}>Usar la otra fecha: {fechaLarga(datos.fecha_alterna)}</Boton>}
+        {tipo === 'graduacion' && <p className="text-base">Servicios para el día: <strong>{nombresServicios(datos.servicios, datos.servicio_otro) || 'ninguno'}</strong></p>}
         {ceremonias.map((fila, indice) => <fieldset key={fila.id ?? indice} className="grid min-w-0 gap-4 rounded-xl border border-border p-4 sm:grid-cols-2">
           <legend className="px-1 font-semibold">Ceremonia {indice + 1}</legend>
+          {fila.distintos && <p className="text-base sm:col-span-2">Necesita algo distinto: <strong>{fila.distintos}</strong></p>}
           <Campo etiqueta="Nombre" maxLength={255} value={fila.nombre} disabled={quieto} error={faltas['ceremonia-' + indice]} onChange={evento => cambiarFila(indice, 'nombre', evento.target.value)} />
           <CampoHora etiqueta="Hora" opcional valor={fila.hora} disabled={quieto} alCambiar={hora => cambiarFila(indice, 'hora', hora)} />
           <CampoCantidad etiqueta="Graduandos esperados" opcional maximo={5000} value={fila.graduandos_previstos} disabled={quieto} alCambiar={cuantos => cambiarFila(indice, 'graduandos_previstos', cuantos)} />
@@ -301,13 +303,13 @@ function Aprobar({ solicitud, unirA, cerrar, recargar, alLograr }: {
       </>}
       {tipo === 'representante' && <CampoTexto etiqueta="¿Cómo comprobaste que trabaja ahí?" ejemplo="Llamé al teléfono publicado por el colegio" ayuda="No sirve el teléfono que vino en la solicitud." maxLength={500}
         value={comprobacion} disabled={quieto} error={faltas.comprobacion ?? envio.errores.comprobacion} onChange={evento => { comprobar(evento.target.value); marcar({}); }} />}
-      <CampoTexto etiqueta={tipo === 'consulta' ? 'Tu respuesta' : 'Mensaje para la institución'} opcional={tipo !== 'consulta'} maxLength={1000} ejemplo={tipo === 'consulta' ? 'Sí, las togas incluyen el birrete' : 'Nos vemos ese día'}
+      <CampoTexto etiqueta={tipo === 'consulta' ? 'Tu respuesta' : 'Mensaje para la institución'} opcional={tipo !== 'consulta'} maxLength={1000} ejemplo={tipo === 'consulta' ? 'Sí, las togas incluyen el birrete' : tipo === 'cancelacion' ? 'Quedó cancelada, como lo pidieron' : 'Nos vemos ese día'}
         value={mensaje} disabled={quieto} error={faltas.mensaje ?? envio.errores.mensaje} onChange={evento => { escribir(evento.target.value); marcar(({ mensaje: _, ...resto }) => resto); }} />
       {repetida && <div role="alert" className="aparece grid gap-3 rounded-xl bg-aviso-suave p-4 text-base text-aviso">
         <p className="font-semibold">Ya hay una ese día{repetida.lugar && ' en ' + repetida.lugar}. ¿Es otra?</p>
         <Boton key="otra" variante="outline" icono={MessagesSquare} disabled={envio.ocupado} onClick={() => guardar(undefined, true)}>Sí, es otra: programarla</Boton>
       </div>}
-      <AccionesEnvio envio={envio} accion={unirA !== null ? 'Unir la solicitud' : tipo === 'consulta' ? 'Enviar respuesta' : aprobar[tipo]} cancelar={cerrar} deshabilitado={Boolean(repetida)} />
+      <AccionesEnvio envio={envio} accion={unirA !== null ? 'Unir la solicitud' : tipo === 'consulta' ? 'Enviar respuesta' : aprobar[tipo]} cancelar={cerrar} textoCancelar={tipo === 'cancelacion' ? 'Volver' : 'Cancelar'} deshabilitado={Boolean(repetida)} />
     </form>
   </Dialogo>;
 }

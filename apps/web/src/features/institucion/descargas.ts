@@ -41,6 +41,6 @@ export async function descargarResumen(portal: Portal, ceremonia: string, result
     titulo: 'Resumen del listado subido', generado: ahora(), conImportes: false, filtros: { Institución: portal.institucion.nombre, Ceremonia: ceremonia },
     encabezados: ['Fila del archivo', 'Graduando', agrupacion(portal.institucion.tipo).nombre, 'Resultado', 'Detalle'],
     filas: lineas.map(({ fila, resultado: estado, detalle }) => [fila.posicion, nombreDe(fila), fila.programa ?? '', estado, detalle]),
-    totales: [['Agregados', resultado.agregados], ['Corregidos', resultado.corregidos], ['Ya estaban', resultado.ya_estaban], ['En revisión de Master Express', resultado.en_revision]],
+    totales: [['Agregados', resultado.agregados], ['Corregidos', resultado.corregidos], ['Movidos desde otra ceremonia', resultado.movidos], ['Ya estaban', resultado.ya_estaban], ['En revisión de Master Express', resultado.en_revision]],
   }));
 }

@@ -21,6 +21,9 @@ class CeremoniaResource extends JsonResource
                 'programas_previstos' => $this->programas_previstos,
                 // * Notas internas de Master Express: solo en las rutas de Administración.
                 $this->mergeWhen($request->routeIs('eventos.*'), fn () => [
+                    // * Nulo: usa los servicios del día.
+                    'servicios' => $this->servicios,
+                    'servicio_otro' => $this->servicio_otro,
                     'responsable' => $this->responsable,
                     'observaciones' => $this->observaciones,
                 ]),

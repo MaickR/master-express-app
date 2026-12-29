@@ -1,9 +1,10 @@
-import { ArrowRight } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ArrowRight, Pencil } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
-import { cuantasCeremonias, fechaLarga, horaCorta } from './fechas';
-import { Fila } from './piezas';
-import { nombreCampo, servicios, valorCampo, type Cambio, type DatosSolicitud, type MensajeSolicitud, type TipoSolicitud } from './solicitudes-contrato';
+import { fechaLarga, horaCorta } from './fechas';
+import { Boton, Fila } from './piezas';
+import { nombreCampo, nombresServicios, valorCampo, type Cambio, type DatosSolicitud, type MensajeSolicitud, type TipoSolicitud } from './solicitudes-contrato';
 
 /** Cada cambio con lo de hoy al lado de lo pedido. */
 export function ComoQueda({ cambios, titulos: [hoy, nuevo] = ['Como está hoy', 'Lo que piden'] }: { cambios: readonly Cambio[]; titulos?: readonly [string, string] }) {
@@ -17,33 +18,51 @@ export function ComoQueda({ cambios, titulos: [hoy, nuevo] = ['Como está hoy', 
   </li>)}</ul>;
 }
 
-export function Pedido({ tipo, datos, antes, sede, agrupa = 'Grado o programa', titulos }: {
-  tipo: TipoSolicitud; datos: DatosSolicitud; antes: Record<string, unknown> | null; sede: string | null; agrupa?: string; titulos?: readonly [string, string];
+export type ParteGraduacion = 'dia' | 'ceremonias' | 'servicios' | 'contacto';
+type Corregir = (parte: ParteGraduacion) => void;
+
+function Bloque({ titulo, corregir, children }: { titulo: string; corregir?: () => void; children: ReactNode }) {
+  return <section aria-label={titulo} className="grid gap-3 rounded-lg border border-border p-4">
+    <div className="flex items-center justify-between gap-2">
+      <h4 className="min-w-0 flex-1 text-base font-semibold [overflow-wrap:anywhere]">{titulo}</h4>
+      {corregir && <Boton variante="outline" icono={Pencil} className="w-auto shrink-0" aria-label={'Corregir ' + titulo.toLowerCase()} onClick={corregir}>Corregir</Boton>}
+    </div>
+    <dl className="grid gap-3 sm:grid-cols-2">{children}</dl>
+  </section>;
+}
+
+/** Lo del día, cada ceremonia, los servicios y el contacto. Con `corregir`, cada bloque lleva a su paso. */
+function Graduacion({ datos, sede, agrupa, corregir }: { datos: DatosSolicitud; sede: string | null; agrupa: string; corregir?: Corregir }) {
+  const ir = (parte: ParteGraduacion) => corregir && (() => corregir(parte));
+  const ceremonias = datos.ceremonias ?? [];
+  const distintas = ceremonias.some(ceremonia => ceremonia.servicios);
+  return <div className="grid gap-3">
+    <Bloque titulo="Cuándo y dónde" corregir={ir('dia')}>
+      <Fila titulo="Fecha">{fechaLarga(datos.fecha)}</Fila>
+      <Fila titulo="Sede">{sede}</Fila>
+      <Fila titulo="Lugar">{datos.lugar || 'Todavía no se sabe'}</Fila>
+    </Bloque>
+    {ceremonias.map((ceremonia, indice) => <Bloque key={indice} titulo={`Ceremonia ${indice + 1}${ceremonia.nombre ? ': ' + ceremonia.nombre : ''}`} corregir={ir('ceremonias')}>
+      <Fila titulo="Hora">{horaCorta(ceremonia.hora) || 'Todavía no se sabe'}</Fila>
+      <Fila titulo="Graduandos esperados">{ceremonia.graduandos_previstos ?? 'Sin definir'}</Fila>
+      {ceremonia.programas_previstos && <Fila titulo={agrupa}>{ceremonia.programas_previstos}</Fila>}
+      {ceremonia.servicios && <Fila titulo="Necesita algo distinto">{nombresServicios(ceremonia.servicios, ceremonia.servicio_otro) || 'Ningún servicio'}</Fila>}
+    </Bloque>)}
+    <Bloque titulo="Servicios" corregir={ir('servicios')}>
+      <Fila titulo={distintas ? 'Para el día, menos las que piden algo distinto' : 'Para todo el día'}>{nombresServicios(datos.servicios, datos.servicio_otro) || 'No eligieron ninguno'}</Fila>
+      {datos.observaciones && <Fila titulo="Algo más">{datos.observaciones}</Fila>}
+    </Bloque>
+    <Bloque titulo="Contacto" corregir={ir('contacto')}>
+      <Fila titulo="Nombre">{datos.contacto_nombre}</Fila>
+      <Fila titulo="Celular">{datos.contacto_celular}</Fila>
+    </Bloque>
+  </div>;
+}
+
+export function Pedido({ tipo, datos, antes, sede, agrupa = 'Grado o programa', titulos, corregir }: {
+  tipo: TipoSolicitud; datos: DatosSolicitud; antes: Record<string, unknown> | null; sede: string | null; agrupa?: string; titulos?: readonly [string, string]; corregir?: Corregir;
 }) {
-  if (tipo === 'graduacion') {
-    const pedidos = servicios.filter(servicio => datos.servicios?.includes(servicio.id)).map(servicio => servicio.id === 'otro' && datos.servicio_otro ? datos.servicio_otro : servicio.nombre);
-    return <div className="grid gap-4">
-      <dl className="grid gap-3 sm:grid-cols-2">
-        <Fila titulo="Fecha">{fechaLarga(datos.fecha)}</Fila>
-        {datos.fecha_alterna && <Fila titulo="Otra fecha que sirve">{fechaLarga(datos.fecha_alterna)}</Fila>}
-        <Fila titulo="Sede">{sede}</Fila>
-        <Fila titulo="Lugar">{datos.lugar || 'Todavía no lo saben'}</Fila>
-      </dl>
-      <div className="grid gap-2">
-        <p className="font-semibold">{cuantasCeremonias(datos.ceremonias?.length ?? 0)}</p>
-        <ul className="grid gap-2">{datos.ceremonias?.map((ceremonia, indice) => <li key={indice} className="rounded-lg bg-muted p-3 text-base">
-          <strong>{ceremonia.nombre || 'Ceremonia ' + (indice + 1)}</strong>
-          <span className="block">{[horaCorta(ceremonia.hora) || 'Sin hora todavía', ceremonia.graduandos_previstos && `${ceremonia.graduandos_previstos} graduandos`].filter(Boolean).join(' · ')}</span>
-          {ceremonia.programas_previstos && <span className="block text-muted-foreground">{agrupa}: {ceremonia.programas_previstos}</span>}
-        </li>)}</ul>
-      </div>
-      <dl className="grid gap-3 sm:grid-cols-2">
-        <Fila titulo="Qué necesitan">{pedidos.join(', ') || 'No lo dijeron'}</Fila>
-        <Fila titulo="Persona de contacto">{[datos.contacto_nombre, datos.contacto_celular].filter(Boolean).join(' · ')}</Fila>
-        {datos.observaciones && <Fila titulo="Algo más">{datos.observaciones}</Fila>}
-      </dl>
-    </div>;
-  }
+  if (tipo === 'graduacion') return <Graduacion datos={datos} sede={sede} agrupa={agrupa} corregir={corregir} />;
   if (tipo === 'representante') {
     return <dl className="grid gap-3 sm:grid-cols-2">
       <Fila titulo="Nombre">{datos.nombre}</Fila><Fila titulo="Cargo">{datos.cargo}</Fila><Fila titulo="Correo">{datos.email}</Fila><Fila titulo="Celular">{datos.telefono}</Fila>
@@ -53,7 +72,8 @@ export function Pedido({ tipo, datos, antes, sede, agrupa = 'Grado o programa', 
   const cambios = datos.cambios ?? (['nombre', 'nit', 'ciudad'] as const).filter(campo => tipo === 'correccion' && datos[campo])
     .map(campo => ({ campo, ceremonia: null, ceremonia_id: null, antes: (antes?.[campo] as string | null | undefined) ?? null, despues: datos[campo] ?? null }));
   return <div className="grid gap-3">
-    {datos.graduando && <dl className="grid gap-3 sm:grid-cols-2"><Fila titulo="Graduando">{datos.graduando}</Fila><Fila titulo="Ceremonia">{datos.ceremonia}</Fila></dl>}
+    {datos.graduando && <dl className="grid gap-3 sm:grid-cols-2"><Fila titulo="Graduando">{datos.graduando}</Fila><Fila titulo={datos.destino ? 'Está en' : 'Ceremonia'}>{datos.ceremonia}</Fila>
+      {datos.destino && <Fila titulo="Pasa a">{[datos.destino, fechaLarga(datos.destino_fecha)].filter(Boolean).join(' · ')}</Fila>}</dl>}
     {cambios.length > 0 && <ComoQueda cambios={cambios} titulos={titulos} />}
     {datos.mensaje && <p className="whitespace-pre-line rounded-lg bg-muted p-3 text-base [overflow-wrap:anywhere]">{datos.mensaje}</p>}
   </div>;

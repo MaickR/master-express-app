@@ -111,6 +111,6 @@ class Evento extends Model
 
     protected function casts(): array
     {
-        return ['fecha' => 'immutable_date:Y-m-d', 'cancelado_en' => 'immutable_datetime'];
+        return ['fecha' => 'immutable_date:Y-m-d', 'cancelado_en' => 'immutable_datetime', 'servicios' => 'array'];
     }
 }

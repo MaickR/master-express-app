@@ -29,6 +29,8 @@ class EventoResource extends JsonResource
                 'peticion' => $this->peticion_id === null ? null : ['id' => $this->peticion_id, 'numero' => str_pad((string) $this->peticion_id, 4, '0', STR_PAD_LEFT)],
                 'total_inscripciones' => $this->ceremonias->sum(fn ($ceremonia) => $ceremonia->registros->count()),
                 'graduandos_previstos' => $this->graduandos_previstos,
+                'servicios' => $this->servicios,
+                'servicio_otro' => $this->servicio_otro,
                 'responsable' => $this->responsable,
                 'observaciones' => $this->observaciones,
                 'cancelado_en' => $this->cancelado_en?->toISOString(),

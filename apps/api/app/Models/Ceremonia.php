@@ -20,6 +20,11 @@ class Ceremonia extends Model
 
     protected $table = 'ceremonias';
 
+    protected function casts(): array
+    {
+        return ['servicios' => 'array'];
+    }
+
     /** @return BelongsTo<Evento, $this> */
     public function evento(): BelongsTo
     {

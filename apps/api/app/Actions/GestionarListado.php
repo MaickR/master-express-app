@@ -8,6 +8,7 @@ use App\Models\ConfirmacionListado;
 use App\Models\Evento;
 use App\Models\Graduando;
 use App\Models\MovimientoGraduacion;
+use App\Models\Peticion;
 use App\Models\PeticionMensaje;
 use App\Models\Registro;
 use App\Models\RevisionListado;
@@ -36,7 +37,7 @@ class GestionarListado
         $fila = $this->ambito->ceremonia($vinculo, $ceremonia);
         $this->exigirAbierto($fila->evento);
 
-        return $this->revisar->analizar($fila, $filas);
+        return $this->revisar->analizar($fila, $filas, $vinculo);
     }
 
     /**
@@ -59,8 +60,8 @@ class GestionarListado
                 return $previa->resultado;
             }
             $this->exigirAbierto($fila->evento);
-            $analisis = $this->revisar->analizar($fila, $filas);
-            $resultado = ['agregados' => 0, 'corregidos' => 0, 'en_revision' => 0, 'ya_estaban' => 0];
+            $analisis = $this->revisar->analizar($fila, $filas, $vinculo);
+            $resultado = ['agregados' => 0, 'corregidos' => 0, 'movidos' => 0, 'en_revision' => 0, 'ya_estaban' => 0];
             foreach ($analisis as $una) {
                 if (in_array($una['estado'], [RevisarListado::ERROR, RevisarListado::CORRECCION, RevisarListado::CONFIRMAR], true)) {
                     PorConfirmar::pedir('listado_por_resolver', 'El listado cambió o tiene filas por resolver. No se guardó nada.', ['filas' => RevisarListado::paraInstitucion($analisis)]);
@@ -70,9 +71,11 @@ class GestionarListado
                 match ($una['estado']) {
                     RevisarListado::INSCRITA => $resultado['ya_estaban']++,
                     RevisarListado::REVISION => $resultado['en_revision'] += $this->pedirRevision($fila, $vinculo, $una),
-                    default => $una['accion'] === 'agregar'
-                        ? $resultado['agregados'] += $this->agregar($fila, $vinculo->user_id, $una['fila'], $una['graduando'])
-                        : $resultado['corregidos'] += $this->completar($vinculo, $una['registro'], $una['fila']),
+                    default => match ($una['accion']) {
+                        'agregar' => $resultado['agregados'] += $this->agregar($fila, $vinculo->user_id, $una['fila'], $una['graduando'], $vinculo),
+                        'mover' => $resultado['movidos'] += $this->traer($fila, $vinculo, $una['registro'], $una['fila']),
+                        default => $resultado['corregidos'] += $this->completar($vinculo, $una['registro'], $una['fila']),
+                    },
                 };
             }
             foreach (['agregados' => 'listado_agregado', 'corregidos' => 'listado_corregido'] as $clave => $accion) {
@@ -140,6 +143,46 @@ class GestionarListado
         });
     }
 
+    /** Pasa a la persona a otra ceremonia de la institución. Repetirlo no hace nada. */
+    public function mover(User $actor, int $institucion, int $registro, int $destino): void
+    {
+        $this->conRegistro($actor, $institucion, $registro, function (Registro $fila, Evento $evento, VinculoInstitucional $vinculo) use ($destino): void {
+            if ($fila->ceremonia_id === $destino) {
+                return;
+            }
+            $nueva = $this->ambito->ceremonia($vinculo, $destino, true);
+            self::exigirDestino($fila, $nueva);
+            $this->exigirSinCompromisos($fila);
+            self::trasladar($fila, $nueva, $vinculo->usuario, PeticionMensaje::INSTITUCION);
+        });
+    }
+
+    public static function exigirDestino(Registro $fila, Ceremonia $destino): void
+    {
+        abort_unless(self::abierto($destino->evento), 409, 'Esa graduación ya pasó o se canceló. Elige otra ceremonia.');
+        abort_if(Registro::query()->where('graduando_id', $fila->graduando_id)->where('ceremonia_id', $destino->id)->exists(), 409, 'Esta persona ya está en esa ceremonia.');
+    }
+
+    /** Cambia la inscripción de ceremonia y lo deja escrito en las dos graduaciones. Lo que cuelga de ella la acompaña. */
+    public static function trasladar(Registro $fila, Ceremonia $destino, User $autor, string $lado, ?Peticion $peticion = null): void
+    {
+        $origen = $fila->ceremonia;
+        $fila->ceremonia_id = $destino->id;
+        $fila->saveOrFail();
+        $fila->setRelation('ceremonia', $destino);
+        MovimientoGraduacion::anotar($origen->evento, $autor, $lado, 'listado_movido', ['cantidad' => 1, 'ceremonia' => $destino->nombre], $peticion);
+        if ($origen->evento_id !== $destino->evento_id) {
+            MovimientoGraduacion::anotar($destino->evento, $autor, $lado, 'listado_agregado', ['cantidad' => 1, 'ceremonia' => $destino->nombre], $peticion);
+        }
+    }
+
+    private function exigirSinCompromisos(Registro $fila): void
+    {
+        if (Registro::query()->whereKey($fila->id)->comprometidos()->exists()) {
+            PorConfirmar::pedir('traslado_por_solicitud', 'No se puede mover directamente. Pídeselo a Master Express y te respondemos.');
+        }
+    }
+
     /** Las claves foráneas deciden: cualquier módulo que ya use la inscripción la conserva. */
     public static function borrar(Registro $fila): bool
     {
@@ -197,8 +240,11 @@ class GestionarListado
     }
 
     /** @param array<string, mixed> $datos */
-    public function agregar(Ceremonia $ceremonia, int $autor, array $datos, ?int $graduando): int
+    public function agregar(Ceremonia $ceremonia, int $autor, array $datos, ?int $graduando, ?VinculoInstitucional $vinculo = null): int
     {
+        if ($graduando !== null && $vinculo !== null) {
+            $this->completarDocumento($vinculo, $graduando, $datos);
+        }
         if ($graduando === null) {
             $persona = new Graduando;
             $persona->forceFill([
@@ -222,15 +268,33 @@ class GestionarListado
         $fila = Registro::query()->lockForUpdate()->findOrFail($registro);
         $fila->programa_academico = $datos['programa'];
         $fila->saveOrFail();
-        $persona = Graduando::query()->lockForUpdate()->findOrFail($fila->graduando_id);
+        $this->completarDocumento($vinculo, $fila->graduando_id, $datos);
+
+        return 1;
+    }
+
+    /** Trae a esta ceremonia a quien estaba en otra de la institución, con el grado que dice el archivo. @param array<string, mixed> $datos */
+    private function traer(Ceremonia $destino, VinculoInstitucional $vinculo, int $registro, array $datos): int
+    {
+        $origen = Registro::query()->findOrFail($registro)->ceremonia_id;
+        $origen = $this->ambito->ceremonia($vinculo, $origen, true);
+        $fila = Registro::query()->lockForUpdate()->findOrFail($registro)->setRelation('ceremonia', $origen);
+        $this->exigirSinCompromisos($fila);
+        self::trasladar($fila, $destino, $vinculo->usuario, PeticionMensaje::INSTITUCION);
+
+        return $this->completar($vinculo, $registro, $datos);
+    }
+
+    /** @param array<string, mixed> $datos */
+    private function completarDocumento(VinculoInstitucional $vinculo, int $graduando, array $datos): void
+    {
+        $persona = Graduando::query()->lockForUpdate()->findOrFail($graduando);
         if ($persona->numero_documento === null && $datos['numero_documento'] !== null) {
             $this->exigirIdentidadPropia($vinculo, $persona->id);
             $persona->forceFill([
                 'tipo_documento' => $datos['tipo_documento'], 'numero_documento' => $datos['numero_documento'], 'revision' => $persona->revision + 1,
             ])->saveOrFail();
         }
-
-        return 1;
     }
 
     /** @param array<string, mixed> $una */

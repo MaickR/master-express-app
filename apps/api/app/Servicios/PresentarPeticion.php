@@ -63,7 +63,7 @@ final class PresentarPeticion
             'aviso' => $peticion->aviso,
             'actual' => $evento === null ? null : $evento->programacion() + [
                 'revision' => $evento->revision, 'sede' => $evento->sede?->nombre, 'estado' => $evento->estado(Evento::fechaOperativa()),
-                'graduandos_previstos' => $evento->graduandos_previstos, 'responsable' => $evento->responsable, 'observaciones' => $evento->observaciones,
+                'graduandos_previstos' => $evento->graduandos_previstos, 'servicios' => $evento->servicios, 'responsable' => $evento->responsable, 'observaciones' => $evento->observaciones,
             ],
             'cambio_desde_envio' => $evento !== null && $peticion->evento_revision !== null && $evento->revision !== $peticion->evento_revision,
             'impacto' => $evento === null ? null : [
@@ -78,6 +78,7 @@ final class PresentarPeticion
     private static function datos(Peticion $peticion): array
     {
         $datos = $peticion->datos;
+        unset($datos['fecha_alterna']); // * Se dejó de preguntar. Las solicitudes anteriores la conservan guardada.
         if (isset($datos['nit'])) {
             $datos['nit'] = Nit::mostrar($datos['nit']);
         }
@@ -115,7 +116,7 @@ final class PresentarPeticion
     private static function programadoEseDia(Peticion $peticion): array
     {
         $fechas = match ($peticion->tipo) {
-            'graduacion' => array_filter([$peticion->datos['fecha'] ?? null, $peticion->datos['fecha_alterna'] ?? null]),
+            'graduacion' => array_filter([$peticion->datos['fecha'] ?? null]),
             'cambio' => [$peticion->datos['propuesta']['fecha']],
             default => [],
         };

@@ -80,11 +80,38 @@ class AdministrarInstitucion
     /** La institución ya debe estar bloqueada. */
     public function sedeNueva(Institucion $institucion, string $nombre): Sede
     {
-        $clave = $this->clave->plegar($nombre);
-        abort_if($institucion->sedes()->get()->contains(fn (Sede $sede) => $this->clave->plegar($sede->nombre) === $clave),
-            409, 'Esa sede ya está en la lista.');
+        $this->exigirNombreLibre($institucion, $nombre);
 
         return $institucion->sedes()->create(['nombre' => $nombre]);
+    }
+
+    public function renombrarSede(User $actor, int $id, int $sede, string $nombre): Sede
+    {
+        $renombrada = null;
+        $this->conInstitucion($actor, $id, function (Institucion $institucion) use ($sede, $nombre, &$renombrada): void {
+            $renombrada = $this->sedeConOtroNombre($institucion, $sede, $nombre);
+        });
+
+        return $renombrada;
+    }
+
+    /** La institución ya debe estar bloqueada. */
+    public function sedeConOtroNombre(Institucion $institucion, int $id, string $nombre): Sede
+    {
+        $sede = $institucion->sedes()->find($id);
+        abort_unless($sede, 404, 'Esa sede no es de esta institución.');
+        $this->exigirNombreLibre($institucion, $nombre, $sede->id);
+        $sede->nombre = $nombre;
+        $sede->saveOrFail();
+
+        return $sede;
+    }
+
+    private function exigirNombreLibre(Institucion $institucion, string $nombre, ?int $excepto = null): void
+    {
+        $clave = $this->clave->plegar($nombre);
+        abort_if($institucion->sedes()->get()->contains(fn (Sede $sede) => $sede->id !== $excepto && $this->clave->plegar($sede->nombre) === $clave),
+            409, 'Esa sede ya está en la lista.');
     }
 
     public function suspender(User $actor, int $vinculo, string $motivo): VinculoInstitucional

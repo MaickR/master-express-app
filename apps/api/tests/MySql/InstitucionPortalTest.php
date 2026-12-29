@@ -112,6 +112,30 @@ class InstitucionPortalTest extends CasoMySql
         $this->getJson($this->portal('graduandos?programa=Enfermer%C3%ADa&evento_id='.$evento->id))->assertOk()->assertJsonPath('total', 1);
     }
 
+    public function test_cada_sede_dice_que_viene_y_quien_la_lleva_y_solo_el_principal_la_renombra(): void
+    {
+        [$centro, $norte] = $this->universidad->sedes->all();
+        $evento = $this->programar($this->admin, $this->universidad, $norte, ['fecha' => $this->dia(20)]);
+        $this->programar($this->admin, $this->universidad, $norte, ['fecha' => $this->dia(50)]);
+        $this->inscribir($evento, 0, ['tipo_documento' => 'CC', 'numero_documento' => '1000200300']);
+        $apoyo = $this->representante($this->universidad, 'apoyo', [$norte]);
+        $sedes = fn (): array => array_column($this->como($this->principal)->getJson($this->portal('datos'))->assertOk()->json('data.sedes'), null, 'id');
+        $this->assertEquals(['id' => $norte->id, 'nombre' => 'Sede Norte', 'graduaciones' => 2, 'graduandos' => 1, 'proxima' => $this->dia(20), 'encargados' => [$apoyo->name]], $sedes()[$norte->id]);
+        $this->assertSame([0, 0, null, [$this->principal->name]], array_values(array_slice($sedes()[$centro->id], 2)));
+
+        $this->postJson($this->portal('sedes/'.$norte->id), ['nombre' => 'Sede Los Álamos'])->assertOk()->assertJsonPath('data.nombre', 'Sede Los Álamos');
+        $this->postJson($this->portal('sedes/'.$norte->id), ['nombre' => 'SEDE CENTRO'])->assertConflict();
+        $ajena = $this->institucion('Colegio Ajeno', '800197268')->sedes()->first();
+        $this->postJson($this->portal('sedes/'.$ajena->id), ['nombre' => 'Mía'])->assertNotFound();
+        $this->como($apoyo)->postJson($this->portal('sedes/'.$norte->id), ['nombre' => 'Otra'])->assertForbidden();
+
+        $administrar = '/api/administracion/instituciones/'.$this->universidad->id.'/sedes/';
+        $this->postJson($administrar.$centro->id, ['nombre' => 'Otra'])->assertForbidden();
+        $this->como($this->admin)->postJson($administrar.$centro->id, ['nombre' => 'Sede Principal'])->assertOk()->assertJsonFragment(['nombre' => 'Sede Principal']);
+        $this->postJson($administrar.$ajena->id, ['nombre' => 'Otra'])->assertNotFound();
+        $this->getJson('/api/eventos/'.$evento->id)->assertOk()->assertJsonPath('data.sede.nombre', 'Sede Los Álamos');
+    }
+
     public function test_cambiar_el_numero_en_la_direccion_no_abre_otra_institucion_ni_otra_sede(): void
     {
         [$centro, $norte] = $this->universidad->sedes->all();
@@ -134,6 +158,7 @@ class InstitucionPortalTest extends CasoMySql
         $this->getJson($this->portal('graduaciones?sede_id='.$norte->id))->assertOk()->assertJsonPath('total', 0);
         $this->getJson($this->portal('graduandos?ceremonia_id='.$delNorte->ceremonias[0]->id))->assertOk()->assertJsonPath('total', 0);
         $this->getJson($this->portal('datos'))->assertOk()->assertJsonCount(1, 'data.sedes')->assertJsonPath('data.sedes.0.nombre', 'Sede Centro');
+        $this->postJson($this->portal('sedes/'.$centro->id), ['nombre' => 'Sede Mía'])->assertForbidden();
         $this->getJson('/api/mi-institucion')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.nit', '900.123.456-8')->assertJsonPath('data.0.whatsapp', null);
     }
 }

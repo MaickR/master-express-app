@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Jobs\AvisarPeticion;
+use App\Models\Ceremonia;
 use App\Models\Evento;
 use App\Models\Institucion;
 use App\Models\MovimientoGraduacion;
@@ -12,7 +13,6 @@ use App\Models\PeticionMensaje;
 use App\Models\Registro;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
-use App\Models\VinculoGraduando;
 use App\Servicios\PorConfirmar;
 use Closure;
 use Illuminate\Support\Arr;
@@ -44,6 +44,7 @@ class DecidirPeticion
                     'representante' => $peticion->datos['nombre'], 'comprobacion' => $datos['comprobacion'],
                 ] + Arr::only($peticion->datos, ['cargo', 'email', 'telefono', 'nivel', 'sedes'])),
                 'retiro' => $this->quitarGraduando($peticion, $responsable),
+                'traslado' => $this->moverGraduando($peticion, $responsable),
                 'consulta' => null,
             };
         });
@@ -114,6 +115,9 @@ class DecidirPeticion
             abort_unless(in_array($evento->estado(Evento::fechaOperativa()), ['proximo', 'en_ejecucion'], true), 409, 'Esa graduación ya no está activa.');
             MovimientoGraduacion::anotar($evento, $responsable, PeticionMensaje::MASTER_EXPRESS, 'unida', null, $peticion);
             $peticion->evento_id = $evento->id;
+            if ($evento->servicios === null) {
+                $evento->forceFill(['servicios' => $peticion->datos['servicios'] ?? null, 'servicio_otro' => $peticion->datos['servicio_otro'] ?? null])->saveOrFail();
+            }
 
             return;
         }
@@ -121,6 +125,17 @@ class DecidirPeticion
         $evento->forceFill(['peticion_id' => $peticion->id])->saveOrFail();
         MovimientoGraduacion::anotar($evento, $peticion->autor, PeticionMensaje::INSTITUCION, 'pedida', null, $peticion);
         $peticion->evento_id = $evento->id;
+        $this->conservarServicios($peticion, $evento);
+    }
+
+    /** Lo que pidió para el día y lo que una ceremonia necesita distinto siguen a la vista después de aprobar. */
+    private function conservarServicios(Peticion $peticion, Evento $evento): void
+    {
+        $pedidos = fn (array $datos): array => ['servicios' => $datos['servicios'] ?? null, 'servicio_otro' => $datos['servicio_otro'] ?? null];
+        $evento->forceFill($pedidos($peticion->datos))->saveOrFail();
+        foreach ($evento->ceremonias()->get() as $ceremonia) {
+            $ceremonia->forceFill($pedidos($peticion->datos['ceremonias'][$ceremonia->orden - 1] ?? []))->saveOrFail();
+        }
     }
 
     /** @param array<string, mixed> $datos */
@@ -164,15 +179,22 @@ class DecidirPeticion
         if ($registro === null) {
             return;
         }
-        $motivos = array_keys(array_filter([
-            'una cuenta de graduando unida' => VinculoGraduando::query()->where('graduando_id', $registro->graduando_id)->where('estado', VinculoGraduando::ACTIVO)->exists(),
-            'ventas' => DB::table('ventas')->where('registro_id', $registro->id)->exists(),
-            'prendas en Taller' => DB::table('cubiertas_preparacion')->where('registro_id', $registro->id)->exists()
-                || DB::table('custodias_taller')->where('registro_id', $registro->id)->exists() || DB::table('salidas_taller')->where('registro_id', $registro->id)->exists(),
-        ]));
+        $motivos = $registro->compromisos();
         abort_unless($motivos === [] && GestionarListado::borrar($registro), 409,
             'No se puede quitar porque tiene '.($motivos === [] ? 'historial de vendedor o de revisión' : implode(' y ', $motivos)).'. Resuélvelo primero o responde «No aprobar» con el motivo.');
         MovimientoGraduacion::anotar($peticion->evento, $responsable, PeticionMensaje::MASTER_EXPRESS, 'listado_quitado', ['cantidad' => 1, 'ceremonia' => $registro->ceremonia->nombre], $peticion);
+    }
+
+    /** La venta y la cuenta acompañan a la persona. Las prendas ya preparadas para una ceremonia se resuelven antes en Taller. */
+    private function moverGraduando(Peticion $peticion, User $responsable): void
+    {
+        $destino = Ceremonia::query()->with('evento')->findOrFail($peticion->datos['ceremonia_id']);
+        Evento::query()->whereKey([$peticion->evento_id, $destino->evento_id])->orderBy('id')->lockForUpdate()->get();
+        $registro = Registro::query()->with(['ceremonia.evento', 'graduando'])->lockForUpdate()->find($peticion->datos['registro_id']);
+        abort_unless($registro, 409, 'Esta persona ya no está en el listado. Responde «No aprobar» con el motivo.');
+        GestionarListado::exigirDestino($registro, $destino);
+        abort_if($registro->conPrendas(), 409, 'No se puede mover porque tiene prendas en Taller. Resuélvelo primero o responde «No aprobar» con el motivo.');
+        GestionarListado::trasladar($registro, $destino, $responsable, PeticionMensaje::MASTER_EXPRESS, $peticion);
     }
 
     private function exigirAbierta(Peticion $peticion): void

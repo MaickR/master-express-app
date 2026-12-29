@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Servicios\Celular;
 use App\Servicios\Nit;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -13,12 +14,13 @@ class GuardarPeticion extends FormRequest
     public const array SERVICIOS = ['fotografia', 'togas', 'birretes', 'estolas', 'otro'];
 
     private const array CAMPOS = [
-        'graduacion' => 'sede_id,fecha,fecha_alterna,lugar,ceremonias,servicios,servicio_otro,contacto_nombre,contacto_celular,observaciones',
+        'graduacion' => 'sede_id,fecha,lugar,ceremonias,servicios,servicio_otro,contacto_nombre,contacto_celular,observaciones',
         'cambio' => 'evento_id,evento_revision,fecha,lugar,ceremonias,mensaje',
         'cancelacion' => 'evento_id,mensaje',
         'correccion' => 'nombre,nit,ciudad,mensaje',
         'consulta' => 'evento_id,mensaje',
         'retiro' => 'registro_id,mensaje',
+        'traslado' => 'registro_id,ceremonia_id,mensaje',
         'representante' => 'nombre,cargo,email,telefono,nivel,sedes',
     ];
 
@@ -83,14 +85,21 @@ class GuardarPeticion extends FormRequest
             'graduacion' => [
                 'datos.sede_id' => [$exigido, 'integer', 'min:1'],
                 'datos.fecha' => [$exigido, 'date_format:Y-m-d'],
-                'datos.fecha_alterna' => ['nullable', 'date_format:Y-m-d', 'different:datos.fecha'],
                 'datos.lugar' => ['nullable', 'string', 'max:255'],
                 'datos.ceremonias' => [$exigido, 'array', 'list', 'between:1,6'],
-                'datos.ceremonias.*' => ['array:nombre,hora,graduandos_previstos,programas_previstos'],
+                'datos.ceremonias.*' => ['array:nombre,hora,graduandos_previstos,programas_previstos,servicios,servicio_otro'],
                 'datos.ceremonias.*.nombre' => ['nullable', 'string', 'max:120'],
                 'datos.ceremonias.*.hora' => ['nullable', 'date_format:H:i'],
                 'datos.ceremonias.*.graduandos_previstos' => [$exigido, 'integer', 'between:1,5000'],
                 'datos.ceremonias.*.programas_previstos' => ['nullable', 'string', 'max:255'],
+                // * Solo la ceremonia que necesita algo distinto. Sin este dato usa los servicios del día.
+                'datos.ceremonias.*.servicios' => ['nullable', 'array', 'list', 'max:5', function (string $campo, mixed $valor, Closure $falla): void {
+                    if (is_array($valor) && (array_diff($valor, self::SERVICIOS) !== [] || count(array_unique($valor)) !== count($valor))) {
+                        $falla('Elige los servicios de la lista.');
+                    }
+                }],
+                'datos.ceremonias.*.servicios.*' => ['string'],
+                'datos.ceremonias.*.servicio_otro' => ['nullable', 'string', 'max:120'],
                 'datos.servicios' => ['nullable', 'array', 'list', 'max:5'],
                 'datos.servicios.*' => ['distinct', 'in:'.implode(',', self::SERVICIOS)],
                 'datos.servicio_otro' => ['nullable', 'string', 'max:120'],
@@ -120,6 +129,10 @@ class GuardarPeticion extends FormRequest
             ],
             'consulta' => ['datos.evento_id' => ['nullable', 'integer', 'min:1'], 'datos.mensaje' => $mensaje],
             'retiro' => ['datos.registro_id' => ['required', 'integer', 'min:1'], 'datos.mensaje' => $mensaje],
+            'traslado' => [
+                'datos.registro_id' => ['required', 'integer', 'min:1'], 'datos.ceremonia_id' => ['required', 'integer', 'min:1'],
+                'datos.mensaje' => ['nullable', 'string', 'max:1000'],
+            ],
             'representante' => [
                 'datos.nombre' => ReglasDeContacto::nombre(),
                 'datos.cargo' => ReglasDeContacto::textoInstitucional(100, obligatorio: false),
@@ -158,11 +171,11 @@ class GuardarPeticion extends FormRequest
         return [
             'datos.sede_id.*' => 'Elige la sede.',
             'datos.fecha.*' => 'Elige la fecha.',
-            'datos.fecha_alterna.different' => 'La otra fecha debe ser distinta de la primera.',
-            'datos.fecha_alterna.*' => 'Elige una fecha válida.',
             'datos.lugar.*' => 'Escribe el lugar (hasta 255 caracteres).',
             'datos.ceremonias.*.graduandos_previstos.*' => 'Escribe cuántos graduandos esperan, entre 1 y 5000.',
             'datos.ceremonias.*.hora.*' => 'Escribe la hora.',
+            'datos.ceremonias.*.servicios.*' => 'Elige los servicios de la lista.',
+            'datos.ceremonias.*.servicio_otro.*' => 'Cuenta en pocas palabras qué más necesita esa ceremonia.',
             'datos.ceremonias.*' => 'Son entre una y seis ceremonias.',
             'datos.servicio_otro.*' => 'Cuenta en pocas palabras qué más necesitan.',
             'datos.contacto_nombre.*' => 'Escribe el nombre de la persona de contacto.',
@@ -170,6 +183,7 @@ class GuardarPeticion extends FormRequest
             'datos.observaciones.*' => 'Escribe hasta 1000 caracteres.',
             'datos.mensaje.required_without_all' => 'Escribe el dato correcto o cuéntanos qué está mal.',
             'datos.mensaje.*' => 'Cuéntanos qué necesitas, entre 5 y 1000 caracteres.',
+            'datos.ceremonia_id.*' => 'Elige a qué ceremonia pasa.',
             'datos.nombre.*' => 'Escribe el nombre.',
             'datos.ciudad.*' => 'Escribe la ciudad.',
             'datos.cargo.*' => 'Escribe el cargo (hasta 100 caracteres).',

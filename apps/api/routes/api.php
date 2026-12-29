@@ -173,6 +173,7 @@ Route::middleware('auth:web')->prefix('mi-institucion/{institucion}')->whereNumb
             Route::post('/solicitudes/{peticion}/respuesta', 'responder')->whereNumber('peticion')->name('mi-institucion.solicitudes.responder');
             Route::post('/solicitudes/{peticion}/retiro', 'retirar')->whereNumber('peticion')->name('mi-institucion.solicitudes.retirar');
             Route::post('/sedes', 'agregarSede')->name('mi-institucion.sedes');
+            Route::post('/sedes/{sede}', 'renombrarSede')->whereNumber('sede')->name('mi-institucion.sedes.renombrar');
         });
     });
 Route::middleware('auth:web')->prefix('mi-institucion/{institucion}')->whereNumber('institucion')->controller(ListadoController::class)
@@ -182,6 +183,7 @@ Route::middleware('auth:web')->prefix('mi-institucion/{institucion}')->whereNumb
         Route::middleware('throttle:60,1,institucion-listado:')->group(function (): void {
             Route::post('/ceremonias/{ceremonia}/listado', 'guardar')->whereNumber('ceremonia')->name('mi-institucion.listado.guardar');
             Route::post('/graduandos/{registro}', 'corregir')->whereNumber('registro')->name('mi-institucion.graduandos.corregir');
+            Route::post('/graduandos/{registro}/ceremonia', 'mover')->whereNumber('registro')->name('mi-institucion.graduandos.mover');
             Route::post('/graduandos/{registro}/retiro', 'quitar')->whereNumber('registro')->name('mi-institucion.graduandos.quitar');
             Route::post('/graduaciones/{evento}/confirmacion', 'confirmar')->whereNumber('evento')->name('mi-institucion.listado.confirmar');
         });
@@ -251,6 +253,7 @@ Route::middleware(['auth:web', 'throttle:30,1,institucion-administracion:'])->pr
         Route::post('/', 'store');
         Route::post('/{institucion}', 'update')->whereNumber('institucion');
         Route::post('/{institucion}/sedes', 'agregarSede')->whereNumber('institucion');
+        Route::post('/{institucion}/sedes/{sede}', 'renombrarSede')->whereNumber(['institucion', 'sede']);
         Route::post('/{institucion}/invitaciones', 'invitar')->whereNumber('institucion');
         Route::post('/representantes/{vinculo}/suspension', 'suspender')->whereNumber('vinculo');
         Route::post('/representantes/{vinculo}/reactivacion', 'reactivar')->whereNumber('vinculo');

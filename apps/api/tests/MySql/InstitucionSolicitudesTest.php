@@ -42,8 +42,8 @@ class InstitucionSolicitudesTest extends CasoMySql
 
     private function graduacion(array $cambios = []): array
     {
-        return $cambios + ['sede_id' => $this->colegio->sedes[1]->id, 'fecha' => $this->dia(60), 'fecha_alterna' => $this->dia(67), 'lugar' => 'Auditorio Central',
-            'ceremonias' => [['nombre' => 'Mañana', 'hora' => '09:00', 'graduandos_previstos' => 60, 'programas_previstos' => '11 A y 11 B'], ['graduandos_previstos' => 36]],
+        return $cambios + ['sede_id' => $this->colegio->sedes[1]->id, 'fecha' => $this->dia(60), 'lugar' => 'Auditorio Central',
+            'ceremonias' => [['nombre' => 'Mañana', 'hora' => '09:00', 'graduandos_previstos' => 60, 'programas_previstos' => '11 A y 11 B'], ['graduandos_previstos' => 36, 'servicios' => ['fotografia', 'otro'], 'servicio_otro' => 'Pantalla gigante']],
             'servicios' => ['togas', 'otro'], 'servicio_otro' => 'Sonido', 'contacto_nombre' => 'Marta Ficticia', 'contacto_celular' => '300 000 0000'];
     }
 
@@ -83,6 +83,11 @@ class InstitucionSolicitudesTest extends CasoMySql
         $this->postJson($ruta.'/envio', ['revision' => 2, 'datos' => ['fecha' => $this->dia(61)]])->assertUnprocessable()
             ->assertJsonValidationErrors(['datos.sede_id', 'datos.ceremonias', 'datos.contacto_nombre']);
 
+        foreach ([['fecha_alterna' => $this->dia(67)], ['ceremonias' => [['graduandos_previstos' => -5]]], ['contacto_celular' => '30000000001'],
+            ['ceremonias' => [['graduandos_previstos' => 5, 'servicios' => ['drones']]]], ['ceremonias' => [['graduandos_previstos' => 5, 'servicios' => ['togas', 'togas']]]]] as $malo) {
+            $this->postJson($ruta.'/envio', ['revision' => 2, 'datos' => $this->graduacion($malo)])->assertUnprocessable();
+        }
+
         // Enviar dos veces lo mismo deja una; otro contenido ya no entra.
         $envio = ['revision' => 2, 'datos' => $this->graduacion()];
         $this->postJson($ruta.'/envio', $envio)->assertOk()->assertJsonPath('data.estado', 'en_revision')->assertJsonPath('data.sede', 'Sede Norte');
@@ -113,8 +118,13 @@ class InstitucionSolicitudesTest extends CasoMySql
         $this->postJson($bandeja.'/rechazo', ['operation_id' => $this->uuid(), 'motivo' => 'Ya no se puede.'])->assertConflict();
         $this->assertSame(1, Evento::query()->count());
         $this->getJson('/api/eventos/'.$evento)->assertOk()->assertJsonPath('data.peticion.id', $borrador['id'])
-            ->assertJsonPath('data.ceremonias.0.programas_previstos', '11 A y 11 B')->assertJsonPath('data.ceremonias.1.hora', '14:00:00');
+            ->assertJsonPath('data.ceremonias.0.programas_previstos', '11 A y 11 B')->assertJsonPath('data.ceremonias.1.hora', '14:00:00')
+            // Los servicios del día y el cambio de una ceremonia se conservan al aprobar.
+            ->assertJsonPath('data.servicios', ['togas', 'otro'])->assertJsonPath('data.servicio_otro', 'Sonido')
+            ->assertJsonPath('data.ceremonias.0.servicios', null)->assertJsonPath('data.ceremonias.1.servicios', ['fotografia', 'otro'])->assertJsonPath('data.ceremonias.1.servicio_otro', 'Pantalla gigante');
         $this->assertStringContainsString('Nos vemos ese día.', $this->correo());
+        $this->como($this->marta)->getJson(substr($this->base(), 0, -strlen('solicitudes')).'graduaciones/'.$evento)->assertOk()
+            ->assertJsonPath('data.servicios', ['togas', 'otro'])->assertJsonPath('data.ceremonias.1.servicio_otro', 'Pantalla gigante');
         $final = $this->como($this->marta)->getJson($ruta)->assertOk()->assertJsonPath('data.respuesta', 'Nos vemos ese día.');
         $this->assertStringNotContainsString('INTERN', $final->content());
         $this->postJson($ruta.'/retiro')->assertConflict();

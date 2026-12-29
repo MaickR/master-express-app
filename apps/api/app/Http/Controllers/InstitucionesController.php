@@ -98,6 +98,15 @@ class InstitucionesController extends Controller
         return response()->json(['data' => $this->ficha($institucion)], 201, self::SIN_CACHE);
     }
 
+    public function renombrarSede(Request $request, int $institucion, int $sede, AdministrarInstitucion $administrar): JsonResponse
+    {
+        Gate::authorize('decidir', SolicitudInstitucional::class);
+        $datos = $request->validate(['nombre' => ReglasDeContacto::textoInstitucional(150)], ['nombre.*' => 'Escribe el nombre de la sede (hasta 150 caracteres).']);
+        $administrar->renombrarSede($request->user(), $institucion, $sede, $datos['nombre']);
+
+        return response()->json(['data' => $this->ficha($institucion)], headers: self::SIN_CACHE);
+    }
+
     public function invitar(Request $request, int $institucion, DecidirSolicitudInstitucional $decision): JsonResponse
     {
         Gate::authorize('decidir', SolicitudInstitucional::class);

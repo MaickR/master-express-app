@@ -6,7 +6,6 @@ use App\Actions\Autenticacion\DesafioDeCorreo;
 use App\Actions\Autenticacion\HistorialCorreo;
 use App\Models\Institucion;
 use App\Models\Rol;
-use App\Models\Sede;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
 use App\Models\VinculoInstitucional;
@@ -219,7 +218,7 @@ class RegistroInstitucionTest extends CasoMySql
         $aprobada = $this->llamar('POST', self::ADMIN.'/'.$id.'/aprobacion', self::COMPROBADA, $admin)->assertOk();
         $this->assertDatabaseHas('sedes', [
             'id' => $aprobada->json('data.sede_id'), 'institucion_id' => $aprobada->json('data.institucion_id'),
-            'nombre' => Sede::AMBITO_INSTITUCIONAL,
+            'nombre' => 'Principal',
         ]);
     }
 

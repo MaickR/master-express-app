@@ -107,10 +107,14 @@ class PortalInstitucional
 
         return $this->resumen($evento) + [
             'revision' => $evento->revision,
+            'servicios' => $evento->servicios,
+            'servicio_otro' => $evento->servicio_otro,
             'ceremonias' => $evento->ceremonias->map(fn (Ceremonia $fila): array => [
                 'id' => $fila->id, 'nombre' => $fila->nombre, 'hora' => self::hora($fila), 'lugar' => $fila->lugar,
                 'inscritos' => (int) $fila->registros_count, 'esperados' => $fila->graduandos_previstos,
                 'programas_previstos' => $fila->programas_previstos,
+                // * Nulo: usa los servicios del día.
+                'servicios' => $fila->servicios, 'servicio_otro' => $fila->servicio_otro,
                 'programas' => ($programas[$fila->id] ?? collect())->pluck('programa_academico')->values(),
             ])->values(),
             'listado' => EstadoListado::de($evento) + ['abierto' => GestionarListado::abierto($evento)],
@@ -251,13 +255,35 @@ class PortalInstitucional
 
         return $institucion->ficha() + [
             'nivel' => $vinculo->nivel,
-            'sedes' => $vinculo->sedesPermitidas()->map(fn (Sede $sede): array => $sede->only(['id', 'nombre']))->values(),
+            'sedes' => $this->sedes($vinculo, $companeros),
             'representantes' => $companeros->map(fn (VinculoInstitucional $fila): array => [
                 'id' => $fila->id, 'nombre' => $fila->usuario->name, 'cargo' => $fila->cargo, 'nivel' => $fila->nivel, 'soy_yo' => $fila->id === $vinculo->id,
                 'activo' => $fila->estado === VinculoInstitucional::ACTIVO,
                 'sedes' => $fila->esPrincipal() ? [] : $fila->sedesAsignadas->pluck('nombre')->values(),
             ])->values(),
         ];
+    }
+
+    /** Cada sede con lo que viene y quién la lleva. @param Collection<int, VinculoInstitucional> $companeros @return Collection<int, array<string, mixed>> */
+    private function sedes(VinculoInstitucional $vinculo, Collection $companeros): Collection
+    {
+        $eventos = $this->conCifras($this->ambito->eventos($vinculo)->whereNull('cancelado_en')->where('fecha', '>=', Evento::fechaOperativa()))
+            ->orderBy('fecha')->get()->groupBy('sede_id');
+        $activos = $companeros->where('estado', VinculoInstitucional::ACTIVO);
+
+        return $vinculo->sedesPermitidas()->map(function (Sede $sede) use ($eventos, $activos): array {
+            $propios = $eventos->get($sede->id, collect());
+            $apoyos = $activos->filter(fn (VinculoInstitucional $fila) => ! $fila->esPrincipal() && $fila->sedesAsignadas->contains('id', $sede->id));
+            // * Sin alguien propio, la lleva quien maneja toda la institución.
+            $encargados = $apoyos->isNotEmpty() ? $apoyos : $activos->filter(fn (VinculoInstitucional $fila) => $fila->esPrincipal());
+
+            return $sede->only(['id', 'nombre']) + [
+                'graduaciones' => $propios->count(),
+                'graduandos' => $propios->sum(fn (Evento $evento) => $this->inscritos($evento)),
+                'proxima' => $propios->first()?->fecha->toDateString(),
+                'encargados' => $encargados->map(fn (VinculoInstitucional $fila) => $fila->usuario->name)->values(),
+            ];
+        })->values();
     }
 
     /** @param Builder<Evento> $eventos @return Builder<Evento> */

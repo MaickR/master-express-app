@@ -23,7 +23,7 @@ class SolicitudesController extends Controller
         'revision' => [Peticion::EN_REVISION],
         'resueltas' => Peticion::RESUELTAS,
         'borradores' => [Peticion::BORRADOR],
-        // * Las graduaciones pedidas que todavía no tienen fecha firme.
+        // * Las graduaciones pedidas que todavía no tienen respuesta.
         'abiertas' => [Peticion::BORRADOR, Peticion::FALTA_DATO, Peticion::EN_REVISION],
     ];
 
@@ -91,6 +91,14 @@ class SolicitudesController extends Controller
         $sede = $this->pedir->agregarSede($request->user(), $institucion, $datos['nombre']);
 
         return response()->json(['data' => $sede->only(['id', 'nombre'])], 201, self::SIN_CACHE);
+    }
+
+    public function renombrarSede(Request $request, int $institucion, int $sede): JsonResponse
+    {
+        $datos = $request->validate(['nombre' => ReglasDeContacto::textoInstitucional(150)], ['nombre.*' => 'Escribe el nombre de la sede (hasta 150 caracteres).']);
+        $fila = $this->pedir->renombrarSede($request->user(), $institucion, $sede, $datos['nombre']);
+
+        return response()->json(['data' => $fila->only(['id', 'nombre'])], headers: self::SIN_CACHE);
     }
 
     private function detalle(Peticion $peticion, int $codigo = 200): JsonResponse

@@ -7,7 +7,7 @@ const cuantos = numero.nullable().optional();
 
 export const tiposSolicitud = {
   graduacion: 'Graduación', cambio: 'Cambio de una graduación', cancelacion: 'Cancelar una graduación', correccion: 'Corrección de datos',
-  consulta: 'Pregunta', representante: 'Nuevo representante', retiro: 'Quitar a un graduando',
+  consulta: 'Pregunta', representante: 'Nuevo representante', retiro: 'Quitar a un graduando', traslado: 'Mover a un graduando',
 } as const;
 export type TipoSolicitud = keyof typeof tiposSolicitud;
 
@@ -22,18 +22,24 @@ export const servicios = [
   { id: 'fotografia', nombre: 'Fotografía' }, { id: 'togas', nombre: 'Togas' }, { id: 'birretes', nombre: 'Birretes' }, { id: 'estolas', nombre: 'Estolas' }, { id: 'otro', nombre: 'Otro' },
 ] as const;
 
-const ceremonia = z.object({ id: numero.optional(), nombre: texto, hora: texto, lugar: texto, graduandos_previstos: cuantos, programas_previstos: texto });
+/** Cómo se leen los servicios elegidos. Vacío: no eligieron ninguno. */
+export const nombresServicios = (elegidos: readonly string[] | null | undefined, otro?: string | null) =>
+  servicios.filter(servicio => elegidos?.includes(servicio.id)).map(servicio => servicio.id === 'otro' && otro ? otro : servicio.nombre).join(', ');
+
+/** Los servicios de una ceremonia solo vienen si son distintos de los del día. */
+export const conServicios = { servicios: z.array(z.string()).nullable().optional(), servicio_otro: texto };
+const ceremonia = z.object({ id: numero.optional(), nombre: texto, hora: texto, lugar: texto, graduandos_previstos: cuantos, programas_previstos: texto, ...conServicios });
 export const programacion = z.object({ fecha: z.string(), lugar: z.string().nullable(), ceremonias: z.array(ceremonia) });
 const cambio = z.object({ campo: z.string(), ceremonia: z.string().nullable(), ceremonia_id: numero.nullable(), antes: z.union([z.string(), z.number()]).nullable(), despues: z.union([z.string(), z.number()]).nullable() });
 export const cambios = z.array(cambio);
 export type Cambio = z.infer<typeof cambio>;
 
 const datos = z.object({
-  sede_id: numero.optional(), fecha: texto, fecha_alterna: texto, lugar: texto, ceremonias: z.array(ceremonia).optional(),
-  servicios: z.array(z.string()).optional(), servicio_otro: texto, contacto_nombre: texto, contacto_celular: texto, observaciones: texto,
+  sede_id: numero.optional(), fecha: texto, lugar: texto, ceremonias: z.array(ceremonia).optional(),
+  ...conServicios, contacto_nombre: texto, contacto_celular: texto, observaciones: texto,
   propuesta: programacion.optional(), cambios: cambios.optional(), mensaje: texto,
   nombre: texto, nit: texto, ciudad: texto, cargo: texto, email: texto, telefono: texto, nivel: z.enum(['principal', 'apoyo']).optional(), nombres_sedes: z.array(z.string()).optional(),
-  graduando: texto, ceremonia: texto,
+  graduando: texto, ceremonia: texto, destino: texto, destino_fecha: texto,
 });
 export type DatosSolicitud = z.infer<typeof datos>;
 const antes = z.object({ fecha: texto, lugar: texto, ceremonias: z.array(ceremonia).optional(), nombre: texto, nit: texto, ciudad: texto }).nullable();

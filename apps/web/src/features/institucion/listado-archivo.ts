@@ -8,7 +8,7 @@ export type CampoListado = (typeof campos)[number] | '';
 export type FilaArchivo = { posicion: number; celdas: string[] };
 export type FilaListado = {
   posicion: number; nombres?: string; apellidos?: string; nombre?: string; tipo_documento?: string; numero_documento?: string;
-  programa?: string; correo?: string; telefono?: string; decision?: 'corregir' | 'otra';
+  programa?: string; correo?: string; telefono?: string; decision?: 'corregir' | 'otra' | 'mover' | 'dos';
 };
 export type Tabla = { encabezados: string[]; filas: FilaArchivo[] };
 export type Similares = { clave: string; nombres: { nombre: string; filas: number }[]; sugerido: string };
@@ -133,6 +133,20 @@ export function problemaDeColumnas(columnas: readonly CampoListado[], grupo: str
   return repetida ? 'Elegiste dos columnas para el mismo dato. Deja solo una.' : '';
 }
 
+/** Las columnas que hay que preguntar. Con los títulos claros no se pregunta ninguna. */
+export function columnasConDuda({ encabezados, filas }: Tabla, columnas: readonly CampoListado[], grupo: string): number[] {
+  const conDatos = (columna: number) => filas.some(fila => fila.celdas[columna]);
+  const todas = encabezados.map((_, columna) => columna).filter(conDatos);
+  const dudosas = todas.filter(columna => {
+    const campo = campoDe(encabezados[columna]);
+    // * Un dato repetido, o un número sin título que puede ser documento o teléfono.
+    return campo === null ? columnas[columna] === 'numero_documento' : campo !== '' && columnas[columna] === '';
+  });
+  if (!problemaDeColumnas(columnas, grupo)) return dudosas;
+  const sinReconocer = todas.filter(columna => columnas[columna] === '' && campoDe(encabezados[columna]) !== '');
+  return sinReconocer.length ? [...new Set([...dudosas, ...sinReconocer])].sort((a, b) => a - b) : todas;
+}
+
 export function construir({ filas }: Tabla, columnas: readonly CampoListado[], tipoPorDefecto: string): FilaListado[] {
   return filas.map(({ posicion, celdas }) => {
     const de = (campo: CampoListado) => columnas.flatMap((uno, indice) => uno === campo && celdas[indice] ? [celdas[indice]] : []).join(' ');
@@ -163,6 +177,9 @@ export function claveDePrograma(nombre: string): string {
 
 /** «11a» se escribe «11 A». Los programas no tienen una forma fija: quedan vacíos. */
 const gradoBienEscrito = (clave: string) => /^\d{1,2}[a-z]?\d?$/.test(clave) ? clave.replace(/^(\d{1,2})(?=.)/, '$1 ').toUpperCase() : '';
+
+/** «11a» y «11-A» son el mismo grado sin preguntar. Dos programas parecidos sí se preguntan. */
+export const porPreguntar = (grupos: readonly Similares[]) => grupos.filter(grupo => !gradoBienEscrito(grupo.clave));
 
 /** Nombres escritos distinto que parecen el mismo. Se propone el que ya está en la ceremonia, luego el grado bien escrito y luego el más usado. */
 export function parecidos(filas: readonly FilaListado[], existentes: readonly string[] = []): Similares[] {

@@ -49,3 +49,10 @@ test('la hora se elige y se lee «9:00 a. m.»', () => {
   assert.deepEqual(leerHora('00:05:00'), { hora: 12, minuto: 5, tarde: false });
   assert.equal(leerHora('25:00'), null);
 });
+
+test('el color del aviso breve le gana al estilo propio de la biblioteca', () => {
+  const css = readFileSync(new URL('../apps/web/src/app/index.css', import.meta.url), 'utf8');
+  const selectores = css.match(/^.*\.aviso-breve.*\{/gm) ?? [];
+  assert.ok(selectores.length);
+  assert.deepEqual(selectores.filter(linea => !linea.includes('.aviso-breve[data-sonner-toast][data-styled]')), []);
+});

@@ -160,7 +160,7 @@ function DatosEtiquetados({ campos }) {
 
 function DatosCeremonia({ ceremonia }) {
   return <DatosEtiquetados campos={[
-    ['Sede o ámbito', ceremonia.sede || 'Ámbito institucional'],
+    ['Sede', ceremonia.sede || 'Sin sede registrada'],
     ['Fecha', fechaColombiana(ceremonia.fecha)],
     ['Hora', horaColombiana(ceremonia.hora) || 'Por definir'],
     [ceremonia.lugar_particular ? 'Lugar de la ceremonia' : 'Lugar general del evento', ceremonia.lugar || 'Por definir'],
@@ -183,7 +183,7 @@ function DatosInscripcion({ inscripcion }) {
     ['Ceremonia', inscripcion.ceremonia],
     ['Fecha', fechaColombiana(inscripcion.fecha)],
     ['Hora', horaColombiana(inscripcion.hora) || 'Por definir'],
-    ['Sede o ámbito', inscripcion.sede || 'Ámbito institucional'],
+    ['Sede', inscripcion.sede || 'Sin sede registrada'],
   ]} />;
 }
 

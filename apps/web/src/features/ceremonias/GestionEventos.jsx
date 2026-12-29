@@ -23,6 +23,7 @@ import {
 } from "@/shared/ui/alert-dialog";
 import DatosEvento from "./datos-evento";
 import { EditorEvento } from "./editor-evento";
+import { nombresServicios } from '@/features/institucion/solicitudes-contrato';
 import TrabajoDeEvento from "@/features/taller/trabajo-de-evento";
 import { cancelarEvento, consultarEvento, consultarEventos, consultarInstituciones, mensajeEventos, nombreConSenas } from "./cliente-eventos";
 import { CampoFecha } from '@/shared/components/campo-fecha';
@@ -275,10 +276,11 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, regre
                 </header>
                 <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
                   {[
-                    ['Institución', datos.institucion.nombre], ['Sede o ámbito', datos.sede?.nombre || 'General de la institución'],
+                    ['Institución', datos.institucion.nombre], ['Sede', datos.sede?.nombre],
                     ['Fecha', fechaColombiana(datos.fecha)], ['Lugar', datos.lugar], ['Estado', estados[datos.estado].texto],
                     ['Responsable operativo', datos.responsable], ['Ceremonias', datos.numero_ceremonias],
                     ['Graduandos previstos', datos.graduandos_previstos], ['Inscripciones', datos.total_inscripciones],
+                    ...(datos.servicios ? [['Servicios para el día', nombresServicios(datos.servicios, datos.servicio_otro) || 'Ninguno']] : []),
                     ['Origen', datos.peticion ? 'La pidió la institución (solicitud ' + datos.peticion.numero + ')' : 'La creó Master Express'],
                     ...(datos.cancelado_en ? [['Fecha de cancelación', fechaColombiana(datos.cancelado_en)]] : []),
                   ].map(([etiqueta, valor]) => <div key={etiqueta} className="min-w-0">
@@ -300,6 +302,7 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, regre
                       <div><dt className="font-semibold">Horario</dt><dd>{ceremonia.hora ? <time dateTime={ceremonia.hora}>{horaColombiana(ceremonia.hora)}</time> : "Por definir"}</dd></div>
                       <div><dt className="font-semibold">Graduandos inscritos</dt><dd>{ceremonia.graduandos_vinculados}</dd></div>
                       <div><dt className="font-semibold">Programas de las inscripciones</dt><dd>{ceremonia.programas?.length ? ceremonia.programas.join(", ") : "Sin programas registrados"}</dd></div>
+                      {ceremonia.servicios && <div><dt className="font-semibold">Necesita algo distinto</dt><dd>{nombresServicios(ceremonia.servicios, ceremonia.servicio_otro) || 'Ningún servicio'}</dd></div>}
                       {datos.datos_ceremonias_habilitados && <>
                         <div><dt className="font-semibold">Lugar o auditorio</dt><dd>{ceremonia.lugar ?? 'Sin registrar'}</dd></div>
                         <div><dt className="font-semibold">Graduandos previstos</dt><dd>{ceremonia.graduandos_previstos ?? 'Sin registrar'}</dd></div>

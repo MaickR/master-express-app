@@ -188,7 +188,7 @@ function FormularioInstitucion({ actual, cerrar, alGuardar, abrirExistente }: {
   </Dialogo>;
 }
 
-type Accion = { clase: 'invitar' | 'editar' | 'sede' } | { clase: 'alcance' | 'suspender'; quien: Representante };
+type Accion = { clase: 'invitar' | 'editar' | 'sede' } | { clase: 'renombrar'; lugar: z.infer<typeof sede> } | { clase: 'alcance' | 'suspender'; quien: Representante };
 
 function DetalleInstitucion({ id, accionInicial, actorId, navegar, volver }: { id: number; accionInicial?: 'invitar' | 'editar'; actorId: number; navegar: Navegar; volver: () => void }) {
   const cliente = useQueryClient();
@@ -232,7 +232,8 @@ function DetalleInstitucion({ id, accionInicial, actorId, navegar, volver }: { i
         </section>
         <section className="grid content-start gap-4 rounded-xl border border-border bg-card p-4">
           <h3 className="text-lg font-semibold">Sedes</h3>
-          <ul className="grid gap-2">{datos.sedes.map(lugar => <li key={lugar.id} className="flex items-center gap-2 rounded-lg border border-border p-3 text-base"><MapPin aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />{lugar.nombre}</li>)}</ul>
+          <ul className="grid gap-2">{datos.sedes.map(lugar => <li key={lugar.id} className="flex items-center gap-2 rounded-lg border border-border p-3 text-base"><MapPin aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{lugar.nombre}</span>
+            <Boton variante="outline" icono={Pencil} className="w-auto" aria-label={'Cambiar el nombre de ' + lugar.nombre} onClick={() => abrirAccion({ clase: 'renombrar', lugar })}>Renombrar</Boton></li>)}</ul>
           <Boton ancho variante="outline" icono={Plus} onClick={() => abrirAccion({ clase: 'sede' })}>Agregar sede</Boton>
         </section>
       </div>
@@ -249,7 +250,8 @@ function DetalleInstitucion({ id, accionInicial, actorId, navegar, volver }: { i
         </ul>
       </section>
       {accion?.clase === 'editar' && <FormularioInstitucion actual={datos} cerrar={() => abrirAccion(null)} abrirExistente={() => abrirAccion(null)} alGuardar={nueva => guardado({ data: nueva })} />}
-      {accion?.clase === 'sede' && <NuevaSede id={id} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Agregamos la sede.', 'Ya puedes programar graduaciones en ella.')} />}
+      {accion?.clase === 'sede' && <NombreSede id={id} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Agregamos la sede.', 'Ya puedes programar graduaciones en ella.')} />}
+      {accion?.clase === 'renombrar' && <NombreSede id={id} actual={accion.lugar} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Cambiamos el nombre de la sede.', 'Todos la ven con el nombre nuevo.')} />}
       {accion?.clase === 'invitar' && <Invitacion institucion={datos} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Enviamos la invitación.', 'La persona la recibe en su correo y crea su contraseña.')} />}
       {accion?.clase === 'alcance' && <Alcance institucion={datos} quien={accion.quien} cerrar={() => abrirAccion(null)} alGuardar={guardado} />}
       {accion?.clase === 'suspender' && <Suspension quien={accion.quien} cerrar={() => abrirAccion(null)} alGuardar={respuesta => guardado(respuesta, 'Suspendimos el acceso.', 'La persona ya no puede entrar. Puedes reactivarla aquí.')} />}
@@ -282,17 +284,17 @@ function TarjetaRepresentante({ quien, ocupado, varias, alElegir, reactivar, ree
 
 type AlGuardar = (respuesta: { data: Ficha }) => void;
 
-function NuevaSede({ id, cerrar, alGuardar }: { id: number; cerrar: () => void; alGuardar: AlGuardar }) {
-  const [nombre, escribir] = useState('');
+function NombreSede({ id, actual, cerrar, alGuardar }: { id: number; actual?: z.infer<typeof sede>; cerrar: () => void; alGuardar: AlGuardar }) {
+  const [nombre, escribir] = useState(actual?.nombre ?? '');
   const envio = useEnvio<{ data: Ficha }>();
-  return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo="Agregar sede">
+  return <Dialogo abierto cerrar={cerrar} bloqueado={envio.ocupado} titulo={actual ? 'Cambiar el nombre de la sede' : 'Agregar sede'}>
     <form noValidate className="grid gap-5" onSubmit={evento => {
       evento.preventDefault();
       if (!nombre.trim()) return envio.avisar('Escribe el nombre de la sede.');
-      void envio.enviarSinClave(() => enviar(`${RUTA}/${id}/sedes`, { nombre: nombre.trim() }, ficha, ['nombre']), alGuardar);
+      void envio.enviarSinClave(() => enviar(`${RUTA}/${id}/sedes${actual ? '/' + actual.id : ''}`, { nombre: nombre.trim() }, ficha, ['nombre']), alGuardar);
     }}>
       <Campo etiqueta="Nombre de la sede" ejemplo="Sede Norte" maxLength={150} value={nombre} disabled={envio.ocupado || envio.incierto} onChange={evento => escribir(evento.target.value)} error={envio.errores.nombre} />
-      <AccionesEnvio envio={envio} accion="Agregar sede" cancelar={cerrar} />
+      <AccionesEnvio envio={envio} accion={actual ? 'Guardar' : 'Agregar sede'} cancelar={cerrar} />
     </form>
   </Dialogo>;
 }

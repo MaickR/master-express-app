@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cambios, paginado, resumenSolicitud } from './solicitudes-contrato';
+import { cambios, conServicios, paginado, resumenSolicitud } from './solicitudes-contrato';
 
 const numero = z.number().int();
 const sede = z.object({ id: numero, nombre: z.string() });
@@ -40,14 +40,14 @@ export const graduaciones = z.object({
 
 const ceremonia = z.object({
   id: numero, nombre: z.string(), hora: z.string().nullable(), lugar: z.string().nullable(), inscritos: numero, esperados: numero.nullable(),
-  programas_previstos: z.string().nullable(), programas: z.array(z.string()),
+  programas_previstos: z.string().nullable(), programas: z.array(z.string()), ...conServicios,
 });
 const movimiento = z.object({ id: numero, accion: z.string(), detalle: cambios, cantidad: numero.nullable(), ceremonia: z.string().nullable(), fecha: z.string(), quien: z.string(), peticion: z.object({ id: numero, numero: z.string() }).nullable() });
 export type Movimiento = z.infer<typeof movimiento>;
 const listado = z.object({ estado: z.enum(['sin_confirmar', 'confirmado', 'cambio']), huella: z.string(), cantidad: numero.nullable(), quien: z.string().nullable(), fecha: z.string().nullable(), abierto: z.boolean() });
 const revision = z.object({ id: numero, nombre: z.string(), ceremonia: z.string(), estado: z.enum(['pendiente', 'descartada']), respuesta: z.string().nullable() });
 export const graduacion = z.object({ data: resumen.extend({
-  listado, revisiones: z.array(revision),
+  listado, revisiones: z.array(revision), ...conServicios,
   revision: numero, ceremonias: z.array(ceremonia), movimientos: z.array(movimiento),
   cambio_abierto: z.object({ id: numero, numero: z.string(), tipo: z.string() }).nullable(),
 }) });
@@ -66,11 +66,12 @@ export const graduandos = z.object({
 export const unGraduando = z.object({ data: inscrito });
 export const informe = z.object({ institucion: z.string(), data: z.array(inscrito) });
 const resultadoFila = z.object({
-  estado: z.enum(['lista', 'error', 'inscrita', 'correccion', 'confirmar', 'revision']), mensaje: z.string(), errores: z.record(z.string()), opciones: z.array(z.enum(['corregir', 'otra'])),
+  estado: z.enum(['lista', 'error', 'inscrita', 'correccion', 'confirmar', 'revision']), mensaje: z.string(), errores: z.record(z.string()), opciones: z.array(z.enum(['corregir', 'otra', 'mover', 'dos'])),
 });
 export type ResultadoFila = z.infer<typeof resultadoFila>;
+export type Decision = ResultadoFila['opciones'][number];
 export const revisionListado = z.object({ data: z.array(resultadoFila) });
-export const listadoGuardado = z.object({ data: z.object({ agregados: numero, corregidos: numero, en_revision: numero, ya_estaban: numero }) });
+export const listadoGuardado = z.object({ data: z.object({ agregados: numero, corregidos: numero, movidos: numero, en_revision: numero, ya_estaban: numero }) });
 export type ListadoGuardado = z.infer<typeof listadoGuardado>['data'];
 
 export const solicitudes = z.object({
@@ -79,7 +80,8 @@ export const solicitudes = z.object({
 });
 
 export const datosInstitucion = z.object({ data: z.object({
-  ...ficha, representantes: z.array(z.object({ id: numero, nombre: z.string(), cargo: z.string().nullable(), nivel, soy_yo: z.boolean(), activo: z.boolean(), sedes: z.array(z.string()) })),
+  ...ficha, sedes: z.array(sede.extend({ graduaciones: numero, graduandos: numero, proxima: z.string().nullable(), encargados: z.array(z.string()) })),
+  representantes: z.array(z.object({ id: numero, nombre: z.string(), cargo: z.string().nullable(), nivel, soy_yo: z.boolean(), activo: z.boolean(), sedes: z.array(z.string()) })),
 }) });
 
 /** El mismo dato con la palabra de cada tipo de institución. */
