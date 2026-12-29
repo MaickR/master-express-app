@@ -29,8 +29,8 @@ const guias = {
   },
   graduando: {
     titulo: 'Graduando',
-    proposito: 'Consultas tu información y el estado de tu vínculo con la institución.',
-    modulos: ['Tu portal de graduando'],
+    proposito: 'Este es el lugar de tu graduación con Master Express.',
+    modulos: ['Inicio: fecha, hora y lugar de tu ceremonia', 'Mi perfil: tus datos y tu contraseña'],
   },
   institucion: {
     titulo: 'Institución',
@@ -122,7 +122,8 @@ const ayudas = {
   instituciones: ['Ayuda de instituciones', 'Creas colegios y universidades, agregas sedes e invitas a quien los representa.', 'Antes de crear una, búscala por nombre o NIT. Suspender un acceso se aplica de inmediato.'],
   solicitudes: ['Ayuda de solicitudes', 'Reúnes lo que piden las instituciones: cuentas nuevas, graduaciones y cambios.', 'Antes de dar acceso, comprueba a la persona por un teléfono público, no por el que vino en la solicitud.'],
   vinculacion: ['Ayuda de vinculación', 'Relacionas la cuenta de un graduando con su registro operativo.', 'Confirma la persona antes de vincular. Una vinculación errónea expone datos ajenos.'],
-  'portal-graduando': ['Ayuda del portal', 'Ves el estado de tu cuenta y, cuando esté unida a tu graduación, tus ceremonias.', 'MasterExpress une la cuenta y hace la inscripción.'],
+  'portal-graduando': ['Ayuda de Inicio', 'Aquí ves qué sigue: tu ceremonia, con fecha, hora y lugar, o cómo encontrarla si tu cuenta no está unida.', 'Si cambia la fecha, la hora o el lugar, sale un aviso con lo de antes y lo de ahora hasta que toques «Entendido».'],
+  'graduandos-por-unir': ['Ayuda de Graduandos por unir', 'Cada tarjeta compara lo que escribió la persona con lo que dice el listado. Las que coinciden en documento y correo se unen solas.', 'Antes de tocar «Unir», mira el motivo de la diferencia: quien quede unido ve la ceremonia y la compra de esa persona.'],
   'portal-institucion': ['Ayuda de Inicio', 'Aquí ves tu próxima graduación y lo que falta por hacer. Toca una cifra para abrir su lista.', 'Empieza por «Por atender»: cada fila te lleva al lugar exacto.'],
   'graduaciones-institucion': ['Ayuda de graduaciones', 'Una graduación es el día. Cada acto de ese día es una ceremonia.', 'Las que están «En revisión» todavía no tienen fecha firme.'],
   'pedir-graduacion': ['Ayuda para pedir una graduación', 'Son cuatro pasos cortos. Si te falta un dato, guarda el borrador y sigue después.', 'Enviar no aparta la fecha: queda firme cuando Master Express la apruebe.'],

@@ -72,10 +72,10 @@ function MarcaPanel({ entidad }) {
  * @param {{
  *   grupos: Grupo[], activo: string, rol: string, codigoRol?: string, nombre: string,
  *   alSeleccionar?: (id: string) => void, avatar?: React.ReactNode, alAbrirPerfil?: () => void,
- *   children: React.ReactNode, sincronizacion?: any, estadoRetornoPerfil?: object, avisoAlCerrar?: () => string, entidad?: string
+ *   children: React.ReactNode, sincronizacion?: any, estadoRetornoPerfil?: object, avisoAlCerrar?: () => string, entidad?: string, menuAbajo?: boolean
  * }} props
  */
-export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre, alSeleccionar, avatar, alAbrirPerfil, children, sincronizacion, estadoRetornoPerfil, avisoAlCerrar, entidad }) {
+export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre, alSeleccionar, avatar, alAbrirPerfil, children, sincronizacion, estadoRetornoPerfil, avisoAlCerrar, entidad, menuAbajo = false }) {
   // * Un panel puede pedir confirmación antes de salir cuando deja algo pendiente; sin aviso, sale como siempre.
   const [avisoSalida, fijarAvisoSalida] = useState("");
   const navegar = useNavigate();
@@ -121,7 +121,7 @@ export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre,
   }, []);
 
   return (
-    <div className="panel-operativo" data-rol={rol}>
+    <div className="panel-operativo" data-rol={rol} data-menu-abajo={menuAbajo || undefined}>
       {codigoRol && identidad && <BienvenidaRol codigo={codigoRol} identidad={identidad} />}
       <a href="#contenido-panel" className="panel-salto">Saltar al contenido</a>
       <aside className="panel-lateral hidden lg:flex">
@@ -131,7 +131,8 @@ export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre,
       <div className="min-w-0 flex-1">
         <header className="panel-cabecera">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-            <Sheet open={menuAbierto} onOpenChange={setMenuAbierto}>
+            {/* Con pocas secciones el menú va abajo, al alcance del pulgar. */}
+            {!menuAbajo && <Sheet open={menuAbierto} onOpenChange={setMenuAbierto}>
               <SheetTrigger asChild>
                 <button ref={activadorMenu} type="button" aria-label="Abrir menú del panel" className="panel-icono-boton lg:hidden">
                   <Menu aria-hidden="true" className="size-5" />
@@ -160,7 +161,7 @@ export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre,
                     setMenuAbierto(false);
                   }} />
               </SheetContent>
-            </Sheet>
+            </Sheet>}
             <div className="hidden min-w-0 min-[400px]:block">
               <p className="truncate text-xs font-medium text-muted-foreground lg:hidden">MasterExpress Control</p>
               <p className="truncate text-sm font-semibold sm:text-base">{seccion}</p>
@@ -223,6 +224,10 @@ export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre,
           </div>
         </header>
         <main id="contenido-panel" ref={contenido} tabIndex={-1} className="panel-contenido">{children}</main>
+        {menuAbajo && <nav aria-label="Navegación del panel" className="panel-abajo lg:hidden">
+          {grupos.flatMap(grupo => grupo.destinos).map(({ id, label, icon: Icono }) =>
+            <button key={id} type="button" aria-current={id === activo ? "page" : undefined} onClick={() => alSeleccionar?.(id)}><Icono aria-hidden="true" className="size-6" />{label}</button>)}
+        </nav>}
         {avisoAlCerrar && <ConfirmacionAccion abierta={avisoSalida !== ""} cambiar={abierta => { if (!abierta) fijarAvisoSalida(""); }}
           titulo="Cerrar sesión con operaciones sin confirmar" descripcion={avisoSalida} accion="Cerrar sesión" confirmar={() => { fijarAvisoSalida(""); void cerrar(); }} />}
       </div>

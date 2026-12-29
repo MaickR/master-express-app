@@ -483,6 +483,12 @@
     @apply not-sr-only fixed left-3 top-3 z-[60] rounded-lg bg-card px-4 py-3 font-semibold text-foreground;
   }
   .panel-contenido { @apply min-w-0; scroll-margin-top: 5rem; }
+  .panel-abajo { @apply fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col gap-1 border-t border-border bg-card px-1.5 pt-1; padding-bottom: calc(.375rem + env(safe-area-inset-bottom)); }
+  .panel-abajo button { @apply flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-sm text-muted-foreground transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring; }
+  .panel-abajo button[aria-current="page"] { @apply font-semibold; background: hsl(var(--primary-suave)); color: hsl(var(--primary-suave-foreground)); }
+  @media (max-width: 1023px) {
+    .panel-operativo[data-menu-abajo] .panel-contenido { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+  }
   .panel-contenido:focus,
   .panel-contenido :is(h1, h2)[tabindex="-1"]:focus { outline: none; }
   .panel-contenido :is(h1, h2)[tabindex="-1"] { scroll-margin-top: 5.5rem; }

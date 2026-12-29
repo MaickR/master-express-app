@@ -32,6 +32,13 @@ function normalizar(valor) {
 function avisosDeRevision(graduando, cuenta) {
   if (!graduando || !cuenta) return [];
   const avisos = [];
+  if (!cuenta.numero_documento || !graduando.documento) {
+    avisos.push("Falta un documento para comparar. Comprueba quién es la persona antes de confirmar.");
+  } else if (cuenta.numero_documento !== graduando.documento) {
+    avisos.push("El documento de la cuenta y el del listado no son el mismo. Puede ser otra persona.");
+  } else if (cuenta.tipo_documento !== graduando.tipo_documento) {
+    avisos.push("El número es el mismo y el tipo de documento es distinto. Pasa al cumplir 18 años.");
+  }
   if (normalizar(graduando.nombre_completo) !== normalizar(cuenta.nombre)) {
     avisos.push("El nombre de la cuenta y el del graduando no coinciden. Revisa el correo y el registro antes de confirmar la vinculación.");
   }
@@ -249,7 +256,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
                       <h4 className="font-semibold">Cuenta de acceso</h4>
                       <p>{item.vinculo.cuenta_nombre ?? "Sin nombre registrado"}</p>
                       {item.vinculo.cuenta_correo && <p>{item.vinculo.cuenta_correo}</p>}
-                      <p className="text-muted-foreground">Vinculada el {fecha(item.vinculo.decidida_en)}</p>
+                      <p className="text-muted-foreground">{item.vinculo.origen === 'automatica' ? 'Se unió sola el ' : 'Vinculada el '}{fecha(item.vinculo.decidida_en)}</p>
                     </div>
                     <div className="acciones">
                       <Button type="button" className="min-h-11 h-auto whitespace-normal" onClick={evento => preparar(item, "corregir", evento.currentTarget)}>
@@ -303,7 +310,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
             <div className="space-y-4 text-sm">
               <p className="[overflow-wrap:anywhere]">
                 <span className="font-medium text-foreground">{graduando.nombre_completo}</span>
-                {graduando.documento && ' · Documento ' + graduando.documento}
+                {' · ' + (graduando.documento ? [graduando.tipo_documento, graduando.documento].filter(Boolean).join(' ') : 'Sin documento')}{graduando.correo && ' · ' + graduando.correo}
               </p>
               {modo === "corregir" && graduando.vinculo && (
                 <p className="rounded-md border border-border bg-muted p-3 [overflow-wrap:anywhere]">
@@ -314,7 +321,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
                 Buscar cuenta
                 <input id="buscar-cuenta-graduando" type="search" maxLength={150} value={cuentaEnCurso}
                   onChange={evento => { escribirCuenta(evento.target.value); establecerCuentaId(""); }}
-                  placeholder="Busca por nombre o correo"
+                  placeholder="Busca por nombre, correo o documento"
                   className="campo-base" />
               </label>
               {cuentas.isPending && <p role="status">Cargando cuentas…</p>}
@@ -331,6 +338,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
                     <span className="min-w-0 [overflow-wrap:anywhere]">
                       <span className="block font-medium">{item.nombre}</span>
                       <span className="block text-muted-foreground">{item.correo}</span>
+                      <span className="block text-muted-foreground">{item.numero_documento ? [item.tipo_documento, item.numero_documento].filter(Boolean).join(' ') : 'Sin documento'}</span>
                     </span>
                   </label>
                 ))}

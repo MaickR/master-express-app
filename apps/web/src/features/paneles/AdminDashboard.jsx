@@ -4,7 +4,7 @@ import {
   Users, CalendarDays, DollarSign, GraduationCap,
   Shield, Factory,
   ClipboardList, BarChart3, Wallet, PiggyBank, Home, Mail, Trash2,
-  ArrowUpRight, Building2, Inbox, Link2, Boxes
+  ArrowUpRight, Building2, Inbox, Link2, Boxes, UserRoundCheck
 } from "lucide-react";
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
@@ -30,6 +30,7 @@ import GestionCorreos from "@/features/correo/GestionCorreos";
 import AdminSolicitudes from "@/features/institucion/admin-solicitudes";
 import AdminInstituciones from "@/features/institucion/admin-instituciones";
 import VinculacionGraduandos from "@/features/paneles/VinculacionGraduandos.jsx";
+import GraduandosPorUnir from '@/features/graduandos/admin-por-unir';
 import ConcesionesTaller from "@/features/taller/concesiones-taller";
 import SupervisionTaller from "@/features/taller/supervision-taller";
 import InventarioAdminTaller from "@/features/taller/inventario-admin-taller";
@@ -50,6 +51,7 @@ const TABS = [
   { id: "solicitudes-institucionales", label: "Solicitudes de instituciones", icon: Inbox, group: "gestion" },
   { id: "instituciones-activas", label: "Instituciones", icon: Building2, group: "gestion" },
   { id: "asignaciones", label: "Asignaciones de vendedores", icon: Link2, group: "gestion" },
+  { id: "graduandos-por-unir", label: "Graduandos por unir", icon: UserRoundCheck, group: "gestion" },
   { id: "vinculacion-graduandos", label: "Vinculación de cuentas de graduandos", icon: Link2, group: "gestion" },
   { id: "correos",         label: "Comunicaciones", icon: Mail,          group: "datos" },
   { id: "papelera",        label: "Papelera",             icon: Trash2,        group: "datos" },
@@ -108,6 +110,7 @@ export default function AdminDashboard({ identidad }) {
       case "solicitudes-institucionales": return <AdminSolicitudes key={typeof filtroPendiente === "string" ? filtroPendiente : ""} actorId={identidad.id} navegar={navegar} inicial={typeof filtroPendiente === "string" ? filtroPendiente : ""} />;
       case "instituciones-activas": return <AdminInstituciones actorId={identidad.id} navegar={navegar} />;
       case "asignaciones": return <AsignacionesComerciales actorId={identidad.id} contexto={contexto} />;
+      case "graduandos-por-unir": return <GraduandosPorUnir actorId={identidad.id} navegar={navegar} />;
       case "vinculacion-graduandos": return <VinculacionGraduandos actorId={identidad.id} navegar={navegar} estadoInicial={filtroPendiente} />;
       case "correos":         return <GestionCorreos actorId={identidad.id} />;
       case "papelera":        return <PapeleraPaquetes actorId={identidad.id} />;
@@ -145,6 +148,7 @@ function PanelHome({ actorId, onNavigate }) {
   const pendientes = [
     ['Solicitudes de graduación por decidir', 'Mira lo que piden y responde.', CalendarDays, datos?.peticiones_por_decidir, 'solicitudes-institucionales'],
     ['Instituciones nuevas por revisar', 'Comprueba quién pide la cuenta y decide.', Building2, datos?.solicitudes_pendientes, 'solicitudes-institucionales', 'registros'],
+    ['Graduandos por unir', 'Compara lo que escribió cada persona con el listado.', UserRoundCheck, datos ? datos.graduandos?.por_unir ?? 0 : undefined, 'graduandos-por-unir'],
     ['Graduandos sin vínculo de cuenta', 'Abre los registros que aún requieren vinculación.', Link2, datos?.graduandos?.sin_vinculo, 'vinculacion-graduandos', 'sin_vinculo'],
     ['Ventas con saldo pendiente', 'Consulta las ventas con cobro pendiente.', Wallet, cifras?.pendientes, 'resumen', 'saldo-pendiente'],
     ['Abonos por confirmar', 'Revisa los recibos pendientes de confirmación.', PiggyBank, corte?.abonos_pendientes, 'resumen', 'abonos-por-confirmar'],
