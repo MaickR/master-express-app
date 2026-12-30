@@ -41,14 +41,12 @@ function Estado({ recibo }) {
 
 function Filtros({ recibos, filtros, aplicar, invalidar }) {
   const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(aplicar);
-  const [cuentaInvalida, validarCuenta] = useState(false);
   const [folioInvalido, validarFolio] = useState(false);
   const activo = Object.keys(filtros).some(k => !['estado', 'page'].includes(k));
   const nombre = recibos ? 'buscar' : 'vendedor';
   return <form aria-label={recibos ? 'Filtrar recibos' : 'Filtrar ventas'} {...formulario}
     onChange={evento => {
       const form = evento.currentTarget;
-      validarCuenta(!!form.elements.vendedor_id?.validity.patternMismatch);
       validarFolio(!!form.elements.folio?.validity.patternMismatch);
       invalidar(!form.checkValidity() || Boolean(form.desde.value && form.hasta.value && form.desde.value > form.hasta.value));
       formulario.onChange(evento);
@@ -56,7 +54,6 @@ function Filtros({ recibos, filtros, aplicar, invalidar }) {
     onReset={evento => {
       evento.preventDefault();
       for (const campo of evento.currentTarget.elements) if (campo.name) campo.value = '';
-      validarCuenta(false);
       validarFolio(false);
       invalidar(false);
       formulario.onReset();
@@ -70,9 +67,6 @@ function Filtros({ recibos, filtros, aplicar, invalidar }) {
       aria-invalid={folioInvalido} aria-describedby={folioInvalido ? 'error-folio-finanzas' : undefined}
       defaultValue={filtros.folio} placeholder="Escribe el folio" autoComplete="off" /></label>
     {!recibos && <>
-      <label>Cuenta interna<Input name="vendedor_id" inputMode="numeric" maxLength={19} pattern="[1-9][0-9]*"
-        aria-invalid={cuentaInvalida} aria-describedby={cuentaInvalida ? 'error-cuenta-finanzas' : undefined}
-        defaultValue={filtros.vendedor_id} placeholder="Escribe el número" /></label>
       <label>Estado<select name="atencion" defaultValue={filtros.atencion} className={selector}>
         <option value="">Todas las ventas</option><option value="saldo-pendiente">Con saldo</option>
         <option value="abonos-por-confirmar">Con abonos por verificar</option><option value="pagada">Pagadas</option>
@@ -83,7 +77,6 @@ function Filtros({ recibos, filtros, aplicar, invalidar }) {
     <label>{recibos ? 'Registro' : 'Venta'} · Hasta<CampoFecha name="hasta" defaultValue={filtros.hasta} /></label>
     {(activo || modificado) && <Button type="reset" variant="outline">Limpiar filtros</Button>}
     {rangoInvalido && <p className="col-span-full text-error" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
-    {cuentaInvalida && <p id="error-cuenta-finanzas" className="col-span-full text-error" role="alert">Escribe la cuenta sin letras ni ceros iniciales.</p>}
     {folioInvalido && <p id="error-folio-finanzas" className="col-span-full text-error" role="alert">El folio es V- seguido del número, por ejemplo V-000003. No es el número del recibo.</p>}
   </form>;
 }
@@ -201,11 +194,6 @@ function Lineas({ venta, contenida = false }) {
   return <section className={tarjeta}><h2 className={titulo}>Paquetes de la venta</h2>{cuerpo}</section>;
 }
 
-/** El portal vende sin vendedor: se nombra y no lleva cuenta. */
-function Autor({ nombre, id }) {
-  return id == null ? <>{nombre}</> : <>{nombre} <span className="text-xs font-normal text-muted-foreground">· Cuenta {id}</span></>;
-}
-
 function FichaRecibo({ venta, nav, volver, flujo }) {
   const recibo = venta.recibos.data[0];
   const aviso = useRef(null);
@@ -222,16 +210,16 @@ function FichaRecibo({ venta, nav, volver, flujo }) {
           <Dato nombre="Estado"><Estado recibo={recibo} /></Dato>
           <Dato nombre="Valor del recibo">{formatoCOP(recibo.importe_cop)}</Dato>
           <Dato nombre="Medio de pago">{recibo.medio}</Dato>
-          <Dato nombre="Registrado por"><Autor nombre={recibo.registrador} id={recibo.registrado_por} /></Dato>
+          <Dato nombre="Registrado por">{recibo.registrador}</Dato>
           <Dato nombre="Fecha de registro">{registrado}</Dato>
-          {recibo.confirmado_en && <Dato nombre="Confirmado por"><Autor nombre={recibo.confirmador} id={recibo.confirmado_por} /></Dato>}
+          {recibo.confirmado_en && <Dato nombre="Confirmado por">{recibo.confirmador}</Dato>}
           {recibo.confirmado_en && <Dato nombre="Fecha de confirmación">{fechaColombiana(recibo.confirmado_en)}</Dato>}
         </dl>
       </section>
       <div className="min-w-0 space-y-3 sm:space-y-4">
         <section className={tarjeta}>
           <h2 className={titulo}>Venta relacionada <span className="text-sm font-medium text-muted-foreground">{venta.folio || ''}</span></h2>
-          <dl><Dato nombre="Vendedor"><Autor nombre={venta.vendedor} id={venta.vendedor_id} /></Dato>
+          <dl><Dato nombre="Vendedor">{venta.vendedor}</Dato>
             <Dato nombre="Total vendido">{formatoCOP(venta.precio_cop)}</Dato>
             <Dato nombre="Recaudo confirmado">{formatoCOP(venta.recaudado_cop)}</Dato>
             <Dato nombre="Por verificar">{formatoCOP(venta.por_verificar_cop)}</Dato>

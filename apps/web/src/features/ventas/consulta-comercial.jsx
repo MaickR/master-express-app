@@ -15,28 +15,20 @@ const RUTA = '/api/comercial/ventas';
 function Autoria({ fila }) {
   if (fila.origen === 'portal') return <span className="block text-sm text-muted-foreground">Portal · La compró el graduando, sin vendedor</span>;
   return <span className="block text-sm text-muted-foreground">
-    {fila.vendedor} · Cuenta {fila.vendedor_id} · {!fila.cuenta_activa ? 'Cuenta suspendida' :
+    {fila.vendedor} · {!fila.cuenta_activa ? 'Cuenta suspendida' :
       fila.rol_vendedor ? 'Vendedor activo' : 'Sin rol Vendedor'}
   </span>;
 }
 
 export function Ventas({ actorId, periodo = {}, atencion = '', alFiltrarAtencion, tituloRef, encabezadoExterno = false }) {
   const [autor, filtrar] = useState({});
-  const [invalida, validar] = useState(false);
   const { formulario, modificado } = useFiltrosAutomaticos(filtrar);
   return <section className="space-y-3">
     {!encabezadoExterno && <h2 ref={tituloRef} tabIndex={-1} data-titulo-operativo className="font-heading text-xl font-semibold">Ventas y recibos</h2>}
     <div className={alFiltrarAtencion ? 'grid items-end gap-3 lg:grid-cols-[3fr_1fr]' : ''}>
-      <form className="grid min-w-0 items-end gap-3 sm:grid-cols-[2fr_1fr_auto]" aria-label="Buscar ventas por autor" {...formulario}
-        onChange={evento => {
-          validar(!evento.currentTarget.checkValidity());
-          formulario.onChange(evento);
-        }} onReset={() => { validar(false); formulario.onReset(); }}>
+      <form className="grid min-w-0 items-end gap-3 sm:grid-cols-[1fr_auto]" aria-label="Buscar ventas por autor" {...formulario}>
         <label className="grid min-w-0 gap-1.5 text-sm font-medium">Vendedor que registró la venta
           <Input className="min-h-11" name="vendedor" type="search" maxLength={150} placeholder="Busca por nombre o Portal" />
-        </label>
-        <label className="grid min-w-0 gap-1.5 text-sm font-medium">Cuenta interna
-          <Input placeholder="Escribe el número" name="vendedor_id" inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} aria-invalid={invalida} aria-describedby={invalida ? "error-cuenta" : undefined} />
         </label>
         {modificado && <Button type="reset" variant="outline" className="min-h-11">Limpiar vendedor</Button>}
       </form>
@@ -52,9 +44,8 @@ export function Ventas({ actorId, periodo = {}, atencion = '', alFiltrarAtencion
       </label>}
     </div>
     <p className="text-sm text-muted-foreground">Incluye cuentas suspendidas o sin rol Vendedor. Estos filtros solo afectan el listado de ventas.</p>
-    {invalida ? <p id="error-cuenta" role="alert" className="text-sm text-error">Escribe el número de cuenta sin letras ni ceros iniciales.</p> :
-      <ResultadosVentas key={JSON.stringify([actorId, periodo, atencion, autor])}
-        actorId={actorId} periodo={periodo} atencion={atencion} autor={autor} />}
+    <ResultadosVentas key={JSON.stringify([actorId, periodo, atencion, autor])}
+      actorId={actorId} periodo={periodo} atencion={atencion} autor={autor} />
   </section>;
 }
 

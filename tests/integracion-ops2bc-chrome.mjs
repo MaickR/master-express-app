@@ -629,7 +629,7 @@ try {
       await ingresar(fixture.cuentas.administrador.correo);
       await hasta(() => leer(() => [...document.querySelectorAll('.panel-indicadores > button')]
         .some(boton => boton.textContent.includes('Ingresos') && boton.textContent.includes('250.000'))), 'El indicador de ingresos no coincide con el corte.');
-      await clic('Exportar a Excel');
+      await clic('Reportes');
       async function archivoAdmin(prefijo, boton, verificar, carpetaDescarga = exportaciones) {
         await clic(boton, 'main button');
         let encontrado;
@@ -779,7 +779,7 @@ try {
 
       const pantallas = ['Panel Principal', 'Eventos', 'Paquetes', 'Cuentas internas', 'Solicitudes de instituciones',
         'Asignaciones de vendedores', 'Vinculación de cuentas de graduandos', 'Instituciones', 'Gastos', 'Resumen Financiero',
-        'Registros de Graduandos', 'Reportes', 'Exportar a Excel', 'Comunicaciones', 'Papelera'];
+        'Registros de Graduandos', 'Reportes', 'Comunicaciones', 'Papelera'];
       for (const [tema, preferencia, sistema] of apariencia) {
         await dimensiones(1440);
         await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: sistema }] });

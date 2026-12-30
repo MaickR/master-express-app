@@ -179,7 +179,7 @@ function MarcasInscripcion({ inscripcion }) {
 
 function DatosInscripcion({ inscripcion }) {
   return <DatosEtiquetados campos={[
-    ['Inscripción', inscripcion.id], ['Institución', inscripcion.institucion],
+    ['Institución', inscripcion.institucion],
     ['Ceremonia', inscripcion.ceremonia],
     ['Fecha', fechaColombiana(inscripcion.fecha)],
     ['Hora', horaColombiana(inscripcion.hora) || 'Por definir'],

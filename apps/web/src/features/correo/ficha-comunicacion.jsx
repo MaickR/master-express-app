@@ -10,11 +10,11 @@ export default function FichaComunicacion({ titulo, estado, tono, fecha, referen
       <span className="panel-indicador__icono shrink-0"><Mail aria-hidden="true" className="size-4" /></span>
       <div className="min-w-0 flex-1">
         <h4 className="break-words font-heading font-semibold">{titulo}</h4>
-        <time className="block text-sm text-muted-foreground" dateTime={fecha ?? undefined}>{fechaColombiana(fecha) || 'Fecha sin registrar'}</time>
       </div>
       <EstadoOperativo tono={tono}>{estado}</EstadoOperativo>
     </header>
     <dl className="grow space-y-1 px-4 pb-3 text-sm">
+      <div><dt className="sr-only">Fecha</dt><dd className="text-muted-foreground"><time dateTime={fecha ?? undefined}>{fechaColombiana(fecha) || 'Fecha sin registrar'}</time></dd></div>
       <div><dt className="inline font-medium">Referencia </dt><dd className="inline text-muted-foreground">{referencia}</dd></div>
       {correo && <div><dt className="inline font-medium">Destinatario </dt><dd className="inline break-all text-muted-foreground">{correo}</dd></div>}
     </dl>

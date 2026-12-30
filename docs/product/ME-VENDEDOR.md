@@ -120,9 +120,9 @@ Chrome con React, Laravel y MySQL verificó seis sesiones de QA y comparó UI, A
 
 ## ME-VEN-07 · Consulta histórica autorizada
 
-En Resumen Financiero o en Consulta comercial, busque por nombre actual o número de cuenta interna en Ventas y recibos. El filtro afecta solo el listado y conserva la paginación del servidor. La ficha identifica a quien vendió, registró cada recibo y confirmó cada recaudo. En Cuentas internas, Registro de actividad incluye las asignaciones y los movimientos en los que la cuenta fue la afectada. El responsable de cada acción sigue siendo quien la ejecutó.
+En Resumen Financiero o en Consulta comercial, busque por el nombre actual del vendedor en Ventas y recibos. El filtro afecta solo el listado y conserva la paginación del servidor. La ficha identifica a quien vendió, registró cada recibo y confirmó cada recaudo. En Cuentas internas, Registro de actividad incluye las asignaciones y los movimientos en los que la cuenta fue la afectada. El responsable de cada acción sigue siendo quien la ejecutó.
 
-Los contratos de listado y detalle de ventas admiten `historial=1` para Administración y Finanzas. El listado acepta `vendedor` y `vendedor_id`. El modo histórico es incompatible con `propias`. El número identifica la cuenta estable y permite distinguir homónimos. El nombre y el estado se consultan al momento de la lectura. No se reconstruyen nombres anteriores ni roles previos ausentes de la auditoría.
+Los contratos de listado y detalle de ventas admiten `historial=1` para Administración y Finanzas. El listado acepta `vendedor` y `vendedor_id`. El modo histórico es incompatible con `propias`. El número de cuenta no sale en pantalla: `vendedor_id` queda solo en el contrato. El nombre y el estado se consultan al momento de la lectura. No se reconstruyen nombres anteriores ni roles previos ausentes de la auditoría.
 
 ## Panel, cartera y operación local de ME-VEN-08D
 

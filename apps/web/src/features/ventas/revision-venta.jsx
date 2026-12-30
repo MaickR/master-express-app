@@ -27,7 +27,7 @@ export function IdentidadVenta({ registro }) {
       <h3 className="font-heading text-lg font-semibold">{registro.nombre}</h3>
       <p>{[registro.institucion, registro.sede].filter(Boolean).join(' · ')}</p>
       <p>{registro.ceremonia} · {fechaColombiana(registro.fecha)} {horaColombiana(registro.hora)}</p>
-      <p className="text-muted-foreground">Inscripción {registro.id} {registro.programa && '· ' + registro.programa}</p>
+      {registro.programa && <p className="text-muted-foreground">{registro.programa}</p>}
       {registro.origen_operativo === 'provisional' && <p>Alta operativa pendiente de revisión administrativa. No es una confirmación de la institución.</p>}
     </div>
   </div>;
@@ -256,7 +256,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
               <label className="grid gap-1 text-sm font-medium">Ceremonia
                 <select className={estiloSelector} value={ceremoniaFiltro} onChange={evento => cambiarCeremonia(evento.target.value)}>
                   <option value="">Todas las ceremonias del ámbito</option>
-                  {opcionesCeremonia.map(ceremonia => <option key={ceremonia.id} value={ceremonia.id}>{ceremonia.nombre}</option>)}
+                  {opcionesCeremonia.map(ceremonia => <option key={ceremonia.id} value={ceremonia.id}>{[ceremonia.nombre, fechaColombiana(ceremonia.fecha)].filter(Boolean).join(" · ")}</option>)}
                 </select>
               </label>
               <div className="flex items-end"><Button type="submit" className="min-h-11"><Search aria-hidden="true" />Buscar</Button></div>

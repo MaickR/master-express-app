@@ -153,7 +153,7 @@ export function Opciones<T extends string>({ etiqueta, opciones, valor, alElegir
 export function AccionesEnvio({ envio, accion, ocupadoTexto = 'Guardando…', cancelar, textoCancelar = 'Cancelar', deshabilitado = false, peligro = false }: {
   envio: { ocupado: boolean; incierto: boolean; aviso: string; reintentar: () => void }; accion: string; ocupadoTexto?: string; cancelar?: () => void; textoCancelar?: string; deshabilitado?: boolean; /** Lo que quita, rechaza o cancela. */ peligro?: boolean;
 }) {
-  return <div className="grid gap-3">
+  return <div className="pie-tarjeta grid gap-3">
     {envio.aviso && <Aviso tono={envio.incierto ? 'aviso' : 'error'}>{envio.aviso}</Aviso>}
     <div className="acciones flex-wrap-reverse">
       {cancelar && <Boton key="cancelar" variante="outline" disabled={envio.ocupado} onClick={cancelar}>{textoCancelar}</Boton>}
