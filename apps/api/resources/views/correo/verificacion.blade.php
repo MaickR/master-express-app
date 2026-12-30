@@ -9,5 +9,5 @@
     </tr>
 </table>
 <p style="margin:0 0 12px;">El código vence {{ $vigencia }} minutos después de solicitarlo.</p>
-<p style="margin:0;">{{ isset($cambioDeCorreo) ? 'Usa este código solo en Mi perfil. Si el cambio te resulta desconocido, ignora este mensaje.' : 'Si tú no solicitaste el registro, puedes ignorar este mensaje.' }}</p>
+<p style="margin:0;">{{ isset($cambioDeCorreo) ? 'No lo compartas con nadie. Si no pediste este cambio, ignora este mensaje: tu cuenta sigue igual.' : 'Si tú no solicitaste el registro, puedes ignorar este mensaje.' }}</p>
 @endsection

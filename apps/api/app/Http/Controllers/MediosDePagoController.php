@@ -7,6 +7,7 @@ use App\Jobs\AvisarMedioDePago;
 use App\Models\MedioDePago;
 use App\Models\User;
 use App\Servicios\ArchivosPrivados;
+use App\Servicios\Celular;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,7 @@ class MediosDePagoController extends Controller
 
         return response()->json(['data' => [
             'cuenta' => $presentar(MedioDePago::ultimo(MedioDePago::CUENTA)), 'enlace' => $presentar(MedioDePago::ultimo(MedioDePago::ENLACE)),
+            'whatsapp' => $presentar(MedioDePago::ultimo(MedioDePago::WHATSAPP)),
             'historial' => MedioDePago::query()->with('actor')->latest('id')->limit(30)->get()->map($presentar)->all(),
         ]], headers: self::SIN_CACHE);
     }
@@ -47,9 +49,13 @@ class MediosDePagoController extends Controller
     {
         $this->autorizar($request->user());
         $esCuenta = $request->input('tipo') === MedioDePago::CUENTA;
+        $esWhatsApp = $request->input('tipo') === MedioDePago::WHATSAPP;
         $activo = $request->input('activo') !== false;
+        if ($esWhatsApp && is_string($request->input('numero'))) {
+            $request->merge(['numero' => Celular::normalizar($request->input('numero'))]);
+        }
         $datos = $request->validate([
-            'tipo' => ['required', Rule::in([MedioDePago::CUENTA, MedioDePago::ENLACE])], 'activo' => ['required', 'boolean:strict'],
+            'tipo' => ['required', Rule::in([MedioDePago::CUENTA, MedioDePago::ENLACE, MedioDePago::WHATSAPP])], 'activo' => ['required', 'boolean:strict'],
             // Lo que la persona estaba viendo: si otro lo cambió, se detiene.
             'anterior_id' => ['present', 'nullable', 'integer'],
             'current_password' => ['required', 'string', 'max:1024'],
@@ -58,9 +64,10 @@ class MediosDePagoController extends Controller
                 'numero' => ['bail', 'required', 'string', 'regex:/\A(?=(?:[ -]*\d){5})[0-9 -]{5,30}\z/'], 'titular' => ReglasDeContacto::textoInstitucional(150),
                 'qr' => ['required', Rule::in(['conservar', 'quitar', 'nuevo'])], 'imagen' => ['required_if:qr,nuevo', 'prohibited_unless:qr,nuevo', 'string', 'max:'.(int) ceil(ArchivosPrivados::MAXIMO_BYTES * 4 / 3 + 8)],
             ] : []),
-            ...(! $esCuenta && $activo ? ['enlace' => ['bail', 'required', 'string', 'max:500', self::enlaceSeguro(...)]] : []),
+            ...($esWhatsApp && $activo ? ['numero' => ['bail', 'required', 'string', 'regex:/\A3[0-9]{9}\z/']] : []),
+            ...(! $esCuenta && ! $esWhatsApp && $activo ? ['enlace' => ['bail', 'required', 'string', 'max:500', self::enlaceSeguro(...)]] : []),
         ], [
-            'banco.*' => 'Escribe el nombre del banco.', 'tipo_cuenta.*' => 'Elige ahorros o corriente.', 'numero.*' => 'Escribe el número de la cuenta.', 'titular.*' => 'Escribe a nombre de quién está la cuenta.',
+            'banco.*' => 'Escribe el nombre del banco.', 'tipo_cuenta.*' => 'Elige ahorros o corriente.', 'numero.*' => $esWhatsApp ? 'Escribe el celular: diez dígitos que empiezan por 3.' : 'Escribe el número de la cuenta.', 'titular.*' => 'Escribe a nombre de quién está la cuenta.',
             'imagen.*' => 'Elige la imagen del QR en JPG o PNG, de hasta 5 MB.', 'enlace.required' => 'Pega el enlace de pago.', 'current_password.*' => 'Escribe tu contraseña.',
         ]);
         $archivo = isset($datos['imagen']) ? ArchivosPrivados::guardarImagen($datos['imagen'], 'medios-de-pago', 'imagen') : null;
@@ -95,6 +102,8 @@ class MediosDePagoController extends Controller
             $nuevo->forceFill($anterior->only(['banco', 'tipo_cuenta', 'numero', 'titular', 'qr_archivo', 'enlace']));
         } elseif ($datos['tipo'] === MedioDePago::ENLACE) {
             $nuevo->forceFill(['enlace' => $datos['enlace']]);
+        } elseif ($datos['tipo'] === MedioDePago::WHATSAPP) {
+            $nuevo->forceFill(['numero' => $datos['numero']]);
         } else {
             $qr = match ($datos['qr']) {
                 'nuevo' => $archivo, 'conservar' => $anterior?->qr_archivo, 'quitar' => null,

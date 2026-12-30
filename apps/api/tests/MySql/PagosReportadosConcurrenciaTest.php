@@ -49,21 +49,21 @@ class PagosReportadosConcurrenciaTest extends TestCase
     public function test_dos_de_finanzas_confirman_a_la_vez_y_queda_un_solo_abono(): void
     {
         $venta = $this->vender($this->vendedor, $this->registro);
-        $reporte = $this->avisar(['venta_id' => $venta, 'valor' => '200000']);
+        $reporte = $this->avisar(['venta_id' => $venta, 'valor' => '300000']);
         $ruta = "/api/comercial/pagos-reportados/{$reporte}/respuesta";
-        $estados = $this->chocar('ventas', $venta, [
-            [$this->finanzas[0]->id, $ruta, $this->llego('200000')], [$this->finanzas[1]->id, $ruta, $this->llego('200000')],
+        $estados = $this->chocar('registros', $this->registro->id, [
+            [$this->finanzas[0]->id, $ruta, $this->llego('300000')], [$this->finanzas[1]->id, $ruta, $this->llego('300000')],
         ]);
         $this->assertEqualsCanonicalizing([200, 409], $estados);
         $this->assertSame(1, $this->db->table('abonos')->where('venta_id', $venta)->count());
-        $this->assertEquals(200000, $this->db->table('abonos')->where('venta_id', $venta)->sum('importe_cop'));
+        $this->assertEquals(300000, $this->db->table('abonos')->where('venta_id', $venta)->sum('importe_cop'));
     }
 
     public function test_finanzas_confirma_mientras_el_vendedor_abona_y_nunca_se_pasa_del_total(): void
     {
         $venta = $this->vender($this->vendedor, $this->registro);
         $reporte = $this->avisar(['venta_id' => $venta, 'valor' => '400000']);
-        $estados = $this->chocar('ventas', $venta, [
+        $estados = $this->chocar('registros', $this->registro->id, [
             [$this->finanzas[0]->id, "/api/comercial/pagos-reportados/{$reporte}/respuesta", $this->llego('400000')],
             [$this->vendedor->id, "/api/comercial/ventas/{$venta}/abonos", ['operation_id' => $this->uuid(), 'serie' => 'C', 'referencia_fisica' => substr($this->uuid(), 0, 12), 'medio' => 'Efectivo', 'importe_cop' => '300000']],
         ]);
@@ -75,20 +75,54 @@ class PagosReportadosConcurrenciaTest extends TestCase
         $this->assertSame($estados[1] === 201 ? [500000, 200000] : [400000, 0], [$abonado, $excedente]);
     }
 
-    public function test_dos_pagos_del_mismo_pedido_confirmados_a_la_vez_dejan_una_sola_venta(): void
+    public function test_dos_avisos_del_mismo_pedido_a_la_vez_dejan_uno(): void
     {
         $paquete = $this->paquete(['vende_portal' => true]);
-        $pedido = $this->como($this->cuenta)->postJson('/api/mi-graduacion/pedidos', ['registro_id' => $this->registro->id, 'paquete_id' => $paquete->id, 'revision' => 1, 'operation_id' => $this->uuid()])->assertCreated()->json('data.id');
-        $uno = $this->avisar(['pedido_id' => $pedido, 'valor' => '300000']);
-        $dos = $this->avisar(['pedido_id' => $pedido, 'valor' => '300000']);
-        $estados = $this->chocar('pedidos', $pedido, [
-            [$this->finanzas[0]->id, "/api/comercial/pagos-reportados/{$uno}/respuesta", $this->llego('300000')],
-            [$this->finanzas[1]->id, "/api/comercial/pagos-reportados/{$dos}/respuesta", $this->llego('300000')],
+        $pedido = $this->como($this->cuenta)->postJson('/api/mi-graduacion/pedidos', $this->pedido($paquete->id))->assertCreated()->json('data.id');
+        $estados = $this->chocar('users', $this->cuenta->id, [
+            [$this->cuenta->id, '/api/mi-graduacion/reportes', $this->reporte(['pedido_id' => $pedido])], [$this->cuenta->id, '/api/mi-graduacion/reportes', $this->reporte(['pedido_id' => $pedido])],
         ]);
-        $this->assertSame([200, 200], $estados);
-        $venta = $this->db->table('ventas')->where('registro_id', $this->registro->id)->sole();
-        $this->assertSame([200000, 300000], $this->db->table('abonos')->where('venta_id', $venta->id)->orderBy('importe_cop')->pluck('importe_cop')->map(intval(...))->all());
-        $this->assertEquals(100000, $this->db->table('reportes_de_pago')->where('pedido_id', $pedido)->sum('excedente_cop'));
+        $this->assertEqualsCanonicalizing([201, 409], $estados);
+        $this->assertSame(1, $this->db->table('reportes_de_pago')->where('pedido_id', $pedido)->count());
+    }
+
+    public function test_dos_vendedores_venden_el_mismo_paquete_a_la_vez_y_queda_una_venta(): void
+    {
+        $paquete = $this->paquete();
+        $otro = $this->cuenta('vendedor');
+        foreach ([$this->vendedor, $otro] as $vendedor) {
+            $this->db->table('asignaciones_comerciales')->insert(['registro_id' => $this->registro->id, 'vendedor_id' => $vendedor->id]);
+        }
+        $estados = $this->chocar('registros', $this->registro->id, [[$this->vendedor->id, '/api/comercial/ventas', $this->venta($paquete->id)], [$otro->id, '/api/comercial/ventas', $this->venta($paquete->id)]]);
+        $this->assertEqualsCanonicalizing([201, 409], $estados);
+        $this->assertSame(1, $this->db->table('ventas')->where('registro_id', $this->registro->id)->count());
+    }
+
+    public function test_el_vendedor_vende_mientras_el_graduando_pide_o_avisa_y_nunca_quedan_dos(): void
+    {
+        $paquete = $this->paquete(['vende_portal' => true]);
+        $this->db->table('asignaciones_comerciales')->insert(['registro_id' => $this->registro->id, 'vendedor_id' => $this->vendedor->id]);
+        $estados = $this->chocar('registros', $this->registro->id, [[$this->vendedor->id, '/api/comercial/ventas', $this->venta($paquete->id)], [$this->cuenta->id, '/api/mi-graduacion/pedidos', $this->pedido($paquete->id)]]);
+        // La venta siempre entra. El pedido llega tarde y se rechaza, o llegó antes y la venta lo cierra.
+        $this->assertSame(201, $estados[0]);
+        $this->assertContains($estados[1], [201, 409]);
+        $this->assertSame([1, 0], [$this->db->table('ventas')->where('registro_id', $this->registro->id)->count(), $this->db->table('pedidos')->where('registro_id', $this->registro->id)->where('abierto', 1)->count()]);
+
+        $otro = $this->paquete(['vende_portal' => true]);
+        $pedido = $this->como($this->cuenta)->postJson('/api/mi-graduacion/pedidos', $this->pedido($otro->id))->assertCreated()->json('data.id');
+        $estados = $this->chocar('registros', $this->registro->id, [[$this->vendedor->id, '/api/comercial/ventas', $this->venta($otro->id)], [$this->cuenta->id, '/api/mi-graduacion/reportes', $this->reporte(['pedido_id' => $pedido])]]);
+        // O gana el pago avisado y la venta se bloquea, o gana la venta y el pedido se cierra.
+        $this->assertEqualsCanonicalizing([201, 409], $estados);
+        $this->assertSame($estados[0] === 201 ? 0 : 1, $this->db->table('reportes_de_pago')->where('pedido_id', $pedido)->count());
+    }
+
+    public function test_dos_abonos_iniciales_a_la_vez_no_se_pasan_del_total(): void
+    {
+        $venta = $this->vender($this->vendedor, $this->registro);
+        $abono = fn (): array => ['operation_id' => $this->uuid(), 'serie' => 'C', 'referencia_fisica' => substr($this->uuid(), 0, 12), 'medio' => 'Efectivo', 'importe_cop' => '300000'];
+        $estados = $this->chocar('users', $this->vendedor->id, [[$this->vendedor->id, "/api/comercial/ventas/{$venta}/abonos", $abono()], [$this->vendedor->id, "/api/comercial/ventas/{$venta}/abonos", $abono()]]);
+        $this->assertEqualsCanonicalizing([201, 422], $estados);
+        $this->assertEquals(300000, $this->db->table('abonos')->where('venta_id', $venta)->sum('importe_cop'));
     }
 
     public function test_el_mismo_comprobante_enviado_dos_veces_a_la_vez_deja_un_solo_reporte(): void
@@ -98,10 +132,10 @@ class PagosReportadosConcurrenciaTest extends TestCase
         $otra = $this->unida($this->admin, Evento::query()->findOrFail($this->registro->ceremonia->evento_id), $numero.'9', "otra-{$numero}@example.invalid");
         $suya = $this->vender($this->vendedor, $otra['registro']);
         $clave = 'M'.$numero;
-        $estados = $this->chocar('ventas', $venta, [
+        $estados = $this->chocar('ceremonias', $this->registro->ceremonia_id, [
             [$this->cuenta->id, '/api/mi-graduacion/reportes', $this->reporte(['venta_id' => $venta, 'comprobante' => $clave])],
             [$otra['cuenta']->id, '/api/mi-graduacion/reportes', $this->reporte(['venta_id' => $suya, 'comprobante' => 'M '.substr($clave, 1)])],
-        ], 'insert into `reportes_de_pago`');
+        ]);
         $this->assertEqualsCanonicalizing([201, 422], $estados);
         $this->assertSame(1, $this->db->table('reportes_de_pago')->where('comprobante_clave', $clave)->count());
     }
@@ -178,7 +212,26 @@ class PagosReportadosConcurrenciaTest extends TestCase
 
     private function reporte(array $cambios): array
     {
-        return $cambios + ['valor' => '100000', 'medio' => 'transferencia', 'comprobante' => Str::upper(Str::random(12)), 'quien_pago' => 'Rosa Ríos', 'fecha_pago' => now('America/Bogota')->toDateString(), 'operation_id' => $this->uuid()];
+        return $cambios + ['valor' => '300000', 'imagen' => $this->jpg(), 'medio' => 'transferencia', 'comprobante' => Str::upper(Str::random(12)), 'quien_pago' => 'Rosa Ríos', 'fecha_pago' => now('America/Bogota')->toDateString(), 'operation_id' => $this->uuid()];
+    }
+
+    private function pedido(int $paquete): array
+    {
+        return ['registro_id' => $this->registro->id, 'paquete_id' => $paquete, 'revision' => 1, 'operation_id' => $this->uuid()];
+    }
+
+    private function venta(int $paquete): array
+    {
+        return ['registro_id' => $this->registro->id, 'paquete_id' => $paquete, 'revision_paquete' => 1, 'operation_id' => $this->uuid()];
+    }
+
+    private function jpg(): string
+    {
+        $imagen = imagecreatetruecolor(8, 8);
+        ob_start();
+        imagejpeg($imagen);
+
+        return base64_encode((string) ob_get_clean());
     }
 
     private function llego(string $valor): array

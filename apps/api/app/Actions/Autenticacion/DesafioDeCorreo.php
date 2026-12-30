@@ -19,6 +19,8 @@ class DesafioDeCorreo
 
     public const string CAMBIO_CORREO = 'cambio-correo';
 
+    public const string CAMBIO_CONTRASENA = 'cambio-contrasena';
+
     private const int VIGENCIA = self::VIGENCIA_MINUTOS * 60;
 
     public function solicitar(string $proposito, string $correo, #[\SensitiveParameter] string $sesion, string $cola): void

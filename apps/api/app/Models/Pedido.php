@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Servicios\CompraUnica;
 use App\Servicios\FolioVenta;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -42,6 +43,9 @@ class Pedido extends Model
     public function cerrar(string $estado): void
     {
         $this->forceFill(['estado' => $estado, 'abierto' => null, 'cerrado_en' => now()])->saveOrFail();
+        if ($estado !== self::PAGADO) {
+            CompraUnica::devolverCopia($this->id);
+        }
     }
 
     /** @return HasMany<ReporteDePago, $this> */

@@ -50,6 +50,7 @@ Route::middleware(['auth:web', VerificarCuentaDeConsulta::class, 'throttle:100,1
     Route::get('/gastos/propios', [PagosGastosController::class, 'propios']);
     Route::post('/gastos/{gasto}/pago', [PagosGastosController::class, 'confirmar'])->whereUuid('gasto');
     Route::get('/resumen', 'resumen');
+    Route::get('/origenes', 'origenes');
     Route::get('/panel-finanzas', 'panelFinanzas');
     Route::get('/panel-vendedor', 'panelVendedor');
     Route::get('/ceremonias', 'ceremonias');
@@ -64,6 +65,7 @@ Route::middleware(['auth:web', VerificarCuentaDeConsulta::class, 'throttle:100,1
     Route::get('/ventas/informe', 'informe');
     Route::post('/ventas', 'operar');
     Route::get('/ventas/{venta}', 'show')->whereUuid('venta');
+    Route::post('/ventas/{venta}/segunda-copia', 'autorizarCopia')->whereUuid('venta');
     Route::post('/ventas/{venta}/abonos', 'operar')->whereUuid('venta');
     Route::post('/ventas/{venta}/abonos/{abono}/confirmacion', 'operar')->whereUuid(['venta', 'abono']);
 });
@@ -212,7 +214,7 @@ Route::middleware('auth:web')->prefix('administracion/peticiones')->controller(P
 Route::middleware(['auth:web', 'throttle:30,1'])->prefix('mi-perfil')->controller(MiPerfilController::class)->group(function (): void {
     Route::get('/', 'show');
     Route::post('/', 'guardar');
-    Route::post('/identidad', 'confirmarIdentidad')->middleware('throttle:8,1,identidad-propia:')->name('perfil.identidad');
+    Route::post('/contrasena/codigo', 'solicitarCodigoDeContrasena')->middleware('throttle:solicitar-recuperacion')->name('perfil.contrasena.codigo');
     Route::post('/contrasena', 'contrasena')->middleware('throttle:8,1,clave-propia:')->name('perfil.contrasena');
     Route::post('/contrasena-inicial', 'contrasena')->middleware('throttle:8,1,clave-inicial:')->name('perfil.contrasena-inicial');
     Route::post('/correo/codigo-actual', 'solicitarCorreoVigente')->middleware('throttle:solicitar-recuperacion')->name('perfil.correo.vigente');
@@ -226,6 +228,7 @@ Route::middleware(['auth:web', 'throttle:30,1'])->prefix('administracion/cuentas
     Route::post('/', [CuentasInternasController::class, 'store']);
     Route::get('/auditoria', [CuentasInternasController::class, 'auditoria']);
     Route::get('/', [CuentasInternasController::class, 'index'])->name('cuentas.index');
+    Route::post('/{cuenta}/correo', [CuentasInternasController::class, 'corregirCorreo'])->whereNumber('cuenta')->name('cuentas.correo');
     Route::post('/{cuenta}', [CuentasInternasController::class, 'actualizar'])->whereNumber('cuenta')->name('cuentas.actualizar');
 });
 

@@ -6,16 +6,18 @@ use App\Jobs\AvisarPagoReportado;
 use App\Models\Pedido;
 use App\Models\ReporteDePago;
 use App\Models\User;
+use App\Servicios\CompraUnica;
 use App\Servicios\Comprobante;
 use App\Servicios\FolioVenta;
 use App\Servicios\PagosDelPortal;
 use App\Servicios\PorConfirmar;
+use App\Servicios\ReglaDePago;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
  * Las cuatro respuestas de Finanzas a un pago reportado.
- * El orden de bloqueo es cuenta, pedido, venta, reporte y abonos: la segunda persona espera y ve que ya está resuelto.
+ * El orden de bloqueo es cuenta, inscripción, pedido, venta, reporte y abonos: la segunda persona espera y ve que ya está resuelto.
  */
 class ResponderPagoReportado
 {
@@ -39,6 +41,7 @@ class ResponderPagoReportado
             }
             $visto = ReporteDePago::query()->find($id);
             abort_unless($visto !== null, 404, 'Ese pago no existe.');
+            $registros = CompraUnica::bloquear($visto->registro_id);
             $pedido = $visto->pedido_id === null ? null : Pedido::query()->lockForUpdate()->findOrFail($visto->pedido_id);
             $ventaId = $pedido === null ? $visto->venta_id : $pedido->venta_id;
             $venta = $ventaId === null ? null : DB::table('ventas')->where('id', $ventaId)->lockForUpdate()->first();
@@ -48,7 +51,7 @@ class ResponderPagoReportado
             abort_unless($reporte->revision === (int) $datos['revision'], 409, 'El graduando corrigió este aviso. Míralo otra vez antes de responder.');
 
             $resultado = ['id' => $id, 'respuesta' => $datos['respuesta']] + match ($datos['respuesta']) {
-                self::LLEGO => $this->llego($finanzas, $reporte, $pedido, $venta, $datos),
+                self::LLEGO => $this->llego($finanzas, $reporte, $pedido, $venta, $registros, $datos),
                 self::YA_REGISTRADO => $this->yaRegistrado($reporte, $pedido, $datos['abono_id']),
                 ReporteDePago::FALTA_DATO => $this->faltaDato($reporte, $datos['motivo']),
                 ReporteDePago::NO_LLEGO => $this->noLlego($reporte, $datos['motivo']),
@@ -65,13 +68,13 @@ class ResponderPagoReportado
         return $resultado;
     }
 
-    /** Crea el abono y lo confirma: lo registra quien pagó y lo confirma Finanzas. @return array<string, mixed> */
-    private function llego(User $finanzas, ReporteDePago $reporte, ?Pedido $pedido, ?object $venta, array $datos): array
+    /** Crea el abono por lo que llegó, aunque sea menos de lo mínimo, y lo confirma. @param list<int> $registros @return array<string, mixed> */
+    private function llego(User $finanzas, ReporteDePago $reporte, ?Pedido $pedido, ?object $venta, array $registros, array $datos): array
     {
         $otro = Comprobante::abonos($reporte->comprobante_clave, $reporte->medio)->join('ventas', 'ventas.id', '=', 'abonos.venta_id')->value('ventas.folio');
         abort_if($otro !== null, 409, 'Ese comprobante ya está en un abono de la venta '.FolioVenta::legible((int) $otro).'. Si es el mismo pago, responde «Ya estaba registrado».');
 
-        $venta ??= $this->convertir($pedido, $reporte);
+        $venta ??= $this->convertir($pedido, $reporte, $registros);
         // * Lectura con bloqueo: un abono que el vendedor acaba de guardar también cuenta.
         $abonado = (int) DB::table('abonos')->where('venta_id', $venta->id)->lockForUpdate()->sum('importe_cop');
         $maximo = (int) $venta->precio_cop - $abonado;
@@ -96,12 +99,16 @@ class ResponderPagoReportado
             'importe_visto_cop' => $valor, 'excedente_cop' => $valor - $registrado,
         ]);
 
-        return ['folio' => FolioVenta::legible((int) $venta->folio), 'registrado_cop' => (string) $registrado, 'excedente_cop' => (string) ($valor - $registrado)];
+        return ['folio' => FolioVenta::legible((int) $venta->folio), 'registrado_cop' => (string) $registrado, 'excedente_cop' => (string) ($valor - $registrado),
+            'falta_cop' => (string) (new ReglaDePago((int) $venta->precio_cop, $abonado + $registrado))->falta];
     }
 
-    /** El primer pago confirmado convierte el pedido en venta, con el precio que guardó y una sola vez. */
-    private function convertir(Pedido $pedido, ReporteDePago $reporte): object
+    /** El primer pago confirmado convierte el pedido en venta, con el precio que guardó y una sola vez. @param list<int> $registros */
+    private function convertir(Pedido $pedido, ReporteDePago $reporte, array $registros): object
     {
+        $autorizada = DB::table('autorizaciones_de_copia')->where('pedido_id', $pedido->id)->lockForUpdate()->value('id') ?? CompraUnica::copiaPendiente($registros, $pedido->paquete_id);
+        $otra = $autorizada === null ? CompraUnica::venta($registros, $pedido->paquete_id) : null;
+        abort_if($otra !== null, 409, 'Esa persona ya tiene este paquete en la venta '.FolioVenta::legible((int) ($otra->folio ?? 0)).'. Si es el mismo pago, responde «Ya estaba registrado». Si es otra copia, Administración debe autorizarla.');
         $id = (string) Str::uuid();
         $contenido = [
             'paquete_id' => $pedido->paquete_id, 'revision_paquete' => $pedido->revision_paquete, 'referencia' => $pedido->referencia,
@@ -110,6 +117,7 @@ class ResponderPagoReportado
         DB::table('ventas')->insert($contenido + ['id' => $id, 'folio' => FolioVenta::reservar(), 'vendedor_id' => null, 'origen' => 'portal', 'registro_id' => $pedido->registro_id, 'created_at' => now()]);
         DB::table('lineas_venta')->insert($contenido + ['venta_id' => $id, 'posicion' => 1, 'fotos_digitales' => $pedido->fotos_digitales, 'fotos_impresas' => $pedido->fotos_impresas]);
         $pedido->forceFill(['venta_id' => $id])->cerrar(Pedido::PAGADO);
+        CompraUnica::usarCopia($autorizada, $id, $pedido->id);
         $pedido->reportes()->whereNull('venta_id')->update(['venta_id' => $id]);
         $this->operacion($reporte->user_id, 'vender-portal', $id, null, (string) Str::uuid());
 

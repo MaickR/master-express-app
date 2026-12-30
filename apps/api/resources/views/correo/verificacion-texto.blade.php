@@ -6,6 +6,6 @@ Hola,
 Tu código de verificación es {{ $codigo }}.
 Vence {{ $vigencia }} minutos después de solicitarlo.
 
-{{ isset($cambioDeCorreo) ? 'Usa este código solo en Mi perfil. Si el cambio te resulta desconocido, ignora este mensaje.' : 'Si tú no solicitaste el registro, puedes ignorar este mensaje.' }}
+{{ isset($cambioDeCorreo) ? 'No lo compartas con nadie. Si no pediste este cambio, ignora este mensaje: tu cuenta sigue igual.' : 'Si tú no solicitaste el registro, puedes ignorar este mensaje.' }}
 
 Equipo de MasterExpress Control

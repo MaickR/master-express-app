@@ -14,6 +14,9 @@ class MedioDePago extends Model
 
     public const string ENLACE = 'enlace';
 
+    /** Un número para escribir. No recibe pagos: por sí solo no abre el pago en el portal. */
+    public const string WHATSAPP = 'whatsapp';
+
     protected $table = 'medios_de_pago';
 
     public static function ultimo(string $tipo): ?self

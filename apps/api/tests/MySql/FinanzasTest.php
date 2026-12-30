@@ -33,10 +33,7 @@ class FinanzasTest extends CasoMySql
 
     private function abonar(string $venta, string $importe, string $numero): string
     {
-        return $this->postJson(self::VENTAS.'/'.$venta.'/abonos', [
-            'operation_id' => (string) Str::uuid(), 'importe_cop' => $importe,
-            'serie' => 'A', 'referencia_fisica' => $numero, 'medio' => 'Efectivo',
-        ])->assertCreated()->json('abono_id');
+        return $this->reciboDeAntes($venta, auth()->id(), (int) $importe, 'A', $numero);
     }
 
     public function test_lectura_con_asignacion_residual_exige_rol_vigente(): void

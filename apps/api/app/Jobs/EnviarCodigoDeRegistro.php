@@ -38,9 +38,9 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
         $etapa = 'validacion';
         try {
             $cuenta = User::query()->where('email', $this->correo);
-            $destinatarioValido = $this->proposito === CorreoVigente::PROPOSITO
-                ? $cuenta->where('activa', true)->whereNull('principal')
-                    ->whereHas('roles', fn ($roles) => $roles->whereIn('codigo', User::ROLES_INTERNOS))->exists()
+            // Estos dos van al correo que la cuenta ya tiene. Los demás, a uno que todavía no es de nadie.
+            $destinatarioValido = in_array($this->proposito, [CorreoVigente::PROPOSITO, DesafioDeCorreo::CAMBIO_CONTRASENA], true)
+                ? $cuenta->where('activa', true)->exists()
                 : ! $cuenta->exists();
             // * La pantalla responde igual que siempre. Solo quien abre ese buzón sabe que ya tiene cuenta.
             $yaTieneCuenta = in_array($this->proposito, [DesafioDeCorreo::GRADUANDO, DesafioDeCorreo::CAMBIO_CORREO], true) && User::query()->where('email', $this->correo)->where('activa', true)->exists();
@@ -68,8 +68,9 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
                     'codigo' => $this->codigo,
                     'vigencia' => DesafioDeCorreo::VIGENCIA_MINUTOS,
                     'cambioDeCorreo' => match ($this->proposito) {
-                        CorreoVigente::PROPOSITO => 'En Mi perfil, ingresa este código del correo vigente para autorizar el envío de un código al nuevo buzón.',
-                        DesafioDeCorreo::CAMBIO_CORREO => 'En Mi perfil, ingresa este código para confirmar tu nuevo correo de acceso.',
+                        CorreoVigente::PROPOSITO => 'Escribe este código en MasterExpress Control para autorizar el cambio de tu correo. Después te pediremos otro, que llega al correo nuevo.',
+                        DesafioDeCorreo::CAMBIO_CORREO => 'Escribe este código en MasterExpress Control para confirmar que este es tu correo nuevo.',
+                        DesafioDeCorreo::CAMBIO_CONTRASENA => 'Escribe este código en MasterExpress Control para guardar tu contraseña nueva.',
                         default => null,
                     },
                 ],
@@ -77,6 +78,7 @@ class EnviarCodigoDeRegistro implements ShouldBeEncrypted, ShouldQueue
                     DesafioDeCorreo::INSTITUCION => 'Tu código institucional | MasterExpress',
                     CorreoVigente::PROPOSITO => 'Autoriza el cambio de tu correo | MasterExpress',
                     DesafioDeCorreo::CAMBIO_CORREO => 'Confirma tu nuevo correo | MasterExpress',
+                    DesafioDeCorreo::CAMBIO_CONTRASENA => 'Tu código para cambiar la contraseña | MasterExpress',
                     default => 'Tu código de verificación | MasterExpress',
                 }),
             );

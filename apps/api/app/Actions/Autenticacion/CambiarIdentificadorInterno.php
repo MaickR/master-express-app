@@ -27,6 +27,7 @@ final class CambiarIdentificadorInterno
         Password::broker()->deleteToken($cuenta);
         foreach ([$anterior, $correo] as $direccion) {
             $this->desafios->invalidar(DesafioDeCorreo::CAMBIO_CORREO, $direccion);
+            $this->desafios->invalidar(DesafioDeCorreo::CAMBIO_CONTRASENA, $direccion);
             $this->desafios->invalidar(CorreoVigente::PROPOSITO, $direccion);
         }
         $cuenta->forceFill(['email' => $correo, 'email_verified_at' => null]);

@@ -6,9 +6,11 @@ use App\Actions\Autenticacion\CorreoVigente;
 use App\Actions\Autenticacion\DesafioDeCorreo;
 use App\Actions\Autenticacion\RevocarSesiones;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
+use App\Actions\CambiarCorreoPorAdministracion;
 use App\Actions\CorreoInterno;
 use App\Http\Requests\CrearCuentaInterna;
 use App\Http\Requests\OperacionDeCuenta;
+use App\Http\Requests\ReglasDeContacto;
 use App\Jobs\EnviarEnlaceDeRecuperacion;
 use App\Models\EventoDeCuenta;
 use App\Models\Rol;
@@ -161,7 +163,7 @@ class CuentasInternasController extends Controller
             headers: ['Cache-Control' => 'no-store']);
     }
 
-    public function actualizar(OperacionDeCuenta $request, string $cuenta, RevocarSesiones $revocar, CorreoVigente $vigente, CorreoInterno $correos, DesafioDeCorreo $desafios): Response|JsonResponse
+    public function actualizar(OperacionDeCuenta $request, string $cuenta, RevocarSesiones $revocar, DesafioDeCorreo $desafios): Response|JsonResponse
     {
         $cuentaId = filter_var($cuenta, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         abort_unless($cuentaId, 404, 'La cuenta interna no existe.');
@@ -169,7 +171,7 @@ class CuentasInternasController extends Controller
         $actor = $request->user();
         $accion = $request->validated('operacion.accion');
 
-        $resultado = DB::transaction(function () use ($actor, $cuentaId, $accion, $revocar, $request, $vigente, $correos, $desafios): array|bool {
+        $resultado = DB::transaction(function () use ($actor, $cuentaId, $accion, $revocar, $request, $desafios): array|bool {
             // Serializa el conteo y los cambios de estado entre administradores.
             $rol = Rol::query()->where('codigo', 'administrador')->lockForUpdate()->first();
             abort_unless($rol, 403, 'Tu cuenta no puede gestionar cuentas internas.');
@@ -201,22 +203,6 @@ class CuentasInternasController extends Controller
                     'actor_id' => $actor->id, 'cuenta_id' => $objetivo->id,
                     'accion' => $marcar ? 'clasificar-sin-buzon' : 'retirar-sin-buzon',
                 ]);
-
-                return false;
-            }
-
-            if ($accion === 'solicitar-cambio-correo') {
-                abort_if($objetivo->identificadorSinBuzon(), 409, 'El titular cambia este identificador desde Mi perfil. No hay un buzón para enviar un código.');
-                abort_if($objetivo->principal || $actor->is($objetivo), 409, 'Cambia tu correo desde Mi perfil.');
-                abort_unless($objetivo->activa && $objetivo->codigosDeAcceso() !== [], 409, 'La cuenta debe tener acceso para confirmar el cambio.');
-                abort_if($objetivo->cambio_clave_pendiente, 409, 'El titular debe cambiar primero su contraseña temporal.');
-                $correo = $request->validated('operacion.correo');
-                $correos->validar($correo, 'operacion.correo');
-                if (User::query()->where('email', $correo)->exists()) {
-                    throw ValidationException::withMessages(['operacion.correo' => 'Ese correo ya está en uso.']);
-                }
-                $vigente->solicitar($objetivo, $correo);
-                EventoDeCuenta::create(['actor_id' => $actor->id, 'cuenta_id' => $objetivo->id, 'accion' => 'solicitar-cambio-correo']);
 
                 return false;
             }
@@ -307,6 +293,20 @@ class CuentasInternasController extends Controller
             $request->session()->invalidate();
             $request->session()->regenerateToken();
         }
+
+        return response()->noContent(headers: ['Cache-Control' => 'no-store']);
+    }
+
+    /** Cualquier cuenta con correo, también la de un graduando o una institución. */
+    public function corregirCorreo(Request $request, int $cuenta, CambiarCorreoPorAdministracion $cambio): Response
+    {
+        Gate::authorize('gestionarCuentas', User::class);
+        if (is_string($request->input('correo'))) {
+            $request->merge(['correo' => mb_strtolower(trim($request->input('correo')))]);
+        }
+        $datos = $request->validate(['correo' => ReglasDeContacto::correo(), 'motivo' => ['bail', 'required', 'string', 'min:5', 'max:300']],
+            ['correo.*' => 'Escribe el correo nuevo completo.', 'motivo.*' => 'Escribe por qué lo cambias.']);
+        $cambio->ejecutar($request->user(), $cuenta, $datos['correo'], trim($datos['motivo']));
 
         return response()->noContent(headers: ['Cache-Control' => 'no-store']);
     }

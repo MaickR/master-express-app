@@ -15,11 +15,11 @@ class ComprasDeGraduando
 {
     public function __construct(private readonly PortalGraduando $portal) {}
 
-    /** @return array{disponible: bool, se_puede_pagar: bool, ventas: list<array<string, mixed>>, pedidos: list<array<string, mixed>>} */
+    /** @return array{disponible: bool, se_puede_pagar: bool, copias: list<object>, ventas: list<array<string, mixed>>, pedidos: list<array<string, mixed>>} */
     public function todo(User $cuenta): array
     {
         if (! config('comercial.habilitado')) {
-            return ['disponible' => false, 'se_puede_pagar' => false, 'ventas' => [], 'pedidos' => []];
+            return ['disponible' => false, 'se_puede_pagar' => false, 'copias' => [], 'ventas' => [], 'pedidos' => []];
         }
         $ceremonias = $this->portal->ceremonias($cuenta)->keyBy('id');
         $reportes = ReporteDePago::query()->where('user_id', $cuenta->id)->whereIn('registro_id', $ceremonias->keys())
@@ -28,6 +28,7 @@ class ComprasDeGraduando
 
         return [
             'disponible' => true, 'se_puede_pagar' => MedioDePago::hayAlguno(),
+            'copias' => DB::table('autorizaciones_de_copia')->whereIn('registro_id', $ceremonias->keys())->where('pendiente', 1)->get(['registro_id', 'paquete_id'])->all(),
             'ventas' => $this->ventas($ceremonias, $reportes->groupBy('venta_id')), 'pedidos' => $this->pedidos($cuenta, $ceremonias, $reportes->groupBy('pedido_id')),
         ];
     }
@@ -42,12 +43,14 @@ class ComprasDeGraduando
         return $ventas->map(function (object $venta) use ($ceremonias, $lineas, $abonos, $reportes): array {
             $recibos = $abonos->get($venta->id, collect());
             $pagado = (int) $recibos->whereNotNull('confirmado_en')->sum('importe_cop');
+            $regla = new ReglaDePago((int) $venta->precio_cop, (int) $recibos->sum('importe_cop'));
 
             return [
                 'id' => $venta->id, 'folio' => FolioVenta::legible($venta->folio), 'fecha' => self::dia($venta->created_at), 'ceremonia' => self::ceremonia($ceremonias[$venta->registro_id]),
-                'paquetes' => $lineas->get($venta->id, collect([$venta]))->map(fn (object $linea): array => ['nombre' => $linea->nombre_paquete]
+                'paquetes' => $lineas->get($venta->id, collect([$venta]))->map(fn (object $linea): array => ['paquete_id' => (int) $linea->paquete_id, 'nombre' => $linea->nombre_paquete]
                     + self::contenido(json_decode($linea->componentes, true, flags: JSON_THROW_ON_ERROR), $linea->fotos_digitales ?? null, $linea->fotos_impresas ?? null))->values()->all(),
                 'total' => (string) $venta->precio_cop, 'pagado' => (string) $pagado, 'saldo' => (string) ($venta->precio_cop - $pagado),
+                'minimo' => (string) $regla->minimo, 'maximo' => (string) $regla->maximo, 'falta' => (string) $regla->falta,
                 'abonos' => $this->abonos($recibos), 'reportes' => $this->reportes($reportes->get($venta->id)),
             ];
         })->all();
@@ -59,7 +62,7 @@ class ComprasDeGraduando
         return Pedido::query()->where('user_id', $cuenta->id)->whereIn('registro_id', $ceremonias->keys())->whereNull('venta_id')
             ->where(fn ($pedidos) => $pedidos->where(fn ($uno) => $uno->enPie())->orWhereIn('id', $reportes->keys()->filter()))->orderByDesc('id')->get()
             ->map(fn (Pedido $pedido): array => [
-                'id' => $pedido->id, 'folio' => $pedido->folio(), 'nombre' => $pedido->nombre_paquete, 'precio' => (string) $pedido->precio_cop,
+                'id' => $pedido->id, 'folio' => $pedido->folio(), 'fecha' => self::dia($pedido->created_at), 'paquete_id' => $pedido->paquete_id, 'minimo' => (string) (new ReglaDePago($pedido->precio_cop, 0))->minimo, 'nombre' => $pedido->nombre_paquete, 'precio' => (string) $pedido->precio_cop,
                 'abierto' => $pedido->estado === Pedido::ABIERTO && ! $pedido->vencio(), 'vence' => self::dia($pedido->vence_en), 'ceremonia' => self::ceremonia($ceremonias[$pedido->registro_id]),
                 'reportes' => $this->reportes($reportes->get($pedido->id)),
             ] + self::contenido($pedido->componentes, $pedido->fotos_digitales, $pedido->fotos_impresas))->all();
@@ -94,7 +97,7 @@ class ComprasDeGraduando
     {
         return ($reportes ?? collect())->map(fn (ReporteDePago $uno): array => [
             'id' => $uno->id, 'estado' => $uno->estado, 'valor' => (string) $uno->importe_cop, 'medio' => $uno->medio, 'comprobante' => $uno->comprobante, 'quien_pago' => $uno->quien_pago,
-            'fecha_pago' => $uno->fecha_pago->toDateString(), 'con_foto' => $uno->archivo !== null, 'motivo' => $uno->motivo,
+            'fecha_pago' => $uno->fecha_pago->toDateString(), 'con_foto' => $uno->archivo !== null, 'es_pdf' => ArchivosPrivados::esPdf($uno->archivo), 'motivo' => $uno->motivo,
         ])->values()->all();
     }
 

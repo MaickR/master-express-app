@@ -346,7 +346,7 @@ class AsignacionCeremoniaTest extends CasoMySql
             'operation_id' => (string) Str::uuid(), 'registro_id' => $qa['resto'][0]->id, 'paquete_id' => $paquete, 'revision_paquete' => 1,
         ])->assertCreated()->json('venta_id');
         $abono = $this->postJson('/api/comercial/ventas/'.$venta.'/abonos', [
-            'operation_id' => (string) Str::uuid(), 'importe_cop' => '1000', 'serie' => 'QA08B', 'referencia_fisica' => 'B23-1', 'medio' => 'efectivo',
+            'operation_id' => (string) Str::uuid(), 'importe_cop' => '50000', 'serie' => 'QA08B', 'referencia_fisica' => 'B23-1', 'medio' => 'efectivo',
         ])->assertCreated()->json('abono_id');
         $this->actingAs($qa['finanzas'])->postJson('/api/comercial/ventas/'.$venta.'/abonos/'.$abono.'/confirmacion', [
             'operation_id' => (string) Str::uuid(),

@@ -76,8 +76,8 @@ class PanelVendedorTest extends CasoMySql
         $this->postJson(self::VENTAS, $datos)->assertCreated()->assertJsonPath('venta_id', $venta);
         $abonos = self::VENTAS.'/'.$venta.'/abonos';
         $recibo = ['medio' => 'Efectivo', 'serie' => 'QA-VEN06'];
-        $primero = $recibo + ['operation_id' => Str::uuid()->toString(), 'referencia_fisica' => '0001', 'importe_cop' => '100000'];
-        $segundo = $recibo + ['operation_id' => Str::uuid()->toString(), 'referencia_fisica' => '0002', 'importe_cop' => '50000'];
+        $primero = $recibo + ['operation_id' => Str::uuid()->toString(), 'referencia_fisica' => '0001', 'importe_cop' => '175000'];
+        $segundo = $recibo + ['operation_id' => Str::uuid()->toString(), 'referencia_fisica' => '0002', 'importe_cop' => '175000'];
         $idPrimero = $this->postJson($abonos, $primero)->assertCreated()->json('abono_id');
         $idSegundo = $this->postJson($abonos, $segundo)->assertCreated()->json('abono_id');
         $this->postJson($abonos, $segundo)->assertCreated()->assertJsonPath('abono_id', $idSegundo);
@@ -92,10 +92,10 @@ class PanelVendedorTest extends CasoMySql
             ->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $venta);
 
         DB::table('paquetes')->where('id', $qa['paquetes'][0])->update(['precio' => 400000, 'revision' => 3]);
-        $this->comprobarImportes($venta, ['350000', '150000', '100000', '50000', '250000', '200000'], 1);
+        $this->comprobarImportes($venta, ['350000', '350000', '175000', '175000', '175000', '0'], 1);
         $this->actingAs($finanzas)->postJson($abonos.'/'.$idSegundo.'/confirmacion', ['operation_id' => Str::uuid()->toString()])->assertOk();
         $this->actingAs($a);
-        $this->comprobarImportes($venta, ['350000', '150000', '150000', '0', '200000', '200000'], 0);
+        $this->comprobarImportes($venta, ['350000', '350000', '350000', '0', '0', '0'], 0);
 
         foreach ([$a, $admin, $finanzas] as $actor) {
             $this->actingAs($actor)->getJson('/api/comercial/resumen')->assertOk()
@@ -126,7 +126,7 @@ class PanelVendedorTest extends CasoMySql
         $this->travelTo(now('America/Bogota')->setTime(23, 59));
         $dia = now('America/Bogota')->toDateString();
         for ($i = 0; $i < 26; $i++) {
-            $this->postJson(self::VENTAS, $this->datosVenta($qa['asignada']->id, $qa['paquetes'][0]))->assertCreated();
+            $this->postJson(self::VENTAS, $this->datosVenta($qa['asignada']->id, $this->paqueteIgual($qa['paquetes'][0])))->assertCreated();
         }
         $this->getJson(self::VENTAS.'?propias=1&atencion=saldo-pendiente&buscar=Morales&desde='.$dia.'&hasta='.$dia.'&page=2')
             ->assertOk()->assertJsonPath('total', 26)->assertJsonPath('from', 26)->assertJsonCount(1, 'data');

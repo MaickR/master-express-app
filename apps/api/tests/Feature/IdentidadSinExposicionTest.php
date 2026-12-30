@@ -147,6 +147,8 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/comercial/ventas/informe', ['GET', 'HEAD']],
             ['api/comercial/ventas', ['POST']],
             ['api/comercial/ventas/{venta}', ['GET', 'HEAD']],
+            ['api/comercial/origenes', ['GET', 'HEAD']],
+            ['api/comercial/ventas/{venta}/segunda-copia', ['POST']],
             ['api/comercial/ventas/{venta}/abonos', ['POST']],
             ['api/comercial/ventas/{venta}/abonos/{abono}/confirmacion', ['POST']],
             ['api/administracion/comunicaciones', ['GET', 'HEAD']],
@@ -160,7 +162,7 @@ class IdentidadSinExposicionTest extends TestCase
             // * guia: recuerda que la cuenta ya vio la ayuda de uno de sus roles. Rechaza otra cuenta (409) o un rol ajeno (403).
             ['api/mi-perfil/guia', ['POST']],
             // * identidad: confirma la contraseña actual antes de un cambio sensible. Tiene límite de intentos.
-            ['api/mi-perfil/identidad', ['POST']],
+            ['api/mi-perfil/contrasena/codigo', ['POST']],
             ['api/mi-perfil/contrasena', ['POST']],
             ['api/mi-perfil/contrasena-inicial', ['POST']],
             ['api/mi-perfil/identificador', ['POST']],
@@ -250,6 +252,7 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/administracion/actividad', ['GET', 'HEAD']],
             ['api/administracion/cuentas/auditoria', ['GET', 'HEAD']],
             ['api/administracion/cuentas/{cuenta}', ['POST']],
+            ['api/administracion/cuentas/{cuenta}/correo', ['POST']],
             ['api/administracion/vinculos-graduandos/graduandos', ['GET', 'HEAD']],
             ['api/administracion/vinculos-graduandos/cuentas', ['GET', 'HEAD']],
             ['api/administracion/vinculos-graduandos', ['POST']],
@@ -303,10 +306,10 @@ class IdentidadSinExposicionTest extends TestCase
             ['reset-password', ['POST']],
         ], $rutasApi);
 
-        foreach (['conciliacion/ambitos', 'gastos/propios', 'panel-finanzas', 'recibos'] as $consulta) {
+        foreach (['conciliacion/ambitos', 'gastos/propios', 'panel-finanzas', 'recibos', 'origenes'] as $consulta) {
             $this->getJson('/api/comercial/'.$consulta)->assertUnauthorized();
         }
-        foreach (['guia', 'identidad'] as $accion) {
+        foreach (['guia', 'contrasena/codigo'] as $accion) {
             $this->postJson('/api/mi-perfil/'.$accion)->assertUnauthorized();
         }
         $this->getJson('/api/comercial/inscripciones/alta-operativa/989e465e-ba70-4791-a6ea-4f3e5f307713')->assertUnauthorized();

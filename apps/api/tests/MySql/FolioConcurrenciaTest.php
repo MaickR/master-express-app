@@ -36,10 +36,10 @@ class FolioConcurrenciaTest extends TestCase
             PHP;
         $repetida = (string) Str::uuid();
         $intenciones = [
-            'a1' => [$a, $escenario['asignada']->id, $repetida],
-            'a1-bis' => [$a, $escenario['asignada']->id, $repetida],
-            'a2' => [$a, $escenario['asignada']->id, (string) Str::uuid()],
-            'b1' => [$b, $escenario['registroB']->id, (string) Str::uuid()],
+            'a1' => [$a, $escenario['asignada']->id, $repetida, $paquete],
+            'a1-bis' => [$a, $escenario['asignada']->id, $repetida, $paquete],
+            'a2' => [$a, $escenario['asignada']->id, (string) Str::uuid(), $escenario['paquetes'][1]],
+            'b1' => [$b, $escenario['registroB']->id, (string) Str::uuid(), $paquete],
         ];
         $procesos = $salidas = [];
         $db->beginTransaction();
@@ -47,8 +47,8 @@ class FolioConcurrenciaTest extends TestCase
             // Retener la secuencia obliga a las ventas a esperar juntas el mismo número.
             $db->table('secuencias')->where('nombre', 'venta')->lockForUpdate()->first();
             $antes = (int) $db->table('ventas')->max('folio');
-            foreach ($intenciones as $clave => [$actor, $registro, $operacion]) {
-                $procesos[$clave] = new Process([PHP_BINARY, '-r', $programa, $actor->id, $registro, $paquete, $operacion],
+            foreach ($intenciones as $clave => [$actor, $registro, $operacion, $unPaquete]) {
+                $procesos[$clave] = new Process([PHP_BINARY, '-r', $programa, $actor->id, $registro, $unPaquete, $operacion],
                     base_path(), MySqlConcurrente::entornoHijo(), timeout: 45);
                 $procesos[$clave]->start();
             }

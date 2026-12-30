@@ -97,7 +97,7 @@ class FolioYGuiaTest extends CasoMySql
         for ($i = 0; $i < 27; $i++) {
             $ventas[] = $this->postJson('/api/comercial/ventas', [
                 'operation_id' => (string) Str::uuid(), 'registro_id' => $qa['asignada']->id,
-                'paquete_id' => $qa['paquetes'][$i % 3], 'revision_paquete' => 2,
+                'paquete_id' => $this->paqueteIgual($qa['paquetes'][$i % 3]), 'revision_paquete' => 2,
             ])->assertCreated()->json('venta_id');
         }
         $this->actingAs($finanzas);
@@ -107,7 +107,7 @@ class FolioYGuiaTest extends CasoMySql
         $numero = (int) DB::table('ventas')->where('id', $antigua)->value('folio');
         $legible = FolioVenta::legible($numero);
         $this->postJson("/api/comercial/ventas/$antigua/abonos", [
-            'operation_id' => (string) Str::uuid(), 'importe_cop' => '1000',
+            'operation_id' => (string) Str::uuid(), 'importe_cop' => (string) DB::table('ventas')->where('id', $antigua)->value('precio_cop'),
             'serie' => 'BUS', 'referencia_fisica' => (string) $numero, 'medio' => 'Efectivo',
         ])->assertCreated();
         $vendedor->forceFill(['activa' => false])->save();

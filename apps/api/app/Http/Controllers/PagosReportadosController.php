@@ -10,6 +10,7 @@ use App\Servicios\ArchivosPrivados;
 use App\Servicios\ComprasDeGraduando;
 use App\Servicios\Comprobante;
 use App\Servicios\FolioVenta;
+use App\Servicios\ReglaDePago;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** Finanzas, «Pagos por verificar». */
+/** Finanzas, «Pagos por verificar». Administración los ve en «Pagos avisados», sin responder. */
 class PagosReportadosController extends Controller
 {
     private const array VISTAS = [
@@ -27,7 +28,7 @@ class PagosReportadosController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $this->autorizar($request->user());
+        $this->autorizar($request->user(), ['finanzas', 'administrador']);
         $filtros = $request->validate(['vista' => ['nullable', Rule::in(array_keys(self::VISTAS))], 'buscar' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'between:1,100000']]);
         $vista = $filtros['vista'] ?? 'por_verificar';
         $pagina = $this->conDatos()->whereIn('estado', self::VISTAS[$vista])
@@ -46,7 +47,7 @@ class PagosReportadosController extends Controller
 
     public function show(Request $request, int $reporte): JsonResponse
     {
-        $this->autorizar($request->user());
+        $this->autorizar($request->user(), ['finanzas', 'administrador']);
         $fila = $this->conDatos()->find($reporte);
         abort_unless($fila !== null, 404, 'Ese pago no existe.');
         $venta = $fila->venta_id === null ? null : DB::table('ventas')->where('id', $fila->venta_id)->first();
@@ -58,10 +59,10 @@ class PagosReportadosController extends Controller
         $evento = $fila->registro->ceremonia->evento;
 
         return $this->responder(['data' => $this->resumen($fila) + [
-            'quien_pago' => $fila->quien_pago, 'fecha_pago' => $fila->fecha_pago->toDateString(), 'con_foto' => $fila->archivo !== null, 'revision' => $fila->revision,
+            'quien_pago' => $fila->quien_pago, 'fecha_pago' => $fila->fecha_pago->toDateString(), 'con_foto' => $fila->archivo !== null, 'es_pdf' => ArchivosPrivados::esPdf($fila->archivo), 'revision' => $fila->revision,
             'motivo' => $fila->motivo, 'importe_visto_cop' => $fila->importe_visto_cop === null ? null : (string) $fila->importe_visto_cop,
             'ceremonia' => ['nombre' => $fila->registro->ceremonia->nombre, 'institucion' => $evento->institucion->nombre, 'fecha' => $evento->fecha->toDateString(), 'cancelada' => $evento->cancelado_en !== null],
-            'compra' => $venta === null ? ['es_pedido' => true, 'paquetes' => [$fila->pedido->nombre_paquete], 'total_cop' => (string) $fila->pedido->precio_cop, 'pagado_cop' => '0', 'saldo_cop' => (string) $fila->pedido->precio_cop, 'maximo_cop' => (string) $fila->pedido->precio_cop]
+            'compra' => $venta === null ? ['es_pedido' => true, 'paquetes' => [$fila->pedido->nombre_paquete], 'total_cop' => (string) $fila->pedido->precio_cop, 'pagado_cop' => '0', 'saldo_cop' => (string) $fila->pedido->precio_cop, 'maximo_cop' => (string) $fila->pedido->precio_cop, 'minimo_cop' => (string) (new ReglaDePago($fila->pedido->precio_cop, 0))->minimo, 'falta_cop' => '0', 'origen' => 'portal']
                 : $this->compra($venta, $abonos->where('venta_id', $venta->id)),
             'abonos' => $abonos->map(fn (object $abono): array => [
                 'id' => $abono->id, 'folio' => FolioVenta::legible((int) $ventas[$abono->venta_id]->folio), 'fecha' => ComprasDeGraduando::dia($abono->created_at), 'importe_cop' => (string) $abono->importe_cop,
@@ -74,7 +75,7 @@ class PagosReportadosController extends Controller
 
     public function comprobante(Request $request, int $reporte): StreamedResponse
     {
-        $this->autorizar($request->user());
+        $this->autorizar($request->user(), ['finanzas', 'administrador']);
 
         return ArchivosPrivados::entregar(ReporteDePago::query()->whereKey($reporte)->value('archivo'));
     }
@@ -137,11 +138,12 @@ class PagosReportadosController extends Controller
     private function compra(object $venta, $abonos): array
     {
         $pagado = (int) $abonos->whereNotNull('confirmado_en')->sum('importe_cop');
+        $regla = new ReglaDePago((int) $venta->precio_cop, (int) $abonos->sum('importe_cop'));
 
         return [
             'es_pedido' => false, 'paquetes' => DB::table('lineas_venta')->where('venta_id', $venta->id)->orderBy('posicion')->pluck('nombre_paquete')->all() ?: [$venta->nombre_paquete],
             'total_cop' => (string) $venta->precio_cop, 'pagado_cop' => (string) $pagado, 'saldo_cop' => (string) ($venta->precio_cop - $pagado),
-            'maximo_cop' => (string) ($venta->precio_cop - (int) $abonos->sum('importe_cop')),
+            'maximo_cop' => (string) $regla->maximo, 'minimo_cop' => (string) $regla->minimo, 'falta_cop' => (string) $regla->falta, 'origen' => $venta->origen,
         ];
     }
 
@@ -157,9 +159,10 @@ class PagosReportadosController extends Controller
         return [...$abonos, ...$reportes];
     }
 
-    private function autorizar(User $actor): void
+    /** @param list<string> $roles */
+    private function autorizar(User $actor, array $roles = ['finanzas']): void
     {
-        abort_unless($actor->activa && ! $actor->cambio_clave_pendiente && in_array('finanzas', $actor->codigosDeAcceso(), true), 403);
+        abort_unless($actor->activa && ! $actor->cambio_clave_pendiente && array_intersect($roles, $actor->codigosDeAcceso()) !== [], 403);
         abort_unless(config('comercial.habilitado'), 503, 'La operación comercial aún no está disponible.');
     }
 

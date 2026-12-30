@@ -13,6 +13,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 use Throwable;
@@ -54,9 +55,9 @@ class AvisarPagoReportado implements ShouldBeEncrypted, ShouldQueue
             $enviado = Mail::send(['html' => 'correo.aviso', 'text' => 'correo.aviso-texto'], [
                 'asunto' => $asunto,
                 'parrafo' => $falta ? 'Para encontrar tu pago en el banco necesitamos un dato más.' : 'Buscamos el pago que nos avisaste y no aparece en la cuenta de Master Express.',
-                'datos' => ['Valor' => '$'.number_format($reporte->importe_cop, 0, ',', '.'), 'Medio' => Comprobante::MEDIOS[$reporte->medio], 'Comprobante' => $reporte->comprobante, ($falta ? 'Qué falta' : 'Motivo') => $reporte->motivo],
-                'boton' => $falta ? 'Completar el dato' : 'Ver mi compra', 'url' => $origen->paraCorreo($correo).'/portal/graduando?seccion=compra',
-                'cierre' => $falta ? 'Entra a «Mi compra», corrige el aviso y vuelve a enviarlo.' : 'Si ya salió de tu cuenta, revisa el número del comprobante y avísanos otra vez desde «Mi compra».',
+                'datos' => ['Paquete' => $reporte->pedido?->nombre_paquete ?? self::paquetes($reporte->venta_id), 'Valor' => '$'.number_format($reporte->importe_cop, 0, ',', '.'), 'Medio' => Comprobante::MEDIOS[$reporte->medio], 'Comprobante' => $reporte->comprobante, ($falta ? 'Qué falta' : 'Motivo') => $reporte->motivo],
+                'boton' => $falta ? 'Completar el dato' : 'Ver mis pagos', 'url' => $origen->paraCorreo($correo).'/portal/graduando?seccion=pagos',
+                'cierre' => $falta ? 'Entra a «Mis pagos», corrige el aviso y vuelve a enviarlo.' : 'Si ya salió de tu cuenta, revisa el número del comprobante y avísanos otra vez desde «Mis pagos».',
             ], fn (Message $mensaje) => $mensaje->to($correo)->subject($asunto.' | MasterExpress'));
             throw_if($enviado === null, RuntimeException::class);
             HistorialCorreo::registrar('pago_reportado', config('mail.default') === 'array' ? 'procesado_local' : 'aceptado', $referencia);
@@ -64,5 +65,10 @@ class AvisarPagoReportado implements ShouldBeEncrypted, ShouldQueue
             HistorialCorreo::registrar('pago_reportado', 'fallido', $referencia);
             throw new RuntimeException('No se pudo avisar la respuesta del pago.');
         }
+    }
+
+    private static function paquetes(?string $venta): string
+    {
+        return DB::table('lineas_venta')->where('venta_id', $venta)->orderBy('posicion')->pluck('nombre_paquete')->join(', ', ' y ') ?: (string) DB::table('ventas')->where('id', $venta)->value('nombre_paquete');
     }
 }

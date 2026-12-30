@@ -22,9 +22,10 @@ class CambiarContrasenaPropia extends GuardarPerfil
     public function rules(): array
     {
         return [
-            'clave' => ['required', 'array:password,password_confirmation'],
+            'clave' => ['required', 'array:password,password_confirmation,codigo'],
             'clave.password' => ContrasenaDeCuenta::reglas(),
             'clave.password_confirmation' => ['required', 'string', 'same:clave.password'],
+            'clave.codigo' => ['nullable', 'string', 'regex:/\A[0-9]{6}\z/'],
         ];
     }
 }

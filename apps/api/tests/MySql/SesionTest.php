@@ -27,6 +27,7 @@ use RuntimeException;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
+use Symfony\Component\Mime\Email;
 
 class SesionTest extends CasoMySql
 {
@@ -137,8 +138,9 @@ class SesionTest extends CasoMySql
         $this->assertTrue($cuenta->fresh()->cambio_clave_pendiente);
     }
 
-    public function test_cambio_ordinario_revalida_y_limita_los_intentos_por_cuenta(): void
+    public function test_cambio_ordinario_pide_el_codigo_del_correo_y_cierra_las_otras_sesiones(): void
     {
+        config(['mail.default' => 'array', 'queue.connections.database.connection' => 'mysql_pruebas']);
         $cuenta = $this->crearUsuario(['colaborador']);
         $segunda = $this->ingresar($cuenta);
         $actual = $this->ingresar($cuenta);
@@ -146,23 +148,27 @@ class SesionTest extends CasoMySql
         $nueva = bin2hex(random_bytes(16));
         $cambio = ['password' => $nueva, 'password_confirmation' => $nueva];
 
-        $this->solicitar('POST', $ruta, $cambio, $actual, enviarCsrf: false, mismoOrigen: true)->assertStatus(419);
+        $this->solicitar('POST', $ruta.'/codigo', [], $actual, enviarCsrf: false, mismoOrigen: true)->assertStatus(419);
+        $this->solicitar('POST', $ruta.'/codigo')->assertStatus(419);
+        $this->solicitar('POST', $ruta, $cambio, $actual)->assertUnprocessable()->assertJsonValidationErrors('clave.codigo');
+        // La contraseña actual ya no abre este paso.
         $this->solicitar('POST', $ruta, $cambio + ['current_password' => $this->clave], $actual)->assertUnprocessable();
-        $renovada = $this->solicitar('POST', $ruta, $cambio, $actual)->assertNoContent();
+        $this->solicitar('POST', $ruta.'/codigo', [], $actual)->assertNoContent(202);
+        $codigo = $this->codigoDeCorreo($cuenta->email);
+        // El código es de la sesión que lo pidió y se gasta un intento con cada error.
+        $this->solicitar('POST', $ruta, $cambio + ['codigo' => $codigo], $segunda)->assertUnprocessable();
+        $this->solicitar('POST', $ruta, $cambio + ['codigo' => $codigo === '000000' ? '111111' : '000000'], $actual)
+            ->assertUnprocessable()->assertJsonValidationErrors('clave.codigo');
+        $this->solicitar('POST', $ruta, ['password' => $this->clave, 'password_confirmation' => $this->clave, 'codigo' => $codigo], $actual)
+            ->assertUnprocessable()->assertJsonValidationErrors('clave.password');
+        $this->assertTrue(Hash::check($this->clave, $cuenta->fresh()->password));
+        $renovada = $this->solicitar('POST', $ruta, $cambio + ['codigo' => $codigo], $actual)->assertNoContent();
         $this->solicitar('GET', '/api/mi-sesion', [], $renovada)->assertOk();
         $this->solicitar('GET', '/api/mi-sesion', [], $segunda)->assertUnauthorized();
         $this->assertTrue(Hash::check($nueva, $cuenta->fresh()->password));
-        $this->travel(11)->minutes();
         $siguiente = bin2hex(random_bytes(16));
-        $this->solicitar('POST', $ruta, ['password' => $siguiente, 'password_confirmation' => $siguiente], $renovada)->assertConflict();
-        for ($intento = 0; $intento < 8; $intento++) {
-            $this->solicitar('POST', '/api/mi-perfil/identidad', ['current_password' => 'incorrecta'], $renovada)->assertConflict();
-        }
-        $this->solicitar('POST', '/api/mi-perfil/identidad', ['current_password' => $nueva], $renovada)->assertTooManyRequests();
-        $this->travel(1)->minutes();
-        $this->solicitar('POST', '/api/mi-perfil/identidad', ['current_password' => $nueva], $renovada)->assertNoContent();
-        $this->solicitar('POST', $ruta, ['password' => $siguiente, 'password_confirmation' => $siguiente], $renovada)->assertNoContent();
-        $this->assertTrue(Hash::check($siguiente, $cuenta->fresh()->password));
+        $this->solicitar('POST', $ruta, ['password' => $siguiente, 'password_confirmation' => $siguiente, 'codigo' => $codigo], $renovada)->assertUnprocessable();
+        $this->assertTrue(Hash::check($nueva, $cuenta->fresh()->password));
     }
 
     public function test_login_identidad_rol_exclusivo_del_servidor_y_logout_con_rotacion(): void
@@ -455,7 +461,7 @@ class SesionTest extends CasoMySql
         $eventos = DB::table('eventos_de_cuenta')->where('cuenta_id', $cuenta->id)->orderBy('id')->get();
         $this->assertSame(['suspender', 'reactivar'], $eventos->pluck('accion')->all());
         foreach ($eventos as $evento) {
-            $this->assertEqualsCanonicalizing(['id', 'actor_id', 'cuenta_id', 'accion', 'created_at'], array_keys((array) $evento));
+            $this->assertEqualsCanonicalizing(['id', 'actor_id', 'cuenta_id', 'accion', 'motivo', 'created_at'], array_keys((array) $evento));
             $this->assertSame($administrador->id, (int) $evento->actor_id);
             $this->assertSame($cuenta->id, (int) $evento->cuenta_id);
             $this->assertNotEmpty($evento->created_at);
@@ -520,90 +526,80 @@ class SesionTest extends CasoMySql
         $this->assertDatabaseMissing('eventos_de_cuenta', ['cuenta_id' => $externa->id]);
     }
 
-    public function test_cambio_administrativo_de_correo_exige_titular_y_ambos_buzones(): void
+    public function test_administracion_cambia_el_correo_perdido_con_motivo_y_registro(): void
     {
         config(['mail.default' => 'array', 'queue.connections.database.connection' => 'mysql_pruebas']);
         $administrador = $this->crearUsuario(['administrador']);
         $principal = $this->crearUsuario(['administrador']);
         $principal->forceFill(['principal' => true])->saveOrFail();
         $titular = $this->crearUsuario(['colaborador']);
+        $graduando = $this->crearUsuario(['graduando']);
         $otro = $this->crearUsuario(['colaborador']);
         $actor = $this->ingresar($administrador);
         $sesion = $this->ingresar($titular);
-        $segundaSesion = $this->ingresar($titular);
         $nuevo = 'cuenta-nueva@example.invalid';
-        $ruta = self::CUENTAS.'/'.$titular->id;
-        $propuesta = ['accion' => 'solicitar-cambio-correo', 'correo' => strtoupper($nuevo)];
-        $this->solicitar('POST', $ruta, $propuesta, $sesion)->assertForbidden();
-        $this->solicitar('POST', self::CUENTAS.'/'.$principal->id, $propuesta, $actor)->assertForbidden();
-        $this->solicitar('POST', self::CUENTAS.'/'.$administrador->id, $propuesta, $actor)->assertConflict();
-        $this->solicitar('POST', $ruta, ['correo' => $otro->email] + $propuesta, $actor)
-            ->assertUnprocessable()->assertJsonValidationErrors('operacion.correo');
-        $this->solicitar('POST', $ruta, ['accion' => 'editar', 'nombre' => 'Nombre de prueba', 'correo' => $nuevo], $actor)
-            ->assertUnprocessable()->assertJsonValidationErrors('operacion.correo');
-        $this->solicitar('POST', $ruta, $propuesta, $actor)->assertNoContent();
-        $this->assertSame($titular->email, $titular->fresh()->email);
-        $actual = $this->codigoDeCorreo($titular->email);
+        $ruta = fn (User $cuenta): string => self::CUENTAS.'/'.$cuenta->id.'/correo';
+        $datos = ['correo' => strtoupper($nuevo), 'motivo' => 'Perdió el acceso a su correo.'];
 
-        $verificar = '/api/mi-perfil/correo/codigo';
-        $confirmar = '/api/mi-perfil/correo/confirmacion';
-        $datos = ['email' => $nuevo, 'current_password' => $this->clave];
-        $this->solicitar('POST', $verificar, $datos, $sesion)
-            ->assertUnprocessable()->assertJsonValidationErrors('codigo_actual');
-        $this->solicitar('POST', $verificar, ['email' => 'otra-direccion@example.invalid', 'codigo_actual' => $actual] + $datos, $sesion)
-            ->assertUnprocessable()->assertJsonValidationErrors('codigo_actual');
-        $this->solicitar('POST', $verificar, $datos + ['codigo_actual' => $actual], $sesion)->assertNoContent(202);
-        $codigo = $this->codigoDeCorreo($nuevo);
-        $confirmacion = ['email' => $nuevo, 'codigo' => $codigo];
-        $this->solicitar('POST', $confirmar, $confirmacion, $segundaSesion)
-            ->assertUnprocessable()->assertJsonValidationErrors('codigo');
+        $this->solicitar('POST', $ruta($otro), $datos, $sesion)->assertForbidden();
+        $this->solicitar('POST', $ruta($titular), $datos, $actor, enviarCsrf: false)->assertStatus(419);
+        $this->solicitar('POST', $ruta($principal), $datos, $actor)->assertConflict();
+        $this->solicitar('POST', $ruta($administrador), $datos, $actor)->assertConflict();
+        $this->solicitar('POST', self::CUENTAS.'/999999/correo', $datos, $actor)->assertNotFound();
+        $this->solicitar('POST', $ruta($titular), ['motivo' => ''] + $datos, $actor)->assertUnprocessable()->assertJsonValidationErrors('motivo');
+        $this->solicitar('POST', $ruta($titular), ['correo' => $otro->email] + $datos, $actor)->assertUnprocessable()->assertJsonValidationErrors('correo');
+        $this->solicitar('POST', self::CUENTAS.'/'.$titular->id, ['accion' => 'editar', 'nombre' => 'Nombre de prueba', 'correo' => $nuevo], $actor)
+            ->assertUnprocessable()->assertJsonValidationErrors('operacion');
         $this->assertSame($titular->email, $titular->fresh()->email);
-        $this->solicitar('POST', $confirmar, $confirmacion, $sesion)->assertNoContent();
 
-        $this->assertDatabaseHas('users', ['id' => $titular->id, 'email' => $nuevo, 'version_sesion' => 1]);
+        $this->solicitar('POST', $ruta($titular), $datos, $actor)->assertNoContent();
+        $this->assertSame($nuevo, $titular->fresh()->email);
         $this->assertNotNull($titular->fresh()->email_verified_at);
-        $this->assertSame(['colaborador'], $titular->fresh()->codigosDeAcceso());
-        $this->solicitar('GET', '/api/mi-sesion', [], $segundaSesion)->assertUnauthorized();
-        $this->assertDatabaseHas('eventos_de_cuenta', [
-            'actor_id' => $titular->id, 'cuenta_id' => $titular->id, 'accion' => 'cambiar-correo',
-        ]);
+        $this->solicitar('GET', '/api/mi-sesion', [], $sesion)->assertUnauthorized();
+        $this->assertDatabaseHas('eventos_de_cuenta', ['actor_id' => $administrador->id, 'cuenta_id' => $titular->id, 'accion' => 'corregir-correo', 'motivo' => 'Perdió el acceso a su correo.']);
+        foreach ([$titular->email => 'Tu cuenta ya no usa este correo | MasterExpress', $nuevo => 'Tu cuenta ahora usa este correo | MasterExpress'] as $destino => $asunto) {
+            $this->assertSame($asunto, $this->correoDeLaCola($destino)->getSubject());
+        }
+        $this->solicitar('POST', $ruta($graduando), ['correo' => 'graduando-nuevo@example.invalid'] + $datos, $actor)->assertNoContent();
+        $this->assertSame('graduando-nuevo@example.invalid', $graduando->fresh()->email);
 
         $lector = $this->ingresar($principal);
-        $administrador->roles()->sync(Rol::query()->where('codigo', 'colaborador')->value('id'));
-        $actividad = '/api/administracion/actividad?modulo=cuentas&cuenta='.$titular->id;
-        $this->solicitar('GET', $actividad.'&rol=administrador', [], $lector)
-            ->assertOk()->assertJsonPath('total', 1)
-            ->assertJsonPath('data.0.accion', 'solicitar-cambio-correo')
-            ->assertJsonPath('data.0.rol_historico', 'administrador')
-            ->assertJsonPath('data.0.roles_actuales', ['colaborador']);
-        $this->solicitar('GET', $actividad.'&rol=colaborador', [], $lector)
-            ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.accion', 'cambiar-correo')
-            ->assertJsonPath('data.0.rol_historico', null);
+        $this->solicitar('GET', '/api/administracion/actividad?modulo=cuentas&cuenta='.$titular->id, [], $lector)
+            ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.accion', 'corregir-correo')
+            ->assertJsonPath('data.0.resultado', 'Perdió el acceso a su correo.');
     }
 
-    public function test_principal_conserva_el_cambio_propio_con_verificacion_del_buzon_nuevo(): void
+    public function test_principal_cambia_su_correo_con_los_dos_codigos(): void
     {
         config(['mail.default' => 'array', 'queue.connections.database.connection' => 'mysql_pruebas']);
         $principal = $this->crearUsuario(['administrador']);
         $principal->forceFill(['principal' => true])->saveOrFail();
         $sesion = $this->ingresar($principal);
         $nuevo = 'principal-ficticia@example.invalid';
-        $datos = ['email' => $nuevo, 'current_password' => $this->clave];
-        $this->solicitar('POST', '/api/mi-perfil/correo/codigo-actual', $datos, $sesion)->assertConflict();
-        $this->solicitar('POST', '/api/mi-perfil/correo/codigo', $datos, $sesion)->assertNoContent(202);
+        $this->solicitar('POST', '/api/mi-perfil/correo/codigo', ['email' => $nuevo], $sesion)->assertUnprocessable()->assertJsonValidationErrors('codigo_actual');
+        $this->solicitar('POST', '/api/mi-perfil/correo/codigo-actual', ['email' => $nuevo], $sesion)->assertNoContent(202);
+        $actual = $this->codigoDeCorreo($principal->email);
+        $this->solicitar('POST', '/api/mi-perfil/correo/codigo', ['email' => $nuevo, 'codigo_actual' => $actual], $sesion)->assertNoContent(202);
         $this->solicitar('POST', '/api/mi-perfil/correo/confirmacion', [
             'email' => $nuevo, 'codigo' => $this->codigoDeCorreo($nuevo),
         ], $sesion)->assertNoContent();
         $this->assertDatabaseHas('users', ['id' => $principal->id, 'email' => $nuevo, 'principal' => true]);
     }
 
-    private function codigoDeCorreo(string $destino): string
+    private function correoDeLaCola(string $destino): Email
     {
         $transporte = Mail::mailer('array')->getSymfonyTransport();
         $transporte->flush();
         Artisan::call('queue:work', ['connection' => 'database', '--queue' => 'cambio-correo', '--once' => true, '--tries' => 1]);
         $mensaje = $transporte->messages()->sole()->getOriginalMessage();
         $this->assertSame($destino, $mensaje->getTo()[0]->getAddress());
+
+        return $mensaje;
+    }
+
+    private function codigoDeCorreo(string $destino): string
+    {
+        $mensaje = $this->correoDeLaCola($destino);
         $this->assertSame(1, preg_match('/\b([0-9]{6})\b/', $mensaje->getTextBody(), $coincidencia));
 
         return $coincidencia[1];

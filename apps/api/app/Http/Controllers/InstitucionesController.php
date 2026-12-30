@@ -181,6 +181,7 @@ class InstitucionesController extends Controller
             'representantes' => $fila->vinculos->map(fn (VinculoInstitucional $vinculo): array => [
                 'id' => $vinculo->id,
                 'solicitud_id' => $vinculo->solicitud_id,
+                'cuenta_id' => $vinculo->user_id,
                 'nombre' => $vinculo->usuario->name,
                 'correo' => $vinculo->usuario->email,
                 'cargo' => $vinculo->cargo,

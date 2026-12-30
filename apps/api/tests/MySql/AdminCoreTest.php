@@ -115,7 +115,7 @@ class AdminCoreTest extends CasoMySql
         $this->getJson('/api/administracion/cuentas')->assertForbidden();
         $this->getJson('/api/mi-perfil')->assertForbidden();
         $this->postJson('/api/mi-perfil/contrasena', [
-            'current_password' => $clave, 'password' => $clave, 'password_confirmation' => $clave,
+            'password' => $clave, 'password_confirmation' => $clave,
         ])->assertForbidden();
         $definitiva = Str::random(24);
         $this->postJson('/api/mi-perfil/contrasena-inicial', [
@@ -238,11 +238,11 @@ class AdminCoreTest extends CasoMySql
             'password' => $nueva, 'password_confirmation' => $nueva])->assertUnprocessable();
     }
 
-    public function test_contrasena_voluntaria_exige_actual_y_renueva_solo_la_sesion_actual(): void
+    public function test_contrasena_voluntaria_exige_el_codigo_del_correo(): void
     {
         $recuperacion = Password::broker()->createToken($this->principal);
-        $this->postJson('/api/mi-perfil/contrasena', ['password' => 'clave-distinta-12', 'password_confirmation' => 'clave-distinta-12'])->assertConflict();
-        $this->postJson('/api/mi-perfil/identidad', ['current_password' => 'incorrecta'])->assertConflict();
+        $this->postJson('/api/mi-perfil/contrasena', ['password' => 'clave-distinta-12', 'password_confirmation' => 'clave-distinta-12'])
+            ->assertUnprocessable()->assertJsonValidationErrors('clave.codigo');
         $this->assertTrue(Hash::check($this->clave, $this->principal->fresh()->password));
         $this->assertTrue(Password::broker()->tokenExists($this->principal, $recuperacion));
     }

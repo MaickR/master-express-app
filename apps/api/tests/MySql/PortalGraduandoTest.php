@@ -25,15 +25,15 @@ class PortalGraduandoTest extends CasoMySql
         $vendedor = $this->cuenta('vendedor', null, ['name' => 'NOMBRE-DEL-VENDEDOR']);
         $finanzas = $this->cuenta('finanzas', null, ['name' => 'NOMBRE-DE-FINANZAS']);
         $venta = $this->vender($vendedor, $registro);
-        $this->abonar($vendedor, $venta, 120000, $finanzas);
-        $this->abonar($vendedor, $venta, 80000);
+        $this->abonar($vendedor, $venta, 300000, $finanzas);
+        $this->abonar($vendedor, $venta, 200000);
 
         $respuesta = $this->como($cuenta)->getJson('/api/mi-graduacion/compras')->assertOk()->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonCount(1, 'data.ventas')->assertJsonPath('data.disponible', true)->assertJsonPath('data.ventas.0.folio', 'V-000001')
-            ->assertJsonPath('data.ventas.0.total', '500000')->assertJsonPath('data.ventas.0.pagado', '120000')->assertJsonPath('data.ventas.0.saldo', '380000')
+            ->assertJsonPath('data.ventas.0.total', '500000')->assertJsonPath('data.ventas.0.pagado', '300000')->assertJsonPath('data.ventas.0.saldo', '200000')
             ->assertJsonPath('data.ventas.0.paquetes.0.contenido.0', ['nombre' => 'Toga', 'cantidad' => 1])
             ->assertJsonPath('data.ventas.0.ceremonia.estado', 'por_venir');
-        $this->assertEquals(['120000' => 'confirmado', '80000' => 'por_confirmar'], array_column($respuesta->json('data.ventas.0.abonos'), 'estado', 'valor'));
+        $this->assertEquals(['300000' => 'confirmado', '200000' => 'por_confirmar'], array_column($respuesta->json('data.ventas.0.abonos'), 'estado', 'valor'));
         foreach (['NOMBRE-DEL-VENDEDOR', 'NOMBRE-DE-FINANZAS', 'vendedor', 'registrado', 'RESPONSABLE-INTERNO', 'NOTA-INTERNA', 'servicio', 'prenda', 'talla'] as $interno) {
             $this->assertStringNotContainsString($interno, $respuesta->getContent());
         }
@@ -43,7 +43,7 @@ class PortalGraduandoTest extends CasoMySql
             $this->como($this->cuenta($rol))->getJson('/api/mi-graduacion/compras')->assertForbidden();
         }
         config(['comercial.habilitado' => false]);
-        $this->como($cuenta)->getJson('/api/mi-graduacion/compras')->assertOk()->assertExactJson(['data' => ['disponible' => false, 'se_puede_pagar' => false, 'ventas' => [], 'pedidos' => []]]);
+        $this->como($cuenta)->getJson('/api/mi-graduacion/compras')->assertOk()->assertExactJson(['data' => ['disponible' => false, 'se_puede_pagar' => false, 'copias' => [], 'ventas' => [], 'pedidos' => []]]);
     }
 
     public function test_cambia_su_celular_y_no_toca_el_del_listado(): void
@@ -64,7 +64,7 @@ class PortalGraduandoTest extends CasoMySql
         ['cuenta' => $cuenta] = $this->unida($this->admin, $this->graduacion($this->admin));
         $this->como($cuenta)->postJson('/api/mi-perfil', ['nombre' => 'Otro Nombre'])->assertForbidden();
         $this->getJson('/api/mi-perfil')->assertForbidden();
-        $this->postJson('/api/mi-perfil/identificador', ['email' => 'x@example.invalid', 'current_password' => 'x'])->assertForbidden();
+        $this->postJson('/api/mi-perfil/identificador', ['email' => 'x@example.invalid'])->assertForbidden();
         $this->assertSame('Valentina Soto Rios', $cuenta->fresh()->name);
     }
 }

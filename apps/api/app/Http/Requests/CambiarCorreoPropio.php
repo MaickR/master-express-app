@@ -30,9 +30,10 @@ class CambiarCorreoPropio extends GuardarPerfil
     {
         return [
             'email' => ['required', 'string', 'email:rfc', 'max:254'],
-        ] + ($this->routeIs('perfil.correo.solicitar', 'perfil.correo.vigente')
-            ? ['current_password' => ['bail', 'required', 'string', 'max:1024', 'current_password:web'],
-                'codigo_actual' => ['nullable', 'string', 'regex:/\A[0-9]{6}\z/']]
-            : ['codigo' => ['required', 'string', 'regex:/\A[0-9]{6}\z/']]);
+        ] + match (true) {
+            $this->routeIs('perfil.correo.vigente') => [],
+            $this->routeIs('perfil.correo.solicitar') => ['codigo_actual' => ['required', 'string', 'regex:/\A[0-9]{6}\z/']],
+            default => ['codigo' => ['required', 'string', 'regex:/\A[0-9]{6}\z/']],
+        };
     }
 }

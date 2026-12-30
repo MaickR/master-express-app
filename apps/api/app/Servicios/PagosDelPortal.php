@@ -26,7 +26,7 @@ class PagosDelPortal
             ->orderBy('precio')->orderBy('id')->limit(60)->get();
     }
 
-    /** Un pedido abierto del mismo paquete se reutiliza: nunca hay dos. */
+    /** Un pedido abierto del mismo paquete se reutiliza. Si ya lo compró, no se repite. */
     public function pedir(User $cuenta, array $datos): Pedido
     {
         $huella = self::huella($datos);
@@ -38,12 +38,21 @@ class PagosDelPortal
         $this->exigirVigente($registro);
         abort_unless((bool) $registro->comercializable, 409, 'Master Express todavía revisa tu inscripción. Podrás comprar cuando termine.');
 
-        $abierto = Pedido::query()->where('user_id', $cuenta->id)->where('registro_id', $registro->id)->where('paquete_id', $datos['paquete_id'])
-            ->where('estado', Pedido::ABIERTO)->lockForUpdate()->first();
-        if ($abierto !== null && ! $abierto->vencio()) {
+        $registros = CompraUnica::bloquear($registro->id);
+        foreach (Pedido::query()->whereIn('registro_id', $registros)->where('paquete_id', $datos['paquete_id'])->where('estado', Pedido::ABIERTO)->orderBy('id')->lockForUpdate()->get() as $abierto) {
+            if ($abierto->vencio()) {
+                $abierto->cerrar(Pedido::VENCIDO);
+
+                continue;
+            }
+            abort_unless($abierto->user_id === $cuenta->id, 409, 'Ya hay un pedido de ese paquete con tu documento. Escríbele a Master Express.');
+
             return $abierto;
         }
-        $abierto?->cerrar(Pedido::VENCIDO);
+        $copia = CompraUnica::copiaPendiente($registros, (int) $datos['paquete_id']);
+        if ($copia === null && ($comprada = CompraUnica::venta($registros, (int) $datos['paquete_id'])) !== null) {
+            PorConfirmar::pedir('ya_lo_tienes', 'Ya tienes este paquete. Lo encuentras en «Mis paquetes».', ['venta_id' => $comprada->registro_id === $registro->id ? $comprada->id : null]);
+        }
 
         $paquete = Paquete::query()->sharedLock()->find($datos['paquete_id']);
         abort_unless($paquete?->activo && $paquete->vende_portal && $paquete->retirado_en === null && $paquete->precio > 0, 409, 'Ese paquete ya no se vende aquí. Mira los demás.');
@@ -55,6 +64,7 @@ class PagosDelPortal
             'vence_en' => now()->addDays(config('portal.dias_de_pedido')), 'operation_id' => $datos['operation_id'], 'huella' => $huella,
         ]);
         $pedido->saveOrFail();
+        CompraUnica::usarCopia($copia, pedidoId: $pedido->id);
 
         return $pedido;
     }
@@ -82,10 +92,11 @@ class PagosDelPortal
         [$registro, $pedido, $venta] = $this->destino($cuenta, $datos);
         $this->exigirVigente($registro);
         abort_unless(MedioDePago::hayAlguno(), 409, 'Todavía no se puede pagar por aquí. Master Express te avisará cómo hacerlo.');
-        if ($venta !== null) {
-            $pagado = (int) DB::table('abonos')->where('venta_id', $venta->id)->whereNotNull('confirmado_en')->sum('importe_cop');
-            abort_if($pagado >= (int) $venta->precio_cop, 409, 'Esa compra ya está pagada.');
-        }
+        abort_if(ReporteDePago::query()->whereIn('estado', ReporteDePago::SIN_RESOLVER)
+            ->when($venta !== null, fn ($reportes) => $reportes->where('venta_id', $venta->id), fn ($reportes) => $reportes->where('pedido_id', $pedido->id))->sharedLock()->exists(),
+            409, 'Ya estamos verificando un pago de esta compra. Espera la respuesta antes de avisar otro.');
+        $this->exigirValor($venta, $pedido, (int) $datos['valor']);
+        self::exigirComprobante($archivo);
         $this->exigirComprobanteLibre($datos);
         $reporte = (new ReporteDePago)->forceFill(self::loReportado($datos) + [
             'user_id' => $cuenta->id, 'registro_id' => $registro->id, 'venta_id' => $venta?->id, 'pedido_id' => $pedido?->id, 'archivo' => $archivo,
@@ -109,6 +120,11 @@ class PagosDelPortal
             return $reporte;
         }
         abort_unless($reporte->estado === ReporteDePago::FALTA_DATO, 409, 'Este aviso de pago ya no se puede corregir.');
+        // Si Finanzas solo pidió otro dato, el valor que ya avisó se conserva aunque la compra haya cambiado.
+        if ((int) $datos['valor'] !== $reporte->importe_cop) {
+            $this->exigirValor($reporte->venta_id === null ? null : DB::table('ventas')->where('id', $reporte->venta_id)->first(), $reporte->pedido, (int) $datos['valor']);
+        }
+        self::exigirComprobante($archivo ?? $reporte->archivo);
         $this->exigirComprobanteLibre($datos, $reporte->id);
         $anterior = $reporte->only(['importe_cop', 'medio', 'comprobante', 'quien_pago', 'archivo']) + ['fecha_pago' => $reporte->fecha_pago->toDateString(), 'pidieron' => $reporte->motivo];
         $reporte->forceFill(self::loReportado($datos) + [
@@ -165,6 +181,10 @@ class PagosDelPortal
     /** Un pedido que ya se convirtió en venta recibe el pago en esa venta. @return array{Registro, ?Pedido, ?object} */
     private function destino(User $cuenta, array $datos): array
     {
+        // * Primero la inscripción, como en las demás escrituras: si un vendedor vende lo mismo en este momento, uno espera al otro.
+        $registroId = isset($datos['pedido_id']) ? Pedido::query()->where('user_id', $cuenta->id)->whereKey($datos['pedido_id'])->value('registro_id') : DB::table('ventas')->where('id', $datos['venta_id'])->value('registro_id');
+        abort_unless($registroId !== null && $this->portal->registros($cuenta)->whereKey($registroId)->exists(), 404, PortalGraduando::NO_DISPONIBLE);
+        CompraUnica::bloquear((int) $registroId);
         $pedido = isset($datos['pedido_id']) ? $this->pedido($cuenta, (int) $datos['pedido_id']) : null;
         if ($pedido !== null && $pedido->vencio()) {
             abort(409, 'Este pedido ya se cerró. Compra el paquete otra vez con el precio de ahora.');
@@ -181,6 +201,23 @@ class PagosDelPortal
     private function exigirVigente(Registro $registro): void
     {
         abort_if($registro->ceremonia->evento->cancelado_en !== null, 409, 'Tu ceremonia fue cancelada y por ahora no se recibe otro pago. Escríbele a Master Express.');
+    }
+
+    private function exigirValor(?object $venta, ?Pedido $pedido, int $valor): void
+    {
+        $regla = $venta === null ? new ReglaDePago($pedido->precio_cop, 0)
+            : new ReglaDePago((int) $venta->precio_cop, (int) DB::table('abonos')->where('venta_id', $venta->id)->sharedLock()->sum('importe_cop'));
+        abort_if($regla->maximo === 0, 409, 'Esa compra ya tiene todo su valor registrado.');
+        if (($rechazo = $regla->rechazo($valor)) !== null) {
+            throw ValidationException::withMessages(['valor' => $rechazo]);
+        }
+    }
+
+    private static function exigirComprobante(?string $archivo): void
+    {
+        if ($archivo === null) {
+            throw ValidationException::withMessages(['imagen' => 'Agrega la foto o el PDF del comprobante.']);
+        }
     }
 
     private function exigirComprobanteLibre(array $datos, ?int $propio = null): void

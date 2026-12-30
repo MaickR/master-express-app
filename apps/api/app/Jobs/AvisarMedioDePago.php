@@ -54,8 +54,13 @@ class AvisarMedioDePago implements ShouldBeEncrypted, ShouldQueue
                 'asunto' => 'Cambiaron los medios de pago', 'parrafo' => 'Desde ahora los graduandos ven estos datos cuando van a pagar.',
                 'datos' => array_filter([
                     'Quién lo cambió' => $medio->actor->name, 'Cuándo' => Evento::fechaLarga($momento->toDateString()).', '.$momento->format('g:i').($momento->hour < 12 ? ' a. m.' : ' p. m.'),
-                    'Qué' => $medio->tipo === MedioDePago::ENLACE ? 'El enlace para tarjeta' : 'El QR y la cuenta',
-                    'Ahora' => ! $medio->activo ? 'Apagado' : ($medio->tipo === MedioDePago::ENLACE ? parse_url($medio->enlace, PHP_URL_HOST) : $medio->banco.', cuenta terminada en '.substr($medio->numero, -4).', a nombre de '.$medio->titular),
+                    'Qué' => match ($medio->tipo) {
+                        MedioDePago::ENLACE => 'El enlace para tarjeta', MedioDePago::WHATSAPP => 'El número de WhatsApp', default => 'El QR y la cuenta',
+                    },
+                    'Ahora' => ! $medio->activo ? 'Apagado' : match ($medio->tipo) {
+                        MedioDePago::ENLACE => parse_url($medio->enlace, PHP_URL_HOST), MedioDePago::WHATSAPP => $medio->numero,
+                        default => $medio->banco.', cuenta terminada en '.substr($medio->numero, -4).', a nombre de '.$medio->titular,
+                    },
                 ]),
                 'boton' => 'Revisar los medios de pago', 'url' => $origen->paraCorreo($correo).'/',
                 'cierre' => 'Si no esperabas este cambio, entra ahora, corrígelo en «Medios de pago» y habla con quien lo hizo.',

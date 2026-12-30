@@ -49,7 +49,7 @@ class PagosGraduandoController extends Controller
 
         return $this->responder([
             'cuenta' => $cuenta === null ? null : $cuenta->only(['banco', 'tipo_cuenta', 'numero', 'titular']) + ['qr' => $cuenta->qr_archivo === null ? null : $cuenta->id],
-            'enlace' => MedioDePago::vigente(MedioDePago::ENLACE)?->enlace,
+            'enlace' => MedioDePago::vigente(MedioDePago::ENLACE)?->enlace, 'whatsapp' => MedioDePago::vigente(MedioDePago::WHATSAPP)?->numero,
         ]);
     }
 
@@ -136,14 +136,14 @@ class PagosGraduandoController extends Controller
             'operation_id' => ['required', 'uuid'],
         ], [
             'valor.*' => 'Escribe el valor que pagaste.', 'medio.*' => 'Elige cómo pagaste.', 'comprobante.*' => 'Escribe el número que da el banco: letras y números, mínimo cuatro.',
-            'quien_pago.*' => 'Escribe el nombre de quien pagó.', 'fecha_pago.*' => 'Elige el día en que pagaste. No puede ser después de hoy.', 'imagen.*' => 'La imagen pesa más de 5 MB. Elige una más liviana.',
+            'quien_pago.*' => 'Escribe el nombre de quien pagó.', 'fecha_pago.*' => 'Elige el día en que pagaste. No puede ser después de hoy.', 'imagen.*' => 'El archivo pesa más de 5 MB. Elige uno más liviano.',
         ]);
     }
 
     /** Guarda la foto antes de la transacción y la quita si el aviso no quedó. */
     private function conArchivo(array $datos, Closure $guardar): mixed
     {
-        $archivo = isset($datos['imagen']) ? ArchivosPrivados::guardarImagen($datos['imagen'], 'comprobantes', 'imagen') : null;
+        $archivo = isset($datos['imagen']) ? ArchivosPrivados::guardarComprobante($datos['imagen'], 'comprobantes', 'imagen') : null;
         try {
             return $guardar($archivo);
         } catch (UniqueConstraintViolationException) {
@@ -161,7 +161,7 @@ class PagosGraduandoController extends Controller
         try {
             return $guardar();
         } catch (UniqueConstraintViolationException) {
-            abort(409, 'Ya tienes un pedido abierto de ese paquete. Míralo en «Mi compra».');
+            abort(409, 'Ya tienes un pedido abierto de ese paquete. Míralo en «Mis paquetes».');
         }
     }
 

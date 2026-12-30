@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['actor_id', 'cuenta_id', 'accion'])]
+#[Fillable(['actor_id', 'cuenta_id', 'accion', 'motivo'])]
 class EventoDeCuenta extends Model
 {
     public const UPDATED_AT = null;

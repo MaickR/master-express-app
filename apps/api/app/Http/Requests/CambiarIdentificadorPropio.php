@@ -26,7 +26,6 @@ class CambiarIdentificadorPropio extends FormRequest
     {
         return [
             'email' => ['required', 'string', 'email:rfc', 'max:254'],
-            'current_password' => ['sometimes', 'nullable', 'string'],
             'identificador_sin_buzon' => ['prohibited'],
         ];
     }
