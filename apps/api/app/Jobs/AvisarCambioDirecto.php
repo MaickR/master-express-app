@@ -9,7 +9,7 @@ use App\Models\Evento;
 use App\Models\MovimientoGraduacion;
 use App\Models\User;
 use App\Models\VinculoInstitucional;
-use Carbon\CarbonImmutable;
+use App\Servicios\CambioEnPalabras;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -28,14 +28,12 @@ class AvisarCambioDirecto implements ShouldBeEncrypted, ShouldQueue
 
     public int $tries = 1;
 
-    private const array AVISADOS = ['fecha' => 'Fecha', 'hora' => 'Hora', 'lugar' => 'Lugar'];
-
     public function __construct(private readonly int $movimientoId, private readonly int $usuarioId) {}
 
     /** El cambio ya quedó guardado y está en el portal: un aviso que no se encola no lo deshace. */
     public static function encolar(?MovimientoGraduacion $movimiento): void
     {
-        if ($movimiento === null || ($movimiento->accion !== 'cancelada' && self::cambios($movimiento) === [])) {
+        if ($movimiento === null || ($movimiento->accion !== 'cancelada' && CambioEnPalabras::cambios($movimiento) === [])) {
             return;
         }
         try {
@@ -67,7 +65,7 @@ class AvisarCambioDirecto implements ShouldBeEncrypted, ShouldQueue
                 'asunto' => $asunto,
                 'parrafo' => $cancelada ? 'Master Express canceló esta graduación.' : 'Master Express cambió esta graduación. Así estaba y así queda:',
                 'datos' => array_filter(['Institución' => $evento->institucion->nombre, 'Sede' => $evento->sede?->nombre])
-                    + ($cancelada ? $this->canceladaEnPalabras($evento) : $this->cambiosEnPalabras($movimiento)),
+                    + ($cancelada ? $this->canceladaEnPalabras($evento) : CambioEnPalabras::datos($movimiento, CambioEnPalabras::cambios($movimiento))),
                 'boton' => 'Entrar a mi portal', 'url' => $origen->paraCorreo($correo).'/',
                 'cierre' => $cancelada ? 'El listado se conserva. Si tienes dudas, escríbenos desde «Solicitudes».' : 'Lo demás sigue igual. Si no les sirve, pide un cambio desde la graduación.',
             ], fn (Message $mensaje) => $mensaje->to($correo)->subject($asunto.' | MasterExpress'));
@@ -88,55 +86,14 @@ class AvisarCambioDirecto implements ShouldBeEncrypted, ShouldQueue
             ->pluck('user_id')->map(fn ($id): int => (int) $id)->unique()->values()->toBase();
     }
 
-    /** @return list<array<string, mixed>> */
-    private static function cambios(MovimientoGraduacion $movimiento): array
-    {
-        return array_values(array_filter($movimiento->detalle ?? [], fn ($cambio): bool => isset(self::AVISADOS[$cambio['campo'] ?? ''])));
-    }
-
-    /** @return array<string, string> */
-    private function cambiosEnPalabras(MovimientoGraduacion $movimiento): array
-    {
-        $datos = [];
-        $cambios = self::cambios($movimiento);
-        if (! in_array('fecha', array_column($cambios, 'campo'), true)) {
-            $datos['Graduación del'] = Evento::fechaLarga($movimiento->evento->fecha->toDateString());
-        }
-        foreach ($cambios as $cambio) {
-            $nombre = self::AVISADOS[$cambio['campo']].($cambio['ceremonia'] === null ? '' : ' de «'.$cambio['ceremonia'].'»');
-            $datos[$nombre.', antes'] = $this->valor($cambio, $cambio['antes']);
-            $datos[$nombre.', ahora'] = $this->valor($cambio, $cambio['despues']);
-        }
-
-        return $datos;
-    }
-
     /** @return array<string, string> */
     private function canceladaEnPalabras(Evento $evento): array
     {
-        $horas = $evento->ceremonias->pluck('hora')->filter()->map(fn (string $hora): string => $this->hora($hora))->join(', ', ' y ');
+        $horas = $evento->ceremonias->pluck('hora')->filter()->map(fn (string $hora): string => CambioEnPalabras::hora($hora))->join(', ', ' y ');
 
         return [
             'Antes' => 'Programada para el '.Evento::fechaLarga($evento->fecha->toDateString()).($horas === '' ? '' : ', '.$horas).($evento->lugar === null ? '' : ', en '.$evento->lugar),
             'Ahora' => 'Cancelada',
         ];
-    }
-
-    /** @param array<string, mixed> $cambio */
-    private function valor(array $cambio, ?string $valor): string
-    {
-        return match (true) {
-            blank($valor) => $cambio['campo'] === 'lugar' && $cambio['ceremonia'] !== null ? 'El mismo del día' : 'Por definir',
-            $cambio['campo'] === 'fecha' => Evento::fechaLarga($valor),
-            $cambio['campo'] === 'hora' => $this->hora($valor),
-            default => $valor,
-        };
-    }
-
-    private function hora(string $hora): string
-    {
-        $momento = CarbonImmutable::parse($hora);
-
-        return $momento->format('g:i').($momento->hour < 12 ? ' a. m.' : ' p. m.');
     }
 }

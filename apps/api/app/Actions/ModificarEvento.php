@@ -8,6 +8,7 @@ use App\Models\Evento;
 use App\Models\MovimientoGraduacion;
 use App\Models\PeticionMensaje;
 use App\Models\User;
+use App\Servicios\AvisosAGraduandos;
 use Closure;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 class ModificarEvento
 {
-    /** Con «avisar», la institución recibe un correo si cambia la fecha, la hora o el lugar. Lo que viene de una solicitud ya tiene su respuesta. */
+    /** Con «avisar», la institución recibe un correo si cambia la fecha, la hora o el lugar. Lo que viene de una solicitud ya tiene su respuesta. El graduando recibe el suyo siempre. */
     public function actualizar(User $actor, string $id, array $datos, bool $avisar = false): Evento
     {
         $movimiento = null;
@@ -48,6 +49,7 @@ class ModificarEvento
             // * Un cambio solo de notas internas no aparece en el historial de la institución.
             if ($cambios = Evento::cambios($antes, $evento->programacion())) {
                 $movimiento = MovimientoGraduacion::anotar($evento, $actorVigente, PeticionMensaje::MASTER_EXPRESS, 'cambiada', $cambios);
+                AvisosAGraduandos::cambio($movimiento);
             }
         });
         if ($avisar) {
@@ -68,6 +70,7 @@ class ModificarEvento
             abort_unless($evento->estado(Evento::fechaOperativa()) === 'proximo', 409, 'Solo se pueden cancelar eventos futuros.');
             $evento->forceFill(['cancelado_en' => now(), 'cancelado_por' => $actorVigente->id])->saveOrFail();
             $movimiento = MovimientoGraduacion::anotar($evento, $actorVigente, PeticionMensaje::MASTER_EXPRESS, 'cancelada');
+            AvisosAGraduandos::cambio($movimiento);
         });
         if ($avisar) {
             AvisarCambioDirecto::encolar($movimiento);

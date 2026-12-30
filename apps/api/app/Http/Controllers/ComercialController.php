@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Servicios\AmbitoComercial;
 use App\Servicios\CompraUnica;
 use App\Servicios\FolioVenta;
+use App\Servicios\FotosCompradas;
 use App\Servicios\PagosDelPortal;
 use App\Servicios\ReglaDePago;
 use Illuminate\Database\Query\Builder;
@@ -871,6 +872,7 @@ class ComercialController extends Controller
                     abort_if($recibo->confirmado_en !== null, 409);
                     $instante = now()->utc()->startOfSecond();
                     DB::table('abonos')->where('id', $abono)->update(['confirmado_por' => $actor->id, 'confirmado_en' => $instante]);
+                    FotosCompradas::anotarPago($venta);
                     $constancia = [
                         'operation_id' => $datos['operation_id'],
                         'importe_cop' => $this->textoEntero($recibo->importe_cop),

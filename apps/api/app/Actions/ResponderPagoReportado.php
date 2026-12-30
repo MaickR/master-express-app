@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Servicios\CompraUnica;
 use App\Servicios\Comprobante;
 use App\Servicios\FolioVenta;
+use App\Servicios\FotosCompradas;
 use App\Servicios\PagosDelPortal;
 use App\Servicios\PorConfirmar;
 use App\Servicios\ReglaDePago;
@@ -92,6 +93,7 @@ class ResponderPagoReportado
                 'referencia_fisica' => $reporte->comprobante, 'medio' => Comprobante::MEDIOS[$reporte->medio], 'importe_cop' => $registrado,
                 'confirmado_por' => $finanzas->id, 'confirmado_en' => $instante, 'created_at' => $instante,
             ]);
+            FotosCompradas::anotarPago($venta->id);
             $this->operacion($finanzas->id, 'confirmar', $venta->id, $abono, $datos['operation_id'], (string) $registrado);
         }
         $reporte->forceFill([

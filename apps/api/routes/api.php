@@ -9,6 +9,12 @@ use App\Http\Controllers\ConciliacionController;
 use App\Http\Controllers\CuentasInternasController;
 use App\Http\Controllers\DecisionInstitucionalController;
 use App\Http\Controllers\EventosController;
+use App\Http\Controllers\Fotos\AlmacenController;
+use App\Http\Controllers\Fotos\AyudaController;
+use App\Http\Controllers\Fotos\EnviosController;
+use App\Http\Controllers\Fotos\FotosController;
+use App\Http\Controllers\Fotos\MensajesController;
+use App\Http\Controllers\Fotos\MisFotosController;
 use App\Http\Controllers\GastosController;
 use App\Http\Controllers\GraduandosController;
 use App\Http\Controllers\Institucion\ListadoController;
@@ -275,6 +281,64 @@ Route::middleware('auth:web')->prefix('mi-graduacion')->name('mi-graduacion.')->
             Route::post('/reportes/{reporte}/entendido', 'entendido')->whereNumber('reporte')->name('entendido');
         });
     });
+});
+
+// Mis fotos, el envío de las impresas y Ayuda. El permiso se revisa en cada archivo.
+Route::middleware('auth:web')->prefix('mi-graduacion')->group(function (): void {
+    Route::controller(MisFotosController::class)->group(function (): void {
+        Route::get('/fotos', 'index')->middleware('throttle:240,1,graduando-fotos:');
+        Route::get('/fotos/{foto}/{version}', 'ver')->whereNumber('foto')->whereIn('version', ['muestra', 'liviana'])->middleware('throttle:900,1,graduando-ver-fotos:');
+        Route::get('/fotos/{foto}/descarga', 'descargar')->whereNumber('foto')->middleware('throttle:240,1,graduando-descargas:');
+        Route::post('/fotos/vistas', 'vistas')->middleware('throttle:60,1,graduando-fotos-vistas:');
+        Route::post('/compras/{venta}/descarga', 'descargarTodas')->whereUuid('venta')->middleware('throttle:90,1,graduando-descargar-todas:');
+        Route::post('/compras/{venta}/envio', 'envio')->whereUuid('venta')->middleware('throttle:20,1,graduando-envio:');
+    });
+    Route::controller(AyudaController::class)->prefix('mensajes')->group(function (): void {
+        Route::get('/', 'index')->middleware('throttle:120,1,graduando-mensajes:');
+        Route::post('/', 'escribir')->middleware('throttle:10,10,graduando-escribir:');
+        Route::post('/{mensaje}/respuesta', 'responder')->whereNumber('mensaje')->middleware('throttle:20,10,graduando-responder:');
+        Route::post('/{mensaje}/visto', 'visto')->whereNumber('mensaje')->middleware('throttle:60,1,graduando-mensaje-visto:');
+    });
+});
+
+Route::middleware('auth:web')->prefix('administracion/fotos')->controller(FotosController::class)->group(function (): void {
+    Route::middleware('throttle:240,1,admin-fotos:')->group(function (): void {
+        Route::get('/', 'ceremonias');
+        Route::get('/pagaron', 'pagaron');
+        Route::get('/avisos', 'avisos');
+        Route::get('/ceremonias/{ceremonia}', 'personas')->whereNumber('ceremonia');
+        Route::get('/personas/{registro}', 'persona')->whereNumber('registro');
+        Route::post('/ceremonias/{ceremonia}/carpetas', 'carpetas')->whereNumber('ceremonia');
+    });
+    Route::get('/{asignacion}/{version}', 'ver')->whereNumber('asignacion')->whereIn('version', ['muestra', 'liviana'])->middleware('throttle:1200,1,admin-ver-fotos:');
+    Route::middleware('throttle:1200,1,admin-subir-fotos:')->group(function (): void {
+        Route::post('/subidas', 'abrirSubida');
+        Route::post('/subidas/{subida}/registro', 'registrarSubida')->whereUuid('subida');
+    });
+    Route::middleware('throttle:60,1,admin-publicar-fotos:')->group(function (): void {
+        Route::post('/{asignacion}/personas', 'compartir')->whereNumber('asignacion');
+        Route::post('/personas/{registro}/publicacion', 'publicar')->whereNumber('registro');
+        Route::post('/personas/{registro}/retiro', 'retirar')->whereNumber('registro');
+        Route::post('/personas/{registro}/descarte', 'quitar')->whereNumber('registro');
+        Route::post('/avisos/{aviso}/reenvio', 'reintentarAviso')->whereNumber('aviso');
+    });
+});
+
+Route::middleware('auth:web')->prefix('administracion/envios-de-fotos')->controller(EnviosController::class)->group(function (): void {
+    Route::get('/', 'index')->middleware('throttle:120,1,admin-envios:');
+    Route::post('/{envio}', 'mover')->whereNumber('envio')->middleware('throttle:60,1,admin-mover-envio:');
+});
+
+Route::middleware('auth:web')->prefix('administracion/mensajes')->controller(MensajesController::class)->group(function (): void {
+    Route::get('/', 'index')->middleware('throttle:120,1,admin-mensajes:');
+    Route::get('/{mensaje}', 'show')->whereNumber('mensaje')->middleware('throttle:120,1,admin-mensajes:');
+    Route::post('/{mensaje}', 'atender')->whereNumber('mensaje')->middleware('throttle:60,1,admin-atender-mensaje:');
+});
+
+// * El almacén de este equipo. La firma del enlace es el permiso: sin sesión ni token, igual que en R2.
+Route::withoutMiddleware('api')->middleware('throttle:2400,1,almacen:')->prefix('almacen')->controller(AlmacenController::class)->group(function (): void {
+    Route::put('/subida', 'subir')->name('almacen.subir');
+    Route::get('/archivo', 'ver')->name('almacen.ver');
 });
 
 Route::middleware('auth:web')->prefix('administracion/medios-de-pago')->controller(MediosDePagoController::class)->group(function (): void {
