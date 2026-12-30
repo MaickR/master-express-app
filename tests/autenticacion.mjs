@@ -344,6 +344,10 @@ try {
   await digitar(correo('ausente'), clave);
   assert.equal(await hasta(mensaje, 'No apareció el error de cuenta inexistente.'), rechazo);
 
+  // * En el mismo origen el navegador responde por la petición y Laravel no pide el token: se prueba desde fuera.
+  const ajena = await fetch(api + '/login', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: cuentas[0].email, password: clave }) });
+  assert.equal(ajena.status, 419, 'Laravel aceptó un ingreso sin CSRF.');
+  if (new URL(web).origin !== new URL(api).origin) {
   await leer(() => {
     const peticion = window.fetch;
     window.fetch = (url, opciones) => {
@@ -358,6 +362,7 @@ try {
   });
   await digitar(cuentas[0].email, clave);
   assert.match(await hasta(mensaje, 'No apareció el error de CSRF.'), /protección de la sesión/);
+  }
   console.log('PASS H/I/L Mensaje idéntico para credenciales rechazadas y Laravel rechazó la petición sin CSRF.');
 
   const enviosPrevios = envios;
