@@ -26,7 +26,7 @@ class RegistrarSolicitudInstitucional
     public function solicitarCodigo(string $correo, #[\SensitiveParameter] string $sesion): void
     {
         $this->rechazarCuentaExistente($correo);
-        abort_unless($this->transporte->habilitar($correo), 503);
+        $this->transporte->exigir($correo);
         $this->desafios->solicitar(DesafioDeCorreo::INSTITUCION, $correo, $sesion, 'registro-institucion');
     }
 

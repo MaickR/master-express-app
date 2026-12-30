@@ -12,7 +12,7 @@ class CorreoVigente
 
     public function solicitar(User $cuenta, string $destino): void
     {
-        abort_unless($this->transporte->habilitar($cuenta->email), 503);
+        $this->transporte->exigir($cuenta->email);
         $this->desafios->solicitar(self::PROPOSITO, $cuenta->email, $this->contexto($cuenta, $destino), 'cambio-correo');
     }
 

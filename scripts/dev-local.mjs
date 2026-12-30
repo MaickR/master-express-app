@@ -163,7 +163,7 @@ try {
   console.log(`Laravel · http://${host}:8000/api/salud`);
   console.log(`Buzón de prueba · ${urlBuzon} (códigos y enlaces de los correos @example.invalid)`);
   if (faltaPhp) console.error(`\n${faltaPhp}\n`);
-  if (correoReal) console.log('Correo real encendido: tu correo de pruebas y sus alias reciben los mensajes en su buzón.');
+  if (correoReal) console.log('Correo real encendido: tu correo de pruebas, sus alias y los correos que agregaste reciben los mensajes en su buzón.');
   if (abrirNavegador) {
     execFile('rundll32.exe', ['url.dll,FileProtocolHandler', urlWeb], { windowsHide: true }, error => {
       if (error) console.error(`No se pudo abrir el navegador. Abre ${urlWeb} manualmente.`);

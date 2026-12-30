@@ -150,7 +150,7 @@ export default function Recuperacion({ modo }: { modo: 'solicitar' | 'restablece
             if (campo instanceof HTMLInputElement) campoPendiente.current = campo;
           } else {
             establecerTono('error');
-            establecerAviso('Revisa los datos del formulario e inténtalo de nuevo.');
+            establecerAviso(error.aviso || 'Revisa los datos del formulario e inténtalo de nuevo.');
           }
         }
       } else {

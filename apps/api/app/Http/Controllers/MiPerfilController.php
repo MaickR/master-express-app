@@ -70,7 +70,7 @@ class MiPerfilController extends Controller
             $cuenta = $this->bloquear($request, 'editarCuentaPropia');
             abort_if($cuenta->cambio_clave_pendiente, 403, 'Cambia tu contraseña temporal para continuar.');
             abort_if($cuenta->identificadorSinBuzon(), 409, 'Esta cuenta no tiene un correo donde recibir el código. Pide a Administración una contraseña temporal.');
-            abort_unless($transporte->habilitar($cuenta->email), 503);
+            $transporte->exigir($cuenta->email);
             $desafios->solicitar(DesafioDeCorreo::CAMBIO_CONTRASENA, $cuenta->email, $this->contextoCorreo($request, $cuenta), 'cambio-correo');
         }, 3);
 
@@ -159,7 +159,7 @@ class MiPerfilController extends Controller
             $cuenta = $this->bloquear($request, 'editarCuentaPropia');
             $this->exigirBuzon($cuenta);
             $this->verificarDestino($cuenta, $correo);
-            abort_unless($transporte->habilitar($correo), 503);
+            $transporte->exigir($correo);
             $emitir = fn () => $desafios->solicitar(DesafioDeCorreo::CAMBIO_CORREO, $correo, $this->contextoCorreo($request, $cuenta), 'cambio-correo');
             try {
                 $vigente->autorizar($cuenta, $correo, $request->validated('codigo_actual'), $emitir);

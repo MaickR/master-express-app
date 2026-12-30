@@ -18,7 +18,7 @@ class RegistrarGraduando
 
     public function solicitar(string $correo, #[\SensitiveParameter] string $sesion): void
     {
-        abort_unless(app(TransporteDeCorreoSeguro::class)->habilitar($correo), 503);
+        app(TransporteDeCorreoSeguro::class)->exigir($correo);
         $this->desafios->solicitar(DesafioDeCorreo::GRADUANDO, $correo, $sesion, 'registro-graduando');
     }
 

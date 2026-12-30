@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DecisionInstitucionalController;
+use App\Http\Controllers\MiSesionController;
 use App\Http\Controllers\RecuperacionController;
 use App\Http\Controllers\RegistroGraduandoController;
 use App\Http\Controllers\RegistroInstitucionController;
@@ -10,7 +11,7 @@ use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])
     ->middleware('throttle:login')->name('login');
 
-Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
+Route::post('/logout', [MiSesionController::class, 'cerrar'])
     ->middleware('auth:web')->name('logout');
 
 Route::post('/forgot-password', [RecuperacionController::class, 'solicitar'])

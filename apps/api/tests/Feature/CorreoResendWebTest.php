@@ -16,6 +16,7 @@ use GuzzleHttp\Psr7\Response;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\Mail;
 use Psr\Http\Client\ClientInterface;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 use Throwable;
 
@@ -154,6 +155,31 @@ class CorreoResendWebTest extends TestCase
                 $this->assertSame($esperado, ConexionResend::rechazo($error));
                 $this->assertSame($repetible, ConexionResend::nuncaConecto($error), 'Solo se repite lo que con certeza no salió.');
             }
+        }
+    }
+
+    public function test_en_local_avisa_que_el_correo_no_esta_en_la_lista_y_en_produccion_no_cambia(): void
+    {
+        $guardia = app(TransporteDeCorreoSeguro::class);
+        $guardia->exigir(self::PERMITIDO);
+        $guardia->exigirPermitido('persona@example.invalid');
+        try {
+            $guardia->exigir('ajeno@bandeja.test');
+            $this->fail('Fuera de la lista no se promete un envío.');
+        } catch (HttpException $error) {
+            $this->assertSame(422, $error->getStatusCode());
+            $this->assertStringContainsString('Cambiar correo de pruebas', $error->getMessage());
+        }
+
+        $this->app->instance('env', 'production');
+        $guardia->exigir('ajeno@bandeja.test');
+        config(['services.resend.key' => null]);
+        try {
+            $guardia->exigir('ajeno@bandeja.test');
+            $this->fail('Sin clave no hay envío.');
+        } catch (HttpException $error) {
+            $this->assertSame(503, $error->getStatusCode());
+            $this->assertStringNotContainsString('pruebas', $error->getMessage());
         }
     }
 }

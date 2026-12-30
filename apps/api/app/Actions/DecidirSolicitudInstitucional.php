@@ -175,7 +175,7 @@ class DecidirSolicitudInstitucional
             abort_if($cuenta && VinculoInstitucional::query()->where('user_id', $cuenta->id)->where('institucion_id', $institucion->id)->exists(),
                 409, 'Esa persona ya tiene acceso o una invitación en esta institución.');
             abort_if($cuenta && ! $cuenta->activa, 409, 'La cuenta de ese correo está suspendida.');
-            abort_unless(app(TransporteDeCorreoSeguro::class)->habilitar($datos['email']), 503, 'El envío de correos no está disponible.');
+            app(TransporteDeCorreoSeguro::class)->exigir($datos['email'], 'El envío de correos no está disponible.');
 
             // Una invitación previa sin abrir deja la cuenta sin correo verificado: vuelve a necesitar contraseña.
             $activacion = $cuenta === null || $cuenta->email_verified_at === null;
@@ -286,8 +286,7 @@ class DecidirSolicitudInstitucional
                 && VinculoInstitucional::query()->where('solicitud_id', $id)->where('user_id', $titular->id)
                     ->where('estado', VinculoInstitucional::PENDIENTE)->exists(),
                 409, 'Solo se puede renovar un enlace vencido para una solicitud aprobada y pendiente de activación.');
-            abort_unless(app(TransporteDeCorreoSeguro::class)->habilitar($titular->email),
-                503, 'El correo de activación no está disponible.');
+            app(TransporteDeCorreoSeguro::class)->exigir($titular->email, 'El correo de activación no está disponible.');
             $solicitud->forceFill(['notificacion_estado' => SolicitudInstitucional::AVISO_PENDIENTE,
                 'notificacion_detalle' => null])->saveOrFail();
             EventoDeCuenta::create(['actor_id' => $responsable->id, 'cuenta_id' => $titular->id, 'accion' => 'renovar-activacion']);

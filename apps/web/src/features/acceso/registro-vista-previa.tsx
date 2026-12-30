@@ -184,6 +184,7 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
   };
 
   function avisoDeRegistro(fallo: ErrorSesion) {
+    if (fallo.estado === 422 && fallo.aviso) return fallo.aviso;
     if (fallo.estado === 419) return 'La protección de la sesión venció. Vuelve a intentar. Tus datos siguen en el formulario.';
     if (fallo.estado >= 500) return 'No pudimos completar el envío. Lo que escribiste sigue aquí: vuelve a intentar en un momento.';
     return mensajeSesion(fallo);

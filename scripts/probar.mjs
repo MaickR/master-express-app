@@ -282,7 +282,7 @@ function escribirClaves() {
     'Los correos llegan al buzón de prueba: http://127.0.0.1:8026/', '',
     ...[...CUENTAS, ...(configuracion.ejemplo ? CUENTAS_DE_EJEMPLO : [])].flatMap(({ rol, titulo, correo, para }) => [titulo, `  Sirve para: ${para}`, `  Correo:     ${correo}`, `  Contraseña: ${configuracion.cuentas[rol]}`, '']),
     ...(guardado()?.correo ? ['CORREO REAL DE PRUEBA', '  Con estas direcciones los mensajes llegan a tu buzón, por Resend:',
-      ...Object.entries(ALIAS).map(([alias, uso]) => `  ${conAlias(guardado().correo, alias)}  para ${uso}`), '  Se cambia con «Cambiar correo de pruebas.cmd».', ''] : []),
+      ...Object.entries(ALIAS).map(([alias, uso]) => `  ${conAlias(guardado().correo, alias)}  para ${uso}`), ...(guardado().adicionales ?? []).map(correo => `  ${correo}  agregado a la lista`), '  Se cambia con «Cambiar correo de pruebas.cmd».', ''] : []),
     'Son cuentas ficticias: solo sirven en este equipo. Si cambias una contraseña dentro de la aplicación, aquí queda la anterior.', '',
   ].join('\r\n'));
 }
