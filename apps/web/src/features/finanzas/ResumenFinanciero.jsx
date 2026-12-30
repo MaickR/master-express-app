@@ -10,6 +10,7 @@ import { usarFinanzas } from '@/features/ventas/cliente-comercial';
 import { Ventas } from '@/features/ventas/consulta-comercial';
 import IndicadorDetallado from '@/shared/components/indicador-detallado';
 import { estadoTotalGastos, formatoCOP, usarTotalGastos } from './cliente-gastos';
+import ResumenOrigenes from './resumen-origenes';
 import { CampoFecha } from '@/shared/components/campo-fecha';
 
 export default function ResumenFinanciero({ actorId, navegar, atencionInicial }) {
@@ -73,6 +74,7 @@ export default function ResumenFinanciero({ actorId, navegar, atencionInicial })
           filas={valor == null ? [] : [[titulo, valor]]} accion={destino === 'registros' ? 'Consultar graduandos' : 'Consultar gastos'}
           alAbrir={destino ? () => navegar(destino) : undefined} />)}</div>
     </section>)}
+    <ResumenOrigenes actorId={actorId} periodo={periodo} />
     {[['gastos', gastos], ['finanzas', comercial], ['graduandos', resumen], ['conciliación', corte]].map(([nombre, consulta]) => consulta.isError &&
       <button type="button" key={nombre} className={buttonVariants({ variant: 'outline' })} onClick={() => consulta.refetch()}>Reintentar consulta de {nombre}</button>)}
     <Ventas actorId={actorId} periodo={periodo} atencion={atencion} alFiltrarAtencion={filtrarAtencion}

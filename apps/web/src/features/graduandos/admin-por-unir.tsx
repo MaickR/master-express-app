@@ -7,6 +7,7 @@ import { Paginador } from '@/shared/components/paginador';
 import { avisar } from '@/shared/utils/avisar';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import type { ErrorSesion } from '@/features/acceso/cliente-sesion';
+import { CorregirCorreo } from '@/features/personal/corregir-correo';
 import { accesoPerdido, enviar, leer, mensajeInstitucion, parametros, useEnvio } from '@/features/institucion/peticiones-http';
 import { Aviso, AyudaModulo, Boton, Confirmacion, EstadoConsulta, Plegable, SelectorVistas, Vacio } from '@/features/institucion/piezas';
 import { recibido } from './portal-contrato';
@@ -102,6 +103,7 @@ export default function GraduandosPorUnir({ actorId, navegar }: { actorId: numbe
       : <Vacio icono={Clock} titulo="Nadie está en espera"><p>Aquí quedan quienes buscaron su graduación y todavía no están en ningún listado. Se comparan otra vez con cada listado nuevo.</p></Vacio>)}
     {datos && !consulta.isPlaceholderData && <ul key={vista} className="aparece grid items-start gap-4 xl:grid-cols-2">{datos.data.map(fila => <li key={fila.cuenta.id} className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:p-5">
       <Escribio caso={fila} />
+      <div className="acciones"><CorregirCorreo cuentaId={fila.cuenta.id} nombre={fila.cuenta.nombre} correo={fila.cuenta.correo} alCambiar={() => { void refrescar(); }} /></div>
       {fila.posibles.map(persona => <EnElListado key={persona.id} persona={persona} ocupado={envio.ocupado} decidir={unir => decidir({ caso: fila, posible: persona, unir })} />)}
       {!fila.posibles.length && <p className="text-base text-muted-foreground">Todavía no aparece en ningún listado. Se compara otra vez cuando llegue uno nuevo.</p>}
     </li>)}</ul>}

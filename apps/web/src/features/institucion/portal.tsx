@@ -16,13 +16,16 @@ import { contextos } from './portal-contrato';
 import { Solicitudes } from './solicitudes';
 import { SubirListado } from './subir-listado';
 
-const secciones = [{ id: 'portal', destinos: [
-  { id: 'inicio', label: 'Inicio', icon: House },
-  { id: 'graduaciones', label: 'Graduaciones', icon: CalendarDays },
-  { id: 'graduandos', label: 'Graduandos', icon: Users },
-  { id: 'solicitudes', label: 'Solicitudes', icon: MessageSquareText },
-  { id: 'institucion', label: 'Mi institución', icon: Building2 },
-] }];
+const grupos = [
+  { id: 'inicio', destinos: [{ id: 'inicio', label: 'Inicio', icon: House }] },
+  { id: 'graduaciones', label: 'Graduaciones', icon: CalendarDays, destinos: [
+    { id: 'graduaciones', label: 'Mis graduaciones', icon: CalendarDays },
+    { id: 'solicitudes', label: 'Solicitudes', icon: MessageSquareText },
+  ] },
+  { id: 'graduandos', destinos: [{ id: 'graduandos', label: 'Graduandos', icon: Users }] },
+  { id: 'institucion', destinos: [{ id: 'institucion', label: 'Mi institución', icon: Building2 }] },
+];
+const secciones = grupos.flatMap(grupo => grupo.destinos.map(destino => destino.id));
 
 function conValores(parametros: URLSearchParams, valores: Valores) {
   for (const [clave, valor] of Object.entries(valores)) {
@@ -44,7 +47,7 @@ export default function PortalInstitucion({ identidad }: { identidad: Identidad 
   const instituciones = accesoPerdido(consulta.error) ? [] : consulta.data?.data ?? [];
   const valor = (clave: string) => direccion.get(clave) ?? '';
   const institucion = instituciones.find(fila => String(fila.id) === valor('de')) ?? instituciones[0];
-  const seccion = secciones[0].destinos.some(destino => destino.id === valor('seccion')) ? valor('seccion') : 'inicio';
+  const seccion = secciones.includes(valor('seccion')) ? valor('seccion') : 'inicio';
   const actualizar = (cambios: Valores) => fijar(conValores(new URLSearchParams(direccion), cambios));
   const ir = (destino: Valores) => fijar(conValores(new URLSearchParams(valor('de') ? { de: valor('de') } : {}), { ...destino, seccion: destino.seccion === 'inicio' ? '' : destino.seccion }));
 
@@ -54,7 +57,7 @@ export default function PortalInstitucion({ identidad }: { identidad: Identidad 
   useEffect(() => { titulo.current?.focus(); }, [pantalla, lista]);
 
   const portal: Portal | null = institucion ? { actorId: identidad.id, institucion, titulo, ruta: '/api/mi-institucion/' + institucion.id, valor, actualizar, ir } : null;
-  return <PanelOperativo grupos={secciones} activo={seccion} rol="Institución" codigoRol="institucion" nombre={identidad.nombre} entidad={institucion?.nombre} alSeleccionar={(id: string) => ir({ seccion: id })}>
+  return <PanelOperativo grupos={grupos} activo={seccion} rol="Institución" codigoRol="institucion" nombre={identidad.nombre} entidad={institucion?.nombre} alSeleccionar={(id: string) => ir({ seccion: id })}>
     <div className="panel-pagina portal-institucional">
       {!portal && <EstadoConsulta consulta={consulta} cargando="Abriendo tu institución…" />}
       {portal && instituciones.length > 1 && <CampoLista etiqueta="Estás viendo" value={portal.institucion.id} onChange={evento => fijar({ de: evento.target.value, ...(seccion === 'inicio' ? {} : { seccion }) })} className="max-w-md">

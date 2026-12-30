@@ -217,14 +217,6 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
     }
   };
 
-  const finalizarCambioDeCredencial = async (aviso: string) => {
-    consulta.current?.abort();
-    clienteConsultas.clear();
-    establecerEstado({ tipo: 'anonimo', aviso });
-    marcar(cambioSesion, 'salida:' + crypto.randomUUID());
-    if (estado.tipo === 'autenticado') await limpiarCopias(estado.identidad.id);
-  };
-
   const actualizarIdentidad = async () => {
     consulta.current?.abort();
     consulta.current = undefined;
@@ -238,7 +230,7 @@ export default function ProveedorSesion({ children }: { children: ReactNode }) {
     avisar.exito('Contraseña actualizada.', 'Desde ahora entras con la nueva.');
   };
 
-  return <ContextoSesion.Provider value={{ estado, iniciar, cerrar, comprobar, actualizarIdentidad, finalizarCambioDeCredencial }}>
+  return <ContextoSesion.Provider value={{ estado, iniciar, cerrar, comprobar, actualizarIdentidad }}>
     {estado.tipo === 'autenticado' && estado.identidad.cambio_clave_pendiente
       ? <CambioInicial key={estado.identidad.id} alTerminar={finalizarCambioInicial} alCerrar={() => void cerrar()} alRevalidar={comprobar} />
       : children}

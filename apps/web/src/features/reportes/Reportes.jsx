@@ -215,7 +215,7 @@ export function InformeVentas({ actorId, inicial, finanzas = false }) {
     encabezado={!finanzas} accionEnFiltros={finanzas} unidad="ventas" legibles={legiblesVentas}
     alcance="Ventas por fecha de venta en Bogotá, de todos los vendedores y estados. Máximo 1.000 ventas por archivo."
     columnas={['Venta', 'Paquete', 'Registro de la venta (UTC)', 'Precio', 'Abonado', 'Recaudado', 'Saldo',
-      'Abonos por verificar', 'Máximo para nuevos abonos', 'Identificador técnico']}
+      'Abonos por verificar', 'Falta por registrar', 'Identificador técnico']}
     consultar={consultarVentasInforme} mostrar={fila => <div className="space-y-3">
       <div><p className="break-words font-semibold">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete}</p>
         <p className="text-sm text-muted-foreground">{fila.folio || 'Venta'} · {fechaColombiana(fila.created_at)}</p></div>

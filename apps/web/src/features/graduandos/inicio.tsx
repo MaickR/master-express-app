@@ -17,7 +17,7 @@ const deLaSemana = new Intl.DateTimeFormat('es-CO', { weekday: 'long', timeZone:
 const conDia = (fecha: string) => { const dia = deLaSemana.format(new Date(fecha + 'T00:00:00Z')); return dia[0].toLocaleUpperCase('es-CO') + dia.slice(1) + ' ' + fechaLarga(fecha); };
 const sedeVisible = (sede: string | null) => !sede || sede === 'Principal' ? '' : /^sede\s/i.test(sede) ? sede : 'Sede ' + sede;
 
-export function Inicio({ portal, compra }: { portal: Portal; compra?: ReactNode }) {
+export function Inicio({ portal, sigue }: { portal: Portal; sigue?: ReactNode }) {
   const { cuenta, union, ceremonias } = portal.inicio;
   const persona = nombreHumano(cuenta.nombre).split(/\s+/)[0];
   const [primera, ...otras] = ceremonias;
@@ -25,9 +25,9 @@ export function Inicio({ portal, compra }: { portal: Portal; compra?: ReactNode 
     <EncabezadoOperativo nivel={1} titulo={persona ? 'Hola, ' + persona : 'Hola'} referencia={portal.titulo} ayuda={<AyudaModulo id="portal-graduando" />}
       descripcion={primera ? [primera.institucion, primera.programa].filter(Boolean).join(' · ') : union === 'unida' ? 'Tu cuenta ya está unida a tu graduación.' : 'Tu cuenta está lista.'} />
     {ceremonias.map(ceremonia => ceremonia.cambio && <CambioDeProgramacion key={ceremonia.id} portal={portal} ceremonia={ceremonia} varias={ceremonias.length > 1} />)}
-    {primera?.estado === 'cancelada' && <Aviso>Tu ceremonia fue cancelada. <span className="font-normal">Tu compra y tus abonos siguen guardados. Master Express te dirá qué sigue.</span></Aviso>}
+    {primera?.estado === 'cancelada' && <Aviso>Tu ceremonia fue cancelada. <span className="font-normal">No tienes que pagar nada más. Lo que compraste y pagaste sigue guardado. Master Express te dirá qué sigue.</span></Aviso>}
+    {union === 'unida' && sigue}
     {primera ? <Principal ceremonia={primera} /> : union === 'unida' ? <SinCeremonia /> : <SinUnir portal={portal} />}
-    {compra}
     {otras.length > 0 && <section aria-labelledby="otras-ceremonias" className="grid gap-3">
       <h2 id="otras-ceremonias" className="font-heading text-xl font-semibold">Tus otras ceremonias</h2>
       <ul className="grid gap-4 lg:grid-cols-2">{otras.map(ceremonia => <li key={ceremonia.id} className="grid content-start gap-3 rounded-xl border border-border bg-card p-4 sm:p-5">

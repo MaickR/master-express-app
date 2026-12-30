@@ -1,13 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import { KeyRound } from 'lucide-react';
-import { cambiarContrasenaPropia, ErrorSesion } from '@/features/acceso/cliente-sesion';
-import CampoContrasena from '@/features/acceso/campo-contrasena';
-import { useSesion } from '@/features/acceso/contexto-sesion';
+import { GraduationCap, Search } from 'lucide-react';
 import { nombreHumano } from '@/features/acceso/nombre-humano';
-import { validarContrasenaNueva } from '@/features/acceso/validar-contrasena';
+import { CambiarContrasena } from '@/features/personal/cambiar-contrasena';
 import { CambiarCorreo } from '@/features/personal/correo-mi-perfil';
-import { enviar, mensajeInstitucion, useEnvio } from '@/features/institucion/peticiones-http';
-import { AccionesEnvio, Aviso, Boton, CampoCelular, Dialogo, Fila } from '@/features/institucion/piezas';
+import { fechaLarga, horaCorta } from '@/features/institucion/fechas';
+import { enviar, useEnvio } from '@/features/institucion/peticiones-http';
+import { AccionesEnvio, Boton, CampoCelular, Fila, Vacio } from '@/features/institucion/piezas';
+import { Tarjeta } from '@/features/institucion/portal-comun';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { avisar } from '@/shared/utils/avisar';
 import { tiposDocumentoIdentidad } from '@/shared/utils/documento-identidad';
@@ -15,41 +14,64 @@ import { FALTA_CELULAR, celularCompleto } from '@/shared/utils/numeros-escritos'
 import { recibido } from './portal-contrato';
 import type { Portal } from './portal-comun';
 
-const tarjeta = 'grid min-w-0 content-start gap-5 rounded-xl border border-border bg-card p-4 sm:p-5';
+const LO_CORRIGE = 'Si algo está mal, pídele a Master Express que lo corrija.';
 
-export function MiPerfil({ portal }: { portal: Portal }) {
-  const { cuenta, ceremonias } = portal.inicio;
-  const [primera] = ceremonias;
-  const documento = tiposDocumentoIdentidad.find(tipo => tipo.registro === cuenta.tipo_documento)?.codigo ?? '';
-  const [abierta, abrir] = useState(false);
+export function CorreoYContrasena({ portal }: { portal: Portal }) {
+  const { correo } = portal.inicio.cuenta;
   return <>
-    <EncabezadoOperativo nivel={1} titulo="Mi perfil" referencia={portal.titulo} descripcion="Tus datos para entrar y los de tu graduación." />
+    <EncabezadoOperativo nivel={1} titulo="Correo y contraseña" referencia={portal.titulo} descripcion="Lo que usas para entrar a tu cuenta." />
     <div className="grid gap-5 lg:grid-cols-2">
-      <section aria-labelledby="mi-cuenta" className={tarjeta}>
-        <h2 id="mi-cuenta" className="font-heading text-xl font-semibold">Mi cuenta</h2>
-        <Celular key={cuenta.celular} portal={portal} />
-        <div className="grid gap-3 border-t border-border pt-5">
-          <dl><Fila titulo="Correo para entrar">{cuenta.correo}</Fila></dl>
-          <p className="text-base text-muted-foreground">Si cambias el correo, te enviamos un código al nuevo.</p>
-          <div className="acciones">
-            <CambiarCorreo correo="" requiereCorreoActual={false} />
-            <Boton variante="outline" icono={KeyRound} onClick={() => abrir(true)}>Cambiar contraseña</Boton>
-          </div>
-        </div>
-        {abierta && <CambiarContrasena cerrar={() => abrir(false)} />}
-      </section>
-      <section aria-labelledby="mi-graduacion" className={tarjeta}>
-        <h2 id="mi-graduacion" className="font-heading text-xl font-semibold">Mi graduación</h2>
+      <Tarjeta titulo="Correo">
+        <p className="text-lg font-medium [overflow-wrap:anywhere]">{correo}</p>
+        <p className="text-base text-muted-foreground">Para cambiarlo te enviamos un código a este correo y otro al nuevo.</p>
+        <div className="acciones"><CambiarCorreo correo={correo} alActualizar={portal.refrescar} /></div>
+      </Tarjeta>
+      <Tarjeta titulo="Contraseña">
+        <p className="text-base text-muted-foreground">Te enviamos un código a tu correo y con él escribes la contraseña nueva.</p>
+        <div className="acciones"><CambiarContrasena correo={correo} /></div>
+      </Tarjeta>
+    </div>
+  </>;
+}
+
+export function MisDatos({ portal }: { portal: Portal }) {
+  const { cuenta } = portal.inicio;
+  const documento = tiposDocumentoIdentidad.find(tipo => tipo.registro === cuenta.tipo_documento)?.codigo ?? '';
+  return <>
+    <EncabezadoOperativo nivel={1} titulo="Mis datos" referencia={portal.titulo} descripcion="Quién eres y cómo hablamos contigo." />
+    <div className="grid gap-5 lg:grid-cols-2">
+      <Tarjeta titulo="Celular"><Celular key={cuenta.celular} portal={portal} /></Tarjeta>
+      <Tarjeta titulo="Identidad">
         <dl className="grid gap-4 sm:grid-cols-2">
           <Fila titulo="Nombre">{nombreHumano(cuenta.nombre)}</Fila>
           <Fila titulo="Documento">{[documento, cuenta.numero_documento].filter(Boolean).join(' ')}</Fila>
-          <Fila titulo="Institución">{primera?.institucion ?? (portal.inicio.union === 'unida' ? 'Todavía sin ceremonia' : 'Sin unir')}</Fila>
-          <Fila titulo="Grado o programa">{primera?.programa}</Fila>
           {cuenta.acudiente && <Fila titulo="Acudiente">{cuenta.acudiente}</Fila>}
         </dl>
-        <p className="text-base text-muted-foreground">Estos datos los corrige Master Express.</p>
-      </section>
+        <p className="text-base text-muted-foreground">{LO_CORRIGE}</p>
+      </Tarjeta>
     </div>
+  </>;
+}
+
+export function MiGraduacion({ portal }: { portal: Portal }) {
+  const { ceremonias, union } = portal.inicio;
+  const estados = { por_venir: 'Programada', hoy: 'Es hoy', realizada: 'Realizada', cancelada: 'Cancelada' };
+  return <>
+    <EncabezadoOperativo nivel={1} titulo="Mi graduación" referencia={portal.titulo} descripcion="Dónde te gradúas, según el listado de tu institución." />
+    {ceremonias.length === 0 && <Vacio icono={GraduationCap} titulo={union === 'unida' ? 'Todavía no tienes ceremonia' : union === 'en_revision' ? 'Estamos buscando tu graduación' : 'Tu cuenta no está unida a una graduación'}>
+      {union === 'unida' ? 'Cuando tu institución te incluya en una, la verás aquí.' : <Boton icono={Search} onClick={() => portal.ir({ buscar: 1 })}>{union === 'sin_unir' ? 'Buscar mi graduación' : 'Revisar mis datos'}</Boton>}
+    </Vacio>}
+    <div className="grid gap-5 lg:grid-cols-2">{ceremonias.map(ceremonia => <Tarjeta key={ceremonia.id} titulo={ceremonia.nombre}>
+      <dl className="grid gap-4 sm:grid-cols-2">
+        <Fila titulo="Institución">{ceremonia.institucion}</Fila>
+        <Fila titulo="Grado o programa">{ceremonia.programa}</Fila>
+        <Fila titulo="Fecha">{fechaLarga(ceremonia.fecha)}</Fila>
+        <Fila titulo="Hora">{horaCorta(ceremonia.hora) || 'Por definir'}</Fila>
+        <Fila titulo="Lugar">{ceremonia.lugar ?? 'Por definir'}</Fila>
+        <Fila titulo="Estado">{estados[ceremonia.estado]}</Fila>
+      </dl>
+    </Tarjeta>)}</div>
+    {ceremonias.length > 0 && <p className="text-base text-muted-foreground">{LO_CORRIGE}</p>}
   </>;
 }
 
@@ -70,64 +92,4 @@ function Celular({ portal }: { portal: Portal }) {
     <CampoCelular etiqueta="Celular" autoComplete="tel-national" value={celular} error={falta || envio.errores.celular} alCambiar={valor => { escribir(valor); marcar(''); }} />
     <AccionesEnvio envio={envio} accion="Guardar celular" deshabilitado={celular === guardado} />
   </form>;
-}
-
-const NUEVA = { password: '', password_confirmation: '' };
-function CambiarContrasena({ cerrar }: { cerrar: () => void }) {
-  const { actualizarIdentidad } = useSesion();
-  const [actual, escribirActual] = useState('');
-  const [nueva, escribir] = useState(NUEVA);
-  const [errores, marcar] = useState<Partial<Record<'actual' | keyof typeof NUEVA, string>>>({});
-  const [aviso, avisarFallo] = useState('');
-  const [ocupado, ocupar] = useState(false);
-
-  async function guardar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    if (ocupado) return;
-    const formulario = evento.currentTarget;
-    const revisar = (faltan: typeof errores) => {
-      marcar(faltan);
-      requestAnimationFrame(() => formulario.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
-      return Object.values(faltan).some(Boolean);
-    };
-    if (revisar({
-      actual: actual ? undefined : 'Escribe tu contraseña actual.', password: validarContrasenaNueva(nueva.password),
-      password_confirmation: nueva.password === nueva.password_confirmation ? undefined : 'Escribe la misma contraseña nueva.',
-    })) return;
-    ocupar(true);
-    avisarFallo('');
-    let paso = 'identidad';
-    try {
-      await enviar('/api/mi-perfil/identidad', { current_password: actual }, recibido, ['current_password']);
-      paso = 'cambio';
-      await cambiarContrasenaPropia('contrasena', nueva);
-      await actualizarIdentidad();
-      avisar.exito('Cambiaste tu contraseña.', 'Desde ahora entras con la nueva.');
-      cerrar();
-    } catch (fallo) {
-      if (paso === 'identidad' && fallo instanceof ErrorSesion && fallo.estado === 409) revisar({ actual: 'Esa no es tu contraseña actual.' });
-      else if (fallo instanceof ErrorSesion && fallo.estado === 422) revisar({ password: 'Elige una contraseña diferente a la actual.' });
-      else avisarFallo(mensajeInstitucion(fallo));
-    } finally {
-      ocupar(false);
-    }
-  }
-
-  return <Dialogo abierto cerrar={cerrar} bloqueado={ocupado} titulo="Cambiar contraseña" descripcion="Usa al menos 12 caracteres.">
-    <form noValidate onSubmit={guardar} className="grid gap-4">
-      {([['actual', 'Contraseña actual', 'current-password'], ['password', 'Contraseña nueva', 'new-password'], ['password_confirmation', 'Repite la contraseña nueva', 'new-password']] as const).map(([campo, etiqueta, completar]) =>
-        <div key={campo} className="grid gap-2">
-          <label htmlFor={'clave-' + campo} className="text-base font-semibold">{etiqueta}</label>
-          <CampoContrasena id={'clave-' + campo} etiqueta={etiqueta.toLowerCase()} autoComplete={completar} maxLength={128} disabled={ocupado}
-            value={campo === 'actual' ? actual : nueva[campo]} aria-invalid={Boolean(errores[campo])} aria-describedby={errores[campo] ? 'falta-' + campo : undefined}
-            onChange={evento => { const { value } = evento.target; if (campo === 'actual') escribirActual(value); else escribir({ ...nueva, [campo]: value }); marcar({ ...errores, [campo]: undefined }); }} />
-          {errores[campo] && <p id={'falta-' + campo} role="alert" className="text-sm font-medium text-error">{errores[campo]}</p>}
-        </div>)}
-      {aviso && <Aviso>{aviso}</Aviso>}
-      <div className="acciones">
-        <Boton variante="outline" disabled={ocupado} onClick={cerrar}>Cancelar</Boton>
-        <Boton type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Cambiar contraseña'}</Boton>
-      </div>
-    </form>
-  </Dialogo>;
 }

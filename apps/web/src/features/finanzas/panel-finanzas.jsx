@@ -28,11 +28,11 @@ function grupos(gastos) {
     { id: 'recaudos', label: 'Recaudos', icon: Receipt },
     { id: 'ventas', label: 'Ventas y cartera', icon: Wallet },
   ];
-  if (gastos) destinos.push({ id: 'gastos', label: 'Gastos', icon: Banknote });
   return [
-    { id: 'inicio', label: 'Inicio', destinos: [{ id: 'panel', label: 'Panel Principal', icon: Home }] },
-    { id: 'gestion', label: 'Gestión financiera', destinos },
-    ...(gastos ? [{ id: 'control', label: 'Control financiero', destinos: [
+    { id: 'inicio', destinos: [{ id: 'panel', label: 'Inicio', icon: Home }] },
+    { id: 'ventas', label: 'Ventas y pagos', icon: Receipt, destinos },
+    ...(gastos ? [{ id: 'dinero', label: 'Dinero', icon: Wallet, destinos: [
+      { id: 'gastos', label: 'Gastos', icon: Banknote },
       { id: 'conciliacion', label: 'Conciliación', icon: Scale },
     ] }] : []),
   ];

@@ -39,7 +39,7 @@ export default function VentasVendedor({ actorId, borradores }) {
         abrir={(id, registrada) => navegar(rutaVendedor('ventas', {
           venta_id: id, abono: registrada?.abono,
         }), {
-          replace: true, state: { origen, registrada: registrada === true || registrada?.registrada, abonoPendiente: registrada?.abonoPendiente },
+          replace: true, state: { origen, registrada: registrada === true || registrada?.registrada, abonoPendiente: registrada?.abonoPendiente, pedidosCerrados: registrada?.pedidosCerrados },
         })} /> : <Listado actorId={actorId} />}
   </>;
 }
@@ -188,7 +188,7 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
     signal => leerComercial('ventas/' + encodeURIComponent(venta), signal, { propias: 1, page: pagina, cuenta_consulta: actorId }), true, 20000);
   const ficha = consulta.datos;
   const contextoAbono = abierto && consulta.isSuccess && !navigator.onLine
-    ? { id: consulta.data.id, maximo_cop: consulta.data.maximo_cop } : null;
+    ? { id: consulta.data.id, maximo_cop: consulta.data.maximo_cop, minimo_cop: consulta.data.minimo_cop } : null;
   const recibos = ficha?.recibos;
   const vinculadas = new Set(filas.filter(f => f.tipo === 'venta' && f.resultado === venta).map(f => f.operationId));
   const locales = filas.filter(f => f.tipo === 'abono' && (f.ventaId === venta || vinculadas.has(f.dependeDe)));
@@ -220,6 +220,7 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
         <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Revisar borradores de abono</Link>}
       {ubicacion.state?.abonoPendiente && !pendiente && <p role="status">La venta quedó registrada.
         {' '}<Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Revisar el estado del abono</Link></p>}
+      {nueva && ubicacion.state?.pedidosCerrados > 0 && <Aviso tono="info">Cerramos el pedido que tenía en su portal. <span className="font-normal">No lo había pagado. Ahora sigue esta venta.</span></Aviso>}
       <PagoReportado pago={ficha.pago_reportado} detalle />
       {pendiente ? <p role="status">Revisa el resultado del abono antes de continuar. <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Operaciones pendientes</Link></p> :
         ficha.maximo_cop === '0' ? <p role="status">{ficha.saldo_cop === '0' ? 'El recaudo está confirmado.' : 'Ya se registró el total. Finanzas debe verificar los abonos.'}</p> :

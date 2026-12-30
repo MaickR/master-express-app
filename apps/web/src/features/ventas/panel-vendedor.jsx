@@ -20,9 +20,9 @@ const comerciales = [
 ];
 const pendientes = { id: 'pendientes', label: 'Operaciones pendientes', icon: RefreshCw };
 const grupos = [
-  { id: 'inicio', label: 'Inicio', destinos: [{ id: 'panel', label: 'Panel Principal', icon: Home }] },
-  { id: 'gestion', label: 'Gestión comercial', destinos: comerciales },
-  { id: 'operacion', label: 'Operación', destinos: [pendientes] },
+  { id: 'inicio', destinos: [{ id: 'panel', label: 'Inicio', icon: Home }] },
+  { id: 'graduaciones', label: 'Graduaciones', icon: CalendarDays, destinos: comerciales.slice(0, 2) },
+  { id: 'ventas', label: 'Ventas y pagos', icon: Receipt, destinos: [...comerciales.slice(2), pendientes] },
 ];
 const secciones = new Set(['panel', ...comerciales.map(destino => destino.id), pendientes.id]);
 

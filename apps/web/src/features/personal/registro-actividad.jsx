@@ -25,6 +25,7 @@ const acciones = {
   'crear-cuenta': 'Creó la cuenta', 'solicitar-cambio-correo': 'Solicitó un cambio de correo',
   'restablecer-contrasena': 'Restableció su contraseña', 'preparar-principal-qa': 'Preparó la cuenta principal de pruebas',
   'editar-perfil': 'Actualizó su perfil', 'cambiar-correo': 'Cambió su correo de acceso',
+  'corregir-correo': 'Cambió el correo de la cuenta', correo_cambiado: 'Avisó el cambio de correo', 'autorizar-copia': 'Autorizó una segunda copia',
   'cambiar-identificador': 'Actualizó el identificador de acceso',
   'clasificar-sin-buzon': 'Clasificó el identificador como acceso sin buzón',
   'retirar-sin-buzon': 'Retiró la clasificación de identificador sin buzón',
@@ -40,6 +41,7 @@ const acciones = {
   vender: 'Registró una venta', abonar: 'Registró un recibo', confirmar: 'Confirmó el recaudo', pagar: 'Confirmó el pago del gasto',
   aprobada: 'Aprobó la solicitud', rechazada: 'No aprobó la solicitud',
   'otp_registro-institucion': 'Procesó la verificación institucional', 'otp_registro-graduando': 'Procesó la verificación del graduando',
+  'otp_cambio-contrasena': 'Procesó el código para cambiar la contraseña',
   'otp_autorizar-cambio-correo': 'Procesó la autorización del correo vigente',
   'otp_cambio-correo': 'Procesó la verificación del correo nuevo', recuperacion: 'Procesó la recuperación de contraseña',
 };

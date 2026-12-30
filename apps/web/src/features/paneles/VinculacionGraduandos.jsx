@@ -2,6 +2,7 @@ import { avisar } from '@/shared/utils/avisar';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
 import { AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { CorregirCorreo } from '@/features/personal/corregir-correo';
 import { Link2 } from 'lucide-react';
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -266,6 +267,8 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
                         onClick={() => { establecerAnular(item); establecerMotivo(""); establecerErrorMotivo(""); anulacion.reset(); }}>
                         Anular vínculo
                       </Button>
+                      {item.vinculo.cuenta_id && item.vinculo.cuenta_correo && <CorregirCorreo cuentaId={item.vinculo.cuenta_id} nombre={item.vinculo.cuenta_nombre ?? item.nombre_completo}
+                        correo={item.vinculo.cuenta_correo} alCambiar={() => { void cerrarDialogos(); }} />}
                     </div>
                   </div>
                 ) : (

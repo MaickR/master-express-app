@@ -152,10 +152,10 @@ export async function consultarSesion(signal: AbortSignal): Promise<Identidad> {
 export function cambiarContrasenaPropia(ruta: 'contrasena' | 'contrasena-inicial', datos: {
   password: FormDataEntryValue | null;
   password_confirmation: FormDataEntryValue | null;
-  current_password?: string;
+  codigo?: string;
 }) {
   const cambiar = () => solicitar('/api/mi-perfil/' + ruta, AbortSignal.timeout(15000), datos,
-    ['clave.current_password', 'clave.password', 'clave.password_confirmation']);
+    ['clave.codigo', 'clave.password', 'clave.password_confirmation']);
   if (!navigator.locks) return cambiar();
 
   return navigator.locks.request('masterexpress-cambio-contrasena', { ifAvailable: true }, bloqueo => {

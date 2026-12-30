@@ -25,7 +25,9 @@ const motivos = {
   'referencia-duplicada': 'La serie y la referencia ya están registradas. Consulta la venta y verifica el recibo.',
   'contenido-distinto': 'El servidor tiene otros datos para este identificador. Revisa el resultado antes de continuar.',
   'cuenta-diferente': 'Inicia sesión con la cuenta que preparó la operación.',
-  'importe-rechazado': 'No se aceptó el importe. Consulta el máximo vigente de la venta.',
+  'importe-rechazado': 'No se aceptó el valor. El primer abono va de la mitad al total y después solo se recibe el saldo completo.',
+  paquete_repetido: 'La persona ya tiene ese paquete en esta ceremonia. Busca la venta para registrar el abono.',
+  pago_en_camino: 'La persona ya avisó un pago de ese paquete en su portal. Espera la respuesta de Finanzas.',
 };
 
 export function useBorradoresComerciales(actorId) {

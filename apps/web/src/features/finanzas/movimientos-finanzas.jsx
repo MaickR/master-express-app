@@ -11,6 +11,7 @@ import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import ConfirmacionRecaudo, { AvisoResultado } from './confirmacion-recaudo.jsx';
 import ImportesVenta from '@/features/ventas/importes-venta';
 import { formatoCOP } from './cliente-gastos';
+import ResumenOrigenes from './resumen-origenes';
 import { useConsultaFinanciera } from './consultas-finanzas';
 import { CampoFecha } from '@/shared/components/campo-fecha';
 import { TablaAdaptable } from '@/shared/components/tabla-adaptable';
@@ -110,7 +111,7 @@ export function useRestaurar(nav, listo) {
 }
 
 const columnasRecibos = [['Recibo'], ['Graduando'], ['Vendedor'], ['Medio'], ['Registro'], ['Valor', true], ['Estado']];
-const columnasVentas = [['Venta'], ['Vendedor'], ['Vendido', true], ['Por verificar', true], ['Saldo', true]];
+const columnasVentas = [['Venta'], ['Origen'], ['Vendido', true], ['Avisado', true], ['Registrado', true], ['Confirmado', true], ['Saldo', true]];
 
 function Listado({ nav, recibos }) {
   const { filtros, actorId, vista, cambiar, abrir } = nav;
@@ -138,8 +139,8 @@ function Listado({ nav, recibos }) {
       {referencia}<span className={apoyo}>{fechaColombiana(fila.created_at)}</span></button>;
     return recibos ? [boton, <span key="persona" className="font-semibold">{fila.nombre || 'Sin nombre'}<span className={apoyo}>{fila.ceremonia}</span></span>,
       fila.vendedor || 'Sin vendedor', fila.medio, fechaColombiana(fila.created_at), formatoCOP(fila.importe_cop), <Estado key="estado" recibo={fila} />] :
-      [boton, <span key="autor">{fila.vendedor}</span>,
-        formatoCOP(fila.precio_cop), formatoCOP(fila.por_verificar_cop), formatoCOP(fila.saldo_cop)];
+      [boton, <span key="autor">{fila.origen === 'portal' ? 'Portal' : <>Vendedor<span className={apoyo}>{fila.vendedor}</span></>}</span>,
+        formatoCOP(fila.precio_cop), formatoCOP(fila.pago_reportado?.importe_cop ?? '0'), formatoCOP(fila.abonado_cop), formatoCOP(fila.recaudado_cop), formatoCOP(fila.saldo_cop)];
   }
   return <div className="space-y-4">
     <Filtros filtros={filtros} recibos={recibos} invalidar={invalidar}
@@ -159,9 +160,10 @@ function Listado({ nav, recibos }) {
 export function BandejaFinanciera({ nav }) {
   const { filtros, contexto, vista } = nav;
   if (vista === 'ventas') return <>
-    <EncabezadoOperativo nivel={1} icono={Wallet} titulo="Ventas y cartera" descripcion="Consulta el saldo y los abonos de cada venta." ayuda={<AyudaModulo id="ventas-finanzas" />}
+    <EncabezadoOperativo nivel={1} icono={Wallet} titulo="Ventas y cartera" descripcion="Quién vendió, lo avisado, lo registrado, lo confirmado y el saldo." ayuda={<AyudaModulo id="ventas-finanzas" />}
       acciones={<Button id="informe-ventas" variant="outline" onClick={() => nav.abrir('ventas', null, 'informe-ventas', true)}>
         <FileSpreadsheet aria-hidden />Informe de ventas</Button>} />
+    <ResumenOrigenes actorId={nav.actorId} periodo={filtros} />
     <Listado nav={nav} />
   </>;
   function elegir(estado) {

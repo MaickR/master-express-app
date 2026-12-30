@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Banknote, Check, ChevronRight, CircleCheck, Clock, FileQuestion, Landmark, X } from 'lucide-react';
 import { z } from 'zod';
 import type { ErrorSesion } from '@/features/acceso/cliente-sesion';
-import { ImagenPrivada } from '@/features/graduandos/imagenes';
+import { ComprobantePrivado } from '@/features/graduandos/imagenes';
 import { MEDIOS } from '@/features/graduandos/compras-contrato';
 import { Volver } from '@/features/graduandos/portal-comun';
 import { fechaLarga } from '@/features/institucion/fechas';
@@ -34,13 +34,13 @@ const listado = z.object({
 });
 const abono = z.object({ id: z.string(), folio: z.string(), fecha: z.string(), importe_cop: pesos, medio: z.string(), recibo: z.string(), confirmado: z.boolean(), registro: z.string().nullable(), unido: z.boolean() });
 const ficha = z.object({ data: resumen.extend({
-  quien_pago: z.string(), fecha_pago: z.string(), con_foto: z.boolean(), revision: z.number().int(), motivo: z.string().nullable(), importe_visto_cop: pesos.nullable(),
+  quien_pago: z.string(), fecha_pago: z.string(), con_foto: z.boolean(), es_pdf: z.boolean(), revision: z.number().int(), motivo: z.string().nullable(), importe_visto_cop: pesos.nullable(),
   ceremonia: z.object({ nombre: z.string(), institucion: z.string(), fecha: z.string(), cancelada: z.boolean() }),
-  compra: z.object({ es_pedido: z.boolean(), paquetes: z.array(z.string()), total_cop: pesos, pagado_cop: pesos, saldo_cop: pesos, maximo_cop: pesos }),
+  compra: z.object({ es_pedido: z.boolean(), paquetes: z.array(z.string()), total_cop: pesos, pagado_cop: pesos, saldo_cop: pesos, maximo_cop: pesos, minimo_cop: pesos, falta_cop: pesos, origen: z.enum(['vendedor', 'portal']) }),
   abonos: z.array(abono), parecidos: z.array(z.object({ folio: z.string(), medio: z.string(), valor_cop: pesos, es: z.enum(['abono', 'aviso']) })),
 }) });
 type Ficha = z.infer<typeof ficha>['data'];
-const respuesta = z.object({ data: z.object({ respuesta: z.string(), folio: z.string().optional(), registrado_cop: pesos.optional(), excedente_cop: pesos.optional(), abono_confirmado: z.boolean().optional() }) });
+const respuesta = z.object({ data: z.object({ respuesta: z.string(), folio: z.string().optional(), registrado_cop: pesos.optional(), excedente_cop: pesos.optional(), falta_cop: pesos.optional(), abono_confirmado: z.boolean().optional() }) });
 type Respuesta = z.infer<typeof respuesta>['data'];
 
 /** Cuántos esperan respuesta. Sale en el Panel Principal. */
@@ -60,18 +60,19 @@ function EstadoPago({ pago }: { pago: Resumen }) {
   }
 }
 
-export default function PagosPorVerificar({ actorId }: { actorId: number }) {
+/** Con `soloLectura`, Administración mira los avisos y sus comprobantes. Solo Finanzas responde. */
+export default function PagosPorVerificar({ actorId, soloLectura = false }: { actorId: number; soloLectura?: boolean }) {
   const [direccion, fijar] = useSearchParams();
   const pago = Number(direccion.get('pago'));
-  const ir = (cambios: Record<string, string | number | undefined>) => fijar(new URLSearchParams(parametros({ vista: 'pagos', ...cambios })));
+  const ir = (cambios: Record<string, string | number | undefined>) => fijar(new URLSearchParams(parametros({ ...(soloLectura ? { seccion: 'pagos-avisados' } : { vista: 'pagos' }), ...cambios })));
   const estado = ['falta_dato', 'resueltos'].includes(direccion.get('estado') ?? '') ? direccion.get('estado') as 'falta_dato' | 'resueltos' : 'por_verificar';
   const buscar = direccion.get('buscar') ?? '';
   const lista = { estado: estado === 'por_verificar' ? undefined : estado, buscar };
-  return pago > 0 ? <Detalle key={pago} actorId={actorId} id={pago} volver={() => ir(lista)} />
-    : <Lista actorId={actorId} vista={estado} buscar={buscar} pagina={Math.max(1, Number(direccion.get('page')) || 1)} ir={ir} />;
+  return pago > 0 ? <Detalle key={pago} actorId={actorId} id={pago} soloLectura={soloLectura} volver={() => ir(lista)} />
+    : <Lista actorId={actorId} soloLectura={soloLectura} vista={estado} buscar={buscar} pagina={Math.max(1, Number(direccion.get('page')) || 1)} ir={ir} />;
 }
 
-function Lista({ actorId, vista, buscar, pagina, ir }: { actorId: number; vista: 'por_verificar' | 'falta_dato' | 'resueltos'; buscar: string; pagina: number; ir: (cambios: Record<string, string | number | undefined>) => void }) {
+function Lista({ actorId, soloLectura, vista, buscar, pagina, ir }: { actorId: number; soloLectura: boolean; vista: 'por_verificar' | 'falta_dato' | 'resueltos'; buscar: string; pagina: number; ir: (cambios: Record<string, string | number | undefined>) => void }) {
   const estado = vista === 'por_verificar' ? undefined : vista;
   const consulta = useQuery({
     queryKey: [CLAVE_PAGOS, actorId, vista, buscar, pagina], queryFn: ({ signal }) => leer(`${RUTA}?${parametros({ vista, buscar, page: pagina })}`, listado, signal),
@@ -80,7 +81,8 @@ function Lista({ actorId, vista, buscar, pagina, ir }: { actorId: number; vista:
   const datos = accesoPerdido(consulta.error) ? undefined : consulta.data;
   const filas = consulta.isPlaceholderData ? undefined : datos?.data;
   return <>
-    <EncabezadoOperativo nivel={1} titulo="Pagos por verificar" icono={Landmark} ayuda={<AyudaModulo id="pagos-por-verificar" />} descripcion="Búscalos en el banco. Solo cuenta el dinero que ya llegó." />
+    {soloLectura ? <EncabezadoOperativo nivel={1} titulo="Pagos avisados" icono={Landmark} ayuda={<AyudaModulo id="pagos-avisados" />} descripcion="Lo que avisaron los graduandos y en qué va. Responde Finanzas." />
+      : <EncabezadoOperativo nivel={1} titulo="Pagos por verificar" icono={Landmark} ayuda={<AyudaModulo id="pagos-por-verificar" />} descripcion="Búscalos en el banco. Solo cuenta el dinero que ya llegó." />}
     <EstadoConsulta consulta={consulta} cargando="Buscando los pagos que avisaron…" />
     {datos && <>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -101,14 +103,14 @@ function Lista({ actorId, vista, buscar, pagina, ir }: { actorId: number; vista:
               <span className="min-w-0 [overflow-wrap:anywhere]"><strong className="block text-lg"><span className="tabular-nums">{formatoCOP(fila.valor_cop)}</span> · {fila.graduando}</strong>
                 <span className="block text-base text-muted-foreground">{fila.folio} · {MEDIOS[fila.medio]} · Comprobante {fila.comprobante}</span>
                 <span className="block text-base text-muted-foreground">Avisó el {fechaColombiana(fila.enviado_en)}{fila.excedente_cop !== '0' && ` · Sobran ${formatoCOP(fila.excedente_cop)}`}</span></span>
-              {vista === 'por_verificar' ? <span className="inline-flex items-center gap-1 text-base font-semibold text-[hsl(var(--interactivo))]">Revisar<ChevronRight aria-hidden="true" className="size-5" /></span> : <EstadoPago pago={fila} />}
+              {vista === 'por_verificar' && !soloLectura ? <span className="inline-flex items-center gap-1 text-base font-semibold text-[hsl(var(--interactivo))]">Revisar<ChevronRight aria-hidden="true" className="size-5" /></span> : <EstadoPago pago={fila} />}
             </button></li>)}</ul>}
       {filas && <Paginador pagina={datos.current_page} ultima={datos.last_page} desde={datos.from} hasta={datos.to} total={datos.total} cambiar={page => ir({ estado, buscar, page })} etiqueta="Páginas de pagos" />}
     </>}
   </>;
 }
 
-function Detalle({ actorId, id, volver }: { actorId: number; id: number; volver: () => void }) {
+function Detalle({ actorId, id, soloLectura, volver }: { actorId: number; id: number; soloLectura: boolean; volver: () => void }) {
   const titulo = useRef<HTMLHeadingElement>(null);
   const consulta = useQuery({
     queryKey: [CLAVE_PAGOS, actorId, 'detalle', id], queryFn: ({ signal }) => leer(`${RUTA}/${id}`, ficha, signal),
@@ -118,16 +120,17 @@ function Detalle({ actorId, id, volver }: { actorId: number; id: number; volver:
   const listo = Boolean(pago);
   useEffect(() => { if (listo) { titulo.current?.focus(); window.scrollTo(0, 0); } }, [listo]);
   return <>
-    <Volver alVolver={volver}>Pagos por verificar</Volver>
+    <Volver alVolver={volver}>{soloLectura ? 'Pagos avisados' : 'Pagos por verificar'}</Volver>
     <EstadoConsulta consulta={consulta} cargando="Abriendo el pago…" />
     {pago && <>
       <EncabezadoOperativo nivel={1} referencia={titulo} titulo={'Pago de ' + formatoCOP(pago.valor_cop)} descripcion={`${pago.graduando} · ${pago.folio}`} />
-      {pago.ceremonia.cancelada && <Aviso tono="aviso">La ceremonia de esta compra fue cancelada. <span className="font-normal">Si el dinero llegó, regístralo igual: queda en su compra para resolver la devolución.</span></Aviso>}
+      {pago.ceremonia.cancelada && <Aviso tono="aviso">La ceremonia de esta compra fue cancelada. {!soloLectura && <span className="font-normal">Si el dinero llegó, regístralo igual: queda en su compra para resolver la devolución.</span>}</Aviso>}
       {pago.parecidos.length > 0 && <Aviso tono="aviso">Ese número de comprobante ya aparece en otro lugar: <span className="font-normal">{pago.parecidos.map(uno => `${uno.es === 'abono' ? 'abono' : 'aviso'} de ${formatoCOP(uno.valor_cop)} en ${uno.folio}, ${uno.medio}`).join('; ')}. Comprueba que no sea el mismo pago.</span></Aviso>}
       <div className="grid gap-4 lg:grid-cols-2">
         <LoReportado actorId={actorId} pago={pago} /><LaCompra pago={pago} />
       </div>
-      {['en_verificacion', 'falta_dato'].includes(pago.estado) ? <Responder key={pago.revision} actorId={actorId} pago={pago} volver={volver} /> : <Resuelto pago={pago} />}
+      {!['en_verificacion', 'falta_dato'].includes(pago.estado) ? <Resuelto pago={pago} />
+        : soloLectura ? <Aviso tono="info">Finanzas todavía no responde. <span className="font-normal">Solo Finanzas confirma si el dinero llegó.</span></Aviso> : <Responder key={pago.revision} actorId={actorId} pago={pago} volver={volver} />}
     </>}
   </>;
 }
@@ -140,8 +143,8 @@ const LoReportado = ({ actorId, pago }: { actorId: number; pago: Ficha }) => <Ta
     <Fila titulo="Día del pago">{fechaLarga(pago.fecha_pago)}</Fila><Fila titulo="Avisó el">{fechaColombiana(pago.enviado_en)}</Fila>
   </dl>
   {pago.motivo && <Aviso tono={pago.estado === 'no_llego' ? 'error' : 'aviso'}>{pago.estado === 'no_llego' ? 'Motivo: ' : 'Le pedimos: '}<span className="font-normal">{pago.motivo}</span></Aviso>}
-  {pago.con_foto ? <ImagenPrivada ruta={`${RUTA}/${pago.id}/comprobante`} clave={[actorId, pago.revision]} alt={'Foto del comprobante ' + pago.comprobante} className="max-h-[28rem] w-full" />
-    : <p className="text-base text-muted-foreground">No agregó foto del comprobante.</p>}
+  {pago.con_foto ? <ComprobantePrivado esPdf={pago.es_pdf} ruta={`${RUTA}/${pago.id}/comprobante`} clave={[actorId, pago.revision]} alt={'Foto del comprobante ' + pago.comprobante} className="max-h-[28rem] w-full" />
+    : <p className="text-base text-muted-foreground">No agregó el comprobante.</p>}
 </Tarjeta>;
 
 function LaCompra({ pago }: { pago: Ficha }) {
@@ -154,7 +157,9 @@ function LaCompra({ pago }: { pago: Ficha }) {
       {([['Total', compra.total_cop], ['Pagado', compra.pagado_cop], ['Saldo', compra.saldo_cop]] as const).map(([nombre, valor], indice) =>
         <div key={nombre} className={'bg-card p-3 ' + (indice === 0 ? 'col-span-2 sm:col-span-1' : '')}><dt className="text-base text-muted-foreground">{nombre}</dt><dd className="font-heading text-lg font-bold tabular-nums">{formatoCOP(valor)}</dd></div>)}
     </dl>
-    {compra.es_pedido && <p className="text-base">Al confirmar, el pedido se convierte en una venta del portal, sin comisión.</p>}
+    {compra.es_pedido && <p className="text-base">Al confirmar, el pedido se convierte en una venta del portal.</p>}
+    {!compra.es_pedido && <p className="text-base">La vendió {compra.origen === 'portal' ? 'el portal' : 'un vendedor'}.</p>}
+    {compra.falta_cop !== '0' && <Aviso tono="aviso">Lo registrado no completa la mitad. <span className="font-normal">Faltan {formatoCOP(compra.falta_cop)}.</span></Aviso>}
     {!compra.es_pedido && compra.maximo_cop !== compra.saldo_cop && <p className="text-base">Hay abonos sin confirmar. Todavía caben <strong className="tabular-nums">{formatoCOP(compra.maximo_cop)}</strong>.</p>}
     <div className="grid gap-2"><h3 className="text-base font-semibold">{compra.es_pedido ? 'Abonos en sus otras compras' : 'Abonos ya registrados'}</h3>
       {pago.abonos.length === 0 ? <p className="text-base text-muted-foreground">Todavía no hay abonos.</p>
@@ -190,6 +195,8 @@ function Responder({ actorId, pago, volver }: { actorId: number; pago: Ficha; vo
     if (error.estado === 409) void cliente.invalidateQueries({ queryKey: [CLAVE_PAGOS, actorId] });
   });
   const compra = pago.compra;
+  const faltan = pago.compra.falta_cop === '0' ? pago.compra.minimo_cop : pago.compra.falta_cop;
+  const cortos = /^\d+$/.test(valor) && BigInt(valor) < BigInt(faltan) ? (BigInt(faltan) - BigInt(valor)).toString() : null;
   const sobran = /^\d+$/.test(valor) && BigInt(valor) > BigInt(compra.maximo_cop) ? (BigInt(valor) - BigInt(compra.maximo_cop)).toString() : null;
   const libres = pago.abonos.filter(uno => !uno.unido);
   const alGuardar = ({ data }: { data: Respuesta }) => {
@@ -197,7 +204,7 @@ function Responder({ actorId, pago, volver }: { actorId: number; pago: Ficha; vo
     // El abono nuevo también mueve recaudos, cartera y panel.
     void cliente.invalidateQueries({ queryKey: [CLAVE_PAGOS, actorId] });
     void cliente.invalidateQueries({ queryKey: ['comercial', actorId] });
-    if (data.respuesta === 'llego') avisar.exito('Pago confirmado', `Quedó en ${data.folio}.${data.excedente_cop && data.excedente_cop !== '0' ? ` Sobran ${formatoCOP(data.excedente_cop)} y están anotados.` : ' El graduando ya ve su saldo nuevo.'}`);
+    if (data.respuesta === 'llego') avisar.exito('Pago confirmado', `Quedó en ${data.folio}.${data.excedente_cop && data.excedente_cop !== '0' ? ` Sobran ${formatoCOP(data.excedente_cop)} y están anotados.` : data.falta_cop && data.falta_cop !== '0' ? ` Faltan ${formatoCOP(data.falta_cop)} para la mitad: el graduando ya lo ve.` : ' El graduando ya ve su saldo nuevo.'}`);
     else if (data.respuesta === 'ya_registrado') avisar.exito('Unido al abono que ya existía', data.abono_confirmado ? 'No se creó otro abono.' : 'Falta confirmar ese abono en Recaudos.');
     else if (data.respuesta === 'falta_dato') avisar.exito('Le pedimos el dato', 'Lo verá en su portal y por correo.');
     else avisar.exito('Reporte cerrado', 'El saldo sigue igual. Verá el motivo en su portal y por correo.');
@@ -220,7 +227,7 @@ function Responder({ actorId, pago, volver }: { actorId: number; pago: Ficha; vo
       <CampoValor className="max-w-md" etiqueta="Valor que ves en el banco" valor={valor} error={errores.valor ?? envio.errores.valor} disabled={quieto} alCambiar={nuevo => { cambiarValor(nuevo); marcar(actual => ({ ...actual, valor: undefined })); }} />
       <div className="grid gap-2"><label className="flex min-h-12 cursor-pointer items-start gap-3 text-base">
         <input type="checkbox" checked={visto} onChange={evento => { marcarVisto(evento.target.checked); marcar(actual => ({ ...actual, visto: undefined })); }} className="mt-0.5 size-6 shrink-0 accent-[hsl(var(--primary))]" aria-invalid={Boolean(errores.visto)} />
-        <span>Lo vi en la cuenta de Master Express. La foto del comprobante no basta.</span></label>
+        <span>Lo vi en la cuenta de Master Express. El comprobante no basta.</span></label>
         {errores.visto && <p role="alert" className="text-sm font-medium text-error">{errores.visto}</p>}</div>
     </fieldset>
     {!conDialogo && envio.aviso && <Aviso tono={envio.incierto ? 'aviso' : 'error'}>{envio.aviso}</Aviso>}
@@ -233,7 +240,7 @@ function Responder({ actorId, pago, volver }: { actorId: number; pago: Ficha; vo
       </>}
     </div>
     <Confirmacion abierta={pregunta === 'llego'} cambiar={abierta => { if (!abierta) preguntar(null); }} titulo={`¿Confirmar ${formatoCOP(valor || '0')}?`} accion="Confirmar pago" confirmar={() => responder(llego)}
-      descripcion={[`Se registra como abono de ${pago.graduando} en ${pago.folio}.`, valor !== pago.valor_cop && `Reportó ${formatoCOP(pago.valor_cop)}, se registra lo que llegó.`, sobran && `Sobran ${formatoCOP(sobran)} y quedan anotados.`].filter(Boolean).join(' ')} />
+      descripcion={[`Se registra como abono de ${pago.graduando} en ${pago.folio}.`, valor !== pago.valor_cop && `Reportó ${formatoCOP(pago.valor_cop)}, se registra lo que llegó.`, cortos && `Quedan faltando ${formatoCOP(cortos)} y el graduando lo verá.`, sobran && `Sobran ${formatoCOP(sobran)} y quedan anotados.`].filter(Boolean).join(' ')} />
     <Confirmacion abierta={pregunta === 'sobra'} cambiar={abierta => { if (!abierta) preguntar(null); }} titulo="Esta venta ya tiene todo su valor registrado" accion="Es otro pago: anotar que sobra"
       descripcion={`Mira si el vendedor ya registró este mismo pago. Si es el mismo, cancela y responde «Ya estaba registrado». Si es otro dinero, los ${formatoCOP(valor || '0')} quedan anotados como sobrante.`} confirmar={() => responder({ ...llego, todo_excedente: true })} />
     <Dialogo abierto={conDialogo} cerrar={() => preguntar(null)} bloqueado={quieto}

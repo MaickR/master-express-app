@@ -109,6 +109,11 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
     if (verificando && !enviandoCodigo && registro.solicitado === correo) campoCodigo.current?.focus();
   }, [verificando, enviandoCodigo, registro.solicitado, correo]);
 
+  // El campo está deshabilitado mientras se envía: el foco vuelve cuando se puede escribir otra vez.
+  useEffect(() => {
+    if (errorCodigo && !registro.ocupado) campoCodigo.current?.focus();
+  }, [errorCodigo, registro.ocupado]);
+
   const actualizar = (id: CampoRegistro['id'], escrito: string) => {
     const valor = id === 'numeroDocumento' && esPasaporte(datos.tipoDocumento) ? escrito.toUpperCase() : escrito;
     const error = errorDeEntrada(id, valor, datos.tipoDocumento);
@@ -227,7 +232,6 @@ export default function RegistroVistaPrevia({ vista }: { vista: VistaRegistro })
     } else if (resultado instanceof ErrorSesion) {
       if (resultado.estado === 422) {
         establecerErrorCodigo('El código no es válido o venció. Revisa el último correo o solicita otro código.');
-        requestAnimationFrame(() => campoCodigo.current?.focus());
       } else {
         establecerAviso(avisoDeRegistro(resultado));
       }

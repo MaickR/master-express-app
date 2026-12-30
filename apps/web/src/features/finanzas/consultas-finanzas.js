@@ -25,12 +25,13 @@ const abono = z.object({
   vendedor: z.string().nullish(), folio: z.string().nullish(),
 });
 const venta = z.object({
-  id: z.string().uuid(), folio: z.string().nullish(), precio_cop: pesos, saldo_cop: pesos, por_verificar_cop: pesos,
+  id: z.string().uuid(), folio: z.string().nullish(), precio_cop: pesos, saldo_cop: pesos, por_verificar_cop: pesos, abonado_cop: pesos, recaudado_cop: pesos, origen: z.enum(['vendedor', 'portal']),
+  pago_reportado: z.object({ cantidad, importe_cop: pesos }).nullish(),
   lineas: z.array(z.object({ nombre_paquete: z.string() })).nonempty(),
 });
 const pagina = fila => z.object({ current_page: cantidad, last_page: cantidad, total: cantidad, data: z.array(fila) });
 const detalle = venta.extend({
-  abonado_cop: pesos, recaudado_cop: pesos, maximo_cop: pesos,
+  maximo_cop: pesos,
   recibos: pagina(abono.extend({ registrado_por: cantidad, registrador: z.string() })),
 });
 

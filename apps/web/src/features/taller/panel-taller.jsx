@@ -1,24 +1,25 @@
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Boxes, CalendarDays, Factory, Home } from 'lucide-react';
+import { Boxes, CalendarDays, Factory, Home, ScrollText, Shirt } from 'lucide-react';
 import PanelOperativo from '@/shared/components/PanelOperativo';
 import { Agenda, FichaCeremonia } from './ceremonias-taller';
 import { useTaller } from './cliente-taller';
-import { AvisoEnPagina, cerrarConfirmacion, contarPendientes, PendientesDeComprobar, useConfirmacionesDe } from './escritura-taller';
+import { cerrarConfirmacion, contarPendientes, PendientesDeComprobar, useConfirmacionesDe } from './escritura-taller';
 import { HacerPrenda } from './hacer-taller';
 import { HoyTaller } from './hoy-taller';
 import { BodegaTaller } from './inventario-taller';
 import { ColaProduccion } from './produccion-taller';
 
-const grupos = [{
-  id: 'trabajo',
-  destinos: [
-    { id: 'panel', label: 'Hoy', icon: Home },
-    { id: 'ceremonias', label: 'Ceremonias', icon: CalendarDays },
-    { id: 'produccion', label: 'Producción', icon: Factory },
-    { id: 'inventario', label: 'Bodega', icon: Boxes },
-  ],
-}];
+const grupos = [
+  { id: 'hoy', destinos: [{ id: 'panel', label: 'Hoy', icon: Home }] },
+  { id: 'trabajo', destinos: [{ id: 'ceremonias', label: 'Ceremonias', icon: CalendarDays }] },
+  { id: 'produccion', destinos: [{ id: 'produccion', label: 'Producción', icon: Factory }] },
+  { id: 'bodega', label: 'Bodega', icon: Boxes, destinos: [
+    { id: 'inventario', label: 'Existencias', icon: Boxes },
+    { id: 'inventario/historial', label: 'Historial', icon: ScrollText },
+    { id: 'inventario/prendas', label: 'Prendas', icon: Shirt },
+  ] },
+];
 
 // * Enlaces guardados antes de que Inventario se llamara Bodega.
 const vistasAnteriores = { movimientos: 'historial', ubicaciones: 'existencias', articulos: 'prendas' };
@@ -84,10 +85,9 @@ export default function PanelTaller({ identidad }) {
     return actualizar({ trabajo: '', paso: '', desde: '', cifra: '' });
   }
 
-  return <PanelOperativo grupos={grupos} activo={seccion} rol="Taller" codigoRol="inventario" nombre={identidad.nombre} avisoAlCerrar={avisoAlCerrar}
-    alSeleccionar={id => { origen.current = {}; ir({ seccion: id === 'panel' ? '' : id }); }}>
+  return <PanelOperativo grupos={grupos} activo={seccion === 'inventario' && ['historial', 'prendas'].includes(vista) ? 'inventario/' + vista : seccion} rol="Taller" codigoRol="inventario" nombre={identidad.nombre} avisoAlCerrar={avisoAlCerrar}
+    alSeleccionar={id => { origen.current = {}; const [destino, dentro] = id.split('/'); ir({ seccion: destino === 'panel' ? '' : destino, vista: dentro }); }}>
     <div className="panel-pagina space-y-4">
-      <AvisoEnPagina />
       <PendientesDeComprobar actorId={identidad.id} />
       <div key={destinoActual} className="aparece space-y-4">
         {seccion === 'panel' && <HoyTaller identidad={identidad} consulta={panel} titulo={titulo} cifra={leer('cifra')} ir={ir} actualizar={actualizar} />}

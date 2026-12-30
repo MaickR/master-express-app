@@ -87,6 +87,7 @@ export function useEnvio<T>(alFallar?: (error: ErrorSesion) => boolean | void) {
     enviarSinClave: (ejecutar: () => Promise<T>, alLograr: Envio<T>['alLograr']) => despachar({ cuerpo: {}, ejecutar, alLograr }),
     reintentar: () => { if (ultimo.current) void despachar(ultimo.current); },
     limpiar: () => { ultimo.current = null; marcarIncierto(false); avisar(''); marcarErrores({}); },
-    quitarError: (campo: string) => marcarErrores(actual => Object.fromEntries(Object.entries(actual).filter(([clave]) => clave !== campo))),
+    /** Al corregir un campo se van su error y el aviso general, que ya no describe lo escrito. */
+    quitarError: (campo: string) => { avisar(''); marcarErrores(actual => Object.fromEntries(Object.entries(actual).filter(([clave]) => clave !== campo))); },
   };
 }

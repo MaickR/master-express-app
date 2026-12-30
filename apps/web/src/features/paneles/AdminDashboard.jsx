@@ -1,9 +1,8 @@
-import { useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Users, CalendarDays, DollarSign, GraduationCap,
   Shield, Factory,
-  ClipboardList, BarChart3, Wallet, PiggyBank, Home, Mail, Trash2,
+  ClipboardList, BarChart3, FileSpreadsheet, Landmark, Package, Wallet, PiggyBank, Home, Mail, Trash2,
   ArrowUpRight, Building2, Inbox, Link2, Boxes, QrCode, UserRoundCheck
 } from "lucide-react";
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
@@ -31,64 +30,68 @@ import AdminSolicitudes from "@/features/institucion/admin-solicitudes";
 import AdminInstituciones from "@/features/institucion/admin-instituciones";
 import VinculacionGraduandos from "@/features/paneles/VinculacionGraduandos.jsx";
 import MediosDePago from './medios-de-pago';
+import PagosPorVerificar from '@/features/finanzas/pagos-por-verificar';
+import { paneles } from '@/features/acceso/destinos';
 import GraduandosPorUnir from '@/features/graduandos/admin-por-unir';
 import ConcesionesTaller from "@/features/taller/concesiones-taller";
 import SupervisionTaller from "@/features/taller/supervision-taller";
 import InventarioAdminTaller from "@/features/taller/inventario-admin-taller";
 
-const TABS = [
-  { id: "panel",         label: "Panel Principal",     icon: Home,          group: "inicio" },
-  { id: "eventos",       label: "Eventos",              icon: CalendarDays,  group: "gestion" },
-  { id: "precios",       label: "Paquetes",             icon: DollarSign,    group: "gestion" },
-  { id: "medios-de-pago", label: "Medios de pago",      icon: QrCode,        group: "financiero" },
-  { id: "gastos",        label: "Gastos",               icon: Wallet,        group: "financiero" },
-  { id: "resumen",       label: "Resumen Financiero",   icon: PiggyBank,     group: "financiero" },
-  { id: "registros",     label: "Registros de Graduandos", icon: ClipboardList, group: "datos" },
-  { id: "reportes",      label: "Reportes",                icon: BarChart3,     group: "datos" },
-  { id: "exportar",      label: "Exportar a Excel",        icon: ClipboardList, group: "datos" },
-  { id: "cuentas-internas", label: "Cuentas internas",       icon: Shield,        group: "gestion" },
-  { id: "acceso-taller", label: "Acceso de Taller", icon: Shield, group: "gestion" },
-  { id: "produccion-taller", label: "Producción de Taller", icon: Factory, group: "gestion" },
-  { id: "inventario-taller", label: "Inventario de Taller", icon: Boxes, group: "gestion" },
-  { id: "solicitudes-institucionales", label: "Solicitudes de instituciones", icon: Inbox, group: "gestion" },
-  { id: "instituciones-activas", label: "Instituciones", icon: Building2, group: "gestion" },
-  { id: "asignaciones", label: "Asignaciones de vendedores", icon: Link2, group: "gestion" },
-  { id: "graduandos-por-unir", label: "Graduandos por unir", icon: UserRoundCheck, group: "gestion" },
-  { id: "vinculacion-graduandos", label: "Vinculación de cuentas de graduandos", icon: Link2, group: "gestion" },
-  { id: "correos",         label: "Comunicaciones", icon: Mail,          group: "datos" },
-  { id: "papelera",        label: "Papelera",             icon: Trash2,        group: "datos" },
+const grupos = [
+  { id: "inicio", destinos: [{ id: "panel", label: "Inicio", icon: Home }] },
+  { id: "graduaciones", label: "Graduaciones", icon: CalendarDays, destinos: [
+    { id: "eventos", label: "Eventos", icon: CalendarDays },
+    { id: "solicitudes-institucionales", label: "Solicitudes", icon: Inbox },
+    { id: "instituciones-activas", label: "Instituciones", icon: Building2 },
+    { id: "asignaciones", label: "Asignaciones", icon: Link2 },
+  ] },
+  { id: "graduandos", label: "Graduandos", icon: GraduationCap, destinos: [
+    { id: "registros", label: "Registros", icon: ClipboardList },
+    { id: "graduandos-por-unir", label: "Por unir", icon: UserRoundCheck },
+    { id: "vinculacion-graduandos", label: "Cuentas de acceso", icon: Link2 },
+  ] },
+  { id: "ventas", label: "Ventas y pagos", icon: DollarSign, destinos: [
+    { id: "precios", label: "Paquetes", icon: Package },
+    { id: "medios-de-pago", label: "Medios de pago", icon: QrCode },
+    { id: "pagos-avisados", label: "Pagos avisados", icon: Landmark },
+  ] },
+  { id: "dinero", label: "Dinero", icon: Wallet, destinos: [
+    { id: "gastos", label: "Gastos", icon: Wallet },
+    { id: "resumen", label: "Resumen", icon: PiggyBank },
+  ] },
+  { id: "taller", label: "Taller", icon: Factory, destinos: [
+    { id: "produccion-taller", label: "Producción", icon: Factory },
+    { id: "inventario-taller", label: "Inventario", icon: Boxes },
+    { id: "acceso-taller", label: "Acceso", icon: Shield },
+  ] },
+  { id: "equipo", label: "Equipo y datos", icon: Users, destinos: [
+    { id: "cuentas-internas", label: "Cuentas internas", icon: Shield },
+    { id: "reportes", label: "Reportes", icon: BarChart3 },
+    { id: "exportar", label: "Exportar", icon: FileSpreadsheet },
+    { id: "correos", label: "Comunicaciones", icon: Mail },
+    { id: "papelera", label: "Papelera", icon: Trash2 },
+  ] },
 ];
-
-const GROUPS = [
-  { id: "inicio",      label: "Inicio" },
-  { id: "gestion",     label: "Gestión" },
-  { id: "financiero",  label: "Financiero" },
-  { id: "datos",       label: "Datos" },
-];
-
-const gruposNavegacion = GROUPS.map(grupo => ({
-  ...grupo, destinos: TABS.filter(tab => tab.group === grupo.id),
-}));
+const secciones = grupos.flatMap(grupo => grupo.destinos);
+// * Estas pantallas ya traen su propio título de primer nivel.
+const conTitulo = ["panel", "cuentas-internas", "acceso-taller", "produccion-taller", "inventario-taller", "medios-de-pago", "pagos-avisados"];
 
 /** @param {{ identidad: import('@/features/acceso/cliente-sesion').Identidad }} props */
 export default function AdminDashboard({ identidad }) {
-  const retorno = useLocation().state?.retornoPerfil;
-  const [activeTab, setActiveTab] = useState(TABS.some(tab => tab.id === retorno?.seccion) ? retorno.seccion : "panel");
-  const [filtroPendiente, fijarFiltroPendiente] = useState(retorno?.filtroPendiente ?? "");
-  const [etiquetasContexto, fijarEtiquetasContexto] = useState(retorno?.etiquetasContexto);
-  const [origenEvento, fijarOrigenEvento] = useState(retorno?.origenEvento ?? null);
-  const [regresoEvento, fijarRegresoEvento] = useState(retorno?.regresoEvento ?? null);
+  // La sección va en la dirección; el filtro con que se abrió, en el historial. Los dos resisten recargar y volver atrás.
+  const ubicacion = useLocation();
+  const irA = useNavigate();
+  const pedida = new URLSearchParams(ubicacion.search).get("seccion");
+  const seccion = secciones.find(destino => destino.id === pedida) ?? secciones[0];
+  const activeTab = seccion.id;
+  const { filtro: filtroPendiente = "", etiquetas: etiquetasContexto, origenEvento = null, regresoEvento = null } = ubicacion.state ?? {};
   const conexion = useEstadoConexion();
   const resumen = usarResumen(identidad.id);
   const sincronizacion = useCopiaAdministrativa(identidad.id, conexion.conectado, resumen.isSuccess ? resumen.data : null);
   const contexto = typeof filtroPendiente === 'object' ? filtroPendiente : undefined;
-  const activeTabDef = TABS.find(t => t.id === activeTab);
+  const abrir = (destino, estado) => irA(paneles.administrador.ruta + (destino === "panel" ? "" : "?seccion=" + destino), { state: estado });
   function navegar(destino, filtro = "", origen = null, etiquetas) {
-    fijarOrigenEvento(origen);
-    fijarEtiquetasContexto(etiquetas);
-    fijarRegresoEvento(null);
-    fijarFiltroPendiente(filtro);
-    setActiveTab(destino);
+    abrir(destino, { filtro, etiquetas, origenEvento: origen });
     if (filtro && typeof filtro === 'object') {
       requestAnimationFrame(() => document.querySelector('#contenido-panel [data-titulo-operativo]')?.focus());
     }
@@ -101,6 +104,7 @@ export default function AdminDashboard({ identidad }) {
       case "eventos":         return <GestionEventos actorId={identidad.id} estadoInicial={contexto ? "" : filtroPendiente} ambitoInicial={contexto} navegar={navegar} regreso={regresoEvento} />;
       case "precios":         return <GestionPrecios actorId={identidad.id} />;
       case "medios-de-pago":  return <MediosDePago actorId={identidad.id} />;
+      case "pagos-avisados":  return <PagosPorVerificar actorId={identidad.id} soloLectura />;
       case "gastos":          return <GestionGastos actorId={identidad.id} contexto={contexto} />;
       case "resumen":         return <ResumenFinanciero actorId={identidad.id} navegar={navegar} atencionInicial={filtroPendiente} />;
       case "registros":       return <GestionGraduandos actorId={identidad.id} contexto={contexto} etiquetasContexto={etiquetasContexto} />;
@@ -122,16 +126,12 @@ export default function AdminDashboard({ identidad }) {
   };
 
   return (
-    <PanelOperativo grupos={gruposNavegacion} activo={activeTab} rol="Administrador" codigoRol="administrador" nombre={identidad.nombre}
-      estadoRetornoPerfil={{ retornoPerfil: { seccion: activeTab, filtroPendiente, etiquetasContexto, origenEvento, regresoEvento } }}
+    <PanelOperativo grupos={grupos} activo={activeTab} rol="Administrador" codigoRol="administrador" nombre={identidad.nombre}
       alSeleccionar={navegar} sincronizacion={sincronizacion}>
       <div className="panel-pagina">
         {origenEvento && conexion.red && !conexion.apiInaccesible && <button type="button" className="panel-accion mb-4"
-          onClick={() => {
-            navegar('eventos');
-            fijarRegresoEvento(origenEvento);
-          }}>Volver al detalle del evento</button>}
-        {activeTab !== "panel" && activeTab !== "cuentas-internas" && activeTab !== "acceso-taller" && activeTab !== "produccion-taller" && activeTab !== "inventario-taller" && activeTab !== "medios-de-pago" && <h1 className="sr-only" tabIndex={-1}>{activeTabDef?.label}</h1>}
+          onClick={() => abrir('eventos', { regresoEvento: origenEvento })}>Volver al detalle del evento</button>}
+        {!conTitulo.includes(activeTab) && <h1 className="sr-only" tabIndex={-1}>{seccion.label}</h1>}
         {conexion.red && !conexion.apiInaccesible ? renderContent() : <ConsultaAdministrativaLocal copia={sincronizacion.copia} />}
       </div>
     </PanelOperativo>

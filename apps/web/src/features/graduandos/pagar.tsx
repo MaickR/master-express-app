@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, Clock, Copy, Download, Landmark } from 'lucide-react';
+import { ArrowUpRight, Check, Clock, Copy, Download, Landmark, MessageCircle } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
-import { hoyEnColombia } from '@/features/institucion/fechas';
+import { fechaLarga, hoyEnColombia } from '@/features/institucion/fechas';
 import { accesoPerdido, enviar, leer, useEnvio } from '@/features/institucion/peticiones-http';
 import { AccionesEnvio, Aviso, Boton, Campo, CampoFecha, CampoLista, CampoValor, EstadoConsulta, Opciones, Vacio } from '@/features/institucion/piezas';
 import { Pasos } from '@/features/institucion/portal-comun';
@@ -10,13 +10,14 @@ import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/compos
 import { cn } from '@/shared/lib/utils';
 import { buttonVariants } from '@/shared/ui/button';
 import { avisar } from '@/shared/utils/avisar';
-import { destinos, guardado, MEDIOS, mediosPortal, mitad, type Compras, type Medio, type Reporte } from './compras-contrato';
+import { destinos, enCamino, guardado, MEDIOS, mediosPortal, nombreDeVenta, type Compras, type Destino, type Medio, type Reporte } from './compras-contrato';
 import { CampoImagen, useImagenPrivada, type ImagenElegida } from './imagenes';
 import { CLAVE_GRADUANDO, Volver, type Portal } from './portal-comun';
 
 const marco = 'grid gap-5 rounded-xl border border-border bg-card p-4 sm:p-6';
 const valido = (valor: string) => /^[1-9]\d{0,9}$/.test(valor);
-const aMiCompra = (portal: Portal) => portal.ir({ seccion: 'compra' });
+const permitido = (valor: string, { minimo, maximo }: Destino) => valido(valor) && BigInt(valor) >= BigInt(minimo) && BigInt(valor) <= BigInt(maximo);
+const aMisPagos = (portal: Portal) => portal.ir({ seccion: 'pagos' });
 const useMedios = (portal: Portal) => useQuery({
   queryKey: [CLAVE_GRADUANDO, portal.actorId, 'medios'], queryFn: ({ signal }) => leer('/api/mi-graduacion/medios-de-pago', mediosPortal, signal),
   retry: false, networkMode: 'always', refetchOnWindowFocus: 'always',
@@ -29,23 +30,25 @@ export function Pagar({ portal, compras }: { portal: Portal; compras: Compras })
   const titulo = useRef<HTMLHeadingElement>(null);
   const anterior = useRef(paso);
   useEffect(() => { if (anterior.current !== paso) { anterior.current = paso; titulo.current?.focus(); window.scrollTo(0, 0); } }, [paso]);
-  if (!destino || !compras.se_puede_pagar) return <>
-    <Volver alVolver={() => aMiCompra(portal)}>Mi compra</Volver>
-    <EncabezadoOperativo nivel={1} titulo="Pagar" referencia={portal.titulo} descripcion="Tu compra y tus pagos están en Mi compra." />
-    <Vacio icono={Landmark} titulo={compras.se_puede_pagar ? 'Aquí no hay nada por pagar' : 'Todavía no se puede pagar por aquí'}>
-      {compras.se_puede_pagar ? 'Puede que ya esté pagado o que el pedido se haya cerrado.' : 'Master Express está preparando los datos para pagar.'}
-      <Boton onClick={() => aMiCompra(portal)}>Ver mi compra</Boton>
+  const verificando = destino && enCamino(destino.reportes).length > 0;
+  if (!destino || verificando || !compras.se_puede_pagar) return <>
+    <Volver alVolver={() => aMisPagos(portal)}>Mis pagos</Volver>
+    <EncabezadoOperativo nivel={1} titulo="Pagar" referencia={portal.titulo} descripcion="Lo que falta y lo que ya pagaste está en Mis pagos." />
+    <Vacio icono={Landmark} titulo={verificando ? 'Ya hay un pago en verificación' : compras.se_puede_pagar ? 'Aquí no hay nada por pagar' : 'Todavía no se puede pagar por aquí'}>
+      {verificando ? 'No pagues otra vez. Te contamos aquí cuando encontremos el dinero.' : compras.se_puede_pagar ? 'Puede que ya esté pagado o que el pedido se haya cerrado.' : 'Master Express está preparando los datos para pagar.'}
+      <Boton onClick={() => aMisPagos(portal)}>Ver mis pagos</Boton>
     </Vacio>
   </>;
   const escrito = portal.valor('valor');
-  const valor = valido(escrito) ? escrito : destino.saldo;
-  const ir = (a: number, nuevo = valor) => portal.ir({ seccion: 'compra', pagar: destino.clave, paso: a > 1 ? a : undefined, valor: nuevo === destino.saldo ? undefined : nuevo });
+  // * La dirección no decide el valor: fuera de lo permitido se vuelve al total.
+  const valor = permitido(escrito, destino) ? escrito : destino.maximo;
+  const ir = (a: number, nuevo = valor) => portal.ir({ seccion: 'pagos', pagar: destino.clave, paso: a > 1 ? a : undefined, valor: nuevo === destino.maximo ? undefined : nuevo });
   return <>
-    <Volver alVolver={() => aMiCompra(portal)}>Mi compra</Volver>
-    <EncabezadoOperativo nivel={1} titulo={'Pagar ' + destino.nombre} referencia={portal.titulo} descripcion={(destino.esPedido ? 'Pedido ' : 'Compra ') + destino.folio} />
+    <Volver alVolver={() => aMisPagos(portal)}>Mis pagos</Volver>
+    <EncabezadoOperativo nivel={1} titulo={'Pagar ' + destino.nombre} referencia={portal.titulo} descripcion={fechaLarga(destino.fecha)} />
     <Pasos nombres={['Valor', 'Pagar', 'Avisar']} actual={paso - 1} />
-    {paso === 1 ? <Cuanto saldo={destino.saldo} completo={destino.esPedido} inicial={valor} titulo={titulo} seguir={nuevo => ir(2, nuevo)} />
-      : paso === 2 ? <Datos portal={portal} valor={valor} folio={destino.folio} titulo={titulo} atras={() => ir(1)} seguir={() => ir(3)} />
+    {paso === 1 ? <Cuanto destino={destino} inicial={valor} titulo={titulo} seguir={nuevo => ir(2, nuevo)} />
+      : paso === 2 ? <Datos portal={portal} valor={valor} destino={destino} titulo={titulo} atras={() => ir(1)} seguir={() => ir(3)} />
         : <section className={marco}>
           <h2 ref={titulo} tabIndex={-1} className="font-heading text-xl font-semibold outline-none">Cuéntanos del pago</h2>
           <Formulario portal={portal} valor={valor} ruta="/api/mi-graduacion/reportes" destino={destino.cuerpo} atras={() => ir(2)} />
@@ -55,32 +58,39 @@ export function Pagar({ portal, compras }: { portal: Portal; compras: Compras })
 
 type Titulo = { titulo: React.RefObject<HTMLHeadingElement> };
 
-function Cuanto({ saldo, completo, inicial, titulo, seguir }: Titulo & { saldo: string; completo: boolean; inicial: string; seguir: (valor: string) => void }) {
-  const media = completo ? null : mitad(saldo);
-  const conocido = inicial === saldo || inicial === media;
+/** El primer pago va de la mitad al total. Después, solo el saldo completo. */
+function Cuanto({ destino, inicial, titulo, seguir }: Titulo & { destino: Destino; inicial: string; seguir: (valor: string) => void }) {
+  const { minimo, maximo, falta } = destino;
+  const unico = minimo === maximo;
+  const conocido = inicial === maximo || inicial === minimo;
   const [elegido, elegir] = useState(inicial);
   const [otro, escribir] = useState(conocido ? '' : inicial);
   const [error, avisarError] = useState('');
-  const opciones = [{ valor: saldo, etiqueta: 'Todo: ' + formatoCOP(saldo), detalle: 'Completas el pago' }, ...(media ? [{ valor: media, etiqueta: 'La mitad: ' + formatoCOP(media), detalle: 'Queda saldo pendiente' }] : [])];
+  const opciones = [{ valor: maximo, etiqueta: 'Todo: ' + formatoCOP(maximo), detalle: 'Completas el pago' },
+    ...(unico ? [] : [{ valor: minimo, etiqueta: (falta === '0' ? 'La mitad: ' : 'Lo que falta para la mitad: ') + formatoCOP(minimo), detalle: 'Después pagas el resto en un solo pago' }])];
   return <form noValidate className={marco} onSubmit={evento => {
     evento.preventDefault();
     const valor = otro || elegido;
-    if (!valido(valor) || (BigInt(valor) < 1000n && valor !== saldo)) avisarError('Escribe un valor desde $1.000.');
-    else if (BigInt(valor) > BigInt(saldo)) avisarError(`Solo debes ${formatoCOP(saldo)}.`);
-    else seguir(valor);
+    if (permitido(valor, destino)) seguir(valor);
+    else avisarError(`Escribe un valor entre ${formatoCOP(minimo)} y ${formatoCOP(maximo)}.`);
   }}>
-    <h2 ref={titulo} tabIndex={-1} className="font-heading text-xl font-semibold outline-none">¿Cuánto vas a pagar?</h2>
-    <Opciones etiqueta="Elige un valor" valor={otro ? '' : elegido} opciones={opciones} alElegir={valor => { elegir(valor); escribir(''); avisarError(''); }} />
-    {!completo && <CampoValor etiqueta="Otro valor" valor={otro} error={error} alCambiar={valor => { escribir(valor); avisarError(''); }} />}
+    <h2 ref={titulo} tabIndex={-1} className="font-heading text-xl font-semibold outline-none">{unico ? 'Vas a pagar el saldo completo' : '¿Cuánto vas a pagar?'}</h2>
+    {falta !== '0' && <Aviso tono="aviso">Lo que llegó no completó la mitad. <span className="font-normal">Faltan {formatoCOP(falta)}.</span></Aviso>}
+    {unico ? <p className="font-heading text-4xl font-bold tabular-nums">{formatoCOP(maximo)}</p> : <>
+      <Opciones etiqueta="Elige un valor" valor={otro ? '' : elegido} opciones={opciones} alElegir={valor => { elegir(valor); escribir(''); avisarError(''); }} />
+      <CampoValor etiqueta="Otro valor" valor={otro} error={error} ayuda={`Entre ${formatoCOP(minimo)} y ${formatoCOP(maximo)}`} alCambiar={valor => { escribir(valor); avisarError(''); }} />
+    </>}
     <div className="acciones"><Boton type="submit">Continuar</Boton></div>
   </form>;
 }
+
+const copiar = (texto: string) => { void Promise.resolve().then(() => navigator.clipboard.writeText(texto)).then(() => avisar.exito('Copiado', 'Pégalo en la app de tu banco.'), () => avisar.info('No se pudo copiar', 'Cópialo a mano: ' + texto)); };
 
 function Copiar({ etiqueta, valor, copia }: { etiqueta: string; valor: string; copia: string }) {
   return <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 first:border-t-0">
     <div className="min-w-0"><p className="text-base text-muted-foreground">{etiqueta}</p><p className="text-lg font-semibold tabular-nums [overflow-wrap:anywhere]">{valor}</p></div>
     <button type="button" aria-label={'Copiar ' + etiqueta.toLocaleLowerCase('es-CO')} className={cn(buttonVariants({ variant: 'outline' }), 'min-h-12 text-base')}
-      onClick={() => { void Promise.resolve().then(() => navigator.clipboard.writeText(copia)).then(() => avisar.exito('Copiado', 'Pégalo en la app de tu banco.'), () => avisar.info('No se pudo copiar', 'Cópialo a mano: ' + copia)); }}>
+      onClick={() => copiar(copia)}>
       <Copy aria-hidden="true" className="size-5" />Copiar
     </button>
   </div>;
@@ -97,7 +107,10 @@ function Qr({ portal, medio, titular }: { portal: Portal; medio: number; titular
   </div>;
 }
 
-function Datos({ portal, valor, folio, titulo, atras, seguir }: Titulo & { portal: Portal; valor: string; folio: string; atras: () => void; seguir: () => void }) {
+const enlaceWhatsApp = (numero: string, valor: string, destino: Destino) => `https://wa.me/57${numero}?text=`
+  + encodeURIComponent(`Hola. Quiero hablar del pago de ${destino.nombre}. Valor: ${formatoCOP(valor)}. Referencia: ${destino.folio}.`);
+
+function Datos({ portal, valor, destino, titulo, atras, seguir }: Titulo & { portal: Portal; valor: string; destino: Destino; atras: () => void; seguir: () => void }) {
   const consulta = useMedios(portal);
   const medios = accesoPerdido(consulta.error) ? undefined : consulta.data?.data;
   const cuenta = medios?.cuenta;
@@ -112,12 +125,17 @@ function Datos({ portal, valor, folio, titulo, atras, seguir }: Titulo & { porta
           <div>
             {cuenta && <Copiar etiqueta={`Cuenta ${cuenta.tipo_cuenta === 'ahorros' ? 'de ahorros' : 'corriente'}, ${cuenta.banco}`} valor={cuenta.numero} copia={cuenta.numero} />}
             <Copiar etiqueta="Valor" valor={formatoCOP(valor)} copia={valor} />
-            <Copiar etiqueta="Escribe en la descripción" valor={folio} copia={folio} />
           </div>
+          <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground"><span>Referencia para el banco: {destino.folio}</span>
+            <button type="button" className="min-h-11 font-semibold text-[hsl(var(--interactivo))] underline underline-offset-4" onClick={() => copiar(destino.folio)}>Copiar la referencia</button></div>
           {cuenta && <p className="text-base">A nombre de <strong>{cuenta.titular}</strong>. Si tu banco muestra otro nombre, no pagues y avísale a Master Express.</p>}
           {medios.enlace && <div className="grid gap-2 border-t border-border pt-4">
             <p className="text-base">{cuenta ? '¿Prefieres pagar con tarjeta?' : 'Paga con el enlace.'} Se abre en otra página. Escribe allá el valor.</p>
             <a href={medios.enlace} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: 'outline' }), 'min-h-12 w-full text-base sm:w-fit')}><ArrowUpRight aria-hidden="true" className="size-5" />Abrir el enlace de pago</a>
+          </div>}
+          {medios.whatsapp && <div className="grid gap-2 border-t border-border pt-4">
+            <p className="text-base">¿Tienes una duda? Escribir no reemplaza el aviso: después de pagar, toca «Ya pagué».</p>
+            <a href={enlaceWhatsApp(medios.whatsapp, valor, destino)} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: 'outline' }), 'min-h-12 w-full text-base sm:w-fit')}><MessageCircle aria-hidden="true" className="size-5" />Escribir por WhatsApp</a>
           </div>}
         </div>
       </div>
@@ -139,6 +157,7 @@ function Formulario({ portal, valor: inicial, ruta, destino, atras, anterior }: 
   const [quien, cambiarQuien] = useState(anterior?.quien_pago ?? '');
   const [fecha, cambiarFecha] = useState(anterior?.fecha_pago ?? hoyEnColombia());
   const [imagen, cambiarImagen] = useState<ImagenElegida | null>(null);
+  const faltaArchivo = !imagen && !anterior?.con_foto;
   const [propios, marcar] = useState<Errores>({});
   const formulario = useRef<HTMLFormElement>(null);
   const envio = useEnvio<{ data: { id: number } }>();
@@ -155,11 +174,12 @@ function Formulario({ portal, valor: inicial, ruta, destino, atras, anterior }: 
       ...(medio ? {} : { medio: 'Elige cómo pagaste.' }),
       ...(quien.trim() ? {} : { quien_pago: 'Escribe el nombre de quien pagó.' }),
       ...(fecha ? {} : { fecha_pago: 'Elige el día en que pagaste.' }),
+      ...(faltaArchivo ? { imagen: 'Agrega la foto o el PDF del comprobante.' } : {}),
     };
     marcar(faltan);
     if (Object.keys(faltan).length > 0) return;
     void envio.enviar({ ...destino, valor, medio, comprobante: comprobante.trim(), quien_pago: quien.trim(), fecha_pago: fecha, ...(imagen ? { imagen: imagen.base64 } : {}) },
-      cuerpo => enviar(ruta, cuerpo, guardado, campos, imagen ? 90000 : undefined), ({ data }) => { portal.refrescar(); portal.ir({ seccion: 'compra', enviado: data.id }); });
+      cuerpo => enviar(ruta, cuerpo, guardado, campos, imagen ? 90000 : undefined), ({ data }) => { portal.refrescar(); portal.ir({ seccion: 'pagos', enviado: data.id }); });
   }}>
     <fieldset disabled={quieto} className="grid min-w-0 gap-5">
       <div className="grid gap-5 md:grid-cols-2">
@@ -171,7 +191,7 @@ function Formulario({ portal, valor: inicial, ruta, destino, atras, anterior }: 
         <CampoFecha etiqueta="¿Qué día pagaste?" valor={fecha} max={hoyEnColombia()} error={errores.fecha_pago} disabled={quieto} alCambiar={nuevo => { cambiarFecha(nuevo); limpiar('fecha_pago'); }} />
         <Campo className="md:col-span-2" etiqueta="¿A nombre de quién salió el dinero?" indicacion="Escribe el nombre de quien pagó" autoComplete="name" value={quien} maxLength={150} error={errores.quien_pago} onChange={evento => { cambiarQuien(evento.target.value); limpiar('quien_pago'); }} />
       </div>
-      <CampoImagen etiqueta={anterior?.con_foto ? 'Cambiar la foto del comprobante' : 'Agregar foto del comprobante'} detalle={anterior?.con_foto ? 'Ya tenemos la que enviaste' : 'Ayuda a encontrarlo más rápido. JPG o PNG, hasta 5 MB'}
+      <CampoImagen conPdf etiqueta={anterior?.con_foto ? 'Cambiar el comprobante' : 'Agregar el comprobante'} detalle={anterior?.con_foto ? 'Ya tenemos el que enviaste' : 'Una foto o el PDF que da el banco, hasta 5 MB'}
         elegida={imagen} error={errores.imagen} disabled={quieto} alCambiar={nueva => { cambiarImagen(nueva); limpiar('imagen'); }} />
     </fieldset>
     <AccionesEnvio envio={envio} accion="Enviar para verificar" ocupadoTexto="Enviando…" cancelar={atras} textoCancelar={anterior ? 'Cancelar' : 'Atrás'} />
@@ -181,22 +201,22 @@ function Formulario({ portal, valor: inicial, ruta, destino, atras, anterior }: 
 export function Corregir({ portal, compras }: { portal: Portal; compras: Compras }) {
   const reporte = [...compras.ventas, ...compras.pedidos].flatMap(uno => uno.reportes).find(uno => String(uno.id) === portal.valor('corregir') && uno.estado === 'falta_dato');
   return <>
-    <Volver alVolver={() => aMiCompra(portal)}>Mi compra</Volver>
+    <Volver alVolver={() => aMisPagos(portal)}>Mis pagos</Volver>
     <EncabezadoOperativo nivel={1} titulo="Corregir tu pago" referencia={portal.titulo} descripcion="Cambia solo lo que hace falta y envíalo otra vez." />
     {reporte ? <section className={marco}>
       <Aviso tono="aviso">Esto falta: <span className="font-normal">{reporte.motivo}</span></Aviso>
-      <Formulario key={reporte.id} portal={portal} valor={reporte.valor} anterior={reporte} ruta={`/api/mi-graduacion/reportes/${reporte.id}/correccion`} destino={{}} atras={() => aMiCompra(portal)} />
-    </section> : <Vacio icono={Landmark} titulo="Ese pago ya no necesita corrección"><Boton onClick={() => aMiCompra(portal)}>Ver mi compra</Boton></Vacio>}
+      <Formulario key={reporte.id} portal={portal} valor={reporte.valor} anterior={reporte} ruta={`/api/mi-graduacion/reportes/${reporte.id}/correccion`} destino={{}} atras={() => aMisPagos(portal)} />
+    </section> : <Vacio icono={Landmark} titulo="Ese pago ya no necesita corrección"><Boton onClick={() => aMisPagos(portal)}>Ver mis pagos</Boton></Vacio>}
   </>;
 }
 
 export function Enviado({ portal, compras }: { portal: Portal; compras: Compras }) {
-  const encontrado = [...compras.ventas, ...compras.pedidos].flatMap(uno => uno.reportes.map(reporte => ({ folio: uno.folio, reporte }))).find(({ reporte }) => String(reporte.id) === portal.valor('enviado'));
+  const encontrado = [...compras.ventas.map(venta => ({ nombre: nombreDeVenta(venta), reportes: venta.reportes })), ...compras.pedidos].flatMap(uno => uno.reportes.map(reporte => ({ nombre: uno.nombre, reporte }))).find(({ reporte }) => String(reporte.id) === portal.valor('enviado'));
   return <section className="mx-auto grid w-full max-w-xl justify-items-center gap-4 rounded-2xl border border-border bg-card p-5 text-center sm:p-8">
     <EstadoOperativo tono="info"><Clock aria-hidden="true" />En verificación</EstadoOperativo>
     <h1 ref={portal.titulo} tabIndex={-1} className="font-heading text-2xl font-bold outline-none sm:text-3xl">Recibimos tu aviso de pago</h1>
-    <p className="text-base">{encontrado && `${formatoCOP(encontrado.reporte.valor)} para ${encontrado.folio}. `}Buscamos el dinero en el banco y te contamos aquí en un día hábil.</p>
-    <p className="text-base text-muted-foreground">Tu saldo cambia cuando lo confirmemos.</p>
-    <Boton ancho onClick={() => aMiCompra(portal)}>Ver mi compra</Boton>
+    <p className="text-base">{encontrado && `${formatoCOP(encontrado.reporte.valor)} de ${encontrado.nombre}. `}Buscamos el dinero en el banco y te contamos aquí en un día hábil.</p>
+    <p className="text-base text-muted-foreground">No tienes que pagar otra vez. Tu saldo cambia cuando lo confirmemos.</p>
+    <Boton ancho onClick={() => aMisPagos(portal)}>Ver mis pagos</Boton>
   </section>;
 }

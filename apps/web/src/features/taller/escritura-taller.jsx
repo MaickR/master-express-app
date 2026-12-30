@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { avisar } from '@/shared/utils/avisar';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
@@ -27,21 +27,11 @@ const textoSinReenvio = 'Sin conexión: no se reenvió nada. La operación anter
 
 let cuentaVisible = null;
 let confirmacion = null;
-// * En el celular el aviso ocupa su propio lugar en la página. Flotando taparía los botones y los campos.
-let avisoEnPagina = null;
-const oyentesAviso = new Set();
-const ANCHO_CELULAR = '(max-width: 921px)';
-
-function fijarAvisoEnPagina(aviso) {
-  avisoEnPagina = aviso;
-  oyentesAviso.forEach(oir => oir());
-}
 
 /** Retira la confirmación a la vista: al cambiar de artículo, ceremonia, sección o cuenta no se arrastra. */
 export function cerrarConfirmacion() {
   if (confirmacion !== null) avisar.quitar(confirmacion);
   confirmacion = null;
-  if (avisoEnPagina) fijarAvisoEnPagina(null);
 }
 
 /** Solo la cuenta que está en pantalla recibe confirmaciones. */
@@ -56,8 +46,7 @@ export function useConfirmacionesDe(actorId) {
 function mostrarAviso(id, tono, titulo, detalle, duracion) {
   cerrarConfirmacion();
   confirmacion = id;
-  if (window.matchMedia(ANCHO_CELULAR).matches) fijarAvisoEnPagina({ id, tono, titulo, detalle });
-  else avisar[tono === 'exito' ? 'exito' : 'peligro'](titulo, detalle || undefined, { id, ...(duracion ? { duration: duracion } : {}) });
+  avisar[tono === 'exito' ? 'exito' : 'peligro'](titulo, detalle || undefined, { id, ...(duracion ? { duration: duracion } : {}) });
 }
 
 // * Dice qué se hizo, con qué prenda, cuántas y para quién. El comprobante se consulta en el Historial.
@@ -74,46 +63,6 @@ function avisarRechazo(clave, error, descripcion) {
   if (montadas.has(clave) || memoria.get(clave)?.incierta || clave.split(':')[0] !== cuentaVisible) return;
   mostrarAviso('taller-rechazo-' + clave, 'error', 'No se guardó',
     [descripcion, Object.values(error.mensajes ?? {})[0] ?? mensajeEscritura(error)].filter(Boolean).join(': '), 10000);
-}
-
-/**
- * El aviso en el celular: una franja pegada a la cabecera que empuja la pantalla en vez de cubrirla. Se queda a la
- * vista al desplazarse y no se cierra sola: al quitarse movería los botones justo cuando se van a tocar.
- */
-export function AvisoEnPagina() {
-  const [, refrescar] = useState(0);
-  const marco = useRef(null);
-  useEffect(() => {
-    const oir = () => refrescar(valor => valor + 1);
-    oyentesAviso.add(oir);
-    return () => { oyentesAviso.delete(oir); };
-  }, []);
-  // ! El navegador compensa por su cuenta lo que aparece más arriba. Aquí lo impediría: la franja taparía lo que se veía.
-  useLayoutEffect(() => {
-    const raiz = document.documentElement;
-    raiz.style.overflowAnchor = 'none';
-    return () => { raiz.style.overflowAnchor = ''; };
-  }, []);
-  const aviso = avisoEnPagina;
-  const id = aviso?.id;
-  useLayoutEffect(() => {
-    if (!id || !marco.current) return undefined;
-    const raiz = document.documentElement;
-    const cabecera = document.querySelector('.panel-cabecera')?.getBoundingClientRect().height ?? 0;
-    marco.current.style.top = cabecera + 'px';
-    // * Lo que se lleve a la vista mientras tanto queda debajo del aviso, no detrás.
-    raiz.style.scrollPaddingTop = marco.current.offsetHeight + 'px';
-    return () => { raiz.style.scrollPaddingTop = ''; };
-  }, [id]);
-  const exito = aviso?.tono === 'exito';
-  const Icono = exito ? CheckCircle2 : AlertTriangle;
-  return <div role="status" aria-label="Avisos" ref={marco} data-aviso-taller={aviso ? '' : undefined} className={aviso ? 'sticky z-10 -mx-4 !-mt-4 mb-8 sm:-mx-6 sm:!-mt-6 sm:mb-10' : 'sr-only'}>
-    {aviso && <div key={id} className={'flex items-start gap-2 border-b-2 py-1 pl-4 pr-2 text-base sm:pl-6 ' + (exito ? 'border-exito bg-exito-suave' : 'border-error bg-error-suave')}>
-      <Icono className={'mt-2.5 size-5 shrink-0 ' + (exito ? 'text-exito' : 'text-error')} aria-hidden="true" />
-      <div className="min-w-0 flex-1 py-2 [overflow-wrap:anywhere]"><p className="font-semibold">{aviso.titulo}</p>{aviso.detalle && <p>{aviso.detalle}</p>}</div>
-      <button type="button" className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-muted" aria-label="Cerrar aviso" onClick={cerrarConfirmacion}><X className="size-5" aria-hidden="true" /></button>
-    </div>}
-  </div>;
 }
 
 /** Operaciones de la cuenta que siguen sin resultado, también las guardadas por otra ventana. */
