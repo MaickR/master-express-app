@@ -14,7 +14,11 @@ import { FALTA_CELULAR, celularCompleto } from '@/shared/utils/numeros-escritos'
 import { recibido } from './portal-contrato';
 import type { Portal } from './portal-comun';
 
-const LO_CORRIGE = 'Si algo está mal, pídele a Master Express que lo corrija.';
+/** Estos datos los corrige Administración: se piden por Ayuda y la respuesta llega ahí mismo. */
+const PedirCorreccion = ({ portal }: { portal: Portal }) => <div className="grid gap-3">
+  <p className="text-base text-muted-foreground">Estos datos los corrige Master Express.</p>
+  <div className="acciones"><Boton variante="outline" onClick={() => portal.ir({ seccion: 'ayuda', nuevo: 'datos' })}>Pedir una corrección</Boton></div>
+</div>;
 
 export function CorreoYContrasena({ portal }: { portal: Portal }) {
   const { correo } = portal.inicio.cuenta;
@@ -47,7 +51,7 @@ export function MisDatos({ portal }: { portal: Portal }) {
           <Fila titulo="Documento">{[documento, cuenta.numero_documento].filter(Boolean).join(' ')}</Fila>
           {cuenta.acudiente && <Fila titulo="Acudiente">{cuenta.acudiente}</Fila>}
         </dl>
-        <p className="text-base text-muted-foreground">{LO_CORRIGE}</p>
+        <PedirCorreccion portal={portal} />
       </Tarjeta>
     </div>
   </>;
@@ -71,7 +75,7 @@ export function MiGraduacion({ portal }: { portal: Portal }) {
         <Fila titulo="Estado">{estados[ceremonia.estado]}</Fila>
       </dl>
     </Tarjeta>)}</div>
-    {ceremonias.length > 0 && <p className="text-base text-muted-foreground">{LO_CORRIGE}</p>}
+    {ceremonias.length > 0 && <PedirCorreccion portal={portal} />}
   </>;
 }
 

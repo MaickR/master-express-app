@@ -245,6 +245,21 @@
   .opcion-tarjeta { @apply grid h-full min-h-11 w-full rounded-xl border border-border bg-card p-4 text-left transition duration-150 hover:border-ring hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[.99]; }
   .opcion-tarjeta[aria-pressed="true"] { @apply border-primary; background: hsl(var(--primary-suave) / .55); box-shadow: inset 0 0 0 1px hsl(var(--primary)); }
 
+  /* Fotos de grado: cuadrícula y visor a pantalla completa. */
+  .album { @apply grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]; }
+  .album__foto { @apply relative block aspect-square w-full overflow-hidden rounded-xl border border-border bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .album__marca { @apply absolute left-2 top-2 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground; }
+  .visor[data-state] { --tw-enter-translate-x: 0; --tw-enter-translate-y: 0; --tw-exit-translate-x: 0; --tw-exit-translate-y: 0; }
+  .visor > button { @apply size-12 text-white hover:bg-white/15 hover:text-white; }
+  .visor > button svg { @apply size-6; }
+  .visor__titulo { @apply flex min-h-16 shrink-0 items-center px-4 pe-16 text-lg font-semibold; }
+  .visor__tira { @apply flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white; scrollbar-width: none; }
+  .visor__tira::-webkit-scrollbar { display: none; }
+  .visor__foto { @apply flex h-full w-full shrink-0 snap-center snap-always items-center justify-center p-2; }
+  .visor__pie { @apply flex shrink-0 items-center gap-2 p-3; padding-bottom: calc(.75rem + env(safe-area-inset-bottom)); }
+  .visor__pie .acciones > button { @apply sm:grow-0; }
+  .visor__paso { @apply grid size-12 shrink-0 place-items-center rounded-full border border-white/40 text-white hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-35; }
+
   .metrica { @apply min-w-0 rounded-xl border border-border bg-card p-3 text-center; }
   button.metrica { @apply min-h-11 transition duration-150 hover:border-ring hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[.98]; }
   .metrica:is([aria-pressed="true"], [aria-current="true"]) {
@@ -473,7 +488,7 @@
   .panel-contenido { @apply min-w-0; scroll-margin-top: 5rem; }
   /* La barra mide lo mismo en todos los roles: de ella salen el espacio del contenido y el lugar de los avisos. */
   .panel-abajo { @apply fixed inset-x-0 bottom-0 z-20 flex justify-center gap-1 border-t border-border bg-card px-1 pt-1; height: var(--barra-inferior); padding-bottom: calc(.375rem + env(safe-area-inset-bottom)); }
-  .panel-abajo > :is(a, button) { @apply flex min-h-14 min-w-0 max-w-40 flex-auto flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-center text-xs leading-tight text-muted-foreground transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring min-[430px]:flex-1 sm:text-sm; }
+  .panel-abajo > :is(a, button) { @apply flex min-h-14 min-w-11 max-w-40 flex-auto flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-center text-xs leading-tight text-muted-foreground transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring min-[430px]:flex-1 sm:text-sm; }
   .panel-abajo > :is([aria-current="page"], [data-activo]) { @apply font-semibold; background: hsl(var(--primary-suave)); color: hsl(var(--primary-suave-foreground)); }
   .panel-hoja { @apply flex max-h-[80dvh] flex-col gap-3 rounded-t-2xl border-border bg-card p-4 text-foreground; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
   .panel-hoja__titulo { @apply pe-12 font-heading text-lg font-semibold; }
@@ -483,6 +498,8 @@
   .panel-hoja .panel-navegacion__destino[aria-current="page"] { @apply border-transparent; background: hsl(var(--primary-suave)); color: hsl(var(--primary-suave-foreground)); box-shadow: none; }
   .panel-hoja .panel-navegacion__destino:focus-visible { outline-color: hsl(var(--ring)); }
   .panel-hoja > button { @apply right-2 top-2 grid size-11 place-items-center rounded-lg opacity-100 hover:bg-muted; }
+  /* Con la hoja del menú abierta, el aviso sube: abajo taparía una opción. La hoja ocupa como mucho 80dvh. */
+  :root:has(.panel-hoja) [data-sonner-toaster][data-y-position="bottom"] { bottom: calc(80dvh + .5rem) !important; }
   .aviso-compilacion { bottom: calc(var(--barra-inferior, 0px) + .75rem); }
   @media (max-width: 1023px) {
     :root:has(.panel-abajo) { --barra-inferior: calc(4.5rem + env(safe-area-inset-bottom)); }

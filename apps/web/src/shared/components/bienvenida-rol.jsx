@@ -20,7 +20,7 @@ const guias = {
   administrador: {
     titulo: 'Administración',
     proposito: 'Administras cuentas, programación, catálogo y gastos. No confirmas recaudos ni registras el pago de un gasto.',
-    modulos: ['Cuentas y roles', 'Instituciones, eventos y ceremonias', 'Graduandos y paquetes', 'Medios de pago y pagos avisados', 'Gastos e informes'],
+    modulos: ['Cuentas y roles', 'Instituciones, eventos y ceremonias', 'Graduandos y paquetes', 'Fotos, envíos y mensajes de los graduandos', 'Medios de pago y pagos avisados', 'Gastos e informes'],
   },
   colaborador: {
     titulo: 'Colaborador',
@@ -30,7 +30,7 @@ const guias = {
   graduando: {
     titulo: 'Graduando',
     proposito: 'Este es el lugar de tu graduación con Master Express.',
-    modulos: ['Inicio: fecha, hora y lugar de tu ceremonia', 'Mis paquetes: lo que tienes, lo que puedes comprar y tus pagos', 'Mi cuenta: tu correo, tu contraseña y tus datos'],
+    modulos: ['Inicio: fecha, hora y lugar de tu ceremonia', 'Mis fotos: para verlas, descargarlas y pedir las impresas', 'Mis paquetes: lo que tienes, lo que puedes comprar y tus pagos', 'Mi cuenta: tu correo, tu contraseña y tus datos', 'Ayuda: escríbenos y mira lo que respondemos'],
   },
   institucion: {
     titulo: 'Institución',
@@ -124,6 +124,11 @@ const ayudas = {
   vinculacion: ['Ayuda de vinculación', 'Relacionas la cuenta de un graduando con su registro operativo.', 'Confirma la persona antes de vincular. Una vinculación errónea expone datos ajenos.'],
   'portal-graduando': ['Ayuda de Inicio', 'Aquí ves qué sigue: tu ceremonia, con fecha, hora y lugar, o cómo encontrarla si tu cuenta no está unida.', 'Si cambia la fecha, la hora o el lugar, sale un aviso con lo de antes y lo de ahora hasta que toques «Entendido».'],
   'compra-graduando': ['Ayuda de Mis paquetes', 'Aquí ves lo que tienes, compras otros paquetes de fotos y avisas tus pagos.', 'El primer pago va desde la mitad hasta el total. Después pagas el saldo completo. Avísanos con el comprobante: el saldo baja cuando Master Express encuentra el dinero.'],
+  'fotos-graduando': ['Ayuda de Mis fotos', 'Aquí ves tus fotos de grado, las descargas y dices a dónde enviar las impresas.', 'Con saldo ves una muestra con marca de agua. Al completar el pago se abre la descarga y ya no se cierra.'],
+  'ayuda-graduando': ['Ayuda para escribirnos', 'Elige qué necesitas y cuéntanos. Te respondemos aquí mismo.', 'Cada mensaje tiene un número. Si quieres agregar algo, escríbelo en el mismo mensaje.'],
+  'fotos-admin': ['Ayuda de Fotos', 'Aquí subes las fotos de cada graduando y las publicas en su portal.', 'Subir no publica. Antes de publicar, mira que las fotos sean de esa persona y que estén las que compró.'],
+  'envios-admin': ['Ayuda de Envíos', 'Son las fotos impresas de compras pagadas. El graduando escribe la dirección o dice que las recoge.', 'La dirección se puede corregir hasta que marques el envío como enviado. Antes de despachar, mírala otra vez aquí.'],
+  'mensajes-admin': ['Ayuda de Mensajes', 'Es lo que escriben los graduandos desde Ayuda. Arriba sale quien lleva más tiempo esperando.', '«Responder» deja el mensaje abierto para seguir conversando. «Marcar como resuelto» lo cierra.'],
   'pagos-por-verificar': ['Ayuda de Pagos por verificar', 'Son los pagos que los graduandos avisaron desde su portal. Todavía no cuentan como dinero recibido.', 'Búscalo en el banco, escribe el valor que ves y mira si el vendedor ya lo había registrado.'],
   'pagos-avisados': ['Ayuda de Pagos avisados', 'Ves los pagos que avisaron los graduandos y sus comprobantes.', 'Solo consultas. Finanzas los busca en el banco y los confirma.'],
   'medios-de-pago': ['Ayuda de Medios de pago', 'Defines el QR, la cuenta, el enlace y el número de WhatsApp que ven los graduandos.', 'Compara el número y el titular con el banco antes de guardar. Cada cambio pide tu contraseña y queda en el historial.'],

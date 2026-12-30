@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { CalendarDays, CalendarPlus, Check, Clock, Map as Mapa, MapPin, Search, School, ShoppingBag, X } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Check, Clock, Images, Map as Mapa, MapPin, Search, School, ShoppingBag, X } from 'lucide-react';
 import { nombreHumano } from '@/features/acceso/nombre-humano';
 import { diasQueFaltan, fechaLarga, horaCorta } from '@/features/institucion/fechas';
 import { enviar, useEnvio } from '@/features/institucion/peticiones-http';
@@ -26,7 +26,7 @@ export function Inicio({ portal, sigue }: { portal: Portal; sigue?: ReactNode })
       descripcion={primera ? [primera.institucion, primera.programa].filter(Boolean).join(' · ') : union === 'unida' ? 'Tu cuenta ya está unida a tu graduación.' : 'Tu cuenta está lista.'} />
     {ceremonias.map(ceremonia => ceremonia.cambio && <CambioDeProgramacion key={ceremonia.id} portal={portal} ceremonia={ceremonia} varias={ceremonias.length > 1} />)}
     {primera?.estado === 'cancelada' && <Aviso>Tu ceremonia fue cancelada. <span className="font-normal">No tienes que pagar nada más. Lo que compraste y pagaste sigue guardado. Master Express te dirá qué sigue.</span></Aviso>}
-    {union === 'unida' && sigue}
+    {sigue}
     {primera ? <Principal ceremonia={primera} /> : union === 'unida' ? <SinCeremonia /> : <SinUnir portal={portal} />}
     {otras.length > 0 && <section aria-labelledby="otras-ceremonias" className="grid gap-3">
       <h2 id="otras-ceremonias" className="font-heading text-xl font-semibold">Tus otras ceremonias</h2>
@@ -75,6 +75,7 @@ function SinUnir({ portal }: { portal: Portal }) {
       <h2 id="que-veras" className="font-heading text-lg font-semibold">¿Qué verás aquí?</h2>
       <ul className="grid gap-2 text-base">
         <li className="flex gap-3"><CalendarDays aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-[hsl(var(--interactivo))]" />Fecha, hora y lugar de tu ceremonia</li>
+        <li className="flex gap-3"><Images aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-[hsl(var(--interactivo))]" />Tus fotos, para verlas y descargarlas</li>
         <li className="flex gap-3"><ShoppingBag aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-[hsl(var(--interactivo))]" />Lo que compraste, lo que has pagado y tu saldo</li>
       </ul>
     </section>

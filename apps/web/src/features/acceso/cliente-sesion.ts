@@ -80,12 +80,8 @@ async function enSesion(enviar: () => Promise<Response>): Promise<Response> {
   return envio;
 }
 
-export async function solicitar(
-  ruta: string, signal: AbortSignal, cuerpo?: object, camposValidacion: readonly string[] = camposSesion, csrfVerificado?: string,
-): Promise<Response> {
-  if (cuerpo && !navigator.onLine && (ruta.startsWith('/api/registro-institucion/') || ruta.startsWith(`${rutaSolicitudes}/`))) {
-    throw new ErrorSesion(0);
-  }
+/** De dónde sale la API: Laravel en desarrollo y el mismo sitio en la compilación servida. */
+function origenApi(): string {
   const local = import.meta.env.DEV;
   if (local && window.location.hostname !== '127.0.0.1') throw new ErrorSesion(0);
 
@@ -93,7 +89,19 @@ export async function solicitar(
   if (local && (!/^\d{1,5}$/.test(puertoLocal) || Number(puertoLocal) < 1 || Number(puertoLocal) > 65535)) {
     throw new ErrorSesion(0);
   }
-  const origen = local ? `http://127.0.0.1:${puertoLocal}` : window.location.origin;
+  return local ? `http://127.0.0.1:${puertoLocal}` : window.location.origin;
+}
+
+/** La dirección completa de un archivo de la API, para una imagen o una descarga. Un enlace del almacén ya viene completo. */
+export const direccionDeArchivo = (ruta: string) => new URL(ruta, origenApi()).href;
+
+export async function solicitar(
+  ruta: string, signal: AbortSignal, cuerpo?: object, camposValidacion: readonly string[] = camposSesion, csrfVerificado?: string, esperaPropia?: number,
+): Promise<Response> {
+  if (cuerpo && !navigator.onLine && (ruta.startsWith('/api/registro-institucion/') || ruta.startsWith(`${rutaSolicitudes}/`))) {
+    throw new ErrorSesion(0);
+  }
+  const origen = origenApi();
   const headers = new Headers({ Accept: 'application/json', 'X-ME-Contrato': 'taller' });
   if (cuerpo) {
     headers.set('Content-Type', 'application/json');
@@ -102,7 +110,7 @@ export async function solicitar(
 
   const texto = cuerpo ? JSON.stringify(cuerpo) : undefined;
   // Una foto por datos móviles tarda más que un formulario.
-  const espera = texto && texto.length > 200000 ? 90000 : 12000;
+  const espera = esperaPropia ?? (texto && texto.length > 200000 ? 90000 : 12000);
   let respuesta: Response;
   try {
     respuesta = await enSesion(() => fetch(origen + ruta, {

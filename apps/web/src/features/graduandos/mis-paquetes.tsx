@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { fechaLarga } from '@/features/institucion/fechas';
 import { accesoPerdido, enviar, leer, useEnvio } from '@/features/institucion/peticiones-http';
-import { Aviso, AyudaModulo, Boton, Confirmacion, EstadoConsulta, Vacio } from '@/features/institucion/piezas';
+import { Aviso, AyudaModulo, Boton, Confirmacion, EstadoConsulta, Fila, Vacio } from '@/features/institucion/piezas';
 import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { avisar } from '@/shared/utils/avisar';
 import { comprasPortal, destinos, enCamino, fotosIncluidas, MEDIOS, nombreDeVenta, type Compras, type Destino, type Incluido, type Pedido, type Reporte, type Venta } from './compras-contrato';
@@ -47,6 +47,7 @@ export function Adquiridos({ portal, compras }: { portal: Portal; compras: Compr
       <Boton onClick={() => portal.ir({ seccion: 'paquetes' })}>Ver paquetes</Boton></Vacio>}
     {compras.pedidos.map(pedido => <TarjetaPedido key={pedido.id} portal={portal} pedido={pedido} varias={varias} destino={compras.se_puede_pagar ? pagables.get('P' + pedido.id) : undefined} />)}
     {compras.ventas.map(venta => <Compra key={venta.id} portal={portal} venta={venta} varias={varias} destino={compras.se_puede_pagar ? pagables.get(venta.id) : undefined} />)}
+    <button type="button" onClick={() => portal.ir({ seccion: 'ayuda', nuevo: 'pago' })} className="inline-flex min-h-11 w-fit items-center text-left text-base font-semibold text-[hsl(var(--interactivo))] underline underline-offset-4">¿Compraste o pagaste y no aparece? Cuéntanos</button>
   </>;
 }
 
@@ -147,7 +148,7 @@ function Dinero({ total, pagado, saldo }: { total: string; pagado: string; saldo
 function Compra({ portal, venta, varias, destino }: { portal: Portal; venta: Venta; varias: boolean; destino?: Destino }) {
   const cancelada = venta.ceremonia.estado === 'cancelada';
   const camino = enCamino(venta.reportes);
-  const porConfirmar = venta.abonos.some(abono => abono.estado === 'por_confirmar');
+  const porConfirmar = !cancelada && venta.abonos.some(abono => abono.estado === 'por_confirmar');
   return <article aria-label={`Compra de ${nombreDeVenta(venta)}`} className="grid gap-5 rounded-xl border border-border bg-card p-4 sm:p-5">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <TituloCompra nombre={nombreDeVenta(venta)} fecha={venta.fecha} folio={venta.folio} ceremonia={varias ? venta.ceremonia : undefined} />
@@ -158,7 +159,8 @@ function Compra({ portal, venta, varias, destino }: { portal: Portal; venta: Ven
       {venta.paquetes.length > 1 && <h3 className="text-base font-semibold">{paquete.nombre}</h3>}
       <Incluye {...paquete} />
     </div>)}
-    <Dinero {...venta} />
+    {/* Con la ceremonia cancelada no se cobra: un saldo al lado de «no tienes que pagar» confunde. */}
+    {cancelada ? <dl><Fila titulo="Lo que pagaste">{formatoCOP(venta.pagado)}</Fila></dl> : <Dinero {...venta} />}
     {camino.some(uno => uno.estado === 'falta_dato') ? <p className="text-base text-muted-foreground">Falta corregir un dato del pago que avisaste. No pagues otra vez: corrígelo y lo buscamos.</p>
       : camino.length > 0 ? <p className="text-base text-muted-foreground">Tienes un pago en verificación. No pagues otra vez: tu saldo cambia cuando lo confirmemos.</p>
       : porConfirmar && <p className="text-base text-muted-foreground">Tu saldo baja cuando Master Express confirme el pago que ya hiciste.</p>}

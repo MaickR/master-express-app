@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { CircleUserRound, GraduationCap, House, IdCard, Images, KeyRound, Landmark, Package, ShoppingBag } from 'lucide-react';
+import { CircleHelp, CircleUserRound, GraduationCap, House, IdCard, Image as Foto, Images, KeyRound, Landmark, Package, ShoppingBag } from 'lucide-react';
 import type { Identidad } from '@/features/acceso/cliente-sesion';
 import { accesoPerdido, leer } from '@/features/institucion/peticiones-http';
 import { EstadoConsulta } from '@/features/institucion/piezas';
 import PanelOperativo from '@/shared/components/PanelOperativo';
+import { Ayuda } from './ayuda';
 import { Inicio } from './inicio';
 import { LoQueSigue } from './lo-que-sigue';
 import { CorreoYContrasena, MiGraduacion, MisDatos } from './mi-perfil-graduando';
+import { MisFotos } from './mis-fotos';
 import { Pagos } from './mis-pagos';
 import { Adquiridos, ConCompras } from './mis-paquetes';
 import { Paquetes } from './paquetes';
@@ -18,6 +20,7 @@ import { BuscarGraduacion, PedirAutorizacion } from './unir-cuenta';
 
 const grupos = [
   { id: 'inicio', destinos: [{ id: 'inicio', label: 'Inicio', icon: House }] },
+  { id: 'fotos', destinos: [{ id: 'fotos', label: 'Mis fotos', icon: Foto }] },
   { id: 'mis-paquetes', label: 'Mis paquetes', icon: ShoppingBag, destinos: [
     { id: 'adquiridos', label: 'Adquiridos', icon: Package },
     { id: 'paquetes', label: 'Ver paquetes', icon: Images },
@@ -28,6 +31,7 @@ const grupos = [
     { id: 'datos', label: 'Mis datos', icon: IdCard },
     { id: 'graduacion', label: 'Mi graduación', icon: GraduationCap },
   ] },
+  { id: 'ayuda', destinos: [{ id: 'ayuda', label: 'Ayuda', icon: CircleHelp }] },
 ];
 const secciones = grupos.flatMap(grupo => grupo.destinos.map(destino => destino.id));
 // Las direcciones anteriores siguen sirviendo para quien las guardó.
@@ -48,7 +52,7 @@ export default function PortalGraduando({ identidad }: { identidad: Identidad })
   const ir = (destino: Destino) => fijar(new URLSearchParams(Object.entries(destino)
     .filter(([clave, dato]) => dato !== undefined && dato !== '' && !(clave === 'seccion' && dato === 'inicio')).map(([clave, dato]) => [clave, String(dato)])));
 
-  const pantalla = [datos?.autorizacion.pendiente, datos?.union === 'unida', seccion, valor('buscar'), valor('pagar'), valor('corregir'), valor('enviado')].join('|');
+  const pantalla = [datos?.autorizacion.pendiente, datos?.union === 'unida', seccion, valor('buscar'), valor('pagar'), valor('corregir'), valor('enviado'), valor('envio'), valor('nuevo'), valor('mensaje')].join('|');
   useEffect(() => { titulo.current?.focus(); }, [pantalla]);
 
   const portal: Portal | null = datos ? {
@@ -65,7 +69,9 @@ export default function PortalGraduando({ identidad }: { identidad: Identidad })
         {seccion === 'cuenta' ? <CorreoYContrasena portal={portal} />
           : seccion === 'datos' ? <MisDatos portal={portal} />
             : seccion === 'graduacion' ? <MiGraduacion portal={portal} />
+              : seccion === 'ayuda' ? <Ayuda portal={portal} />
               : valor('buscar') && portal.inicio.union !== 'unida' ? <BuscarGraduacion portal={portal} />
+                : seccion === 'fotos' ? <MisFotos portal={portal} />
                 : seccion === 'adquiridos' ? <ConCompras portal={portal} titulo="Mis paquetes" descripcion="Lo que compraste, lo que has pagado y lo que falta.">{compras => <Adquiridos portal={portal} compras={compras} />}</ConCompras>
                   : seccion === 'paquetes' ? <ConCompras portal={portal} titulo="Paquetes de fotos" descripcion="Elige uno y págalo. Después lo sigues en Mis paquetes.">{compras => <Paquetes portal={portal} compras={compras} />}</ConCompras>
                     : seccion === 'pagos' ? <Pagos portal={portal} />

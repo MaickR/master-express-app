@@ -3,7 +3,7 @@ import {
   Users, CalendarDays, DollarSign, GraduationCap,
   Shield, Factory,
   ClipboardList, BarChart3, FileSpreadsheet, Landmark, Package, Wallet, PiggyBank, Home, Mail, Trash2,
-  ArrowUpRight, Building2, Inbox, Link2, Boxes, QrCode, UserRoundCheck
+  ArrowUpRight, Building2, Images, Inbox, MailWarning, MessageCircle, Truck, Link2, Boxes, QrCode, UserRoundCheck
 } from "lucide-react";
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
@@ -33,6 +33,9 @@ import MediosDePago from './medios-de-pago';
 import PagosPorVerificar from '@/features/finanzas/pagos-por-verificar';
 import { paneles } from '@/features/acceso/destinos';
 import GraduandosPorUnir from '@/features/graduandos/admin-por-unir';
+import AdminFotos from '@/features/fotos/admin-fotos';
+import AdminEnvios from '@/features/fotos/admin-envios';
+import AdminMensajes from '@/features/fotos/admin-mensajes';
 import ConcesionesTaller from "@/features/taller/concesiones-taller";
 import SupervisionTaller from "@/features/taller/supervision-taller";
 import InventarioAdminTaller from "@/features/taller/inventario-admin-taller";
@@ -49,6 +52,9 @@ const grupos = [
     { id: "registros", label: "Registros", icon: ClipboardList },
     { id: "graduandos-por-unir", label: "Por unir", icon: UserRoundCheck },
     { id: "vinculacion-graduandos", label: "Cuentas de acceso", icon: Link2 },
+    { id: "fotos", label: "Fotos", icon: Images },
+    { id: "envios", label: "Envíos", icon: Truck },
+    { id: "mensajes", label: "Mensajes", icon: MessageCircle },
   ] },
   { id: "ventas", label: "Ventas y pagos", icon: DollarSign, destinos: [
     { id: "precios", label: "Paquetes", icon: Package },
@@ -74,7 +80,7 @@ const grupos = [
 ];
 const secciones = grupos.flatMap(grupo => grupo.destinos);
 // * Estas pantallas ya traen su propio título de primer nivel.
-const conTitulo = ["panel", "cuentas-internas", "acceso-taller", "produccion-taller", "inventario-taller", "medios-de-pago", "pagos-avisados"];
+const conTitulo = ["panel", "cuentas-internas", "acceso-taller", "produccion-taller", "inventario-taller", "medios-de-pago", "pagos-avisados", "fotos", "envios", "mensajes"];
 
 /** @param {{ identidad: import('@/features/acceso/cliente-sesion').Identidad }} props */
 export default function AdminDashboard({ identidad }) {
@@ -119,6 +125,9 @@ export default function AdminDashboard({ identidad }) {
       case "asignaciones": return <AsignacionesComerciales actorId={identidad.id} contexto={contexto} />;
       case "graduandos-por-unir": return <GraduandosPorUnir actorId={identidad.id} navegar={navegar} />;
       case "vinculacion-graduandos": return <VinculacionGraduandos actorId={identidad.id} navegar={navegar} estadoInicial={filtroPendiente} />;
+      case "fotos":           return <AdminFotos actorId={identidad.id} />;
+      case "envios":          return <AdminEnvios actorId={identidad.id} />;
+      case "mensajes":        return <AdminMensajes actorId={identidad.id} navegar={navegar} />;
       case "correos":         return <GestionCorreos actorId={identidad.id} />;
       case "papelera":        return <PapeleraPaquetes actorId={identidad.id} />;
       default:                return null;
@@ -152,6 +161,11 @@ function PanelHome({ actorId, onNavigate }) {
     ['Solicitudes de graduación por decidir', 'Mira lo que piden y responde.', CalendarDays, datos?.peticiones_por_decidir, 'solicitudes-institucionales'],
     ['Instituciones nuevas por revisar', 'Comprueba quién pide la cuenta y decide.', Building2, datos?.solicitudes_pendientes, 'solicitudes-institucionales', 'registros'],
     ['Graduandos por unir', 'Compara lo que escribió cada persona con el listado.', UserRoundCheck, datos ? datos.graduandos?.por_unir ?? 0 : undefined, 'graduandos-por-unir'],
+    ['Ceremonias a las que les falta subir fotos', 'Ya pasaron y hay compras sin fotos.', Images, datos ? datos.fotos?.falta_subir ?? 0 : undefined, 'fotos'],
+    ['Graduandos que pagaron y no tienen fotos', 'Mira cuántos días llevan esperando.', Images, datos ? datos.fotos?.pagaron_sin_fotos ?? 0 : undefined, 'fotos', { vista: 'pagaron' }],
+    ['Envíos de fotos por despachar', 'Fotos impresas de compras pagadas.', Truck, datos ? datos.fotos?.envios ?? 0 : undefined, 'envios'],
+    ['Mensajes por responder', 'Lo que escriben los graduandos desde Ayuda.', MessageCircle, datos ? datos.fotos?.mensajes ?? 0 : undefined, 'mensajes'],
+    ['Graduandos a los que no se pudo avisar', 'Su correo no salió. Mira por qué.', MailWarning, datos ? datos.fotos?.sin_avisar ?? 0 : undefined, 'fotos', { vista: 'avisos' }],
     ['Graduandos sin vínculo de cuenta', 'Abre los registros que aún requieren vinculación.', Link2, datos?.graduandos?.sin_vinculo, 'vinculacion-graduandos', 'sin_vinculo'],
     ['Ventas con saldo pendiente', 'Consulta las ventas con cobro pendiente.', Wallet, cifras?.pendientes, 'resumen', 'saldo-pendiente'],
     ['Abonos por confirmar', 'Revisa los recibos pendientes de confirmación.', PiggyBank, corte?.abonos_pendientes, 'resumen', 'abonos-por-confirmar'],

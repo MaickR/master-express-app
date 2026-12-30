@@ -14,7 +14,7 @@ export async function enviar<T extends z.ZodTypeAny>(ruta: string, cuerpo: objec
   if (!navigator.onLine) throw new ErrorSesion(0);
   const signal = AbortSignal.timeout(espera);
   await solicitar('/sanctum/csrf-cookie', signal);
-  const respuesta = await solicitar(ruta, signal, cuerpo, campos);
+  const respuesta = await solicitar(ruta, signal, cuerpo, campos, undefined, espera > 30000 ? espera : undefined);
   if (respuesta.status === 204) return undefined;
   const lectura = contrato.safeParse(await respuesta.json().catch(() => null));
   if (!lectura.success) throw new ErrorSesion(0);

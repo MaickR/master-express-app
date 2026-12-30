@@ -401,7 +401,7 @@ function ConfirmarCancelacion({ evento, actorId, conectado, alGuardar, alVencerS
       <AlertDialogContent className="max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
         <AlertDialogHeader>
           <AlertDialogTitle>¿Cancelar este evento?</AlertDialogTitle>
-          <AlertDialogDescription>El evento pasará al historial. Sus ceremonias e inscripciones se conservarán y se cerrarán nuevas inscripciones. Avisamos por correo a los representantes de la institución que tengan acceso.</AlertDialogDescription>
+          <AlertDialogDescription>El evento pasará al historial. Sus ceremonias e inscripciones se conservarán y se cerrarán nuevas inscripciones. Avisamos por correo a los representantes de la institución que tengan acceso y a los graduandos con cuenta.</AlertDialogDescription>
         </AlertDialogHeader>
         <TrabajoDeEvento actorId={actorId} eventoId={evento.id} alCancelar />
         {(!conectado || cancelacion.isError) && <p role="alert" className="text-sm text-error">{!conectado ? "Recupera la conexión para confirmar la cancelación." : mensajeEventos(cancelacion.error)}</p>}

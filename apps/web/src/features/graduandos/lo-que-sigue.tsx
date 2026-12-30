@@ -1,23 +1,51 @@
 import type { ReactNode } from 'react';
-import { Check, Clock, Images, Landmark, Phone, type LucideIcon } from 'lucide-react';
+import { Check, Clock, Images, Landmark, MessageCircle, Phone, Truck, type LucideIcon } from 'lucide-react';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { fechaLarga } from '@/features/institucion/fechas';
 import { Boton } from '@/features/institucion/piezas';
 import { enCamino, nombreDeVenta, porPagar, type Compras } from './compras-contrato';
+import { useMensajes } from './ayuda';
+import { cuantasFotos, cuantasImpresas, nombreDeCompra } from './fotos-contrato';
+import { useFotos } from './mis-fotos';
 import { AvisosDePago, useCompras } from './mis-paquetes';
 import type { Portal } from './portal-comun';
 
 /** Una sola tarjeta por asunto, de lo más urgente a lo que puede esperar. */
 export function LoQueSigue({ portal }: { portal: Portal }) {
   const { compras } = useCompras(portal);
+  const { mensajes } = useMensajes(portal);
+  const sinLeer = mensajes?.filter(uno => uno.por_ver) ?? [];
   const visibles = compras?.disponible ? compras : undefined;
+  const respuesta = sinLeer.length > 0 && <Tarea icono={MessageCircle} titulo="Respondimos tu mensaje" accion="Ver la respuesta" alAbrir={() => portal.ir({ seccion: 'ayuda', mensaje: sinLeer.length === 1 ? sinLeer[0].id : undefined })}>Está en Ayuda.</Tarea>;
+  // Quien todavía no tiene su cuenta unida solo espera una respuesta.
+  if (portal.inicio.union !== 'unida') return <>{respuesta}</>;
   const faltaCelular = !portal.inicio.cuenta.celular;
-  if (!visibles && !faltaCelular) return null;
   return <>
     {visibles && <AvisosDePago portal={portal} compras={visibles} />}
+    {respuesta}
+    <Fotos portal={portal} />
     {visibles && <Dinero portal={portal} compras={visibles} />}
     {faltaCelular && <Tarea icono={Phone} titulo="Falta tu celular" accion="Agregar mi celular" alAbrir={() => portal.ir({ seccion: 'datos' })}>Lo usamos si necesitamos hablar contigo.</Tarea>}
   </>;
+}
+
+/** En qué van las fotos de cada compra y si falta decir a dónde enviar las impresas. */
+function Fotos({ portal }: { portal: Portal }) {
+  const { fotos } = useFotos(portal);
+  const verlas = () => portal.ir({ seccion: 'fotos' });
+  return <>{fotos?.compras.map(una => {
+    const nuevas = una.fotos.filter(foto => foto.nueva).length;
+    const cancelada = una.ceremonia.estado === 'cancelada';
+    const nombre = nombreDeCompra(una);
+    return <div key={una.venta_id} className="contents">
+      {una.fotos.length > 0 ? <Tarea icono={Images} titulo={nuevas > 0 && nuevas < una.fotos.length ? `Tienes ${nuevas === 1 ? '1 foto nueva' : nuevas + ' fotos nuevas'}` : una.pagada ? 'Tus fotos están listas' : 'Ya puedes ver tus fotos'} accion="Ver mis fotos" variante={nuevas > 0 ? undefined : 'outline'} alAbrir={verlas}>
+        {una.pagada ? `${cuantasFotos(una.fotos.length)} de ${nombre} para ver y descargar.` : cancelada ? `Es una muestra de ${nombre}.` : `Es una muestra de ${nombre}. Al completar el pago las descargas.`}</Tarea>
+        : una.digitales > 0 && una.ceremonia.estado === 'realizada' && <Tarea icono={Clock} titulo="Estamos preparando tus fotos" accion="Ver mis fotos" variante="outline" alAbrir={verlas}>Te avisamos cuando estén listas.</Tarea>}
+      {!cancelada && una.envio && ['sin_datos', 'devuelto'].includes(una.envio.estado) && <Tarea icono={Truck} titulo={una.envio.estado === 'devuelto' ? 'Tu envío se devolvió' : '¿Cómo recibes tus fotos impresas?'}
+        accion={una.envio.estado === 'devuelto' ? 'Corregir la dirección' : 'Elegir'} alAbrir={() => portal.ir({ seccion: 'fotos', envio: una.venta_id })}>
+        {una.envio.estado === 'devuelto' ? 'Corrige la dirección y lo enviamos otra vez.' : `Son ${cuantasImpresas(una.impresas)}. Te las enviamos o las recoges.`}</Tarea>}
+    </div>;
+  })}</>;
 }
 
 function Dinero({ portal, compras }: { portal: Portal; compras: Compras }) {
