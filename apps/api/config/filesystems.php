@@ -59,6 +59,24 @@ return [
             'report' => false,
         ],
 
+        // Cloudflare R2. El depósito es privado: solo se entra con enlaces firmados, que valen cinco minutos.
+        'r2' => [
+            'driver' => 's3',
+            'key' => env('ME_R2_LLAVE'),
+            'secret' => env('ME_R2_SECRETO'),
+            'region' => 'auto',
+            'bucket' => env('ME_R2_DEPOSITO'),
+            'endpoint' => env('ME_R2_CUENTA') ? 'https://'.env('ME_R2_CUENTA').'.r2.cloudflarestorage.com' : null,
+            // R2 no acepta las sumas de control que el SDK agrega por su cuenta.
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
+            // Tampoco tiene permisos por archivo: no se le preguntan al copiar.
+            'visibility' => 'private',
+            'retain_visibility' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*

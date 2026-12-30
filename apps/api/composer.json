@@ -10,6 +10,7 @@
         "laravel/fortify": "^1.44",
         "laravel/framework": "^13.17",
         "laravel/sanctum": "^4.5",
+        "league/flysystem-aws-s3-v3": "^3.35",
         "resend/resend-php": "^1.23"
     },
     "require-dev": {
