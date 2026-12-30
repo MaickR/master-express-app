@@ -1,4 +1,5 @@
 // Con Vite local y Laravel en testing: node tests/autenticacion.mjs "chrome.exe" "carpeta de capturas"
+// Para probar la compilación servida: ME_QA_WEB, y ME_QA_API si la API responde en otro puerto. Sin otro trabajador de cola abierto.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -12,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 const [ejecutable, capturas] = process.argv.slice(2);
 assert(ejecutable && capturas, 'Indica el ejecutable del navegador y la carpeta de capturas.');
 
-const web = 'http://127.0.0.1:5173';
-const api = 'http://127.0.0.1:8000';
+const web = process.env.ME_QA_WEB || 'http://127.0.0.1:5173';
+const api = process.env.ME_QA_API || process.env.ME_QA_WEB || 'http://127.0.0.1:8000';
 const carpetaApi = fileURLToPath(new URL('../apps/api', import.meta.url));
 const perfil = await crearDirectorioQA('me-auth1b-');
 const sufijo = randomBytes(10).toString('hex');
@@ -410,7 +411,7 @@ try {
   await pulsarAccion(cuentas[2].email, 'Reactivar');
   await hasta(() => estadoCuenta(cuentas[2].email, 'Activa'), 'La lista no reflejó la reactivación.');
   await pulsarAccion(cuentas[2].email, 'Revocar sesiones');
-  await hasta(() => texto('Sesiones revocadas.'), 'No se confirmó la revocación desde el panel.');
+  await hasta(() => texto('Sesiones cerradas.'), 'No se confirmó la revocación desde el panel.');
   console.log('PASS ME-SEC1A Administración refleja suspensión, reactivación, revocación y protección del último administrador.');
 
   await navegar('/AdminDashboard');
@@ -461,7 +462,7 @@ try {
   await loginVisible();
   console.log('PASS 409 y selector limitado a los dos roles de la cuenta.');
 
-  await cdp('Network.setBlockedURLs', { urls: [api + '/*'] });
+  await cdp('Network.setBlockedURLs', { urls: ['/api/*', '/login', '/sanctum/*'].map(ruta => api + ruta) });
   await navegar('/');
   await hasta(() => texto('No pudimos conectar con el servicio'), 'No apareció el error de conexión.');
   await loginVisible();
@@ -523,7 +524,7 @@ try {
     assert.equal(mensajes.length, 1, 'No se recibió el correo de QA.');
     const [correoLocal] = mensajes.splice(0, 1);
     const enlace = correoLocal.replace(/=\r\n/g, '').replaceAll('=3D', '=').replaceAll('&amp;', '&')
-      .match(/http:\/\/127\.0\.0\.1:5173\/restablecer-contrasena#token=[a-f0-9]{64}&email=[^\s"<]+/)?.[0];
+      .match(/http:\/\/127\.0\.0\.1:\d+\/restablecer-contrasena#token=[a-f0-9]{64}&email=[^\s"<]+/)?.[0];
     assert(Boolean(enlace), 'No se encontró el enlace en el correo local.');
     return enlace;
   };
