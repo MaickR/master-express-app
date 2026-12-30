@@ -6,9 +6,12 @@ use App\Actions\VincularGraduando;
 use App\Models\Evento;
 use App\Models\Institucion;
 use App\Models\MedioDePago;
+use App\Models\ReporteDePago;
 use App\Models\User;
 use App\Servicios\ArchivosPrivados;
 use App\Servicios\AutorizacionDeDatos;
+use App\Servicios\Nit;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /** Una cuenta de graduando por cada momento del portal, para ver cada pantalla sin tener que prepararla. */
@@ -19,6 +22,7 @@ trait MomentosDelGraduando
         'sin-unir' => ['Sara', 'Lozano Ficticia', '1988000001'], 'en-revision' => ['Mateo', 'Barrios Ficticio', '1988000002'], 'por-venir' => ['Valentina', 'Soto Ficticia', '1988000003'],
         'cambio-hora' => ['Samuel', 'Ibarra Ficticio', '1988000004'], 'realizada' => ['Luciana', 'Pardo Ficticia', '1988000005'], 'cancelada' => ['Tomás', 'Vélez Ficticio', '1988000006'],
         'en-verificacion' => ['Mariana', 'Duque Ficticia', '1988000007'], 'falta-dato' => ['Simón', 'Cárdenas Ficticio', '1988000008'], 'pedido-abierto' => ['Juliana', 'Marín Ficticia', '1988000009'],
+        'falta-mitad' => ['Emilio', 'Rincón Ficticio', '1988000010'],
     ];
 
     private const string NIT_MOMENTOS = '901000044-2';
@@ -30,12 +34,53 @@ trait MomentosDelGraduando
         return User::query()->where('email', 'graduando-sin-unir@example.invalid')->doesntExist();
     }
 
+    /** Las bases cargadas antes no tienen el pago a medias, los comprobantes adjuntos ni el WhatsApp. */
+    private function momentosPorActualizar(): bool
+    {
+        return User::query()->where('email', 'graduando-falta-mitad@example.invalid')->doesntExist() || $this->reportesSinArchivo()->exists()
+            || MedioDePago::query()->where('tipo', MedioDePago::WHATSAPP)->doesntExist();
+    }
+
+    /** @param array<string, string> $claves */
+    private function actualizarMomentos(#[\SensitiveParameter] array $claves): void
+    {
+        $this->dia(-1);
+        foreach ($this->reportesSinArchivo()->get() as $reporte) {
+            $archivo = ArchivosPrivados::guardarComprobante($this->comprobanteDeEjemplo($reporte->estado === 'falta_dato'), 'comprobantes', 'imagen');
+            DB::afterRollBack(fn () => ArchivosPrivados::borrar($archivo));
+            $reporte->forceFill(['archivo' => $archivo])->saveOrFail();
+        }
+        $this->medioDePagoDeEjemplo();
+        $evento = Evento::query()->with('ceremonias')->where('institucion_id', Institucion::query()->where('nit', Nit::normalizar(self::NIT_MOMENTOS))->value('id'))
+            ->whereNull('cancelado_en')->orderByDesc('fecha')->first();
+        $album = DB::table('paquetes')->where('referencia', 'EJ-ALBUM')->where('activo', true)->first(['id', 'revision']);
+        if ($evento !== null && $album !== null && User::query()->where('email', 'graduando-falta-mitad@example.invalid')->doesntExist()) {
+            $registro = $this->inscribirMomento('falta-mitad', $evento);
+            $this->cuentaDeMomento('falta-mitad', $claves['falta-mitad']);
+            $this->pagoAMedias($registro, ['paquete_id' => (int) $album->id, 'revision' => (int) $album->revision]);
+        }
+    }
+
+    /** @return Builder<ReporteDePago> */
+    private function reportesSinArchivo(): Builder
+    {
+        return ReporteDePago::query()->whereNull('archivo')->whereIn('user_id', User::query()->where('email', 'like', 'graduando-%@example.invalid')->select('id'));
+    }
+
+    /** Pidió un paquete en el portal y al banco llegó menos de la mitad: el siguiente pago parte de lo que falta. */
+    private function pagoAMedias(int $registro, array $paquete): void
+    {
+        $pedido = $this->api('momento-falta-mitad', 'mi-graduacion/pedidos', ['registro_id' => $registro, 'operation_id' => $this->uuid()] + $paquete)['data']['id'];
+        $reporte = $this->avisarPago('falta-mitad', ['pedido_id' => $pedido], '90000', 'EJ 7001 2266', 'transferencia');
+        $this->api('finanzas', "comercial/pagos-reportados/{$reporte}/respuesta", ['respuesta' => 'llego', 'revision' => 1, 'operation_id' => $this->uuid(), 'valor' => '60000', 'visto_en_cuenta' => true]);
+    }
+
     /** @param array<string, string> $claves */
     private function cargarMomentos(#[\SensitiveParameter] array $claves): void
     {
         $this->dia(-40);
         $robles = $this->institucion('Colegio Los Robles', 'colegio', self::NIT_MOMENTOS, 'Barranquilla');
-        ['completo' => $completo, 'fotos' => $fotos] = $this->paquetesDelPortal();
+        ['completo' => $completo, 'fotos' => $fotos, 'album' => $album] = $this->paquetesDelPortal();
         $porVenir = $this->ceremoniaDe($robles, 21, 'Auditorio Central');
         $conCambio = $this->ceremoniaDe($robles, 28, 'Teatro del colegio');
         $realizada = $this->ceremoniaDe($robles, -15, 'Auditorio Central');
@@ -43,7 +88,7 @@ trait MomentosDelGraduando
 
         $this->dia(-30);
         $registros = [];
-        foreach (['por-venir' => $porVenir, 'en-verificacion' => $porVenir, 'falta-dato' => $porVenir, 'pedido-abierto' => $porVenir, 'cambio-hora' => $conCambio, 'realizada' => $realizada, 'cancelada' => $cancelada] as $momento => $evento) {
+        foreach (['por-venir' => $porVenir, 'en-verificacion' => $porVenir, 'falta-dato' => $porVenir, 'pedido-abierto' => $porVenir, 'falta-mitad' => $porVenir, 'cambio-hora' => $conCambio, 'realizada' => $realizada, 'cancelada' => $cancelada] as $momento => $evento) {
             $registros[$momento] = $this->inscribirMomento($momento, $evento);
         }
         // En el listado tiene otro correo: por eso no se une sola y Administración la compara.
@@ -57,7 +102,7 @@ trait MomentosDelGraduando
 
         $this->dia(-24);
         $ventas = [];
-        foreach (['por-venir' => [100000, 60000], 'cambio-hora' => [240000], 'realizada' => [120000, 120000], 'cancelada' => [100000], 'en-verificacion' => [80000], 'falta-dato' => [60000]] as $momento => $abonos) {
+        foreach (['por-venir' => [120000], 'cambio-hora' => [240000], 'realizada' => [120000, 120000], 'cancelada' => [120000], 'en-verificacion' => [120000], 'falta-dato' => [120000]] as $momento => $abonos) {
             $ventas[$momento] = $this->venderMomento($registros[$momento], $completo, $abonos);
         }
 
@@ -69,10 +114,11 @@ trait MomentosDelGraduando
         $this->medioDePagoDeEjemplo();
         $this->api('momento-en-revision', 'mi-graduacion/busqueda', ['institucion' => 'Los Robles', 'ciudad' => 'Barranquilla', 'programa' => '11 B', 'tipo_documento' => 'tarjeta_identidad', 'numero_documento' => self::MOMENTOS['en-revision'][2]]);
         $this->dia(-1);
-        $this->avisarPago('en-verificacion', $ventas['en-verificacion'], '160000', 'EJ 7001 2288', 'transferencia');
-        $falta = $this->avisarPago('falta-dato', $ventas['falta-dato'], '90000', 'EJ 7001 2299', 'consignacion');
+        $this->avisarPago('en-verificacion', ['venta_id' => $ventas['en-verificacion']], '120000', 'EJ 7001 2288', 'transferencia');
+        $falta = $this->avisarPago('falta-dato', ['venta_id' => $ventas['falta-dato']], '120000', 'EJ 7001 2299', 'consignacion', pdf: true);
         $this->api('finanzas', "comercial/pagos-reportados/{$falta}/respuesta", ['respuesta' => 'falta_dato', 'revision' => 1, 'operation_id' => $this->uuid(), 'motivo' => 'El número del comprobante no aparece en el banco. Revísalo y escríbelo otra vez.']);
         $this->api('momento-pedido-abierto', 'mi-graduacion/pedidos', ['registro_id' => $registros['pedido-abierto'], 'operation_id' => $this->uuid()] + $fotos);
+        $this->pagoAMedias($registros['falta-mitad'], $album);
     }
 
     /** @return array{completo: array{paquete_id: int, revision: int}, fotos: array{paquete_id: int, revision: int}} */
@@ -133,16 +179,48 @@ trait MomentosDelGraduando
         return $venta;
     }
 
-    private function avisarPago(string $momento, string $venta, string $valor, string $comprobante, string $medio): int
+    /** @param array{venta_id: string}|array{pedido_id: int} $destino */
+    private function avisarPago(string $momento, array $destino, string $valor, string $comprobante, string $medio, bool $pdf = false): int
     {
-        return (int) $this->api('momento-'.$momento, 'mi-graduacion/reportes', ['venta_id' => $venta, 'valor' => $valor, 'medio' => $medio, 'comprobante' => $comprobante, 'quien_pago' => 'Rosa '.self::MOMENTOS[$momento][1],
+        return (int) $this->api('momento-'.$momento, 'mi-graduacion/reportes', $destino + ['valor' => $valor, 'imagen' => $this->comprobanteDeEjemplo($pdf), 'medio' => $medio, 'comprobante' => $comprobante, 'quien_pago' => 'Rosa '.self::MOMENTOS[$momento][1],
             'fecha_pago' => $this->fecha(-1), 'operation_id' => $this->uuid()])['data']['id'];
+    }
+
+    /** Lo dice en grande para que nadie lo tome por un pago real. */
+    private function comprobanteDeEjemplo(bool $pdf): string
+    {
+        if ($pdf) {
+            $texto = 'BT /F1 18 Tf 40 110 Td (COMPROBANTE DE EJEMPLO) Tj 0 -30 Td (No es un pago real) Tj ET';
+            $partes = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 360 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+                '<</Length '.strlen($texto).">>\nstream\n{$texto}\nendstream", '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+            $archivo = "%PDF-1.4\n";
+            $posiciones = '';
+            foreach ($partes as $indice => $parte) {
+                $posiciones .= sprintf("%010d 00000 n \n", strlen($archivo));
+                $archivo .= ($indice + 1)." 0 obj\n{$parte}\nendobj\n";
+            }
+            $inicio = strlen($archivo);
+
+            return base64_encode($archivo."xref\n0 6\n0000000000 65535 f \n{$posiciones}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n{$inicio}\n%%EOF\n");
+        }
+        $imagen = imagecreatetruecolor(420, 240);
+        imagefill($imagen, 0, 0, imagecolorallocate($imagen, 255, 255, 255));
+        $negro = imagecolorallocate($imagen, 22, 24, 29);
+        imagestring($imagen, 5, 100, 90, 'COMPROBANTE DE EJEMPLO', $negro);
+        imagestring($imagen, 4, 130, 125, 'No es un pago real', $negro);
+        ob_start();
+        imagepng($imagen);
+
+        return base64_encode((string) ob_get_clean());
     }
 
     /** Solo si nadie ha puesto uno. Una cuenta inventada y un dibujo que lo dice: no reciben dinero. */
     private function medioDePagoDeEjemplo(): void
     {
-        if (MedioDePago::query()->exists()) {
+        if (MedioDePago::query()->where('tipo', MedioDePago::WHATSAPP)->doesntExist()) {
+            (new MedioDePago)->forceFill(['tipo' => MedioDePago::WHATSAPP, 'activo' => true, 'numero' => '3005550100', 'actor_id' => $this->cuentas['administrador']->id])->saveOrFail();
+        }
+        if (MedioDePago::query()->where('tipo', '!=', MedioDePago::WHATSAPP)->exists()) {
             return;
         }
         $imagen = imagecreatetruecolor(420, 420);

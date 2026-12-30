@@ -79,7 +79,7 @@ class CargarDatosDePrueba extends Command
             // * Las bases cargadas antes guardaron el NIT de este registro con guion.
             SolicitudInstitucional::query()->where('nit', self::NIT_REGISTRO)->where('estado', SolicitudInstitucional::PENDIENTE)->update(['nit' => Nit::normalizar(self::NIT_REGISTRO)]);
         }
-        if (! $sinBase && ! $this->faltanMomentos()) {
+        if (! $sinBase && ! $this->faltanMomentos() && ! $this->momentosPorActualizar()) {
             $this->info('Los datos de ejemplo ya estaban.');
 
             return self::SUCCESS;
@@ -112,6 +112,8 @@ class CargarDatosDePrueba extends Command
                 }
                 if ($this->faltanMomentos()) {
                     $this->cargarMomentos($claves);
+                } elseif ($this->momentosPorActualizar()) {
+                    $this->actualizarMomentos($claves);
                 }
             });
         } catch (Throwable $error) {
@@ -372,7 +374,7 @@ class CargarDatosDePrueba extends Command
             $paquete = $this->paquetes[$claves[$indice % 3]];
             $venta = $this->api('vendedor', 'comercial/ventas', ['operation_id' => $this->uuid(), 'registro_id' => $registro, 'paquete_id' => $paquete['id'], 'revision_paquete' => $paquete['revision']])['venta_id'];
             $precio = (int) DB::table('ventas')->where('id', $venta)->value('precio_cop');
-            $partes = $indice < $saldadas ? [intdiv($precio, 2), $precio - intdiv($precio, 2)] : ($indice === $cuantas - 1 ? [] : [50000]);
+            $partes = $indice < $saldadas ? [intdiv($precio, 2), $precio - intdiv($precio, 2)] : ($indice === $cuantas - 1 ? [] : [intdiv($precio, 2)]);
             foreach ($partes as $parte => $importe) {
                 $abono = $this->api('vendedor', "comercial/ventas/{$venta}/abonos", ['operation_id' => $this->uuid(), 'importe_cop' => (string) $importe, 'serie' => 'EJEMPLO',
                     'referencia_fisica' => str_pad((string) ++$this->recibo, 5, '0', STR_PAD_LEFT), 'medio' => ['Efectivo', 'Transferencia'][$parte]])['abono_id'];
