@@ -12,6 +12,8 @@ use App\Models\Registro;
 use App\Models\RevisionListado;
 use App\Models\SolicitudInstitucional;
 use App\Models\User;
+use App\Servicios\CoincidenciasDeGraduando;
+use App\Servicios\PendientesDeFotos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +44,7 @@ class ResumenOperativoController extends Controller
                 $datos['graduandos'] = [
                     'total' => Graduando::count(),
                     'sin_vinculo' => Graduando::whereDoesntHave('vinculos', fn ($q) => $q->where('estado', 'activo'))->count(),
+                    'por_unir' => app(CoincidenciasDeGraduando::class)->porUnir()->count(),
                     'inscripciones' => Gate::allows('viewAny', Registro::class) ? Registro::count() : null,
                 ];
             }
@@ -65,6 +68,8 @@ class ResumenOperativoController extends Controller
                 $datos['peticiones_por_decidir'] = Peticion::where('estado', Peticion::EN_REVISION)->count()
                     + RevisionListado::where('estado', RevisionListado::PENDIENTE)->count();
             }
+
+            $datos['fotos'] = config('comercial.habilitado') ? PendientesDeFotos::conteos() : null;
 
             return response()->json($datos, headers: ['Cache-Control' => 'no-store, private']);
         });

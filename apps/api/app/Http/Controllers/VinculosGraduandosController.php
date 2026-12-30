@@ -10,6 +10,7 @@ use App\Http\Requests\ListarVinculosGraduandos;
 use App\Models\Graduando;
 use App\Models\User;
 use App\Models\VinculoGraduando;
+use App\Servicios\DocumentoDeIdentidad;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
@@ -54,6 +55,8 @@ class VinculosGraduandosController extends Controller
                     'id' => $graduando->id,
                     'nombre_completo' => $graduando->nombre_completo,
                     'documento' => $graduando->numero_documento,
+                    'tipo_documento' => $graduando->tipo_documento,
+                    'correo' => $graduando->correo,
                     'inscripciones' => $graduando->registros->map(fn ($registro): array => [
                         'id' => $registro->id,
                         'institucion' => $registro->ceremonia->evento->institucion->nombre,
@@ -81,7 +84,7 @@ class VinculosGraduandosController extends Controller
     public function cuentas(ListarVinculosGraduandos $request): JsonResponse
     {
         $consulta = User::query()
-            ->select(['id', 'name', 'email'])
+            ->select(['id', 'name', 'email', 'tipo_documento', 'numero_documento'])
             ->conAccesoEfectivoDeGraduando()
             ->whereDoesntHave('vinculosDeGraduando', fn ($vinculos) => $vinculos->where('estado', VinculoGraduando::ACTIVO));
         $buscar = trim((string) $request->validated('buscar', ''));
@@ -90,7 +93,7 @@ class VinculosGraduandosController extends Controller
                 $patron = '%'.addcslashes($buscar, '%_\\').'%';
                 $filtro->where('name', 'like', $patron)->orWhere('email', 'like', $patron);
                 if (ctype_digit($buscar)) {
-                    $filtro->orWhere('id', $buscar);
+                    $filtro->orWhere('id', $buscar)->orWhere('numero_documento', $buscar);
                 }
             });
         }
@@ -101,6 +104,8 @@ class VinculosGraduandosController extends Controller
                 'id' => $cuenta->id,
                 'nombre' => $cuenta->name,
                 'correo' => $cuenta->email,
+                'tipo_documento' => DocumentoDeIdentidad::codigoDeCuenta($cuenta->tipo_documento),
+                'numero_documento' => $cuenta->numero_documento,
             ])->values(),
             'hayMas' => $pagina->hasMorePages(),
             'total' => $pagina->total(),
@@ -193,6 +198,7 @@ class VinculosGraduandosController extends Controller
         return [
             'id' => $vinculo->id,
             'estado' => $vinculo->estado,
+            'origen' => $vinculo->origen,
             'cuenta_id' => $vinculo->user_id,
             'cuenta_nombre' => $vinculo->cuenta?->name,
             'cuenta_correo' => $vinculo->cuenta?->email,

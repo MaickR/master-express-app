@@ -9,7 +9,8 @@ import { CampoFecha } from '@/shared/components/campo-fecha';
 
 const estados = { encolado: 'Encolado', aceptado: 'Aceptado por el transporte', fallido: 'Fallido', procesado_local: 'Procesado en el entorno local', completada: 'Completada' };
 const tonos = { encolado: 'aviso', aceptado: 'info', entregado: 'exito', fallido: 'error', completada: 'exito' };
-const tipos = { 'otp_registro-institucion': 'Código institucional', 'otp_registro-graduando': 'Código de graduando', 'otp_cambio-correo': 'Cambio de correo', 'otp_autorizar-cambio-correo': 'Autorización del correo vigente', activacion: 'Activación institucional', recuperacion: 'Recuperación de acceso' };
+const tipos = { 'otp_registro-institucion': 'Código institucional', 'otp_registro-graduando': 'Código de graduando', 'otp_cambio-correo': 'Cambio de correo', 'otp_cambio-contrasena': 'Código para cambiar la contraseña', 'otp_autorizar-cambio-correo': 'Autorización del correo vigente', activacion: 'Activación institucional', recuperacion: 'Recuperación de acceso',
+  cuenta_existente: 'Correo que ya tenía cuenta', pago_reportado: 'Respuesta a un pago', medio_de_pago: 'Cambio de medios de pago', correo_cambiado: 'Aviso de cambio de correo', fotos_listas: 'Fotos listas', ceremonia_cambiada: 'Ceremonia cambiada o cancelada' };
 
 export default function HistorialComunicaciones({ actorId }) {
   const [pagina, cambiar] = useState(1);

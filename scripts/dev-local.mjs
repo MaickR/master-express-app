@@ -6,6 +6,7 @@ import { createInterface } from 'node:readline';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { argumentosPhp, variablesGuardadas } from './correo-de-pruebas.mjs';
+import { revisarPhp } from './extensiones-php.mjs';
 
 const perfilAceptacion = process.env.LOCALAPPDATA && existsSync(join(process.env.LOCALAPPDATA, 'MasterExpress', 'aceptacion-local.dpapi'));
 if (process.argv.includes('--aceptacion') || (perfilAceptacion && !process.argv.includes('--desarrollo'))) {
@@ -53,12 +54,17 @@ const servicios = [
     comprobar: contenido => contenido.includes('Correo de pruebas MasterExpress'), argumentos: [buzon], cwd: raiz,
     silencioso: true, entorno: { ME_QA_SMTP_PUERTO: String(puertoSmtp), ME_QA_CORREO_PUERTO: String(puertoBuzon) } },
 ];
-// Sin base de datos la cola termina sola: se avisa y el resto sigue abierto.
-const trabajador = {
-  nombre: 'El envío de correos', ejecutable: 'php', cwd: fileURLToPath(new URL('../apps/api/', import.meta.url)),
-  argumentos: [...certificados, 'artisan', 'queue:work', 'database', `--queue=${colas}`, '--sleep=1', '--tries=1', '--timeout=30', '--no-ansi'],
-  silencioso: true, entorno: correoLocal, prescindible: true,
-};
+// Sin base de datos las colas terminan solas: se avisa y el resto sigue abierto.
+const enSegundoPlano = { ejecutable: 'php', cwd: fileURLToPath(new URL('../apps/api/', import.meta.url)), silencioso: true, entorno: correoLocal, prescindible: true };
+const trabajadores = [
+  { ...enSegundoPlano, nombre: 'El envío de correos', sinEl: 'los códigos y los avisos no llegarán al buzón',
+    argumentos: [...certificados, 'artisan', 'queue:work', 'database', `--queue=${colas}`, '--sleep=1', '--tries=1', '--timeout=30', '--no-ansi'] },
+  // Una foto de 25 MB se abre completa en memoria: necesita más memoria y más tiempo que un correo, y su propia cola para no frenarlos.
+  { ...enSegundoPlano, nombre: 'La preparación de fotos', sinEl: 'las fotos se quedarán en «Preparando la foto…»', deFotos: true,
+    argumentos: ['-d', 'memory_limit=1024M', ...certificados, 'artisan', 'queue:work', 'fotos', '--queue=fotos', '--sleep=1', '--tries=2', '--timeout=600', '--memory=1024', '--no-ansi'] },
+  { ...enSegundoPlano, nombre: 'La agenda', sinEl: 'no se limpiarán las subidas a medias ni saldrán los avisos que quedaron en espera',
+    argumentos: [...certificados, 'artisan', 'schedule:work', '--no-ansi'] },
+];
 
 const control = new AbortController();
 const procesos = [];
@@ -102,7 +108,7 @@ function comprobarPuerto({ nombre, puerto }) {
   });
 }
 
-function iniciar({ nombre, ejecutable, argumentos, cwd, silencioso, entorno, prescindible }) {
+function iniciar({ nombre, ejecutable, argumentos, cwd, silencioso, entorno, prescindible, sinEl }) {
   // Con un solo worker de PHP, cada servidor es hijo directo y se puede cerrar por su PID.
   const env = { ...process.env, ...entorno };
   if (silencioso) delete env.PHP_CLI_SERVER_WORKERS;
@@ -114,7 +120,7 @@ function iniciar({ nombre, ejecutable, argumentos, cwd, silencioso, entorno, pre
     proceso.once('close', (codigo, senal) => {
       if (!prescindible) detener(new Error(`${nombre} se detuvo (${codigo ?? senal}).`));
       else if (!control.signal.aborted) {
-        console.error(`${nombre} se detuvo (${codigo ?? senal}): los códigos no llegarán al buzón. Revisa la base de datos y vuelve a iniciar.`);
+        console.error(`${nombre} se detuvo (${codigo ?? senal}): ${sinEl}. Revisa la base de datos y vuelve a iniciar.`);
       }
       resolver();
     });
@@ -151,10 +157,12 @@ try {
   servicios.forEach(iniciar);
   await Promise.all(servicios.map(esperarServicio));
   control.signal.throwIfAborted();
-  iniciar(trabajador);
+  const faltaPhp = await revisarPhp();
+  trabajadores.filter(({ deFotos }) => !(deFotos && faltaPhp)).forEach(iniciar);
   console.log(`MasterExpress Control · ${urlWeb}`);
   console.log(`Laravel · http://${host}:8000/api/salud`);
   console.log(`Buzón de prueba · ${urlBuzon} (códigos y enlaces de los correos @example.invalid)`);
+  if (faltaPhp) console.error(`\n${faltaPhp}\n`);
   if (correoReal) console.log('Correo real encendido: tu correo de pruebas y sus alias reciben los mensajes en su buzón.');
   if (abrirNavegador) {
     execFile('rundll32.exe', ['url.dll,FileProtocolHandler', urlWeb], { windowsHide: true }, error => {

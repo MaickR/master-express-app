@@ -7,9 +7,15 @@ use App\Actions\ConsultarGastos;
 use App\Models\Ceremonia;
 use App\Models\Evento;
 use App\Models\Paquete;
+use App\Models\Pedido;
+use App\Models\ReporteDePago;
 use App\Models\User;
 use App\Servicios\AmbitoComercial;
+use App\Servicios\CompraUnica;
 use App\Servicios\FolioVenta;
+use App\Servicios\FotosCompradas;
+use App\Servicios\PagosDelPortal;
+use App\Servicios\ReglaDePago;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +35,8 @@ use Illuminate\Validation\ValidationException;
  */
 class ComercialController extends Controller
 {
+    private const string AUTOR = "CASE WHEN ventas.origen = 'portal' THEN 'Portal' ELSE autor.name END";
+
     private function autorizar(User $actor, array $roles): void
     {
         abort_unless($actor->activa && ! $actor->cambio_clave_pendiente && $actor->roles()->whereIn('codigo', $roles)->exists(), 403);
@@ -95,6 +103,72 @@ class ComercialController extends Controller
         $fila = $this->agregado($request->user(), $this->filtros($request));
 
         return $this->respuesta($fila);
+    }
+
+    /** Quién vendió: el vendedor o el portal. Un pedido con pago avisado cuenta en lo avisado, aunque todavía no sea una venta. */
+    public function origenes(Request $request): JsonResponse
+    {
+        $this->autorizar($request->user(), ['administrador', 'finanzas']);
+        $filtros = $this->filtros($request);
+
+        return DB::transaction(function () use ($request, $filtros): JsonResponse {
+            $avisos = DB::table('reportes_de_pago')->whereIn('estado', ReporteDePago::SIN_RESOLVER);
+            $ventas = $this->consultar($request->user(), $filtros)
+                ->leftJoinSub((clone $avisos)->whereNotNull('venta_id')->groupBy('venta_id')->selectRaw('venta_id, SUM(importe_cop) avisado'), 'avisos', 'avisos.venta_id', '=', 'ventas.id')
+                ->groupBy('ventas.origen')->selectRaw('ventas.origen, COUNT(*) ventas, SUM(ventas.precio_cop) vendido, SUM(COALESCE(avisos.avisado,0)) avisado,
+                    SUM(COALESCE(pagos.abonado,0)) registrado, SUM(COALESCE(pagos.confirmado,0)) confirmado')->get()->keyBy('origen');
+            $pedidos = (clone $avisos)->whereNull('venta_id');
+            foreach (['desde' => '>=', 'hasta' => '<'] as $campo => $signo) {
+                if (isset($filtros[$campo])) {
+                    $fecha = Carbon::parse($filtros[$campo], 'America/Bogota')->startOfDay();
+                    $pedidos->where('created_at', $signo, ($campo === 'hasta' ? $fecha->addDay() : $fecha)->utc());
+                }
+            }
+            $sinVenta = (int) $pedidos->sum('importe_cop');
+            $filas = collect(['vendedor', 'portal'])->mapWithKeys(function (string $origen) use ($ventas, $sinVenta): array {
+                $fila = $ventas->get($origen);
+                $numero = fn (string $campo): int => (int) ($fila->$campo ?? 0);
+
+                return [$origen => ['ventas' => $numero('ventas'), 'vendido_cop' => $numero('vendido'), 'avisado_cop' => $numero('avisado') + ($origen === 'portal' ? $sinVenta : 0),
+                    'registrado_cop' => $numero('registrado'), 'confirmado_cop' => $numero('confirmado'), 'saldo_cop' => $numero('vendido') - $numero('confirmado')]];
+            });
+            $total = collect($filas['vendedor'])->map(fn (int $valor, string $campo): int => $valor + $filas['portal'][$campo]);
+            $presentar = fn (array $fila): array => collect($fila)->map(fn (int $valor, string $campo): int|string => $campo === 'ventas' ? $valor : (string) $valor)->all();
+
+            return $this->respuesta(['vendedor' => $presentar($filas['vendedor']), 'portal' => $presentar($filas['portal']), 'total' => $presentar($total->all())]);
+        });
+    }
+
+    /** Solo Administración autoriza otra copia de un paquete que esa persona ya tiene. Sirve una vez. */
+    public function autorizarCopia(Request $request, string $venta): JsonResponse
+    {
+        $this->autorizar($request->user(), ['administrador']);
+        $datos = $request->validate([
+            'paquete_id' => ['required', 'integer', 'min:1'], 'motivo' => ['bail', 'required', 'string', 'min:5', 'max:300'], 'operation_id' => ['required', 'uuid'],
+        ], ['motivo.*' => 'Escribe por qué necesita otra copia.']);
+        $huella = PagosDelPortal::huella(['venta' => $venta] + $datos);
+
+        return DB::transaction(function () use ($request, $venta, $datos, $huella): JsonResponse {
+            $actor = User::query()->lockForUpdate()->findOrFail($request->user()->id);
+            abort_unless($actor->version_sesion === $request->user()->version_sesion, 401);
+            $this->autorizar($actor, ['administrador']);
+            if ($previa = DB::table('autorizaciones_de_copia')->where('actor_id', $actor->id)->where('operation_id', $datos['operation_id'])->first()) {
+                abort_unless(hash_equals($previa->huella, $huella), 409, 'La operación tiene otro contenido.');
+
+                return $this->respuesta(['id' => $previa->id], 201);
+            }
+            $registro = DB::table('ventas')->where('id', $venta)->value('registro_id');
+            abort_unless($registro !== null, 404, 'Esa venta no existe.');
+            $registros = CompraUnica::bloquear((int) $registro);
+            abort_unless(CompraUnica::venta($registros, (int) $datos['paquete_id']) !== null, 404, 'Ese paquete no está en esta venta.');
+            abort_if(CompraUnica::copiaPendiente($registros, (int) $datos['paquete_id']) !== null, 409, 'Ya hay una segunda copia autorizada y todavía no se ha usado.');
+            $id = DB::table('autorizaciones_de_copia')->insertGetId([
+                'registro_id' => $registro, 'paquete_id' => $datos['paquete_id'], 'motivo' => trim($datos['motivo']), 'actor_id' => $actor->id,
+                'operation_id' => $datos['operation_id'], 'huella' => $huella, 'created_at' => now(),
+            ]);
+
+            return $this->respuesta(['id' => $id], 201);
+        }, 3);
     }
 
     public function panelFinanzas(Request $request): JsonResponse
@@ -222,9 +296,29 @@ class ComercialController extends Controller
     {
         $ambito = $this->ambitoInscripciones($request->user());
 
-        return $this->respuesta($this->presentarInscripcion(
-            $this->datosInscripcion($ambito)->where('registro.id', $registro)->firstOrFail()
-        ));
+        $fila = $this->presentarInscripcion($this->datosInscripcion($ambito)->where('registro.id', $registro)->firstOrFail());
+        $fila->paquetes_comprados = $this->paquetesComprados($request->user(), (int) $registro);
+
+        return $this->respuesta($fila);
+    }
+
+    /** Lo que esa persona ya tiene o pidió en su portal. No dice cuánto debe en ventas de otros. @return list<array<string, mixed>> */
+    private function paquetesComprados(User $actor, int $registro): array
+    {
+        $ventas = DB::table('ventas')->leftJoin('lineas_venta', 'lineas_venta.venta_id', '=', 'ventas.id')->where('ventas.registro_id', $registro)
+            ->get(['ventas.id', 'ventas.folio', 'ventas.vendedor_id', 'ventas.origen', DB::raw('COALESCE(lineas_venta.paquete_id, ventas.paquete_id) paquete_id')]);
+        $copias = DB::table('autorizaciones_de_copia')->where('registro_id', $registro)->where('pendiente', 1)->pluck('paquete_id')->flip();
+        $pedidos = Pedido::query()->where('registro_id', $registro)->enPie()->withCount(['reportes as avisados' => fn ($reportes) => $reportes->whereIn('estado', ReporteDePago::SIN_RESOLVER)])->get();
+
+        return [
+            ...$ventas->map(fn (object $uno): array => [
+                'paquete_id' => (int) $uno->paquete_id, 'estado' => 'vendido', 'folio' => FolioVenta::legible((int) $uno->folio), 'venta_id' => $uno->vendedor_id === $actor->id ? $uno->id : null,
+                'origen' => $uno->origen, 'copia_autorizada' => $copias->has($uno->paquete_id),
+            ]),
+            ...$pedidos->map(fn (Pedido $uno): array => [
+                'paquete_id' => $uno->paquete_id, 'estado' => $uno->avisados > 0 ? 'pago_avisado' : 'pedido', 'folio' => null, 'venta_id' => null, 'origen' => 'portal', 'copia_autorizada' => false,
+            ]),
+        ];
     }
 
     public function copiaVendedor(Request $request): JsonResponse
@@ -463,8 +557,9 @@ class ComercialController extends Controller
     {
         $this->autorizar($actor, ['administrador', 'finanzas']);
         // El rol de hoy describe el estado de la cuenta. Nunca determina la autoría.
-        $consulta->join('users as autor', 'autor.id', '=', 'ventas.vendedor_id')
-            ->addSelect('autor.name as vendedor', 'autor.activa as cuenta_activa')
+        // Una venta del portal no tiene vendedor: se conserva y se nombra «Portal».
+        $consulta->leftJoin('users as autor', 'autor.id', '=', 'ventas.vendedor_id')
+            ->selectRaw(self::AUTOR.' as vendedor')->addSelect('autor.activa as cuenta_activa', 'ventas.origen')
             ->selectSub(DB::table('rol_user')->join('roles', 'roles.id', '=', 'rol_user.rol_id')
                 ->whereColumn('rol_user.user_id', 'autor.id')->where('roles.codigo', 'vendedor')
                 ->selectRaw('COUNT(*)'), 'rol_vendedor');
@@ -495,7 +590,7 @@ class ComercialController extends Controller
         if ($request->boolean('historial')) {
             $this->incluirAutoria($consulta, $request->user());
             $consulta->addSelect('ventas.vendedor_id');
-            $this->buscarEn($consulta, ['buscar' => $entrada['vendedor'] ?? null], ['autor.name']);
+            $this->buscarEn($consulta, ['buscar' => $entrada['vendedor'] ?? null], [self::AUTOR]);
             if (isset($entrada['vendedor_id'])) {
                 $consulta->where('ventas.vendedor_id', $entrada['vendedor_id']);
             }
@@ -564,8 +659,8 @@ class ComercialController extends Controller
         $consulta->select(
             'abonos.id', 'abonos.venta_id', 'abonos.serie', 'abonos.referencia_fisica', 'abonos.medio',
             'abonos.created_at', 'abonos.confirmado_en', 'graduandos.nombre_completo as nombre', 'ceremonias.nombre as ceremonia',
-            'vendedor_venta.name as vendedor'
-        )->selectRaw('CAST(abonos.importe_cop AS CHAR) importe_cop')
+        )->selectRaw("CASE WHEN ventas.origen = 'portal' THEN 'Portal' ELSE vendedor_venta.name END as vendedor")
+            ->selectRaw('CAST(abonos.importe_cop AS CHAR) importe_cop')
             ->selectRaw(FolioVenta::sql('ventas.folio').' as folio');
         if (Schema::hasTable('lineas_venta')) {
             $consulta->selectSub(DB::table('lineas_venta')->selectRaw('COUNT(*)')->whereColumn('lineas_venta.venta_id', 'ventas.id'), 'lineas_total');
@@ -655,6 +750,13 @@ class ComercialController extends Controller
         $fila->precio_cop = $this->textoEntero($fila->precio_cop);
         $fila->lineas = $this->lineasDeVenta($venta, $fila);
         $fila->lineas_total = count($fila->lineas);
+        $fila->pago_reportado = $this->pagosReportados([$venta])->get($venta);
+        $this->incluirMinimo($fila);
+        if ($historial) {
+            $copias = DB::table('autorizaciones_de_copia')->join('users', 'users.id', '=', 'autorizaciones_de_copia.actor_id')->where('registro_id', $fila->registro_id)
+                ->whereIn('paquete_id', array_column($fila->lineas, 'paquete_id'))->orderByDesc('autorizaciones_de_copia.id')->get(['paquete_id', 'motivo', 'users.name as por', 'autorizaciones_de_copia.created_at as en', 'pendiente']);
+            $fila->copias_autorizadas = $copias->map(fn (object $una): array => ['paquete_id' => (int) $una->paquete_id, 'motivo' => $una->motivo, 'por' => $una->por, 'en' => $una->en, 'usada' => $una->pendiente === null])->all();
+        }
         $recibos = DB::table('abonos')->where('venta_id', $venta)
             ->when(isset($entrada['atencion']), fn (Builder $recibos) => $recibos->whereNull('confirmado_en'))
             ->orderByDesc('created_at')->orderByDesc('id')
@@ -732,11 +834,12 @@ class ComercialController extends Controller
                 if ($accion === 'vender') {
                     AmbitoComercial::bloquearVendible($actor, (int) $datos['registro_id']);
                 } else {
-                    $fila = DB::table('ventas')->where('id', $venta)
-                        ->when($accion === 'abonar', fn (Builder $consulta) => $this->limitarAlVendedor($consulta, $actor))->lockForUpdate()->firstOrFail();
+                    $propia = fn () => DB::table('ventas')->where('id', $venta)->when($accion === 'abonar', fn (Builder $consulta) => $this->limitarAlVendedor($consulta, $actor));
                     if ($accion === 'abonar') {
-                        AmbitoComercial::bloquearVendible($actor, (int) $fila->registro_id);
+                        // * Primero la inscripción y después la venta, igual que al vender.
+                        AmbitoComercial::bloquearVendible($actor, (int) $propia()->firstOrFail()->registro_id);
                     }
+                    $fila = $propia()->lockForUpdate()->firstOrFail();
                 }
                 $previa = DB::table('operaciones_comerciales')->where('actor_id', $actor->id)->where('operation_id', $datos['operation_id'])->first();
                 if ($previa) {
@@ -750,11 +853,14 @@ class ComercialController extends Controller
                     abort_unless(config('catalogo.habilitado'), 503);
                     abort_unless(Schema::hasTable('lineas_venta'), 503, 'La venta con líneas todavía no está disponible.');
                     $venta = (string) Str::uuid();
-                    $this->registrarVenta($venta, $actor->id, (int) $datos['registro_id'], $this->lineasPedidas($datos));
+                    $cerrados = $this->registrarVenta($venta, $actor, (int) $datos['registro_id'], $this->lineasPedidas($datos));
+                    if ($cerrados > 0) {
+                        $constancia = ['pedidos_cerrados' => $cerrados];
+                    }
                 } elseif ($accion === 'abonar') {
-                    $disponible = (int) $fila->precio_cop - (int) DB::table('abonos')->where('venta_id', $venta)->sum('importe_cop');
-                    if ((int) $datos['importe_cop'] > $disponible) {
-                        throw ValidationException::withMessages(['importe_cop' => "El máximo disponible es $disponible COP."]);
+                    $regla = new ReglaDePago((int) $fila->precio_cop, (int) DB::table('abonos')->where('venta_id', $venta)->lockForUpdate()->sum('importe_cop'));
+                    if (($rechazo = $regla->rechazo((int) $datos['importe_cop'])) !== null) {
+                        throw ValidationException::withMessages(['importe_cop' => $rechazo]);
                     }
                     $abono = (string) Str::uuid();
                     DB::table('abonos')->insert(['id' => $abono, 'venta_id' => $venta, 'registrado_por' => $actor->id,
@@ -766,6 +872,7 @@ class ComercialController extends Controller
                     abort_if($recibo->confirmado_en !== null, 409);
                     $instante = now()->utc()->startOfSecond();
                     DB::table('abonos')->where('id', $abono)->update(['confirmado_por' => $actor->id, 'confirmado_en' => $instante]);
+                    FotosCompradas::anotarPago($venta);
                     $constancia = [
                         'operation_id' => $datos['operation_id'],
                         'importe_cop' => $this->textoEntero($recibo->importe_cop),
@@ -844,7 +951,10 @@ class ComercialController extends Controller
     private function adjuntarResumenLineas(Collection $filas): void
     {
         $grupos = $this->gruposDeLineas($filas->pluck('id'));
-        $filas->each(function (object $fila) use ($grupos): void {
+        $reportados = $this->pagosReportados($filas->pluck('id')->all());
+        $filas->each(function (object $fila) use ($grupos, $reportados): void {
+            $fila->pago_reportado = $reportados->get($fila->id);
+            $this->incluirMinimo($fila);
             $lineas = $grupos->get($fila->id);
             $fila->lineas = $lineas ? $lineas->map(fn (object $linea): array => [
                 'paquete_id' => (int) $linea->paquete_id,
@@ -857,6 +967,22 @@ class ComercialController extends Controller
             ]];
             $fila->lineas_total = count($fila->lineas);
         });
+    }
+
+    /** Lo que la pantalla ofrece sale de la misma regla que lo recibe. */
+    private function incluirMinimo(object $fila): void
+    {
+        $regla = new ReglaDePago((int) $fila->precio_cop, (int) $fila->abonado_cop);
+        $fila->minimo_cop = (string) $regla->minimo;
+        $fila->falta_cop = (string) $regla->falta;
+    }
+
+    /** Lo que el graduando avisó y Finanzas todavía no responde. Sirve para no registrarlo dos veces. No es un abono. @param list<string> $ids */
+    private function pagosReportados(array $ids): Collection
+    {
+        return DB::table('reportes_de_pago')->whereIn('venta_id', $ids)->whereIn('estado', ReporteDePago::SIN_RESOLVER)->groupBy('venta_id')
+            ->selectRaw('venta_id, COUNT(*) cantidad, CAST(SUM(importe_cop) AS CHAR) importe_cop')->get()->keyBy('venta_id')
+            ->map(fn (object $fila): array => ['cantidad' => (int) $fila->cantidad, 'importe_cop' => $this->textoEntero($fila->importe_cop)]);
     }
 
     /** @param  Collection<int, mixed>  $ids */
@@ -902,6 +1028,7 @@ class ComercialController extends Controller
             'nombre_paquete' => $linea->nombre_paquete,
             'precio_cop' => $this->textoEntero($linea->precio_cop),
             'componentes' => json_decode($linea->componentes, true, flags: JSON_THROW_ON_ERROR),
+            'fotos_digitales' => $linea->fotos_digitales, 'fotos_impresas' => $linea->fotos_impresas,
         ])->all();
     }
 
@@ -924,8 +1051,9 @@ class ComercialController extends Controller
     }
 
     /** @param  list<array{paquete_id: int, revision_paquete: int}>  $lineas */
-    private function registrarVenta(string $venta, int $vendedor, int $registro, array $lineas): void
+    private function registrarVenta(string $venta, User $vendedor, int $registro, array $lineas): int
     {
+        $registros = CompraUnica::bloquear($registro);
         $ids = array_column($lineas, 'paquete_id');
         $ordenados = $ids;
         sort($ordenados);
@@ -945,16 +1073,23 @@ class ComercialController extends Controller
                 'revision_paquete' => $paquete->revision, 'referencia' => $paquete->referencia,
                 'nombre_paquete' => $paquete->nombre, 'precio_cop' => $precio,
                 'componentes' => json_encode($paquete->componentes ?? [], JSON_THROW_ON_ERROR),
+                'fotos_digitales' => $paquete->fotos_digitales, 'fotos_impresas' => $paquete->fotos_impresas,
             ];
         }
+        $revision = CompraUnica::antesDeVender($vendedor, $registros, array_column($filas, 'nombre_paquete', 'paquete_id'));
         $primera = $filas[0];
         DB::table('ventas')->insert([
-            'id' => $venta, 'folio' => FolioVenta::reservar(), 'vendedor_id' => $vendedor, 'registro_id' => $registro,
+            'id' => $venta, 'folio' => FolioVenta::reservar(), 'vendedor_id' => $vendedor->id, 'registro_id' => $registro,
             'paquete_id' => $primera['paquete_id'], 'revision_paquete' => $primera['revision_paquete'],
             'referencia' => $primera['referencia'], 'nombre_paquete' => $primera['nombre_paquete'],
             'precio_cop' => $total, 'componentes' => $primera['componentes'], 'created_at' => now(),
         ]);
         DB::table('lineas_venta')->insert($filas);
+        foreach ($revision['copias'] as $copia) {
+            CompraUnica::usarCopia($copia, $venta);
+        }
+
+        return $revision['cerrados'];
     }
 
     private function exigirImporte(string $valor): void

@@ -4,6 +4,7 @@ namespace Tests\MySql;
 
 use App\Actions\Autenticacion\RegistrarGraduando;
 use App\Models\User;
+use App\Servicios\AutorizacionDeDatos;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -57,7 +58,8 @@ class RegistroGraduandoConcurrenciaTest extends TestCase
             $this->assertSame(1, preg_match('/\b[0-9]{6}\b/', $mensaje->getTextBody(), $codigo));
             $registro->confirmar($correo, $sesion, $codigo[0]);
 
-            $datos = ['email' => $correo, 'nombres' => 'Primera', 'apellidos' => 'Persona',
+            $datos = ['email' => $correo, 'nombres' => 'Primera', 'apellidos' => 'Persona', 'tipo_documento' => 'cedula_ciudadania', 'numero_documento' => '1000000001',
+                'mayor_de_edad' => true, 'autoriza_datos' => true, 'version_autorizacion' => AutorizacionDeDatos::VERSION,
                 'telefono' => '0310001234', 'password' => 'Clave ficticia para concurrencia',
                 'password_confirmation' => 'Clave ficticia para concurrencia'];
             [$primero, $entrada] = $this->iniciarProceso($clave, $navegador, $datos, 'primero');
@@ -86,6 +88,7 @@ class RegistroGraduandoConcurrenciaTest extends TestCase
                     $proceso->stop(0);
                 }
             }
+            DB::table('autorizaciones_de_datos')->whereIn('user_id', User::query()->where('email', $correo)->select('id'))->delete();
             User::query()->where('email', $correo)->delete();
             DB::table('sessions')->where('id', $sesion)->delete();
             DB::table('desafios_de_registro')->where('clave', hash_hmac(

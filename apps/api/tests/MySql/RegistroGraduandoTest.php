@@ -4,6 +4,7 @@ namespace Tests\MySql;
 
 use App\Models\Rol;
 use App\Models\User;
+use App\Servicios\AutorizacionDeDatos;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
@@ -17,6 +18,7 @@ use Monolog\Logger;
 use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mime\Email;
 
 class RegistroGraduandoTest extends CasoMySql
 {
@@ -89,6 +91,9 @@ class RegistroGraduandoTest extends CasoMySql
         $this->assertSame('0310001234', $usuario->telefono);
         $this->assertNotNull($usuario->email_verified_at);
         $this->assertTrue(Hash::check($this->datos()['password'], $usuario->password));
+        $this->assertFalse($usuario->mayor_de_edad);
+        $this->assertDatabaseHas('autorizaciones_de_datos', ['user_id' => $usuario->id, 'version' => AutorizacionDeDatos::VERSION, 'otorgada_por' => 'acudiente', 'nombre' => 'Acudiente Ficticio', 'celular' => '3000000001']);
+        $this->assertArrayNotHasKey('acudiente_nombre', $usuario->toArray());
         $this->assertArrayNotHasKey('numero_documento', $usuario->toArray());
         $this->assertSame($conteos, $this->conteosOperativos());
 
@@ -137,7 +142,12 @@ class RegistroGraduandoTest extends CasoMySql
         $nuevo = $this->enviar('codigo', ['email' => self::CORREO], $sesion)->assertNoContent(202);
         $this->assertSame($duplicado->getContent(), $nuevo->getContent());
         $this->assertSame($duplicado->headers->get('Cache-Control'), $nuevo->headers->get('Cache-Control'));
-        $this->procesarCorreo(0);
+        // * Quien ya tiene cuenta recibe el aviso y ningún código. La pantalla no lo distingue.
+        $aviso = $this->procesarMensaje();
+        $this->assertSame($interno->email, $aviso->getTo()[0]->getAddress());
+        $this->assertSame('Ya tienes cuenta | MasterExpress', $aviso->getSubject());
+        $this->assertStringContainsString('Entrar a mi cuenta', $aviso->getHtmlBody());
+        $this->assertSame(0, preg_match('/\b[0-9]{6}\b/', $aviso->getTextBody()));
         $codigo = $this->procesarCorreo();
         $this->enviar('confirmacion', ['email' => self::CORREO, 'codigo' => $codigo], $sesion)->assertNoContent();
 
@@ -201,6 +211,12 @@ class RegistroGraduandoTest extends CasoMySql
     #[TestWith(['telefono', '310123456', 'telefono'])]
     #[TestWith(['telefono', '31012345678', 'telefono'])]
     #[TestWith(['tipo_documento', 'licencia', 'tipo_documento'])]
+    #[TestWith(['mayor_de_edad', null, 'mayor_de_edad'])]
+    #[TestWith(['mayor_de_edad', true, 'acudiente_nombre'])]
+    #[TestWith(['acudiente_nombre', null, 'acudiente_nombre'])]
+    #[TestWith(['acudiente_celular', '300', 'acudiente_celular'])]
+    #[TestWith(['autoriza_datos', false, 'autoriza_datos'])]
+    #[TestWith(['version_autorizacion', '2020-01-01', 'version_autorizacion'])]
     #[TestWith(['tipo_documento', null, 'tipo_documento'])]
     #[TestWith(['numero_documento', null, 'numero_documento'])]
     #[TestWith(['numero_documento', '１２３', 'numero_documento'])]
@@ -220,7 +236,7 @@ class RegistroGraduandoTest extends CasoMySql
             ->assertUnprocessable()->assertJsonValidationErrors($error);
     }
 
-    public function test_documento_opcional_y_contrasena_con_formato_bcrypt_se_trata_como_texto(): void
+    public function test_contrasena_con_formato_bcrypt_se_trata_como_texto(): void
     {
         $sesion = $this->get('/sanctum/csrf-cookie')->assertNoContent();
         $this->enviar('codigo', ['email' => self::CORREO], $sesion)->assertNoContent(202);
@@ -231,11 +247,8 @@ class RegistroGraduandoTest extends CasoMySql
             'nombres' => str_repeat('É', 150), 'apellidos' => str_repeat('ó', 150),
             'password' => $clave, 'password_confirmation' => $clave,
         ]);
-        unset($datos['tipo_documento'], $datos['numero_documento']);
         $this->enviar('cuenta', $datos, $sesion)->assertNoContent();
         $usuario = User::query()->where('email', self::CORREO)->sole();
-        $this->assertNull($usuario->tipo_documento);
-        $this->assertNull($usuario->numero_documento);
         $this->assertSame(301, mb_strlen($usuario->name));
         $this->assertNotSame($clave, $usuario->password);
         $this->assertTrue(Hash::check($clave, $usuario->password));
@@ -311,6 +324,11 @@ class RegistroGraduandoTest extends CasoMySql
             'telefono' => '+57 (031) 000-1234',
             'tipo_documento' => 'tarjeta_identidad',
             'numero_documento' => '000421',
+            'mayor_de_edad' => false,
+            'acudiente_nombre' => 'Acudiente Ficticio',
+            'acudiente_celular' => '3000000001',
+            'autoriza_datos' => true,
+            'version_autorizacion' => AutorizacionDeDatos::VERSION,
             'password' => 'Clave ficticia de QA',
             'password_confirmation' => 'Clave ficticia de QA',
         ];
@@ -334,6 +352,15 @@ class RegistroGraduandoTest extends CasoMySql
             'HTTP_X_XSRF_TOKEN' => $sesion->getCookie('XSRF-TOKEN', false)->getValue(),
             'REMOTE_ADDR' => $ip,
         ], json_encode($datos, JSON_THROW_ON_ERROR));
+    }
+
+    private function procesarMensaje(): Email
+    {
+        $transporte = Mail::mailer()->getSymfonyTransport();
+        $transporte->flush();
+        $this->assertSame(0, Artisan::call('queue:work', ['connection' => 'database', '--queue' => 'registro-graduando', '--once' => true]));
+
+        return $transporte->messages()->sole()->getOriginalMessage();
     }
 
     private function procesarCorreo(int $esperados = 1): ?string

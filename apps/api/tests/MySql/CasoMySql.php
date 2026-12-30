@@ -4,6 +4,7 @@ namespace Tests\MySql;
 
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use PDOException;
 use Tests\TestCase;
 
@@ -44,5 +45,24 @@ abstract class CasoMySql extends TestCase
 
         DB::setDefaultConnection('mysql_pruebas');
         $this->iniciarTransaccion();
+    }
+
+    /** Un paquete no se repite por persona y ceremonia: los listados largos venden copias con otra referencia. */
+    protected function paqueteIgual(int $id): int
+    {
+        $paquete = (array) DB::table('paquetes')->where('id', $id)->first();
+        unset($paquete['id']);
+
+        return DB::table('paquetes')->insertGetId(['referencia' => 'C-'.bin2hex(random_bytes(5))] + $paquete);
+    }
+
+    /** Recibo anterior a la regla de la mitad o el saldo: la API ya no lo admite, pero sigue contando. */
+    protected function reciboDeAntes(string $venta, int $cuenta, int $importe, string $serie, string $numero): string
+    {
+        $id = (string) Str::uuid();
+        DB::table('abonos')->insert(['id' => $id, 'venta_id' => $venta, 'registrado_por' => $cuenta, 'serie' => $serie,
+            'referencia_fisica' => $numero, 'importe_cop' => $importe, 'medio' => 'Efectivo', 'created_at' => now()]);
+
+        return $id;
     }
 }

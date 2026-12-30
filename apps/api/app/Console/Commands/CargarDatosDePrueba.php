@@ -4,6 +4,9 @@ namespace App\Console\Commands;
 
 use App\Actions\ActivarRepresentanteInstitucional;
 use App\Actions\RegistrarSolicitudInstitucional;
+use App\Console\Commands\Concerns\FotosDelGraduando;
+use App\Console\Commands\Concerns\MomentosDelGraduando;
+use App\Models\AvisoAGraduando;
 use App\Models\Institucion;
 use App\Models\Rol;
 use App\Models\SolicitudInstitucional;
@@ -29,10 +32,13 @@ use Throwable;
  * Datos ficticios para que ningún rol se vea vacío en «Probar MasterExpress».
  *
  * Todo pasa por las mismas rutas que usa la aplicación, con sus permisos y validaciones. Lo que ya pasó se registra
- * viajando a esos días. Es todo o nada: si algo falla no queda nada a medias, y si ya está cargado no hace nada.
+ * viajando a esos días. Es todo o nada: si algo falla no queda nada a medias. Una base que ya los tiene solo recibe lo que le falte.
  */
 class CargarDatosDePrueba extends Command
 {
+    use FotosDelGraduando;
+    use MomentosDelGraduando;
+
     protected $signature = 'datos:cargar-ejemplo';
 
     protected $description = 'Agrega instituciones, graduaciones, ventas e inventario ficticios a la base local de pruebas';
@@ -71,15 +77,19 @@ class CargarDatosDePrueba extends Command
 
             return self::FAILURE;
         }
-        if (Institucion::query()->where('nit', 'like', substr(self::NIT_COLEGIO, 0, 9).'%')->exists()) {
+        $sinBase = Institucion::query()->where('nit', 'like', substr(self::NIT_COLEGIO, 0, 9).'%')->doesntExist();
+        if (! $sinBase) {
             // * Las bases cargadas antes guardaron el NIT de este registro con guion.
             SolicitudInstitucional::query()->where('nit', self::NIT_REGISTRO)->where('estado', SolicitudInstitucional::PENDIENTE)->update(['nit' => Nit::normalizar(self::NIT_REGISTRO)]);
+        }
+        if (! $sinBase && ! $this->faltanMomentos() && ! $this->momentosPorActualizar() && ! $this->faltanFotos()) {
             $this->info('Los datos de ejemplo ya estaban.');
 
             return self::SUCCESS;
         }
         $claves = json_decode((string) stream_get_contents(STDIN, 8192), true);
-        $reglas = ['claves' => ['required', 'array:'.implode(',', self::CUENTAS)]] + array_fill_keys(array_map(fn (string $cuenta) => 'claves.'.$cuenta, self::CUENTAS), ['required', 'string', 'min:12', 'max:72']);
+        $cuentas = [...self::CUENTAS, ...array_keys(self::MOMENTOS), ...array_keys(self::CON_FOTOS)];
+        $reglas = ['claves' => ['required', 'array:'.implode(',', $cuentas)]] + array_fill_keys(array_map(fn (string $cuenta) => 'claves.'.$cuenta, $cuentas), ['required', 'string', 'min:12', 'max:72']);
         if (Validator::make(['claves' => $claves], $reglas)->fails()) {
             $this->error('Faltan las claves de las cuentas de ejemplo.');
 
@@ -98,7 +108,23 @@ class CargarDatosDePrueba extends Command
         // * Son avisos de otros días sobre personas inventadas: no se encolan, así no llegan a ningún buzón.
         Queue::fake();
         try {
-            DB::transaction(fn () => $this->cargar($claves));
+            DB::transaction(function () use ($claves, $sinBase): void {
+                $ultimoAviso = (int) AvisoAGraduando::query()->max('id');
+                $this->cuentasBase();
+                if ($sinBase) {
+                    $this->cargar($claves);
+                }
+                if ($this->faltanMomentos()) {
+                    $this->cargarMomentos($claves);
+                } elseif ($this->momentosPorActualizar()) {
+                    $this->actualizarMomentos($claves);
+                }
+                if ($this->faltanFotos()) {
+                    $this->cargarFotos($claves);
+                }
+                // Para la agenda serían correos por enviar: quedan como ya enviados, salvo el que muestra «No se pudo avisar».
+                AvisoAGraduando::query()->where('id', '>', $ultimoAviso)->where('estado', AvisoAGraduando::PENDIENTE)->update(['estado' => AvisoAGraduando::ENVIADO, 'enviado_en' => DB::raw('sale_en')]);
+            });
         } catch (Throwable $error) {
             $this->error('No se cargaron los datos de ejemplo. '.$error->getMessage());
 
@@ -111,14 +137,17 @@ class CargarDatosDePrueba extends Command
         return self::SUCCESS;
     }
 
-    /** @param array<string, string> $claves */
-    private function cargar(#[\SensitiveParameter] array $claves): void
+    private function cuentasBase(): void
     {
         foreach (['administrador' => 'administrador', 'vendedor' => 'vendedor', 'finanzas' => 'finanzas', 'taller' => 'inventario'] as $correo => $rol) {
             $this->cuentas[$correo] = User::query()->where('email', $correo.'@example.invalid')->first()
                 ?? throw new RuntimeException("Falta la cuenta {$correo}@example.invalid.");
         }
+    }
 
+    /** @param array<string, string> $claves */
+    private function cargar(#[\SensitiveParameter] array $claves): void
+    {
         $this->dia(-75);
         $colegio = $this->institucion('Colegio Los Almendros', 'colegio', self::NIT_COLEGIO, 'Medellín');
         $this->representante('colegio', $colegio, 'Marta Gómez Ficticia', 'Secretaria académica', $claves['colegio']);
@@ -354,7 +383,7 @@ class CargarDatosDePrueba extends Command
             $paquete = $this->paquetes[$claves[$indice % 3]];
             $venta = $this->api('vendedor', 'comercial/ventas', ['operation_id' => $this->uuid(), 'registro_id' => $registro, 'paquete_id' => $paquete['id'], 'revision_paquete' => $paquete['revision']])['venta_id'];
             $precio = (int) DB::table('ventas')->where('id', $venta)->value('precio_cop');
-            $partes = $indice < $saldadas ? [intdiv($precio, 2), $precio - intdiv($precio, 2)] : ($indice === $cuantas - 1 ? [] : [50000]);
+            $partes = $indice < $saldadas ? [intdiv($precio, 2), $precio - intdiv($precio, 2)] : ($indice === $cuantas - 1 ? [] : [intdiv($precio, 2)]);
             foreach ($partes as $parte => $importe) {
                 $abono = $this->api('vendedor', "comercial/ventas/{$venta}/abonos", ['operation_id' => $this->uuid(), 'importe_cop' => (string) $importe, 'serie' => 'EJEMPLO',
                     'referencia_fisica' => str_pad((string) ++$this->recibo, 5, '0', STR_PAD_LEFT), 'medio' => ['Efectivo', 'Transferencia'][$parte]])['abono_id'];

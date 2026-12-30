@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { ErrorSesion, solicitar } from './cliente-sesion';
 import { tiposDocumentoIdentidad } from '@/shared/utils/documento-identidad';
-import type { DatosRegistro } from './vistas-registro';
+import { VERSION_AUTORIZACION } from './autorizacion-datos';
+import { esMenor, type DatosRegistro } from './vistas-registro';
 
 export const camposDelServidor = {
   email: 'correo', nombres: 'nombres', apellidos: 'apellidos', telefono: 'telefono',
   tipo_documento: 'tipoDocumento', numero_documento: 'numeroDocumento',
   password: 'contrasena', password_confirmation: 'confirmacion',
+  mayor_de_edad: 'mayorEdad', acudiente_nombre: 'acudienteNombre', acudiente_celular: 'acudienteCelular', autoriza_datos: 'autoriza',
 } as const;
 
 export const normalizarCorreo = (correo = '') => correo.trim().toLowerCase();
@@ -18,9 +20,14 @@ export function datosDeCuenta(datos: DatosRegistro) {
     nombres: datos.nombres?.trim(),
     apellidos: datos.apellidos?.trim(),
     telefono: datos.telefono?.trim(),
+    tipo_documento: tipo,
+    numero_documento: datos.numeroDocumento,
+    mayor_de_edad: !esMenor(datos),
+    ...(esMenor(datos) ? { acudiente_nombre: datos.acudienteNombre?.trim(), acudiente_celular: datos.acudienteCelular } : {}),
+    autoriza_datos: datos.autoriza === 'si',
+    version_autorizacion: VERSION_AUTORIZACION,
     password: datos.contrasena,
     password_confirmation: datos.confirmacion,
-    ...(tipo ? { tipo_documento: tipo, numero_documento: datos.numeroDocumento } : {}),
   };
 }
 

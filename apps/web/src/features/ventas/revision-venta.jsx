@@ -17,7 +17,7 @@ import { RegistroOperativo } from './registro-operativo';
 import { idsCarrito, leerComercial, maximoPaquetesVenta, rutaVendedor, useConsultaVendedor, useInscripcionAsignada } from './consultas-vendedor';
 import { contenidoVenta, ErrorOperacion, lineasDe, mismaVenta, porResolver, prepararOperacion } from './sincronizar-borradores';
 import { EstadoConsulta } from './vistas-vendedor';
-import { validarAbono } from './formulario-abono';
+import { rangoAbono, validarAbono } from './formulario-abono';
 import ImportesVenta from './importes-venta';
 
 export function IdentidadVenta({ registro }) {
@@ -130,6 +130,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
   const ausentes = paquetesCarrito.filter((_, indice) => lista[indice] === null);
   const completos = paquetesCarrito.length > 0 && productos.length === paquetesCarrito.length;
   const total = completos ? sumarPrecios(productos) : null;
+  const mitad = total === null ? '0' : ((total + 1n) / 2n).toString();
   const contenido = registroId && completos ? contenidoVenta(registroId, productos) : null;
   const relacionadas = contenido ? filas.filter(fila => mismaVenta(fila, contenido)) : [];
   const pendiente = relacionadas.find(porResolver);
@@ -159,7 +160,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
     if (pago === 'sin' || !formulario.current || total === null) return null;
     const datos = Object.fromEntries(Array.from(new FormData(formulario.current), ([clave, valor]) => [clave, String(valor).trim()]));
     if (pago === 'completo') datos.importe_cop = total.toString();
-    const problemas = validarAbono(datos, total.toString());
+    const problemas = validarAbono(datos, total.toString(), mitad);
     if (Object.keys(problemas).length) {
       avisar(Object.values(problemas)[0]);
       return false;
@@ -184,18 +185,19 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
       if (fila.resultado) {
         abrir(fila.resultado, {
           registrada: true,
+          pedidosCerrados: fila.pedidosCerrados,
           abonoPendiente: Boolean(recibo) && !abono?.resultado,
           abono: abono && !abono.resultado && abono.estado === 'borrador' ? abono.operationId : '',
         });
       } else if (fila.estado === 'borrador') {
         mostrar.exito('Borrador guardado en este dispositivo.', 'Envíalo desde Operaciones pendientes.',
-          { position: 'top-center', duration: 4000, style: { marginTop: '3rem', pointerEvents: 'none' } });
+          { duration: 4000 });
         navegar(rutaVendedor('pendientes'));
       } else if ([401, 403, 419].includes(fila.codigo)) {
         comprobar();
       } else if (fila.estado === 'conflicto') {
         revisar(null);
-        avisar(fila.aviso === 'Cambió la revisión del paquete.' ? 'El paquete cambió. Revisa el nuevo total antes de confirmar.'
+        avisar(['paquete_repetido', 'pago_en_camino'].includes(fila.motivo) ? fila.aviso : fila.aviso === 'Cambió la revisión del paquete.' ? 'El paquete cambió. Revisa el nuevo total antes de confirmar.'
           : fila.aviso === 'El evento de la inscripción fue cancelado.' ? 'La ceremonia fue cancelada.'
           : fila.aviso === 'Paquete no disponible.' ? 'El paquete ya no está disponible. Elige otro.'
           : fila.aviso === 'La operación tiene otro contenido.' ? 'La operación ya está asociada a otros datos. Revisa las ventas antes de continuar.'
@@ -213,8 +215,13 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
     }
   }
   const ventaBloqueada = persona?.comercializable === false;
+  const suyos = productos.map(paquete => ({ paquete, uno: (persona?.paquetes_comprados ?? []).filter(uno => String(uno.paquete_id) === String(paquete.id)) }));
+  const vendidos = suyos.flatMap(({ paquete, uno }) => uno.filter(una => una.estado === 'vendido' && !una.copia_autorizada).slice(0, 1).map(una => ({ ...una, nombre: paquete.nombre })));
+  const enCamino = suyos.filter(({ uno }) => uno.some(una => una.estado === 'pago_avisado')).map(({ paquete }) => paquete.nombre);
+  const pedidos = suyos.filter(({ uno }) => uno.some(una => una.estado === 'pedido')).map(({ paquete }) => paquete.nombre);
+  const repetida = vendidos.length + enCamino.length > 0;
   const totalValido = total !== null && total <= topeCatalogo;
-  const completa = Boolean(persona && contenido && totalValido && !ventaBloqueada && paquetesCarrito.length <= maximoPaquetesVenta);
+  const completa = Boolean(persona && contenido && totalValido && !ventaBloqueada && !repetida && paquetesCarrito.length <= maximoPaquetesVenta);
   const firma = productos.map(paquete => paquete.id + ':' + paquete.revision + ':' + paquete.precio).join();
   const solicitudVigente = Boolean(confirmacion && confirmacion.firma === firma && confirmacion.total === total?.toString());
   const disponible = registro.disponible && (ids === '' || cargados.disponible);
@@ -330,11 +337,17 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
           <p className="break-words font-heading text-[length:min(1.875rem,10cqi)] font-bold leading-tight tabular-nums">{total !== null ? formatoCOP(total.toString()) : '—'}</p></div>
         {ventaBloqueada && <p role="status" className="text-sm">Esta inscripción está pendiente de revisión administrativa. No se puede registrar una venta.</p>}
         {total !== null && total > topeCatalogo && <p role="alert" className="text-sm">El total supera el límite del catálogo.</p>}
-        {!completa && !ventaBloqueada && <p className="text-sm">Selecciona el graduando y al menos un paquete.</p>}
+        {vendidos.map(uno => <div key={uno.paquete_id} role="status" className="space-y-2 rounded-lg bg-card p-3 text-sm text-card-foreground">
+          <p><strong>Ya tiene «{uno.nombre}» en la venta {uno.folio}.</strong> {uno.venta_id ? 'Ábrela para registrar el abono.' : uno.origen === 'portal' ? 'La compró en su portal y la paga desde allí.' : 'La registró otra persona del equipo.'} Si necesita otra copia, pide a Administración que la autorice.</p>
+          {uno.venta_id && <Button type="button" className="min-h-11" onClick={() => abrir(uno.venta_id)}>Abrir la venta {uno.folio}</Button>}
+        </div>)}
+        {enCamino.length > 0 && <p role="status" className="text-sm"><strong>Ya pidió «{enCamino.join('», «')}» en su portal y avisó un pago.</strong> Finanzas lo está verificando. Espera su respuesta antes de vender ese paquete.</p>}
+        {pedidos.length > 0 && !repetida && <p role="status" className="text-sm">Pidió «{pedidos.join('», «')}» en su portal y no lo ha pagado. Al registrar esta venta, ese pedido se cierra.</p>}
+        {!completa && !ventaBloqueada && !repetida && <p className="text-sm">Selecciona el graduando y al menos un paquete.</p>}
         {cambio && !mensaje && <p role="status">Un paquete cambió desde que guardaste el borrador. Revisa el total.</p>}
         <fieldset className="space-y-2 text-sm" disabled={!completa || Boolean(pendiente)}>
           <legend className="font-medium">Pago inicial</legend>
-          {[['sin', 'Sin abono inicial'], ['parcial', 'Abono parcial'], ['completo', 'Pago completo por verificar']].map(([valor, etiqueta]) =>
+          {[['sin', 'Sin abono inicial'], ['parcial', 'Abonar la mitad o más'], ['completo', 'Pago completo por verificar']].map(([valor, etiqueta]) =>
             <label key={valor} className="flex min-h-11 items-center gap-2"><input type="radio" name="pago" value={valor} checked={pago === valor} onChange={() => cambiarPago(valor)} />{etiqueta}</label>)}
         </fieldset>
         {pago !== 'sin' && completa && <form ref={formulario} className="grid gap-2 text-sm" onSubmit={evento => evento.preventDefault()}>
@@ -342,6 +355,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
             <label key={nombre} className="grid gap-1 font-medium">{etiqueta}<Input name={nombre} placeholder={indicacion} maxLength={limite} required /></label>)}
           {pago === 'parcial' && <label className="grid gap-1 font-medium">Importe
             <CampoImporte name="importe_cop" placeholder="Escribe el importe" required maxLength={10} cambiar={(valor, campo) => { campo.value = valor; }} />
+            <span className="font-normal">{rangoAbono(mitad, total.toString())}</span>
           </label>}
           {pago === 'completo' && <p>Se registrará {formatoCOP(total.toString())}. Finanzas debe confirmar el recaudo.</p>}
         </form>}

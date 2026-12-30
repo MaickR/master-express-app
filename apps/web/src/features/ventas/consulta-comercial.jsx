@@ -8,10 +8,12 @@ import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { Input } from '@/shared/ui/input';
 import { Button } from '@/shared/ui/button';
 import ImportesVenta from './importes-venta';
+import SegundaCopia from './segunda-copia';
 
 const RUTA = '/api/comercial/ventas';
 
 function Autoria({ fila }) {
+  if (fila.origen === 'portal') return <span className="block text-sm text-muted-foreground">Portal · La compró el graduando, sin vendedor</span>;
   return <span className="block text-sm text-muted-foreground">
     {fila.vendedor} · Cuenta {fila.vendedor_id} · {!fila.cuenta_activa ? 'Cuenta suspendida' :
       fila.rol_vendedor ? 'Vendedor activo' : 'Sin rol Vendedor'}
@@ -31,7 +33,7 @@ export function Ventas({ actorId, periodo = {}, atencion = '', alFiltrarAtencion
           formulario.onChange(evento);
         }} onReset={() => { validar(false); formulario.onReset(); }}>
         <label className="grid min-w-0 gap-1.5 text-sm font-medium">Vendedor que registró la venta
-          <Input className="min-h-11" name="vendedor" type="search" maxLength={150} placeholder="Busca por nombre" />
+          <Input className="min-h-11" name="vendedor" type="search" maxLength={150} placeholder="Busca por nombre o Portal" />
         </label>
         <label className="grid min-w-0 gap-1.5 text-sm font-medium">Cuenta interna
           <Input placeholder="Escribe el número" name="vendedor_id" inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} aria-invalid={invalida} aria-describedby={invalida ? "error-cuenta" : undefined} />
@@ -88,7 +90,7 @@ function ResultadosVentas({ actorId, periodo, atencion, autor }) {
           <Autoria fila={fila} />
           <span className="block text-sm">{fechaColombiana(fila.created_at)}{fila.folio ? ' · ' + fila.folio : ''}</span>
         </span>
-        <span className="text-sm tabular-nums">Saldo {formatoCOP(fila.saldo_cop)} · Por verificar {formatoCOP(fila.por_verificar_cop)}</span>
+        <span className="text-sm tabular-nums">Avisado {formatoCOP(fila.pago_reportado?.importe_cop ?? '0')} · Registrado {formatoCOP(fila.abonado_cop)} · Confirmado {formatoCOP(fila.recaudado_cop)} · <strong>Saldo {formatoCOP(fila.saldo_cop)}</strong></span>
       </button>)}
       <Paginador pagina={pagina} ultima={lista.data.last_page} cambiar={n => { cambiar(n); seleccionar(null); }} /></>}
     {venta && <section aria-label="Detalle de venta" tabIndex={-1} ref={panel} className="scroll-mt-20 rounded-xl border bg-card p-4 space-y-4 [overflow-wrap:anywhere] [&_button]:min-h-11">
@@ -106,6 +108,7 @@ function ResultadosVentas({ actorId, periodo, atencion, autor }) {
           {(linea.componentes ?? []).map((componente, indice) => <p key={indice}>{componente.nombre} × {componente.cantidad}</p>)}
         </div>)}
         <ImportesVenta venta={ficha} />
+        <SegundaCopia actorId={actorId} venta={ficha.id} lineas={ficha.lineas ?? []} copias={ficha.copias_autorizadas} />
         {!ficha.recibos.total && <p>{atencion === 'abonos-por-confirmar' ? 'Sin abonos por confirmar.' : 'Sin abonos registrados.'}</p>}
         {ficha.recibos.data.map(r => <div key={r.id} className="space-y-2 border-b pb-2">
           <p className="break-words">{r.serie} · {r.referencia_fisica} · {formatoCOP(r.importe_cop)} · {r.medio} · {r.confirmado_en ? 'Confirmado' : 'Por verificar'}</p>

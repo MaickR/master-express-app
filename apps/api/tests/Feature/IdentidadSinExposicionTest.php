@@ -147,6 +147,8 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/comercial/ventas/informe', ['GET', 'HEAD']],
             ['api/comercial/ventas', ['POST']],
             ['api/comercial/ventas/{venta}', ['GET', 'HEAD']],
+            ['api/comercial/origenes', ['GET', 'HEAD']],
+            ['api/comercial/ventas/{venta}/segunda-copia', ['POST']],
             ['api/comercial/ventas/{venta}/abonos', ['POST']],
             ['api/comercial/ventas/{venta}/abonos/{abono}/confirmacion', ['POST']],
             ['api/administracion/comunicaciones', ['GET', 'HEAD']],
@@ -160,7 +162,7 @@ class IdentidadSinExposicionTest extends TestCase
             // * guia: recuerda que la cuenta ya vio la ayuda de uno de sus roles. Rechaza otra cuenta (409) o un rol ajeno (403).
             ['api/mi-perfil/guia', ['POST']],
             // * identidad: confirma la contraseña actual antes de un cambio sensible. Tiene límite de intentos.
-            ['api/mi-perfil/identidad', ['POST']],
+            ['api/mi-perfil/contrasena/codigo', ['POST']],
             ['api/mi-perfil/contrasena', ['POST']],
             ['api/mi-perfil/contrasena-inicial', ['POST']],
             ['api/mi-perfil/identificador', ['POST']],
@@ -215,6 +217,66 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/administracion/solicitudes-institucionales/{solicitud}/rechazo', ['POST']],
             ['api/administracion/solicitudes-institucionales/{solicitud}/notificacion', ['POST']],
             ['api/administracion/solicitudes-institucionales/{solicitud}/renovacion-activacion', ['POST']],
+            // Unión de cuentas. Solo administrador: compara la cuenta con el listado, une varias o descarta un parecido.
+            ['api/administracion/vinculos-graduandos/por-unir', ['GET', 'HEAD']],
+            ['api/administracion/vinculos-graduandos/coincidencias', ['POST']],
+            ['api/administracion/vinculos-graduandos/descartes', ['POST']],
+            // Portal del graduando. Solo su propia cuenta y lo que tiene unido.
+            ['api/mi-graduacion', ['GET', 'HEAD']],
+            ['api/mi-graduacion/autorizacion', ['POST']],
+            ['api/mi-graduacion/busqueda', ['POST']],
+            ['api/mi-graduacion/ceremonias/{registro}/entendido', ['POST']],
+            ['api/mi-graduacion/celular', ['POST']],
+            ['api/mi-graduacion/compras', ['GET', 'HEAD']],
+            ['api/mi-graduacion/paquetes', ['GET', 'HEAD']],
+            ['api/mi-graduacion/medios-de-pago', ['GET', 'HEAD']],
+            ['api/mi-graduacion/medios-de-pago/qr', ['GET', 'HEAD']],
+            ['api/mi-graduacion/reportes/{reporte}/comprobante', ['GET', 'HEAD']],
+            ['api/mi-graduacion/pedidos', ['POST']],
+            ['api/mi-graduacion/pedidos/{pedido}/cierre', ['POST']],
+            ['api/mi-graduacion/reportes', ['POST']],
+            ['api/mi-graduacion/reportes/{reporte}/correccion', ['POST']],
+            ['api/mi-graduacion/reportes/{reporte}/entendido', ['POST']],
+            // Fotos, envíos y mensajes. El graduando solo los suyos; lo demás, solo Administración.
+            ['api/mi-graduacion/fotos', ['GET', 'HEAD']],
+            ['api/mi-graduacion/fotos/{foto}/{version}', ['GET', 'HEAD']],
+            ['api/mi-graduacion/fotos/{foto}/descarga', ['GET', 'HEAD']],
+            ['api/mi-graduacion/fotos/vistas', ['POST']],
+            ['api/mi-graduacion/compras/{venta}/descarga', ['POST']],
+            ['api/mi-graduacion/compras/{venta}/envio', ['POST']],
+            ['api/mi-graduacion/mensajes', ['GET', 'HEAD']],
+            ['api/mi-graduacion/mensajes', ['POST']],
+            ['api/mi-graduacion/mensajes/{mensaje}/respuesta', ['POST']],
+            ['api/mi-graduacion/mensajes/{mensaje}/visto', ['POST']],
+            ['api/administracion/fotos', ['GET', 'HEAD']],
+            ['api/administracion/fotos/pagaron', ['GET', 'HEAD']],
+            ['api/administracion/fotos/avisos', ['GET', 'HEAD']],
+            ['api/administracion/fotos/ceremonias/{ceremonia}', ['GET', 'HEAD']],
+            ['api/administracion/fotos/personas/{registro}', ['GET', 'HEAD']],
+            ['api/administracion/fotos/ceremonias/{ceremonia}/carpetas', ['POST']],
+            ['api/administracion/fotos/{asignacion}/{version}', ['GET', 'HEAD']],
+            ['api/administracion/fotos/subidas', ['POST']],
+            ['api/administracion/fotos/subidas/{subida}/registro', ['POST']],
+            ['api/administracion/fotos/{asignacion}/personas', ['POST']],
+            ['api/administracion/fotos/personas/{registro}/publicacion', ['POST']],
+            ['api/administracion/fotos/personas/{registro}/retiro', ['POST']],
+            ['api/administracion/fotos/personas/{registro}/descarte', ['POST']],
+            ['api/administracion/fotos/avisos/{aviso}/reenvio', ['POST']],
+            ['api/administracion/envios-de-fotos', ['GET', 'HEAD']],
+            ['api/administracion/envios-de-fotos/{envio}', ['POST']],
+            ['api/administracion/mensajes', ['GET', 'HEAD']],
+            ['api/administracion/mensajes/{mensaje}', ['GET', 'HEAD']],
+            ['api/administracion/mensajes/{mensaje}', ['POST']],
+            // El almacén de este equipo: la firma del enlace es el permiso y vence en cinco minutos.
+            ['api/almacen/subida', ['PUT']],
+            ['api/almacen/archivo', ['GET', 'HEAD']],
+            ['api/administracion/medios-de-pago', ['GET', 'HEAD']],
+            ['api/administracion/medios-de-pago/{medio}/qr', ['GET', 'HEAD']],
+            ['api/administracion/medios-de-pago', ['POST']],
+            ['api/comercial/pagos-reportados', ['GET', 'HEAD']],
+            ['api/comercial/pagos-reportados/{reporte}', ['GET', 'HEAD']],
+            ['api/comercial/pagos-reportados/{reporte}/comprobante', ['GET', 'HEAD']],
+            ['api/comercial/pagos-reportados/{reporte}/respuesta', ['POST']],
             ['api/registros', ['GET', 'HEAD']],
             ['api/registros/{registro}', ['GET', 'HEAD']],
             ['api/ceremonias/{ceremonia}/registros', ['POST']],
@@ -223,6 +285,7 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/administracion/actividad', ['GET', 'HEAD']],
             ['api/administracion/cuentas/auditoria', ['GET', 'HEAD']],
             ['api/administracion/cuentas/{cuenta}', ['POST']],
+            ['api/administracion/cuentas/{cuenta}/correo', ['POST']],
             ['api/administracion/vinculos-graduandos/graduandos', ['GET', 'HEAD']],
             ['api/administracion/vinculos-graduandos/cuentas', ['GET', 'HEAD']],
             ['api/administracion/vinculos-graduandos', ['POST']],
@@ -276,10 +339,10 @@ class IdentidadSinExposicionTest extends TestCase
             ['reset-password', ['POST']],
         ], $rutasApi);
 
-        foreach (['conciliacion/ambitos', 'gastos/propios', 'panel-finanzas', 'recibos'] as $consulta) {
+        foreach (['conciliacion/ambitos', 'gastos/propios', 'panel-finanzas', 'recibos', 'origenes'] as $consulta) {
             $this->getJson('/api/comercial/'.$consulta)->assertUnauthorized();
         }
-        foreach (['guia', 'identidad'] as $accion) {
+        foreach (['guia', 'contrasena/codigo'] as $accion) {
             $this->postJson('/api/mi-perfil/'.$accion)->assertUnauthorized();
         }
         $this->getJson('/api/comercial/inscripciones/alta-operativa/989e465e-ba70-4791-a6ea-4f3e5f307713')->assertUnauthorized();

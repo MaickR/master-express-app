@@ -4,14 +4,20 @@ import { leerNit } from '@/features/institucion/nit';
 
 export type CampoRegistro = {
   id: 'nombres' | 'apellidos' | 'correo' | 'telefono' | 'tipoDocumento' | 'numeroDocumento'
-    | 'contrasena' | 'confirmacion' | 'razonSocial' | 'nit' | 'ciudad' | 'sede' | 'responsable' | 'cargo' | 'tipoInstitucion';
+    | 'contrasena' | 'confirmacion' | 'razonSocial' | 'nit' | 'ciudad' | 'sede' | 'responsable' | 'cargo' | 'tipoInstitucion'
+    | 'mayorEdad' | 'acudienteNombre' | 'acudienteCelular' | 'autoriza';
   etiqueta: string;
-  tipo: 'text' | 'nombre' | 'email' | 'tel' | 'nit' | 'password' | 'tipoDocumento' | 'numeroDocumento' | 'tipoInstitucion';
+  tipo: 'text' | 'nombre' | 'email' | 'tel' | 'nit' | 'password' | 'tipoDocumento' | 'numeroDocumento' | 'tipoInstitucion' | 'mayorEdad' | 'autoriza';
   limite?: number;
   opcional?: boolean;
+  /** Solo se pregunta a quien todavía no cumple 18 años. */
+  soloMenor?: boolean;
 };
 
 export type DatosRegistro = Partial<Record<CampoRegistro['id'], string>>;
+
+export const esMenor = (datos: DatosRegistro) => datos.mayorEdad === 'no';
+export const camposVisibles = (campos: readonly CampoRegistro[], datos: DatosRegistro) => campos.filter(campo => !campo.soloMenor || esMenor(datos));
 
 export const tiposDocumento = tiposDocumentoIdentidad.map(tipo => tipo.nombre);
 const codigoDocumento = (nombre = '') => tiposDocumentoIdentidad.find(tipo => tipo.nombre === nombre)?.codigo ?? '';
@@ -46,28 +52,32 @@ export const vistasRegistro: readonly VistaRegistro[] = [
   {
     ruta: '/registro/graduando',
     enlace: 'Soy graduando',
-    titulo: 'Registro de graduando',
+    titulo: 'Crea tu cuenta de graduando',
     revision: 'Revisa tus datos',
     accion: 'Crear cuenta',
     registroPublico: true,
     pasos: [
       {
-        corto: 'Datos',
-        titulo: 'Datos personales',
+        corto: 'Tus datos',
+        titulo: 'Tus datos',
         campos: [
           { id: 'nombres', etiqueta: 'Nombres', tipo: 'nombre' },
           { id: 'apellidos', etiqueta: 'Apellidos', tipo: 'nombre' },
-          { id: 'correo', etiqueta: 'Correo electrónico', tipo: 'email', limite: 254 },
-          { id: 'telefono', etiqueta: 'Celular', tipo: 'tel', limite: 30 },
-          { id: 'tipoDocumento', etiqueta: 'Documento de identidad', tipo: 'tipoDocumento', opcional: true },
-          { id: 'numeroDocumento', etiqueta: 'Número de documento', tipo: 'numeroDocumento', limite: 32 },
+          { id: 'tipoDocumento', etiqueta: 'Tipo de documento', tipo: 'tipoDocumento' },
+          { id: 'numeroDocumento', etiqueta: 'Número de documento', tipo: 'numeroDocumento', limite: 30 },
+          { id: 'mayorEdad', etiqueta: '¿Ya cumpliste 18 años?', tipo: 'mayorEdad' },
+          { id: 'acudienteNombre', etiqueta: 'Nombre de tu acudiente', tipo: 'nombre', soloMenor: true },
+          { id: 'acudienteCelular', etiqueta: 'Celular de tu acudiente', tipo: 'tel', limite: 30, soloMenor: true },
+          { id: 'autoriza', etiqueta: 'Autorización de datos y fotos', tipo: 'autoriza' },
         ],
       },
       {
-        corto: 'Acceso',
-        titulo: 'Acceso y verificación',
+        corto: 'Tu cuenta',
+        titulo: 'Tu cuenta',
         verificacion: true,
         campos: [
+          { id: 'correo', etiqueta: 'Tu propio correo', tipo: 'email', limite: 254 },
+          { id: 'telefono', etiqueta: 'Tu celular', tipo: 'tel', limite: 30 },
           { id: 'contrasena', etiqueta: 'Contraseña', tipo: 'password', limite: 128 },
           { id: 'confirmacion', etiqueta: 'Confirma la contraseña', tipo: 'password', limite: 128 },
         ],
@@ -117,6 +127,8 @@ export function validarCampoRegistro(campo: CampoRegistro, datos: DatosRegistro,
     return permiteDocumento(datos.tipoDocumento, original) ? undefined
       : esPasaporte(datos.tipoDocumento) ? 'El pasaporte solo lleva letras y números.' : errorNumeroDocumento;
   }
+  if (campo.tipo === 'mayorEdad') return valor ? undefined : 'Dinos si ya cumpliste 18 años.';
+  if (campo.tipo === 'autoriza') return valor ? undefined : 'Marca la autorización para continuar.';
   if (!valor) return campo.opcional ? undefined : `Completa «${campo.etiqueta}» para continuar.`;
 
   switch (campo.tipo) {

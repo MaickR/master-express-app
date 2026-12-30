@@ -44,6 +44,16 @@ return [
             'after_commit' => false,
         ],
 
+        // Las fotos tardan más que un correo. «retry_after» supera el tiempo del trabajador para que nadie procese dos veces la misma.
+        'fotos' => [
+            'driver' => 'database',
+            'connection' => env('DB_QUEUE_CONNECTION'),
+            'table' => env('DB_QUEUE_TABLE', 'jobs'),
+            'queue' => 'fotos',
+            'retry_after' => 660,
+            'after_commit' => false,
+        ],
+
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),

@@ -1,18 +1,22 @@
 <?php
 
 use App\Http\Middleware\ExigirCambioInicial;
+use App\Http\Middleware\LimiteDeEnvio;
 use App\Http\Middleware\VigenciaSesionRecordada;
+use App\Servicios\AvisosAGraduandos;
+use App\Servicios\LimpiezaDeFotos;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\ValidatePostSize;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 $esRecuperacion = fn (Request $request): bool => $request->is('forgot-password', 'reset-password');
-$esIdentidad = fn (Request $request): bool => $request->is('api/comercial/*', 'api/taller', 'api/taller/*', 'api/administracion/taller', 'api/administracion/taller/*', 'api/administracion/resumen', 'api/administracion/reportes/*', 'api/administracion/comunicaciones', 'api/administracion/comunicaciones/historial', 'api/administracion/paquetes', 'api/administracion/paquetes/*', 'api/graduandos', 'api/graduandos/*', 'api/ceremonias/*/registros', 'api/registros', 'api/registros/*', 'api/mi-perfil', 'api/mi-perfil/*', 'api/administracion/cuentas', 'api/administracion/cuentas/*');
+$esIdentidad = fn (Request $request): bool => $request->is('api/comercial/*', 'api/taller', 'api/taller/*', 'api/administracion/taller', 'api/administracion/taller/*', 'api/administracion/resumen', 'api/administracion/reportes/*', 'api/administracion/fotos', 'api/administracion/fotos/*', 'api/administracion/envios-de-fotos', 'api/administracion/envios-de-fotos/*', 'api/administracion/mensajes', 'api/administracion/mensajes/*', 'api/almacen/*', 'api/administracion/medios-de-pago', 'api/administracion/medios-de-pago/*', 'api/administracion/comunicaciones', 'api/administracion/comunicaciones/historial', 'api/administracion/paquetes', 'api/administracion/paquetes/*', 'api/graduandos', 'api/graduandos/*', 'api/ceremonias/*/registros', 'api/registros', 'api/registros/*', 'api/mi-perfil', 'api/mi-perfil/*', 'api/mi-graduacion', 'api/mi-graduacion/*', 'api/administracion/vinculos-graduandos', 'api/administracion/vinculos-graduandos/*', 'api/administracion/cuentas', 'api/administracion/cuentas/*');
 $esRegistroGraduando = fn (Request $request): bool => $request->is('api/registro-graduando/*');
 $esGasto = fn (Request $request): bool => $request->is('api/administracion/gastos', 'api/administracion/gastos/*');
 $esRegistroInstitucion = fn (Request $request): bool => $request->is(
@@ -34,6 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
+        $middleware->replace(ValidatePostSize::class, LimiteDeEnvio::class);
         $middleware->api(append: [ExigirCambioInicial::class]);
         $middleware->trimStrings(except: ['codigo', 'numero_documento', 'importe_cop']);
         $middleware->web(append: [VigenciaSesionRecordada::class, ExigirCambioInicial::class]);
@@ -42,6 +47,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withSchedule(function (Schedule $agenda): void {
         $agenda->call(fn () => DB::table('desafios_de_registro')->where('vence_en', '<=', now()->timestamp)->delete())
             ->name('depurar-desafios-de-registro')->hourly();
+        $agenda->call(LimpiezaDeFotos::correr(...))->name('limpiar-fotos')->hourly()->withoutOverlapping();
+        $agenda->call(AvisosAGraduandos::recoger(...))->name('recoger-avisos')->everyTenMinutes()->withoutOverlapping();
     })
     ->withExceptions(function (Exceptions $exceptions) use ($esRecuperacion, $esRegistroGraduando, $esRegistroInstitucion, $esIdentidad, $esGasto): void {
         $exceptions->dontFlash(['clave', 'current_password', 'token', 'codigo', 'numero_documento', 'motivo']);

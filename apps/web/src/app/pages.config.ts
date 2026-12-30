@@ -1,7 +1,7 @@
 import { createElement, type ComponentType } from 'react';
 import type { Identidad, RolDeSesion } from '@/features/acceso/cliente-sesion';
 import { paneles } from '@/features/acceso/destinos';
-import PortalGraduando from '@/features/acceso/portal-graduando';
+import PortalGraduando from '@/features/graduandos/portal';
 import PanelFinanzas from '@/features/finanzas/panel-finanzas';
 import PortalInstitucion from '@/features/institucion/portal';
 import PanelTaller from '@/features/taller/panel-taller';

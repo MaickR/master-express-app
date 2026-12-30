@@ -54,7 +54,7 @@ class RegistrarAltaOperativa
             }
 
             // * El mismo número con otro tipo suele ser la misma persona que cumplió 18: lo decide Administración.
-            $otroTipo = DB::table('graduandos')->where('numero_documento', $datos['numero_documento'])->lockForUpdate()->value('id');
+            $otroTipo = DB::table('graduandos')->ignoreIndex('graduandos_numero_documento_index')->where('numero_documento', $datos['numero_documento'])->lockForUpdate()->value('id');
             if ($otroTipo !== null) {
                 $revision = $this->revision($vigente, $datos, $huella, (int) $ceremonia->id, 'otro_tipo', (int) $otroTipo, null);
 
@@ -184,6 +184,7 @@ class RegistrarAltaOperativa
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+        VincularGraduando::intentarConCorreo($datos['correo']);
         $registro = $this->crearRegistro($actor, $datos, $huella, $ceremoniaId, $graduando, $comercializable);
         $revision = $this->revision($actor, $datos, $huella, $ceremoniaId, $motivo, null, $registro);
         $pendiente = ! $comercializable;

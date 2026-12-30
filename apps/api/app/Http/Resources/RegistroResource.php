@@ -23,6 +23,8 @@ class RegistroResource extends JsonResource
             'ceremonia' => [
                 'nombre' => $this->ceremonia->nombre,
                 'fecha' => $this->ceremonia->evento->fecha->toDateString(),
+                'hora' => $this->ceremonia->hora === null ? null : substr($this->ceremonia->hora, 0, 5),
+                'lugar' => $this->ceremonia->lugar ?: $this->ceremonia->evento->lugar,
                 'institucion' => $this->ceremonia->evento->institucion->nombre,
                 'sede' => $this->ceremonia->evento->sede?->nombre,
                 'cancelada' => $this->ceremonia->evento->cancelado_en !== null,

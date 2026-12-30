@@ -88,24 +88,25 @@ class VentaMultipaqueteTest extends CasoMySql
         $this->assertSame($venta, $detalle->json('id'));
 
         $abonos = $ruta.'/'.$venta.'/abonos';
-        $confirmado = $this->postJson($abonos, ['operation_id' => (string) Str::uuid(), 'importe_cop' => '120000', 'serie' => 'QA-MP', 'referencia_fisica' => '500001', 'medio' => 'Efectivo'])
-            ->assertCreated()->json('abono_id');
-        $this->postJson($abonos, ['operation_id' => (string) Str::uuid(), 'importe_cop' => '80000', 'serie' => 'QA-MP', 'referencia_fisica' => '500001', 'medio' => 'Efectivo'])
+        // Finanzas pudo registrar menos de la mitad: el siguiente pago completa los 250.000 o paga todo el saldo.
+        $confirmado = $this->reciboDeAntes($venta, $vendedor->id, 120000, 'QA-MP', '500001');
+        $this->getJson($ruta.'/'.$venta.'?propias=1')->assertJsonPath('minimo_cop', '130000')->assertJsonPath('maximo_cop', '380000')->assertJsonPath('falta_cop', '130000');
+        $this->postJson($abonos, ['operation_id' => (string) Str::uuid(), 'importe_cop' => '130000', 'serie' => 'QA-MP', 'referencia_fisica' => '500001', 'medio' => 'Efectivo'])
             ->assertConflict();
         $pendiente = (string) Str::uuid();
-        $abonoPendiente = $this->postJson($abonos, ['operation_id' => $pendiente, 'importe_cop' => '80000', 'serie' => 'QA-MP', 'referencia_fisica' => '500002', 'medio' => 'Transferencia'])
+        $abonoPendiente = $this->postJson($abonos, ['operation_id' => $pendiente, 'importe_cop' => '130000', 'serie' => 'QA-MP', 'referencia_fisica' => '500002', 'medio' => 'Transferencia'])
             ->assertCreated()->json('abono_id');
-        $this->postJson($abonos, ['operation_id' => $pendiente, 'importe_cop' => '80000', 'serie' => 'QA-MP', 'referencia_fisica' => '500002', 'medio' => 'Transferencia'])
+        $this->postJson($abonos, ['operation_id' => $pendiente, 'importe_cop' => '130000', 'serie' => 'QA-MP', 'referencia_fisica' => '500002', 'medio' => 'Transferencia'])
             ->assertCreated()->assertJsonPath('abono_id', $abonoPendiente);
         $this->actingAs($finanzas)->postJson($abonos.'/'.$confirmado.'/confirmacion', ['operation_id' => (string) Str::uuid()])->assertOk();
         $this->actingAs($vendedor)->getJson($ruta.'/'.$venta.'?propias=1')->assertOk()
-            ->assertJsonPath('precio_cop', '500000')->assertJsonPath('abonado_cop', '200000')
-            ->assertJsonPath('recaudado_cop', '120000')->assertJsonPath('por_verificar_cop', '80000')
-            ->assertJsonPath('saldo_cop', '380000')->assertJsonPath('maximo_cop', '300000');
-        $this->postJson($abonos, ['operation_id' => (string) Str::uuid(), 'importe_cop' => '300001', 'serie' => 'QA-MP', 'referencia_fisica' => '500003', 'medio' => 'Efectivo'])
+            ->assertJsonPath('precio_cop', '500000')->assertJsonPath('abonado_cop', '250000')
+            ->assertJsonPath('recaudado_cop', '120000')->assertJsonPath('por_verificar_cop', '130000')
+            ->assertJsonPath('saldo_cop', '380000')->assertJsonPath('maximo_cop', '250000');
+        $this->postJson($abonos, ['operation_id' => (string) Str::uuid(), 'importe_cop' => '250001', 'serie' => 'QA-MP', 'referencia_fisica' => '500003', 'medio' => 'Efectivo'])
             ->assertUnprocessable();
         $this->getJson('/api/comercial/recibos?propias=1&buscar=500002')->assertOk()
-            ->assertJsonPath('total', 1)->assertJsonPath('data.0.importe_cop', '80000')
+            ->assertJsonPath('total', 1)->assertJsonPath('data.0.importe_cop', '130000')
             ->assertJsonPath('data.0.venta_id', $venta)->assertJsonPath('data.0.lineas_total', 2)
             ->assertJsonPath('data.0.nombre', 'Graduando multipaquete QA');
         $this->getJson($ruta.'?propias=1&buscar=Paquete Beta QA')->assertOk()->assertJsonPath('data.0.id', $venta)
@@ -156,16 +157,13 @@ class VentaMultipaqueteTest extends CasoMySql
         for ($i = 0; $i < 26; $i++) {
             $venta = $this->postJson($ruta, [
                 'operation_id' => (string) Str::uuid(), 'registro_id' => $registro->id,
-                'paquete_id' => $paquete, 'revision_paquete' => 1,
+                'paquete_id' => $this->paqueteIgual($paquete), 'revision_paquete' => 1,
             ])->assertCreated()->json('venta_id');
         }
         $this->assertSame(1, DB::table('lineas_venta')->where('venta_id', $venta)->count());
         $this->getJson($ruta.'?propias=1&buscar=Listado multipaquete&page=2')->assertOk()->assertJsonPath('total', 26)->assertJsonCount(1, 'data');
         for ($i = 0; $i < 26; $i++) {
-            $this->postJson($ruta.'/'.$venta.'/abonos', [
-                'operation_id' => (string) Str::uuid(), 'importe_cop' => '1', 'serie' => 'QA-PG',
-                'referencia_fisica' => 'PG-'.str_pad((string) $i, 4, '0', STR_PAD_LEFT), 'medio' => 'Efectivo',
-            ])->assertCreated();
+            $this->reciboDeAntes($venta, $vendedor->id, 1, 'QA-PG', 'PG-'.str_pad((string) $i, 4, '0', STR_PAD_LEFT));
         }
         $this->getJson('/api/comercial/recibos?propias=1&estado=por-verificar&buscar=Listado multipaquete&page=2')
             ->assertOk()->assertJsonPath('total', 26)->assertJsonPath('from', 26)

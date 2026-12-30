@@ -37,7 +37,7 @@ async function enviar(actorId, fila, venta) {
     const datos = await respuesta.json();
     const resultado = fila.tipo === 'venta' ? datos.venta_id : datos.abono_id;
     if (!resultado) throw new ErrorOperacion('Falta el identificador confirmado por el servidor.');
-    const confirmada = { ...enviando, estado: 'sincronizado', resultado, codigo: undefined, motivo: undefined };
+    const confirmada = { ...enviando, estado: 'sincronizado', resultado, pedidosCerrados: datos.pedidos_cerrados, codigo: undefined, motivo: undefined };
     await guardarBorrador(actorId, confirmada);
     return confirmada;
   } catch (error) {
@@ -47,11 +47,11 @@ async function enviar(actorId, fila, venta) {
     const conflicto = enviado && !sinAmbito && error.aviso !== 'La operación tiene otro contenido.' && [404, 409, 422].includes(codigo);
     const desconocido = enviado || ['sincronizando', 'incierto'].includes(fila.estado);
     const estado = conflicto ? 'conflicto' : desconocido ? 'incierto' : 'error';
-    const motivo = motivos.get(error.aviso) ?? (error.aviso === 'Cuenta diferente.' ? 'cuenta-diferente'
+    const motivo = motivos.get(error.aviso) ?? (['paquete_repetido', 'pago_en_camino'].includes(error.codigo) ? error.codigo : undefined) ?? (error.aviso === 'Cuenta diferente.' ? 'cuenta-diferente'
       : error.campos?.includes('importe_cop') ? 'importe-rechazado' : undefined);
     const fallida = { ...enviando, estado, codigo, motivo };
     await guardarBorrador(actorId, fallida);
-    return { ...fallida, aviso: error.aviso };
+    return { ...fallida, aviso: error.aviso, ventaExistente: error.datos?.venta_id };
   }
 }
 

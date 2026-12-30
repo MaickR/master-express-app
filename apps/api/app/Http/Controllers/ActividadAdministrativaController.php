@@ -83,9 +83,9 @@ class ActividadAdministrativaController extends Controller
         $origenes = [
             'cuentas' => [
                 DB::table('eventos_de_cuenta as x')->join('users as cuenta', 'cuenta.id', '=', 'x.cuenta_id')
-                    ->selectRaw("'cuentas' fuente, x.id id, x.actor_id, x.accion, CAST(x.cuenta_id AS CHAR) referencia, cuenta.name entidad, x.created_at fecha, NULL resultado,
+                    ->selectRaw("'cuentas' fuente, x.id id, x.actor_id, x.accion, CAST(x.cuenta_id AS CHAR) referencia, cuenta.name entidad, x.created_at fecha, x.motivo resultado,
                         CASE WHEN x.accion LIKE 'crear-%' OR x.accion LIKE 'rol-%'
-                            OR x.accion IN ('editar-cuenta', 'restablecer-clave', 'iniciar-recuperacion', 'suspender', 'reactivar', 'revocar-sesiones', 'solicitar-cambio-correo', 'renovar-activacion')
+                            OR x.accion IN ('editar-cuenta', 'restablecer-clave', 'iniciar-recuperacion', 'suspender', 'reactivar', 'revocar-sesiones', 'solicitar-cambio-correo', 'corregir-correo', 'renovar-activacion')
                             THEN 'administrador' END rol_historico"),
             ],
             'eventos' => [
@@ -96,7 +96,7 @@ class ActividadAdministrativaController extends Controller
             ],
             'vinculos' => [
                 DB::table('auditoria_vinculos_graduandos as x')->join('graduandos as g', 'g.id', '=', 'x.graduando_id')
-                    ->selectRaw("'vinculos' fuente, x.id id, x.actor_id, x.accion, CAST(x.vinculo_id AS CHAR) referencia, g.nombre_completo entidad, x.created_at fecha, NULL resultado, 'administrador' rol_historico"),
+                    ->selectRaw("'vinculos' fuente, x.id id, x.actor_id, x.accion, CAST(x.vinculo_id AS CHAR) referencia, g.nombre_completo entidad, x.created_at fecha, NULL resultado, CASE WHEN x.actor_id IS NOT NULL THEN 'administrador' END rol_historico"),
             ],
             'instituciones' => [
                 DB::table('solicitudes_institucionales as x')->whereNotNull('x.decidida_en')
@@ -136,7 +136,11 @@ class ActividadAdministrativaController extends Controller
             $origenes['ventas'][] = DB::table('operaciones_comerciales as x')->join('ventas as v', 'v.id', '=', 'x.venta_id')
                 ->leftJoin('abonos as a', 'a.id', '=', 'x.abono_id')
                 ->selectRaw("'ventas' fuente, x.id id, x.actor_id, x.accion, COALESCE(a.referencia_fisica, v.referencia) referencia, v.nombre_paquete entidad, x.created_at fecha, NULL resultado,
-                    CASE WHEN x.accion = 'confirmar' THEN 'finanzas' WHEN x.accion IN ('vender', 'abonar') THEN 'vendedor' END rol_historico");
+                    CASE WHEN x.accion = 'confirmar' THEN 'finanzas' WHEN x.accion IN ('vender', 'abonar') THEN 'vendedor' WHEN x.accion = 'vender-portal' THEN 'graduando' END rol_historico");
+        }
+        if (Schema::hasTable('autorizaciones_de_copia')) {
+            $origenes['ventas'][] = DB::table('autorizaciones_de_copia as x')->join('paquetes as p', 'p.id', '=', 'x.paquete_id')->leftJoin('ventas as v', 'v.id', '=', 'x.venta_id')
+                ->selectRaw("'copias' fuente, x.id id, x.actor_id, 'autorizar-copia' accion, p.referencia referencia, p.nombre entidad, x.created_at fecha, x.motivo resultado, 'administrador' rol_historico");
         }
         if (Schema::hasTable('historial_comunicaciones')) {
             $origenes['comunicaciones'][] = DB::table('historial_comunicaciones as x')

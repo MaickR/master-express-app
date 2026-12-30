@@ -12,7 +12,7 @@ export function EncabezadoOperativo({ titulo, descripcion, icono: Icono, accione
     <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
       {Icono && <span className="panel-indicador__icono shrink-0"><Icono aria-hidden="true" className="size-5" /></span>}
       <div className="min-w-[min(100%,10rem)] flex-1">
-        <Titulo id={id} ref={referencia} data-titulo-operativo tabIndex={-1} className="min-w-0 max-w-full hyphens-auto break-words font-heading text-2xl font-bold tracking-tight sm:text-3xl">{contenidoConAyuda(titulo, ayuda)}</Titulo>
+        <Titulo id={id} ref={referencia} data-titulo-operativo tabIndex={-1} className="min-w-0 max-w-full hyphens-auto [overflow-wrap:anywhere] font-heading text-2xl font-bold tracking-tight sm:text-3xl">{contenidoConAyuda(titulo, ayuda)}</Titulo>
         {descripcion ? <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{descripcion}</p> : null}
       </div>
     </div>

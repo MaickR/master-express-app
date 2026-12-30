@@ -3,6 +3,7 @@
 @section('contenido')
 <p style="margin:0 0 12px;">Hola,</p>
 <p style="margin:0 0 16px;">{{ $parrafo }}</p>
+@if ($datos !== [])
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px;">
 @foreach ($datos as $nombre => $valor)
     <tr>
@@ -11,6 +12,7 @@
     </tr>
 @endforeach
 </table>
+@endif
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px;">
     <tr>
         <td bgcolor="#16181D" style="background-color:#16181D;">

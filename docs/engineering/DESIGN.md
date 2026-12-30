@@ -26,6 +26,21 @@ Valen para cualquier pantalla, aviso, correo o descarga, en los siete roles. `te
 | ME-REG-DESIGN-08 · Celular y cantidades | El celular son 10 dígitos exactos: el campo no deja escribir más ni signos, y Laravel y el Excel quitan espacios y +57 antes de validar. Ninguna cantidad acepta negativos. | `CampoCelular`, `CampoCantidad`, `CampoImporte`; en Laravel, `Celular` |
 | ME-REG-DESIGN-09 · Botones | Los botones de una misma decisión llenan el ancho de su contenedor y, si no caben, bajan de línea sin desbordar. | `.acciones` y los pies de diálogo |
 | ME-REG-DESIGN-10 · Lo que quita | Quitar, retirar, suspender, anular, cancelar una graduación, rechazar o no aprobar se confirma con un botón rojo. El botón que abre la confirmación no es rojo de fondo. En toda la aplicación se dice «No aprobar» y «No aprobada». | `peligro` en `ConfirmacionAccion` y `AccionesEnvio`; variante `destructive` |
+| ME-REG-DESIGN-11 · Dónde salen los avisos | Abajo a la derecha en todos los tamaños. En celular y tableta, encima de la barra inferior, sin tapar botones. Nunca arriba ni al centro. | `shared/ui/sonner.jsx` y `--barra-inferior` |
+| ME-REG-DESIGN-12 · Menú | Cada sección queda a un clic. Los grupos se despliegan y el de la sección abierta se abre solo. Por debajo de 1024 px la barra inferior abre una hoja con las secciones del grupo; si hay más de cinco entradas, las demás van en «Más». Cada sección tiene su dirección, resiste recargar y se usa con teclado. | `PanelOperativo` con `grupos` |
+| ME-REG-DESIGN-13 · Contraseña y correo | Nadie escribe la contraseña actual para cambiarlos. Contraseña: código al correo actual. Correo: código al actual y luego al nuevo, con aviso al anterior. Se cierran las otras sesiones. Quien perdió su correo lo pide a Administración, que escribe el motivo. | `CambiarContrasena`, `correo-mi-perfil`, `CorregirCorreo` |
+| ME-REG-DESIGN-14 · Compras con nombre | Una compra se titula con el paquete y su fecha. El folio va pequeño, como «Referencia para el banco», y no aparece solo en avisos, correos ni botones del portal. | `features/graduandos` |
+
+### El menú de cada rol
+
+| Rol | Grupos |
+| --- | --- |
+| Graduando | Inicio · Mis fotos · Mis paquetes (Adquiridos, Ver paquetes, Mis pagos) · Mi cuenta (Correo y contraseña, Mis datos, Mi graduación) · Ayuda |
+| Administrador | Inicio · Graduaciones (Eventos, Solicitudes, Instituciones, Asignaciones) · Graduandos (Registros, Por unir, Cuentas de acceso, Fotos, Envíos, Mensajes) · Ventas y pagos (Paquetes, Medios de pago, Pagos avisados) · Dinero (Gastos, Resumen) · Taller (Producción, Inventario, Acceso) · Equipo y datos (Cuentas internas, Reportes, Exportar, Comunicaciones, Papelera) |
+| Finanzas | Inicio · Ventas y pagos (Pagos por verificar, Recaudos, Ventas y cartera) · Dinero (Gastos, Conciliación) |
+| Vendedor | Inicio · Graduaciones (Ceremonias, Graduandos) · Ventas y pagos (Catálogo de paquetes, Ventas y recibos, Operaciones pendientes) |
+| Taller | Hoy · Ceremonias · Producción · Bodega (Existencias, Historial, Prendas) |
+| Institución | Inicio · Graduaciones (Mis graduaciones, Solicitudes) · Graduandos · Mi institución |
 
 ## Patrones aprobados en Taller
 
@@ -48,7 +63,7 @@ Taller se diseñó para una persona mayor que trabaja desde el celular. Las [reg
 
 | Necesidad | Use | Cómo se comporta |
 | --- | --- | --- |
-| Marco del rol | `PanelOperativo` | Cabecera, menú de cuenta, tema, conexión y navegación. Lateral fijo desde 1024 px; menos ancho, menú `Sheet`. |
+| Marco del rol | `PanelOperativo` | Cabecera, menú de cuenta, tema, conexión y navegación. Lateral fijo desde 1024 px, con grupos que se despliegan; menos ancho, barra inferior y hoja. |
 | Encabezado | `EncabezadoOperativo` y `AyudaModulo` | Icono, título, descripción y una acción principal. La ayuda va pegada a la última palabra del título, con 44 px que no aumentan el alto ni abren otra fila. |
 | Cifras | `Metrica`, `ListaMetricas` | Nombre centrado sobre la cifra. `detalle` dice qué cuenta. Seleccionada: borde dorado y fondo suave. Alerta: icono y color de aviso, nunca dorado. `sinDato` explica por qué falta. |
 | Pestañas y filtros de opción | `Tabs`, `SelectorVistas` | Icono Lucide y selección con fondo dorado. `cantidad` dice cuántos trae cada opción. |
@@ -56,8 +71,8 @@ Taller se diseñó para una persona mayor que trabaja desde el celular. Las [reg
 | Listados | `TablaAdaptable`, `Paginador` | Encabezados y valores centrados. Si no caben, cada fila es una tarjeta: nombre a la izquierda, valor a la derecha. |
 | Estados y acciones | `EstadoOperativo`, `AccionIcono` | El color siempre va con texto. Solo icono en acciones inequívocas, con nombre accesible y ayuda. |
 | Confirmar | `ConfirmacionAccion` | Antes de una operación sensible. Foco inicial en «Cancelar» y retorno al botón que la abrió. |
-| Avisar | `avisar` | Un solo aviso por operación, unos seis segundos y con cierre. En Taller, por debajo de 922 px, es una franja bajo la cabecera que empuja el contenido. Un fallo que exige actuar queda fijo; un error de dato va junto a su campo. |
-| Fecha, hora, dinero, celular, cantidad, contraseña | `CampoFecha`, `CampoHora`, `CampoImporte`, `CampoCelular`, `CampoCantidad`, `CampoContrasena` | Ninguno usa el control nativo del navegador para fecha, hora o número. |
+| Avisar | `avisar` | Un solo aviso por operación, unos seis segundos y con cierre. Sale abajo a la derecha, también en Taller. Un fallo que exige actuar queda fijo; un error de dato va junto a su campo. |
+| Fecha, hora, dinero, celular, cantidad, contraseña | `CampoFecha`, `CampoHora`, `CampoImporte`, `CampoCelular`, `CampoCantidad`, `CampoContrasena`; en los portales, `CampoValor` (`features/institucion/piezas.tsx`) | Ninguno usa el control nativo del navegador para fecha, hora o número. |
 | Plegar | `details` con `plegable` | El resumen completo es la zona táctil. |
 
 `shared/ui` conserva `select`, `table`, `switch`, `radio-group`, `progress`, `avatar` y `scroll-area` para los próximos roles, aunque hoy no se usen. Los filtros actuales usan el `select` nativo con `campo-base`.
@@ -78,7 +93,7 @@ Taller se diseñó para una persona mayor que trabaja desde el celular. Las [reg
 | La opción elegida era correcta para el lector de pantalla y no se veía. | El estilo cuelga de `aria-pressed`, `aria-current` o `aria-selected` y se comparte. |
 | El icono de ayuda agrandaba el encabezado o caía a otra fila. | Use `EncabezadoOperativo`; no arme encabezados a mano. |
 | Un estado se partía en dos líneas. | ME-REG-DESIGN-02. Mida que ocupa una línea; no basta con que la página no desborde. |
-| El aviso tapaba botones en el celular o seguía sobre otra pantalla. | La franja empuja el contenido y se retira al cambiar de pantalla o de cuenta. |
+| El aviso tapaba botones en el celular o seguía sobre otra pantalla. | Sale encima de la barra inferior y se retira al cambiar de pantalla o de cuenta. |
 | El rechazo se perdía cuando se cerraba el formulario. | El mensaje se puede leer fuera del formulario, igual que la confirmación. |
 | Una clase no llegaba a producción. | Escríbala completa y revise la compilación servida. |
 | Al ampliar el texto, la tabla se salía. | Pruebe texto al 200 %, nombres largos e importes altos. |
@@ -136,8 +151,11 @@ Conserve estas composiciones al tocar la pantalla. El detalle de cada fase está
 
 ### Portales y Mi perfil
 
-- El Graduando sin vínculo ve el estado de su cuenta y qué sigue; con vínculo, sus ceremonias, sin buscador. La Institución ve la programación de su sede.
-- Mi perfil: identidad arriba y dos pestañas. La contraseña nueva se pide sola si la prueba de identidad del ingreso sigue vigente; si venció, se renueva en un diálogo aparte.
+- Graduando: referencia visual en [graduando-f0](../product/graduando-f0.html); el menú y los nombres son los de [arriba](#el-menú-de-cada-rol), no los del boceto. La autorización de datos ocupa todo el ancho y alto útil, y la bienvenida espera a que termine. Inicio dice lo que sigue: pedido sin pagar, pago en verificación, dato que falta o saldo. Inicio cambia con el momento: sin unir, en revisión, por venir, hoy, realizada y cancelada. Una ceremonia va primero y las demás debajo. Un cambio de fecha, hora o lugar se ve arriba, con lo de antes y lo de ahora, hasta tocar «Entendido».
+- Pagar son tres pasos en la misma pantalla: valor, datos para pagar y aviso. Al enviar se dice que el saldo no baja hasta que Finanzas lo confirme.
+- «Pagos por verificar» y «Graduandos por unir» ponen lo que escribió la persona junto a lo registrado, y la diferencia se dice con palabras, no solo con color.
+- La Institución ve la programación de su sede.
+- Mi perfil: identidad arriba y dos pestañas. La contraseña y el correo se cambian con códigos, sin escribir la contraseña actual.
 
 ## Pendiente de aprobación o evaluación
 

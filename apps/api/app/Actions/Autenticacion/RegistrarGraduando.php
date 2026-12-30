@@ -2,8 +2,10 @@
 
 namespace App\Actions\Autenticacion;
 
+use App\Actions\VincularGraduando;
 use App\Models\Rol;
 use App\Models\User;
+use App\Servicios\AutorizacionDeDatos;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -18,12 +20,6 @@ class RegistrarGraduando
     {
         abort_unless(app(TransporteDeCorreoSeguro::class)->habilitar($correo), 503);
         $this->desafios->solicitar(DesafioDeCorreo::GRADUANDO, $correo, $sesion, 'registro-graduando');
-    }
-
-    public function puedeEnviar(string $correo, string $emision): bool
-    {
-        return $this->desafios->vigente(DesafioDeCorreo::GRADUANDO, $correo, $emision)
-            && ! User::query()->where('email', $correo)->exists();
     }
 
     public function confirmar(
@@ -60,8 +56,8 @@ class RegistrarGraduando
                     'nombres' => $datos['nombres'], 'apellidos' => $datos['apellidos'],
                     'email' => $datos['email'], 'email_verified_at' => now(),
                     'telefono' => $datos['telefono'], 'password' => Hash::make($datos['password']),
-                    'tipo_documento' => $datos['tipo_documento'] ?? null,
-                    'numero_documento' => $datos['numero_documento'] ?? null,
+                    'tipo_documento' => $datos['tipo_documento'],
+                    'numero_documento' => $datos['numero_documento'],
                 ])->save();
             }));
         } catch (UniqueConstraintViolationException $error) {
@@ -73,5 +69,7 @@ class RegistrarGraduando
         }
 
         $usuario->roles()->attach(Rol::query()->where('codigo', 'graduando')->sole(['id'])->id);
+        AutorizacionDeDatos::guardar($usuario, $datos);
+        VincularGraduando::intentar($usuario->id);
     }
 }

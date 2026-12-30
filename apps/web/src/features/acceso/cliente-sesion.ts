@@ -80,12 +80,8 @@ async function enSesion(enviar: () => Promise<Response>): Promise<Response> {
   return envio;
 }
 
-export async function solicitar(
-  ruta: string, signal: AbortSignal, cuerpo?: object, camposValidacion: readonly string[] = camposSesion, csrfVerificado?: string,
-): Promise<Response> {
-  if (cuerpo && !navigator.onLine && (ruta.startsWith('/api/registro-institucion/') || ruta.startsWith(`${rutaSolicitudes}/`))) {
-    throw new ErrorSesion(0);
-  }
+/** De dónde sale la API: Laravel en desarrollo y el mismo sitio en la compilación servida. */
+function origenApi(): string {
   const local = import.meta.env.DEV;
   if (local && window.location.hostname !== '127.0.0.1') throw new ErrorSesion(0);
 
@@ -93,13 +89,28 @@ export async function solicitar(
   if (local && (!/^\d{1,5}$/.test(puertoLocal) || Number(puertoLocal) < 1 || Number(puertoLocal) > 65535)) {
     throw new ErrorSesion(0);
   }
-  const origen = local ? `http://127.0.0.1:${puertoLocal}` : window.location.origin;
+  return local ? `http://127.0.0.1:${puertoLocal}` : window.location.origin;
+}
+
+/** La dirección completa de un archivo de la API, para una imagen o una descarga. Un enlace del almacén ya viene completo. */
+export const direccionDeArchivo = (ruta: string) => new URL(ruta, origenApi()).href;
+
+export async function solicitar(
+  ruta: string, signal: AbortSignal, cuerpo?: object, camposValidacion: readonly string[] = camposSesion, csrfVerificado?: string, esperaPropia?: number,
+): Promise<Response> {
+  if (cuerpo && !navigator.onLine && (ruta.startsWith('/api/registro-institucion/') || ruta.startsWith(`${rutaSolicitudes}/`))) {
+    throw new ErrorSesion(0);
+  }
+  const origen = origenApi();
   const headers = new Headers({ Accept: 'application/json', 'X-ME-Contrato': 'taller' });
   if (cuerpo) {
     headers.set('Content-Type', 'application/json');
     headers.set('X-XSRF-TOKEN', csrfVerificado ?? leerCsrf());
   }
 
+  const texto = cuerpo ? JSON.stringify(cuerpo) : undefined;
+  // Una foto por datos móviles tarda más que un formulario.
+  const espera = esperaPropia ?? (texto && texto.length > 200000 ? 90000 : 12000);
   let respuesta: Response;
   try {
     respuesta = await enSesion(() => fetch(origen + ruta, {
@@ -108,8 +119,8 @@ export async function solicitar(
       credentials: 'include',
       cache: 'no-store',
       redirect: 'error',
-      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
-      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+      body: texto,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(espera)]),
     }));
   } catch {
     throw new ErrorSesion(0);
@@ -149,10 +160,10 @@ export async function consultarSesion(signal: AbortSignal): Promise<Identidad> {
 export function cambiarContrasenaPropia(ruta: 'contrasena' | 'contrasena-inicial', datos: {
   password: FormDataEntryValue | null;
   password_confirmation: FormDataEntryValue | null;
-  current_password?: string;
+  codigo?: string;
 }) {
   const cambiar = () => solicitar('/api/mi-perfil/' + ruta, AbortSignal.timeout(15000), datos,
-    ['clave.current_password', 'clave.password', 'clave.password_confirmation']);
+    ['clave.codigo', 'clave.password', 'clave.password_confirmation']);
   if (!navigator.locks) return cambiar();
 
   return navigator.locks.request('masterexpress-cambio-contrasena', { ifAvailable: true }, bloqueo => {
@@ -348,12 +359,15 @@ const graduandoOperativo = z.object({
   id: z.number().int(),
   nombre_completo: z.string(),
   documento: z.string().nullable().optional(),
+  tipo_documento: z.string().nullish(),
+  correo: z.string().nullish(),
   inscripciones: z.array(z.object({ id: z.number().int(), institucion: z.string(), ceremonia: z.string(), fecha: z.string(), evento: z.string().nullish(), programa: z.string().nullish() })).optional(),
   inscripciones_total: z.number().int().optional(),
   homonimo: z.boolean(),
   vinculo: z.object({
     id: z.number().int(),
     estado: z.enum(['activo', 'anulado']),
+    origen: z.string().optional(),
     cuenta_id: z.number().int(),
     cuenta_nombre: z.string().nullable(),
     cuenta_correo: z.string().nullable(),
@@ -384,6 +398,8 @@ const paginaCuentasGraduando = z.object({
     id: z.number().int(),
     nombre: z.string(),
     correo: z.string(),
+    tipo_documento: z.string().nullish(),
+    numero_documento: z.string().nullish(),
   })),
   hayMas: z.boolean(),
   total: z.number().int().optional(),

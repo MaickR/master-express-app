@@ -6,7 +6,6 @@ const perfil = z.object({ data: z.object({
   ...partesDelNombre, puede_editar_nombre: z.boolean().default(true),
   principal: z.boolean(), correo_verificado: z.boolean(), identificador_sin_buzon: z.boolean(),
   prueba_vigente: z.boolean(),
-  requiere_correo_actual: z.boolean().default(false),
 }) });
 const auditoria = z.object({ data: z.array(z.object({
   id: z.number(), actor_id: z.number(), cuenta_id: z.number(), accion: z.string(), created_at: z.string(),

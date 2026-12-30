@@ -10,11 +10,13 @@ use App\Actions\Autenticacion\PruebaDeIdentidad;
 use App\Actions\Autenticacion\RevocarSesiones;
 use App\Actions\Autenticacion\TransporteDeCorreoSeguro;
 use App\Actions\CorreoInterno;
+use App\Actions\VincularGraduando;
 use App\Http\Middleware\VigenciaSesionRecordada;
 use App\Http\Requests\CambiarContrasenaPropia;
 use App\Http\Requests\CambiarCorreoPropio;
 use App\Http\Requests\CambiarIdentificadorPropio;
 use App\Http\Requests\GuardarPerfil;
+use App\Jobs\AvisarCambioDeCorreo;
 use App\Models\EventoDeCuenta;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -40,7 +42,6 @@ class MiPerfilController extends Controller
             'puede_editar_nombre' => ! $cuenta->roles()->whereNotIn('codigo', User::ROLES_INTERNOS)->exists(),
             'roles' => $cuenta->roles()->orderBy('codigo')->pluck('codigo'),
             'activa' => $cuenta->activa, 'principal' => (bool) $cuenta->principal,
-            'requiere_correo_actual' => $this->requiereCorreoActual($cuenta),
             'correo_verificado' => $cuenta->email_verified_at !== null,
             'identificador_sin_buzon' => $cuenta->identificadorSinBuzon(),
             'prueba_vigente' => PruebaDeIdentidad::vigente($request->session(), $cuenta),
@@ -62,38 +63,46 @@ class MiPerfilController extends Controller
         return response()->noContent(headers: ['Cache-Control' => 'no-store']);
     }
 
-    public function confirmarIdentidad(Request $request)
+    /** El código va al correo de la cuenta. Nadie escribe aquí la contraseña actual. */
+    public function solicitarCodigoDeContrasena(Request $request, DesafioDeCorreo $desafios, TransporteDeCorreoSeguro $transporte)
     {
-        $datos = $request->validate(['current_password' => ['required', 'string', 'max:1024']]);
-        $cuenta = DB::transaction(function () use ($request, $datos): User {
-            $cuenta = $this->bloquear($request);
+        DB::transaction(function () use ($request, $desafios, $transporte): void {
+            $cuenta = $this->bloquear($request, 'editarCuentaPropia');
             abort_if($cuenta->cambio_clave_pendiente, 403, 'Cambia tu contraseña temporal para continuar.');
-            abort_unless(Hash::check($datos['current_password'], $cuenta->password), 409, 'Verifica tu contraseña actual.');
-
-            return $cuenta;
+            abort_if($cuenta->identificadorSinBuzon(), 409, 'Esta cuenta no tiene un correo donde recibir el código. Pide a Administración una contraseña temporal.');
+            abort_unless($transporte->habilitar($cuenta->email), 503);
+            $desafios->solicitar(DesafioDeCorreo::CAMBIO_CONTRASENA, $cuenta->email, $this->contextoCorreo($request, $cuenta), 'cambio-correo');
         }, 3);
-        PruebaDeIdentidad::registrar($request->session(), $cuenta);
 
-        return response()->noContent(headers: ['Cache-Control' => 'no-store']);
+        return response()->noContent(202, ['Cache-Control' => 'no-store']);
     }
 
-    public function contrasena(CambiarContrasenaPropia $request, RevocarSesiones $revocar)
+    public function contrasena(CambiarContrasenaPropia $request, RevocarSesiones $revocar, DesafioDeCorreo $desafios)
     {
         $inicial = $request->routeIs('perfil.contrasena-inicial');
-        $cuenta = DB::transaction(function () use ($request, $revocar, $inicial): User {
-            $cuenta = $this->bloquear($request);
+        $cuenta = DB::transaction(function () use ($request, $revocar, $inicial, $desafios): User|ValidationException {
+            $cuenta = $this->bloquear($request, 'editarCuentaPropia');
             abort_unless($inicial === $cuenta->cambio_clave_pendiente, 409, 'El paso de actualización ya cambió. Recarga para continuar.');
             // * Revalidar dentro del bloqueo evita competir con un restablecimiento.
             if ($inicial) {
                 abort_unless(PruebaDeCambioInicial::vigente($request->session(), $cuenta), 409,
                     'Venció la comprobación de tu contraseña temporal. Cierra sesión y vuelve a ingresar.');
-            } else {
-                abort_unless(PruebaDeIdentidad::vigente($request->session(), $cuenta), 409,
-                    'Confirma tu identidad con la contraseña actual.');
+            } elseif ($cuenta->identificadorSinBuzon()) {
+                $this->exigirIngresoReciente($request, $cuenta);
             }
             $nueva = $request->validated('clave.password');
             if (Hash::check($nueva, $cuenta->password)) {
                 throw ValidationException::withMessages(['clave.password' => 'Elige una contraseña diferente.']);
+            }
+            if (! $inicial && ! $cuenta->identificadorSinBuzon()) {
+                $contexto = $this->contextoCorreo($request, $cuenta);
+                try {
+                    $desafios->confirmar(DesafioDeCorreo::CAMBIO_CONTRASENA, $cuenta->email, $contexto, (string) $request->validated('clave.codigo'));
+                } catch (ValidationException) {
+                    // La transacción se cierra para conservar el intento fallido.
+                    return ValidationException::withMessages(['clave.codigo' => 'El código es incorrecto o venció. Revísalo o pide otro.']);
+                }
+                $desafios->usarVerificacion(DesafioDeCorreo::CAMBIO_CONTRASENA, $cuenta->email, $contexto, fn () => null, fn () => abort(409, 'El código ya se utilizó.'));
             }
             $cuenta->password = Hash::make($nueva);
             $cuenta->cambio_clave_pendiente = false;
@@ -103,6 +112,9 @@ class MiPerfilController extends Controller
 
             return $cuenta;
         }, 3);
+        if ($cuenta instanceof ValidationException) {
+            throw $cuenta;
+        }
 
         return $this->renovarSesionActual($request, $cuenta);
     }
@@ -113,7 +125,7 @@ class MiPerfilController extends Controller
             $cuenta = DB::transaction(function () use ($request, $cambio, $correos): User {
                 $cuenta = $this->bloquear($request);
                 abort_if($cuenta->cambio_clave_pendiente, 403, 'Cambia tu contraseña temporal para continuar.');
-                $this->acreditarIdentidad($request, $cuenta);
+                $this->exigirIngresoReciente($request, $cuenta);
                 $correo = $request->validated('email');
                 $correos->validar($correo, 'email');
                 $cambio->ejecutar($cuenta, $correo);
@@ -130,12 +142,10 @@ class MiPerfilController extends Controller
     public function solicitarCorreoVigente(CambiarCorreoPropio $request, CorreoVigente $vigente)
     {
         DB::transaction(function () use ($request, $vigente): void {
-            $cuenta = $this->bloquear($request);
+            $cuenta = $this->bloquear($request, 'editarCuentaPropia');
             $this->exigirBuzon($cuenta);
-            abort_unless($this->requiereCorreoActual($cuenta), 409);
-            $this->reautenticarCorreo($request, $cuenta);
             $correo = $request->validated('email');
-            $this->verificarDisponibilidad($correo);
+            $this->verificarDestino($cuenta, $correo);
             $vigente->solicitar($cuenta, $correo);
         }, 3);
 
@@ -146,26 +156,16 @@ class MiPerfilController extends Controller
     {
         $correo = $request->validated('email');
         $error = DB::transaction(function () use ($request, $desafios, $transporte, $vigente, $correo): ?ValidationException {
-            $cuenta = $this->bloquear($request);
+            $cuenta = $this->bloquear($request, 'editarCuentaPropia');
             $this->exigirBuzon($cuenta);
-            $this->reautenticarCorreo($request, $cuenta);
-            $this->verificarDisponibilidad($correo);
+            $this->verificarDestino($cuenta, $correo);
             abort_unless($transporte->habilitar($correo), 503);
             $emitir = fn () => $desafios->solicitar(DesafioDeCorreo::CAMBIO_CORREO, $correo, $this->contextoCorreo($request, $cuenta), 'cambio-correo');
-            if (! $this->requiereCorreoActual($cuenta)) {
-                $emitir();
-
-                return null;
-            }
-            $codigo = $request->validated('codigo_actual');
-            if ($codigo === null) {
-                return ValidationException::withMessages(['codigo_actual' => 'Ingresa el código del correo actual.']);
-            }
             try {
-                $vigente->autorizar($cuenta, $correo, $codigo, $emitir);
-            } catch (ValidationException $error) {
+                $vigente->autorizar($cuenta, $correo, $request->validated('codigo_actual'), $emitir);
+            } catch (ValidationException) {
                 // La transacción conserva los intentos fallidos del buzón vigente.
-                return ValidationException::withMessages(['codigo_actual' => $error->getMessage()]);
+                return ValidationException::withMessages(['codigo_actual' => 'El código es incorrecto o venció. Revísalo o pide otro.']);
             }
 
             return null;
@@ -180,9 +180,10 @@ class MiPerfilController extends Controller
     public function confirmarCorreo(CambiarCorreoPropio $request, DesafioDeCorreo $desafios, RevocarSesiones $revocar)
     {
         $correo = $request->validated('email');
+        $anterior = $request->user()->email;
         try {
-            $error = DB::transaction(function () use ($request, $desafios, $revocar, $correo): ?ValidationException {
-                $cuenta = $this->bloquear($request);
+            $cuenta = DB::transaction(function () use ($request, $desafios, $revocar, $correo): User|ValidationException {
+                $cuenta = $this->bloquear($request, 'editarCuentaPropia');
                 $this->exigirBuzon($cuenta);
                 abort_if($cuenta->cambio_clave_pendiente, 403);
                 $contexto = $this->contextoCorreo($request, $cuenta);
@@ -198,18 +199,20 @@ class MiPerfilController extends Controller
                     $cuenta->forceFill(['email' => $correo, 'email_verified_at' => now()]);
                     $revocar->ejecutar($cuenta);
                     EventoDeCuenta::create(['actor_id' => $cuenta->id, 'cuenta_id' => $cuenta->id, 'accion' => 'cambiar-correo']);
+                    VincularGraduando::intentar($cuenta->id);
                 }, fn () => abort(409, 'El código ya se utilizó.'));
 
-                return null;
+                return $cuenta;
             }, 3);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['email' => 'Ese correo ya está en uso.']);
         }
-        if ($error !== null) {
-            throw $error;
+        if ($cuenta instanceof ValidationException) {
+            throw $cuenta;
         }
+        AvisarCambioDeCorreo::encolar($cuenta->id, $anterior, AvisarCambioDeCorreo::ANTERIOR);
 
-        return $this->terminarSesion($request);
+        return $this->renovarSesionActual($request, $cuenta);
     }
 
     private function renovarSesionActual(Request $request, User $cuenta)
@@ -242,32 +245,27 @@ class MiPerfilController extends Controller
         return response()->noContent(headers: ['Cache-Control' => 'no-store']);
     }
 
-    private function acreditarIdentidad(Request $request, User $cuenta): void
+    /** Sin buzón no hay código: sirve haber entrado hace menos de diez minutos. */
+    private function exigirIngresoReciente(Request $request, User $cuenta): void
     {
-        $clave = $request->validated('current_password');
-        if (is_string($clave) && $clave !== '') {
-            abort_unless(Hash::check($clave, $cuenta->password), 409, 'Verifica tu contraseña actual.');
-
-            return;
-        }
-
-        abort_unless(PruebaDeIdentidad::vigente($request->session(), $cuenta), 409, 'Confirma tu identidad con la contraseña actual.');
+        abort_unless(PruebaDeIdentidad::vigente($request->session(), $cuenta), 409, 'Por seguridad, cierra sesión, vuelve a entrar y haz el cambio enseguida.');
     }
 
     private function exigirBuzon(User $cuenta): void
     {
-        abort_if($cuenta->identificadorSinBuzon(), 409, 'Esta cuenta usa un identificador sin buzón. Cámbialo desde Mi perfil, sin código de correo.');
+        abort_if($cuenta->identificadorSinBuzon(), 409, 'Esta cuenta usa un identificador sin buzón. Cámbialo con «Cambiar identificador».');
     }
 
-    private function requiereCorreoActual(User $cuenta): bool
-    {
-        return ! $cuenta->principal && $cuenta->esInterna();
-    }
-
-    private function reautenticarCorreo(Request $request, User $cuenta): void
+    private function verificarDestino(User $cuenta, string $correo): void
     {
         abort_if($cuenta->cambio_clave_pendiente, 403);
-        abort_unless(Hash::check($request->validated('current_password'), $cuenta->password), 409);
+        if ($correo === $cuenta->email) {
+            throw ValidationException::withMessages(['email' => 'Es el correo que ya tienes. Escribe el nuevo.']);
+        }
+        // Un graduando no sabe si otro correo tiene cuenta: a ese buzón le llega el aviso y la pantalla responde igual.
+        if ($cuenta->codigosDeAcceso() !== []) {
+            $this->verificarDisponibilidad($correo);
+        }
     }
 
     private function verificarDisponibilidad(string $correo): void
@@ -282,20 +280,11 @@ class MiPerfilController extends Controller
         return implode('|', [$request->session()->getId(), $cuenta->id, $cuenta->version_sesion]);
     }
 
-    private function terminarSesion(Request $request)
-    {
-        Auth::guard('web')->logoutCurrentDevice();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return response()->noContent(headers: ['Cache-Control' => 'no-store']);
-    }
-
-    private function bloquear(Request $request): User
+    private function bloquear(Request $request, string $permiso = 'editarPerfil'): User
     {
         $cuenta = User::query()->lockForUpdate()->findOrFail($request->user()->id);
         abort_if($cuenta->version_sesion !== $request->user()->version_sesion, 401);
-        Gate::forUser($cuenta)->authorize('editarPerfil', User::class);
+        Gate::forUser($cuenta)->authorize($permiso, User::class);
 
         return $cuenta;
     }

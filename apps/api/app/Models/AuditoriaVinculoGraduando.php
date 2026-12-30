@@ -9,6 +9,8 @@ class AuditoriaVinculoGraduando extends Model
 {
     public const string CONFIRMADO = 'confirmado';
 
+    public const string AUTOMATICO = 'automatico';
+
     public const string ANULADO = 'anulado';
 
     public $timestamps = false;

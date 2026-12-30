@@ -2,6 +2,7 @@ import { useId, type ComponentProps, type ComponentType, type ReactNode } from '
 import { Building2, ChevronDown, ChevronRight, CloudOff, type LucideIcon } from 'lucide-react';
 import { CampoFecha as CampoFechaJs } from '@/shared/components/campo-fecha';
 import { CampoHora as CampoHoraJs } from '@/shared/components/campo-hora';
+import { CampoImporte as CampoImporteJs } from '@/shared/components/campo-importe';
 import { Aviso } from '@/shared/components/aviso';
 import { soloCantidad, soloCelular } from '@/shared/utils/numeros-escritos';
 import { AyudaModulo as AyudaJs } from '@/shared/components/bienvenida-rol';
@@ -10,6 +11,7 @@ import { SelectorVistas as SelectorJs } from '@/shared/components/selector-vista
 import { cn } from '@/shared/lib/utils';
 import { buttonVariants } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
+import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { accesoPerdido, mensajeInstitucion } from './peticiones-http';
 
 type Suelto = Record<string, unknown> & { children?: ReactNode };
@@ -20,6 +22,7 @@ const Titulo = DialogTitle as unknown as ComponentType<Suelto>;
 const Descripcion = DialogDescription as unknown as ComponentType<Suelto>;
 const Fecha = CampoFechaJs as unknown as ComponentType<Suelto>;
 const Hora = CampoHoraJs as unknown as ComponentType<Suelto>;
+const Importe = CampoImporteJs as unknown as ComponentType<Suelto>;
 export { Aviso };
 
 export const AyudaModulo = AyudaJs as ComponentType<{ id: string }>;
@@ -100,6 +103,16 @@ export function CampoCelular({ alCambiar, ...props }: Omit<ComponentProps<typeof
 /** Cantidad sin signo ni decimales. */
 export function CampoCantidad({ alCambiar, maximo, ...props }: Omit<ComponentProps<typeof Campo>, 'onChange' | 'type'> & { alCambiar: (valor: string) => void; maximo?: number }) {
   return <Campo indicacion="Escribe la cantidad" inputMode="numeric" {...props} type="text" onChange={evento => alCambiar(soloCantidad(evento.target.value, maximo))} />;
+}
+
+/** Pesos enteros. Acepta «1.000» y «1000», y los muestra con su formato debajo. */
+export function CampoValor({ etiqueta, ayuda, error, opcional, className, indicacion = 'Escribe el valor', valor, alCambiar, disabled }: BaseCampo & { indicacion?: string; valor: string; alCambiar: (valor: string) => void; disabled?: boolean }) {
+  const id = useId();
+  const dicho = /^[1-9]\d{0,9}$/.test(valor) ? formatoCOP(valor) : ayuda;
+  return <Marco {...{ id, etiqueta, ayuda: dicho, error, opcional, className }}>
+    <Importe id={id} disabled={disabled} value={valor} cambiar={(escrito: string) => alCambiar(escrito.replace(/[.\s$]/g, '').slice(0, 10))} placeholder={indicacion} autoComplete="off"
+      className={control} aria-invalid={Boolean(error)} aria-describedby={describe(id, error, dicho)} />
+  </Marco>;
 }
 
 const grande = '[&_[data-campo-flotante]]:min-h-12 [&_[data-campo-flotante]]:!text-base';

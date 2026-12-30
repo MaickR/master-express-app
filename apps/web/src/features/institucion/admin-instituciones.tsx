@@ -8,6 +8,7 @@ import { AvatarIniciales, EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativ
 import { Paginador } from '@/shared/components/paginador';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import { CorregirCorreo } from '@/features/personal/corregir-correo';
 import { avisoNit, leerNit } from './nit';
 import { accesoPerdido, enviar, leer, parametros, useEnvio } from './peticiones-http';
 import { AccionesEnvio, Aviso, AyudaModulo, Boton, Campo, CampoTexto, control, Dialogo, EstadoConsulta, Fila, Opciones, SelectorVistas, Vacio } from './piezas';
@@ -20,7 +21,7 @@ const fila = z.object({ ...base, total_sedes: z.number(), cuenta: z.enum(['con_c
 const listado = z.object({ data: z.array(fila), current_page: z.number(), last_page: z.number(), total: z.number(), from: z.number().nullable(), to: z.number().nullable() });
 const sede = z.object({ id: z.number().int(), nombre: z.string() });
 const representante = z.object({
-  id: z.number().int(), solicitud_id: z.number().int(), nombre: z.string(), correo: z.string(), cargo: z.string().nullable(),
+  id: z.number().int(), solicitud_id: z.number().int(), cuenta_id: z.number().int(), nombre: z.string(), correo: z.string(), cargo: z.string().nullable(),
   nivel: z.enum(['principal', 'apoyo']), sedes: z.array(sede), estado_acceso: z.enum(['suspendido', 'pendiente_activacion', 'habilitado', 'sin_acceso']),
   motivo_suspension: z.string().nullable(), puede_renovar_activacion: z.boolean(), aviso_reintentable: z.boolean(),
 });
@@ -244,7 +245,7 @@ function DetalleInstitucion({ id, accionInicial, actorId, navegar, volver }: { i
         </div>
         {!datos.representantes.length && <Vacio icono={Users} titulo="Sin cuenta todavía">Invita al representante cuando quiera entrar a la app.</Vacio>}
         <ul className="grid gap-3 lg:grid-cols-2">
-          {datos.representantes.map(quien => <TarjetaRepresentante key={quien.id} quien={quien} ocupado={envio.ocupado} varias={datos.sedes.length > 1} alElegir={abrirAccion}
+          {datos.representantes.map(quien => <TarjetaRepresentante key={quien.id} quien={quien} ocupado={envio.ocupado} varias={datos.sedes.length > 1} alElegir={abrirAccion} alCambiarCorreo={() => void cliente.invalidateQueries({ queryKey: [CLAVE] })}
             reactivar={() => void envio.enviarSinClave(() => enviar(`${RUTA}/representantes/${quien.id}/reactivacion`, {}, ficha), respuesta => guardado(respuesta, 'Reactivamos el acceso.', 'La persona ya puede volver a entrar.'))}
             reenviar={renovar => void envio.enviarSinClave(() => reintentarAvisoInstitucional(quien.solicitud_id, renovar), () => guardado(undefined, 'Enviamos otro enlace.', 'La persona lo recibe en su correo y crea su contraseña.'))} />)}
         </ul>
@@ -259,8 +260,8 @@ function DetalleInstitucion({ id, accionInicial, actorId, navegar, volver }: { i
   </section>;
 }
 
-function TarjetaRepresentante({ quien, ocupado, varias, alElegir, reactivar, reenviar }: {
-  quien: Representante; ocupado: boolean; varias: boolean; alElegir: (accion: Accion) => void; reactivar: () => void; reenviar: (renovar: boolean) => void;
+function TarjetaRepresentante({ quien, ocupado, varias, alElegir, reactivar, reenviar, alCambiarCorreo }: {
+  quien: Representante; ocupado: boolean; varias: boolean; alElegir: (accion: Accion) => void; reactivar: () => void; reenviar: (renovar: boolean) => void; alCambiarCorreo: () => void;
 }) {
   const [texto, tono] = accesos[quien.estado_acceso];
   return <li className="grid content-between gap-3 rounded-lg border border-border p-4">
@@ -276,6 +277,7 @@ function TarjetaRepresentante({ quien, ocupado, varias, alElegir, reactivar, ree
       {quien.estado_acceso === 'suspendido' ? <Boton key="reactivar" ancho icono={ShieldCheck} disabled={ocupado} onClick={reactivar}>Reactivar acceso</Boton> : <>
         {(quien.puede_renovar_activacion || quien.aviso_reintentable) && <Boton key="enlace" ancho variante="outline" icono={MailPlus} disabled={ocupado} onClick={() => reenviar(quien.puede_renovar_activacion)}>Enviar otro enlace</Boton>}
         {(varias || quien.nivel === 'apoyo') && <Boton key="alcance" ancho variante="outline" disabled={ocupado} onClick={() => alElegir({ clase: 'alcance', quien })}>Cambiar qué ve</Boton>}
+        {quien.estado_acceso === 'habilitado' && <CorregirCorreo ancho cuentaId={quien.cuenta_id} nombre={quien.nombre} correo={quien.correo} alCambiar={alCambiarCorreo} />}
         <Boton key="suspender" ancho variante="outline" icono={ShieldOff} disabled={ocupado} onClick={() => alElegir({ clase: 'suspender', quien })}>Suspender acceso</Boton>
       </>}
     </div>

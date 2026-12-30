@@ -9,6 +9,12 @@ use App\Http\Controllers\ConciliacionController;
 use App\Http\Controllers\CuentasInternasController;
 use App\Http\Controllers\DecisionInstitucionalController;
 use App\Http\Controllers\EventosController;
+use App\Http\Controllers\Fotos\AlmacenController;
+use App\Http\Controllers\Fotos\AyudaController;
+use App\Http\Controllers\Fotos\EnviosController;
+use App\Http\Controllers\Fotos\FotosController;
+use App\Http\Controllers\Fotos\MensajesController;
+use App\Http\Controllers\Fotos\MisFotosController;
 use App\Http\Controllers\GastosController;
 use App\Http\Controllers\GraduandosController;
 use App\Http\Controllers\Institucion\ListadoController;
@@ -16,9 +22,13 @@ use App\Http\Controllers\Institucion\PortalController;
 use App\Http\Controllers\Institucion\SolicitudesController;
 use App\Http\Controllers\InstitucionesController;
 use App\Http\Controllers\InventarioTallerController;
+use App\Http\Controllers\MediosDePagoController;
+use App\Http\Controllers\MiGraduacionController;
 use App\Http\Controllers\MiPerfilController;
 use App\Http\Controllers\MiSesionController;
 use App\Http\Controllers\PagosGastosController;
+use App\Http\Controllers\PagosGraduandoController;
+use App\Http\Controllers\PagosReportadosController;
 use App\Http\Controllers\PaquetesController;
 use App\Http\Controllers\PeticionesController;
 use App\Http\Controllers\ProduccionTallerController;
@@ -27,6 +37,7 @@ use App\Http\Controllers\ReportesOperativosController;
 use App\Http\Controllers\ResumenOperativoController;
 use App\Http\Controllers\RevisionesListadoController;
 use App\Http\Controllers\TallerController;
+use App\Http\Controllers\UnionesGraduandosController;
 use App\Http\Controllers\VinculosGraduandosController;
 use App\Http\Middleware\VerificarCuentaDeConsulta;
 use Illuminate\Http\JsonResponse;
@@ -45,6 +56,7 @@ Route::middleware(['auth:web', VerificarCuentaDeConsulta::class, 'throttle:100,1
     Route::get('/gastos/propios', [PagosGastosController::class, 'propios']);
     Route::post('/gastos/{gasto}/pago', [PagosGastosController::class, 'confirmar'])->whereUuid('gasto');
     Route::get('/resumen', 'resumen');
+    Route::get('/origenes', 'origenes');
     Route::get('/panel-finanzas', 'panelFinanzas');
     Route::get('/panel-vendedor', 'panelVendedor');
     Route::get('/ceremonias', 'ceremonias');
@@ -59,6 +71,7 @@ Route::middleware(['auth:web', VerificarCuentaDeConsulta::class, 'throttle:100,1
     Route::get('/ventas/informe', 'informe');
     Route::post('/ventas', 'operar');
     Route::get('/ventas/{venta}', 'show')->whereUuid('venta');
+    Route::post('/ventas/{venta}/segunda-copia', 'autorizarCopia')->whereUuid('venta');
     Route::post('/ventas/{venta}/abonos', 'operar')->whereUuid('venta');
     Route::post('/ventas/{venta}/abonos/{abono}/confirmacion', 'operar')->whereUuid(['venta', 'abono']);
 });
@@ -207,7 +220,7 @@ Route::middleware('auth:web')->prefix('administracion/peticiones')->controller(P
 Route::middleware(['auth:web', 'throttle:30,1'])->prefix('mi-perfil')->controller(MiPerfilController::class)->group(function (): void {
     Route::get('/', 'show');
     Route::post('/', 'guardar');
-    Route::post('/identidad', 'confirmarIdentidad')->middleware('throttle:8,1,identidad-propia:')->name('perfil.identidad');
+    Route::post('/contrasena/codigo', 'solicitarCodigoDeContrasena')->middleware('throttle:solicitar-recuperacion')->name('perfil.contrasena.codigo');
     Route::post('/contrasena', 'contrasena')->middleware('throttle:8,1,clave-propia:')->name('perfil.contrasena');
     Route::post('/contrasena-inicial', 'contrasena')->middleware('throttle:8,1,clave-inicial:')->name('perfil.contrasena-inicial');
     Route::post('/correo/codigo-actual', 'solicitarCorreoVigente')->middleware('throttle:solicitar-recuperacion')->name('perfil.correo.vigente');
@@ -221,6 +234,7 @@ Route::middleware(['auth:web', 'throttle:30,1'])->prefix('administracion/cuentas
     Route::post('/', [CuentasInternasController::class, 'store']);
     Route::get('/auditoria', [CuentasInternasController::class, 'auditoria']);
     Route::get('/', [CuentasInternasController::class, 'index'])->name('cuentas.index');
+    Route::post('/{cuenta}/correo', [CuentasInternasController::class, 'corregirCorreo'])->whereNumber('cuenta')->name('cuentas.correo');
     Route::post('/{cuenta}', [CuentasInternasController::class, 'actualizar'])->whereNumber('cuenta')->name('cuentas.actualizar');
 });
 
@@ -235,6 +249,110 @@ Route::middleware(['auth:web', 'throttle:vinculacion-graduandos'])
         Route::post('/{vinculo}/anulacion', 'anular')->whereNumber('vinculo')->name('anular');
         Route::post('/{vinculo}/correccion', 'corregir')->whereNumber('vinculo')->name('corregir');
     });
+Route::middleware('auth:web')->prefix('administracion/vinculos-graduandos')->name('vinculos-graduandos.')->controller(UnionesGraduandosController::class)
+    ->group(function (): void {
+        Route::get('/por-unir', 'index')->middleware('throttle:120,1,uniones-consulta:')->name('por-unir');
+        Route::post('/coincidencias', 'unirCoincidencias')->middleware('throttle:10,1,uniones-varias:')->name('coincidencias');
+        Route::post('/descartes', 'descartar')->middleware('throttle:60,1,uniones-descarte:')->name('descartar');
+    });
+
+// * El portal del graduando. Cada respuesta sale de sus uniones vigentes: nada recibe un número de persona o de cuenta.
+Route::middleware('auth:web')->prefix('mi-graduacion')->name('mi-graduacion.')->group(function (): void {
+    Route::controller(MiGraduacionController::class)->group(function (): void {
+        Route::get('/', 'inicio')->middleware('throttle:120,1,graduando-portal:')->name('inicio');
+        Route::post('/autorizacion', 'autorizar')->middleware('throttle:10,1,graduando-autorizacion:')->name('autorizar');
+        Route::post('/busqueda', 'buscar')->middleware('throttle:10,10,graduando-busqueda:')->name('buscar');
+        Route::post('/ceremonias/{registro}/entendido', 'entender')->whereNumber('registro')->middleware('throttle:30,1,graduando-entendido:')->name('entender');
+        Route::post('/celular', 'celular')->middleware('throttle:10,1,graduando-celular:')->name('celular');
+    });
+    Route::controller(PagosGraduandoController::class)->group(function (): void {
+        Route::middleware('throttle:240,1,graduando-compras:')->group(function (): void {
+            Route::get('/compras', 'compras')->name('compras');
+            Route::get('/paquetes', 'paquetes')->name('paquetes');
+            Route::get('/medios-de-pago', 'medios')->name('medios');
+            Route::get('/medios-de-pago/qr', 'qr')->name('qr');
+            Route::get('/reportes/{reporte}/comprobante', 'comprobante')->whereNumber('reporte')->name('comprobante');
+        });
+        Route::middleware('throttle:20,1,graduando-pagos:')->group(function (): void {
+            Route::post('/pedidos', 'pedir')->name('pedir');
+            Route::post('/pedidos/{pedido}/cierre', 'desistir')->whereNumber('pedido')->name('desistir');
+            Route::post('/reportes', 'reportar')->name('reportar');
+            Route::post('/reportes/{reporte}/correccion', 'corregir')->whereNumber('reporte')->name('corregir');
+            Route::post('/reportes/{reporte}/entendido', 'entendido')->whereNumber('reporte')->name('entendido');
+        });
+    });
+});
+
+// Mis fotos, el envío de las impresas y Ayuda. El permiso se revisa en cada archivo.
+Route::middleware('auth:web')->prefix('mi-graduacion')->group(function (): void {
+    Route::controller(MisFotosController::class)->group(function (): void {
+        Route::get('/fotos', 'index')->middleware('throttle:240,1,graduando-fotos:');
+        Route::get('/fotos/{foto}/{version}', 'ver')->whereNumber('foto')->whereIn('version', ['muestra', 'liviana'])->middleware('throttle:900,1,graduando-ver-fotos:');
+        Route::get('/fotos/{foto}/descarga', 'descargar')->whereNumber('foto')->middleware('throttle:240,1,graduando-descargas:');
+        Route::post('/fotos/vistas', 'vistas')->middleware('throttle:60,1,graduando-fotos-vistas:');
+        Route::post('/compras/{venta}/descarga', 'descargarTodas')->whereUuid('venta')->middleware('throttle:90,1,graduando-descargar-todas:');
+        Route::post('/compras/{venta}/envio', 'envio')->whereUuid('venta')->middleware('throttle:20,1,graduando-envio:');
+    });
+    Route::controller(AyudaController::class)->prefix('mensajes')->group(function (): void {
+        Route::get('/', 'index')->middleware('throttle:120,1,graduando-mensajes:');
+        Route::post('/', 'escribir')->middleware('throttle:10,10,graduando-escribir:');
+        Route::post('/{mensaje}/respuesta', 'responder')->whereNumber('mensaje')->middleware('throttle:20,10,graduando-responder:');
+        Route::post('/{mensaje}/visto', 'visto')->whereNumber('mensaje')->middleware('throttle:60,1,graduando-mensaje-visto:');
+    });
+});
+
+Route::middleware('auth:web')->prefix('administracion/fotos')->controller(FotosController::class)->group(function (): void {
+    Route::middleware('throttle:240,1,admin-fotos:')->group(function (): void {
+        Route::get('/', 'ceremonias');
+        Route::get('/pagaron', 'pagaron');
+        Route::get('/avisos', 'avisos');
+        Route::get('/ceremonias/{ceremonia}', 'personas')->whereNumber('ceremonia');
+        Route::get('/personas/{registro}', 'persona')->whereNumber('registro');
+        Route::post('/ceremonias/{ceremonia}/carpetas', 'carpetas')->whereNumber('ceremonia');
+    });
+    Route::get('/{asignacion}/{version}', 'ver')->whereNumber('asignacion')->whereIn('version', ['muestra', 'liviana'])->middleware('throttle:1200,1,admin-ver-fotos:');
+    Route::middleware('throttle:1200,1,admin-subir-fotos:')->group(function (): void {
+        Route::post('/subidas', 'abrirSubida');
+        Route::post('/subidas/{subida}/registro', 'registrarSubida')->whereUuid('subida');
+    });
+    Route::middleware('throttle:60,1,admin-publicar-fotos:')->group(function (): void {
+        Route::post('/{asignacion}/personas', 'compartir')->whereNumber('asignacion');
+        Route::post('/personas/{registro}/publicacion', 'publicar')->whereNumber('registro');
+        Route::post('/personas/{registro}/retiro', 'retirar')->whereNumber('registro');
+        Route::post('/personas/{registro}/descarte', 'quitar')->whereNumber('registro');
+        Route::post('/avisos/{aviso}/reenvio', 'reintentarAviso')->whereNumber('aviso');
+    });
+});
+
+Route::middleware('auth:web')->prefix('administracion/envios-de-fotos')->controller(EnviosController::class)->group(function (): void {
+    Route::get('/', 'index')->middleware('throttle:120,1,admin-envios:');
+    Route::post('/{envio}', 'mover')->whereNumber('envio')->middleware('throttle:60,1,admin-mover-envio:');
+});
+
+Route::middleware('auth:web')->prefix('administracion/mensajes')->controller(MensajesController::class)->group(function (): void {
+    Route::get('/', 'index')->middleware('throttle:120,1,admin-mensajes:');
+    Route::get('/{mensaje}', 'show')->whereNumber('mensaje')->middleware('throttle:120,1,admin-mensajes:');
+    Route::post('/{mensaje}', 'atender')->whereNumber('mensaje')->middleware('throttle:60,1,admin-atender-mensaje:');
+});
+
+// * El almacén de este equipo. La firma del enlace es el permiso: sin sesión ni token, igual que en R2.
+Route::withoutMiddleware('api')->middleware('throttle:2400,1,almacen:')->prefix('almacen')->controller(AlmacenController::class)->group(function (): void {
+    Route::put('/subida', 'subir')->name('almacen.subir');
+    Route::get('/archivo', 'ver')->name('almacen.ver');
+});
+
+Route::middleware('auth:web')->prefix('administracion/medios-de-pago')->controller(MediosDePagoController::class)->group(function (): void {
+    Route::get('/', 'index')->middleware('throttle:60,1,medios-de-pago:');
+    Route::get('/{medio}/qr', 'qr')->whereNumber('medio')->middleware('throttle:60,1,medios-de-pago:');
+    Route::post('/', 'guardar')->middleware('throttle:8,1,cambiar-medio-de-pago:');
+});
+
+Route::middleware('auth:web')->prefix('comercial/pagos-reportados')->controller(PagosReportadosController::class)->group(function (): void {
+    Route::get('/', 'index')->middleware('throttle:120,1,pagos-reportados:');
+    Route::get('/{reporte}', 'show')->whereNumber('reporte')->middleware('throttle:120,1,pagos-reportados:');
+    Route::get('/{reporte}/comprobante', 'comprobante')->whereNumber('reporte')->middleware('throttle:120,1,pagos-reportados:');
+    Route::post('/{reporte}/respuesta', 'resolver')->whereNumber('reporte')->middleware('throttle:60,1,responder-pago:');
+});
 
 Route::get('/administracion/comunicaciones/historial', [DecisionInstitucionalController::class, 'historialComunicaciones'])->middleware(['auth:web', 'throttle:60,1']);
 Route::get('/administracion/comunicaciones', [DecisionInstitucionalController::class, 'comunicaciones'])->middleware(['auth:web', 'throttle:60,1']);

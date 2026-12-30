@@ -7,9 +7,19 @@ final class DocumentoDeIdentidad
     /** Códigos de dos letras de graduandos. PT es el Permiso por Protección Temporal (PPT). */
     public const array TIPOS = ['CC', 'TI', 'CE', 'PA', 'PT'];
 
+    /** Las cuentas guardan el nombre completo del tipo y los graduandos su código. Este es el único lugar donde se traducen. */
+    public const array DE_CUENTA = [
+        'cedula_ciudadania' => 'CC', 'tarjeta_identidad' => 'TI', 'cedula_extranjeria' => 'CE', 'pasaporte' => 'PA', 'ppt' => 'PT',
+    ];
+
     public const string MENSAJE_TIPO = 'Selecciona cédula, tarjeta de identidad, cédula de extranjería, pasaporte o PPT junto con el número.';
 
     public const string MENSAJE_NUMERO = 'Escribe el documento sin puntos: de 1 a 30 dígitos. El pasaporte también admite letras.';
+
+    public static function codigoDeCuenta(?string $tipo): ?string
+    {
+        return self::DE_CUENTA[$tipo ?? ''] ?? null;
+    }
 
     /** El pasaporte es el único que admite letras. */
     public static function numeroValido(?string $tipo, string $numero): bool

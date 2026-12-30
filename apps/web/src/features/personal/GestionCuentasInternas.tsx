@@ -20,6 +20,7 @@ import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import RegistroActividadBase from './registro-actividad';
 import CamposNombre from './campos-nombre';
+import { CorregirCorreo } from './corregir-correo';
 import { CampoFecha } from '@/shared/components/campo-fecha';
 import { ListaMetricas } from '@/shared/components/metrica';
 const ConfirmacionAccion = ConfirmacionAccionBase as ComponentType<Omit<ComponentProps<typeof ConfirmacionAccionBase>, 'accion'> & { accion?: string }>;
@@ -41,7 +42,6 @@ const mensajes: Record<string, [string, string]> = {
   recuperar: ['Pedimos el correo de recuperación.', 'Le llega un enlace para crear otra contraseña.'],
   editar: ['Nombre actualizado.', 'Se ve así desde ahora en toda la aplicación.'],
   'cambiar-rol': ['Rol actualizado.', 'Sus sesiones se cerraron. Al entrar verá el panel nuevo.'],
-  'solicitar-cambio-correo': ['Código pedido al correo actual.', 'La persona termina el cambio en Mi perfil.'],
   'restablecer-clave': ['Contraseña temporal generada.', 'Sus sesiones se cerraron. Entrégasela para que entre.'],
   'clasificar-identificador': ['Cuenta actualizada.', 'El cambio ya se aplicó.'],
 };
@@ -101,7 +101,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
     setError(undefined);
     try {
       const ruta = '/api/administracion/cuentas' + (id === null ? '' : '/' + id);
-      const respuesta = await cambiarPersonal(ruta, datos, ['cuenta.nombres', 'cuenta.apellidos', 'cuenta.correo', 'cuenta.rol', 'cuenta.password', 'operacion.nombres', 'operacion.apellidos', 'operacion.rol', 'operacion.correo']);
+      const respuesta = await cambiarPersonal(ruta, datos, ['cuenta.nombres', 'cuenta.apellidos', 'cuenta.correo', 'cuenta.rol', 'cuenta.password', 'operacion.nombres', 'operacion.apellidos', 'operacion.rol']);
       if (respuesta.status !== 204) {
         const resultado = await respuesta.json() as { data: CredencialEmitida };
         if (resultado.data.password_temporal) {
@@ -140,9 +140,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
       void guardar(null, datos);
     } else if (formulario) {
       const { cuenta } = formulario;
-      const campo = evento.currentTarget.dataset.accion;
-      void guardar(cuenta.id, campo === 'correo' ? { accion: 'solicitar-cambio-correo', correo: datos.correo }
-        : { accion: 'editar', nombres: datos.nombres, apellidos: datos.apellidos });
+      void guardar(cuenta.id, { accion: 'editar', nombres: datos.nombres, apellidos: datos.apellidos });
     }
   }
   function ejecutar(id: number, nombre: string, accion: string, rol?: string) {
@@ -160,8 +158,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
 
   const erroresCampo = error instanceof ErrorSesion ? error.campos : [];
   const cuentaEditada = formulario && formulario !== 'crear' ? formulario.cuenta : undefined;
-  const puedeSolicitarCorreo = cuentaEditada && !cuentaEditada.principal && cuentaEditada.id !== actorId &&
-    cuentaEditada.acceso_disponible && !cuentaEditada.cambio_clave_pendiente;
+  const puedeCorregirCorreo = cuentaEditada && !cuentaEditada.principal && cuentaEditada.id !== actorId && cuentaEditada.activa;
   const altaDisponible = cuentas.data?.alta_disponible !== false;
   return (
     <section aria-label="Gestión de cuentas internas" className="space-y-4 [&_button:not([data-ayuda])]:min-h-11">
@@ -219,7 +216,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
                 <p id="crear-password-ayuda" className="text-sm text-muted-foreground">Usa al menos 12 caracteres.</p>
               </div>}
             </>}
-            {Boolean(error) && !erroresCampo.includes('operacion.correo') && <p role="alert" className="text-sm text-destructive">{erroresCampo.includes('cuenta.password') ? 'Revisa los requisitos de la contraseña temporal.' : mensajeError(error)}</p>}
+            {Boolean(error) && <p role="alert" className="text-sm text-destructive">{erroresCampo.includes('cuenta.password') ? 'Revisa los requisitos de la contraseña temporal.' : mensajeError(error)}</p>}
             <button className={buttonVariants()} disabled={ocupado}>{ocupado ? 'Guardando…' : formulario === 'crear' ? 'Crear cuenta' : 'Guardar nombre'}</button>
           </form>}
           {cuentaEditada && !cuentaEditada.principal && <button type="button" className={buttonVariants({ variant: 'outline' })}
@@ -228,14 +225,14 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
             <h3 className="font-semibold" id="editar-correo-titulo">Correo electrónico</h3>
             <p className="break-words text-sm text-muted-foreground">Correo vigente · {cuentaEditada.correo}</p>
             {cuentaEditada.identificador_sin_buzon && <p className="text-sm text-muted-foreground">El titular cambia este identificador desde Mi perfil. No se envía un código porque la dirección no tiene buzón.</p>}
-            {puedeSolicitarCorreo && !cuentaEditada.identificador_sin_buzon && <form className="space-y-2" data-accion="correo" onSubmit={enviar}>
-              <Label htmlFor="cuenta-correo-nuevo">Nuevo correo electrónico</Label>
-              <Input id="cuenta-correo-nuevo" placeholder="Escribe el correo nuevo" name="correo" type="email" maxLength={254} required
-                aria-invalid={erroresCampo.includes('operacion.correo')} aria-describedby="instruccion-editar-correo" />
-              <p id="instruccion-editar-correo" className="text-sm text-muted-foreground">El titular recibirá un código en el buzón vigente y completará el cambio desde Mi perfil.</p>
-              {erroresCampo.includes('operacion.correo') && <p role="alert" className="text-sm text-destructive">Usa un correo válido, disponible y sin identificadores reservados.</p>}
-              <button value="correo" className={buttonVariants({ variant: 'outline' })} disabled={ocupado}>Solicitar cambio de correo</button>
-            </form>}
+            {puedeCorregirCorreo && !cuentaEditada.identificador_sin_buzon && <>
+              <p className="text-sm text-muted-foreground">La persona lo cambia sola desde Mi perfil. Si perdió el correo, cámbialo tú y escribe el motivo.</p>
+              <CorregirCorreo cuentaId={cuentaEditada.id} nombre={cuentaEditada.nombre} correo={cuentaEditada.correo} alCambiar={() => {
+                setFormulario(undefined);
+                void cliente.invalidateQueries({ queryKey: clave });
+                void cliente.invalidateQueries({ queryKey: ['registro-actividad'] });
+              }} />
+            </>}
             {cuentaEditada.id === actorId && !cuentaEditada.principal && <Link className={buttonVariants({ variant: 'outline' })} to="/MiPerfil?panel=administrador">Editar mi perfil</Link>}
           </section>}
         </DialogContent>

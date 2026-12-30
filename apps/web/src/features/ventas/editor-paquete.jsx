@@ -8,13 +8,15 @@ import { CampoImporte } from "@/shared/components/campo-importe";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
 import { ErrorSesion } from "@/features/acceso/cliente-sesion";
-import { formatoCop, guardarPaquete, mensajePaquetes, precioValido, referenciaValida } from "./cliente-paquetes";
+import { formatoCop, guardarPaquete, mensajePaquetes, precioValido, referenciaValida, traePrenda } from "./cliente-paquetes";
 
 const mensajes = {
   referencia: "Usa una referencia única. Puede ser PREMIUM001.",
   nombre: "Ingresa un nombre de hasta 120 caracteres.",
   descripcion: "Usa hasta 1.000 caracteres.",
   precio: "Ingresa un entero de 0 a 4.294.967.295, sin separadores.",
+  fotos_digitales: "Escribe una cantidad de 0 a 5.000 o deja el campo vacío.",
+  fotos_impresas: "Escribe una cantidad de 0 a 5.000 o deja el campo vacío.",
 };
 
 export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaurarFoco, alGuardar, alFallar }) {
@@ -23,6 +25,8 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
   const [precio, setPrecio] = useState(paquete ? String(paquete.precio) : "");
   const formulario = useRef(null);
   const [componentes, setComponentes] = useState(paquete?.componentes ?? []);
+  const [fotos, setFotos] = useState({ fotos_digitales: String(paquete?.fotos_digitales ?? ""), fotos_impresas: String(paquete?.fotos_impresas ?? "") });
+  const [vendePortal, setVendePortal] = useState(paquete?.vende_portal ?? false);
   const envio = useMutation({
     mutationFn: ({ datos, referencia }) => guardarPaquete(datos, referencia, paquete),
     retry: false,
@@ -51,6 +55,8 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
     if (!nombre || nombre.length > 120) invalidos.nombre = mensajes.nombre;
     if (descripcion.length > 1000) invalidos.descripcion = mensajes.descripcion;
     if (!precioValido(precio)) invalidos.precio = mensajes.precio;
+    for (const [campo, cantidad] of Object.entries(fotos)) if (cantidad !== "" && !(Number(cantidad) <= 5000)) invalidos[campo] = mensajes[campo];
+    if (vendePortal && precioValido(precio) && Number(precio) === 0) invalidos.precio = "Para venderlo en el portal necesita un precio mayor que cero.";
     if (componentes.some(c => !c.nombre.trim() || c.nombre.length > 120 || !/^[0-9]{1,7}$/.test(String(c.cantidad)) || Number(c.cantidad) < 1 || Number(c.cantidad) > 1000000)) {
       invalidos.componentes = "Revisa los nombres y cantidades enteras de 1 a 1.000.000.";
     }
@@ -60,7 +66,8 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
       evento.currentTarget.elements.namedItem(primerError)?.focus();
       return;
     }
-    envio.mutate({ datos: { nombre, descripcion: descripcion || null, precio, componentes: componentes.map(c => ({ ...c, nombre: c.nombre.trim(), cantidad: Number(c.cantidad) })) }, referencia });
+    envio.mutate({ datos: { nombre, descripcion: descripcion || null, precio, vende_portal: vendePortal, fotos_digitales: fotos.fotos_digitales === "" ? null : Number(fotos.fotos_digitales),
+      fotos_impresas: fotos.fotos_impresas === "" ? null : Number(fotos.fotos_impresas), componentes: componentes.map(c => ({ ...c, nombre: c.nombre.trim(), cantidad: Number(c.cantidad) })) }, referencia });
   }
 
   function atributos(campo) {
@@ -125,6 +132,22 @@ export default function EditorPaquete({ paquete, conectado, alCerrar, alRestaura
             <Label htmlFor="paquete-descripcion">Descripción (opcional)</Label>
             <Textarea {...atributos("descripcion")} placeholder="Escribe qué incluye" rows={2} maxLength={1000} defaultValue={paquete?.descripcion ?? ""} />
             {errorCampo("descripcion")}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[["fotos_digitales", "Fotos digitales"], ["fotos_impresas", "Fotos impresas"]].map(([campo, etiqueta]) => <div key={campo} className="space-y-1">
+              <Label htmlFor={`paquete-${campo}`}>{etiqueta} (opcional)</Label>
+              <CampoCantidad {...atributos(campo)} placeholder="Escribe la cantidad" value={fotos[campo]} className="min-h-11"
+                onChange={evento => { const { value } = evento.target; atributos(campo).onChange(); setFotos(anterior => ({ ...anterior, [campo]: value })); }} />
+              {errorCampo(campo)}
+            </div>)}
+          </div>
+          <p className="text-xs text-muted-foreground">Vacío significa sin definir. Escribe 0 si no trae.</p>
+          <div className="space-y-1 rounded-md border border-border p-3">
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+              <input type="checkbox" checked={vendePortal} onChange={evento => setVendePortal(evento.target.checked)} className="size-5 shrink-0 accent-[hsl(var(--primary))]" />Se vende en el portal
+            </label>
+            <p className="text-xs text-muted-foreground">El graduando lo ve en «Paquetes de fotos» y lo compra sin vendedor.</p>
+            {vendePortal && traePrenda(componentes) && <p role="status" className="text-sm text-aviso">Trae prendas: si se vende muy tarde, no alcanzan a salir de Taller.</p>}
           </div>
           <fieldset className="min-w-0 space-y-2">
             <legend className="text-sm font-medium">Productos y servicios incluidos</legend>

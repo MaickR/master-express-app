@@ -53,7 +53,7 @@ class OperacionComercialTest extends CasoMySql
         DB::table('paquetes')->where('id', $qa['paquetes'][0])->update(['precio' => 350000]);
         for ($i = 0; $i < 26; $i++) {
             $ventas[] = $this->postJson($ruta, $uuid() + ['registro_id' => $qa['asignada']->id,
-                'paquete_id' => $qa['paquetes'][0], 'revision_paquete' => 2])->assertCreated()->json('venta_id');
+                'paquete_id' => $this->paqueteIgual($qa['paquetes'][0]), 'revision_paquete' => 2])->assertCreated()->json('venta_id');
         }
         $filtro = '?propias=1&buscar=Morales&institucion_id='.$qa['institucionA']->id.'&ceremonia_id='.$qa['principal']->id;
         $this->getJson($ruta.$filtro.'&page=2&opciones=1')->assertOk()->assertJsonPath('total', 26)
@@ -65,7 +65,7 @@ class OperacionComercialTest extends CasoMySql
         foreach (['0', '-1', '1.5', '4294967296', '350001'] as $importe) {
             $this->postJson($abonos, $uuid() + $recibo + ['importe_cop' => $importe])->assertUnprocessable();
         }
-        $primero = $uuid() + $recibo + ['importe_cop' => '100000'];
+        $primero = $uuid() + $recibo + ['importe_cop' => '175000'];
         $id = $this->postJson($abonos, $primero)->assertCreated()->json('abono_id');
         $this->postJson($ruta.'/'.$ventas[1].'/abonos', $uuid() + $primero)->assertConflict();
         $confirmar = $abonos.'/'.$id.'/confirmacion';
@@ -74,12 +74,12 @@ class OperacionComercialTest extends CasoMySql
         $this->actingAs($qa['cuentas']['finanzas'])->postJson($confirmar, $uuid())->assertOk();
         $this->actingAs($actor);
         for ($i = 0; $i < 25; $i++) {
-            $this->postJson($abonos, $uuid() + ['importe_cop' => '10000', 'referencia_fisica' => '00'.$i] + $recibo)->assertCreated();
+            $this->reciboDeAntes($ventas[0], $actor->id, 7000, '0001', '00'.$i);
         }
         $this->getJson($detalle.'?propias=1&page=2')->assertOk()->assertJsonPath('recibos.total', 26)
             ->assertJsonPath('recibos.from', 26)->assertJsonPath('abonado_cop', '350000')
-            ->assertJsonPath('por_verificar_cop', '250000')->assertJsonPath('recaudado_cop', '100000')
-            ->assertJsonPath('saldo_cop', '250000')->assertJsonPath('maximo_cop', '0');
+            ->assertJsonPath('por_verificar_cop', '175000')->assertJsonPath('recaudado_cop', '175000')
+            ->assertJsonPath('saldo_cop', '175000')->assertJsonPath('maximo_cop', '0');
         $this->getJson($ruta.$filtro.'&atencion=abonos-por-confirmar')->assertJsonPath('total', 1)
             ->assertJsonPath('data.0.maximo_cop', '0');
         $this->postJson($abonos, $uuid() + ['importe_cop' => '1'] + $recibo)->assertUnprocessable();
@@ -141,11 +141,12 @@ class OperacionComercialTest extends CasoMySql
         $this->postJson($ruta, ['operation_id' => (string) Str::uuid()] + $alta)->assertConflict();
         $this->getJson($ruta.'/'.$venta)->assertOk()->assertJsonPath('precio_cop', '150000')->assertJsonPath('componentes.0.cantidad', 2);
         $abonos = $ruta.'/'.$venta.'/abonos';
-        $recibo = ['operation_id' => (string) Str::uuid(), 'importe_cop' => '50000', 'referencia_fisica' => '00001', 'serie' => 'QA', 'medio' => 'Efectivo'];
+        $recibo = ['operation_id' => (string) Str::uuid(), 'importe_cop' => '100000', 'referencia_fisica' => '00001', 'serie' => 'QA', 'medio' => 'Efectivo'];
         $id = $this->postJson($abonos, $recibo)->assertCreated()->json('abono_id');
         $this->postJson($abonos, $recibo)->assertCreated()->assertJsonPath('abono_id', $id);
         $this->postJson($abonos, ['importe_cop' => '55000'] + $recibo)->assertConflict();
-        $this->postJson($abonos, ['operation_id' => (string) Str::uuid()] + $recibo)->assertConflict();
+        // El recibo físico ya se usó; el importe es el saldo completo para que decida la referencia.
+        $this->postJson($abonos, ['operation_id' => (string) Str::uuid(), 'importe_cop' => '50000'] + $recibo)->assertConflict();
         $this->actingAs($admin)->getJson($ruta.'?atencion=abonos-por-confirmar')
             ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $venta);
         $this->getJson($ruta.'/'.$venta.'?atencion=abonos-por-confirmar')
@@ -157,12 +158,12 @@ class OperacionComercialTest extends CasoMySql
         $this->actingAs($finanzas)->getJson('/api/comercial/resumen')->assertOk()->assertJsonPath('recaudado_cop', '0');
         $this->postJson($confirmar, $accion)->assertOk();
         $this->postJson($confirmar, $accion)->assertOk();
-        $this->actingAs($admin)->getJson('/api/comercial/resumen')->assertOk()->assertJsonPath('recaudado_cop', '50000')
-            ->assertJsonPath('vendido_cop', '150000')->assertJsonPath('saldo_cop', '100000')->assertJsonPath('pendientes', 1);
+        $this->actingAs($admin)->getJson('/api/comercial/resumen')->assertOk()->assertJsonPath('recaudado_cop', '100000')
+            ->assertJsonPath('vendido_cop', '150000')->assertJsonPath('saldo_cop', '50000')->assertJsonPath('pendientes', 1);
         $this->getJson($ruta.'?atencion=abonos-por-confirmar')->assertOk()->assertJsonPath('total', 0);
         $this->getJson($ruta.'/'.$venta.'?atencion=abonos-por-confirmar')->assertOk()->assertJsonPath('recibos.total', 0);
         $this->getJson($ruta.'?atencion=saldo-pendiente')->assertOk()->assertJsonPath('total', 1)
-            ->assertJsonPath('data.0.saldo_cop', '100000');
+            ->assertJsonPath('data.0.saldo_cop', '50000');
         $this->assertDatabaseCount('operaciones_comerciales', 3);
         $this->postJson('/api/administracion/paquetes/'.$paquete.'/retiro', ['revision' => 2])
             ->assertOk()->assertJsonPath('referenciado', true);
@@ -186,8 +187,8 @@ class OperacionComercialTest extends CasoMySql
         $this->actingAs($finanzas)->postJson($ruta.'/'.$ventaB.'/abonos/'.$abonoB.'/confirmacion', ['operation_id' => (string) Str::uuid()])->assertOk();
         $this->actingAs($admin)->getJson('/api/comercial/resumen')->assertOk()
             ->assertJsonPath('operaciones', 2)->assertJsonPath('completas', 1)->assertJsonPath('pendientes', 1)
-            ->assertJsonPath('vendido_cop', '350000')->assertJsonPath('recaudado_cop', '250000')
-            ->assertJsonPath('abonado_cop', '250000')->assertJsonPath('saldo_cop', '100000');
+            ->assertJsonPath('vendido_cop', '350000')->assertJsonPath('recaudado_cop', '300000')
+            ->assertJsonPath('abonado_cop', '300000')->assertJsonPath('saldo_cop', '50000');
         $this->getJson('/api/comercial/ventas/informe')->assertOk()->assertJsonPath('totales.vendido_cop', '350000')
             ->assertJsonCount(2, 'filas');
         $this->getJson('/api/comercial/ventas/informe?hasta=2000-01-01')->assertOk()->assertJsonPath('totales.vendido_cop', '0')
@@ -210,7 +211,7 @@ class OperacionComercialTest extends CasoMySql
         $reportes = '/api/administracion/reportes';
         $this->getJson($reportes.'/programacion?institucion_id='.$institucion->id.'&exportar=1')
             ->assertOk()->assertJsonPath('data.0.inscripciones', 1)->assertJsonPath('data.0.graduandos', 1);
-        $this->getJson($reportes.'/recaudos?medio=Efectivo')->assertOk()->assertJsonPath('data.0.recaudado_cop', '250000');
+        $this->getJson($reportes.'/recaudos?medio=Efectivo')->assertOk()->assertJsonPath('data.0.recaudado_cop', '300000');
         $this->getJson($reportes.'/paquetes')->assertOk()->assertJsonPath('data.0.paquetes', 2);
         $this->actingAs($vendedor)->getJson($reportes.'/recaudos?exportar=1')->assertForbidden();
         $this->actingAs($admin);
@@ -234,21 +235,21 @@ class OperacionComercialTest extends CasoMySql
         $this->postJson($rutaPago, $pago)->assertOk()->assertJsonPath('data.referencia', '000123');
         $this->postJson($rutaPago, $pago)->assertOk();
         $this->postJson($rutaPago, ['operation_id' => (string) Str::uuid()] + $pago)->assertConflict();
-        $this->getJson($corte)->assertOk()->assertJsonPath('vendido_cop', '350000')->assertJsonPath('recaudado_cop', '250000')
-            ->assertJsonPath('cartera_cop', '100000')->assertJsonPath('gastos_registrados_cop', '60000')
+        $this->getJson($corte)->assertOk()->assertJsonPath('vendido_cop', '350000')->assertJsonPath('recaudado_cop', '300000')
+            ->assertJsonPath('cartera_cop', '50000')->assertJsonPath('gastos_registrados_cop', '60000')
             ->assertJsonPath('gastos_pagados_cop', '40000')->assertJsonPath('gastos_pendientes_cop', '20000')
-            ->assertJsonPath('resultado_caja_cop', '210000');
+            ->assertJsonPath('resultado_caja_cop', '260000');
         $this->postJson($pagos.'/'.$gastos[1].'/pago', ['operation_id' => (string) Str::uuid()] + $pago)->assertOk();
         $this->actingAs($admin)->getJson($corte)->assertOk()->assertJsonPath('gastos_pagados_cop', '60000')
-            ->assertJsonPath('gastos_pendientes_cop', '0')->assertJsonPath('resultado_caja_cop', '190000');
+            ->assertJsonPath('gastos_pendientes_cop', '0')->assertJsonPath('resultado_caja_cop', '240000');
         $this->postJson('/api/administracion/gastos/'.$gastos[0].'/anulacion', [
             'operation_id' => (string) Str::uuid(), 'revision' => 2, 'motivo' => 'Ensayo',
         ])->assertConflict();
         $fechaSiguiente = now('America/Bogota')->addDay()->startOfDay();
         DB::table('abonos')->where('id', $abonoB)->update(['confirmado_en' => $fechaSiguiente->copy()->utc()]);
         DB::table('pagos_gastos')->where('gasto_id', $gastos[1])->update(['fecha_pago' => $fechaSiguiente->toDateString()]);
-        $this->getJson($corte.'?hasta='.$hoy)->assertOk()->assertJsonPath('recaudado_cop', '50000')
-            ->assertJsonPath('cartera_cop', '300000')->assertJsonPath('resultado_caja_cop', '10000');
+        $this->getJson($corte.'?hasta='.$hoy)->assertOk()->assertJsonPath('recaudado_cop', '100000')
+            ->assertJsonPath('cartera_cop', '250000')->assertJsonPath('resultado_caja_cop', '60000');
         $this->travel(1)->days();
         $this->getJson($corte.'?desde='.$fechaSiguiente->toDateString())->assertOk()->assertJsonPath('vendido_cop', '0')
             ->assertJsonPath('recaudado_cop', '200000')->assertJsonPath('resultado_caja_cop', '180000');

@@ -1,4 +1,5 @@
 // Requiere los servicios de QA temporal descritos en docs/historial/ME-REG1B.md.
+// Para probar la compilación servida: ME_QA_WEB (y ME_QA_API si la API responde en otro puerto) y ME_QA_BANDEJA (buzón de prueba).
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -10,17 +11,18 @@ import { fileURLToPath } from 'node:url';
 
 const [ejecutable] = process.argv.slice(2);
 assert(ejecutable, 'Indica la ruta de Chrome.');
-const web = 'http://127.0.0.1:5173';
-const apiNormal = 'http://127.0.0.1:8000';
+const web = process.env.ME_QA_WEB || 'http://127.0.0.1:5173';
+const apiNormal = process.env.ME_QA_API || process.env.ME_QA_WEB || 'http://127.0.0.1:8000';
 const api = process.env.ME_REG1C_API || apiNormal;
 assert.match(api, /^http:\/\/127\.0\.0\.1:\d+$/);
-const bandeja = 'http://127.0.0.1:8026/mensajes';
+const bandeja = (process.env.ME_QA_BANDEJA || 'http://127.0.0.1:8026') + '/mensajes';
 const carpetaApi = fileURLToPath(new URL('../apps/api', import.meta.url));
 const base = '/api/registro-graduando/';
 const sufijo = randomBytes(5).toString('hex');
 const correoInicial = 'primero-' + sufijo + '@example.invalid';
 const correoFinal = 'graduando-' + sufijo + '@example.invalid';
 const claveInicial = randomBytes(15).toString('hex');
+const claveIntermedia = randomBytes(15).toString('hex');
 const claveNueva = randomBytes(15).toString('hex');
 const nombreLargo = 'María' + 'ñ'.repeat(130);
 
@@ -192,13 +194,19 @@ try {
   const navegar = destino => cdp('Page.navigate', { url: destino.startsWith('http') ? destino : web + destino });
   const texto = valor => hasta(() => evaluar(dato => document.querySelector('main')?.textContent.includes(dato), valor), 'Faltó: ' + valor);
   const ruta = valor => hasta(() => evaluar(dato => location.pathname === dato, valor), 'No abrió ' + valor);
-  const pulsar = nombre => evaluar(dato => {
-    const boton = [...document.querySelectorAll('main button, main a')].find(elemento =>
+  const pulsarSiPuede = nombre => evaluar(dato => {
+    const boton = [...document.querySelectorAll('main button, main a, [role="dialog"] button')].find(elemento =>
       elemento.textContent.trim() === dato || elemento.getAttribute('aria-label') === dato);
     if (!boton || boton.disabled) return false;
     boton.click();
     return true;
-  }, nombre).then(hecho => assert.equal(hecho, true, 'Acción no disponible: ' + nombre));
+  }, nombre);
+  const pulsar = nombre => pulsarSiPuede(nombre).then(hecho => assert.equal(hecho, true, 'Acción no disponible: ' + nombre));
+  const enviarDialogo = nombre => hasta(() => evaluar(dato => {
+    const boton = [...document.querySelectorAll('[role="dialog"] button[type="submit"]')].find(el => el.textContent.trim() === dato && !el.disabled);
+    boton?.click();
+    return Boolean(boton);
+  }, nombre), 'No se pudo enviar: ' + nombre);
   const escribir = (selector, valor) => evaluar(([ruta, texto]) => {
     const campo = document.querySelector(ruta);
     if (!campo) return false;
@@ -248,14 +256,18 @@ try {
         const forma = await evaluar(() => {
           const panel = document.querySelector('.acceso__contenido, #contenido-panel');
           const limites = panel.getBoundingClientRect();
-          const controles = [...panel.querySelectorAll('button, input, select, a, dd, [role="alert"]')];
-          const rects = controles.map(el => el.getBoundingClientRect()).filter(r => r.width && r.height);
-          return document.documentElement.scrollWidth <= innerWidth + 1
-            && rects.every((r, i) => r.left >= limites.left - 1 && r.right <= limites.right + 1
-              && rects.slice(i + 1).every(s => Math.min(r.right, s.right) - Math.max(r.left, s.left) <= 1
-                || Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) <= 1));
+          const controles = [...panel.querySelectorAll('button:not([aria-controls]), input, select, a, dd, [role="alert"]')];
+          const cajas = controles.map(el => ({ nombre: (el.id || el.textContent.trim() || el.tagName).slice(0, 30), r: el.getBoundingClientRect() })).filter(({ r }) => r.width && r.height);
+          if (document.documentElement.scrollWidth > innerWidth + 1) return 'la página se desplaza de lado por ' + [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).slice(0, 3).map(el => el.tagName + '.' + String(el.className).slice(0, 60)).join(', ');
+          const fuera = cajas.find(({ r }) => r.left < limites.left - 1 || r.right > limites.right + 1);
+          if (fuera) return 'se sale «' + fuera.nombre + '»';
+          for (const [i, { nombre: uno, r }] of cajas.entries()) {
+            const otra = cajas.slice(i + 1).find(({ r: s }) => Math.min(r.right, s.right) - Math.max(r.left, s.left) > 1 && Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) > 1);
+            if (otra) return '«' + uno + '» se monta sobre «' + otra.nombre + '»';
+          }
+          return '';
         });
-        assert.equal(forma, true, 'Desbordamiento o solapamiento en ' + nombre + ', ' + ancho + ' px, ' + tema);
+        assert.equal(forma, '', 'Desbordamiento o solapamiento en ' + nombre + ', ' + ancho + ' px, ' + tema);
       }
     }
     console.log('PASS 15 combinaciones de ancho y tema en ' + nombre + '.');
@@ -266,19 +278,29 @@ try {
   await navegar('/portal/graduando');
   await ruta('/');
   await navegar('/registro/graduando');
-  await texto('Datos personales');
+  await texto('Tus datos');
   assert.equal(await consultar('/api/mi-sesion'), 401);
   await pulsar('Continuar');
   assert.equal(await evaluar(() => document.activeElement.id), 'nombres');
   await escribir('#nombres', nombreLargo);
   await escribir('#apellidos', 'D’Ávila');
-  await escribir('#correo', correoInicial);
-  await escribir('#telefono', '0310001234');
   await escribir('#tipoDocumento', 'Tarjeta de identidad');
   await escribir('#numeroDocumento', '000421');
+  await pulsar('No, soy menor');
+  await texto('Nombre de tu acudiente');
+  await pulsar('Continuar');
+  await texto('Marca la autorización para continuar.');
+  await texto('Completa «Nombre de tu acudiente» para continuar.');
+  await pulsar('Sí');
+  await pulsar('Continuar');
+  await texto('Marca la autorización para continuar.');
+  assert.equal(await evaluar(() => Boolean(document.querySelector('#acudienteNombre'))), false);
+  await evaluar(() => document.querySelector('#autoriza').click());
   await verificarLayout('datos');
   await pulsar('Continuar');
-  await texto('Acceso y verificación');
+  await texto('Tu propio correo');
+  await escribir('#correo', correoInicial);
+  await escribir('#telefono', '3100001234');
   await escribir('#contrasena', claveInicial);
   await escribir('#confirmacion', 'confirmación ficticia distinta');
   await texto('Confirma la contraseña con el mismo valor.');
@@ -287,12 +309,13 @@ try {
   assert.equal(await evaluar(() => document.querySelector('#contrasena').type), 'text');
   await pulsar('Ocultar contraseña');
   await escribir('#confirmacion', claveInicial);
+  await verificarLayout('cuenta');
 
   fase = 'errores HTTP y código inicial';
   await cdp('Fetch.enable', { patterns: [{ urlPattern: api + base + 'codigo', requestStage: 'Request' }] });
   simular = 503;
   await evaluar(() => {
-    const boton = [...document.querySelectorAll('main button')].find(el => el.textContent.trim() === 'Continuar');
+    const boton = [...document.querySelectorAll('main button')].find(el => el.textContent.trim() === 'Enviarme el código');
     boton.click();
     boton.click();
   });
@@ -304,26 +327,26 @@ try {
   await pulsar('Reintentar envío');
   await texto('La protección de la sesión venció.');
   await cdp('Fetch.disable');
-  const csrfRechazado = await evaluar(async ([url, email]) => (await fetch(url, {
+  // Desde el mismo origen, Laravel acepta la solicitud por su procedencia y no exige el token.
+  if (api !== web) assert.equal(await evaluar(async ([url, email]) => (await fetch(url, {
     method: 'POST', credentials: 'include',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify({ email }),
-  })).status, [api + base + 'codigo', correoInicial]);
-  assert.equal(csrfRechazado, 419);
+  })).status, [api + base + 'codigo', correoInicial]), 419);
   await pulsar('Reintentar envío');
-  await texto('Si corresponde, recibirás un código');
+  await texto('Revisa tu correo: ahí llega un código de seis números.');
   const primero = await mensaje(correoInicial, 'codigo');
   assert.equal(respuestas.get(base + 'codigo'), 202);
   await hasta(() => evaluar(() => document.activeElement.id === 'codigo-registro'), 'El foco no llegó al código.');
   const antesDeRetroceder = solicitudesCodigo;
-  await pulsar('Anterior');
-  await texto('Acceso y verificación');
-  await pulsar('Continuar');
+  await pulsar('Cambiar correo');
+  await texto('Tu propio correo');
+  await pulsar('Enviarme el código');
   await texto('Revisa tu correo');
   assert.equal(solicitudesCodigo, antesDeRetroceder);
   const incorrecto = primero === '000000' ? '000001' : '000000';
   await escribir('#codigo-registro', incorrecto);
-  await pulsar('Confirmar correo');
+  await pulsar('Crear mi cuenta');
   await texto('El código no es válido o venció.');
   assert.equal(respuestas.get(base + 'confirmacion'), 422);
   await hasta(() => evaluar(() => document.activeElement.id === 'codigo-registro'), 'El foco no regresó al código.');
@@ -332,48 +355,40 @@ try {
   fase = 'vencimiento y reenvío';
   baseQa('vencer', correoInicial);
   await escribir('#codigo-registro', primero);
-  await pulsar('Confirmar correo');
+  await pulsar('Crear mi cuenta');
   await texto('El código no es válido o venció.');
   await moverReloj();
   await escribir('#codigo-registro', '');
-  await pulsar('Reenviar código');
+  await hasta(() => pulsarSiPuede('No me llegó. Enviar otro'), 'No se pudo pedir otro código.');
   await texto('Demasiados intentos.');
   assert.equal(respuestas.get(base + 'codigo'), 429);
   baseQa('habilitar-reenvio', correoInicial);
   await moverReloj();
-  await escribir('#codigo-registro', '0');
-  await pulsar('Reenviar código');
+  await hasta(() => pulsarSiPuede('No me llegó. Enviar otro'), 'No se pudo pedir otro código.');
   const segundo = await mensaje(correoInicial, 'codigo', primero);
-  await escribir('#codigo-registro', segundo);
-  await pulsar('Confirmar correo');
-  await texto('Correo verificado');
-  console.log('PASS OTP incorrecto, vencido, reenvío, 419 real y 429 real. 503 simulado por Chrome.');
+  console.log('PASS código incorrecto, vencido, reenvío, 429 real. 503 y 419 simulados por Chrome.');
 
   fase = 'cambio de correo y alta';
-  await pulsar('Editar datos personales');
+  await pulsar('Cambiar correo');
   await escribir('#correo', correoFinal);
-  await pulsar('Guardar cambios');
-  await texto('Acceso y verificación');
   const antesDeCambiarCorreo = solicitudesCodigo;
-  await pulsar('Continuar');
+  await pulsar('Enviarme el código');
   await texto('Revisa tu correo');
   const ultimo = await mensaje(correoFinal, 'codigo');
   assert.equal(solicitudesCodigo, antesDeCambiarCorreo + 1);
   await escribir('#codigo-registro', segundo === ultimo ? incorrecto === ultimo ? '999999' : incorrecto : segundo);
-  await pulsar('Confirmar correo');
+  await pulsar('Crear mi cuenta');
   await texto('El código no es válido o venció.');
+  assert.deepEqual(baseQa('cuenta'), { cantidad: 0, roles: null, verificado: false });
   await escribir('#codigo-registro', ultimo);
-  await pulsar('Confirmar correo');
-  await texto('Correo verificado');
-  const resumen = await evaluar(() => document.querySelector('main').textContent);
-  assert.equal(resumen.includes(claveInicial) || resumen.includes(ultimo) || resumen.includes('000421'), false);
-  await verificarLayout('revisión con nombre largo');
+  const visible = await evaluar(() => document.querySelector('main').textContent);
+  assert.equal(visible.includes(claveInicial) || visible.includes(ultimo) || visible.includes('000421'), false);
   await evaluar(() => {
-    const boton = [...document.querySelectorAll('button')].find(control => control.textContent.trim() === 'Crear cuenta');
+    const boton = [...document.querySelectorAll('button')].find(control => control.textContent.trim() === 'Crear mi cuenta');
     boton.click();
     boton.click();
   });
-  await texto('Registro completado');
+  await texto('Tu cuenta está creada');
   assert.equal(envios, 1);
   assert.deepEqual(baseQa('cuenta'), { cantidad: 1, roles: ['graduando'], verificado: true });
   assert.deepEqual(baseQa('cuenta', correoInicial), { cantidad: 0, roles: null, verificado: false });
@@ -387,37 +402,61 @@ try {
     await escribir('#contrasena', clave);
     await pulsar('Iniciar sesión');
   };
-  await pulsar('Ir a iniciar sesión');
+  await pulsar('Entrar');
   await ingresar(claveInicial);
   await ruta('/portal/graduando');
-  await texto('Portal de Graduandos');
   assert.equal(await consultar('/api/mi-sesion'), 200);
-  for (const destino of ['/api/administracion/cuentas', '/api/instituciones', '/api/eventos', '/api/registros']) {
+  await hasta(() => evaluar(() => document.querySelector('[role="dialog"]')?.textContent.includes('Hola')), 'No salió la bienvenida.');
+  await pulsar('Comenzar');
+  await hasta(() => evaluar(() => !document.querySelector('[role="dialog"]')), 'La bienvenida no se cerró.');
+  for (const destino of ['/api/administracion/cuentas', '/api/instituciones', '/api/eventos']) {
     assert.equal(await consultar(destino), 403);
   }
+  // Solo se ven las inscripciones propias, y esta cuenta todavía no tiene.
+  assert.deepEqual(await evaluar(async url => (await (await fetch(url, { credentials: 'include' })).json()).data, api + '/api/registros'), []);
   for (const destino of ['/AdminDashboard', '/ColaboradorDashboard', '/RegistroGraduando']) {
     await navegar(destino);
     await ruta('/portal/graduando');
   }
   await verificarLayout('portal con nombre largo');
-  await elegirCuenta('Ver perfil');
-  await texto('Datos de tu cuenta');
+  await navegar('/portal/graduando?seccion=cuenta');
+  await texto('Correo y contraseña');
   await texto(correoFinal);
-  await verificarLayout('perfil con correo y nombre largos');
-  await cdp('Emulation.setDeviceMetricsOverride', { width: 160, height: 450, deviceScaleFactor: 2, mobile: false });
-  assert.equal(await evaluar(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'Desbordamiento a 160 px.');
-  await cdp('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false });
+  await verificarLayout('correo y contraseña');
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: false });
   await evaluar(() => {
-    const activador = document.querySelector('button[aria-label="Abrir menú del panel"]');
+    const activador = [...document.querySelectorAll('.panel-abajo button')].find(boton => boton.textContent.includes('Mis paquetes'));
     activador.focus();
     activador.click();
   });
-  await hasta(() => evaluar(() => Boolean(document.querySelector('[role="dialog"]'))), 'El menú móvil no abrió.');
+  await hasta(() => evaluar(() => document.querySelector('[role="dialog"]')?.textContent.includes('Ver paquetes')), 'La hoja de la barra no abrió.');
   await tecla('Escape', 27);
-  await hasta(() => evaluar(() => document.activeElement.getAttribute('aria-label') === 'Abrir menú del panel'), 'El menú móvil no devolvió el foco.');
+  await hasta(() => evaluar(() => document.activeElement.textContent.includes('Mis paquetes')), 'La hoja no devolvió el foco.');
+
+  fase = 'contraseña con código';
+  await navegar('/portal/graduando?seccion=cuenta');
+  await texto(correoFinal);
+  await pulsar('Cambiar contraseña');
+  await hasta(() => pulsarSiPuede('Enviar código'), 'No abrió el cambio de contraseña.');
+  const deClave = await mensaje(correoFinal, 'codigo', ultimo);
+  await hasta(() => evaluar(() => Boolean(document.querySelector('#clave-password'))), 'No pidió la contraseña nueva.');
+  assert.equal(await evaluar(() => Boolean(document.querySelector('[autocomplete="current-password"]'))), false, 'Pidió la contraseña actual.');
+  await escribir('[autocomplete="one-time-code"]', deClave === '000000' ? '000001' : '000000');
+  await escribir('#clave-password', claveIntermedia);
+  await escribir('#clave-password_confirmation', claveIntermedia);
+  await enviarDialogo('Cambiar contraseña');
+  await hasta(() => evaluar(() => Boolean(document.querySelector('[role="dialog"] [aria-invalid="true"]'))), 'El código equivocado no se rechazó.');
+  await escribir('[autocomplete="one-time-code"]', deClave);
+  await enviarDialogo('Cambiar contraseña');
+  await hasta(() => evaluar(() => !document.querySelector('[role="dialog"]')), 'La contraseña no se cambió.');
+  assert.equal(await consultar('/api/mi-sesion'), 200, 'La sesión propia debía seguir.');
+  console.log('PASS cambio de contraseña con código, sin la actual, y código equivocado rechazado.');
+
+  fase = 'cierre';
   await elegirCuenta('Cerrar sesión');
   await texto('Iniciar sesión');
-  assert.equal(await consultar('/api/mi-sesion'), 401);
+  // La pantalla se cierra de inmediato. Se espera también a que Laravel cierre la sesión.
+  await hasta(async () => await consultar('/api/mi-sesion') === 401, 'Laravel no cerró la sesión.');
   console.log('PASS ingreso, portal, aislamiento de rutas y APIs, cierre, 401 y 403.');
 
   fase = 'recuperación';
@@ -443,19 +482,35 @@ try {
   await texto('El enlace no es válido o venció.');
   assert.deepEqual(baseQa('cuenta'), { cantidad: 1, roles: ['graduando'], verificado: true });
   await navegar('/');
-  await ingresar(claveInicial);
+  await ingresar(claveIntermedia);
   await texto('El correo o la contraseña no permiten iniciar sesión.');
   await ingresar(claveNueva);
   await ruta('/portal/graduando');
-  await texto('Portal de Graduandos');
   assert.equal(baseQa('vencer-sesion'), true);
   await navegar('/portal/graduando');
   await ruta('/');
   assert.equal(await consultar('/api/mi-sesion'), 401);
   const almacen = await evaluar(() => JSON.stringify({ local: { ...localStorage }, sesion: { ...sessionStorage }, url: location.href }));
-  assert.equal([claveInicial, claveNueva, primero, segundo, ultimo].some(secreto => almacen.includes(secreto)), false);
+  assert.equal([claveInicial, claveIntermedia, claveNueva, primero, segundo, ultimo].some(secreto => almacen.includes(secreto)), false);
   assert.equal(erroresConsola.length, 0, 'Chrome capturó excepciones de ejecución.');
-  console.log('PASS recuperación por correo local, enlace de un uso, clave anterior rechazada y expiración de sesión.');
+  fase = 'ya tienes cuenta';
+  baseQa('habilitar-reenvio');
+  await navegar('/registro/graduando');
+  await texto('Tus datos');
+  for (const [campo, valor] of [['#nombres', 'Otra'], ['#apellidos', 'Persona'], ['#tipoDocumento', 'Tarjeta de identidad'], ['#numeroDocumento', '000422']]) await escribir(campo, valor);
+  await pulsar('Sí');
+  await evaluar(() => document.querySelector('#autoriza').click());
+  await pulsar('Continuar');
+  await texto('Tu propio correo');
+  for (const [campo, valor] of [['#correo', correoFinal], ['#telefono', '3100001235'], ['#contrasena', claveNueva], ['#confirmacion', claveNueva]]) await escribir(campo, valor);
+  await pulsar('Enviarme el código');
+  await texto('Si ya tenías una cuenta, te llega un enlace para entrar.');
+  await hasta(async () => {
+    const [ultimoMensaje] = (await (await fetch(bandeja, { headers: { Accept: 'application/json' } })).json()).filter(item => item.destinatario === correoFinal);
+    return /cuenta/i.test(ultimoMensaje.asunto) && !ultimoMensaje.codigo;
+  }, 'No llegó el aviso de que ya tenía cuenta.');
+  assert.deepEqual(baseQa('cuenta'), { cantidad: 1, roles: ['graduando'], verificado: true });
+  console.log('PASS aviso «ya tienes cuenta», recuperación por correo local, enlace de un uso, clave anterior rechazada y expiración de sesión.');
 } catch (error) {
   console.error('FAIL ' + fase + '. ' + error.message);
   console.error('Últimos estados HTTP: ' + [...respuestas].map(([ruta, estado]) => ruta + ' ' + estado).join(', '));

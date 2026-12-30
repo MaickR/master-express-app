@@ -2,9 +2,12 @@
 
 namespace App\Http\Requests;
 
+use App\Servicios\AutorizacionDeDatos;
 use App\Servicios\Celular;
+use App\Servicios\DocumentoDeIdentidad;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class SolicitudRegistroGraduando extends FormRequest
@@ -14,8 +17,10 @@ class SolicitudRegistroGraduando extends FormRequest
         if ($this->isJson() && is_string($correo = $this->json('email'))) {
             $this->merge(['email' => Str::lower(trim($correo))]);
         }
-        if ($this->isJson() && is_string($telefono = $this->json('telefono'))) {
-            $this->merge(['telefono' => Celular::normalizar($telefono)]);
+        foreach (['telefono', 'acudiente_celular'] as $campo) {
+            if ($this->isJson() && is_string($celular = $this->json($campo))) {
+                $this->merge([$campo => Celular::normalizar($celular)]);
+            }
         }
     }
 
@@ -37,9 +42,9 @@ class SolicitudRegistroGraduando extends FormRequest
                 'nombres' => ReglasDeContacto::nombre(),
                 'apellidos' => ReglasDeContacto::nombre(),
                 'telefono' => ReglasDeContacto::telefono(),
-                'tipo_documento' => ['bail', 'required_with:numero_documento', 'nullable', 'string',
-                    'in:cedula_ciudadania,tarjeta_identidad,cedula_extranjeria,pasaporte,ppt'],
-                'numero_documento' => ['bail', 'required_with:tipo_documento', 'nullable', 'string', $this->input('tipo_documento') === 'pasaporte' ? 'regex:/\A[A-Z0-9]{1,32}\z/' : 'regex:/\A[0-9]{1,32}\z/'],
+                'tipo_documento' => ['bail', 'required', 'string', Rule::in(array_keys(DocumentoDeIdentidad::DE_CUENTA))],
+                'numero_documento' => ['bail', 'required', 'string', $this->input('tipo_documento') === 'pasaporte' ? 'regex:/\A[A-Z0-9]{1,32}\z/' : 'regex:/\A[0-9]{1,32}\z/'],
+                ...AutorizacionDeDatos::reglas($this->input('mayor_de_edad') === false),
                 'password' => ContrasenaDeCuenta::reglas(),
                 'password_confirmation' => ['bail', 'required', 'string', 'same:password'],
             ];
@@ -69,6 +74,7 @@ class SolicitudRegistroGraduando extends FormRequest
             'telefono.*' => Celular::MENSAJE,
             'tipo_documento.*' => 'Selecciona el tipo de documento.',
             'numero_documento.*' => 'Ingresa hasta 32 dígitos. El pasaporte también admite letras.',
+            ...AutorizacionDeDatos::mensajes(),
             'password.min' => 'Usa al menos 12 caracteres.',
             'password.*' => 'Ingresa una contraseña válida.',
             'password_confirmation.*' => 'Confirma la contraseña con el mismo valor.',

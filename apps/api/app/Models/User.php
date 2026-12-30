@@ -16,7 +16,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Validation\ValidationException;
 
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token', 'version_sesion', 'nombres', 'apellidos', 'telefono', 'tipo_documento', 'numero_documento'])]
+#[Hidden(['password', 'remember_token', 'version_sesion', 'nombres', 'apellidos', 'telefono', 'tipo_documento', 'numero_documento', 'mayor_de_edad', 'acudiente_nombre', 'acudiente_celular'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -209,6 +209,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'activa' => 'boolean',
             'cambio_clave_pendiente' => 'boolean',
+            'mayor_de_edad' => 'boolean',
             'version_sesion' => 'integer',
         ];
     }

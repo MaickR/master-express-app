@@ -20,7 +20,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/shared/ui/alert-dialog";
 import EditorPaquete from "./editor-paquete";
-import { cambiarEstadoPaquete, formatoCop, listarPaquetes, mensajePaquetes, retirarPaquete } from "./cliente-paquetes";
+import { cambiarEstadoPaquete, cuantasFotos, formatoCop, listarPaquetes, mensajePaquetes, retirarPaquete } from "./cliente-paquetes";
 
 function escucharConexion(avisar) {
   window.addEventListener("online", avisar);
@@ -208,6 +208,9 @@ export default function GestionPrecios({ actorId }) {
                         <li key={indice} className="break-words">{componente.cantidad} × {componente.nombre}</li>)}
                       {paquete.componentes.length > 3 && <li>+ {paquete.componentes.length - 3} en el detalle</li>}
                     </ul> : <p className="mt-1 text-sm text-muted-foreground">Sin componentes registrados.</p>}
+                    <dl className="mt-3 grid grid-cols-2 gap-2 text-sm"><div><dt className="text-muted-foreground">Fotos digitales</dt><dd className="font-semibold">{cuantasFotos(paquete.fotos_digitales)}</dd></div>
+                      <div><dt className="text-muted-foreground">Fotos impresas</dt><dd className="font-semibold">{cuantasFotos(paquete.fotos_impresas)}</dd></div></dl>
+                    {paquete.vende_portal && <p className="mt-2 text-sm font-semibold text-interactivo">Se vende en el portal</p>}
                   </div>
                   <footer className="flex flex-wrap justify-end gap-1 border-t px-2 py-1">
                     <Accion icono={Eye} texto="Ver detalle" nombre={paquete.nombre} alPulsar={evento => abrir(evento, "detalle", paquete)} />
@@ -240,6 +243,8 @@ export default function GestionPrecios({ actorId }) {
           <div className="min-w-0 space-y-2">
             <div className="flex justify-end"><EstadoPaquete activo={dialogo.paquete.activo} /></div>
             <ul className="space-y-1 text-sm">{dialogo.paquete.componentes.map((c, i) => <li key={i} className="break-words">{c.cantidad} × {c.nombre} · {c.tipo === "producto" ? "Producto físico" : "Servicio"}</li>)}</ul>
+            <p className="text-sm">Fotos digitales: {cuantasFotos(dialogo.paquete.fotos_digitales)} · Fotos impresas: {cuantasFotos(dialogo.paquete.fotos_impresas)}</p>
+            <p className="text-sm">{dialogo.paquete.vende_portal ? "Se vende en el portal" : "No se vende en el portal"}</p>
             <p className="text-lg font-bold tabular-nums">{formatoCop.format(dialogo.paquete.precio)}</p>
             {dialogo.paquete.descripcion && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{dialogo.paquete.descripcion}</p>}
           </div>

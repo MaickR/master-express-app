@@ -29,13 +29,32 @@ const CUENTAS = [
   { rol: 'inventario', titulo: 'Taller', nombres: 'Tomás', apellidos: 'Taller Ficticio', correo: 'taller@example.invalid', para: 'prepara, presta y recibe prendas' },
 ];
 // Al subir este número, la próxima apertura vuelve a llamar a datos:cargar-ejemplo, que corrige lo ya cargado sin repetirlo.
-const VERSION_DEL_EJEMPLO = 2;
+const VERSION_DEL_EJEMPLO = 5;
 // Las crea datos:cargar-ejemplo junto con sus datos.
 const CUENTAS_DE_EJEMPLO = [
   { rol: 'colegio', titulo: 'Institución · colegio', correo: 'colegio@example.invalid', para: 'pide graduaciones y sube el listado del Colegio Los Almendros' },
   { rol: 'universidad', titulo: 'Institución · universidad', correo: 'universidad@example.invalid', para: 'representante principal de la Universidad del Litoral, con dos sedes' },
   { rol: 'apoyo', titulo: 'Institución · apoyo de una sede', correo: 'apoyo@example.invalid', para: 'ayuda en la Sede Centro de la universidad y solo ve esa sede' },
-  { rol: 'graduando', titulo: 'Graduando', correo: 'graduando@example.invalid', para: 'cuenta unida a su registro: ve su ceremonia y sus datos' },
+  { rol: 'graduando', titulo: 'Graduando', correo: 'graduando@example.invalid', para: 'cuenta de antes: al entrar autoriza el uso de sus datos y luego ve su ceremonia y su compra' },
+  ...[
+    ['sin-unir', 'sin unir', 'todavía no encuentra su graduación. Para verla unirse sola, registra en Administración a Sara Lozano Ficticia con la TI 1988000001 y este correo'],
+    ['en-revision', 'en revisión', 'ya buscó su graduación. En «Graduandos por unir», Administración la compara: el listado tiene otro correo'],
+    ['por-venir', 'por venir, con saldo', 'ceremonia en tres semanas y un paquete pagado hasta la mitad: el siguiente pago es el saldo completo'],
+    ['cambio-hora', 'con cambio de hora', 'aviso con la hora de antes y la de ahora, hasta tocar «Entendido»'],
+    ['realizada', 'realizada y pagada', 'ya se graduó y no debe nada. Puede comprar un paquete de fotos'],
+    ['cancelada', 'cancelada', 'ceremonia cancelada con una compra abonada. No se le ofrece pagar'],
+    ['en-verificacion', 'pago en verificación', 'avisó un pago que Finanzas todavía no responde en «Pagos por verificar»'],
+    ['falta-dato', 'falta un dato', 'Finanzas le pidió corregir el número del comprobante'],
+    ['pedido-abierto', 'pedido abierto', 'pidió un paquete en el portal y todavía no lo paga: el primer pago va de la mitad al total'],
+    ['fotos-preparacion', 'fotos en preparación', 'pagó y todavía no tiene fotos publicadas. En «Fotos», Administración tiene ocho por publicar de las diez que compró'],
+    ['fotos-saldo', 'fotos esperando pago', 've la muestra con marca de agua: la descarga se abre cuando complete el pago. Escribió «Esta foto no es mía»'],
+    ['fotos-listas', 'fotos listas', 'ya las vio, puede descargarlas y todavía no dice a dónde enviar las impresas. Tiene una respuesta sin leer en Ayuda'],
+    ['fotos-nuevas', 'fotos nuevas y envío en camino', 'tiene tres fotos nuevas y las impresas ya salieron, con transportadora y guía'],
+    ['envio-preparando', 'envío en preparación', 'escribió su dirección y todavía puede corregirla'],
+    ['envio-entregado', 'envío entregado', 'sus fotos impresas ya llegaron'],
+    ['envio-devuelto', 'envío devuelto', 'la transportadora no encontró la dirección: tiene que corregirla'],
+    ['falta-mitad', 'llegó menos de la mitad', 'avisó un pago y al banco llegó menos: el siguiente parte de lo que falta para la mitad'],
+  ].map(([rol, momento, para]) => ({ rol, titulo: 'Graduando · ' + momento, correo: `graduando-${rol}@example.invalid`, para })),
   { rol: 'colaborador', titulo: 'Colaborador', correo: 'colaborador@example.invalid', para: 'registra graduandos y ve solo los que registró' },
 ];
 
@@ -110,7 +129,7 @@ async function cargarEjemplo() {
   for (const { rol } of CUENTAS_DE_EJEMPLO) configuracion.cuentas[rol] ??= claveLegible();
   guardarConfiguracion();
   const claves = Object.fromEntries(CUENTAS_DE_EJEMPLO.map(({ rol }) => [rol, configuracion.cuentas[rol]]));
-  console.log(configuracion.ejemplo ? 'Se revisan los datos de ejemplo. Lo que registraste no cambia.' : 'Se agregan datos ficticios para que ningún rol se vea vacío. Tarda cerca de medio minuto.');
+  console.log(configuracion.ejemplo ? 'Se revisan los datos de ejemplo. Lo que registraste no cambia.' : 'Se agregan datos ficticios para que ningún rol se vea vacío. Tarda cerca de un minuto.');
   try {
     await artisan(['datos:cargar-ejemplo'], 'agregar los datos de ejemplo', JSON.stringify(claves));
     configuracion.ejemplo = VERSION_DEL_EJEMPLO;

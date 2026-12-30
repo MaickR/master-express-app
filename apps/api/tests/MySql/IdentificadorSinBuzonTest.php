@@ -3,6 +3,7 @@
 namespace Tests\MySql;
 
 use App\Actions\Autenticacion\DesafioDeCorreo;
+use App\Actions\Autenticacion\PruebaDeIdentidad;
 use App\Models\Rol;
 use App\Models\User;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -59,10 +60,10 @@ class IdentificadorSinBuzonTest extends CasoMySql
     public function test_el_titular_actualiza_el_identificador_sin_marcarlo_verificado(): void
     {
         $cuenta = $this->interna();
-        $this->actingAs($cuenta, 'web');
+        $this->autenticar($cuenta);
         $nuevo = 'valentina.nueva@example.invalid';
         $this->postJson('/api/mi-perfil/identificador', [
-            'email' => '  VALENTINA.NUEVA@example.invalid  ', 'current_password' => $this->clave,
+            'email' => '  VALENTINA.NUEVA@example.invalid  ',
         ])->assertNoContent();
         $actual = $cuenta->fresh();
         $this->assertSame($cuenta->id, $actual->id);
@@ -79,7 +80,7 @@ class IdentificadorSinBuzonTest extends CasoMySql
         $cuenta = $this->interna();
         $this->autenticar($cuenta);
         $this->postJson('/api/mi-perfil/identificador', [
-            'email' => 'otro@example.invalid', 'current_password' => $this->clave, 'identificador_sin_buzon' => false,
+            'email' => 'otro@example.invalid', 'identificador_sin_buzon' => false,
         ])->assertUnprocessable();
         $this->postJson('/api/administracion/cuentas/'.$cuenta->id, [
             'accion' => 'clasificar-identificador', 'identificador_sin_buzon' => false,
@@ -93,38 +94,42 @@ class IdentificadorSinBuzonTest extends CasoMySql
         $this->assertNull(DB::table('users')->where('id', $this->admin->id)->value('identificador_sin_buzon'));
 
         $this->autenticar($cuenta);
-        $this->postJson('/api/mi-perfil/identificador', ['email' => 'sin-arroba', 'current_password' => $this->clave])->assertUnprocessable();
-        $this->postJson('/api/mi-perfil/identificador', ['email' => 'admin@example.invalid', 'current_password' => $this->clave])->assertUnprocessable();
-        $this->postJson('/api/mi-perfil/identificador', ['email' => strtoupper($cuenta->email), 'current_password' => $this->clave])
+        $this->postJson('/api/mi-perfil/identificador', ['email' => 'sin-arroba'])->assertUnprocessable();
+        $this->postJson('/api/mi-perfil/identificador', ['email' => 'admin@example.invalid'])->assertUnprocessable();
+        $this->postJson('/api/mi-perfil/identificador', ['email' => strtoupper($cuenta->email)])
             ->assertUnprocessable()->assertJsonValidationErrors('email');
 
         $ocupado = $this->interna('ocupado.caso@example.invalid');
         $this->autenticar($cuenta);
-        $this->postJson('/api/mi-perfil/identificador', ['email' => 'OCUPADO.CASO@example.invalid', 'current_password' => $this->clave])
+        $this->postJson('/api/mi-perfil/identificador', ['email' => 'OCUPADO.CASO@example.invalid'])
             ->assertUnprocessable()->assertJsonValidationErrors('email');
         $this->assertSame(1, User::where('email', $ocupado->email)->count());
         $this->assertSame($cuenta->email, $cuenta->fresh()->email);
     }
 
-    public function test_sin_contrasena_valida_no_cambia_el_identificador_y_la_temporal_bloquea_el_paso(): void
+    public function test_sin_ingreso_reciente_no_cambia_el_identificador_y_la_temporal_bloquea_el_paso(): void
     {
         $cuenta = $this->interna();
-        $this->autenticar($cuenta);
+        $this->autenticar($cuenta, reciente: false);
         $this->postJson('/api/mi-perfil/identificador', ['email' => 'sin-prueba@example.invalid'])->assertConflict();
-        $this->postJson('/api/mi-perfil/identificador', ['email' => 'sin-prueba@example.invalid', 'current_password' => 'incorrecta'])->assertConflict();
+        // Sin buzón no hay código: la contraseña también pide haber entrado hace poco.
+        $nueva = ['password' => 'otra-clave-ficticia-2026', 'password_confirmation' => 'otra-clave-ficticia-2026'];
+        $this->postJson('/api/mi-perfil/contrasena', $nueva)->assertConflict();
+        $this->postJson('/api/mi-perfil/contrasena/codigo')->assertConflict();
+        $this->postJson('/api/mi-perfil/correo/codigo-actual', ['email' => 'buzon@example.invalid'])->assertConflict();
         $this->assertSame($cuenta->email, $cuenta->fresh()->email);
 
         $cuenta->forceFill(['version_sesion' => 4])->save();
         $enMemoria = $cuenta->fresh();
         $enMemoria->version_sesion = 0;
         $this->autenticar($enMemoria, false);
-        $this->postJson('/api/mi-perfil/identificador', ['email' => 'vencida@example.invalid', 'current_password' => $this->clave])->assertUnauthorized();
+        $this->postJson('/api/mi-perfil/identificador', ['email' => 'vencida@example.invalid'])->assertUnauthorized();
         $this->assertNotSame('vencida@example.invalid', $cuenta->fresh()->email);
 
         $pendiente = $this->interna();
         $pendiente->forceFill(['cambio_clave_pendiente' => true])->save();
         $this->autenticar($pendiente);
-        $this->postJson('/api/mi-perfil/identificador', ['email' => 'pendiente@example.invalid', 'current_password' => $this->clave])->assertForbidden();
+        $this->postJson('/api/mi-perfil/identificador', ['email' => 'pendiente@example.invalid'])->assertForbidden();
         $this->assertSame($pendiente->email, $pendiente->fresh()->email);
     }
 
@@ -169,7 +174,7 @@ class IdentificadorSinBuzonTest extends CasoMySql
         $this->assertNull(DB::table('users')->where('id', $historica->id)->value('identificador_sin_buzon'));
         $this->assertTrue($historica->fresh()->puedeRecuperarContrasena());
         $this->autenticar($historica);
-        $this->postJson('/api/mi-perfil/identificador', ['email' => 'historica@example.invalid', 'current_password' => $this->clave])->assertConflict();
+        $this->postJson('/api/mi-perfil/identificador', ['email' => 'historica@example.invalid'])->assertConflict();
         $this->assertNotNull($historica->fresh()->email_verified_at);
 
         $principal = $this->cuenta('administrador');
@@ -209,7 +214,7 @@ class IdentificadorSinBuzonTest extends CasoMySql
         $this->claveDesafio($anterior);
         $this->autenticar($vendedor->fresh());
         $this->postJson('/api/mi-perfil/identificador', [
-            'email' => $prefijo.'.nuevo@example.invalid', 'current_password' => $this->clave,
+            'email' => $prefijo.'.nuevo@example.invalid',
         ])->assertNoContent();
 
         $actual = $vendedor->fresh();
@@ -223,12 +228,17 @@ class IdentificadorSinBuzonTest extends CasoMySql
         $this->assertSame('consumido', DB::table('desafios_de_registro')->where('clave', $this->claveDesafio($anterior, false))->value('estado'));
     }
 
-    private function autenticar(User $cuenta, bool $refrescar = true): self
+    private function autenticar(User $cuenta, bool $refrescar = true, bool $reciente = true): self
     {
-        session()->flush();
+        // Cada ingreso es una sesión nueva y la solicitud llega con su cookie, como en el navegador.
+        session()->invalidate();
+        $this->withCredentials()->withCookie(config('session.cookie'), session()->getId());
         $vigente = $refrescar ? ($cuenta->fresh() ?? $cuenta) : $cuenta;
         $this->actingAs($vigente, 'web');
         session()->put('version_sesion', $vigente->version_sesion);
+        if ($reciente) {
+            PruebaDeIdentidad::registrar(session()->driver(), $vigente);
+        }
 
         return $this;
     }

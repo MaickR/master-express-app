@@ -166,7 +166,7 @@ export default function InicioVendedor({ identidad, borradores }) {
         {[
           ['Abonos registrados', cartera.abonado_cop],
           ['Abonos por verificar', cartera.por_verificar_cop],
-          ['Máximo para nuevos abonos', cartera.maximo_cop],
+          ['Falta por registrar', cartera.maximo_cop],
         ].map(([etiqueta, valor]) => <div key={etiqueta} className="min-w-0 space-y-1">
           <dt className="font-medium">{etiqueta}</dt>
           <dd className="break-words text-lg font-bold tabular-nums">{formatoCOP(valor)}</dd>

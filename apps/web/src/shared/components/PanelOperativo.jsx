@@ -1,10 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeftRight, ChevronDown, ChevronRight, LogOut, Menu, UserRound } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, LogOut, Menu, UserRound } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
 import { paneles } from "@/features/acceso/destinos";
 import { useSesion } from "@/features/acceso/contexto-sesion";
 import { nombreHumano } from "@/features/acceso/nombre-humano";
@@ -16,46 +16,96 @@ import { BienvenidaRol } from "@/shared/components/bienvenida-rol";
 
 /**
  * @typedef {{ id: string, label: string, icon: import("lucide-react").LucideIcon, url?: string }} Destino
- * @typedef {{ id: string, label?: string, destinos: Destino[] }} Grupo
+ * @typedef {{ id: string, label?: string, icon?: import("lucide-react").LucideIcon, destinos: Destino[] }} Grupo
  */
 
-/** @param {{ grupos: Grupo[], activo: string, alSeleccionar?: (id: string) => void, alCerrar?: (id: string) => void }} props */
-function NavegacionPanel({ grupos, activo, alSeleccionar, alCerrar }) {
+/** @param {{ destino: Destino, activo: string, alElegir: (id: string) => void }} props */
+function EnlaceDestino({ destino: { id, label, icon: Icono, url }, activo, alElegir }) {
+  const actual = id === activo ? "page" : undefined;
+  const contenido = <><Icono aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0 flex-1">{label}</span></>;
+  return url
+    ? <Link to={url} aria-current={actual} onClick={() => alElegir(id)} className="panel-navegacion__destino">{contenido}</Link>
+    : <button type="button" aria-current={actual} onClick={() => alElegir(id)} className="panel-navegacion__destino">{contenido}</button>;
+}
+
+/** Cada grupo se despliega. El de la sección abierta se abre solo; una sección suelta va sin grupo. @param {{ grupos: Grupo[], activo: string, alElegir: (id: string) => void }} props */
+function NavegacionPanel({ grupos, activo, alElegir }) {
+  const base = useId();
+  const grupoActivo = grupos.find(grupo => grupo.destinos.some(destino => destino.id === activo))?.id;
+  const [abiertos, abrir] = useState(() => new Set([grupoActivo]));
+  useEffect(() => abrir(new Set([grupoActivo])), [grupoActivo]);
   return (
     <nav aria-label="Navegación del panel" className="panel-navegacion">
-      {grupos.map(grupo => (
-        <div key={grupo.id}>
-          {grupo.label && <p className="panel-navegacion__grupo">{grupo.label}</p>}
-          <ul className="space-y-1">
-            {grupo.destinos.map(({ id, label, icon: Icono, url }) => {
-              const actual = id === activo ? "page" : undefined;
-              const contenido = (
-                <>
-                  <Icono aria-hidden="true" className="size-4 shrink-0" />
-                  <span className="min-w-0 flex-1">{label}</span>
-                  {actual && <ChevronRight aria-hidden="true" className="size-4 shrink-0" />}
-                </>
-              );
-              return (
-                <li key={id}>
-                  {url ? (
-                    <Link to={url} aria-current={actual} onClick={() => alCerrar?.(id)} className="panel-navegacion__destino">
-                      {contenido}
-                    </Link>
-                  ) : (
-                    <button type="button" aria-current={actual} className="panel-navegacion__destino"
-                      onClick={() => { alSeleccionar?.(id); alCerrar?.(id); }}>
-                      {contenido}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+      <ul className="space-y-1">
+        {grupos.map(grupo => {
+          if (grupo.destinos.length < 2 || !grupo.label) return grupo.destinos.map(destino => <li key={destino.id}><EnlaceDestino destino={destino} activo={activo} alElegir={alElegir} /></li>);
+          const abierto = abiertos.has(grupo.id);
+          const Icono = grupo.icon ?? grupo.destinos[0].icon;
+          return <li key={grupo.id}>
+            <button type="button" aria-expanded={abierto} aria-controls={base + grupo.id} data-activo={grupo.id === grupoActivo || undefined} className="panel-navegacion__grupo"
+              onClick={() => abrir(antes => { const nuevos = new Set(antes); if (!nuevos.delete(grupo.id)) nuevos.add(grupo.id); return nuevos; })}>
+              <Icono aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0 flex-1">{grupo.label}</span>
+              <ChevronDown aria-hidden="true" className={"size-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none " + (abierto ? "rotate-180" : "")} />
+            </button>
+            <ul id={base + grupo.id} hidden={!abierto} className="panel-navegacion__secciones">
+              {grupo.destinos.map(destino => <li key={destino.id}><EnlaceDestino destino={destino} activo={activo} alElegir={alElegir} /></li>)}
+            </ul>
+          </li>;
+        })}
+      </ul>
     </nav>
   );
+}
+
+const CASILLAS = 5;
+
+/** En celular y tableta el menú va abajo, al alcance del pulgar. Un grupo abre una hoja con sus secciones; los que no caben van en «Más». */
+function BarraInferior({ grupos, activo, alElegir, enfocarTitulo }) {
+  const [hoja, abrirHoja] = useState(/** @type {string | null} */ (null));
+  const origen = useRef(/** @type {HTMLElement | null} */ (null));
+  const eligio = useRef(false);
+  const entradas = grupos.length > CASILLAS
+    ? [...grupos.slice(0, CASILLAS - 1), { id: "mas", label: "Más", icon: Menu, resto: grupos.slice(CASILLAS - 1), destinos: grupos.slice(CASILLAS - 1).flatMap(grupo => grupo.destinos) }]
+    // * Un panel de un solo grupo sin nombre muestra sus secciones, no una hoja.
+    : grupos.flatMap(grupo => grupo.label ? [grupo] : grupo.destinos.map(destino => ({ id: destino.id, destinos: [destino] })));
+  const abierta = entradas.find(entrada => entrada.id === hoja);
+  const elegir = id => { eligio.current = id !== activo; abrirHoja(null); alElegir(id); };
+  useEffect(() => {
+    const escritorio = window.matchMedia("(min-width: 1024px)");
+    const cerrar = () => { if (escritorio.matches) abrirHoja(null); };
+    escritorio.addEventListener("change", cerrar);
+    return () => escritorio.removeEventListener("change", cerrar);
+  }, []);
+  return <>
+    <nav aria-label="Navegación del panel" className="panel-abajo lg:hidden">
+      {entradas.map(entrada => {
+        const [primero] = entrada.destinos;
+        const solo = entrada.destinos.length === 1;
+        const Icono = (solo ? primero.icon : entrada.icon) ?? primero.icon;
+        const dentro = entrada.destinos.some(destino => destino.id === activo);
+        const contenido = <><Icono aria-hidden="true" className="size-5 shrink-0" /><span>{solo ? primero.label : entrada.label}</span></>;
+        if (solo && primero.url) return <Link key={entrada.id} to={primero.url} aria-current={dentro ? "page" : undefined}>{contenido}</Link>;
+        if (solo) return <button key={entrada.id} type="button" aria-current={dentro ? "page" : undefined} onClick={() => alElegir(primero.id)}>{contenido}</button>;
+        return <button key={entrada.id} type="button" aria-haspopup="dialog" aria-expanded={hoja === entrada.id} data-activo={dentro || undefined}
+          onClick={evento => { origen.current = evento.currentTarget; eligio.current = false; abrirHoja(entrada.id); }}>{contenido}</button>;
+      })}
+    </nav>
+    <Sheet open={Boolean(abierta)} onOpenChange={valor => { if (!valor) abrirHoja(null); }}>
+      <SheetContent side="bottom" aria-describedby={undefined} className="panel-hoja motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none"
+        onCloseAutoFocus={evento => {
+          evento.preventDefault();
+          if (!eligio.current || !enfocarTitulo()) origen.current?.focus({ preventScroll: true });
+        }}>
+        <SheetTitle className="panel-hoja__titulo">{abierta?.id === "mas" ? "Más secciones" : abierta?.label}</SheetTitle>
+        <div className="min-h-0 space-y-4 overflow-y-auto">
+          {(abierta?.resto ?? (abierta ? [{ ...abierta, label: undefined }] : [])).map(grupo => <section key={grupo.id} aria-label={grupo.label}>
+            {grupo.label && <h3 className="panel-hoja__grupo">{grupo.label}</h3>}
+            <ul className="grid gap-1 sm:grid-cols-2">{grupo.destinos.map(destino => <li key={destino.id}><EnlaceDestino destino={destino} activo={activo} alElegir={elegir} /></li>)}</ul>
+          </section>)}
+        </div>
+      </SheetContent>
+    </Sheet>
+  </>;
 }
 
 /** Con entidad, bajo la marca va a quién representa la persona. */
@@ -82,10 +132,7 @@ export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre,
   const ubicacion = useLocation();
   const { pathname } = ubicacion;
   const { estado, cerrar } = useSesion();
-  const [menuAbierto, setMenuAbierto] = useState(false);
-  const activadorMenu = useRef(null);
   const contenido = useRef(null);
-  const enfocarAlCerrarMenu = useRef(false);
   const enfocarAlCerrarCuenta = useRef(false);
   const seccion = grupos.flatMap(grupo => grupo.destinos).find(destino => destino.id === activo)?.label || rol;
   const identidad = estado.tipo === "autenticado" ? estado.identidad : null;
@@ -111,14 +158,7 @@ export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre,
     contenido.current?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
   }, [activo]);
 
-  useEffect(() => {
-    const escritorio = window.matchMedia("(min-width: 1024px)");
-    const cerrarAlAmpliar = () => {
-      if (escritorio.matches) setMenuAbierto(false);
-    };
-    escritorio.addEventListener("change", cerrarAlAmpliar);
-    return () => escritorio.removeEventListener("change", cerrarAlAmpliar);
-  }, []);
+  const elegir = id => alSeleccionar?.(id);
 
   return (
     <div className="panel-operativo" data-rol={rol}>
@@ -126,42 +166,12 @@ export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre,
       <a href="#contenido-panel" className="panel-salto">Saltar al contenido</a>
       <aside className="panel-lateral hidden lg:flex">
         <MarcaPanel entidad={entidad} />
-        <NavegacionPanel grupos={grupos} activo={activo} alSeleccionar={alSeleccionar} />
+        <NavegacionPanel grupos={grupos} activo={activo} alElegir={elegir} />
       </aside>
       <div className="min-w-0 flex-1">
         <header className="panel-cabecera">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-            <Sheet open={menuAbierto} onOpenChange={setMenuAbierto}>
-              <SheetTrigger asChild>
-                <button ref={activadorMenu} type="button" aria-label="Abrir menú del panel" className="panel-icono-boton lg:hidden">
-                  <Menu aria-hidden="true" className="size-5" />
-                </button>
-              </SheetTrigger>
-              <SheetContent side="left" aria-describedby={undefined}
-                onCloseAutoFocus={evento => {
-                  const enfocarDestino = enfocarAlCerrarMenu.current;
-                  enfocarAlCerrarMenu.current = false;
-                  if (enfocarDestino && enfocarTitulo()) {
-                    evento.preventDefault();
-                    return;
-                  }
-                  const activador = activadorMenu.current;
-                  if (activador?.getClientRects().length) {
-                    evento.preventDefault();
-                    activador.focus({ preventScroll: true });
-                  }
-                }}
-                className="panel-menu-movil w-[90vw] max-w-80 gap-0 bg-sidebar p-0 sm:max-w-80 motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none">
-                <SheetTitle className="sr-only">Menú del panel</SheetTitle>
-                <MarcaPanel entidad={entidad} />
-                <NavegacionPanel grupos={grupos} activo={activo} alSeleccionar={alSeleccionar}
-                  alCerrar={id => {
-                    enfocarAlCerrarMenu.current = id !== activo;
-                    setMenuAbierto(false);
-                  }} />
-              </SheetContent>
-            </Sheet>
-            <div className="hidden min-w-0 min-[400px]:block">
+            <div className="min-w-0">
               <p className="truncate text-xs font-medium text-muted-foreground lg:hidden">MasterExpress Control</p>
               <p className="truncate text-sm font-semibold sm:text-base">{seccion}</p>
             </div>
@@ -223,6 +233,7 @@ export default function PanelOperativo({ grupos, activo, rol, codigoRol, nombre,
           </div>
         </header>
         <main id="contenido-panel" ref={contenido} tabIndex={-1} className="panel-contenido">{children}</main>
+        <BarraInferior grupos={grupos} activo={activo} alElegir={elegir} enfocarTitulo={enfocarTitulo} />
         {avisoAlCerrar && <ConfirmacionAccion abierta={avisoSalida !== ""} cambiar={abierta => { if (!abierta) fijarAvisoSalida(""); }}
           titulo="Cerrar sesión con operaciones sin confirmar" descripcion={avisoSalida} accion="Cerrar sesión" confirmar={() => { fijarAvisoSalida(""); void cerrar(); }} />}
       </div>

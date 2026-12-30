@@ -16,13 +16,6 @@ class OperacionDeCuenta extends FormRequest
         return true;
     }
 
-    protected function prepareForValidation(): void
-    {
-        if (is_string($this->input('correo'))) {
-            $this->merge(['correo' => mb_strtolower(trim($this->input('correo')))]);
-        }
-    }
-
     public function validationData(): array
     {
         return ['operacion' => NombreDeCuenta::entrada($this, $this->isJson() ? $this->json()->all() : $this->request->all())];
@@ -31,12 +24,11 @@ class OperacionDeCuenta extends FormRequest
     public function rules(): array
     {
         return [
-            'operacion' => ['required', 'array:accion,rol,nombre,nombres,apellidos,correo,identificador_sin_buzon'],
+            'operacion' => ['required', 'array:accion,rol,nombre,nombres,apellidos,identificador_sin_buzon'],
             'operacion.rol' => ['exclude_unless:operacion.accion,cambiar-rol', 'required', Rule::in(User::ROLES_INTERNOS)],
             ...NombreDeCuenta::reglas('operacion', ['exclude_unless:operacion.accion,editar']),
-            'operacion.correo' => ['required_if:operacion.accion,solicitar-cambio-correo', 'prohibited_unless:operacion.accion,solicitar-cambio-correo', 'string', 'email:rfc', 'max:254'],
             'operacion.identificador_sin_buzon' => ['required_if:operacion.accion,clasificar-identificador', 'prohibited_unless:operacion.accion,clasificar-identificador', 'boolean'],
-            'operacion.accion' => ['required', 'string', 'in:suspender,reactivar,revocar-sesiones,recuperar,cambiar-rol,editar,restablecer-clave,solicitar-cambio-correo,clasificar-identificador'],
+            'operacion.accion' => ['required', 'string', 'in:suspender,reactivar,revocar-sesiones,recuperar,cambiar-rol,editar,restablecer-clave,clasificar-identificador'],
         ];
     }
 

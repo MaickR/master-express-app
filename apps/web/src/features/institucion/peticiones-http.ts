@@ -10,11 +10,11 @@ export async function leer<T extends z.ZodTypeAny>(ruta: string, contrato: T, si
 }
 
 /** Envía un cuerpo JSON y valida la respuesta. Sin conexión no sale nada del equipo. */
-export async function enviar<T extends z.ZodTypeAny>(ruta: string, cuerpo: object, contrato: T, campos: readonly string[] = []): Promise<z.infer<T>> {
+export async function enviar<T extends z.ZodTypeAny>(ruta: string, cuerpo: object, contrato: T, campos: readonly string[] = [], espera = 30000): Promise<z.infer<T>> {
   if (!navigator.onLine) throw new ErrorSesion(0);
-  const signal = AbortSignal.timeout(30000);
+  const signal = AbortSignal.timeout(espera);
   await solicitar('/sanctum/csrf-cookie', signal);
-  const respuesta = await solicitar(ruta, signal, cuerpo, campos);
+  const respuesta = await solicitar(ruta, signal, cuerpo, campos, undefined, espera > 30000 ? espera : undefined);
   if (respuesta.status === 204) return undefined;
   const lectura = contrato.safeParse(await respuesta.json().catch(() => null));
   if (!lectura.success) throw new ErrorSesion(0);
@@ -87,6 +87,7 @@ export function useEnvio<T>(alFallar?: (error: ErrorSesion) => boolean | void) {
     enviarSinClave: (ejecutar: () => Promise<T>, alLograr: Envio<T>['alLograr']) => despachar({ cuerpo: {}, ejecutar, alLograr }),
     reintentar: () => { if (ultimo.current) void despachar(ultimo.current); },
     limpiar: () => { ultimo.current = null; marcarIncierto(false); avisar(''); marcarErrores({}); },
-    quitarError: (campo: string) => marcarErrores(actual => Object.fromEntries(Object.entries(actual).filter(([clave]) => clave !== campo))),
+    /** Al corregir un campo se van su error y el aviso general, que ya no describe lo escrito. */
+    quitarError: (campo: string) => { avisar(''); marcarErrores(actual => Object.fromEntries(Object.entries(actual).filter(([clave]) => clave !== campo))); },
   };
 }

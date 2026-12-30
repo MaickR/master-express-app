@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Banknote, ChevronRight, CircleCheck, FileSpreadsheet, Home, Receipt, RefreshCw, Scale, ShoppingBag, Wallet } from 'lucide-react';
+import { ArrowLeft, Banknote, ChevronRight, CircleCheck, FileSpreadsheet, Home, Landmark, Receipt, RefreshCw, Scale, ShoppingBag, Wallet } from 'lucide-react';
 import PanelOperativo from '@/shared/components/PanelOperativo';
 import IndicadoresPanel from '@/shared/components/IndicadoresPanel';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
@@ -17,20 +17,22 @@ import { useConfirmacionRecaudo } from './usar-confirmacion-recaudo';
 import { usePagoGasto } from './usar-pago-gasto';
 import { GastosPendientes, PagoGasto } from './pagos-gastos';
 import Conciliacion from './conciliacion';
+import PagosPorVerificar, { usePagosPorVerificar } from './pagos-por-verificar';
 
 const InformeVentas = lazy(() => import('@/features/reportes/Reportes').then(m => ({ default: m.InformeVentas })));
 const hora = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit' });
 
 function grupos(gastos) {
   const destinos = [
+    { id: 'pagos', label: 'Pagos por verificar', icon: Landmark },
     { id: 'recaudos', label: 'Recaudos', icon: Receipt },
     { id: 'ventas', label: 'Ventas y cartera', icon: Wallet },
   ];
-  if (gastos) destinos.push({ id: 'gastos', label: 'Gastos', icon: Banknote });
   return [
-    { id: 'inicio', label: 'Inicio', destinos: [{ id: 'panel', label: 'Panel Principal', icon: Home }] },
-    { id: 'gestion', label: 'Gestión financiera', destinos },
-    ...(gastos ? [{ id: 'control', label: 'Control financiero', destinos: [
+    { id: 'inicio', destinos: [{ id: 'panel', label: 'Inicio', icon: Home }] },
+    { id: 'ventas', label: 'Ventas y pagos', icon: Receipt, destinos },
+    ...(gastos ? [{ id: 'dinero', label: 'Dinero', icon: Wallet, destinos: [
+      { id: 'gastos', label: 'Gastos', icon: Banknote },
       { id: 'conciliacion', label: 'Conciliación', icon: Scale },
     ] }] : []),
   ];
@@ -59,7 +61,7 @@ function SinCifras({ mensaje }) {
   </>;
 }
 
-function Inicio({ identidad, consulta, impedimento, reintentar, retorno }) {
+function Inicio({ identidad, consulta, portal, impedimento, reintentar, retorno }) {
   const nombre = nombreHumano(identidad.nombres || identidad.nombre, identidad.correo).split(' ')[0];
   const datos = !impedimento && consulta.isSuccess ? consulta.data : null;
   const restaurado = useRef(false);
@@ -89,9 +91,11 @@ function Inicio({ identidad, consulta, impedimento, reintentar, retorno }) {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Por atender</h2>
           <span className="text-muted-foreground">Todo el ámbito autorizado · Actualizado a las {hora.format(new Date(datos.generado_en))}</span></div>
-        {!datos.recibos.cantidad && !datos.cartera.pendientes && gastos && !datos.gastos.pendientes &&
+        {!datos.recibos.cantidad && portal && !portal.conteos.por_verificar && !datos.cartera.pendientes && gastos && !datos.gastos.pendientes &&
           <p role="status" className="rounded-xl bg-exito-suave p-3 text-exito">Al día. No hay movimientos por atender.</p>}
         <div className="divide-y rounded-xl border bg-card px-4 sm:px-5">
+          {portal?.conteos.por_verificar > 0 && <Tarea icono={Landmark} cantidad={portal.conteos.por_verificar} singular="pago avisado en el portal" plural="pagos avisados en el portal"
+            ayuda="Búscalos en el banco y responde." importe={portal.suman_cop} destino={rutaFinanzas('pagos')} />}
           <Tarea icono={Receipt} cantidad={datos.recibos.cantidad} singular="recibo por verificar" plural="recibos por verificar"
             ayuda="Confirma solo los recibos que registró otra persona." importe={datos.recibos.por_verificar_cop}
             destino={rutaFinanzas('recaudos', { estado: 'por-verificar' })} />
@@ -122,6 +126,7 @@ export default function PanelFinanzas({ identidad }) {
   const flujo = useConfirmacionRecaudo(actorId, Boolean(sesionInvalida));
   const pago = usePagoGasto(actorId, Boolean(sesionInvalida));
   const panel = useConsultaFinanciera(actorId, 'panel-finanzas', {}, vista === 'panel' && disponible);
+  const portal = usePagosPorVerificar(actorId, vista === 'panel' && disponible);
   useEffect(() => {
     if (panel.data) habilitarGastos(panel.data.gastos.disponible);
   }, [panel.data]);
@@ -138,14 +143,15 @@ export default function PanelFinanzas({ identidad }) {
   const reintentar = () => { void conexion.comprobar(); void comprobar(); };
   const impedimento = disponible ? '' : !conexion.red ? 'Sin conexión' : sesionInvalida ? 'Revisa tu sesión' : 'El servicio no responde';
   if (conexion.red && !conexion.apiInaccesible && !conexion.identidad && !sesionInvalida) contenido = <p role="status">Comprobando conexión…</p>;
-  else if (vista === 'panel') contenido = <Inicio retorno={nav.contexto?.retorno} identidad={identidad} consulta={panel} impedimento={impedimento} reintentar={reintentar} />;
+  else if (vista === 'panel') contenido = <Inicio retorno={nav.contexto?.retorno} identidad={identidad} consulta={panel} portal={portal.isSuccess ? portal.data : null} impedimento={impedimento} reintentar={reintentar} />;
   else if (!disponible) {
     contenido = <div role="alert" className="space-y-3 rounded-xl bg-error-suave p-5 text-error">
       <h1 className="aviso-linea text-xl font-bold">{impedimento}</h1>
       <p>Las cifras no están disponibles. Verifica la conexión y vuelve a consultar.</p>
       <Button variant="outline" onClick={reintentar}>Reintentar</Button>
     </div>;
-  } else if (vista === 'gastos') {
+  } else if (vista === 'pagos') contenido = <PagosPorVerificar actorId={actorId} />;
+  else if (vista === 'gastos') {
     contenido = seleccion?.gasto ? <PagoGasto nav={nav} pago={pago} key={nav.clave} /> : <GastosPendientes nav={nav} key={nav.clave} />;
   } else if (vista === 'conciliacion') contenido = <Conciliacion actorId={actorId} nav={nav} foco={nav.fechaCorte} nivel={1} key={nav.clave} />;
   else if (informe) contenido = <><EncabezadoOperativo nivel={1} titulo="Informe de ventas" icono={FileSpreadsheet} ayuda={<AyudaModulo id="informe-ventas" />} descripcion="Incluye todos los vendedores y estados del período. Máximo 1.000 ventas por archivo."

@@ -52,7 +52,7 @@ class IdentificadorSinBuzonSesionTest extends CasoMySql
         $actual = $this->ingresar($cuenta);
         $ruta = '/api/mi-perfil/identificador';
         $nuevo = 'sesion.nueva@example.invalid';
-        $this->solicitar('POST', $ruta, ['email' => $nuevo, 'current_password' => $this->clave], $actual, enviarCsrf: false, mismoOrigen: true)->assertStatus(419);
+        $this->solicitar('POST', $ruta, ['email' => $nuevo], $actual, enviarCsrf: false, mismoOrigen: true)->assertStatus(419);
         $renovada = $this->solicitar('POST', $ruta, ['email' => $nuevo], $actual)->assertNoContent();
         $this->solicitar('GET', '/api/mi-sesion', [], $renovada)->assertOk()
             ->assertJsonPath('data.id', $cuenta->id)
@@ -71,7 +71,7 @@ class IdentificadorSinBuzonSesionTest extends CasoMySql
         $this->solicitar('POST', '/api/mi-perfil/identificador', ['email' => 'vencida@example.invalid'], $sesion)->assertConflict();
         $this->assertSame($cuenta->email, $cuenta->fresh()->email);
         $cuenta->forceFill(['version_sesion' => $cuenta->version_sesion + 2])->save();
-        $this->solicitar('POST', '/api/mi-perfil/identificador', ['email' => 'forzada@example.invalid', 'current_password' => $this->clave], $sesion)->assertUnauthorized();
+        $this->solicitar('POST', '/api/mi-perfil/identificador', ['email' => 'forzada@example.invalid'], $sesion)->assertUnauthorized();
         $this->assertSame($cuenta->email, $cuenta->fresh()->email);
     }
 
