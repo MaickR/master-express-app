@@ -47,10 +47,12 @@ Ejecute los comandos desde la raíz, con las dependencias del proyecto disponibl
 Haga doble clic en [Probar MasterExpress.cmd](./Probar%20MasterExpress.cmd). Requiere Node.js y PHP en el PATH, las dependencias del proyecto y MySQL 8.4 instalado; si está en otra carpeta, indíquela en `ME_MYSQL_BIN`.
 
 - Enciende un MySQL propio en `127.0.0.1:3399`, la API, la web, el buzón de prueba y el trabajador de correo, y abre el navegador. **Enter** en esa ventana cierra todo.
-- La primera vez crea la base, `apps/api/.env` con los módulos encendidos y cuatro cuentas ficticias: Administrador, Vendedor, Finanzas y Taller. Tarda cerca de un minuto. Después conserva los datos y aplica las migraciones nuevas.
+- La primera vez crea la base, `apps/api/.env` con los módulos encendidos, las cuentas de los siete roles y datos ficticios de una operación completa. Tarda cerca de dos minutos. Después conserva los datos y aplica las migraciones nuevas.
 - Agrega una sola vez datos de ejemplo, sin tocar lo que ya haya: un colegio, una universidad con dos sedes y un apoyo, un graduando unido a su registro, diez más, uno por cada momento del portal, y un colaborador, con graduaciones, solicitudes en cada estado, listados, ventas, recaudos, gastos y prendas. Las fechas se cuentan desde el día en que se cargan. Lo hace `php artisan datos:cargar-ejemplo`, por las mismas rutas de la aplicación y solo en esta base.
-- Los datos y las claves quedan en `%LOCALAPPDATA%\MasterExpress-Pruebas`, fuera del repositorio. Las cuentas están en `CLAVES DE PRUEBA.txt`.
-- La primera vez pregunta si quiere recibir correos reales. Con su correo de pruebas y una clave de Resend, los mensajes para ese correo y sus alias `+admin`, `+institucion`, `+rechazo`, `+graduando` y `+colaborador` llegan a su buzón. Las cuentas `@example.invalid` siguen en el buzón del equipo. Enter sigue sin correo real.
+- Los datos y las claves quedan en `%LOCALAPPDATA%\MasterExpress-Pruebas`, fuera del repositorio. `CLAVES DE PRUEBA.txt` empieza con una cuenta por rol y sigue con las demás: apoyo de una sede y un graduando por cada momento del portal. El equipo usa `@equipo.masterexpress.com.co`; las instituciones y los graduandos, `@personas.masterexpress.com.co`. La aplicación nunca envía correo a esos dominios.
+- La cuenta bancaria va en ceros, el QR no se puede leer y no hay número de WhatsApp. Los datos reales se ponen en Administrador, **Medios de pago**.
+- Una base con los datos de ejemplo anteriores no recibe los nuevos: la ventana pide abrir desde cero.
+- La primera vez pregunta si quiere recibir correos reales. Con su correo de pruebas y una clave de Resend, los mensajes para ese correo y sus alias `+admin`, `+institucion`, `+rechazo`, `+graduando` y `+colaborador` llegan a su buzón. Los correos ficticios (`@example.invalid`, `@equipo.masterexpress.com.co` y `@personas.masterexpress.com.co`) siguen en el buzón del equipo. Enter sigue sin correo real.
 - [Cambiar correo de pruebas.cmd](./Cambiar%20correo%20de%20pruebas.cmd) cambia o quita el correo y la clave. Windows guarda la clave cifrada para su usuario en `correo.json`, en la misma carpeta.
 - [Probar MasterExpress desde cero.cmd](./Probar%20MasterExpress%20desde%20cero.cmd) pide escribir `BORRAR`, borra solo esa base y vuelve a abrir con las mismas cuentas y claves.
 
@@ -66,7 +68,7 @@ Registro, código, «ya tienes cuenta», recuperación y cambio de correo o cont
 4. Cierre sesión y use «¿Olvidaste tu contraseña?». Debe llegar el enlace; ábralo en este equipo.
 5. Entre y vaya a **Mi cuenta → Correo y contraseña**. Para cambiar el correo use otro alias de la lista: llega un código al actual, otro al nuevo y un aviso al anterior.
 
-Si algo no llega, mire la ventana del lanzador, la carpeta de correo no deseado y **Comunicaciones** en Administrador. Los correos `@example.invalid` nunca salen: se leen en el buzón del equipo.
+Si algo no llega, mire la ventana del lanzador, la carpeta de correo no deseado y **Comunicaciones** en Administrador. Los correos ficticios nunca salen: se leen en el buzón del equipo.
 
 ### Lanzador en Windows
 

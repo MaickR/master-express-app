@@ -22,41 +22,45 @@ const MARCA_ENV = '# Creado por «Probar MasterExpress.cmd». Contiene claves: n
 const ESQUEMA = 'masterexpress_control_dev'; // Nombre que exige auth:crear-cuenta-prueba. Vive en la instancia propia.
 const PUERTO = 3399;
 const PUERTOS_DE_LA_APLICACION = [8000, 5173, 8026, 2526];
+const EQUIPO = '@equipo.masterexpress.com.co';
+const PERSONAS = '@personas.masterexpress.com.co';
 const CUENTAS = [
-  { rol: 'administrador', titulo: 'Administrador', nombres: 'Ada', apellidos: 'Administradora Ficticia', correo: 'administrador@example.invalid', para: 'decide solicitudes, programa eventos y ve toda la operación' },
-  { rol: 'vendedor', titulo: 'Vendedor', nombres: 'Valentín', apellidos: 'Vendedor Ficticio', correo: 'vendedor@example.invalid', para: 'vende paquetes y registra recibos en las ceremonias que le asignaron' },
-  { rol: 'finanzas', titulo: 'Finanzas', nombres: 'Fabiola', apellidos: 'Finanzas Ficticia', correo: 'finanzas@example.invalid', para: 'confirma recibos, paga gastos y mira la cartera' },
-  { rol: 'inventario', titulo: 'Taller', nombres: 'Tomás', apellidos: 'Taller Ficticio', correo: 'taller@example.invalid', para: 'prepara, presta y recibe prendas' },
+  { rol: 'administrador', titulo: 'Administrador', nombres: 'Adriana', apellidos: 'Restrepo Vélez', correo: 'adriana.restrepo' + EQUIPO, para: 'decide solicitudes, programa eventos y ve toda la operación' },
+  { rol: 'vendedor', titulo: 'Vendedor', nombres: 'Carlos Mario', apellidos: 'Pineda', correo: 'carlos.pineda' + EQUIPO, para: 'vende paquetes y registra recibos en las ceremonias que le asignaron' },
+  { rol: 'finanzas', titulo: 'Finanzas', nombres: 'Paola', apellidos: 'Cifuentes Rojas', correo: 'paola.cifuentes' + EQUIPO, para: 'confirma recibos, paga gastos y mira la cartera' },
+  { rol: 'inventario', titulo: 'Taller', nombres: 'Gloria', apellidos: 'Marulanda Ortiz', correo: 'gloria.marulanda' + EQUIPO, para: 'prepara, presta y recibe prendas' },
 ];
-// Al subir este número, la próxima apertura vuelve a llamar a datos:cargar-ejemplo, que corrige lo ya cargado sin repetirlo.
-const VERSION_DEL_EJEMPLO = 5;
-// Las crea datos:cargar-ejemplo junto con sus datos.
+// Al subir este número, una base cargada antes deja de recibir datos: se avisa que hay que empezar desde cero.
+const VERSION_DEL_EJEMPLO = 6;
+// Las crea datos:cargar-ejemplo junto con sus datos. Sus nombres y correos están en CargarDatosDePrueba y sus dos partes.
 const CUENTAS_DE_EJEMPLO = [
-  { rol: 'colegio', titulo: 'Institución · colegio', correo: 'colegio@example.invalid', para: 'pide graduaciones y sube el listado del Colegio Los Almendros' },
-  { rol: 'universidad', titulo: 'Institución · universidad', correo: 'universidad@example.invalid', para: 'representante principal de la Universidad del Litoral, con dos sedes' },
-  { rol: 'apoyo', titulo: 'Institución · apoyo de una sede', correo: 'apoyo@example.invalid', para: 'ayuda en la Sede Centro de la universidad y solo ve esa sede' },
-  { rol: 'graduando', titulo: 'Graduando', correo: 'graduando@example.invalid', para: 'cuenta de antes: al entrar autoriza el uso de sus datos y luego ve su ceremonia y su compra' },
+  { rol: 'colegio', titulo: 'Institución · colegio', nombre: 'Marta Lucía Gómez', correo: 'marta.gomez' + PERSONAS, para: 'pide graduaciones y sube el listado del Colegio Monteclaro del Norte' },
+  { rol: 'universidad', titulo: 'Institución · universidad', nombre: 'Julián Peña Arrieta', correo: 'julian.pena' + PERSONAS, para: 'representante principal de la Fundación Universitaria Brisas del Caribe, con dos sedes' },
+  { rol: 'apoyo', titulo: 'Institución · apoyo de una sede', nombre: 'Rosa Medina Polo', correo: 'rosa.medina' + PERSONAS, para: 'ayuda en la Sede Centro de la fundación y solo ve esa sede' },
+  { rol: 'graduando', titulo: 'Graduando · primera entrada', nombre: 'Tomás Ortiz Vega', correo: 'tomas.ortiz' + PERSONAS, para: 'al entrar autoriza el uso de sus datos y luego ve su ceremonia y su compra' },
   ...[
-    ['sin-unir', 'sin unir', 'todavía no encuentra su graduación. Para verla unirse sola, registra en Administración a Sara Lozano Ficticia con la TI 1988000001 y este correo'],
-    ['en-revision', 'en revisión', 'ya buscó su graduación. En «Graduandos por unir», Administración la compara: el listado tiene otro correo'],
-    ['por-venir', 'por venir, con saldo', 'ceremonia en tres semanas y un paquete pagado hasta la mitad: el siguiente pago es el saldo completo'],
-    ['cambio-hora', 'con cambio de hora', 'aviso con la hora de antes y la de ahora, hasta tocar «Entendido»'],
-    ['realizada', 'realizada y pagada', 'ya se graduó y no debe nada. Puede comprar un paquete de fotos'],
-    ['cancelada', 'cancelada', 'ceremonia cancelada con una compra abonada. No se le ofrece pagar'],
-    ['en-verificacion', 'pago en verificación', 'avisó un pago que Finanzas todavía no responde en «Pagos por verificar»'],
-    ['falta-dato', 'falta un dato', 'Finanzas le pidió corregir el número del comprobante'],
-    ['pedido-abierto', 'pedido abierto', 'pidió un paquete en el portal y todavía no lo paga: el primer pago va de la mitad al total'],
-    ['fotos-preparacion', 'fotos en preparación', 'pagó y todavía no tiene fotos publicadas. En «Fotos», Administración tiene ocho por publicar de las diez que compró'],
-    ['fotos-saldo', 'fotos esperando pago', 've la muestra con marca de agua: la descarga se abre cuando complete el pago. Escribió «Esta foto no es mía»'],
-    ['fotos-listas', 'fotos listas', 'ya las vio, puede descargarlas y todavía no dice a dónde enviar las impresas. Tiene una respuesta sin leer en Ayuda'],
-    ['fotos-nuevas', 'fotos nuevas y envío en camino', 'tiene tres fotos nuevas y las impresas ya salieron, con transportadora y guía'],
-    ['envio-preparando', 'envío en preparación', 'escribió su dirección y todavía puede corregirla'],
-    ['envio-entregado', 'envío entregado', 'sus fotos impresas ya llegaron'],
-    ['envio-devuelto', 'envío devuelto', 'la transportadora no encontró la dirección: tiene que corregirla'],
-    ['falta-mitad', 'llegó menos de la mitad', 'avisó un pago y al banco llegó menos: el siguiente parte de lo que falta para la mitad'],
-  ].map(([rol, momento, para]) => ({ rol, titulo: 'Graduando · ' + momento, correo: `graduando-${rol}@example.invalid`, para })),
-  { rol: 'colaborador', titulo: 'Colaborador', correo: 'colaborador@example.invalid', para: 'registra graduandos y ve solo los que registró' },
+    ['sin-unir', 'Sara Lozano Barrera', 'sara.lozano', 'sin unir', 'todavía no encuentra su graduación. Para verla unirse sola, registra en Administración a Sara Lozano Barrera con la TI 1988214307 y este correo'],
+    ['en-revision', 'Mateo Barrios Consuegra', 'mateo.barrios', 'en revisión', 'ya buscó su graduación. En «Graduandos por unir», Administración la compara: el listado tiene otro correo'],
+    ['por-venir', 'Valentina Soto Mercado', 'valentina.soto', 'por venir, con saldo', 'ceremonia en tres semanas y un paquete pagado hasta la mitad: el siguiente pago es el saldo completo'],
+    ['cambio-hora', 'Samuel Ibarra Cantillo', 'samuel.ibarra', 'con cambio de hora', 'aviso con la hora de antes y la de ahora, hasta tocar «Entendido»'],
+    ['realizada', 'Luciana Pardo Escorcia', 'luciana.pardo', 'realizada y pagada', 'ya se graduó y no debe nada. Puede comprar un paquete de fotos'],
+    ['cancelada', 'Tomás Vélez Orozco', 'tomas.velez', 'cancelada', 'ceremonia cancelada con una compra abonada. No se le ofrece pagar'],
+    ['en-verificacion', 'Mariana Duque Ariza', 'mariana.duque', 'pago en verificación', 'avisó un pago que Finanzas todavía no responde en «Pagos por verificar»'],
+    ['falta-dato', 'Simón Cárdenas Pacheco', 'simon.cardenas', 'falta un dato', 'Finanzas le pidió corregir el número del comprobante'],
+    ['pedido-abierto', 'Juliana Marín Insignares', 'juliana.marin', 'pedido abierto', 'pidió un paquete en el portal y todavía no lo paga: el primer pago va de la mitad al total'],
+    ['fotos-preparacion', 'Isabela Correa Llanos', 'isabela.correa', 'fotos en preparación', 'pagó y todavía no tiene fotos publicadas. En «Fotos», Administración tiene ocho por publicar de las diez que compró'],
+    ['fotos-saldo', 'Martín Osorio Barros', 'martin.osorio', 'fotos esperando pago', 've la muestra con marca de agua: la descarga se abre cuando complete el pago. Escribió «Esta foto no es mía»'],
+    ['fotos-listas', 'Gabriela Nieto Fontalvo', 'gabriela.nieto', 'fotos listas', 'ya las vio, puede descargarlas y todavía no dice a dónde enviar las impresas. Tiene una respuesta sin leer en Ayuda'],
+    ['fotos-nuevas', 'Nicolás Prada Villalobos', 'nicolas.prada', 'fotos nuevas y envío en camino', 'tiene tres fotos nuevas y las impresas ya salieron, con transportadora y guía'],
+    ['envio-preparando', 'Antonia Rueda Cervantes', 'antonia.rueda', 'envío en preparación', 'escribió su dirección y todavía puede corregirla'],
+    ['envio-entregado', 'Jerónimo Salas Blanco', 'jeronimo.salas', 'envío entregado', 'sus fotos impresas ya llegaron'],
+    ['envio-devuelto', 'Salomé Vargas Movilla', 'salome.vargas', 'envío devuelto', 'la transportadora no encontró la dirección: tiene que corregirla'],
+    ['falta-mitad', 'Emilio Rincón Donado', 'emilio.rincon', 'llegó menos de la mitad', 'avisó un pago y al banco llegó menos: el siguiente parte de lo que falta para la mitad'],
+  ].map(([rol, nombre, correo, momento, para]) => ({ rol, titulo: 'Graduando · ' + momento, nombre, correo: correo + PERSONAS, para })),
+  { rol: 'colaborador', titulo: 'Colaborador', nombre: 'Camilo Herrera Zapata', correo: 'camilo.herrera' + EQUIPO, para: 'registra graduandos y ve solo los que registró' },
 ];
+/** Encabezan el archivo de claves: una por rol, en el orden en que se muestra la aplicación. */
+const UNA_POR_ROL = ['administrador', 'colegio', 'vendedor', 'finanzas', 'inventario', 'por-venir', 'colaborador'];
 
 if (process.platform !== 'win32' || !process.env.LOCALAPPDATA) salir('Este lanzador es para Windows.');
 const CARPETA = join(process.env.LOCALAPPDATA, 'MasterExpress-Pruebas');
@@ -116,7 +120,13 @@ async function preparar() {
     await artisan(['auth:crear-cuenta-prueba', '--desde-stdin'], 'crear las cuentas de prueba',
       JSON.stringify(CUENTAS.map(({ titulo: _, para: __, ...cuenta }) => ({ ...cuenta, clave: configuracion.cuentas[cuenta.rol] }))));
     configuracion.lista = true;
+    configuracion.version = VERSION_DEL_EJEMPLO;
     guardarConfiguracion();
+  }
+  if (configuracion.version !== VERSION_DEL_EJEMPLO) {
+    // Sus cuentas tienen otros correos: ni se mezclan datos ni se cambia el archivo de claves.
+    console.log('\nEsta base tiene los datos de ejemplo anteriores. No se agregó nada y sus claves siguen igual.\nPara ver los nuevos, cierra con Enter y abre «Probar MasterExpress desde cero.cmd».\n');
+    return;
   }
   await cargarEjemplo();
   escribirClaves();
@@ -129,7 +139,7 @@ async function cargarEjemplo() {
   for (const { rol } of CUENTAS_DE_EJEMPLO) configuracion.cuentas[rol] ??= claveLegible();
   guardarConfiguracion();
   const claves = Object.fromEntries(CUENTAS_DE_EJEMPLO.map(({ rol }) => [rol, configuracion.cuentas[rol]]));
-  console.log(configuracion.ejemplo ? 'Se revisan los datos de ejemplo. Lo que registraste no cambia.' : 'Se agregan datos ficticios para que ningún rol se vea vacío. Tarda cerca de un minuto.');
+  console.log('Se agregan datos ficticios para que ningún rol se vea vacío. Tarda cerca de un minuto.');
   try {
     await artisan(['datos:cargar-ejemplo'], 'agregar los datos de ejemplo', JSON.stringify(claves));
     configuracion.ejemplo = VERSION_DEL_EJEMPLO;
@@ -276,11 +286,16 @@ function escribirEnv() {
 }
 
 function escribirClaves() {
+  const todas = [...CUENTAS, ...(configuracion.ejemplo ? CUENTAS_DE_EJEMPLO : [])];
+  const primeras = UNA_POR_ROL.map(rol => todas.find(cuenta => cuenta.rol === rol)).filter(Boolean);
+  const escribir = ({ rol, titulo, nombre, nombres, apellidos, correo, para }) => [titulo, `  Nombre:     ${nombre ?? `${nombres} ${apellidos}`}`, `  Sirve para: ${para}`, `  Correo:     ${correo}`, `  Contraseña: ${configuracion.cuentas[rol]}`, ''];
+  const otras = todas.filter(cuenta => !primeras.includes(cuenta));
   writeFileSync(CLAVES, [
     'CUENTAS DE PRUEBA DE MASTEREXPRESS CONTROL', '',
     'Entra en http://127.0.0.1:5173/ con «Probar MasterExpress.cmd» abierto.',
     'Los correos llegan al buzón de prueba: http://127.0.0.1:8026/', '',
-    ...[...CUENTAS, ...(configuracion.ejemplo ? CUENTAS_DE_EJEMPLO : [])].flatMap(({ rol, titulo, correo, para }) => [titulo, `  Sirve para: ${para}`, `  Correo:     ${correo}`, `  Contraseña: ${configuracion.cuentas[rol]}`, '']),
+    'PARA LA REUNIÓN: UNA CUENTA POR ROL', '', ...primeras.flatMap(escribir),
+    ...(otras.length ? ['LAS DEMÁS CUENTAS', '', ...otras.flatMap(escribir)] : []),
     ...(guardado()?.correo ? ['CORREO REAL DE PRUEBA', '  Con estas direcciones los mensajes llegan a tu buzón, por Resend:',
       ...Object.entries(ALIAS).map(([alias, uso]) => `  ${conAlias(guardado().correo, alias)}  para ${uso}`), ...(guardado().adicionales ?? []).map(correo => `  ${correo}  agregado a la lista`), '  Se cambia con «Cambiar correo de pruebas.cmd».', ''] : []),
     'Son cuentas ficticias: solo sirven en este equipo. Si cambias una contraseña dentro de la aplicación, aquí queda la anterior.', '',

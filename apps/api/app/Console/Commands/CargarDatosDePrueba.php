@@ -3,7 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Actions\ActivarRepresentanteInstitucional;
+use App\Actions\DecidirSolicitudInstitucional;
 use App\Actions\RegistrarSolicitudInstitucional;
+use App\Console\Commands\Concerns\FechasDeCeremonia;
 use App\Console\Commands\Concerns\FotosDelGraduando;
 use App\Console\Commands\Concerns\MomentosDelGraduando;
 use App\Models\AvisoAGraduando;
@@ -32,7 +34,7 @@ use Throwable;
  * Datos ficticios para que ningún rol se vea vacío en «Probar MasterExpress».
  *
  * Todo pasa por las mismas rutas que usa la aplicación, con sus permisos y validaciones. Lo que ya pasó se registra
- * viajando a esos días. Es todo o nada: si algo falla no queda nada a medias. Una base que ya los tiene solo recibe lo que le falte.
+ * viajando a esos días. Es todo o nada: si algo falla no queda nada a medias. Una base que ya los tiene no cambia.
  */
 class CargarDatosDePrueba extends Command
 {
@@ -50,7 +52,24 @@ class CargarDatosDePrueba extends Command
 
     private const string NIT_REGISTRO = '901000033-1';
 
-    private const array CUENTAS = ['colegio', 'universidad', 'apoyo', 'graduando', 'colaborador'];
+    private const string NIT_NO_APROBADO = '901000055';
+
+    /** Clave interna => [nombres, apellidos, correo]. Las cuatro primeras las crea el lanzador. */
+    private const array EQUIPO = [
+        'administrador' => ['Adriana', 'Restrepo Vélez', 'adriana.restrepo@equipo.masterexpress.com.co'], 'vendedor' => ['Carlos Mario', 'Pineda', 'carlos.pineda@equipo.masterexpress.com.co'],
+        'finanzas' => ['Paola', 'Cifuentes Rojas', 'paola.cifuentes@equipo.masterexpress.com.co'], 'taller' => ['Gloria', 'Marulanda Ortiz', 'gloria.marulanda@equipo.masterexpress.com.co'],
+    ];
+
+    private const array CUENTAS = [
+        'colegio' => ['Marta Lucía', 'Gómez', 'marta.gomez@personas.masterexpress.com.co'], 'universidad' => ['Julián', 'Peña Arrieta', 'julian.pena@personas.masterexpress.com.co'],
+        'apoyo' => ['Rosa', 'Medina Polo', 'rosa.medina@personas.masterexpress.com.co'], 'graduando' => ['Tomás', 'Ortiz Vega', 'tomas.ortiz@personas.masterexpress.com.co'],
+        'colaborador' => ['Camilo', 'Herrera Zapata', 'camilo.herrera@equipo.masterexpress.com.co'],
+    ];
+
+    /** Pidió representar a su colegio y nadie le ha respondido: no puede entrar todavía. */
+    private const array ASPIRANTE = ['Camila', 'Duarte Lenis', 'camila.duarte@personas.masterexpress.com.co'];
+
+    private const array NO_APROBADA = ['Ramiro', 'Castaño Ospina', 'ramiro.castano@personas.masterexpress.com.co'];
 
     private const array NOMBRES = ['Valentina', 'Samuel', 'Luciana', 'Mateo', 'Salomé', 'Emiliano', 'Antonia', 'Jerónimo', 'Gabriela', 'Tomás', 'Mariana', 'Simón', 'Sara', 'Martín', 'Juliana', 'Nicolás'];
 
@@ -64,7 +83,7 @@ class CargarDatosDePrueba extends Command
     /** @var array<string, array{id: int, revision: int}> */
     private array $paquetes = [];
 
-    private int $documento = 1990000000;
+    private int $inscritos = 0;
 
     private int $recibo = 0;
 
@@ -77,18 +96,19 @@ class CargarDatosDePrueba extends Command
 
             return self::FAILURE;
         }
-        $sinBase = Institucion::query()->where('nit', 'like', substr(self::NIT_COLEGIO, 0, 9).'%')->doesntExist();
-        if (! $sinBase) {
-            // * Las bases cargadas antes guardaron el NIT de este registro con guion.
-            SolicitudInstitucional::query()->where('nit', self::NIT_REGISTRO)->where('estado', SolicitudInstitucional::PENDIENTE)->update(['nit' => Nit::normalizar(self::NIT_REGISTRO)]);
+        // * Los ejemplos de antes usaban otros nombres y correos: mezclarlos dejaría personas y cuentas repetidas.
+        if (User::query()->whereIn('email', ['administrador@example.invalid', 'colegio@example.invalid'])->exists()) {
+            $this->error('Esta base tiene los datos de ejemplo anteriores. No se agregó nada. Abre «Probar MasterExpress desde cero.cmd» para ver los nuevos.');
+
+            return self::FAILURE;
         }
-        if (! $sinBase && ! $this->faltanMomentos() && ! $this->momentosPorActualizar() && ! $this->faltanFotos()) {
+        if (Institucion::query()->where('nit', Nit::normalizar(self::NIT_COLEGIO))->exists()) {
             $this->info('Los datos de ejemplo ya estaban.');
 
             return self::SUCCESS;
         }
         $claves = json_decode((string) stream_get_contents(STDIN, 8192), true);
-        $cuentas = [...self::CUENTAS, ...array_keys(self::MOMENTOS), ...array_keys(self::CON_FOTOS)];
+        $cuentas = [...array_keys(self::CUENTAS), ...array_keys(self::MOMENTOS), ...array_keys(self::CON_FOTOS)];
         $reglas = ['claves' => ['required', 'array:'.implode(',', $cuentas)]] + array_fill_keys(array_map(fn (string $cuenta) => 'claves.'.$cuenta, $cuentas), ['required', 'string', 'min:12', 'max:72']);
         if (Validator::make(['claves' => $claves], $reglas)->fails()) {
             $this->error('Faltan las claves de las cuentas de ejemplo.');
@@ -108,22 +128,15 @@ class CargarDatosDePrueba extends Command
         // * Son avisos de otros días sobre personas inventadas: no se encolan, así no llegan a ningún buzón.
         Queue::fake();
         try {
-            DB::transaction(function () use ($claves, $sinBase): void {
+            DB::transaction(function () use ($claves): void {
                 $ultimoAviso = (int) AvisoAGraduando::query()->max('id');
                 $this->cuentasBase();
-                if ($sinBase) {
-                    $this->cargar($claves);
-                }
-                if ($this->faltanMomentos()) {
-                    $this->cargarMomentos($claves);
-                } elseif ($this->momentosPorActualizar()) {
-                    $this->actualizarMomentos($claves);
-                }
-                if ($this->faltanFotos()) {
-                    $this->cargarFotos($claves);
-                }
+                $this->cargar($claves);
+                $this->cargarMomentos($claves);
+                $this->cargarFotos($claves);
                 // Para la agenda serían correos por enviar: quedan como ya enviados, salvo el que muestra «No se pudo avisar».
                 AvisoAGraduando::query()->where('id', '>', $ultimoAviso)->where('estado', AvisoAGraduando::PENDIENTE)->update(['estado' => AvisoAGraduando::ENVIADO, 'enviado_en' => DB::raw('sale_en')]);
+                SolicitudInstitucional::query()->where('notificacion_estado', SolicitudInstitucional::AVISO_PENDIENTE)->update(['notificacion_estado' => SolicitudInstitucional::AVISO_ENVIADA]);
             });
         } catch (Throwable $error) {
             $this->error('No se cargaron los datos de ejemplo. '.$error->getMessage());
@@ -139,9 +152,8 @@ class CargarDatosDePrueba extends Command
 
     private function cuentasBase(): void
     {
-        foreach (['administrador' => 'administrador', 'vendedor' => 'vendedor', 'finanzas' => 'finanzas', 'taller' => 'inventario'] as $correo => $rol) {
-            $this->cuentas[$correo] = User::query()->where('email', $correo.'@example.invalid')->first()
-                ?? throw new RuntimeException("Falta la cuenta {$correo}@example.invalid.");
+        foreach (self::EQUIPO as $clave => [, , $correo]) {
+            $this->cuentas[$clave] = User::query()->where('email', $correo)->first() ?? throw new RuntimeException("Falta la cuenta {$correo}.");
         }
     }
 
@@ -149,13 +161,13 @@ class CargarDatosDePrueba extends Command
     private function cargar(#[\SensitiveParameter] array $claves): void
     {
         $this->dia(-75);
-        $colegio = $this->institucion('Colegio Los Almendros', 'colegio', self::NIT_COLEGIO, 'Medellín');
-        $this->representante('colegio', $colegio, 'Marta Gómez Ficticia', 'Secretaria académica', $claves['colegio']);
-        $universidad = $this->institucion('Universidad del Litoral', 'universidad', self::NIT_UNIVERSIDAD, 'Barranquilla', 'Sede Norte');
-        $this->representante('universidad', $universidad, 'Julián Peña Ficticio', 'Coordinador de grados', $claves['universidad']);
+        $colegio = $this->institucion('Colegio Monteclaro del Norte', 'colegio', self::NIT_COLEGIO, 'Medellín');
+        $this->representante('colegio', $colegio, 'Secretaria académica', $claves['colegio']);
+        $universidad = $this->institucion('Fundación Universitaria Brisas del Caribe', 'universidad', self::NIT_UNIVERSIDAD, 'Barranquilla', 'Sede Norte');
+        $this->representante('universidad', $universidad, 'Coordinador de grados', $claves['universidad']);
         $this->api('universidad', 'mi-institucion/'.$universidad->id.'/sedes', ['nombre' => 'Sede Centro']);
         ['Sede Norte' => $norte, 'Sede Centro' => $centro] = $universidad->sedes()->pluck('id', 'nombre')->all();
-        $this->representante('apoyo', $universidad, 'Rosa Medina Ficticia', 'Apoyo de grados', $claves['apoyo'], [$centro]);
+        $this->representante('apoyo', $universidad, 'Apoyo de grados', $claves['apoyo'], [$centro]);
         $principal = (int) $colegio->sedes()->value('id');
         $this->paquetes();
 
@@ -163,7 +175,7 @@ class CargarDatosDePrueba extends Command
         $pasadaColegio = $this->graduacion('colegio', $colegio, $principal, -20, 'Auditorio del colegio', [['09:00', 14, '11 A y 11 B']], ['fotografia', 'togas', 'birretes']);
         $togas = $this->inventario($pasadaColegio);
         $this->dia(-62);
-        $pasadaUniversidad = $this->graduacion('universidad', $universidad, $norte, -8, 'Teatro José Consuegra', [['10:00', 10, 'Enfermería y Derecho']], ['fotografia', 'togas']);
+        $pasadaUniversidad = $this->graduacion('universidad', $universidad, $norte, -8, 'Teatro Brisas del Río', [['10:00', 10, 'Enfermería y Derecho']], ['fotografia', 'togas']);
         $this->dia(-50);
         $this->listado('colegio', $colegio, $pasadaColegio, 0, ['11 A', '11 B'], 14);
         $this->listado('universidad', $universidad, $pasadaUniversidad, 0, ['Enfermería', 'Derecho'], 10);
@@ -188,7 +200,7 @@ class CargarDatosDePrueba extends Command
         $proximaColegio = $this->graduacion('colegio', $colegio, $principal, 18, 'Auditorio del colegio', [
             ['09:00', 16, '11 A y 11 B', ['fotografia', 'togas', 'birretes', 'estolas']], ['14:00', 12, '11 C'],
         ], ['fotografia', 'togas', 'birretes']);
-        $proximaNorte = $this->graduacion('universidad', $universidad, $norte, 32, 'Teatro José Consuegra', [['10:00', 24, 'Enfermería y Derecho']], ['fotografia', 'togas']);
+        $proximaNorte = $this->graduacion('universidad', $universidad, $norte, 32, 'Teatro Brisas del Río', [['10:00', 24, 'Enfermería y Derecho']], ['fotografia', 'togas']);
         $proximaCentro = $this->graduacion('universidad', $universidad, $centro, 11, 'Auditorio Centro', [['15:00', 9, 'Contaduría']], ['fotografia']);
         $this->dia(-12);
         $this->listado('colegio', $colegio, $proximaColegio, 0, ['11 A', '11 B'], 16);
@@ -207,29 +219,38 @@ class CargarDatosDePrueba extends Command
         $this->gastos(null, [['Papelería de oficina', 'Administración', '74000']], pagar: 0);
 
         // Las solicitudes en cada estado.
-        $enero = ['contacto_nombre' => 'Marta Gómez', 'contacto_celular' => '3005550101'];
-        $rechazada = $this->solicitud('colegio', $colegio, 'graduacion', $this->pedido($principal, 25, 'Club campestre', [['11:00', 30, '11 D']], ['fotografia']));
+        $enero = ['contacto_nombre' => 'Marta Lucía Gómez', 'contacto_celular' => $this->celular('colegio')];
+        $rechazada = $this->solicitud('colegio', $colegio, 'graduacion', $this->pedido($principal, 28, 'Club campestre', [['11:00', 30, '11 D']], ['fotografia']));
         $this->api('administrador', 'administracion/peticiones/'.$rechazada.'/rechazo', ['operation_id' => $this->uuid(), 'motivo' => 'Ese día ya tenemos otra graduación. ¿Les sirve la semana siguiente?']);
         $this->dia(-1);
         $this->solicitud('colegio', $colegio, 'graduacion', $this->pedido($principal, 60, 'Coliseo municipal', [['08:00', 40, '11 A'], ['11:00', 38, '11 B', ['togas', 'birretes']]], ['fotografia', 'togas'], $enero));
+        $retirada = $this->solicitud('colegio', $colegio, 'graduacion', $this->pedido($principal, 52, 'Biblioteca del colegio', [['10:00', 15, '11 C']], ['fotografia']));
+        $this->api('colegio', "mi-institucion/{$colegio->id}/solicitudes/{$retirada}/retiro", []);
         $falta = $this->solicitud('universidad', $universidad, 'graduacion', $this->pedido($norte, 75, null, [[null, 55, 'Arquitectura']], ['fotografia', 'otro'], ['servicio_otro' => 'Transmisión en vivo']));
         $this->api('administrador', 'administracion/peticiones/'.$falta.'/pregunta', ['operation_id' => $this->uuid(), 'texto' => '¿A qué hora sería la ceremonia?']);
         $this->solicitud('universidad', $universidad, 'graduacion', $this->pedido($centro, 90, null, [[null, 30, null]], []), borrador: true);
         $this->solicitud('colegio', $colegio, 'consulta', ['mensaje' => '¿Las estolas pueden llevar el escudo del colegio?']);
         $detalle = $this->api('universidad', "mi-institucion/{$universidad->id}/graduaciones/{$proximaNorte}")['data'];
-        $this->solicitud('universidad', $universidad, 'cambio', ['evento_id' => $proximaNorte, 'evento_revision' => $detalle['revision'], 'fecha' => $this->fecha(33), 'mensaje' => 'El teatro solo está libre ese día.']);
+        $this->solicitud('universidad', $universidad, 'cambio', ['evento_id' => $proximaNorte, 'evento_revision' => $detalle['revision'], 'fecha' => FechasDeCeremonia::siguiente(FechasDeCeremonia::cerca($this->hoy, 32))->toDateString(), 'mensaje' => 'El teatro solo está libre ese día.']);
         // Un documento conocido con otro nombre lo revisa Master Express.
-        $this->subir('colegio', $colegio, $this->ceremonia($proximaColegio, 1), [['posicion' => 1, 'nombres' => 'Andrea', 'apellidos' => 'Quintero Paz', 'tipo_documento' => 'TI', 'numero_documento' => '1990000001', 'programa' => '11 C']]);
-        $aspirante = $this->cuenta('aspirante', 'Camila', 'Aspirante Ficticia', $claves['colaborador'], []);
-        app(RegistrarSolicitudInstitucional::class)->representar($aspirante, [
-            'tipo' => 'colegio', 'razon_social' => 'Colegio Mirador del Valle', 'nit' => Nit::normalizar(self::NIT_REGISTRO), 'sede' => 'Principal', 'representante' => 'Camila Aspirante Ficticia',
-            'telefono' => '3005550199', 'cargo' => 'Rectora', 'ciudad' => 'Cali',
-        ]);
-        $this->cuenta('colaborador', 'Camilo', 'Colaborador Ficticio', $claves['colaborador'], ['colaborador']);
+        $this->subir('colegio', $colegio, $this->ceremonia($proximaColegio, 1), [['posicion' => 1, 'nombres' => 'Andrea', 'apellidos' => 'Quintero Paz', 'tipo_documento' => 'TI', 'numero_documento' => $this->documento(1), 'programa' => '11 C']]);
+        $registro = $this->registroDeInstitucion('rechazada', self::NO_APROBADA, $claves['colaborador'], 'Gimnasio Loma Verde', self::NIT_NO_APROBADO, 'Coordinador', 'Pereira');
+        app(DecidirSolicitudInstitucional::class)->rechazar($this->cuentas['administrador'], $registro, 'El colegio confirmó por teléfono que otra persona es la encargada de los grados.');
+        $this->registroDeInstitucion('aspirante', self::ASPIRANTE, $claves['colaborador'], 'Liceo Aurora del Valle', self::NIT_REGISTRO, 'Rectora', 'Cali');
+        $this->cuenta('colaborador', self::CUENTAS['colaborador'], $claves['colaborador'], ['colaborador']);
         // El colaborador ve a los graduandos que registra con su cuenta.
         foreach (['Elena Bedoya Lara', 'Óscar Prieto Mejía', 'Daniela Cano Uribe', 'Felipe Arango Soto', 'Lorena Mesa Gil'] as $indice => $nombre) {
-            $this->api('colaborador', 'graduandos', ['operation_id' => $this->uuid(), 'nombre_completo' => $nombre, 'telefono' => '300555020'.$indice, 'tipo_documento' => 'CC', 'numero_documento' => '199500000'.$indice]);
+            $this->api('colaborador', 'graduandos', ['operation_id' => $this->uuid(), 'nombre_completo' => $nombre, 'telefono' => $this->celular($nombre), 'tipo_documento' => 'CC', 'numero_documento' => (string) (1995208346 + 7919 * $indice)]);
         }
+    }
+
+    /** Una persona pide la cuenta de su institución, como en el registro público. @param array{0: string, 1: string, 2: string} $persona */
+    private function registroDeInstitucion(string $clave, array $persona, #[\SensitiveParameter] string $contrasena, string $colegio, string $nit, string $cargo, string $ciudad): int
+    {
+        return app(RegistrarSolicitudInstitucional::class)->representar($this->cuenta($clave, $persona, $contrasena, []), [
+            'tipo' => 'colegio', 'razon_social' => $colegio, 'nit' => Nit::normalizar($nit), 'sede' => 'Principal', 'representante' => $persona[0].' '.$persona[1],
+            'telefono' => $this->celular($clave), 'cargo' => $cargo, 'ciudad' => $ciudad,
+        ])->id;
     }
 
     private function dia(int $dias, string $hora = '10:00'): void
@@ -240,6 +261,23 @@ class CargarDatosDePrueba extends Command
     private function fecha(int $dias): string
     {
         return $this->hoy->addDays($dias)->toDateString();
+    }
+
+    private function diaDeCeremonia(int $dias): string
+    {
+        return FechasDeCeremonia::cerca($this->hoy, $dias)->toDateString();
+    }
+
+    /** Fuera de los números que se han expedido: no es de nadie. */
+    private function documento(int $numero): string
+    {
+        return (string) (1990314207 + 7919 * $numero);
+    }
+
+    /** El mismo para la misma persona, con un prefijo que no se ha asignado a ningún operador. */
+    private function celular(string $de): string
+    {
+        return '340'.str_pad((string) (crc32($de) % 10000000), 7, '0', STR_PAD_LEFT);
     }
 
     private function uuid(): string
@@ -263,10 +301,11 @@ class CargarDatosDePrueba extends Command
         return $contenido;
     }
 
-    /** @param list<string> $roles */
-    private function cuenta(string $clave, string $nombres, string $apellidos, #[\SensitiveParameter] string $contrasena, array $roles): User
+    /** @param array{0: string, 1: string, 2: string} $persona @param list<string> $roles */
+    private function cuenta(string $clave, array $persona, #[\SensitiveParameter] string $contrasena, array $roles): User
     {
-        $usuario = new User(['email' => $clave.'@example.invalid', 'password' => $contrasena]);
+        [$nombres, $apellidos, $correo] = $persona;
+        $usuario = new User(['email' => $correo, 'password' => $contrasena]);
         $usuario->asignarNombreInterno(['nombres' => $nombres, 'apellidos' => $apellidos], 'cuenta');
         $usuario->forceFill(['email_verified_at' => now()])->saveOrFail();
         $usuario->roles()->attach(Rol::query()->whereIn('codigo', $roles)->pluck('id'));
@@ -276,17 +315,17 @@ class CargarDatosDePrueba extends Command
 
     private function institucion(string $nombre, string $tipo, string $nit, string $ciudad, string $sede = 'Principal'): Institucion
     {
-        $id = $this->api('administrador', 'administracion/instituciones', compact('nombre', 'tipo', 'nit', 'ciudad', 'sede') + ['operation_id' => $this->uuid(), 'contacto_nombre' => 'Secretaría', 'contacto_dato' => '3005550100'])['data']['id'];
+        $id = $this->api('administrador', 'administracion/instituciones', compact('nombre', 'tipo', 'nit', 'ciudad', 'sede') + ['operation_id' => $this->uuid(), 'contacto_nombre' => 'Secretaría', 'contacto_dato' => $this->celular($nombre)])['data']['id'];
 
         return Institucion::query()->findOrFail($id);
     }
 
     /** Invita y activa: la contraseña la pone la persona con el enlace, igual que en la aplicación. @param list<int> $sedes */
-    private function representante(string $clave, Institucion $institucion, string $nombre, string $cargo, #[\SensitiveParameter] string $contrasena, array $sedes = []): void
+    private function representante(string $clave, Institucion $institucion, string $cargo, #[\SensitiveParameter] string $contrasena, array $sedes = []): void
     {
-        $correo = $clave.'@example.invalid';
+        [$nombres, $apellidos, $correo] = self::CUENTAS[$clave];
         $this->api('administrador', "administracion/instituciones/{$institucion->id}/invitaciones",
-            ['representante' => $nombre, 'cargo' => $cargo, 'email' => $correo, 'nivel' => $sedes === [] ? 'principal' : 'apoyo', 'sedes' => $sedes]);
+            ['representante' => $nombres.' '.$apellidos, 'cargo' => $cargo, 'email' => $correo, 'nivel' => $sedes === [] ? 'principal' : 'apoyo', 'sedes' => $sedes]);
         $usuario = User::query()->where('email', $correo)->sole();
         $datos = ['email' => $correo, 'token' => Password::broker('representantes')->createToken($usuario), 'password' => $contrasena, 'password_confirmation' => $contrasena];
         if (! app(ActivarRepresentanteInstitucional::class)->ejecutar($datos)) {
@@ -299,8 +338,8 @@ class CargarDatosDePrueba extends Command
     private function pedido(int $sede, int $dias, ?string $lugar, array $ceremonias, array $servicios, array $mas = []): array
     {
         return $mas + [
-            'sede_id' => $sede, 'fecha' => $this->fecha($dias), 'lugar' => $lugar, 'servicios' => $servicios, 'servicio_otro' => null,
-            'contacto_nombre' => 'Secretaría de grados', 'contacto_celular' => '3005550100', 'observaciones' => null,
+            'sede_id' => $sede, 'fecha' => $this->diaDeCeremonia($dias), 'lugar' => $lugar, 'servicios' => $servicios, 'servicio_otro' => null,
+            'contacto_nombre' => 'Secretaría de grados', 'contacto_celular' => $this->celular('sede'.$sede), 'observaciones' => null,
             'ceremonias' => array_map(fn (array $fila): array => ['nombre' => null, 'hora' => $fila[0], 'graduandos_previstos' => $fila[1], 'programas_previstos' => $fila[2]]
                 + (isset($fila[3]) ? ['servicios' => $fila[3], 'servicio_otro' => null] : []), $ceremonias),
         ];
@@ -324,7 +363,7 @@ class CargarDatosDePrueba extends Command
         $solicitud = $this->solicitud($quien, $institucion, 'graduacion', $this->pedido($sede, $dias, $lugar, $ceremonias, $servicios));
 
         return $this->aprobar($solicitud, ['evento' => [
-            'sede_id' => $sede, 'fecha' => $this->fecha($dias), 'lugar' => $lugar, 'numero_ceremonias' => count($ceremonias),
+            'sede_id' => $sede, 'fecha' => $this->diaDeCeremonia($dias), 'lugar' => $lugar, 'numero_ceremonias' => count($ceremonias),
             'ceremonias' => array_map(fn (array $fila): array => ['nombre' => $fila[0] < '12:00' ? 'Ceremonia de la mañana' : 'Ceremonia de la tarde', 'hora' => $fila[0], 'graduandos_previstos' => $fila[1],
                 'programas_previstos' => $fila[2], 'responsable' => 'Equipo de ceremonias'], $ceremonias),
         ]])['evento_id'];
@@ -351,9 +390,9 @@ class CargarDatosDePrueba extends Command
     {
         $filas = [];
         for ($i = 0; $i < $cuantos; $i++) {
-            $numero = ++$this->documento - 1990000000;
+            $numero = ++$this->inscritos;
             $filas[] = ['posicion' => $i + 2, 'nombres' => self::NOMBRES[$numero % count(self::NOMBRES)], 'apellidos' => self::APELLIDOS[$numero % count(self::APELLIDOS)], 'programa' => $programas[$i % count($programas)]]
-                + ($i < $sinDocumento ? [] : ['tipo_documento' => $institucion->tipo === 'colegio' ? 'TI' : 'CC', 'numero_documento' => (string) $this->documento]);
+                + ($i < $sinDocumento ? [] : ['tipo_documento' => $institucion->tipo === 'colegio' ? 'TI' : 'CC', 'numero_documento' => $this->documento($numero)]);
         }
         $this->subir($quien, $institucion, $this->ceremonia($evento, $indice), $filas);
         if ($confirmar) {
@@ -364,9 +403,9 @@ class CargarDatosDePrueba extends Command
 
     private function paquetes(): void
     {
-        foreach (['basico' => ['EJ-BASICO', 'Recuerdo básico', 120000, ['Retrato impreso']], 'clasico' => ['EJ-CLASICO', 'Clásico con marco', 210000, ['Retrato impreso', 'Marco de madera']],
-            'familiar' => ['EJ-FAMILIAR', 'Familiar con álbum', 340000, ['Retrato impreso', 'Álbum de la ceremonia']]] as $clave => [$referencia, $nombre, $precio, $productos]) {
-            $this->api('administrador', 'administracion/paquetes', ['referencia' => $referencia, 'nombre' => $nombre, 'descripcion' => 'Paquete ficticio para probar.', 'precio' => $precio,
+        foreach (['basico' => ['PQ-BASICO', 'Recuerdo básico', 'Un retrato impreso de la ceremonia.', 120000, ['Retrato impreso']], 'clasico' => ['PQ-CLASICO', 'Clásico con marco', 'El retrato impreso, listo para colgar.', 210000, ['Retrato impreso', 'Marco de madera']],
+            'familiar' => ['PQ-FAMILIAR', 'Familiar con álbum', 'El retrato impreso y el álbum para la familia.', 340000, ['Retrato impreso', 'Álbum de la ceremonia']]] as $clave => [$referencia, $nombre, $descripcion, $precio, $productos]) {
+            $this->api('administrador', 'administracion/paquetes', ['referencia' => $referencia, 'nombre' => $nombre, 'descripcion' => $descripcion, 'precio' => $precio,
                 'componentes' => array_map(fn (string $producto): array => ['tipo' => 'producto', 'nombre' => $producto, 'cantidad' => 1], $productos)]);
             $fila = DB::table('paquetes')->where('referencia', $referencia)->first(['id', 'revision']);
             $this->paquetes[$clave] = ['id' => (int) $fila->id, 'revision' => (int) $fila->revision];
@@ -385,7 +424,7 @@ class CargarDatosDePrueba extends Command
             $precio = (int) DB::table('ventas')->where('id', $venta)->value('precio_cop');
             $partes = $indice < $saldadas ? [intdiv($precio, 2), $precio - intdiv($precio, 2)] : ($indice === $cuantas - 1 ? [] : [intdiv($precio, 2)]);
             foreach ($partes as $parte => $importe) {
-                $abono = $this->api('vendedor', "comercial/ventas/{$venta}/abonos", ['operation_id' => $this->uuid(), 'importe_cop' => (string) $importe, 'serie' => 'EJEMPLO',
+                $abono = $this->api('vendedor', "comercial/ventas/{$venta}/abonos", ['operation_id' => $this->uuid(), 'importe_cop' => (string) $importe, 'serie' => 'A',
                     'referencia_fisica' => str_pad((string) ++$this->recibo, 5, '0', STR_PAD_LEFT), 'medio' => ['Efectivo', 'Transferencia'][$parte]])['abono_id'];
                 if ($indice !== $saldadas) {
                     $this->api('finanzas', "comercial/ventas/{$venta}/abonos/{$abono}/confirmacion", ['operation_id' => $this->uuid()]);
@@ -407,23 +446,24 @@ class CargarDatosDePrueba extends Command
         }
     }
 
-    /** @return array{bodega: int, toga: int, estola: int} */
+    /** @return array{bodega: int, toga: int, estola: int, toga_nueva: int} */
     private function inventario(int $evento): array
     {
         $this->atender($this->ceremonia($evento));
-        $bodega = (int) $this->api('administrador', 'administracion/taller/ubicaciones', ['nombre' => 'Bodega de ejemplo'])['id'];
+        $bodega = (int) $this->api('administrador', 'administracion/taller/ubicaciones', ['nombre' => 'Bodega principal'])['id'];
         $this->api('administrador', 'administracion/taller/ubicaciones/concesiones', ['cuenta_id' => $this->cuentas['taller']->id, 'ubicacion_id' => $bodega]);
         $articulos = [];
-        foreach (['toga' => ['Toga', 'EJ-TOGA', 'Negra', 60], 'birrete' => ['Birrete', 'EJ-BIRRETE', 'Negro', 55], 'estola' => ['Estola', 'EJ-ESTOLA', 'Azul', 12]] as $clave => [$nombre, $referencia, $variante, $cantidad]) {
+        foreach (['toga' => ['Toga', 'TG-NEGRA', 'Negra', 60], 'birrete' => ['Birrete', 'BR-NEGRO', 'Negro', 55], 'estola' => ['Estola', 'ES-AZUL', 'Azul', 12],
+            'toga_nueva' => ['Toga', 'TG-VINO', 'Vino tinto', 6]] as $clave => [$nombre, $referencia, $variante, $cantidad]) {
             $articulos[$clave] = (int) $this->api('taller', 'taller/articulos', ['intencion' => $this->uuid(), 'nombre' => $nombre, 'referencia' => $referencia, 'variante' => $variante, 'unidad_base' => 'pieza',
-                'modalidad' => $clave === 'estola' ? 'elaborado' : 'reutilizable', 'campos' => [], 'reutilizable' => $clave !== 'estola', 'personalizado' => false])['articulo']['id'];
+                'modalidad' => in_array($clave, ['estola', 'toga_nueva'], true) ? 'elaborado' : 'reutilizable', 'campos' => [], 'reutilizable' => $clave !== 'estola', 'personalizado' => false])['articulo']['id'];
             $this->api('taller', 'taller/inventario/conteos', ['intencion' => $this->uuid(), 'articulo_id' => $articulos[$clave], 'ubicacion_id' => $bodega, 'aptas' => $cantidad, 'danadas' => $clave === 'toga' ? 2 : 0, 'por_inspeccionar' => 0]);
         }
 
-        return ['bodega' => $bodega, 'toga' => $articulos['toga'], 'estola' => $articulos['estola']];
+        return ['bodega' => $bodega, 'toga' => $articulos['toga'], 'estola' => $articulos['estola'], 'toga_nueva' => $articulos['toga_nueva']];
     }
 
-    /** @param array{bodega: int, toga: int, estola: int} $taller */
+    /** @param array{bodega: int, toga: int, estola: int, toga_nueva: int} $taller */
     private function operacionDeTaller(int $evento, array $taller, int $togas, bool $salir = true): void
     {
         $ceremonia = $this->ceremonia($evento);
@@ -435,9 +475,11 @@ class CargarDatosDePrueba extends Command
             $apartado = DB::table('apartados_taller')->where('renglon_id', $renglon)->first(['id', 'revision']);
             $this->api('taller', "taller/apartados/{$apartado->id}/salidas", ['intencion' => $this->uuid(), 'revision' => (int) $apartado->revision, 'cantidad' => $togas]);
         } else {
-            $estolas = $this->necesidad($ceremonia, $taller['estola'], 'Estolas por preparar', 9);
-            $revision = (int) DB::table('renglones_preparacion')->where('id', $estolas)->value('revision');
-            $this->api('taller', "taller/renglones/{$estolas}/avances", ['intencion' => $this->uuid(), 'revision' => $revision, 'ambito' => 'colectivo', 'origen' => 'por_hacer', 'destino' => 'en_elaboracion', 'cantidad' => 4]);
+            foreach ([['estola', 'Estolas para los graduandos', 9, 4], ['toga_nueva', 'Togas nuevas para la mesa principal', 5, 3]] as [$prenda, $finalidad, $cantidad, $empezadas]) {
+                $trabajo = $this->necesidad($ceremonia, $taller[$prenda], $finalidad, $cantidad);
+                $revision = (int) DB::table('renglones_preparacion')->where('id', $trabajo)->value('revision');
+                $this->api('taller', "taller/renglones/{$trabajo}/avances", ['intencion' => $this->uuid(), 'revision' => $revision, 'ambito' => 'colectivo', 'origen' => 'por_hacer', 'destino' => 'en_elaboracion', 'cantidad' => $empezadas]);
+            }
         }
     }
 
@@ -462,7 +504,10 @@ class CargarDatosDePrueba extends Command
     private function graduando(int $evento, #[\SensitiveParameter] string $contrasena): void
     {
         $persona = DB::table('registros')->join('graduandos', 'graduandos.id', '=', 'registros.graduando_id')->where('ceremonia_id', $this->ceremonia($evento))->orderBy('registros.id')->first(['graduandos.id', 'nombres', 'apellidos']);
-        $cuenta = $this->cuenta('graduando', $persona->nombres, $persona->apellidos, $contrasena, ['graduando']);
+        if ([$persona->nombres, $persona->apellidos] !== array_slice(self::CUENTAS['graduando'], 0, 2)) {
+            throw new RuntimeException("La cuenta «graduando» es de otra persona: {$persona->nombres} {$persona->apellidos}.");
+        }
+        $cuenta = $this->cuenta('graduando', self::CUENTAS['graduando'], $contrasena, ['graduando']);
         $this->api('administrador', 'administracion/vinculos-graduandos', ['graduando_id' => $persona->id, 'cuenta_id' => $cuenta->id]);
     }
 }
