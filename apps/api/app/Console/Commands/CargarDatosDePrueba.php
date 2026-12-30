@@ -4,7 +4,9 @@ namespace App\Console\Commands;
 
 use App\Actions\ActivarRepresentanteInstitucional;
 use App\Actions\RegistrarSolicitudInstitucional;
+use App\Console\Commands\Concerns\FotosDelGraduando;
 use App\Console\Commands\Concerns\MomentosDelGraduando;
+use App\Models\AvisoAGraduando;
 use App\Models\Institucion;
 use App\Models\Rol;
 use App\Models\SolicitudInstitucional;
@@ -34,6 +36,7 @@ use Throwable;
  */
 class CargarDatosDePrueba extends Command
 {
+    use FotosDelGraduando;
     use MomentosDelGraduando;
 
     protected $signature = 'datos:cargar-ejemplo';
@@ -79,13 +82,13 @@ class CargarDatosDePrueba extends Command
             // * Las bases cargadas antes guardaron el NIT de este registro con guion.
             SolicitudInstitucional::query()->where('nit', self::NIT_REGISTRO)->where('estado', SolicitudInstitucional::PENDIENTE)->update(['nit' => Nit::normalizar(self::NIT_REGISTRO)]);
         }
-        if (! $sinBase && ! $this->faltanMomentos() && ! $this->momentosPorActualizar()) {
+        if (! $sinBase && ! $this->faltanMomentos() && ! $this->momentosPorActualizar() && ! $this->faltanFotos()) {
             $this->info('Los datos de ejemplo ya estaban.');
 
             return self::SUCCESS;
         }
         $claves = json_decode((string) stream_get_contents(STDIN, 8192), true);
-        $cuentas = [...self::CUENTAS, ...array_keys(self::MOMENTOS)];
+        $cuentas = [...self::CUENTAS, ...array_keys(self::MOMENTOS), ...array_keys(self::CON_FOTOS)];
         $reglas = ['claves' => ['required', 'array:'.implode(',', $cuentas)]] + array_fill_keys(array_map(fn (string $cuenta) => 'claves.'.$cuenta, $cuentas), ['required', 'string', 'min:12', 'max:72']);
         if (Validator::make(['claves' => $claves], $reglas)->fails()) {
             $this->error('Faltan las claves de las cuentas de ejemplo.');
@@ -106,6 +109,7 @@ class CargarDatosDePrueba extends Command
         Queue::fake();
         try {
             DB::transaction(function () use ($claves, $sinBase): void {
+                $ultimoAviso = (int) AvisoAGraduando::query()->max('id');
                 $this->cuentasBase();
                 if ($sinBase) {
                     $this->cargar($claves);
@@ -115,6 +119,11 @@ class CargarDatosDePrueba extends Command
                 } elseif ($this->momentosPorActualizar()) {
                     $this->actualizarMomentos($claves);
                 }
+                if ($this->faltanFotos()) {
+                    $this->cargarFotos($claves);
+                }
+                // Para la agenda serían correos por enviar: quedan como ya enviados, salvo el que muestra «No se pudo avisar».
+                AvisoAGraduando::query()->where('id', '>', $ultimoAviso)->where('estado', AvisoAGraduando::PENDIENTE)->update(['estado' => AvisoAGraduando::ENVIADO, 'enviado_en' => DB::raw('sale_en')]);
             });
         } catch (Throwable $error) {
             $this->error('No se cargaron los datos de ejemplo. '.$error->getMessage());

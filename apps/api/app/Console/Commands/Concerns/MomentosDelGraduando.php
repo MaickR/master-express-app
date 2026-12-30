@@ -29,6 +29,14 @@ trait MomentosDelGraduando
 
     private int $reciboDeMomento = 0;
 
+    private string $serieDeMomento = 'MOMENTOS';
+
+    /** @return array{0: string, 1: string, 2: string} */
+    private function persona(string $momento): array
+    {
+        return (self::MOMENTOS + self::CON_FOTOS)[$momento];
+    }
+
     private function faltanMomentos(): bool
     {
         return User::query()->where('email', 'graduando-sin-unir@example.invalid')->doesntExist();
@@ -147,7 +155,7 @@ trait MomentosDelGraduando
 
     private function inscribirMomento(string $momento, Evento $evento, ?string $correo = null): int
     {
-        [$nombres, $apellidos, $documento] = self::MOMENTOS[$momento];
+        [$nombres, $apellidos, $documento] = $this->persona($momento);
         $persona = $this->api('administrador', 'graduandos', ['operation_id' => $this->uuid(), 'nombre_completo' => $nombres.' '.$apellidos, 'tipo_documento' => 'TI', 'numero_documento' => $documento,
             'correo' => $correo ?? 'graduando-'.$momento.'@example.invalid', 'telefono' => '30055503'.substr($documento, -2)])['data']['id'];
 
@@ -157,7 +165,7 @@ trait MomentosDelGraduando
     /** La cuenta nace como en el registro. Al autorizar se une sola si coinciden documento y correo. */
     private function cuentaDeMomento(string $momento, #[\SensitiveParameter] string $contrasena): void
     {
-        [$nombres, $apellidos, $documento] = self::MOMENTOS[$momento];
+        [$nombres, $apellidos, $documento] = $this->persona($momento);
         $cuenta = $this->cuenta('graduando-'.$momento, $nombres, $apellidos, $contrasena, ['graduando']);
         $cuenta->forceFill(['telefono' => '30055503'.substr($documento, -2), 'tipo_documento' => 'tarjeta_identidad', 'numero_documento' => $documento])->saveOrFail();
         $this->cuentas['momento-'.$momento] = $cuenta;
@@ -171,7 +179,7 @@ trait MomentosDelGraduando
     {
         $venta = $this->api('vendedor', 'comercial/ventas', ['operation_id' => $this->uuid(), 'registro_id' => $registro, 'paquete_id' => $paquete['paquete_id'], 'revision_paquete' => $paquete['revision']])['venta_id'];
         foreach ($abonos as $indice => $importe) {
-            $abono = $this->api('vendedor', "comercial/ventas/{$venta}/abonos", ['operation_id' => $this->uuid(), 'importe_cop' => (string) $importe, 'serie' => 'MOMENTOS',
+            $abono = $this->api('vendedor', "comercial/ventas/{$venta}/abonos", ['operation_id' => $this->uuid(), 'importe_cop' => (string) $importe, 'serie' => $this->serieDeMomento,
                 'referencia_fisica' => str_pad((string) ++$this->reciboDeMomento, 5, '0', STR_PAD_LEFT), 'medio' => ['Efectivo', 'Transferencia'][$indice % 2]])['abono_id'];
             $this->api('finanzas', "comercial/ventas/{$venta}/abonos/{$abono}/confirmacion", ['operation_id' => $this->uuid()]);
         }
@@ -182,7 +190,7 @@ trait MomentosDelGraduando
     /** @param array{venta_id: string}|array{pedido_id: int} $destino */
     private function avisarPago(string $momento, array $destino, string $valor, string $comprobante, string $medio, bool $pdf = false): int
     {
-        return (int) $this->api('momento-'.$momento, 'mi-graduacion/reportes', $destino + ['valor' => $valor, 'imagen' => $this->comprobanteDeEjemplo($pdf), 'medio' => $medio, 'comprobante' => $comprobante, 'quien_pago' => 'Rosa '.self::MOMENTOS[$momento][1],
+        return (int) $this->api('momento-'.$momento, 'mi-graduacion/reportes', $destino + ['valor' => $valor, 'imagen' => $this->comprobanteDeEjemplo($pdf), 'medio' => $medio, 'comprobante' => $comprobante, 'quien_pago' => 'Rosa '.$this->persona($momento)[1],
             'fecha_pago' => $this->fecha(-1), 'operation_id' => $this->uuid()])['data']['id'];
     }
 
