@@ -54,7 +54,7 @@ Al aprobar una segunda cuenta para una institución que ya existe, Administraci�
 
 ## Graduando
 
-El rol `graduando` no alcanza por sí solo: hace falta una unión activa con una persona del listado y la autorización de uso de datos aceptada. Laravel lo comprueba en cada lectura, escritura y archivo (`PortalGraduando`). Lo ajeno y lo inexistente reciben el mismo mensaje. Las reglas salen del [plan del rol](ME-GRADUANDO.md) y siguen provisionales en las [preguntas 67 a 76](ME-PREGUNTAS-ERNESTO.md#preguntas-del-rol-graduando).
+El rol `graduando` no alcanza por sí solo: hace falta una unión activa con una persona del listado y la autorización de uso de datos aceptada. Laravel lo comprueba en cada lectura, escritura y archivo (`PortalGraduando`). Lo ajeno y lo inexistente reciben el mismo mensaje. Las reglas salen del [plan del rol](ME-GRADUANDO.md) y siguen provisionales en las [preguntas 67 a 78](ME-PREGUNTAS-ERNESTO.md#preguntas-del-rol-graduando).
 
 | Acción | Graduando | Administración | Finanzas | Vendedor |
 | --- | --- | --- | --- | --- |
@@ -67,8 +67,12 @@ El rol `graduando` no alcanza por sí solo: hace falta una unión activa con una
 | Avisar un pago, corregirlo y ver su comprobante | Los suyos, con archivo obligatorio | Los ve con su comprobante, sin decidir | Ve y responde | Solo ve que hay un pago avisado en su venta |
 | Decidir sobre un pago avisado | No | No | Sí. No puede ser quien lo avisó | No |
 | Definir los medios de pago | Los ve para pagar | Sí, con identidad confirmada e historial | No | No |
+| Subir, publicar y retirar fotos | No | Sí, con historial | No | No |
+| Ver y descargar fotos | Las suyas publicadas. Con saldo, solo la muestra | Las ve para revisarlas | No | No |
+| Decir cómo recibe las impresas | Sí, con la compra pagada y hasta «Enviado» | Marca enviado, entregado o devuelto | No | No |
+| Escribir por Ayuda | Sí, y lee la respuesta | Responde y resuelve | No | No |
 
-Ninguna respuesta del portal trae prendas, notas internas, vendedor, comisiones ni datos de otra persona.
+Institución, Taller y Colaborador tampoco ven fotos, envíos ni mensajes. Ninguna respuesta del portal trae prendas, notas internas, vendedor, comisiones ni datos de otra persona.
 
 ## Historial y acceso vigente
 

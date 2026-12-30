@@ -35,8 +35,8 @@ Valen para cualquier pantalla, aviso, correo o descarga, en los siete roles. `te
 
 | Rol | Grupos |
 | --- | --- |
-| Graduando | Inicio · Mis paquetes (Adquiridos, Ver paquetes, Mis pagos) · Mi cuenta (Correo y contraseña, Mis datos, Mi graduación) |
-| Administrador | Inicio · Graduaciones (Eventos, Solicitudes, Instituciones, Asignaciones) · Graduandos (Registros, Por unir, Cuentas de acceso) · Ventas y pagos (Paquetes, Medios de pago, Pagos avisados) · Dinero (Gastos, Resumen) · Taller (Producción, Inventario, Acceso) · Equipo y datos (Cuentas internas, Reportes, Exportar, Comunicaciones, Papelera) |
+| Graduando | Inicio · Mis fotos · Mis paquetes (Adquiridos, Ver paquetes, Mis pagos) · Mi cuenta (Correo y contraseña, Mis datos, Mi graduación) · Ayuda |
+| Administrador | Inicio · Graduaciones (Eventos, Solicitudes, Instituciones, Asignaciones) · Graduandos (Registros, Por unir, Cuentas de acceso, Fotos, Envíos, Mensajes) · Ventas y pagos (Paquetes, Medios de pago, Pagos avisados) · Dinero (Gastos, Resumen) · Taller (Producción, Inventario, Acceso) · Equipo y datos (Cuentas internas, Reportes, Exportar, Comunicaciones, Papelera) |
 | Finanzas | Inicio · Ventas y pagos (Pagos por verificar, Recaudos, Ventas y cartera) · Dinero (Gastos, Conciliación) |
 | Vendedor | Inicio · Graduaciones (Ceremonias, Graduandos) · Ventas y pagos (Catálogo de paquetes, Ventas y recibos, Operaciones pendientes) |
 | Taller | Hoy · Ceremonias · Producción · Bodega (Existencias, Historial, Prendas) |

@@ -19,6 +19,24 @@ El propietario cerró la primera parte con estas reglas. Donde el resto de este 
 
 El detalle está en [Reglas de negocio](ME-BUSINESS-RULES.md#compra-y-pago).
 
+## Cambios de la segunda parte
+
+Mis fotos, envíos, Ayuda y sus correos ya están construidos. El propietario los encargó el 29 de diciembre de 2026 y cambió algunas reglas de este plan. Donde el resto diga otra cosa, valen estas.
+
+- **Menú del graduando:** Inicio, Mis fotos, Mis paquetes, Mi cuenta y Ayuda. En Administración, el grupo Graduandos suma Fotos, Envíos y Mensajes.
+- **Subida directa al almacén** con un enlace temporal. R2 no limita el tamaño desde el enlace, así que el servidor revisa el tipo real y los 25 MB antes de registrar la foto, y borra lo que quedó sin registrar.
+- **La misma foto se guarda una vez** en toda la aplicación, aunque se asigne a varias personas. Se reconoce por su contenido, no por su nombre.
+- **Lote:** varias carpetas nombradas con el documento se asignan solas. Las que no coinciden se listan. Nada se publica sin revisión.
+- **Tres versiones:** liviana, muestra con marca de agua y original. A la original se le quitan ubicación, cámara, fecha y comentarios sin recomprimirla, y conserva la orientación.
+- **Publicar** solo desde el día de la ceremonia y en compras que incluyen fotos digitales. Si la cantidad no coincide, o el paquete no la dice, pide confirmarlo. Avisa también si la foto se tomó otro día.
+- **Retirar** pide motivo y cambia los archivos de lugar: los enlaces que ya se habían entregado dejan de servir al instante.
+- **La descarga se abre una vez** y no se cierra después. Cada enlace se pide con permiso y dura cinco minutos.
+- **Fotos impresas:** la persona elige «Enviar a mi dirección» o «Las recojo». Lo que se recoge pasa de Preparando a Entregado. No se cobra envío.
+- **Aviso «Tus fotos están listas»:** uno al día como máximo. Si la persona no tiene cuenta, va al correo del listado. Si ya vio sus fotos, no se envía y Administración lo lee así.
+- **Cambio de fecha, hora o lugar y cancelación:** correo a los graduandos con cuenta unida.
+- **Límite diario del correo:** lo que no cabe sale después, sin perderse. Lo que falló aparece en Fotos > «No se pudo avisar», con «Volver a avisar».
+- **Cambiar de ceremonia** conserva las fotos. Un registro con fotos no se puede quitar.
+
 ## Decisiones
 
 El propietario decidió lo siguiente el 29 de diciembre de 2026.
@@ -44,7 +62,7 @@ El propietario decidió lo siguiente el 29 de diciembre de 2026.
 
 ## Lo que ya existe y lo que falla
 
-La base sirve y se conserva: registro con código al correo, ingreso, recuperación de contraseña, unión hecha por Administración con historial, y un portal con Inicio y Mi perfil. No existe nada de fotos ni de compras.
+La base sirve y se conserva: registro con código al correo, ingreso, recuperación de contraseña, unión hecha por Administración con historial, y un portal con Inicio y Mi perfil. Al escribir este plan no existía nada de fotos ni de compras.
 
 Leí el código de `feat/institucion` en `7219236`. Las 55 pruebas de graduandos, inscripciones y registro pasan en el servidor. Los dos recorridos de navegador del rol (`graduandos-chrome.mjs` y `registro-graduando.mjs`) no los corrí: exigen un montaje propio, y el primero solo abre el Chrome de Windows.
 
@@ -82,7 +100,7 @@ cuando aparece
 
 ## Pantallas
 
-El menú de la primera parte es Inicio, Mis paquetes y Mi cuenta. Mis fotos y Ayuda llegan con la segunda. Parte de los componentes de Institución. En celular el menú va abajo, al alcance del pulgar.
+El menú es Inicio, Mis fotos, Mis paquetes, Mi cuenta y Ayuda. Parte de los componentes de Institución. En celular el menú va abajo, al alcance del pulgar.
 
 ### Inicio
 
@@ -130,8 +148,8 @@ Cambia celular, correo y contraseña con códigos, sin escribir la contraseña a
 ### Lo que se agrega en Administración
 
 - **Graduandos por unir.** Cada caso con lo que escribió la persona junto a lo del listado, «Unir» y «No es la misma persona». También «Unir las que coinciden», con la cantidad y confirmación.
-- **Fotos**, dentro de cada ceremonia: subir, asignar, publicar y retirar.
-- **Envíos** de fotos físicas: dirección, transportadora, guía y entrega.
+- **Fotos:** se elige la ceremonia y la persona para subir, asignar, publicar y retirar. Listas «Falta subir fotos» y «Pagó y no tiene fotos», con días de espera, y «No se pudo avisar».
+- **Envíos** de fotos físicas: Preparando, Enviado con transportadora y guía, Entregado con quién recibió, y Devuelto con motivo.
 - **Medios de pago:** el QR, la cuenta, el enlace y el WhatsApp que ve el graduando.
 - **Pagos avisados:** los avisos y sus comprobantes, solo para mirar.
 - **Paquetes:** cuántas fotos digitales y físicas trae cada uno, y si se vende en el portal.
@@ -162,12 +180,12 @@ Hoy el contenido de un paquete es texto libre, así que la app no sabe si trae f
 4. **Revisar y publicar.** Antes de confirmar muestra las fotos junto al nombre, la ceremonia y el paquete. Avisa si son más o menos de las que compró.
 5. **Retirar.** Con motivo y botón rojo. Deja de verse al momento, pero la app no puede borrar lo que la persona ya descargó, y lo dice.
 
-| Regla | Valor propuesto |
+| Regla | Valor |
 | --- | --- |
 | Tipos | JPG y PNG. Un archivo de otro tipo se rechaza con su nombre y el motivo. |
 | Tamaño | Hasta 25 MB por foto |
-| Repetidas | La misma foto en la misma persona no se guarda dos veces |
-| Versiones | Una liviana para ver y la original para descargar. Se quita la ubicación GPS de las dos. |
+| Repetidas | La misma foto se guarda una sola vez, aunque sea de varias personas |
+| Versiones | Una liviana para ver, una muestra con marca de agua y la original para descargar. Ninguna lleva ubicación ni datos de la cámara. |
 | Acceso | Privado. Cada enlace dura cinco minutos y el servidor revisa el permiso cada vez. |
 | Sin conexión | No se guardan fotos en el celular por cuenta de la app |
 
@@ -195,13 +213,13 @@ Si una ceremonia deja 300 fotos de 8 MB, ocupa 2,4 GB. El tamaño es un supuesto
 
 Usa la [tarifa de R2](https://developers.cloudflare.com/r2/pricing/) para cuentas nuevas desde enero de 2027: 0,0185 USD por GB al mes. No incluye las copias livianas, que pesan poco.
 
-El correo sí obliga a decidir. El plan gratis de [Resend](https://resend.com/pricing) permite 100 correos al día y una sola ceremonia puede tener más graduandos. Para el lanzamiento hace falta el plan Pro, desde 20 USD al mes y sin límite diario. Mientras tanto, los avisos que no quepan ese día salen al siguiente y el portal los muestra de inmediato.
+El correo sí obliga a decidir. La aplicación ya respeta el límite del plan. El plan gratis de [Resend](https://resend.com/pricing) permite 100 correos al día y una sola ceremonia puede tener más graduandos. Para el lanzamiento hace falta el plan Pro, desde 20 USD al mes y sin límite diario. Mientras tanto, los avisos que no quepan ese día salen al siguiente y el portal los muestra de inmediato.
 
 “Para siempre” también cuesta para siempre: el espacio se acumula cada año. Con estas cifras es poco, pero Ernesto debe saberlo.
 
 ### Envío de fotos físicas
 
-La dirección se pide cuando la compra está pagada: departamento, ciudad, dirección, barrio, indicaciones, quién recibe y su celular. Se puede corregir hasta que Administración marque «Enviado». Quién paga el envío y con qué transportadora lo define Ernesto.
+La dirección se pide cuando la compra está pagada: departamento, ciudad, dirección, barrio, indicaciones, quién recibe y su celular. Se puede corregir hasta que Administración marque «Enviado». Quien no quiere envío elige «Las recojo». Quién paga el envío, con qué transportadora y dónde se recoge lo define Ernesto.
 
 ## Pagos sin integraciones
 
@@ -293,7 +311,7 @@ Solo los necesarios: el código y la recuperación, que ya existen, «Tus fotos 
 | Qué puede pasar | Qué hace la app |
 | --- | --- |
 | Lo mueven de ceremonia | Su venta y sus fotos van con él, y ve el cambio |
-| Lo quitan de la ceremonia | Con cuenta, venta o fotos no se puede quitar directamente. Las fotos se suman a esa regla, que hoy no las conoce. |
+| Lo quitan de la ceremonia | Con cuenta, venta o fotos no se puede quitar directamente. Con fotos subidas no lo quita nadie: hay que moverlo o quitar antes las fotos. |
 | Está en dos ceremonias | Ve las dos, cada una con sus compras y sus fotos |
 | Se graduó del colegio y luego de la universidad | Una persona con dos graduaciones. Cada institución ve solo la suya. |
 | Cancelan con abonos pagados | Ve la cancelación, su compra intacta y a quién escribir. La app no promete devolución. |
@@ -358,18 +376,18 @@ Harán falta migraciones y una dependencia nueva para conectar Laravel con R2 (`
 
 ### Cuándo está terminado
 
-- [ ] Una estudiante del listado crea su cuenta con el mismo correo y ve su ceremonia sin esperar a nadie.
-- [ ] Otra persona con el documento de ella no ve nada.
-- [ ] Un comprobante falso o repetido no baja el saldo ni abre las fotos.
-- [ ] Un cambio de hora aparece en el portal con lo de antes y lo de ahora.
+- [x] Una estudiante del listado crea su cuenta con el mismo correo y ve su ceremonia sin esperar a nadie.
+- [x] Otra persona con el documento de ella no ve nada.
+- [x] Un comprobante falso o repetido no baja el saldo ni abre las fotos.
+- [x] Un cambio de hora aparece en el portal con lo de antes y lo de ahora.
 - [ ] El saldo es idéntico en Graduando, Vendedor, Finanzas y Administración.
-- [ ] Con saldo no se descarga nada, ni con el enlace directo. Al confirmar el último pago, las fotos se abren solas.
-- [ ] Ninguna respuesta del servidor trae prendas, notas internas, vendedor ni datos de otra persona.
+- [x] Con saldo no se descarga nada, ni con el enlace directo. Al confirmar el último pago, las fotos se abren solas.
+- [x] Ninguna respuesta del servidor trae prendas, notas internas, vendedor ni datos de otra persona.
 - [ ] Una persona mayor encuentra y guarda una foto en su celular sin ayuda.
 
 ## Preguntas para Ernesto
 
-No detienen la construcción. Siguen la numeración del proyecto, que va en la 66.
+No detienen la construcción. La lista al día, con la 77 y la 78, está en [Preguntas para Ernesto](ME-PREGUNTAS-ERNESTO.md#preguntas-del-rol-graduando).
 
 | Nº | Pregunta | Mientras tanto |
 | --- | --- | --- |
@@ -415,4 +433,8 @@ Salen de leer `develop` en `d4ee564`. Si el código dice otra cosa, vale el cód
 
 ### Archivos
 
-- QR y comprobantes van a un disco privado elegido por configuración. En local es una carpeta del equipo; en producción será R2, porque el disco de Railway no es para guardar archivos. Se entregan por una ruta que revisa el permiso cada vez.
+- QR, comprobantes y fotos van a un disco privado elegido por configuración (`ME_ARCHIVOS_DISCO`). En local es una carpeta del equipo; en producción será R2, porque el disco de Railway no es para guardar archivos. Las variables y la regla CORS están en el [README](../../README.md#almacén-de-archivos).
+- QR y comprobantes se entregan por una ruta que revisa el permiso cada vez. Las fotos, con un enlace firmado de cinco minutos que el servidor da solo después de revisarlo.
+- Las fotos se preparan en la cola `fotos`, con su propio trabajador: una de 25 MB necesita más memoria y tiempo que un correo.
+- La limpieza de subidas sin terminar, fotos sin dueño y descargas viejas corre con la agenda de Laravel.
+- Volver a cargar los datos de prueba desde cero no borra del disco los archivos de fotos anteriores.

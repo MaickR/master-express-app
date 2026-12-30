@@ -127,11 +127,47 @@ Se definen en `apps/api/.env`; la [plantilla](apps/api/.env.example) trae los va
 | `ME_GRADUANDOS_HABILITADOS` | Registros de graduandos | `false` |
 | `ME_CATALOGO_PAQUETES_HABILITADO` | Catálogo de paquetes | `false` |
 | `ME_COMERCIAL_HABILITADO` | Vendedor, Finanzas, asignaciones y ventas | `false` |
-| `ME_ARCHIVOS_DISCO` | Disco privado de los QR y los comprobantes | `local` |
+| `ME_ARCHIVOS_DISCO` | Almacén privado de los QR, los comprobantes y las fotos: `local` o `r2` | `local` |
 | `ME_GASTOS_HABILITADOS` | Gastos, sus pagos y la conciliación | `false` |
 | `ME_TALLER_HABILITADO` | Taller | `true` |
 | `ME_CORREO_AVISOS_ADMIN` | Correo que recibe los avisos a Master Express: registro de institución, graduación nueva, cambio de fecha y cancelación | Vacío: no se envían |
 | `ME_WHATSAPP_INSTITUCIONES` | Botón de WhatsApp en las solicitudes de la institución. Es el número, solo dígitos y con el 57 | Vacío: el botón no sale |
+
+### Almacén de archivos
+
+Con `ME_ARCHIVOS_DISCO=local` todo queda en `apps/api/storage/app/private`. No hace falta abrir ninguna cuenta. Con `r2` va a un depósito privado de Cloudflare R2 y estas variables son obligatorias:
+
+| Variable | Qué es |
+| --- | --- |
+| `ME_R2_CUENTA` | Identificador de la cuenta de Cloudflare |
+| `ME_R2_DEPOSITO` | Nombre del depósito, sin acceso público |
+| `ME_R2_LLAVE` y `ME_R2_SECRETO` | Clave de R2 con lectura y escritura solo en ese depósito |
+
+El navegador sube cada foto directo al depósito, así que el depósito debe aceptar la dirección de la web. Guarde esta regla como `cors.json`, con la dirección real, y aplíquela con `npx wrangler r2 bucket cors set <depósito> --file cors.json`, o péguela en el panel de Cloudflare:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://la-direccion-de-la-web"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["Content-Type"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+Cambiar de almacén no mueve los archivos que ya existen.
+
+Las fotos necesitan las extensiones `gd`, `zip` y `exif` de PHP. Si falta alguna, el lanzador dice cuál y cómo encenderla. Fuera del lanzador hacen falta tres procesos además de la API, desde `apps/api`:
+
+| Proceso | Comando |
+| --- | --- |
+| Correos | `php artisan queue:work database --queue=<colas de correo> --tries=1 --timeout=30` |
+| Fotos | `php -d memory_limit=1024M artisan queue:work fotos --queue=fotos --tries=2 --timeout=600 --memory=1024` |
+| Agenda | `php artisan schedule:work` |
+
+Las colas de correo están en [dev-local.mjs](scripts/dev-local.mjs).
 
 Para preparar una instalación nueva, un aprovisionador autorizado verifica que los dos esquemas estén libres, los crea y asigna cuentas locales distintas con permisos por esquema. Aplique las migraciones desde `apps/api/` con permisos DDL temporales y solo tras confirmar servidor y esquema. Retire esos permisos al finalizar.
 
@@ -150,13 +186,13 @@ Desde la raíz:
 | `composer --working-dir=apps/api test` | API sin SQL |
 | `npm run test:mysql` | API con MySQL: cada clase sobre una base temporal recién sembrada |
 | `npm run test:mysql -- Taller` | Solo las clases cuyo nombre contiene ese texto |
-| `node --test tests/reglas-visibles.mjs tests/taller-pendientes.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel.mjs tests/nit.mjs tests/institucion.mjs tests/listado-institucion.mjs tests/correo-de-pruebas.mjs tests/graduando-portal.mjs tests/pagos-portal.mjs` | Lógica del frontend, sin navegador |
+| `node --test tests/reglas-visibles.mjs tests/taller-pendientes.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel.mjs tests/nit.mjs tests/institucion.mjs tests/listado-institucion.mjs tests/correo-de-pruebas.mjs tests/graduando-portal.mjs tests/pagos-portal.mjs tests/fotos.mjs` | Lógica del frontend, sin navegador |
 
 `npm run test:mysql` necesita PHP y los programas de MySQL 8.4, no un servidor encendido ni un `.env.testing`. Crea instancias propias en puertos libres y en la carpeta temporal, siembra, corre y las borra al terminar; no se conecta a ninguna instancia existente. Si no encuentra `mysqld`, indique su carpeta en `ME_MYSQL_BIN`. `ME_PRUEBAS_CARRILES` cambia cuántas instancias corren a la vez.
 
 ### Pruebas en navegador
 
-Ejecute cada comando con la ruta al ejecutable de Chrome o Edge. Las suites usan datos ficticios. `interfaz-base` no necesita servicios. Para `autenticacion`, inicie Vite en `127.0.0.1:5173` y sirva Laravel en `127.0.0.1:8000` con `--env=testing`, `DB_CONNECTION=mysql_pruebas`, `SESSION_DRIVER=database` y `CACHE_LIMITER=database`. Use una `APP_KEY` exclusiva de QA compartida por la API y el trabajador de correo, y configure los orígenes locales de CORS y Sanctum descritos en el [contrato de autenticación](docs/engineering/AUTENTICACION.md). La suite crea y elimina cuentas ficticias en MySQL aislado y utiliza un sumidero SMTP local.
+Ejecute cada comando con la ruta al ejecutable de Chrome o Edge. Las suites usan datos ficticios. `interfaz-base` no necesita servicios. Para `autenticacion`, inicie Vite en `127.0.0.1:5173` y sirva Laravel en `127.0.0.1:8000` con `--env=testing`, `DB_CONNECTION=mysql_pruebas`, `SESSION_DRIVER=database` y `CACHE_LIMITER=database`. Use una `APP_KEY` exclusiva de QA compartida por la API y el trabajador de correo, y configure los orígenes locales de CORS y Sanctum descritos en el [contrato de autenticación](docs/engineering/AUTENTICACION.md). La suite crea y elimina cuentas ficticias en MySQL aislado y utiliza un sumidero SMTP local. Para revisar la compilación servida en otro puerto, indique `ME_QA_WEB` y dé a la API ese mismo origen en `ME_QA_SPA_URL`, o los enlaces de los correos abrirán el puerto 5173.
 
 Verifique que el proceso HTTP use `masterexpress_control_test` antes de ejecutar la suite. El lanzador habitual usa la base de desarrollo y las cuentas creadas por la suite quedan en la base de pruebas. El endpoint de salud comprueba que Laravel responde. Compruebe además que `/sanctum/csrf-cookie` devuelve `204` para validar que la instancia puede emitir cookies. Reserve la cola de recuperación para la ejecución de QA y mantenga la misma clave de cifrado hasta que terminen sus trabajos.
 

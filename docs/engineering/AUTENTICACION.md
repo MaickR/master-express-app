@@ -88,7 +88,7 @@ En local se usan únicamente destinatarios `@example.invalid`, el transporte `ar
 | Master Express (`ME_CORREO_AVISOS_ADMIN`) | Registro de institución, graduación nueva, cambio de fecha y cancelación |
 | Institución | Código, invitación o activación, solicitud recibida, aprobada, no aprobada con motivo y «falta un dato» |
 | Representante principal y encargado de la sede | Cambio directo de fecha, hora o lugar, o cancelación, hecho por Administración sin una solicitud (`AvisarCambioDirecto`) |
-| Graduando | Código de registro, «ya tienes cuenta» y recuperación |
+| Graduando | Código de registro, «ya tienes cuenta», recuperación, «tus fotos están listas» (uno al día como máximo), cambio de fecha, hora o lugar, y cancelación (`EnviarAvisoAGraduando`) |
 | Cualquier cuenta con buzón | Código para la contraseña, códigos para el correo y aviso al correo anterior |
 
 Los listados, los borradores y las consultas no envían correo: se responden en el portal. Si un aviso de registro o invitación no logró conectarse con el servicio, Administración puede enviarlo otra vez. Si la conexión se cortó a mitad del envío, no se ofrece repetirlo porque pudo llegar.

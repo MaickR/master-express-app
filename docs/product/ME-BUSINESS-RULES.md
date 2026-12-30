@@ -40,7 +40,7 @@ Mientras Ernesto responde las [preguntas 54 a 64](ME-PREGUNTAS-ERNESTO.md#pregun
 
 ## Graduando, provisional
 
-Mientras Ernesto responde las [preguntas 67 a 76](ME-PREGUNTAS-ERNESTO.md#preguntas-del-rol-graduando):
+Mientras Ernesto responde las [preguntas 67 a 78](ME-PREGUNTAS-ERNESTO.md#preguntas-del-rol-graduando):
 
 - Una cuenta tiene un graduando. La excepción es la misma persona repetida con el mismo número de documento, y solo la une Administración. Un par separado o descartado no vuelve a unirse solo.
 - Un pago avisado no es un abono: no cambia el saldo, lo abonado, lo pendiente por verificar ni el máximo. Está en verificación, le falta un dato, se confirmó o no llegó.
@@ -52,6 +52,19 @@ Mientras Ernesto responde las [preguntas 67 a 76](ME-PREGUNTAS-ERNESTO.md#pregun
 - El aviso de pago lleva siempre la foto o el PDF del comprobante. Administración lo consulta sin poder decidir; solo Finanzas confirma.
 - Un graduando con pedido abierto o pago sin resolver cuenta como comprometido: solo Administración lo quita o lo mueve.
 - Las cantidades de fotos se guardan en la venta con el resto del contenido. En paquetes y ventas anteriores están sin definir, que no es cero.
+
+## Fotos, envíos y Ayuda
+
+Decisión del propietario del 29 de diciembre de 2026. Laravel la aplica en cada lectura y escritura; el detalle está en el [plan del rol](ME-GRADUANDO.md#cambios-de-la-segunda-parte).
+
+- Solo Administración sube, publica y retira. Nada se publica sin revisar las fotos junto al nombre, la ceremonia y el paquete.
+- Se publica en compras que incluyen fotos digitales y desde el día de la ceremonia. Con cantidad distinta o sin definir hay que confirmarlo.
+- Con saldo, el graduando ve una muestra con marca de agua. La descarga se abre con la compra pagada y confirmada por Finanzas, compra por compra, y no vuelve a cerrarse.
+- Retirar exige motivo, surte efecto al instante y queda registrado. No borra lo que la persona ya descargó.
+- Las impresas se piden con la compra pagada. La forma de recibirlas se corrige hasta «Enviado», y otra vez si el envío se devuelve. No se cobra envío.
+- Cambiar a alguien de ceremonia conserva sus fotos. No se puede quitar un registro con fotos.
+- Un mensaje de Ayuda tiene número y estado: Enviada, Respondida o Resuelta. «Un pago no aparece» exige el número del recibo.
+- «Tus fotos están listas» sale una vez al día como máximo. Lo que no cabe en el límite diario del correo sale después.
 
 ## Compra y pago
 
