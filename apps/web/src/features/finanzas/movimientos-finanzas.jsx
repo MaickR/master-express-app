@@ -76,6 +76,7 @@ function Filtros({ recibos, filtros, aplicar, invalidar }) {
       <label>Estado<select name="atencion" defaultValue={filtros.atencion} className={selector}>
         <option value="">Todas las ventas</option><option value="saldo-pendiente">Con saldo</option>
         <option value="abonos-por-confirmar">Con abonos por verificar</option><option value="pagada">Pagadas</option>
+        <option value="en-canceladas">En ceremonias canceladas</option>
       </select></label>
     </>}
     <label>{recibos ? 'Registro' : 'Venta'} · Desde<CampoFecha name="desde" defaultValue={filtros.desde} /></label>
@@ -140,7 +141,8 @@ function Listado({ nav, recibos }) {
     return recibos ? [boton, <span key="persona" className="font-semibold">{fila.nombre || 'Sin nombre'}<span className={apoyo}>{fila.ceremonia}</span></span>,
       fila.vendedor || 'Sin vendedor', fila.medio, fechaColombiana(fila.created_at), formatoCOP(fila.importe_cop), <Estado key="estado" recibo={fila} />] :
       [boton, <span key="autor">{fila.origen === 'portal' ? 'Portal' : <>Vendedor<span className={apoyo}>{fila.vendedor}</span></>}</span>,
-        formatoCOP(fila.precio_cop), formatoCOP(fila.pago_reportado?.importe_cop ?? '0'), formatoCOP(fila.abonado_cop), formatoCOP(fila.recaudado_cop), formatoCOP(fila.saldo_cop)];
+        formatoCOP(fila.precio_cop), formatoCOP(fila.pago_reportado?.importe_cop ?? '0'), formatoCOP(fila.abonado_cop), formatoCOP(fila.recaudado_cop),
+        <span key="saldo">{formatoCOP(fila.saldo_cop)}{fila.cancelada && fila.saldo_cop !== '0' && <span className={apoyo}>En ceremonia cancelada</span>}</span>];
   }
   return <div className="space-y-4">
     <Filtros filtros={filtros} recibos={recibos} invalidar={invalidar}
@@ -233,7 +235,7 @@ function FichaRecibo({ venta, nav, volver, flujo }) {
             <Dato nombre="Total vendido">{formatoCOP(venta.precio_cop)}</Dato>
             <Dato nombre="Recaudo confirmado">{formatoCOP(venta.recaudado_cop)}</Dato>
             <Dato nombre="Por verificar">{formatoCOP(venta.por_verificar_cop)}</Dato>
-            <Dato nombre="Saldo por cobrar">{formatoCOP(venta.saldo_cop)}</Dato></dl>
+            <Dato nombre={venta.cancelada ? 'En ceremonia cancelada' : 'Saldo por cobrar'}>{formatoCOP(venta.saldo_cop)}</Dato></dl>
           <Lineas venta={venta} contenida />
           {!desdeVenta && <Button variant="link" className="w-full" id="ver-venta" onClick={() => nav.abrir('ventas', { venta: venta.id }, 'ver-venta')}>
             <ArrowRight aria-hidden />Ver venta</Button>}

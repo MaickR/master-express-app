@@ -97,7 +97,7 @@ Si el equipo tiene registrada la instancia de aceptación, `npm run dev:local` l
 
 ### Backend Laravel
 
-Requiere PHP 8.3 o posterior y Composer 2. Desde la raíz, en PowerShell:
+Requiere PHP 8.4.1 o posterior y Composer 2. Desde la raíz, en PowerShell:
 
 ```powershell
 Set-Location apps/api

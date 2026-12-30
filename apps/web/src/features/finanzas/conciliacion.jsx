@@ -266,7 +266,8 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
       </Caja>}
       <Caja id="corte-cartera" titulo="Cartera al corte" ayuda={<AyudaModulo id="corte-cartera" />}>
         <Fila nombre="Saldo acumulado" valor={formatoCOP(datos.cartera_cop)} fuerte />
-        <p className="pt-2 text-muted-foreground">Incluye las ventas anteriores al período que aún tenían saldo al cierre del día seleccionado.</p>
+        <Fila nombre="En ceremonias canceladas" valor={formatoCOP(datos.cartera_cancelada_cop)} />
+        <p className="pt-2 text-muted-foreground">Incluye las ventas anteriores al período que aún tenían saldo al cierre del día seleccionado. Lo de ceremonias canceladas va aparte y no suma.</p>
       </Caja>
       {!soloCartera && <Caja id="corte-gastos" titulo="Control de gastos" ayuda={<AyudaModulo id="corte-gastos" />}>
         <Fila nombre="Gastos vigentes" valor={formatoCOP(datos.gastos_registrados_cop)} />

@@ -103,6 +103,49 @@ class ConciliacionFinanzasTest extends CasoMySql
         $this->assertSame(['corte' => '2026-12-13', 'zona' => 'America/Bogota'], ['corte' => $dos['corte'], 'zona' => $dos['zona']]);
     }
 
+    public function test_el_saldo_de_ceremonias_canceladas_va_aparte_con_la_misma_cifra_en_todos_los_roles(): void
+    {
+        $viva = $this->venta($this->qa['asignada'], 200000, '2026-12-10 10:00:00');
+        $this->abono($viva, 100000, '2026-12-10 11:00:00', '2026-12-10 12:00:00');
+        $venta = $this->venta($this->qa['registroHistorico'], 300000, '2026-12-10 10:00:00');
+        $this->abono($venta, 150000, '2026-12-10 11:00:00', '2026-12-10 12:00:00');
+        $a = $this->qa['cuentas']['a'];
+        $antes = $this->corte([]);
+        $this->assertSame(['250000', '0'], [$antes['cartera_cop'], $antes['cartera_cancelada_cop']]);
+
+        $evento = DB::table('registros')->join('ceremonias', 'ceremonias.id', '=', 'registros.ceremonia_id')
+            ->where('registros.id', $this->qa['registroHistorico']->id)->value('ceremonias.evento_id');
+        DB::table('eventos')->where('id', $evento)->update(['cancelado_en' => $this->bogota('2026-12-13 09:00:00')]);
+        $hoy = $this->corte([]);
+        $this->assertSame(['100000', '150000'], [$hoy['cartera_cop'], $hoy['cartera_cancelada_cop']]);
+        // Cancelar no cambia lo vendido ni lo recaudado, y un corte anterior queda como estaba.
+        $this->assertSame([$antes['vendido_cop'], $antes['recaudado_cop']], [$hoy['vendido_cop'], $hoy['recaudado_cop']]);
+        $this->assertSame(['250000', '0'], array_values($this->cifras($this->corte(['hasta' => '2026-12-12']), ['cartera_cop', 'cartera_cancelada_cop'])));
+
+        $this->getJson('/api/comercial/panel-finanzas')->assertOk()->assertJsonPath('cartera',
+            ['pendientes' => 1, 'canceladas' => 1, 'saldo_cop' => '100000', 'saldo_cancelado_cop' => '150000']);
+        foreach (['admin', 'finanzas'] as $rol) {
+            $this->actingAs($this->qa['cuentas'][$rol])->getJson('/api/comercial/resumen')->assertOk()
+                ->assertJsonPath('saldo_cop', '100000')->assertJsonPath('saldo_cancelado_cop', '150000');
+            $this->getJson('/api/comercial/origenes')->assertJsonPath('total.saldo_cop', '100000')->assertJsonPath('total.saldo_cancelado_cop', '150000');
+            $informe = $this->getJson('/api/comercial/ventas/informe')->assertOk()->assertJsonPath('totales.saldo_cancelado_cop', '150000')->json('filas');
+            $this->assertSame([$venta => true, $viva => false], collect($informe)->pluck('cancelada', 'id')->sortDesc()->all());
+        }
+        $this->getJson('/api/comercial/ventas?historial=1&atencion=saldo-pendiente')->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $viva);
+        $this->getJson('/api/comercial/ventas?historial=1&atencion=en-canceladas')->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $venta)
+            ->assertJsonPath('data.0.cancelada', true)->assertJsonPath('data.0.saldo_cop', '150000');
+        $this->actingAs($a)->getJson('/api/comercial/panel-vendedor')->assertOk()
+            ->assertJsonPath('cartera.saldo_cop', '100000')->assertJsonPath('cartera.saldo_cancelado_cop', '150000')->assertJsonPath('cartera.maximo_cop', '100000');
+        // Otro vendedor no ve ninguna de las dos cifras.
+        $this->actingAs($this->qa['cuentas']['vacio'])->getJson('/api/comercial/panel-vendedor')->assertOk()
+            ->assertJsonPath('cartera.saldo_cop', '0')->assertJsonPath('cartera.saldo_cancelado_cop', '0');
+        $this->getJson(self::CORTE)->assertForbidden();
+        // Todas las filas del listado llevan verdadero o falso: con 0 y 1 la web lo rechaza entero.
+        $this->venta($this->qa['asignada'], 1000, '2026-12-11 10:00:00');
+        $marcas = $this->actingAs($this->qa['cuentas']['finanzas'])->getJson('/api/comercial/ventas?historial=1')->assertOk()->json('data.*.cancelada');
+        $this->assertEqualsCanonicalizing(['boolean', 'boolean', 'boolean'], array_map(gettype(...), $marcas));
+    }
+
     public function test_limites_de_medianoche_en_bogota_para_instantes_y_fechas_civiles(): void
     {
         $filtro = ['ceremonia_id' => $this->qa['principal']->id];

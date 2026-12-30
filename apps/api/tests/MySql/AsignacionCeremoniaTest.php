@@ -165,6 +165,23 @@ class AsignacionCeremoniaTest extends CasoMySql
         $this->assertSame(1, DB::table('autorizaciones_ceremonia')->where('ceremonia_id', $qa['principal']->id)->count());
     }
 
+    public function test_atendido_es_quien_tiene_vendedor_propio_o_de_su_ceremonia(): void
+    {
+        config(['comercial.habilitado' => true]);
+        $qa = $this->escenario();
+        $ruta = '/api/comercial/asignaciones?ceremonia_id='.$qa['principal']->id;
+        // Solo la asignación individual.
+        $antes = $this->actingAs($qa['admin'])->getJson($ruta)->assertOk()->json('totales');
+        $this->assertSame([3, 1, 2], array_values($antes));
+        $cambio = fn (bool $asignar): array => ['ceremonia_id' => $qa['principal']->id, 'cambios' => [['vendedor_id' => $qa['a']->id, 'asignar' => $asignar]]];
+        $this->postJson('/api/comercial/asignaciones/ceremonias', $cambio(true))->assertOk();
+        $this->assertSame([3, 3, 0], array_values($this->getJson($ruta)->json('totales')));
+        // Retirar la autorización devuelve la cuenta anterior, y la de una ceremonia no cubre a otra.
+        $this->postJson('/api/comercial/asignaciones/ceremonias', $cambio(false))->assertOk();
+        $this->assertSame($antes, $this->getJson($ruta)->json('totales'));
+        $this->actingAs($qa['a'])->getJson($ruta)->assertForbidden();
+    }
+
     public function test_la_misma_asignacion_no_se_duplica(): void
     {
         config(['comercial.habilitado' => true]);

@@ -90,7 +90,7 @@ function Listado({ actorId }) {
         {fila.nombre && <AvatarIniciales nombre={fila.nombre} />}
         <div className="min-w-0 flex-1 space-y-1"><h2 className="font-heading text-lg font-semibold">{fila.nombre ?? 'Inscripción no disponible'}</h2></div>
         <EstadoOperativo tono={fila.saldo_cop === '0' ? 'exito' : 'aviso'}>
-          {fila.saldo_cop === '0' ? 'Recaudo confirmado' : fila.por_verificar_cop !== '0' ? 'Abonos por verificar' : 'Saldo pendiente'}
+          {fila.saldo_cop === '0' ? 'Recaudo confirmado' : fila.cancelada ? 'Ceremonia cancelada' : fila.por_verificar_cop !== '0' ? 'Abonos por verificar' : 'Saldo pendiente'}
         </EstadoOperativo>
       </div>
       <div className="space-y-1">
@@ -100,7 +100,7 @@ function Listado({ actorId }) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
         <dl className="flex flex-wrap gap-x-8 gap-y-2 tabular-nums">
           <div><dt>Total vendido</dt><dd className="font-semibold">{formatoCOP(fila.precio_cop)}</dd></div>
-          <div><dt>Saldo por recaudar</dt><dd className="font-semibold">{formatoCOP(fila.saldo_cop)}</dd></div>
+          <div><dt>{fila.cancelada ? 'En ceremonia cancelada' : 'Saldo por recaudar'}</dt><dd className="font-semibold">{formatoCOP(fila.saldo_cop)}</dd></div>
         </dl>
         <PagoReportado pago={fila.pago_reportado} />
         <Button asChild variant="outline"><Link to={rutaVendedor('ventas', { venta_id: fila.id })}

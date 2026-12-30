@@ -47,6 +47,7 @@ export function Ventas({ actorId, periodo = {}, atencion = '', alFiltrarAtencion
           <option value="">Todas las ventas</option>
           <option value="saldo-pendiente">Ventas con saldo pendiente</option>
           <option value="abonos-por-confirmar">Ventas con abonos por confirmar</option>
+          <option value="en-canceladas">Ventas en ceremonias canceladas</option>
         </select>
       </label>}
     </div>
@@ -90,7 +91,7 @@ function ResultadosVentas({ actorId, periodo, atencion, autor }) {
           <Autoria fila={fila} />
           <span className="block text-sm">{fechaColombiana(fila.created_at)}{fila.folio ? ' · ' + fila.folio : ''}</span>
         </span>
-        <span className="text-sm tabular-nums">Avisado {formatoCOP(fila.pago_reportado?.importe_cop ?? '0')} · Registrado {formatoCOP(fila.abonado_cop)} · Confirmado {formatoCOP(fila.recaudado_cop)} · <strong>Saldo {formatoCOP(fila.saldo_cop)}</strong></span>
+        <span className="text-sm tabular-nums">Avisado {formatoCOP(fila.pago_reportado?.importe_cop ?? '0')} · Registrado {formatoCOP(fila.abonado_cop)} · Confirmado {formatoCOP(fila.recaudado_cop)} · <strong>{fila.cancelada ? 'En ceremonia cancelada' : 'Saldo'} {formatoCOP(fila.saldo_cop)}</strong></span>
       </button>)}
       <Paginador pagina={pagina} ultima={lista.data.last_page} cambiar={n => { cambiar(n); seleccionar(null); }} /></>}
     {venta && <section aria-label="Detalle de venta" tabIndex={-1} ref={panel} className="scroll-mt-20 rounded-xl border bg-card p-4 space-y-4 [overflow-wrap:anywhere] [&_button]:min-h-11">

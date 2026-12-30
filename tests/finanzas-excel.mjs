@@ -18,7 +18,7 @@ const corte = {
   disponible: true, corte: '2026-12-10', zona: 'America/Bogota', generado_en: '2026-12-14T12:00:00-05:00',
   filtros: { desde: '2026-12-10', hasta: '2026-12-10', institucion_id: '7' },
   ventas: 0, vendido_cop: '0', abonado_cop: '20000', recaudado_cop: '20000', abonos_pendientes: 0, por_confirmar_cop: '0',
-  cartera_cop: '12345678901234567890', gastos_registrados_cop: '0', gastos_anulados_cop: '0', gastos_pendientes_cop: '0',
+  cartera_cop: '12345678901234567890', cartera_cancelada_cop: '150000', gastos_registrados_cop: '0', gastos_anulados_cop: '0', gastos_pendientes_cop: '0',
   gastos_pagados_cop: '75000', resultado_caja_cop: '-55000',
 };
 
@@ -39,7 +39,7 @@ assert.equal(fila('Resultado de caja')[1], -55000);
 const caja = completo.hoja['B' + (completo.registros.indexOf(fila('Resultado de caja')) + 1)];
 assert.equal(caja.t, 'n');
 assert.equal(caja.z, formatoPeso);
-assert.equal(completo.hoja['!autofilter'].ref, 'A1:C13');
+assert.equal(completo.hoja['!autofilter'].ref, 'A1:C14');
 assert.ok(completo.hoja['!cols'].length >= 3);
 assert.ok(completo.hoja['!cols'].every(columna => (columna.wch ?? columna.width) >= 12));
 assert.equal(completo.hoja['!freeze'], undefined);
@@ -48,7 +48,7 @@ assert.equal(fila('Gastos pagados')[1], 75000);
 assert.equal(fila('Cartera al corte')[1], '12345678901234567890');
 assert.equal(completo.hoja['B' + (completo.registros.indexOf(fila('Cartera al corte')) + 1)].t, 's');
 assert.equal(fila('Ventas registradas')[1], 0);
-assert.equal(completo.registros.length, 13);
+assert.equal(completo.registros.length, 14);
 assert.equal(completo.resumen.Informe, 'Conciliación operativa');
 assert.equal(completo.resumen['Generado en Bogotá'], '14 de diciembre de 2026 a las 12:00 p. m.');
 assert.equal(completo.resumen['Hasta y fecha de corte'], '10 de diciembre de 2026');
@@ -60,7 +60,8 @@ assert.equal(nombreArchivoCorte({ ...corte, filtros: { hasta: '2026-12-10' } }, 
 assert.equal(nombreArchivoCorte({ ...corte, corte: '2026-12-10', filtros: { desde: '2026-11-01' } }, false), 'reporte_conciliacion_del_1_noviembre_2026_al_10_diciembre_2026.xlsx');
 
 const cartera = abrir(libroCorte({ ...corte, filtros: { hasta: '2026-12-10' } }, true, importeMoneda));
-assert.equal(cartera.registros.length, 2);
+assert.equal(cartera.registros.length, 3);
+assert.deepEqual(cartera.registros[2].slice(0, 2), ['En ceremonias canceladas', 150000]);
 assert.deepEqual(cartera.registros[1].slice(0, 2), ['Cartera al corte', '12345678901234567890']);
 assert.equal(cartera.resumen.Desde, 'Sin fecha inicial, incluye la historia anterior');
 assert.equal(cartera.resumen.Informe, 'Cartera al corte');

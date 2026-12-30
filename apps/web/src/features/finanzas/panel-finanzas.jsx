@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Banknote, ChevronRight, CircleCheck, FileSpreadsheet, Home, Landmark, Receipt, RefreshCw, Scale, ShoppingBag, Wallet } from 'lucide-react';
+import { ArrowLeft, Banknote, CalendarX2, ChevronRight, CircleCheck, FileSpreadsheet, Home, Landmark, Receipt, RefreshCw, Scale, ShoppingBag, Wallet } from 'lucide-react';
 import PanelOperativo from '@/shared/components/PanelOperativo';
 import IndicadoresPanel from '@/shared/components/IndicadoresPanel';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
@@ -103,6 +103,8 @@ function Inicio({ identidad, consulta, portal, impedimento, reintentar, retorno 
             ayuda="Pagos pendientes de registro" importe={datos.gastos.pendiente_cop} destino={rutaFinanzas('gastos')} />}
           <Tarea icono={Wallet} cartera cantidad={datos.cartera.pendientes} singular="venta con saldo" plural="ventas con saldo"
             ayuda="Cartera actual" importe={datos.cartera.saldo_cop} destino={rutaFinanzas('ventas', { atencion: 'saldo-pendiente' })} />
+          {datos.cartera.canceladas > 0 && <Tarea icono={CalendarX2} cartera cantidad={datos.cartera.canceladas} singular="venta en ceremonias canceladas" plural="ventas en ceremonias canceladas"
+            ayuda="Su saldo no suma en la cartera" importe={datos.cartera.saldo_cancelado_cop} destino={rutaFinanzas('ventas', { atencion: 'en-canceladas' })} />}
         </div>
       </section>
       <section className="space-y-3">

@@ -40,6 +40,23 @@ class AdminCoreTest extends CasoMySql
         Queue::fake();
     }
 
+    public function test_recorrer_las_pantallas_no_agota_el_cupo_de_otro_modulo(): void
+    {
+        foreach (['/api/administracion/resumen', '/api/comercial/resumen', '/api/administracion/actividad', '/api/administracion/instituciones', '/api/administracion/gastos/total'] as $ruta) {
+            for ($vez = 0; $vez < 12; $vez++) {
+                $this->assertNotSame(429, $this->getJson($ruta)->getStatusCode(), $ruta);
+            }
+        }
+        $this->getJson('/api/administracion/cuentas')->assertOk();
+        $this->getJson('/api/mi-perfil')->assertOk();
+        // Cada escritura conserva su tope y no lo gastan las lecturas.
+        for ($vez = 0; $vez < 30; $vez++) {
+            $this->postJson('/api/administracion/cuentas', [])->assertUnprocessable();
+        }
+        $this->postJson('/api/administracion/cuentas', [])->assertTooManyRequests()->assertHeader('Retry-After');
+        $this->getJson('/api/administracion/cuentas')->assertOk();
+    }
+
     public function test_perfil_persiste_sin_cambiar_id_roles_correo_clave_ni_historial(): void
     {
         $id = $this->principal->id;

@@ -43,37 +43,41 @@ use App\Http\Middleware\VerificarCuentaDeConsulta;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth:web', VerificarCuentaDeConsulta::class, 'throttle:100,1'])->prefix('comercial')->controller(ComercialController::class)->group(function (): void {
-    Route::get('/conciliacion/ambitos', [ConciliacionController::class, 'ambitos']);
-    Route::get('/conciliacion', ConciliacionController::class);
-    Route::get('/asignaciones', [AsignacionesComercialesController::class, 'index']);
-    Route::post('/asignaciones', [AsignacionesComercialesController::class, 'actualizar']);
-    Route::get('/asignaciones/ceremonias', [AsignacionesComercialesController::class, 'ceremonias']);
-    Route::post('/asignaciones/ceremonias', [AsignacionesComercialesController::class, 'actualizarCeremonia']);
-    Route::get('/asignaciones/revisiones', [AsignacionesComercialesController::class, 'revisiones']);
-    Route::post('/asignaciones/revisiones/{revision}', [AsignacionesComercialesController::class, 'resolverRevision'])->whereNumber('revision');
-    Route::get('/gastos/pendientes', [PagosGastosController::class, 'index']);
-    Route::get('/gastos/propios', [PagosGastosController::class, 'propios']);
-    Route::post('/gastos/{gasto}/pago', [PagosGastosController::class, 'confirmar'])->whereUuid('gasto');
-    Route::get('/resumen', 'resumen');
-    Route::get('/origenes', 'origenes');
-    Route::get('/panel-finanzas', 'panelFinanzas');
-    Route::get('/panel-vendedor', 'panelVendedor');
-    Route::get('/ceremonias', 'ceremonias');
-    Route::get('/copia-vendedor', 'copiaVendedor');
-    Route::get('/ceremonias/{ceremonia}', 'ceremonia')->whereNumber('ceremonia');
-    Route::get('/inscripciones', 'inscripciones');
-    Route::post('/inscripciones/alta-operativa', [AltasOperativasController::class, 'store'])->middleware('throttle:30,1');
-    Route::get('/inscripciones/alta-operativa/{operacion}', [AltasOperativasController::class, 'show'])->whereUuid('operacion');
-    Route::get('/inscripciones/{registro}', 'inscripcion')->whereNumber('registro');
-    Route::get('/ventas', 'index');
-    Route::get('/recibos', 'recibos');
-    Route::get('/ventas/informe', 'informe');
-    Route::post('/ventas', 'operar');
-    Route::get('/ventas/{venta}', 'show')->whereUuid('venta');
-    Route::post('/ventas/{venta}/segunda-copia', 'autorizarCopia')->whereUuid('venta');
-    Route::post('/ventas/{venta}/abonos', 'operar')->whereUuid('venta');
-    Route::post('/ventas/{venta}/abonos/{abono}/confirmacion', 'operar')->whereUuid(['venta', 'abono']);
+Route::middleware(['auth:web', VerificarCuentaDeConsulta::class])->prefix('comercial')->controller(ComercialController::class)->group(function (): void {
+    Route::middleware('throttle:180,1,comercial-lectura:')->group(function (): void {
+        Route::get('/conciliacion/ambitos', [ConciliacionController::class, 'ambitos']);
+        Route::get('/conciliacion', ConciliacionController::class);
+        Route::get('/asignaciones', [AsignacionesComercialesController::class, 'index']);
+        Route::get('/asignaciones/ceremonias', [AsignacionesComercialesController::class, 'ceremonias']);
+        Route::get('/asignaciones/revisiones', [AsignacionesComercialesController::class, 'revisiones']);
+        Route::get('/gastos/pendientes', [PagosGastosController::class, 'index']);
+        Route::get('/gastos/propios', [PagosGastosController::class, 'propios']);
+        Route::get('/resumen', 'resumen');
+        Route::get('/origenes', 'origenes');
+        Route::get('/panel-finanzas', 'panelFinanzas');
+        Route::get('/panel-vendedor', 'panelVendedor');
+        Route::get('/ceremonias', 'ceremonias');
+        Route::get('/copia-vendedor', 'copiaVendedor');
+        Route::get('/ceremonias/{ceremonia}', 'ceremonia')->whereNumber('ceremonia');
+        Route::get('/inscripciones', 'inscripciones');
+        Route::get('/inscripciones/alta-operativa/{operacion}', [AltasOperativasController::class, 'show'])->whereUuid('operacion');
+        Route::get('/inscripciones/{registro}', 'inscripcion')->whereNumber('registro');
+        Route::get('/ventas', 'index');
+        Route::get('/recibos', 'recibos');
+        Route::get('/ventas/informe', 'informe');
+        Route::get('/ventas/{venta}', 'show')->whereUuid('venta');
+    });
+    Route::middleware('throttle:60,1,comercial-registro:')->group(function (): void {
+        Route::post('/asignaciones', [AsignacionesComercialesController::class, 'actualizar']);
+        Route::post('/asignaciones/ceremonias', [AsignacionesComercialesController::class, 'actualizarCeremonia']);
+        Route::post('/asignaciones/revisiones/{revision}', [AsignacionesComercialesController::class, 'resolverRevision'])->whereNumber('revision');
+        Route::post('/gastos/{gasto}/pago', [PagosGastosController::class, 'confirmar'])->whereUuid('gasto');
+        Route::post('/inscripciones/alta-operativa', [AltasOperativasController::class, 'store'])->middleware('throttle:30,1,alta-operativa:');
+        Route::post('/ventas', 'operar');
+        Route::post('/ventas/{venta}/segunda-copia', 'autorizarCopia')->whereUuid('venta');
+        Route::post('/ventas/{venta}/abonos', 'operar')->whereUuid('venta');
+        Route::post('/ventas/{venta}/abonos/{abono}/confirmacion', 'operar')->whereUuid(['venta', 'abono']);
+    });
 });
 
 Route::get('/salud', fn (): JsonResponse => response()->json([
@@ -83,8 +87,8 @@ Route::get('/salud', fn (): JsonResponse => response()->json([
 
 Route::get('/mi-sesion', MiSesionController::class)->middleware('auth:web')->name('mi-sesion');
 
-// * Cada grupo de Taller tiene su propio contador. Sin prefijo, Laravel suma lecturas y escrituras de la cuenta
-// * en un solo contador y la revalidación de pantalla agota el cupo de registro.
+// * Cada grupo tiene su propio contador, y las lecturas no gastan el cupo de las escrituras. Sin prefijo, Laravel suma
+// * todo lo de la cuenta en uno solo y la revalidación de pantalla agota el cupo de registro.
 Route::middleware(['auth:web', 'throttle:60,1,taller-lectura:'])->prefix('taller')->controller(TallerController::class)->group(function (): void {
     Route::get('/panel', 'panel');
     Route::get('/ceremonias', 'ceremonias');
@@ -161,7 +165,7 @@ Route::middleware(['auth:web', 'throttle:30,1,taller-administracion:'])->prefix(
     Route::get('/produccion/{renglon}', [ProduccionTallerController::class, 'supervisionDetalle'])->whereNumber('renglon');
     Route::get('/eventos/{evento}/trabajo', [ProduccionTallerController::class, 'trabajoDeEvento'])->whereNumber('evento');
 });
-Route::get('/administracion/actividad', ActividadAdministrativaController::class)->middleware(['auth:web', 'throttle:60,1']);
+Route::get('/administracion/actividad', ActividadAdministrativaController::class)->middleware(['auth:web', 'throttle:60,1,actividad:']);
 Route::get('/mi-institucion', [PortalController::class, 'contextos'])->middleware(['auth:web', 'throttle:120,1,institucion-portal:'])->name('mi-institucion');
 Route::middleware(['auth:web', 'throttle:120,1,institucion-portal:'])->prefix('mi-institucion/{institucion}')->whereNumber('institucion')
     ->controller(PortalController::class)->group(function (): void {
@@ -217,25 +221,33 @@ Route::middleware('auth:web')->prefix('administracion/peticiones')->controller(P
     });
 });
 
-Route::middleware(['auth:web', 'throttle:30,1'])->prefix('mi-perfil')->controller(MiPerfilController::class)->group(function (): void {
-    Route::get('/', 'show');
-    Route::post('/', 'guardar');
-    Route::post('/contrasena/codigo', 'solicitarCodigoDeContrasena')->middleware('throttle:solicitar-recuperacion')->name('perfil.contrasena.codigo');
-    Route::post('/contrasena', 'contrasena')->middleware('throttle:8,1,clave-propia:')->name('perfil.contrasena');
-    Route::post('/contrasena-inicial', 'contrasena')->middleware('throttle:8,1,clave-inicial:')->name('perfil.contrasena-inicial');
-    Route::post('/correo/codigo-actual', 'solicitarCorreoVigente')->middleware('throttle:solicitar-recuperacion')->name('perfil.correo.vigente');
-    Route::post('/correo/codigo', 'solicitarCorreo')->middleware('throttle:solicitar-recuperacion')->name('perfil.correo.solicitar');
-    Route::post('/correo/confirmacion', 'confirmarCorreo')->middleware('throttle:restablecer-contrasena')->name('perfil.correo.confirmar');
-    Route::post('/identificador', 'cambiarIdentificador')->middleware('throttle:8,1')->name('perfil.identificador');
-    Route::post('/guia', 'guia')->name('perfil.guia');
+Route::middleware('auth:web')->prefix('mi-perfil')->controller(MiPerfilController::class)->group(function (): void {
+    Route::middleware('throttle:120,1,perfil-lectura:')->group(function (): void {
+        Route::get('/', 'show');
+    });
+    Route::middleware('throttle:30,1,perfil-cambio:')->group(function (): void {
+        Route::post('/', 'guardar');
+        Route::post('/contrasena/codigo', 'solicitarCodigoDeContrasena')->middleware('throttle:solicitar-recuperacion')->name('perfil.contrasena.codigo');
+        Route::post('/contrasena', 'contrasena')->middleware('throttle:8,1,clave-propia:')->name('perfil.contrasena');
+        Route::post('/contrasena-inicial', 'contrasena')->middleware('throttle:8,1,clave-inicial:')->name('perfil.contrasena-inicial');
+        Route::post('/correo/codigo-actual', 'solicitarCorreoVigente')->middleware('throttle:solicitar-recuperacion')->name('perfil.correo.vigente');
+        Route::post('/correo/codigo', 'solicitarCorreo')->middleware('throttle:solicitar-recuperacion')->name('perfil.correo.solicitar');
+        Route::post('/correo/confirmacion', 'confirmarCorreo')->middleware('throttle:restablecer-contrasena')->name('perfil.correo.confirmar');
+        Route::post('/identificador', 'cambiarIdentificador')->middleware('throttle:8,1,perfil-identificador:')->name('perfil.identificador');
+        Route::post('/guia', 'guia')->name('perfil.guia');
+    });
 });
 
-Route::middleware(['auth:web', 'throttle:30,1'])->prefix('administracion/cuentas')->group(function (): void {
-    Route::post('/', [CuentasInternasController::class, 'store']);
-    Route::get('/auditoria', [CuentasInternasController::class, 'auditoria']);
-    Route::get('/', [CuentasInternasController::class, 'index'])->name('cuentas.index');
-    Route::post('/{cuenta}/correo', [CuentasInternasController::class, 'corregirCorreo'])->whereNumber('cuenta')->name('cuentas.correo');
-    Route::post('/{cuenta}', [CuentasInternasController::class, 'actualizar'])->whereNumber('cuenta')->name('cuentas.actualizar');
+Route::middleware('auth:web')->prefix('administracion/cuentas')->group(function (): void {
+    Route::middleware('throttle:120,1,cuentas-lectura:')->group(function (): void {
+        Route::get('/auditoria', [CuentasInternasController::class, 'auditoria']);
+        Route::get('/', [CuentasInternasController::class, 'index'])->name('cuentas.index');
+    });
+    Route::middleware('throttle:30,1,cuentas-cambio:')->group(function (): void {
+        Route::post('/', [CuentasInternasController::class, 'store']);
+        Route::post('/{cuenta}/correo', [CuentasInternasController::class, 'corregirCorreo'])->whereNumber('cuenta')->name('cuentas.correo');
+        Route::post('/{cuenta}', [CuentasInternasController::class, 'actualizar'])->whereNumber('cuenta')->name('cuentas.actualizar');
+    });
 });
 
 Route::middleware(['auth:web', 'throttle:vinculacion-graduandos'])
@@ -354,14 +366,14 @@ Route::middleware('auth:web')->prefix('comercial/pagos-reportados')->controller(
     Route::post('/{reporte}/respuesta', 'resolver')->whereNumber('reporte')->middleware('throttle:60,1,responder-pago:');
 });
 
-Route::get('/administracion/comunicaciones/historial', [DecisionInstitucionalController::class, 'historialComunicaciones'])->middleware(['auth:web', 'throttle:60,1']);
-Route::get('/administracion/comunicaciones', [DecisionInstitucionalController::class, 'comunicaciones'])->middleware(['auth:web', 'throttle:60,1']);
+Route::get('/administracion/comunicaciones/historial', [DecisionInstitucionalController::class, 'historialComunicaciones'])->middleware(['auth:web', 'throttle:60,1,comunicaciones:']);
+Route::get('/administracion/comunicaciones', [DecisionInstitucionalController::class, 'comunicaciones'])->middleware(['auth:web', 'throttle:60,1,comunicaciones:']);
 Route::get('/administracion/reportes/{reporte}', ReportesOperativosController::class)
-    ->whereIn('reporte', ['programacion', 'recaudos', 'gastos', 'paquetes'])->middleware(['auth:web', 'throttle:60,1']);
-Route::get('/administracion/resumen', ResumenOperativoController::class)->middleware(['auth:web', 'throttle:60,1']);
+    ->whereIn('reporte', ['programacion', 'recaudos', 'gastos', 'paquetes'])->middleware(['auth:web', 'throttle:60,1,reportes-operativos:']);
+Route::get('/administracion/resumen', ResumenOperativoController::class)->middleware(['auth:web', 'throttle:60,1,resumen-operativo:']);
 
 Route::get('/instituciones', [InstitucionesController::class, 'index'])->middleware('auth:web')->name('instituciones.index');
-Route::middleware(['auth:web', 'throttle:60,1'])->prefix('administracion/instituciones')
+Route::middleware(['auth:web', 'throttle:120,1,institucion-consulta:'])->prefix('administracion/instituciones')
     ->controller(InstitucionesController::class)->group(function (): void {
         Route::get('/', 'listado')->name('instituciones.listado');
         Route::get('/{institucion}', 'detalle')->whereNumber('institucion')->name('instituciones.detalle');
@@ -378,16 +390,20 @@ Route::middleware(['auth:web', 'throttle:30,1,institucion-administracion:'])->pr
         Route::post('/representantes/{vinculo}/alcance', 'alcance')->whereNumber('vinculo');
     });
 
-Route::middleware(['auth:web', 'throttle:120,1'])->prefix('administracion/gastos')
+Route::middleware('auth:web')->prefix('administracion/gastos')
     ->name('gastos.')->controller(GastosController::class)->group(function (): void {
-        Route::get('/', 'index')->name('index');
-        Route::get('/informe', 'informe')->name('informe');
-        Route::get('/total', 'total')->name('total');
-        Route::get('/opciones', 'opciones')->name('opciones');
-        Route::post('/', 'store')->name('store');
-        Route::get('/{gasto}', 'show')->whereUuid('gasto')->name('show');
-        Route::post('/{gasto}', 'update')->whereUuid('gasto')->name('update');
-        Route::post('/{gasto}/anulacion', 'anular')->whereUuid('gasto')->name('anular');
+        Route::middleware('throttle:120,1,gastos-lectura:')->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::get('/informe', 'informe')->name('informe');
+            Route::get('/total', 'total')->name('total');
+            Route::get('/opciones', 'opciones')->name('opciones');
+            Route::get('/{gasto}', 'show')->whereUuid('gasto')->name('show');
+        });
+        Route::middleware('throttle:60,1,gastos-registro:')->group(function (): void {
+            Route::post('/', 'store')->name('store');
+            Route::post('/{gasto}', 'update')->whereUuid('gasto')->name('update');
+            Route::post('/{gasto}/anulacion', 'anular')->whereUuid('gasto')->name('anular');
+        });
     });
 
 Route::middleware('auth:web')->group(function (): void {
@@ -414,20 +430,24 @@ Route::middleware(['auth:web', VerificarCuentaDeConsulta::class])->prefix('admin
     ->controller(PaquetesController::class)->group(function (): void {
         Route::get('/', 'index')->name('index');
         Route::get('/papelera', 'papelera')->name('papelera');
-        Route::post('/{paquete}/restauracion', 'restaurar')->whereNumber('paquete')->middleware('throttle:30,1')->name('restauracion');
-        Route::post('/', 'store')->middleware('throttle:30,1')->name('store');
+        Route::post('/{paquete}/restauracion', 'restaurar')->whereNumber('paquete')->middleware('throttle:30,1,paquetes-cambio:')->name('restauracion');
+        Route::post('/', 'store')->middleware('throttle:30,1,paquetes-cambio:')->name('store');
         Route::get('/{paquete}', 'show')->where('paquete', '[1-9][0-9]{0,19}')->name('show');
-        Route::post('/{paquete}', 'update')->where('paquete', '[1-9][0-9]{0,19}')->middleware('throttle:30,1')->name('update');
-        Route::post('/{paquete}/estado', 'update')->where('paquete', '[1-9][0-9]{0,19}')->middleware('throttle:30,1')->name('estado');
-        Route::post('/{paquete}/retiro', 'retirar')->where('paquete', '[1-9][0-9]{0,19}')->middleware('throttle:30,1')->name('retiro');
+        Route::post('/{paquete}', 'update')->where('paquete', '[1-9][0-9]{0,19}')->middleware('throttle:30,1,paquetes-cambio:')->name('update');
+        Route::post('/{paquete}/estado', 'update')->where('paquete', '[1-9][0-9]{0,19}')->middleware('throttle:30,1,paquetes-cambio:')->name('estado');
+        Route::post('/{paquete}/retiro', 'retirar')->where('paquete', '[1-9][0-9]{0,19}')->middleware('throttle:30,1,paquetes-cambio:')->name('retiro');
     });
 
-Route::middleware(['auth:web', 'throttle:60,1'])->prefix('graduandos')->controller(GraduandosController::class)->group(function (): void {
-    Route::get('/programacion', 'programacion');
-    Route::get('/filtros', 'filtros');
-    Route::get('/informe', 'informe');
-    Route::get('/', 'index');
-    Route::post('/', 'store');
-    Route::get('/{graduando}', 'show')->whereNumber('graduando');
-    Route::post('/{graduando}', 'update')->whereNumber('graduando');
+Route::middleware('auth:web')->prefix('graduandos')->controller(GraduandosController::class)->group(function (): void {
+    Route::middleware('throttle:120,1,graduandos-lectura:')->group(function (): void {
+        Route::get('/programacion', 'programacion');
+        Route::get('/filtros', 'filtros');
+        Route::get('/informe', 'informe');
+        Route::get('/', 'index');
+        Route::get('/{graduando}', 'show')->whereNumber('graduando');
+    });
+    Route::middleware('throttle:60,1,graduandos-registro:')->group(function (): void {
+        Route::post('/', 'store');
+        Route::post('/{graduando}', 'update')->whereNumber('graduando');
+    });
 });

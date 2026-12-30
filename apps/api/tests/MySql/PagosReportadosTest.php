@@ -259,9 +259,9 @@ class PagosReportadosTest extends CasoMySql
         $this->avisar(['pedido_id' => $this->pedir($dos)->json('data.id'), 'valor' => '30000', 'comprobante' => 'DOS-2']);
         foreach ([$this->admin, $this->finanzas] as $actor) {
             $this->como($actor)->getJson('/api/comercial/origenes')->assertOk()->assertExactJson([
-                'vendedor' => ['ventas' => 1, 'vendido_cop' => '500000', 'avisado_cop' => '0', 'registrado_cop' => '250000', 'confirmado_cop' => '0', 'saldo_cop' => '500000'],
-                'portal' => ['ventas' => 1, 'vendido_cop' => '90000', 'avisado_cop' => '30000', 'registrado_cop' => '45000', 'confirmado_cop' => '45000', 'saldo_cop' => '45000'],
-                'total' => ['ventas' => 2, 'vendido_cop' => '590000', 'avisado_cop' => '30000', 'registrado_cop' => '295000', 'confirmado_cop' => '45000', 'saldo_cop' => '545000'],
+                'vendedor' => ['ventas' => 1, 'vendido_cop' => '500000', 'avisado_cop' => '0', 'registrado_cop' => '250000', 'confirmado_cop' => '0', 'saldo_cop' => '500000', 'saldo_cancelado_cop' => '0'],
+                'portal' => ['ventas' => 1, 'vendido_cop' => '90000', 'avisado_cop' => '30000', 'registrado_cop' => '45000', 'confirmado_cop' => '45000', 'saldo_cop' => '45000', 'saldo_cancelado_cop' => '0'],
+                'total' => ['ventas' => 2, 'vendido_cop' => '590000', 'avisado_cop' => '30000', 'registrado_cop' => '295000', 'confirmado_cop' => '45000', 'saldo_cop' => '545000', 'saldo_cancelado_cop' => '0'],
             ]);
             $this->getJson('/api/comercial/origenes?desde='.$this->dia(1))->assertJsonPath('total.ventas', 0)->assertJsonPath('total.avisado_cop', '0');
         }

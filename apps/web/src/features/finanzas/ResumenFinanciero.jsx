@@ -34,11 +34,12 @@ export default function ResumenFinanciero({ actorId, navegar, atencionInicial })
     ['Ingresos y cartera', [
       ['Ventas registradas', pesos(c?.vendido_cop), 'Valor de los paquetes al momento de la venta.'],
       ['Recaudos confirmados', pesos(k?.recaudado_cop), 'Abonos que ya tienen confirmación registrada.'],
-      ['Cartera · Pendiente por cobrar', pesos(k?.cartera_cop), 'Valor vendido menos recaudos confirmados.'],
+      ['Cartera · Pendiente por cobrar', pesos(k?.cartera_cop), 'Valor vendido menos recaudos confirmados, sin las ceremonias canceladas.'],
+      ['En ceremonias canceladas', pesos(k?.cartera_cancelada_cop), 'Saldo de ventas de ceremonias canceladas. No suma en la cartera.'],
       ['Total abonado', pesos(k?.abonado_cop), 'Todos los abonos registrados, incluidos los que esperan verificación.'],
       ['Abonos pendientes de confirmar', pesos(k?.por_confirmar_cop), 'Importe de abonos que requieren confirmación.'],
       ['Pagos completos', c?.completas, 'Ventas cuyo saldo confirmado es cero.'],
-      ['Pagos pendientes', c?.pendientes, 'Ventas que conservan saldo después del recaudo confirmado.'],
+      ['Pagos pendientes', c?.pendientes, 'Ventas que conservan saldo después del recaudo confirmado, sin las ceremonias canceladas.'],
     ]],
     ['Gastos de la operación', [
       ['Gastos registrados vigentes', estadoTotalGastos(gastos), 'Gastos vigentes según la fecha de registro.', 'gastos'],

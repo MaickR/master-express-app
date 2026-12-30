@@ -108,7 +108,7 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
     {mutacion.isError && <p role="alert">El cambio no se confirmó. Actualiza la consulta y verifica la cuenta y la inscripción.</p>}
     {datos && !datos.editable && <p>La edición de asignaciones todavía no está disponible.</p>}
     {datos?.totales && <ListaMetricas etiqueta="Resumen de inscripciones filtradas" className="grid-cols-3"
-      filas={[['Inscritos', datos.totales.inscritos], ['Con asignación', datos.totales.con_asignacion], ['Sin asignación', datos.totales.sin_asignacion]]} />}
+      filas={[['Inscritos', datos.totales.inscritos], ['Con vendedor', datos.totales.con_asignacion], ['Sin vendedor', datos.totales.sin_asignacion]]} />}
     {datos?.inscripciones.total === 0 && <p>Sin inscripciones para estos filtros.</p>}
     <div className="grid gap-3 lg:grid-cols-2">{datos?.inscripciones.data.map(fila => <article key={fila.id} className="flex flex-col rounded-xl border bg-card">
       <header className="flex items-start gap-3 border-b bg-muted/35 p-4">

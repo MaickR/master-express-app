@@ -11,7 +11,7 @@ const cantidad = z.number().int().nonnegative();
 const esquemaPanel = z.object({
   hoy: z.string().date(), zona: z.literal('America/Bogota'), generado_en: z.string().datetime({ offset: true }),
   recibos: z.object({ cantidad, por_verificar_cop: pesos }),
-  cartera: z.object({ pendientes: cantidad, saldo_cop: pesos }),
+  cartera: z.object({ pendientes: cantidad, saldo_cop: pesos, canceladas: cantidad, saldo_cancelado_cop: pesos }),
   hoy_actividad: z.object({ vendido_cop: pesos, recaudado_cop: pesos }),
   gastos: z.discriminatedUnion('disponible', [
     z.object({ disponible: z.literal(false) }),
@@ -25,7 +25,7 @@ const abono = z.object({
   vendedor: z.string().nullish(), folio: z.string().nullish(),
 });
 const venta = z.object({
-  id: z.string().uuid(), folio: z.string().nullish(), precio_cop: pesos, saldo_cop: pesos, por_verificar_cop: pesos, abonado_cop: pesos, recaudado_cop: pesos, origen: z.enum(['vendedor', 'portal']),
+  id: z.string().uuid(), folio: z.string().nullish(), precio_cop: pesos, saldo_cop: pesos, por_verificar_cop: pesos, abonado_cop: pesos, recaudado_cop: pesos, cancelada: z.boolean(), origen: z.enum(['vendedor', 'portal']),
   pago_reportado: z.object({ cantidad, importe_cop: pesos }).nullish(),
   lineas: z.array(z.object({ nombre_paquete: z.string() })).nonempty(),
 });
@@ -130,7 +130,7 @@ function filtrosPublicos(params, vista) {
     if (buscar && buscar.length <= 150) filtros.buscar = buscar;
   }
   const atencion = params.get('atencion');
-  if (vista === 'ventas' && ['saldo-pendiente', 'abonos-por-confirmar', 'pagada'].includes(atencion)) filtros.atencion = atencion;
+  if (vista === 'ventas' && ['saldo-pendiente', 'abonos-por-confirmar', 'pagada', 'en-canceladas'].includes(atencion)) filtros.atencion = atencion;
   return filtros;
 }
 
