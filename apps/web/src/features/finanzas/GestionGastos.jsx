@@ -249,7 +249,7 @@ export default function GestionGastos({ actorId, contexto }) {
           ['Pagados', corte?.gastos_pagados_cop],
           ['Pendientes de pago', corte?.gastos_pendientes_cop],
           ['Anulados', datos.general.anulados_cop],
-        ].map(([etiqueta, valor]) => [etiqueta, valor == null ? 'Sin información' : formatoCOP(valor)])} />
+        ].map(([etiqueta, valor]) => [etiqueta, valor != null ? formatoCOP(valor) : conciliacion.isPending ? 'Cargando…' : 'Sin información'])} />
       </section>}
       {!conectado && <p role="status">Sin conexión. La información visible puede estar desactualizada.</p>}
       {!indisponible && <FiltrosGastos opciones={opciones} contexto={contexto} cambiar={nuevos => { setFiltros(nuevos); setPagina(1); }} />}

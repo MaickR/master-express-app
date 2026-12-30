@@ -4,7 +4,8 @@ use App\Models\User;
 
 return [
 
-    'duracion_recuerdo' => 1440,
+    // * Minutos que dura «Mantener sesión iniciada»: 30 días. La pantalla de acceso lo dice junto a la casilla.
+    'duracion_recuerdo' => 60 * 24 * 30,
     'cola_recuperacion' => 'database',
     'url_spa' => env('APP_ENV') === 'production' ? env('APP_URL') : (env('APP_ENV') === 'testing' ? env('ME_QA_SPA_URL', 'http://127.0.0.1:5173') : 'http://127.0.0.1:5173'),
 

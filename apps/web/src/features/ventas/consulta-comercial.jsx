@@ -15,28 +15,20 @@ const RUTA = '/api/comercial/ventas';
 function Autoria({ fila }) {
   if (fila.origen === 'portal') return <span className="block text-sm text-muted-foreground">Portal · La compró el graduando, sin vendedor</span>;
   return <span className="block text-sm text-muted-foreground">
-    {fila.vendedor} · Cuenta {fila.vendedor_id} · {!fila.cuenta_activa ? 'Cuenta suspendida' :
+    {fila.vendedor} · {!fila.cuenta_activa ? 'Cuenta suspendida' :
       fila.rol_vendedor ? 'Vendedor activo' : 'Sin rol Vendedor'}
   </span>;
 }
 
 export function Ventas({ actorId, periodo = {}, atencion = '', alFiltrarAtencion, tituloRef, encabezadoExterno = false }) {
   const [autor, filtrar] = useState({});
-  const [invalida, validar] = useState(false);
   const { formulario, modificado } = useFiltrosAutomaticos(filtrar);
   return <section className="space-y-3">
     {!encabezadoExterno && <h2 ref={tituloRef} tabIndex={-1} data-titulo-operativo className="font-heading text-xl font-semibold">Ventas y recibos</h2>}
     <div className={alFiltrarAtencion ? 'grid items-end gap-3 lg:grid-cols-[3fr_1fr]' : ''}>
-      <form className="grid min-w-0 items-end gap-3 sm:grid-cols-[2fr_1fr_auto]" aria-label="Buscar ventas por autor" {...formulario}
-        onChange={evento => {
-          validar(!evento.currentTarget.checkValidity());
-          formulario.onChange(evento);
-        }} onReset={() => { validar(false); formulario.onReset(); }}>
+      <form className="grid min-w-0 items-end gap-3 sm:grid-cols-[1fr_auto]" aria-label="Buscar ventas por autor" {...formulario}>
         <label className="grid min-w-0 gap-1.5 text-sm font-medium">Vendedor que registró la venta
           <Input className="min-h-11" name="vendedor" type="search" maxLength={150} placeholder="Busca por nombre o Portal" />
-        </label>
-        <label className="grid min-w-0 gap-1.5 text-sm font-medium">Cuenta interna
-          <Input placeholder="Escribe el número" name="vendedor_id" inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} aria-invalid={invalida} aria-describedby={invalida ? "error-cuenta" : undefined} />
         </label>
         {modificado && <Button type="reset" variant="outline" className="min-h-11">Limpiar vendedor</Button>}
       </form>
@@ -47,13 +39,13 @@ export function Ventas({ actorId, periodo = {}, atencion = '', alFiltrarAtencion
           <option value="">Todas las ventas</option>
           <option value="saldo-pendiente">Ventas con saldo pendiente</option>
           <option value="abonos-por-confirmar">Ventas con abonos por confirmar</option>
+          <option value="en-canceladas">Ventas en ceremonias canceladas</option>
         </select>
       </label>}
     </div>
     <p className="text-sm text-muted-foreground">Incluye cuentas suspendidas o sin rol Vendedor. Estos filtros solo afectan el listado de ventas.</p>
-    {invalida ? <p id="error-cuenta" role="alert" className="text-sm text-error">Escribe el número de cuenta sin letras ni ceros iniciales.</p> :
-      <ResultadosVentas key={JSON.stringify([actorId, periodo, atencion, autor])}
-        actorId={actorId} periodo={periodo} atencion={atencion} autor={autor} />}
+    <ResultadosVentas key={JSON.stringify([actorId, periodo, atencion, autor])}
+      actorId={actorId} periodo={periodo} atencion={atencion} autor={autor} />
   </section>;
 }
 
@@ -90,7 +82,7 @@ function ResultadosVentas({ actorId, periodo, atencion, autor }) {
           <Autoria fila={fila} />
           <span className="block text-sm">{fechaColombiana(fila.created_at)}{fila.folio ? ' · ' + fila.folio : ''}</span>
         </span>
-        <span className="text-sm tabular-nums">Avisado {formatoCOP(fila.pago_reportado?.importe_cop ?? '0')} · Registrado {formatoCOP(fila.abonado_cop)} · Confirmado {formatoCOP(fila.recaudado_cop)} · <strong>Saldo {formatoCOP(fila.saldo_cop)}</strong></span>
+        <span className="text-sm tabular-nums">Avisado {formatoCOP(fila.pago_reportado?.importe_cop ?? '0')} · Registrado {formatoCOP(fila.abonado_cop)} · Confirmado {formatoCOP(fila.recaudado_cop)} · <strong>{fila.cancelada ? 'En ceremonia cancelada' : 'Saldo'} {formatoCOP(fila.saldo_cop)}</strong></span>
       </button>)}
       <Paginador pagina={pagina} ultima={lista.data.last_page} cambiar={n => { cambiar(n); seleccionar(null); }} /></>}
     {venta && <section aria-label="Detalle de venta" tabIndex={-1} ref={panel} className="scroll-mt-20 rounded-xl border bg-card p-4 space-y-4 [overflow-wrap:anywhere] [&_button]:min-h-11">

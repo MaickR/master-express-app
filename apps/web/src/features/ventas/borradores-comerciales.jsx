@@ -180,7 +180,7 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
           {esAlta ? <div><dt className="text-muted-foreground">Ceremonia</dt>
             <dd>{ceremonia ? [ceremonia.institucion, fechaColombiana(ceremonia.fecha)].join(' · ')
               : 'Comprueba la ceremonia al conectar.'}</dd></div> : esVenta ? <>
-            {!nombre && <div><dt className="text-muted-foreground">Inscripción</dt><dd>{fila.contenido.registro_id}</dd></div>}
+            {!nombre && <div><dt className="text-muted-foreground">Graduando</dt><dd>Comprueba el nombre al conectar.</dd></div>}
             <div><dt className="text-muted-foreground">{lineas.length > 1 ? 'Paquetes' : 'Paquete'}</dt>
               <dd>{nombrePaquetes.length === lineas.length && lineas.length > 0 ? nombrePaquetes.join(', ')
                 : lineas.length === 1 ? '1 paquete seleccionado' : `${lineas.length} paquetes seleccionados`}</dd></div>

@@ -139,7 +139,7 @@ function Constancia({ constancia, gasto, volver, referencia }) {
         <Dato nombre="Fecha de pago">{fechaColombiana(constancia.fecha_pago)}</Dato>
         {constancia.medio && <Dato nombre="Medio">{constancia.medio}</Dato>}
         {constancia.referencia && <Dato nombre="Referencia">{constancia.referencia}</Dato>}
-        <Dato nombre="Pago registrado por">{constancia.confirmador || 'Cuenta ' + constancia.confirmado_por}</Dato>
+        <Dato nombre="Pago registrado por">{constancia.confirmador || 'Sin nombre registrado'}</Dato>
         <Dato nombre="Fecha de registro del pago">{fechaColombiana(constancia.confirmado_en)}</Dato>
       </dl>
       <p className="text-xs text-muted-foreground">El pago se refleja en Conciliación según su fecha de pago.</p>

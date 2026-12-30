@@ -80,6 +80,7 @@ class ComercialController extends Controller
             $pagos->whereIn('venta_id', (clone $consulta)->select('ventas.id'));
         }
         $consulta->leftJoinSub($pagos, 'pagos', 'pagos.venta_id', '=', 'ventas.id');
+        $this->unirCanceladas($consulta);
         foreach (['desde' => '>=', 'hasta' => '<'] as $campo => $signo) {
             if (isset($filtros[$campo])) {
                 $fecha = Carbon::parse($filtros[$campo], 'America/Bogota')->startOfDay();
@@ -88,6 +89,14 @@ class ComercialController extends Controller
         }
 
         return $consulta;
+    }
+
+    /** Regla provisional (pregunta 71): el saldo de una ceremonia cancelada no es cartera y se muestra aparte. */
+    private function unirCanceladas(Builder $consulta): void
+    {
+        $consulta->leftJoinSub(DB::table('registros')->join('ceremonias', 'ceremonias.id', '=', 'registros.ceremonia_id')
+            ->join('eventos', 'eventos.id', '=', 'ceremonias.evento_id')->whereNotNull('eventos.cancelado_en')
+            ->select('registros.id as registro_id'), 'cancelada', 'cancelada.registro_id', '=', 'ventas.registro_id');
     }
 
     private function filtros(Request $request): array
@@ -116,7 +125,8 @@ class ComercialController extends Controller
             $ventas = $this->consultar($request->user(), $filtros)
                 ->leftJoinSub((clone $avisos)->whereNotNull('venta_id')->groupBy('venta_id')->selectRaw('venta_id, SUM(importe_cop) avisado'), 'avisos', 'avisos.venta_id', '=', 'ventas.id')
                 ->groupBy('ventas.origen')->selectRaw('ventas.origen, COUNT(*) ventas, SUM(ventas.precio_cop) vendido, SUM(COALESCE(avisos.avisado,0)) avisado,
-                    SUM(COALESCE(pagos.abonado,0)) registrado, SUM(COALESCE(pagos.confirmado,0)) confirmado')->get()->keyBy('origen');
+                    SUM(COALESCE(pagos.abonado,0)) registrado, SUM(COALESCE(pagos.confirmado,0)) confirmado,
+                    SUM(CASE WHEN cancelada.registro_id IS NOT NULL THEN ventas.precio_cop - COALESCE(pagos.confirmado,0) ELSE 0 END) cancelado')->get()->keyBy('origen');
             $pedidos = (clone $avisos)->whereNull('venta_id');
             foreach (['desde' => '>=', 'hasta' => '<'] as $campo => $signo) {
                 if (isset($filtros[$campo])) {
@@ -130,7 +140,7 @@ class ComercialController extends Controller
                 $numero = fn (string $campo): int => (int) ($fila->$campo ?? 0);
 
                 return [$origen => ['ventas' => $numero('ventas'), 'vendido_cop' => $numero('vendido'), 'avisado_cop' => $numero('avisado') + ($origen === 'portal' ? $sinVenta : 0),
-                    'registrado_cop' => $numero('registrado'), 'confirmado_cop' => $numero('confirmado'), 'saldo_cop' => $numero('vendido') - $numero('confirmado')]];
+                    'registrado_cop' => $numero('registrado'), 'confirmado_cop' => $numero('confirmado'), 'saldo_cop' => $numero('vendido') - $numero('confirmado') - $numero('cancelado'), 'saldo_cancelado_cop' => $numero('cancelado')]];
             });
             $total = collect($filas['vendedor'])->map(fn (int $valor, string $campo): int => $valor + $filas['portal'][$campo]);
             $presentar = fn (array $fila): array => collect($fila)->map(fn (int $valor, string $campo): int|string => $campo === 'ventas' ? $valor : (string) $valor)->all();
@@ -204,7 +214,7 @@ class ComercialController extends Controller
                     'cantidad' => $acumulado['abonos_por_verificar'],
                     'por_verificar_cop' => $acumulado['por_verificar_cop'],
                 ],
-                'cartera' => ['pendientes' => $acumulado['pendientes'], 'saldo_cop' => $acumulado['saldo_cop']],
+                'cartera' => array_intersect_key($acumulado, array_flip(['pendientes', 'saldo_cop', 'canceladas', 'saldo_cancelado_cop'])),
                 'hoy_actividad' => [
                     'vendido_cop' => ConsultarCaja::total($ventas->where('created_at', '>=', $desde), 'precio_cop'),
                     'recaudado_cop' => $confirmado,
@@ -550,7 +560,8 @@ class ComercialController extends Controller
             CAST(COALESCE(pagos.confirmado,0) AS CHAR) recaudado_cop,
             CAST(COALESCE(pagos.abonado,0) - COALESCE(pagos.confirmado,0) AS CHAR) por_verificar_cop,
             CAST(ventas.precio_cop - COALESCE(pagos.confirmado,0) AS CHAR) saldo_cop,
-            CAST(ventas.precio_cop - COALESCE(pagos.abonado,0) AS CHAR) maximo_cop');
+            CAST(ventas.precio_cop - COALESCE(pagos.abonado,0) AS CHAR) maximo_cop,
+            cancelada.registro_id IS NOT NULL AS cancelada');
     }
 
     private function incluirAutoria(Builder $consulta, User $actor): void
@@ -569,7 +580,7 @@ class ComercialController extends Controller
     {
         $entrada = $request->validate([
             'page' => ['sometimes', 'integer', 'between:1,1000000'],
-            'atencion' => ['sometimes', 'in:saldo-pendiente,abonos-por-confirmar,pagada'],
+            'atencion' => ['sometimes', 'in:saldo-pendiente,abonos-por-confirmar,pagada,en-canceladas'],
             'buscar' => ['sometimes', 'string', 'max:150'],
             'institucion_id' => ['sometimes', 'integer', 'min:1'],
             'ceremonia_id' => ['sometimes', 'integer', 'min:1'],
@@ -609,12 +620,17 @@ class ComercialController extends Controller
             }
         }
         match ($entrada['atencion'] ?? null) {
-            'saldo-pendiente' => $consulta->whereRaw('ventas.precio_cop > COALESCE(pagos.confirmado, 0)'),
+            'saldo-pendiente' => $consulta->whereNull('cancelada.registro_id')->whereRaw('ventas.precio_cop > COALESCE(pagos.confirmado, 0)'),
+            'en-canceladas' => $consulta->whereNotNull('cancelada.registro_id')->whereRaw('ventas.precio_cop > COALESCE(pagos.confirmado, 0)'),
             'pagada' => $consulta->whereRaw('ventas.precio_cop = COALESCE(pagos.confirmado, 0)'),
             'abonos-por-confirmar' => $consulta->whereRaw('pagos.abonado > pagos.confirmado'),
             default => null,
         };
         $pagina = $this->conImportes($consulta)->orderByDesc('ventas.created_at')->orderByDesc('ventas.id')->paginate(25);
+        // * Con llaves: each() se detiene si la función devuelve false.
+        $pagina->getCollection()->each(function (object $fila): void {
+            $fila->cancelada = (bool) $fila->cancelada;
+        });
         $this->adjuntarResumenLineas($pagina->getCollection());
         $arreglo = $pagina->toArray();
         if ($opciones !== null) {
@@ -706,6 +722,7 @@ class ComercialController extends Controller
                     'recaudado_cop' => $this->textoEntero($fila->recaudado_cop),
                     'por_verificar_cop' => $this->textoEntero($fila->por_verificar_cop),
                     'saldo_cop' => $this->textoEntero($fila->saldo_cop),
+                    'cancelada' => (bool) $fila->cancelada,
                     'maximo_cop' => $this->textoEntero($fila->maximo_cop),
                     'registrada_en' => $fila->created_at,
                 ])->values(),
@@ -736,6 +753,7 @@ class ComercialController extends Controller
         $consulta = $this->ventasVisibles($request->user(), $request->boolean('propias'))->where('ventas.id', $venta)
             ->leftJoinSub($this->importesPorVenta(), 'pagos', 'pagos.venta_id', '=', 'ventas.id')
             ->select('ventas.*');
+        $this->unirCanceladas($consulta);
         $historial = $request->boolean('historial');
         if ($historial) {
             $this->incluirAutoria($consulta, $request->user());
@@ -745,6 +763,7 @@ class ComercialController extends Controller
             $fila->inscripcion = $this->datosInscripcion($this->ambitoInscripciones($request->user()))
                 ->where('registro.id', $fila->registro_id)->first();
         }
+        $fila->cancelada = (bool) $fila->cancelada;
         $fila->folio = FolioVenta::legible(isset($fila->folio) ? (int) $fila->folio : null);
         $fila->componentes = json_decode($fila->componentes, true, flags: JSON_THROW_ON_ERROR);
         $fila->precio_cop = $this->textoEntero($fila->precio_cop);
@@ -897,16 +916,18 @@ class ComercialController extends Controller
     {
         $consulta = $this->consultar($actor, $filtros, $propias)->selectRaw('COUNT(*) operaciones,
             COUNT(CASE WHEN precio_cop = COALESCE(confirmado,0) THEN 1 END) completas,
-            COUNT(CASE WHEN precio_cop > COALESCE(confirmado,0) THEN 1 END) pendientes,
+            COUNT(CASE WHEN precio_cop > COALESCE(confirmado,0) AND cancelada.registro_id IS NULL THEN 1 END) pendientes,
+            COUNT(CASE WHEN precio_cop > COALESCE(confirmado,0) AND cancelada.registro_id IS NOT NULL THEN 1 END) canceladas,
             CAST(COALESCE(SUM(precio_cop),0) AS CHAR) vendido_cop,
             CAST(COALESCE(SUM(abonado),0) AS CHAR) abonado_cop,
             CAST(COALESCE(SUM(confirmado),0) AS CHAR) recaudado_cop,
-            CAST(COALESCE(SUM(precio_cop - COALESCE(confirmado,0)),0) AS CHAR) saldo_cop');
+            CAST(COALESCE(SUM(CASE WHEN cancelada.registro_id IS NULL THEN precio_cop - COALESCE(confirmado,0) END),0) AS CHAR) saldo_cop,
+            CAST(COALESCE(SUM(CASE WHEN cancelada.registro_id IS NOT NULL THEN precio_cop - COALESCE(confirmado,0) END),0) AS CHAR) saldo_cancelado_cop');
         if ($propias || $conPendientes) {
             $consulta->selectRaw('COUNT(CASE WHEN abonado > confirmado THEN 1 END) ventas_por_verificar,
                 COALESCE(SUM(pagos.por_confirmar),0) abonos_por_verificar,
                 CAST(COALESCE(SUM(abonado - confirmado),0) AS CHAR) por_verificar_cop,
-                CAST(COALESCE(SUM(precio_cop - COALESCE(abonado,0)),0) AS CHAR) maximo_cop');
+                CAST(COALESCE(SUM(CASE WHEN cancelada.registro_id IS NULL THEN precio_cop - COALESCE(abonado,0) END),0) AS CHAR) maximo_cop');
         }
         $fila = $consulta->first();
 
@@ -914,10 +935,12 @@ class ComercialController extends Controller
             'operaciones' => (int) $fila->operaciones,
             'completas' => (int) $fila->completas,
             'pendientes' => (int) $fila->pendientes,
+            'canceladas' => (int) $fila->canceladas,
             'vendido_cop' => $this->textoEntero($fila->vendido_cop),
             'abonado_cop' => $this->textoEntero($fila->abonado_cop),
             'recaudado_cop' => $this->textoEntero($fila->recaudado_cop),
             'saldo_cop' => $this->textoEntero($fila->saldo_cop),
+            'saldo_cancelado_cop' => $this->textoEntero($fila->saldo_cancelado_cop),
         ];
 
         return ($propias || $conPendientes) ? $totales + [

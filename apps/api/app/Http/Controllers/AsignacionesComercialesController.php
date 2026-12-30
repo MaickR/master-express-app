@@ -66,10 +66,13 @@ class AsignacionesComercialesController extends Controller
         $ceremonias = DB::table('ceremonias')->where('evento_id', $filtros['evento_id'] ?? 0)
             ->whereIn('evento_id', $eventos->pluck('id'))->orderBy('orden')->get(['id', 'nombre', 'hora', 'orden']);
 
+        // Atendido es quien tiene un vendedor propio o uno autorizado para toda su ceremonia.
+        $porCeremonia = AmbitoComercial::porCeremoniaDisponible()
+            ? ' OR EXISTS (SELECT 1 FROM autorizaciones_ceremonia AS cobertura WHERE cobertura.ceremonia_id = r.ceremonia_id)' : '';
         $totales = (clone $consulta)->select([])
             ->selectRaw('COUNT(*) AS inscritos, COUNT(CASE WHEN EXISTS (
                SELECT 1 FROM asignaciones_comerciales AS todas WHERE todas.registro_id = r.id
-            ) THEN 1 END) AS con_asignacion')->first();
+            )'.$porCeremonia.' THEN 1 END) AS con_asignacion')->first();
         $pagina = $consulta->addSelect([
             'r.id', 'g.nombre_completo as graduando', 'i.nombre as institucion', 'e.fecha', 'e.lugar', 's.nombre as sede',
             'e.id as evento_id', 'c.nombre as ceremonia', 'c.hora as hora_ceremonia', 'c.orden as orden_ceremonia',

@@ -5,7 +5,7 @@ import { solicitar } from '@/features/acceso/cliente-sesion';
 const pesos = z.string().regex(/^\d+$/);
 const esquema = z.object({
   operaciones: z.number(), completas: z.number(), pendientes: z.number(),
-  vendido_cop: pesos, abonado_cop: pesos, recaudado_cop: pesos, saldo_cop: pesos,
+  vendido_cop: pesos, abonado_cop: pesos, recaudado_cop: pesos, saldo_cop: pesos, saldo_cancelado_cop: pesos,
 });
 
 export function usarFinanzas(actorId: number, periodo: Record<string, string> = {}) {

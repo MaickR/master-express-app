@@ -102,7 +102,7 @@ const ayudas = {
   'informe-ventas': ['Ayuda del informe de ventas', 'Descargas las ventas del período, hasta mil por archivo.', 'El archivo usa las fechas de venta. Los demás filtros de la lista no viajan al archivo.'],
   caja: ['Ayuda del resultado de caja', 'Resta los gastos pagados en el período al recaudo confirmado del mismo período.', 'Un valor negativo significa que los pagos superaron ese recaudo.'],
   'corte-ventas': ['Ayuda de ventas y recaudos', 'Separa lo vendido, lo abonado y lo que sigue sin confirmar al corte.', 'Un abono registrado todavía no es recaudo confirmado.'],
-  'corte-cartera': ['Ayuda de la cartera', 'Suma el saldo de todas las ventas hasta el corte, incluidas las anteriores al período.', 'No es el recaudo del día ni el efectivo en caja.'],
+  'corte-cartera': ['Ayuda de la cartera', 'Suma el saldo de todas las ventas hasta el corte, incluidas las anteriores al período. Lo de ceremonias canceladas va aparte y no suma.', 'No es el recaudo del día ni el efectivo en caja.'],
   'corte-gastos': ['Ayuda del control de gastos', 'Agrupa vigentes, anulados y pendientes según la fecha del gasto y el corte.', 'Los pagados del período ya aparecen en los indicadores principales.'],
   'panel-vendedor': ['Ayuda del panel de vendedor', 'Reúnes ceremonias, graduandos y el estado de tus ventas.', 'Prepara la venta con la inscripción y los paquetes que te corresponden.'],
   ceremonias: ['Ayuda de ceremonias', 'Consultas la programación vigente y el historial de tu ámbito.', 'Una ceremonia cancelada no admite una venta nueva.'],

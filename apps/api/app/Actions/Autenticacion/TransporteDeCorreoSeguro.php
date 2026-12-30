@@ -10,6 +10,8 @@ use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
 
 class TransporteDeCorreoSeguro
 {
+    public const string FUERA_DE_LA_PRUEBA = 'Este correo no está autorizado para las pruebas en este equipo. Agrégalo con «Cambiar correo de pruebas» y vuelve a abrir MasterExpress.';
+
     private const string HOST_RESEND = 'smtp.resend.com';
 
     public function sandboxLocalActivo(): bool
@@ -66,7 +68,7 @@ class TransporteDeCorreoSeguro
             return true;
         }
 
-        if (str_ends_with($correo, '@example.invalid')) {
+        if (CorreoFicticio::es($correo)) {
             return ! app()->isProduction();
         }
 
@@ -74,6 +76,18 @@ class TransporteDeCorreoSeguro
             || ((app()->environment('local') || $this->sandboxLocalActivo() || $this->aceptacionVerificada())
                 && config('mail.transaccional.prueba_real_local') === true
                 && in_array($correo, config('mail.transaccional.destinatarios_locales', []), true)));
+    }
+
+    /** En local dice que el correo no está en la lista de pruebas. En producción esa lista no existe. */
+    public function exigirPermitido(string $correo): void
+    {
+        abort_if(app()->environment('local') && ! $this->permiteDestinatario($correo), 422, self::FUERA_DE_LA_PRUEBA);
+    }
+
+    public function exigir(string $correo, string $aviso = ''): void
+    {
+        $this->exigirPermitido($correo);
+        abort_unless($this->habilitar($correo), 503, $aviso);
     }
 
     public function habilitar(string $correo): bool
@@ -89,7 +103,7 @@ class TransporteDeCorreoSeguro
             }
             $mailer = CorreoPorDestinatario::mailerPara($correo);
         }
-        $real = ! str_ends_with(strtolower($correo), '@example.invalid') && ! $this->demostracionInterna($correo);
+        $real = ! CorreoFicticio::es($correo) && ! $this->demostracionInterna($correo);
         if ($real && $mailer === 'resend') {
             return $this->configuracionResendWeb() && Mail::mailer($mailer)->getSymfonyTransport() instanceof ResendTransport;
         }

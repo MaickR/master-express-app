@@ -2,8 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Actions\Autenticacion\CorreoFicticio;
 use App\Models\Rol;
 use App\Models\User;
+use Closure;
 use Illuminate\Console\Command;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -61,7 +63,7 @@ class CrearCuentaDePrueba extends Command
             'cuentas' => ['required', 'array', 'list', 'max:10'],
             'cuentas.*.nombres' => ['required', 'string', 'max:100'],
             'cuentas.*.apellidos' => ['required', 'string', 'max:100'],
-            'cuentas.*.correo' => ['required', 'email:rfc', 'max:255', 'lowercase', 'ends_with:@example.invalid'],
+            'cuentas.*.correo' => ['required', 'email:rfc', 'max:255', 'lowercase', $this->soloFicticio(...)],
             'cuentas.*.rol' => ['required', Rule::in(User::ROLES_INTERNOS)],
             'cuentas.*.clave' => ['required', 'string', 'min:12', 'max:72'],
         ])->passes();
@@ -84,17 +86,24 @@ class CrearCuentaDePrueba extends Command
         return self::SUCCESS;
     }
 
+    private function soloFicticio(string $campo, mixed $valor, Closure $fallar): void
+    {
+        if (! is_string($valor) || ! CorreoFicticio::es($valor)) {
+            $fallar('El correo no es de un dominio ficticio.');
+        }
+    }
+
     private function crearCuenta(): int
     {
         $nombre = trim((string) $this->ask('Nombre ficticio'));
-        $correo = Str::lower(trim((string) $this->ask('Correo ficticio (@example.invalid)')));
+        $correo = Str::lower(trim((string) $this->ask('Correo ficticio (@'.implode(', @', CorreoFicticio::DOMINIOS).')')));
         $entradaValida = Validator::make(['nombre' => $nombre, 'correo' => $correo], [
             'nombre' => ['required', 'string', 'max:255'],
-            'correo' => ['required', 'email:rfc', 'max:255', 'ends_with:@example.invalid'],
+            'correo' => ['required', 'email:rfc', 'max:255', $this->soloFicticio(...)],
         ])->passes();
 
         if (! $entradaValida) {
-            $this->error('Indique un nombre y un correo ficticio válido de example.invalid.');
+            $this->error('Indique un nombre y un correo de los dominios ficticios.');
 
             return self::FAILURE;
         }

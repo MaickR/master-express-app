@@ -327,7 +327,6 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
                   <div className="min-w-0 flex-1">
                     <h2 className="break-words font-semibold">{cuenta.nombre}{cuenta.id === actorId && ' (tu cuenta)'}</h2>
                     {cuenta.identificador_sin_buzon && <p className="text-xs text-muted-foreground">Identificador sin buzón</p>}
-                    <p className="text-xs text-muted-foreground">Cuenta interna {cuenta.id}</p>
                   </div>
                   <EstadoOperativo tono={cuenta.activa ? 'exito' : 'aviso'}>{cuenta.activa ? 'Activa' : 'Suspendida'}</EstadoOperativo>
                 </header>

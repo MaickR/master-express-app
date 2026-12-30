@@ -6,7 +6,6 @@ use App\Jobs\ProcesarFoto;
 use App\Models\AvisoAGraduando;
 use App\Models\Foto;
 use App\Models\Institucion;
-use App\Models\User;
 use App\Servicios\AlmacenDeFotos;
 use App\Servicios\Nit;
 use GdImage;
@@ -15,27 +14,24 @@ use Illuminate\Support\Facades\DB;
 /** Una cuenta por cada estado de las fotos y de los envíos. Las fotos son dibujos: ninguna es de una persona. */
 trait FotosDelGraduando
 {
-    /** Clave de la cuenta => [nombres, apellidos, documento]. */
+    /** Clave de la cuenta => [nombres, apellidos, documento, correo, acudiente]. */
     private const array CON_FOTOS = [
-        'fotos-preparacion' => ['Isabela', 'Correa Ficticia', '1988000011'], 'fotos-saldo' => ['Martín', 'Osorio Ficticio', '1988000012'], 'fotos-listas' => ['Gabriela', 'Nieto Ficticia', '1988000013'],
-        'fotos-nuevas' => ['Nicolás', 'Prada Ficticio', '1988000014'], 'envio-preparando' => ['Antonia', 'Rueda Ficticia', '1988000015'], 'envio-entregado' => ['Jerónimo', 'Salas Ficticio', '1988000016'], 'envio-devuelto' => ['Salomé', 'Vargas Ficticia', '1988000017'],
+        'fotos-preparacion' => ['Isabela', 'Correa Llanos', '1988329604', 'isabela.correa@personas.masterexpress.com.co', 'Gloria Llanos Mejía'],
+        'fotos-saldo' => ['Martín', 'Osorio Barros', '1988337182', 'martin.osorio@personas.masterexpress.com.co', 'Luis Osorio Peñaranda'],
+        'fotos-listas' => ['Gabriela', 'Nieto Fontalvo', '1988345917', 'gabriela.nieto@personas.masterexpress.com.co', 'Carmen Fontalvo Ruiz'],
+        'fotos-nuevas' => ['Nicolás', 'Prada Villalobos', '1988352046', 'nicolas.prada@personas.masterexpress.com.co', 'Mónica Villalobos Sáenz'],
+        'envio-preparando' => ['Antonia', 'Rueda Cervantes', '1988360538', 'antonia.rueda@personas.masterexpress.com.co', 'Ricardo Rueda Pinto'],
+        'envio-entregado' => ['Jerónimo', 'Salas Blanco', '1988374215', 'jeronimo.salas@personas.masterexpress.com.co', 'Yolanda Blanco Tapia'],
+        'envio-devuelto' => ['Salomé', 'Vargas Movilla', '1988388971', 'salome.vargas@personas.masterexpress.com.co', 'Fernando Vargas Acuña'],
     ];
-
-    private const string UNA_VISTA = 'graduando-fotos-nuevas@example.invalid';
-
-    private function faltanFotos(): bool
-    {
-        return User::query()->where('email', self::UNA_VISTA)->doesntExist();
-    }
 
     /** @param array<string, string> $claves */
     private function cargarFotos(#[\SensitiveParameter] array $claves): void
     {
-        // Los recibos llevan su propia serie: así no chocan con los de una base cargada antes.
-        [$this->serieDeMomento, $this->reciboDeMomento] = ['FOTOS', 0];
+        [$this->serieDeMomento, $this->reciboDeMomento] = ['C', 0];
         $this->dia(-40);
-        $robles = Institucion::query()->where('nit', Nit::normalizar(self::NIT_MOMENTOS))->firstOrFail();
-        $evento = $this->ceremoniaDe($robles, -12, 'Coliseo Ficticio');
+        $campestre = Institucion::query()->where('nit', Nit::normalizar(self::NIT_MOMENTOS))->firstOrFail();
+        $evento = $this->ceremoniaDe($campestre, -12, 'Coliseo del colegio');
         $this->dia(-30);
         $registros = [];
         foreach (array_keys(self::CON_FOTOS) as $momento) {
@@ -47,14 +43,14 @@ trait FotosDelGraduando
         }
 
         $this->dia(-20);
-        $paquetes = DB::table('paquetes')->whereIn('referencia', ['EJ-COMPLETO', 'EJ-RETRATO'])->where('activo', true)->get(['id', 'revision', 'referencia'])
+        $paquetes = DB::table('paquetes')->whereIn('referencia', ['PQ-COMPLETO', 'PQ-RETRATO'])->where('activo', true)->get(['id', 'revision', 'referencia'])
             ->mapWithKeys(fn (object $uno): array => [$uno->referencia => ['paquete_id' => (int) $uno->id, 'revision' => (int) $uno->revision]])->all();
         $ventas = [];
         foreach (['fotos-preparacion' => [240000], 'fotos-saldo' => [120000], 'fotos-listas' => [120000, 120000], 'fotos-nuevas' => [240000]] as $momento => $abonos) {
-            $ventas[$momento] = $this->venderMomento($registros[$momento], $paquetes['EJ-COMPLETO'], $abonos);
+            $ventas[$momento] = $this->venderMomento($registros[$momento], $paquetes['PQ-COMPLETO'], $abonos);
         }
         foreach (['envio-preparando', 'envio-entregado', 'envio-devuelto'] as $momento) {
-            $ventas[$momento] = $this->venderMomento($registros[$momento], $paquetes['EJ-RETRATO'], [60000]);
+            $ventas[$momento] = $this->venderMomento($registros[$momento], $paquetes['PQ-RETRATO'], [60000]);
         }
 
         // Tres fotos de grupo que están en todos: se guardan una sola vez.
@@ -86,7 +82,7 @@ trait FotosDelGraduando
             $dibujo = tempnam(sys_get_temp_dir(), 'mee');
             try {
                 imagejpeg($this->dibujoDeGrado($numero), $dibujo, 88);
-                $subida = $this->api('administrador', 'administracion/fotos/subidas', ['registro_id' => $registro, 'nombre' => sprintf('EJEMPLO_%04d.jpg', $numero), 'tipo' => 'image/jpeg', 'bytes' => filesize($dibujo), 'operation_id' => $this->uuid()])['data'];
+                $subida = $this->api('administrador', 'administracion/fotos/subidas', ['registro_id' => $registro, 'nombre' => sprintf('GRADO_%04d.jpg', $numero), 'tipo' => 'image/jpeg', 'bytes' => filesize($dibujo), 'operation_id' => $this->uuid()])['data'];
                 $ruta = DB::table('subidas_de_fotos')->where('id', $subida['id'])->value('ruta');
                 AlmacenDeFotos::guardar($ruta, $dibujo);
                 DB::afterRollBack(fn () => AlmacenDeFotos::disco()->delete($ruta));
@@ -114,18 +110,18 @@ trait FotosDelGraduando
     {
         foreach (['fotos-nuevas' => 'enviado', 'envio-preparando' => null, 'envio-entregado' => 'entregado', 'envio-devuelto' => 'devuelto'] as $momento => $hasta) {
             $this->dia(-6);
-            $this->api('momento-'.$momento, "mi-graduacion/compras/{$ventas[$momento]}/envio", ['modo' => 'direccion', 'departamento' => 'Atlántico', 'ciudad' => 'Barranquilla', 'direccion' => 'Calle Ficticia 00 # 00-00, apartamento 000', 'barrio' => 'Barrio de Ejemplo',
-                'indicaciones' => 'Dejar en portería', 'recibe' => 'Rosa '.$this->persona($momento)[1], 'celular' => '3005550399', 'revision' => 0, 'operation_id' => $this->uuid()]);
+            $this->api('momento-'.$momento, "mi-graduacion/compras/{$ventas[$momento]}/envio", ['modo' => 'direccion', 'departamento' => 'Atlántico', 'ciudad' => 'Barranquilla', 'direccion' => 'Carrera 53 # 299-14, apartamento 302', 'barrio' => 'Miraflores del Norte',
+                'indicaciones' => 'Dejar en portería', 'recibe' => $this->persona($momento)[4], 'celular' => $this->celular($this->persona($momento)[4]), 'revision' => 0, 'operation_id' => $this->uuid()]);
             if ($hasta === null) {
                 continue;
             }
             $envio = (int) DB::table('envios_de_fotos')->where('venta_id', $ventas[$momento])->value('id');
             $this->dia(-4);
-            $this->api('administrador', "administracion/envios-de-fotos/{$envio}", ['estado' => 'enviado', 'transportadora' => 'Transportadora de Ejemplo', 'guia' => 'EJ-'.(700000 + $envio), 'revision' => 1, 'operation_id' => $this->uuid()]);
+            $this->api('administrador', "administracion/envios-de-fotos/{$envio}", ['estado' => 'enviado', 'transportadora' => 'Mensajería Costa Norte', 'guia' => (string) (240700310 + 7 * $envio), 'revision' => 1, 'operation_id' => $this->uuid()]);
             if ($hasta !== 'enviado') {
                 $this->dia(-1);
                 $this->api('administrador', "administracion/envios-de-fotos/{$envio}", ['estado' => $hasta, 'revision' => 2, 'operation_id' => $this->uuid()]
-                    + ($hasta === 'entregado' ? ['entregado_a' => 'Rosa '.$this->persona($momento)[1]] : ['motivo' => 'La transportadora no encontró la dirección.']));
+                    + ($hasta === 'entregado' ? ['entregado_a' => $this->persona($momento)[4]] : ['motivo' => 'La transportadora no encontró la dirección.']));
             }
         }
     }
@@ -135,7 +131,7 @@ trait FotosDelGraduando
         $this->dia(-3);
         $foto = (int) DB::table('fotos_de_personas')->where('registro_id', $conFoto)->orderBy('id')->value('id');
         $this->api('momento-fotos-saldo', 'mi-graduacion/mensajes', ['motivo' => 'fotos', 'foto_id' => $foto, 'texto' => 'Esta foto no es mía.', 'operation_id' => $this->uuid()]);
-        $this->api('momento-fotos-preparacion', 'mi-graduacion/mensajes', ['motivo' => 'pago', 'recibo' => 'EJ-00123', 'texto' => 'Mi mamá pagó en el colegio y no veo ese pago.', 'operation_id' => $this->uuid()]);
+        $this->api('momento-fotos-preparacion', 'mi-graduacion/mensajes', ['motivo' => 'pago', 'recibo' => 'C-00123', 'texto' => 'Mi mamá pagó en el colegio y no veo ese pago.', 'operation_id' => $this->uuid()]);
         foreach ([['fotos-listas', 'datos', 'Mi segundo apellido lleva tilde.', 'Ya lo corregimos. Míralo en Mis datos.', false], ['envio-entregado', 'otra', '¿Puedo pedir más copias impresas?', 'Sí. En «Ver paquetes» está el Retrato impreso.', true]] as [$momento, $motivo, $texto, $respuesta, $resuelto]) {
             $id = $this->api('momento-'.$momento, 'mi-graduacion/mensajes', ['motivo' => $motivo, 'texto' => $texto, 'operation_id' => $this->uuid()])['data']['id'];
             $this->api('administrador', "administracion/mensajes/{$id}", ['resuelto' => $resuelto, 'texto' => $respuesta, 'revision' => 1, 'operation_id' => $this->uuid()]);
@@ -170,7 +166,6 @@ trait FotosDelGraduando
             imagefilledpolygon($imagen, [$centro - (int) ($radio * 1.5), $cabeza - (int) ($radio * 0.75), $centro, $cabeza - (int) ($radio * 1.25), $centro + (int) ($radio * 1.5), $cabeza - (int) ($radio * 0.75), $centro, $cabeza - (int) ($radio * 0.3)], $toga);
             imagefilledrectangle($imagen, $centro + $radio, $cabeza - (int) ($radio * 0.75), $centro + $radio + 6, $cabeza + (int) ($radio * 0.2), $dorado);
         }
-        imagestring($imagen, 5, 24, $alto - 40, 'DIBUJO DE EJEMPLO '.$numero, imagecolorallocate($imagen, 255, 255, 255));
 
         return $imagen;
     }

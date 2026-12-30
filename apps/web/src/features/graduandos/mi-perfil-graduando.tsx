@@ -15,7 +15,7 @@ import { recibido } from './portal-contrato';
 import type { Portal } from './portal-comun';
 
 /** Estos datos los corrige Administración: se piden por Ayuda y la respuesta llega ahí mismo. */
-const PedirCorreccion = ({ portal }: { portal: Portal }) => <div className="grid gap-3">
+const PedirCorreccion = ({ portal }: { portal: Portal }) => <div className="pie-tarjeta grid gap-3">
   <p className="text-base text-muted-foreground">Estos datos los corrige Master Express.</p>
   <div className="acciones"><Boton variante="outline" onClick={() => portal.ir({ seccion: 'ayuda', nuevo: 'datos' })}>Pedir una corrección</Boton></div>
 </div>;
@@ -92,7 +92,7 @@ function Celular({ portal }: { portal: Portal }) {
       portal.refrescar();
     });
   }
-  return <form noValidate onSubmit={guardar} className="grid gap-4">
+  return <form noValidate onSubmit={guardar} className="tarjeta flex-1 gap-4">
     <CampoCelular etiqueta="Celular" autoComplete="tel-national" value={celular} error={falta || envio.errores.celular} alCambiar={valor => { escribir(valor); marcar(''); }} />
     <AccionesEnvio envio={envio} accion="Guardar celular" deshabilitado={celular === guardado} />
   </form>;

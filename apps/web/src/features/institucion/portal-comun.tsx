@@ -65,7 +65,7 @@ export function Pasos({ nombres, actual }: { nombres: readonly string[]; actual:
 }
 
 export const Tarjeta = ({ titulo, children, className }: { titulo?: string; children: ReactNode; className?: string }) =>
-  <section aria-label={titulo} className={cn('grid min-w-0 content-start gap-4 rounded-xl border border-border bg-card p-4 sm:p-5', className)}>
+  <section aria-label={titulo} className={cn('tarjeta gap-4 rounded-xl border border-border bg-card p-4 sm:p-5', className)}>
     {titulo && <h3 className="font-heading text-lg font-semibold">{titulo}</h3>}{children}
   </section>;
 

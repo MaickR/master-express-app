@@ -21,6 +21,8 @@ class RecuperacionController
 {
     public function solicitar(SolicitudRecuperacion $request): Response
     {
+        // * La lista de pruebas no depende de que la cuenta exista: la respuesta sigue siendo neutral.
+        app(TransporteDeCorreoSeguro::class)->exigirPermitido($request->validated('email'));
         EnviarEnlaceDeRecuperacion::dispatch($request->validated('email'))
             ->onConnection(config('auth.cola_recuperacion'))->onQueue(app(TransporteDeCorreoSeguro::class)->colaPara('recuperacion'));
         if (config('auth.cola_recuperacion') !== 'sync') {

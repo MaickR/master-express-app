@@ -6,7 +6,7 @@ class OrigenPublico
 {
     public function paraCorreo(string $correo): string
     {
-        $real = ! str_ends_with(strtolower($correo), '@example.invalid');
+        $real = ! CorreoFicticio::es($correo);
         $transporte = app(TransporteDeCorreoSeguro::class);
         $aceptacion = $transporte->aceptacionSandbox() || $transporte->aceptacionVerificada();
         $origen = rtrim((string) config(

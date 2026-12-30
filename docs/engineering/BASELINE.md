@@ -7,7 +7,7 @@ Qué hay hoy en el repositorio. No es un historial: los informes de fase están 
 | Pieza | Estado |
 | --- | --- |
 | `apps/web` | React 18 y Vite 6 con una sola entrada, `src/app/main.tsx`. Todas las pantallas leen y escriben en Laravel. 227 archivos en `src`, 107 de ellos TS o TSX. |
-| `apps/api` | Laravel 13 con Fortify y Sanctum. Requiere PHP 8.3 o posterior. Es el único que escribe datos. |
+| `apps/api` | Laravel 13 con Fortify y Sanctum. Requiere PHP 8.4.1 o posterior. Es el único que escribe datos. |
 | Base de datos | MySQL, con 40 migraciones. Las tres últimas son de Graduando: unión de cuentas; pedidos, pagos avisados y medios de pago; y fotos, envíos, mensajes y avisos. |
 | `base44/` | Archivo de la integración anterior: esquemas, configuración y el adaptador en `integracion-web/`. La aplicación no lo importa ni lo compila, y sus paquetes ya no se instalan. |
 | Archivos | El QR, los comprobantes y las fotos van a un disco privado (`ME_ARCHIVOS_DISCO`): una carpeta del equipo o Cloudflare R2. Las fotos suben y bajan con enlaces firmados de cinco minutos. R2 está escrito, pero no se ha probado con una cuenta real. |

@@ -39,7 +39,7 @@ const certificados = correoReal ? argumentosPhp() : [];
 const correoLocal = {
   MAIL_MAILER: 'smtp', MAIL_SCHEME: 'smtp', MAIL_URL: 'null', MAIL_HOST: host, MAIL_PORT: String(puertoSmtp),
   MAIL_USERNAME: 'null', MAIL_PASSWORD: 'null', MAIL_FROM_ADDRESS: 'no-reply@example.invalid',
-  ME_CORREO_REAL_LOCAL: 'false', ME_CORREO_AVISOS_ADMIN: 'avisos.admin@example.invalid', ...correoReal,
+  ME_CORREO_REAL_LOCAL: 'false', ME_CORREO_AVISOS_ADMIN: 'avisos@equipo.masterexpress.com.co', ...correoReal,
 };
 const enrutador = '../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php';
 const servicios = [
@@ -161,9 +161,9 @@ try {
   trabajadores.filter(({ deFotos }) => !(deFotos && faltaPhp)).forEach(iniciar);
   console.log(`MasterExpress Control · ${urlWeb}`);
   console.log(`Laravel · http://${host}:8000/api/salud`);
-  console.log(`Buzón de prueba · ${urlBuzon} (códigos y enlaces de los correos @example.invalid)`);
+  console.log(`Buzón de prueba · ${urlBuzon} (códigos y enlaces de los correos ficticios)`);
   if (faltaPhp) console.error(`\n${faltaPhp}\n`);
-  if (correoReal) console.log('Correo real encendido: tu correo de pruebas y sus alias reciben los mensajes en su buzón.');
+  if (correoReal) console.log('Correo real encendido: tu correo de pruebas, sus alias y los correos que agregaste reciben los mensajes en su buzón.');
   if (abrirNavegador) {
     execFile('rundll32.exe', ['url.dll,FileProtocolHandler', urlWeb], { windowsHide: true }, error => {
       if (error) console.error(`No se pudo abrir el navegador. Abre ${urlWeb} manualmente.`);

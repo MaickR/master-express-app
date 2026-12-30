@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DecisionInstitucionalController;
+use App\Http\Controllers\MiSesionController;
 use App\Http\Controllers\RecuperacionController;
 use App\Http\Controllers\RegistroGraduandoController;
 use App\Http\Controllers\RegistroInstitucionController;
@@ -10,7 +11,7 @@ use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])
     ->middleware('throttle:login')->name('login');
 
-Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
+Route::post('/logout', [MiSesionController::class, 'cerrar'])
     ->middleware('auth:web')->name('logout');
 
 Route::post('/forgot-password', [RecuperacionController::class, 'solicitar'])
@@ -48,6 +49,6 @@ Route::middleware(['auth:web', 'throttle:decision-institucional'])
         Route::post('/{solicitud}/aprobacion', 'aprobar')->whereNumber('solicitud')->name('aprobar');
         Route::post('/{solicitud}/rechazo', 'rechazar')->whereNumber('solicitud')->name('rechazar');
         Route::post('/{solicitud}/renovacion-activacion', 'renovarActivacion')->whereNumber('solicitud')
-            ->middleware('throttle:6,1')->name('renovar-activacion');
+            ->middleware('throttle:6,1,renovar-activacion:')->name('renovar-activacion');
         Route::post('/{solicitud}/notificacion', 'notificar')->whereNumber('solicitud')->name('notificar');
     });

@@ -54,7 +54,7 @@ function Pedidos({ actorId, abrir }: { actorId: number; abrir: (id: number) => v
         { id: 'resueltas', nombre: 'Resueltas', icono: CheckCheck, cantidad: datos?.conteos.resueltas },
       ]} />
       <form aria-label="Buscar solicitudes" className="panel-busqueda" {...formulario}>
-        <label>Buscar por institución o número<input name="buscar" type="search" maxLength={120} placeholder="Escribe el número" className={control} /></label>
+        <label>Buscar por institución o número<input name="buscar" type="search" maxLength={120} placeholder="Busca por institución o número" className={control} /></label>
         {modificado && <Boton variante="outline" type="reset">Limpiar filtros</Boton>}
       </form>
     </div>

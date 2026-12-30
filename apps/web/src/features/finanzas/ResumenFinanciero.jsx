@@ -27,27 +27,29 @@ export default function ResumenFinanciero({ actorId, navegar, atencionInicial })
   const corte = useConciliacion(actorId, periodo);
   const k = corte.isSuccess && corte.data.disponible ? corte.data : null;
   const c = comercial.isSuccess ? comercial.data : null;
-  const pesos = n => n == null ? 'Sin información disponible' : formatoCOP(n);
+  const falta = consulta => consulta.isPending ? 'Cargando…' : 'Sin información disponible';
+  const pesos = (n, consulta = corte) => n == null ? falta(consulta) : formatoCOP(n);
   const g = gastos.isSuccess ? gastos.data : null;
   const personas = resumen.isSuccess && resumen.data.graduandos;
   const grupos = [
     ['Ingresos y cartera', [
-      ['Ventas registradas', pesos(c?.vendido_cop), 'Valor de los paquetes al momento de la venta.'],
+      ['Ventas registradas', pesos(c?.vendido_cop, comercial), 'Valor de los paquetes al momento de la venta.'],
       ['Recaudos confirmados', pesos(k?.recaudado_cop), 'Abonos que ya tienen confirmación registrada.'],
-      ['Cartera · Pendiente por cobrar', pesos(k?.cartera_cop), 'Valor vendido menos recaudos confirmados.'],
+      ['Cartera · Pendiente por cobrar', pesos(k?.cartera_cop), 'Valor vendido menos recaudos confirmados, sin las ceremonias canceladas.'],
+      ['En ceremonias canceladas', pesos(k?.cartera_cancelada_cop), 'Saldo de ventas de ceremonias canceladas. No suma en la cartera.'],
       ['Total abonado', pesos(k?.abonado_cop), 'Todos los abonos registrados, incluidos los que esperan verificación.'],
       ['Abonos pendientes de confirmar', pesos(k?.por_confirmar_cop), 'Importe de abonos que requieren confirmación.'],
-      ['Pagos completos', c?.completas, 'Ventas cuyo saldo confirmado es cero.'],
-      ['Pagos pendientes', c?.pendientes, 'Ventas que conservan saldo después del recaudo confirmado.'],
+      ['Pagos completos', c?.completas ?? falta(comercial), 'Ventas cuyo saldo confirmado es cero.'],
+      ['Pagos pendientes', c?.pendientes ?? falta(comercial), 'Ventas que conservan saldo después del recaudo confirmado, sin las ceremonias canceladas.'],
     ]],
     ['Gastos de la operación', [
       ['Gastos registrados vigentes', estadoTotalGastos(gastos), 'Gastos vigentes según la fecha de registro.', 'gastos'],
       ['Gastos efectivamente pagados', pesos(k?.gastos_pagados_cop), 'Pagos según la fecha efectiva.', 'gastos'],
       ['Gastos pendientes de pago', pesos(k?.gastos_pendientes_cop), 'Gastos vigentes del período sin pago al corte.', 'gastos'],
-      ['Importe de gastos anulados', pesos(g?.anulados_cop), 'Importe histórico excluido del total vigente.', 'gastos'],
+      ['Importe de gastos anulados', pesos(g?.anulados_cop, gastos), 'Importe histórico excluido del total vigente.', 'gastos'],
     ]],
     ['Operación', [
-      ['Graduandos', personas?.total, 'Personas registradas, con independencia de sus ventas.', 'registros'],
+      ['Graduandos', (personas || null)?.total ?? falta(resumen), 'Personas registradas, con independencia de sus ventas.', 'registros'],
     ]],
   ];
   const caja = pesos(k?.resultado_caja_cop);
@@ -70,7 +72,7 @@ export default function ResumenFinanciero({ actorId, navegar, atencionInicial })
     {grupos.map(([grupo, tarjetas]) => <section key={grupo} className="space-y-2">
       <h3 className="font-heading text-lg font-semibold">{grupo}</h3>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{tarjetas.map(([titulo, valor, descripcion, destino]) =>
-        <IndicadorDetallado key={titulo} titulo={titulo} valor={valor ?? 'Sin información disponible'} descripcion={descripcion}
+        <IndicadorDetallado key={titulo} titulo={titulo} valor={valor} descripcion={descripcion}
           filas={valor == null ? [] : [[titulo, valor]]} accion={destino === 'registros' ? 'Consultar graduandos' : 'Consultar gastos'}
           alAbrir={destino ? () => navegar(destino) : undefined} />)}</div>
     </section>)}

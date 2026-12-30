@@ -16,7 +16,7 @@ class CorreoPorDestinatario implements TransportInterface
 
     public static function mailerPara(string $correo): string
     {
-        return str_ends_with(strtolower($correo), '@example.invalid') ? 'smtp' : 'resend';
+        return CorreoFicticio::es($correo) ? 'smtp' : 'resend';
     }
 
     /** Vuelve a comprobar cada destinatario: un envío que olvide pedir permiso tampoco sale. */

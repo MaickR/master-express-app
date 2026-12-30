@@ -8,7 +8,8 @@ export const indicadoresCorte = {
   recaudado_cop: ['Recaudo confirmado', 'Importe por instante de confirmación en el período, aunque el abono sea anterior.'],
   abonos_pendientes: ['Abonos por verificar al corte', 'Abonos registrados en el período sin confirmación al corte.'],
   por_confirmar_cop: ['Importe por verificar al corte', 'Importe de esos abonos sin confirmación al corte.'],
-  cartera_cop: ['Cartera al corte', 'Todas las ventas hasta el corte menos todos sus recaudos confirmados hasta el corte, incluso de períodos anteriores.'],
+  cartera_cop: ['Cartera al corte', 'Todas las ventas hasta el corte menos todos sus recaudos confirmados hasta el corte, incluso de períodos anteriores. Sin las ceremonias canceladas.'],
+  cartera_cancelada_cop: ['En ceremonias canceladas', 'Saldo de las ventas de ceremonias canceladas hasta el corte. No suma en la cartera.'],
   gastos_registrados_cop: ['Gastos vigentes', 'Gastos por fecha del gasto en el período, vigentes al corte.'],
   gastos_anulados_cop: ['Gastos anulados', 'Gastos por fecha del gasto en el período, anulados antes del fin del corte.'],
   gastos_pendientes_cop: ['Gastos pendientes al corte', 'Gastos vigentes del período sin pago efectivo hasta el corte.'],
@@ -40,7 +41,7 @@ export function filtrosLegibles(datos, etiquetas = {}) {
  * `importeExcel` conserva el signo y deja como texto exacto los enteros inseguros.
  */
 export function libroCorte(datos, soloCartera, importeExcel, etiquetas = {}) {
-  const campos = soloCartera ? ['cartera_cop'] : Object.keys(indicadoresCorte);
+  const campos = soloCartera ? ['cartera_cop', 'cartera_cancelada_cop'] : Object.keys(indicadoresCorte);
   return {
     titulo: soloCartera ? 'Cartera al corte' : 'Conciliación operativa',
     generado: datos.generado_en,

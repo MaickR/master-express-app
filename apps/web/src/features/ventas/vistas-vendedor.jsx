@@ -95,7 +95,7 @@ function FiltrosVendedor({ seccion, listado, opciones }) {
       opciones={instituciones} inicial="Todas las instituciones" editar={editar} />}
     {seccion === 'ventas' && <SelectorFiltro campo="atencion" valor={borrador.atencion ?? ''} texto="Estado financiero"
       opciones={[{ id: 'saldo-pendiente', nombre: 'Con saldo pendiente' }, { id: 'abonos-por-confirmar', nombre: 'Con abonos por verificar' },
-        { id: 'pagada', nombre: 'Recaudo confirmado' }]} inicial="Todos los estados" editar={editar} />}
+        { id: 'pagada', nombre: 'Recaudo confirmado' }, { id: 'en-canceladas', nombre: 'En ceremonias canceladas' }]} inicial="Todos los estados" editar={editar} />}
     {['graduandos', 'ventas'].includes(seccion) && <SelectorFiltro campo="ceremonia_id" valor={borrador.ceremonia_id ?? ''} texto="Ceremonia"
       opciones={ceremonias} inicial="Todas las ceremonias" editar={editar} />}
     {ceremonia && <SelectorFiltro campo="programacion" valor={borrador.programacion ?? ''} texto="Programación"
@@ -179,7 +179,7 @@ function MarcasInscripcion({ inscripcion }) {
 
 function DatosInscripcion({ inscripcion }) {
   return <DatosEtiquetados campos={[
-    ['Inscripción', inscripcion.id], ['Institución', inscripcion.institucion],
+    ['Institución', inscripcion.institucion],
     ['Ceremonia', inscripcion.ceremonia],
     ['Fecha', fechaColombiana(inscripcion.fecha)],
     ['Hora', horaColombiana(inscripcion.hora) || 'Por definir'],

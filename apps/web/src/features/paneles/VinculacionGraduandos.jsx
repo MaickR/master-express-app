@@ -221,7 +221,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
       <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
         {visibles.map(item => (
           <li key={item.id}>
-            <Card className="h-full overflow-hidden shadow-none">
+            <Card className="tarjeta overflow-hidden shadow-none">
               <CardHeader className="space-y-2 border-b bg-muted/35 p-4 sm:p-5">
                 <div className="flex items-start gap-3">
                   <AvatarIniciales nombre={item.nombre_completo} />
@@ -235,7 +235,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
                 </CardDescription>
                 <GrupoEtiquetas>{item.homonimo && <EstadoOperativo tono="aviso">Nombre compartido</EstadoOperativo>}</GrupoEtiquetas>
               </CardHeader>
-              <CardContent className="space-y-3 p-4 sm:p-5">
+              <CardContent className="tarjeta flex-1 gap-3 p-4 sm:p-5">
                 <h3 className="text-sm font-semibold">Inscripciones en ceremonias</h3>
                 {item.inscripciones?.length > 0 ? <ul aria-label="Inscripciones" className="space-y-1 text-sm text-muted-foreground">
                   {item.inscripciones.map(fila => <li key={fila.id} className="rounded-lg border p-3">
@@ -249,33 +249,12 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
                   </li>)}
                   {item.inscripciones_total > item.inscripciones.length && <li>{item.inscripciones_total - item.inscripciones.length} inscripciones anteriores</li>}
                 </ul> : <p className="text-sm text-muted-foreground">Sin inscripciones registradas</p>}
-                {navegar && <Button type="button" variant="outline" className="min-h-11 whitespace-normal"
-                  onClick={() => navegar('registros', { graduando_id: String(item.id) })}>Gestionar inscripciones</Button>}
-                {item.vinculo ? (
-                  <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
-                    <div className="text-sm leading-relaxed [overflow-wrap:anywhere]">
-                      <h4 className="font-semibold">Cuenta de acceso</h4>
-                      <p>{item.vinculo.cuenta_nombre ?? "Sin nombre registrado"}</p>
-                      {item.vinculo.cuenta_correo && <p>{item.vinculo.cuenta_correo}</p>}
-                      <p className="text-muted-foreground">{item.vinculo.origen === 'automatica' ? 'Se unió sola el ' : 'Vinculada el '}{fecha(item.vinculo.decidida_en)}</p>
-                    </div>
-                    <div className="acciones">
-                      <Button type="button" className="min-h-11 h-auto whitespace-normal" onClick={evento => preparar(item, "corregir", evento.currentTarget)}>
-                        Corregir vínculo
-                      </Button>
-                      <Button type="button" variant="outline" className="min-h-11 h-auto whitespace-normal"
-                        onClick={() => { establecerAnular(item); establecerMotivo(""); establecerErrorMotivo(""); anulacion.reset(); }}>
-                        Anular vínculo
-                      </Button>
-                      {item.vinculo.cuenta_id && item.vinculo.cuenta_correo && <CorregirCorreo cuentaId={item.vinculo.cuenta_id} nombre={item.vinculo.cuenta_nombre ?? item.nombre_completo}
-                        correo={item.vinculo.cuenta_correo} alCambiar={() => { void cerrarDialogos(); }} />}
-                    </div>
-                  </div>
-                ) : (
-                  <Button type="button" className="min-h-11 h-auto whitespace-normal" onClick={evento => preparar(item, "vincular", evento.currentTarget)}>
-                    Vincular cuenta de acceso
-                  </Button>
-                )}
+                {item.vinculo && <div className="rounded-lg border bg-muted/30 p-3 text-sm leading-relaxed [overflow-wrap:anywhere]">
+                  <h4 className="font-semibold">Cuenta de acceso</h4>
+                  <p>{item.vinculo.cuenta_nombre ?? "Sin nombre registrado"}</p>
+                  {item.vinculo.cuenta_correo && <p>{item.vinculo.cuenta_correo}</p>}
+                  <p className="text-muted-foreground">{item.vinculo.origen === 'automatica' ? 'Se unió sola el ' : 'Vinculada el '}{fecha(item.vinculo.decidida_en)}</p>
+                </div>}
                 {item.anteriores?.length > 0 && (
                   <details><summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">Consultar historial de vínculos</summary>
                   <ul className="space-y-2 border-t border-border pt-3 text-sm text-muted-foreground">
@@ -286,6 +265,16 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
                     ))}
                   </ul></details>
                 )}
+                <div className="acciones">
+                  {navegar && <Button type="button" variant="outline" onClick={() => navegar('registros', { graduando_id: String(item.id) })}>Gestionar inscripciones</Button>}
+                  {item.vinculo ? <>
+                    <Button key="corregir" type="button" onClick={evento => preparar(item, "corregir", evento.currentTarget)}>Corregir vínculo</Button>
+                    {item.vinculo.cuenta_id && item.vinculo.cuenta_correo && <CorregirCorreo cuentaId={item.vinculo.cuenta_id} nombre={item.vinculo.cuenta_nombre ?? item.nombre_completo}
+                      correo={item.vinculo.cuenta_correo} alCambiar={() => { void cerrarDialogos(); }} />}
+                    <Button key="anular" type="button" variant="outline"
+                      onClick={() => { establecerAnular(item); establecerMotivo(""); establecerErrorMotivo(""); anulacion.reset(); }}>Anular vínculo</Button>
+                  </> : <Button key="vincular" type="button" onClick={evento => preparar(item, "vincular", evento.currentTarget)}>Vincular cuenta de acceso</Button>}
+                </div>
               </CardContent>
             </Card>
           </li>

@@ -96,6 +96,11 @@ class ConciliacionController extends Controller
                     $ventas->where($columna, $ambito[$campo]);
                 }
             }
+            // Regla provisional (pregunta 71): lo cancelado hasta el corte no es cartera. Una cancelación posterior no cambia un corte anterior.
+            $canceladas = (clone $ventas)->where('e.cancelado_en', '<', $corte);
+            $vivas = (clone $ventas)->where(fn (Builder $q) => $q->whereNull('e.cancelado_en')->orWhere('e.cancelado_en', '>=', $corte));
+            $saldo = fn (Builder $grupo): string => ConsultarCaja::restar(ConsultarCaja::total($grupo, 'v.precio_cop'),
+                ConsultarCaja::total(DB::table('abonos')->whereIn('venta_id', (clone $grupo)->select('v.id'))->where('confirmado_en', '<', $corte), 'importe_cop'));
             $ventasPeriodo = (clone $ventas)->when($desde, fn (Builder $q) => $q->where('v.created_at', '>=', $desde));
             $abonos = DB::table('abonos')->whereIn('venta_id', (clone $ventas)->select('v.id'));
             $registrados = (clone $abonos)->where('created_at', '<', $corte)
@@ -117,8 +122,7 @@ class ConciliacionController extends Controller
                 'abonado_cop' => ConsultarCaja::total($registrados, 'importe_cop'),
                 'recaudado_cop' => $recaudado, 'abonos_pendientes' => $faltan->count(),
                 'por_confirmar_cop' => ConsultarCaja::total($faltan, 'importe_cop'),
-                'cartera_cop' => ConsultarCaja::restar(ConsultarCaja::total($ventas, 'v.precio_cop'),
-                    ConsultarCaja::total((clone $abonos)->where('confirmado_en', '<', $corte), 'importe_cop')),
+                'cartera_cop' => $saldo($vivas), 'cartera_cancelada_cop' => $saldo($canceladas),
                 'gastos_registrados_cop' => ConsultarCaja::total($vigentes->toBase(), 'importe_cop'),
                 'gastos_anulados_cop' => ConsultarCaja::total($gastos->where('anulado_en', '<', $corte)->toBase(), 'importe_cop'),
                 'gastos_pagados_cop' => $pagado,

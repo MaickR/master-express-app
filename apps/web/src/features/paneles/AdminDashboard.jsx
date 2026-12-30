@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   Users, CalendarDays, DollarSign, GraduationCap,
   Shield, Factory,
-  ClipboardList, BarChart3, FileSpreadsheet, Landmark, Package, Wallet, PiggyBank, Home, Mail, Trash2,
+  ClipboardList, BarChart3, Landmark, Package, Wallet, PiggyBank, Home, Mail, Trash2,
   ArrowUpRight, Building2, Images, Inbox, MailWarning, MessageCircle, Truck, Link2, Boxes, QrCode, UserRoundCheck
 } from "lucide-react";
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
@@ -73,7 +73,6 @@ const grupos = [
   { id: "equipo", label: "Equipo y datos", icon: Users, destinos: [
     { id: "cuentas-internas", label: "Cuentas internas", icon: Shield },
     { id: "reportes", label: "Reportes", icon: BarChart3 },
-    { id: "exportar", label: "Exportar", icon: FileSpreadsheet },
     { id: "correos", label: "Comunicaciones", icon: Mail },
     { id: "papelera", label: "Papelera", icon: Trash2 },
   ] },
@@ -87,7 +86,7 @@ export default function AdminDashboard({ identidad }) {
   // La sección va en la dirección; el filtro con que se abrió, en el historial. Los dos resisten recargar y volver atrás.
   const ubicacion = useLocation();
   const irA = useNavigate();
-  const pedida = new URLSearchParams(ubicacion.search).get("seccion");
+  const pedida = new URLSearchParams(ubicacion.search).get("seccion")?.replace(/^exportar$/, "reportes"); // * La dirección anterior de Exportar sigue abriendo.
   const seccion = secciones.find(destino => destino.id === pedida) ?? secciones[0];
   const activeTab = seccion.id;
   const { filtro: filtroPendiente = "", etiquetas: etiquetasContexto, origenEvento = null, regresoEvento = null } = ubicacion.state ?? {};
@@ -115,7 +114,6 @@ export default function AdminDashboard({ identidad }) {
       case "resumen":         return <ResumenFinanciero actorId={identidad.id} navegar={navegar} atencionInicial={filtroPendiente} />;
       case "registros":       return <GestionGraduandos actorId={identidad.id} contexto={contexto} etiquetasContexto={etiquetasContexto} />;
       case "reportes":        return <Reportes actorId={identidad.id} inicial={contexto ? "gastos" : filtroPendiente || undefined} contexto={contexto} />;
-      case "exportar":        return <Reportes actorId={identidad.id} exportar />;
       case "cuentas-internas": return <GestionCuentasInternas actorId={identidad.id} />;
       case "acceso-taller": return <ConcesionesTaller actorId={identidad.id} />;
       case "produccion-taller": return <SupervisionTaller actorId={identidad.id} />;
@@ -155,7 +153,8 @@ function PanelHome({ actorId, onNavigate }) {
   const conciliacion = useConciliacion(actorId);
   const corte = conciliacion.isSuccess && conciliacion.data.disponible ? conciliacion.data : null;
   const cifras = comercial.isSuccess ? comercial.data : null;
-  const moneda = n => n == null ? 'Sin información disponible' : formatoCOP(n);
+  const falta = consulta => consulta.isPending ? 'Cargando…' : 'Sin información disponible';
+  const moneda = (n, consulta = conciliacion) => n == null ? falta(consulta) : formatoCOP(n);
   const datos = resumen.isError ? null : resumen.data;
   const pendientes = [
     ['Solicitudes de graduación por decidir', 'Mira lo que piden y responde.', CalendarDays, datos?.peticiones_por_decidir, 'solicitudes-institucionales'],
@@ -171,7 +170,7 @@ function PanelHome({ actorId, onNavigate }) {
     ['Abonos por confirmar', 'Revisa los recibos pendientes de confirmación.', PiggyBank, corte?.abonos_pendientes, 'resumen', 'abonos-por-confirmar'],
     ['Eventos próximos', 'Consulta la programación por realizar.', CalendarDays, datos?.eventos?.proximos, 'eventos', 'proximo'],
   ];
-  const valor = dato => dato ?? (resumen.isPending ? 'Cargando…' : 'Sin información disponible');
+  const valor = dato => dato ?? falta(resumen);
   const totales = gastos.isError ? null : gastos.data;
   const indicadores = [
     ['Graduandos', valor(datos?.graduandos?.total), GraduationCap, 'Personas registradas en la operación.', [
@@ -184,8 +183,8 @@ function PanelHome({ actorId, onNavigate }) {
       ['Próximos', datos?.eventos?.proximos], ['En ejecución', datos?.eventos?.en_ejecucion],
       ['Finalizados', datos?.eventos?.finalizados], ['Cancelados', datos?.eventos?.cancelados],
       ['Ceremonias', datos?.eventos?.ceremonias]], 'eventos', 'Ver eventos'],
-    ['Pagos', comercial.isSuccess ? cifras.operaciones : 'Sin información disponible', PiggyBank, 'Ventas clasificadas por el saldo que queda después de los abonos confirmados.', [['Ventas pagadas', cifras?.completas], ['Ventas con saldo', cifras?.pendientes], ['Abonos por confirmar', corte?.abonos_pendientes], ['Cartera', moneda(corte?.cartera_cop ?? cifras?.saldo_cop)]], 'resumen', 'Ver resumen financiero'],
-    ['Ingresos', moneda(cifras?.recaudado_cop), DollarSign, 'Recaudos con confirmación registrada. No incluye ventas que todavía no se han cobrado.', [['Recaudos confirmados', moneda(corte?.recaudado_cop ?? cifras?.recaudado_cop)], ['Abonos registrados', moneda(corte?.abonado_cop ?? cifras?.abonado_cop)], ['Fecha de corte', fechaColombiana(corte?.corte) || null], ...(corte?.recaudos_por_medio ?? []).map(fila => ['Medio · ' + fila.medio, moneda(fila.importe_cop)])], 'resumen', 'Ver resumen financiero'],
+    ['Pagos', comercial.isSuccess ? cifras.operaciones : falta(comercial), PiggyBank, 'Ventas clasificadas por el saldo que queda después de los abonos confirmados.', [['Ventas pagadas', cifras?.completas], ['Ventas con saldo', cifras?.pendientes], ['Abonos por confirmar', corte?.abonos_pendientes], ['Cartera', moneda(corte?.cartera_cop ?? cifras?.saldo_cop)], ['En ceremonias canceladas', moneda(corte?.cartera_cancelada_cop ?? cifras?.saldo_cancelado_cop)]], 'resumen', 'Ver resumen financiero'],
+    ['Ingresos', moneda(cifras?.recaudado_cop, comercial), DollarSign, 'Recaudos con confirmación registrada. No incluye ventas que todavía no se han cobrado.', [['Recaudos confirmados', moneda(corte?.recaudado_cop ?? cifras?.recaudado_cop)], ['Abonos registrados', moneda(corte?.abonado_cop ?? cifras?.abonado_cop)], ['Fecha de corte', fechaColombiana(corte?.corte) || null], ...(corte?.recaudos_por_medio ?? []).map(fila => ['Medio · ' + fila.medio, moneda(fila.importe_cop)])], 'resumen', 'Ver resumen financiero'],
     ['Gastos', estadoTotalGastos(gastos), Wallet, 'Gastos registrados durante toda la operación.', [
       ['Vigentes', totales && formatoCOP(totales.registrados_cop)], ['Anulados', totales && formatoCOP(totales.anulados_cop)], ['Pagados', moneda(corte?.gastos_pagados_cop)], ['Pendientes de pago', moneda(corte?.gastos_pendientes_cop)], ...(corte?.gastos_por_categoria ?? []).map(fila => ['Categoría · ' + fila.categoria, moneda(fila.importe_cop)])], 'gastos', 'Ver gastos'],
   ];

@@ -16,6 +16,7 @@ use GuzzleHttp\Psr7\Response;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\Mail;
 use Psr\Http\Client\ClientInterface;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 use Throwable;
 
@@ -139,6 +140,36 @@ class CorreoResendWebTest extends TestCase
         }
     }
 
+    public function test_los_correos_ficticios_se_quedan_en_el_equipo_y_uno_parecido_no_es_ficticio(): void
+    {
+        config(['mail.default' => CorreoPorDestinatario::MAILER, 'mail.mailers.smtp' => ['transport' => 'smtp', 'host' => '127.0.0.1', 'port' => 9], 'auth.url_spa' => 'http://127.0.0.1:5173']);
+        $guardia = app(TransporteDeCorreoSeguro::class);
+        $ficticios = ['persona@example.invalid', 'adriana.restrepo@equipo.masterexpress.com.co', 'Marta.Gomez@Personas.MasterExpress.com.co'];
+        $parecidos = ['persona@equipo.masterexpress.com.co.otro.com', 'persona@otro-equipo.masterexpress.com.co', 'persona@sub.personas.masterexpress.com.co', 'persona@masterexpress.com.co'];
+        foreach ($ficticios as $correo) {
+            $this->assertTrue($guardia->habilitar($correo), $correo);
+            $this->assertSame('smtp', CorreoPorDestinatario::mailerPara($correo), $correo);
+            $this->assertSame('http://127.0.0.1:5173', app(OrigenPublico::class)->paraCorreo($correo));
+        }
+        foreach ($parecidos as $correo) {
+            $this->assertFalse($guardia->habilitar($correo), $correo);
+            $this->assertSame('resend', CorreoPorDestinatario::mailerPara($correo), $correo);
+        }
+
+        // Aunque alguien lo agregue a la lista de autorizados, no sale por Resend.
+        config(['mail.default' => 'resend', 'mail.transaccional.destinatarios_locales' => $ficticios]);
+        foreach ($ficticios as $correo) {
+            $this->assertFalse($guardia->habilitar($correo), $correo);
+        }
+        $this->app->instance('env', 'production');
+        foreach ($ficticios as $correo) {
+            $this->assertFalse($guardia->permiteDestinatario($correo), $correo);
+        }
+        foreach ($parecidos as $correo) {
+            $this->assertTrue($guardia->permiteDestinatario($correo), $correo);
+        }
+    }
+
     public function test_distingue_un_rechazo_de_un_resultado_desconocido(): void
     {
         $this->simular(
@@ -154,6 +185,31 @@ class CorreoResendWebTest extends TestCase
                 $this->assertSame($esperado, ConexionResend::rechazo($error));
                 $this->assertSame($repetible, ConexionResend::nuncaConecto($error), 'Solo se repite lo que con certeza no salió.');
             }
+        }
+    }
+
+    public function test_en_local_avisa_que_el_correo_no_esta_en_la_lista_y_en_produccion_no_cambia(): void
+    {
+        $guardia = app(TransporteDeCorreoSeguro::class);
+        $guardia->exigir(self::PERMITIDO);
+        $guardia->exigirPermitido('persona@example.invalid');
+        try {
+            $guardia->exigir('ajeno@bandeja.test');
+            $this->fail('Fuera de la lista no se promete un envío.');
+        } catch (HttpException $error) {
+            $this->assertSame(422, $error->getStatusCode());
+            $this->assertStringContainsString('Cambiar correo de pruebas', $error->getMessage());
+        }
+
+        $this->app->instance('env', 'production');
+        $guardia->exigir('ajeno@bandeja.test');
+        config(['services.resend.key' => null]);
+        try {
+            $guardia->exigir('ajeno@bandeja.test');
+            $this->fail('Sin clave no hay envío.');
+        } catch (HttpException $error) {
+            $this->assertSame(503, $error->getStatusCode());
+            $this->assertStringNotContainsString('pruebas', $error->getMessage());
         }
     }
 }

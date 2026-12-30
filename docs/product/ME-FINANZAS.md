@@ -158,7 +158,8 @@ Cotejar ID completo, fila de `ventas`, suma de líneas y agrupación de recibos 
 | `abonado_cop` | Importe de abonos por `created_at` dentro del período |
 | `recaudado_cop` | Importe por `confirmado_en` en el período, incluso para venta o abono anterior |
 | `abonos_pendientes, por_confirmar_cop` | Cantidad e importe registrados en el período y sin confirmar al corte, incluidas confirmaciones posteriores. No restar flujos de fechas diferentes |
-| `cartera_cop` | Todas las ventas hasta el corte menos confirmaciones hasta el corte, sin límite inferior |
+| `cartera_cop` | Todas las ventas hasta el corte menos confirmaciones hasta el corte, sin límite inferior y sin las ceremonias canceladas hasta el corte |
+| `cartera_cancelada_cop` | El mismo cálculo solo para las ceremonias canceladas hasta el corte. No suma en la cartera ([pregunta 71](ME-PREGUNTAS-ERNESTO.md)) |
 | `gastos_registrados_cop, gastos_anulados_cop` | Fecha civil `gastos.fecha` del período, separar vigentes al corte de anulados antes del límite exclusivo. No usar `created_at` ni fecha de anulación como fecha del gasto |
 | `gastos_pendientes_cop` | Vigentes de ese período sin pago efectivo hasta el corte |
 | `gastos_pagados_cop` | Suma del gasto por `pagos_gastos.fecha_pago` del período incluso si es anterior la fecha del gasto. `confirmado_en` indica cuándo se dejó constancia |

@@ -162,11 +162,12 @@ export default function InicioVendedor({ identidad, borradores }) {
 
     {cartera && <section aria-labelledby="cartera-vendedor" className="space-y-3">
       <h2 id="cartera-vendedor" className="font-heading text-lg font-semibold">Detalle de cartera</h2>
-      <dl className="grid gap-4 rounded-xl border bg-card p-4 text-sm sm:grid-cols-3 sm:p-5">
+      <dl className="grid gap-4 rounded-xl border bg-card p-4 text-sm sm:grid-cols-2 sm:p-5 xl:grid-cols-4">
         {[
           ['Abonos registrados', cartera.abonado_cop],
           ['Abonos por verificar', cartera.por_verificar_cop],
           ['Falta por registrar', cartera.maximo_cop],
+          ['En ceremonias canceladas', cartera.saldo_cancelado_cop],
         ].map(([etiqueta, valor]) => <div key={etiqueta} className="min-w-0 space-y-1">
           <dt className="font-medium">{etiqueta}</dt>
           <dd className="break-words text-lg font-bold tabular-nums">{formatoCOP(valor)}</dd>

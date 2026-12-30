@@ -368,34 +368,44 @@ class SesionTest extends CasoMySql
         $this->assertTrue($cookie->isSecure());
         $this->assertSame('lax', $cookie->getSameSite());
         $this->assertEmpty($cookie->getDomain());
-        $this->assertEqualsWithDelta(now()->addDay()->timestamp, $cookie->getExpiresTime(), 2);
+        $this->assertEqualsWithDelta(now()->addDays(30)->timestamp, $cookie->getExpiresTime(), 2);
 
         $alterada = $cookie->getValue();
         $alterada[12] = $alterada[12] === 'a' ? 'b' : 'a';
         $this->solicitar('GET', '/api/mi-sesion', cookiesExtra: [$nombre => $alterada])->assertUnauthorized();
 
-        $this->travel(23)->hours();
+        $this->travel(29)->days();
         $restaurada = $this->solicitar('GET', '/api/mi-sesion', cookiesExtra: $recordar)->assertOk();
         $this->assertNull($restaurada->getCookie($nombre));
 
-        $this->travel(61)->minutes();
+        $this->travel(1441)->minutes();
         // Reenvía deliberadamente la copia de la cookie después de que el navegador la descartaría.
         $this->solicitar('GET', '/api/mi-sesion', cookiesExtra: $recordar)->assertUnauthorized();
         $this->solicitar('GET', '/api/mi-sesion', [], $restaurada)->assertUnauthorized();
     }
 
-    public function test_logout_recordado_revoca_la_cookie_y_la_sesion(): void
+    public function test_logout_cierra_solo_este_equipo_y_borra_su_cookie(): void
     {
         $usuario = $this->crearUsuario(['colaborador']);
         $login = $this->ingresar($usuario, recordar: true);
         $nombre = Auth::guard('web')->getRecallerName();
         $recordar = [$nombre => $login->getCookie($nombre, false)->getValue()];
         $restaurada = $this->solicitar('GET', '/api/mi-sesion', cookiesExtra: $recordar)->assertOk();
+        $otroEquipo = $this->ingresar($usuario, recordar: true);
+        $recuerdoDelOtro = [$nombre => $otroEquipo->getCookie($nombre, false)->getValue()];
 
         $logout = $this->solicitar('POST', '/logout', [], $restaurada, cookiesExtra: $recordar)->assertNoContent();
         $this->assertTrue($logout->getCookie($nombre, false)->isCleared());
         $this->solicitar('GET', '/api/mi-sesion', [], $restaurada)->assertUnauthorized();
-        $this->solicitar('GET', '/api/mi-sesion', cookiesExtra: $recordar)->assertUnauthorized();
+        $this->solicitar('GET', '/api/mi-sesion', [], $logout)->assertUnauthorized();
+        $this->solicitar('GET', '/api/mi-sesion', [], $otroEquipo)->assertOk();
+        $this->solicitar('GET', '/api/mi-sesion', cookiesExtra: $recuerdoDelOtro)->assertOk();
+
+        // Restablecer la contraseña sí cierra todos los equipos.
+        $csrf = $this->solicitar('GET', '/sanctum/csrf-cookie');
+        $this->solicitar('POST', '/reset-password', $this->datosDeRestablecimiento($usuario, $csrf), $csrf)->assertNoContent();
+        $this->solicitar('GET', '/api/mi-sesion', [], $otroEquipo)->assertUnauthorized();
+        $this->solicitar('GET', '/api/mi-sesion', cookiesExtra: $recuerdoDelOtro)->assertUnauthorized();
     }
 
     public function test_solicitud_neutral_con_correo_local_y_limites_identicos(): void

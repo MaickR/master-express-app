@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Laravel\Fortify\Contracts\LogoutResponse;
 
 class MiSesionController
 {
@@ -42,5 +43,16 @@ class MiSesionController
                 : $roles,
             ...($usuario->cambio_clave_pendiente ? ['cambio_clave_pendiente' => true] : []),
         ]])->header('Cache-Control', 'no-store');
+    }
+
+    /** Cierra solo este equipo. Contraseña, suspensión y revocación cierran todos con RevocarSesiones. */
+    public function cerrar(Request $request): LogoutResponse
+    {
+        // * logout() rotaría el recuerdo de la cuenta y sacaría a los demás equipos.
+        Auth::guard('web')->logoutCurrentDevice();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return app(LogoutResponse::class);
     }
 }
