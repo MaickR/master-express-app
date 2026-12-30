@@ -7,6 +7,7 @@ use App\Models\MedioDePago;
 use App\Models\Registro;
 use App\Models\User;
 use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\InputStream;
 use Symfony\Component\Process\Process;
@@ -15,7 +16,7 @@ use Tests\TestCase;
 /** Procesos y conexiones independientes que chocan sobre la misma fila. */
 class PagosReportadosConcurrenciaTest extends TestCase
 {
-    use EscenarioGraduando;
+    use EscenarioFotos;
 
     private Connection $db;
 
@@ -35,6 +36,7 @@ class PagosReportadosConcurrenciaTest extends TestCase
         parent::setUp();
         $this->db = MySqlConcurrente::verificar();
         config(['cache.default' => 'array', 'cache.limiter' => 'array', 'comercial.habilitado' => true, 'catalogo.habilitado' => true]);
+        $this->almacenPropio();
         $this->admin = $this->cuenta('administrador');
         $this->vendedor = $this->cuenta('vendedor');
         $this->finanzas = [$this->cuenta('finanzas'), $this->cuenta('finanzas')];
@@ -148,7 +150,7 @@ class PagosReportadosConcurrenciaTest extends TestCase
             $app = require 'bootstrap/app.php';
             $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
             $db = Tests\MySql\MySqlConcurrente::verificar();
-            [$actor, $ruta, $cuerpo, $tabla, $senal] = array_slice($argv, 1);
+            [$actor, $ruta, $cuerpo, $tabla, $senal, $carpeta] = array_slice($argv, 1);
             $avisado = false;
             $db->beforeExecuting(static function (string $sql) use ($tabla, $senal, &$avisado): void {
                 $toca = $senal !== '' ? str_contains($sql, $senal) : str_contains($sql, "`$tabla`") && str_contains($sql, 'for update');
@@ -161,7 +163,7 @@ class PagosReportadosConcurrenciaTest extends TestCase
                     }
                 }
             });
-            config(['comercial.habilitado' => true, 'catalogo.habilitado' => true, 'cache.default' => 'array', 'cache.limiter' => 'array']);
+            config(['comercial.habilitado' => true, 'catalogo.habilitado' => true, 'cache.default' => 'array', 'cache.limiter' => 'array', 'portal.disco' => 'local', 'filesystems.disks.local.root' => $carpeta]);
             Illuminate\Support\Facades\Auth::guard('web')->setUser(App\Models\User::findOrFail($actor));
             $peticion = Illuminate\Http\Request::create($ruta, 'POST', json_decode($cuerpo, true), server: ['HTTP_ACCEPT' => 'application/json']);
             $respuesta = $app->make(Illuminate\Contracts\Http\Kernel::class)->handle($peticion);
@@ -175,7 +177,7 @@ class PagosReportadosConcurrenciaTest extends TestCase
             }
             foreach ($peticiones as [$actor, $ruta, $cuerpo]) {
                 $entradas[] = $entrada = new InputStream;
-                $proceso = new Process([PHP_BINARY, '-r', $programa, (string) $actor, $ruta, json_encode($cuerpo, JSON_THROW_ON_ERROR), $tabla, (string) $senal], base_path(), MySqlConcurrente::entornoHijo(), $entrada, 40);
+                $proceso = new Process([PHP_BINARY, '-r', $programa, (string) $actor, $ruta, json_encode($cuerpo, JSON_THROW_ON_ERROR), $tabla, (string) $senal, Storage::disk('local')->path('')], base_path(), MySqlConcurrente::entornoHijo(), $entrada, 40);
                 $procesos[] = $proceso;
                 $proceso->start();
             }
