@@ -69,7 +69,7 @@ El token de Laravel se guarda con hash, caduca a los 30 minutos y se consume des
 
 El correo apunta a `/restablecer-contrasena` con el token y el correo en el fragmento, que el navegador excluye de las solicitudes HTTP. React retira el fragmento de la URL al cargar y mantiene los datos en memoria hasta completar o abandonar el formulario. Recargar después de retirar el fragmento requiere volver a abrir el enlace original o solicitar uno nuevo. La pantalla de restablecimiento restringe la referencia al mismo origen. Las peticiones de recuperación usan JSON, CSRF y `Cache-Control: no-store`.
 
-En local se usan únicamente destinatarios `@example.invalid`, el transporte `array` o un sumidero SMTP de bucle local. La suite de navegador levanta su propio sumidero y comprueba el correo sin guardar el mensaje. Para producción:
+Un correo es ficticio si su dominio exacto es `example.invalid`, `equipo.masterexpress.com.co` o `personas.masterexpress.com.co`. `CorreoFicticio` es la única regla: en local van solo al buzón del equipo y en producción se rechazan. En local se usan únicamente destinatarios ficticios, el transporte `array` o un sumidero SMTP de bucle local. La suite de navegador levanta su propio sumidero y comprueba el correo sin guardar el mensaje. Para producción:
 
 - Configure `APP_URL` con el origen HTTPS público de la SPA, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true` y `SESSION_DRIVER=database`. Las tablas `sessions`, `jobs`, `failed_jobs` y `password_reset_tokens` deben estar en la base de identidad ya migrada. Use caché compartida para los límites.
 - El correo de producción sale por la conexión web de Resend (`MAIL_MAILER=resend` y `RESEND_API_KEY`), que usa HTTPS y no depende del puerto 465. `TransporteDeCorreoSeguro` conserva sus comprobaciones: exige clave, remitente de un dominio verificado y ninguna opción que desvíe el envío. El SMTP por 465 sigue admitido. Mantenga encendido el trabajador: `php artisan queue:work database --queue=registro-institucion,registro-graduando,cambio-correo,recuperacion`.
@@ -79,7 +79,7 @@ En local se usan únicamente destinatarios `@example.invalid`, el transporte `ar
 
 ### Correo real en el equipo del propietario
 
-`Probar MasterExpress.cmd` puede enviar por Resend con el mismo camino que producción. `MAIL_MAILER=pruebas` elige según el destinatario: `@example.invalid` va al buzón del equipo y lo demás a Resend, solo si está en `ME_CORREO_DESTINATARIOS`. `CorreoPorDestinatario` repite la comprobación al enviar y no funciona fuera de `local`. El lanzador entrega la clave solo a Laravel y al trabajador; no la escribe en `.env`. También les pasa certificados raíz, porque PHP en Windows no los trae y rechaza la conexión. Los enlaces apuntan a `http://127.0.0.1:5173`: se abren en el mismo equipo.
+`Probar MasterExpress.cmd` puede enviar por Resend con el mismo camino que producción. `MAIL_MAILER=pruebas` elige según el destinatario: un correo ficticio va al buzón del equipo y lo demás a Resend, solo si está en `ME_CORREO_DESTINATARIOS`. `CorreoPorDestinatario` repite la comprobación al enviar y no funciona fuera de `local`. El lanzador entrega la clave solo a Laravel y al trabajador; no la escribe en `.env`. También les pasa certificados raíz, porque PHP en Windows no los trae y rechaza la conexión. Los enlaces apuntan a `http://127.0.0.1:5173`: se abren en el mismo equipo.
 
 «Cambiar correo de pruebas» guarda el correo principal, que recibe también en sus cinco alias, y hasta cinco correos más escritos completos. Solo en `local`, pedir un correo para una dirección fuera de la lista responde `422` con el motivo (`TransporteDeCorreoSeguro::exigirPermitido`). En producción esa lista no existe y las respuestas no cambian.
 
@@ -116,7 +116,7 @@ La base preexistente incluye `sessions` y `cache`. El limitador usa caché `data
 
 ## Cuentas ficticias
 
-Desde `apps/api/`, ejecute `php artisan auth:crear-cuenta-prueba`. El comando requiere una terminal interactiva, `APP_ENV=local` y confirma que MySQL abrió `masterexpress_control_dev` en `127.0.0.1`. Solicita nombre ficticio, un correo bajo `example.invalid`, uno o ambos roles internos y una contraseña oculta. Laravel aplica el hash y una transacción conserva la cuenta y sus roles juntos. Un correo existente se rechaza. Con `--desde-stdin`, `Probar MasterExpress.cmd` crea sus cuentas por la entrada estándar, con las mismas comprobaciones de entorno, base y dominio; admite los cinco roles internos. Las pruebas automatizadas crean sus propias cuentas ficticias dentro de transacciones revertidas en `masterexpress_control_test`.
+Desde `apps/api/`, ejecute `php artisan auth:crear-cuenta-prueba`. El comando requiere una terminal interactiva, `APP_ENV=local` y confirma que MySQL abrió `masterexpress_control_dev` en `127.0.0.1`. Solicita nombre ficticio, un correo de un dominio ficticio, uno o ambos roles internos y una contraseña oculta. Laravel aplica el hash y una transacción conserva la cuenta y sus roles juntos. Un correo existente se rechaza. Con `--desde-stdin`, `Probar MasterExpress.cmd` crea sus cuentas por la entrada estándar, con las mismas comprobaciones de entorno, base y dominio; admite los cinco roles internos. Las pruebas automatizadas crean sus propias cuentas ficticias dentro de transacciones revertidas en `masterexpress_control_test`.
 
 ## Integración React desde ME-AUTH1B
 

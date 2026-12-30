@@ -68,7 +68,7 @@ class TransporteDeCorreoSeguro
             return true;
         }
 
-        if (str_ends_with($correo, '@example.invalid')) {
+        if (CorreoFicticio::es($correo)) {
             return ! app()->isProduction();
         }
 
@@ -103,7 +103,7 @@ class TransporteDeCorreoSeguro
             }
             $mailer = CorreoPorDestinatario::mailerPara($correo);
         }
-        $real = ! str_ends_with(strtolower($correo), '@example.invalid') && ! $this->demostracionInterna($correo);
+        $real = ! CorreoFicticio::es($correo) && ! $this->demostracionInterna($correo);
         if ($real && $mailer === 'resend') {
             return $this->configuracionResendWeb() && Mail::mailer($mailer)->getSymfonyTransport() instanceof ResendTransport;
         }

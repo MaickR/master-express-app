@@ -140,6 +140,36 @@ class CorreoResendWebTest extends TestCase
         }
     }
 
+    public function test_los_correos_ficticios_se_quedan_en_el_equipo_y_uno_parecido_no_es_ficticio(): void
+    {
+        config(['mail.default' => CorreoPorDestinatario::MAILER, 'mail.mailers.smtp' => ['transport' => 'smtp', 'host' => '127.0.0.1', 'port' => 9], 'auth.url_spa' => 'http://127.0.0.1:5173']);
+        $guardia = app(TransporteDeCorreoSeguro::class);
+        $ficticios = ['persona@example.invalid', 'adriana.restrepo@equipo.masterexpress.com.co', 'Marta.Gomez@Personas.MasterExpress.com.co'];
+        $parecidos = ['persona@equipo.masterexpress.com.co.otro.com', 'persona@otro-equipo.masterexpress.com.co', 'persona@sub.personas.masterexpress.com.co', 'persona@masterexpress.com.co'];
+        foreach ($ficticios as $correo) {
+            $this->assertTrue($guardia->habilitar($correo), $correo);
+            $this->assertSame('smtp', CorreoPorDestinatario::mailerPara($correo), $correo);
+            $this->assertSame('http://127.0.0.1:5173', app(OrigenPublico::class)->paraCorreo($correo));
+        }
+        foreach ($parecidos as $correo) {
+            $this->assertFalse($guardia->habilitar($correo), $correo);
+            $this->assertSame('resend', CorreoPorDestinatario::mailerPara($correo), $correo);
+        }
+
+        // Aunque alguien lo agregue a la lista de autorizados, no sale por Resend.
+        config(['mail.default' => 'resend', 'mail.transaccional.destinatarios_locales' => $ficticios]);
+        foreach ($ficticios as $correo) {
+            $this->assertFalse($guardia->habilitar($correo), $correo);
+        }
+        $this->app->instance('env', 'production');
+        foreach ($ficticios as $correo) {
+            $this->assertFalse($guardia->permiteDestinatario($correo), $correo);
+        }
+        foreach ($parecidos as $correo) {
+            $this->assertTrue($guardia->permiteDestinatario($correo), $correo);
+        }
+    }
+
     public function test_distingue_un_rechazo_de_un_resultado_desconocido(): void
     {
         $this->simular(

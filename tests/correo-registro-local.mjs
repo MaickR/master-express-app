@@ -1,5 +1,6 @@
 import { createServer as http } from 'node:http';
 import { createServer as smtp } from 'node:net';
+import { esFicticio } from '../scripts/correo-de-pruebas.mjs';
 
 const mensajes = [];
 const smtpPuerto = Number(process.env.ME_QA_SMTP_PUERTO || 2526);
@@ -50,7 +51,8 @@ const correo = smtp(socket => {
           cuerpo += (linea.startsWith('.') ? linea.slice(1) : linea) + '\r\n';
         }
       } else if (/^RCPT TO:/i.test(linea)) {
-        destinatario = linea.match(/^RCPT TO:<([a-z0-9._%+-]+@example\.invalid)>/i)?.[1] || '';
+        const pedido = linea.match(/^RCPT TO:<([a-z0-9._%+-]+@[a-z0-9.-]+)>/i)?.[1] ?? '';
+        destinatario = esFicticio(pedido) ? pedido : '';
         socket.write(destinatario ? '250 aceptado\r\n' : '550 solo destinatarios ficticios\r\n');
       } else if (linea === 'DATA') {
         cuerpo = '';
@@ -98,7 +100,7 @@ const bandeja = http((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(
     '<!doctype html><html lang="es"><meta charset="utf-8"><meta http-equiv="refresh" content="5"><meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<title>Correo de pruebas MasterExpress</title><h1>Correo de pruebas MasterExpress</h1>'
-    + '<p>Destinatarios ficticios <code>@example.invalid</code>. Los mensajes se conservan en memoria y la lista se renueva sola.</p>'
+    + '<p>Aquí llegan los correos de las cuentas de este equipo. Se conservan en memoria y la lista se renueva sola.</p>'
     + (lista ? '<ul>' + lista + '</ul>' : '<p>Todavía no hay mensajes.</p>'),
   );
 });

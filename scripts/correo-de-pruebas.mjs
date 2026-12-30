@@ -9,15 +9,18 @@ import tls from 'node:tls';
 const DOMINIO = 'notificaciones.masterexpress.com.co';
 export const ALIAS = { admin: 'los avisos al Administrador', institucion: 'registrar una institución', rechazo: 'probar un registro no aprobado', graduando: 'crear la cuenta de un graduando', colaborador: 'crear una cuenta interna' };
 export const MAXIMO_ADICIONALES = 5;
+/** Copia de CorreoFicticio::DOMINIOS para el buzón del equipo, que no pasa por Laravel. Estos correos nunca salen. */
+export const DOMINIOS_FICTICIOS = ['example.invalid', 'equipo.masterexpress.com.co', 'personas.masterexpress.com.co'];
 const ARCHIVO = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'MasterExpress-Pruebas', 'correo.json') : '';
 
-export const correoValido = correo => /^[a-z0-9._-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(correo) && !/\.(?:invalid|test|example|localhost)$/i.test(correo);
+export const correoValido = correo => /^[a-z0-9._-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(correo) && !/\.(?:invalid|test|example|localhost)$/i.test(correo) && !esFicticio(correo);
+export const esFicticio = correo => DOMINIOS_FICTICIOS.includes(correo.slice(correo.lastIndexOf('@') + 1).toLowerCase());
 export const claveValida = clave => /^re_[A-Za-z0-9_]{16,120}$/.test(clave);
 /** Un correo adicional se escribe completo: puede llevar «+», y no gana alias propios. */
 export const adicionalValido = correo => correoValido(correo.replace(/\+[a-z0-9._-]+(?=@)/i, ''));
 export const conAlias = (correo, alias) => correo.toLowerCase().replace('@', `+${alias}@`);
 
-/** Lo que Laravel necesita. Las cuentas @example.invalid siguen llegando al buzón del equipo. */
+/** Lo que Laravel necesita. Los correos ficticios siguen llegando al buzón del equipo. */
 export function variables({ correo, clave, adicionales = [] }) {
   return {
     MAIL_MAILER: 'pruebas', MAIL_FROM_ADDRESS: `no-reply@${DOMINIO}`, RESEND_API_KEY: clave,

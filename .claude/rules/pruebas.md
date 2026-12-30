@@ -35,7 +35,7 @@ Antes de entregar una interfaz, compare el commit, el HTML servido con `no-store
 El preflight registra SHA, origen, puertos, esquema, migraciones aplicadas y variables de módulos. Un HTTP 200 de salud no acredita el resto. Antes de escribir, compruebe puerto, esquema y cuenta.
 
 - MySQL 3328 y 3391 son de aceptación: no reciben semillas, pruebas ni reinicios. Use `npm run test:mysql` u otra instancia temporal.
-- Use solo datos ficticios y correos `@example.invalid`. No imprima credenciales.
+- Use solo datos ficticios y correos ficticios (`CorreoFicticio::DOMINIOS`; en las pruebas automáticas, `@example.invalid`). No imprima credenciales.
 
 ## ME-REG-EFFICIENCY-01
 

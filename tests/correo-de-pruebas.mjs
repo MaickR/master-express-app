@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { claveValida, correoValido, guardado, guardar, guardarAdicionales, leerAdicionales, variables, variablesGuardadas } from '../scripts/correo-de-pruebas.mjs';
+import { claveValida, correoValido, DOMINIOS_FICTICIOS, guardado, guardar, guardarAdicionales, leerAdicionales, variables, variablesGuardadas } from '../scripts/correo-de-pruebas.mjs';
 
 const CLAVE = 're_ClaveFicticiaDePrueba_000';
 const PUERTO = 18026;
@@ -43,6 +43,26 @@ test('un enlace partido justo antes de un punto llega completo', async () => {
   });
   const mensajes = await (await fetch(`http://127.0.0.1:${PUERTO}/mensajes`, { headers: { accept: 'application/json' } })).json();
   assert.equal(mensajes.find(({ destinatario }) => destinatario === 'punto@example.invalid')?.activacion, 'http://127.0.0.1:5173/activar-institucion#token=abc');
+});
+
+test('el buzón recibe los tres dominios ficticios, los mismos de la API, y rechaza uno parecido', async () => {
+  const regla = readFileSync(new URL('../apps/api/app/Actions/Autenticacion/CorreoFicticio.php', import.meta.url), 'utf8');
+  assert.deepEqual(regla.match(/DOMINIOS = \[(.*)\];/)[1].match(/[a-z.]+/g), DOMINIOS_FICTICIOS);
+  const responder = correo => new Promise((listo, fallar) => {
+    const cliente = connect(12526, '127.0.0.1');
+    let recibido = 0;
+    cliente.on('data', parte => {
+      if (recibido++ === 0) cliente.write(`RCPT TO:<${correo}>\r\n`);
+      else { listo(parte.toString().slice(0, 3)); cliente.destroy(); }
+    }).once('error', fallar);
+  });
+  for (const dominio of DOMINIOS_FICTICIOS) {
+    assert.equal(await responder('ana.perez@' + dominio), '250', dominio);
+    assert.ok(!correoValido('ana.perez@' + dominio), 'no se puede registrar como correo real');
+  }
+  for (const correo of ['ana@equipo.masterexpress.com.co.otro.com', 'ana@otro-equipo.masterexpress.com.co', 'ana@masterexpress.com.co']) {
+    assert.equal(await responder(correo), '550', correo);
+  }
 });
 
 test('solo el correo de pruebas y sus cinco alias reciben correo real', () => {
