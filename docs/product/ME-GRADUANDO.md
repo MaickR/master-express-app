@@ -4,6 +4,21 @@ Aprobado por el propietario el 29 de diciembre de 2026, con el boceto [graduando
 
 El graduando entra desde el celular y ve su ceremonia, su compra y sus fotos. Puede comprar, reportar un pago y descargar sus fotos digitales cuando el paquete está pagado. Nunca ve las prendas.
 
+## Cambios del 29 de diciembre de 2026
+
+El propietario cerró la primera parte con estas reglas. Donde el resto de este documento o el boceto digan otra cosa, valen estas.
+
+- «Mi compra» se llama **Mis paquetes** y el menú es Inicio, Mis paquetes (Adquiridos, Ver paquetes, Mis pagos) y Mi cuenta (Correo y contraseña, Mis datos, Mi graduación).
+- **Primer pago:** entre la mitad del total y el total. **Después:** solo el saldo completo. Si Finanzas ve menos, registra lo que llegó y el siguiente mínimo es lo que falta para la mitad.
+- **Un paquete no se repite** por persona y ceremonia. Solo Administración autoriza otra copia, con motivo.
+- **La foto o el PDF del comprobante es obligatorio** al avisar un pago.
+- Administración ve los pagos avisados y sus comprobantes; solo Finanzas los confirma.
+- El botón «Escribir por WhatsApp» sale cuando Administración guarda el número en Medios de pago. Lleva la referencia y el valor, y no reemplaza el aviso de pago.
+- El folio es «Referencia para el banco» y va pequeño, debajo del nombre del paquete y la fecha.
+- El correo se cambia con código al actual y luego al nuevo; la contraseña, con código al correo actual.
+
+El detalle está en [Reglas de negocio](ME-BUSINESS-RULES.md#compra-y-pago).
+
 ## Decisiones
 
 El propietario decidió lo siguiente el 29 de diciembre de 2026.
@@ -67,7 +82,7 @@ cuando aparece
 
 ## Pantallas
 
-Son cuatro en el menú: Inicio, Mis fotos, Mi compra y Ayuda. Mi perfil sigue arriba, como en los demás roles. Parte de los componentes de Institución. En celular el menú va abajo, al alcance del pulgar.
+El menú de la primera parte es Inicio, Mis paquetes y Mi cuenta. Mis fotos y Ayuda llegan con la segunda. Parte de los componentes de Institución. En celular el menú va abajo, al alcance del pulgar.
 
 ### Inicio
 
@@ -81,9 +96,9 @@ Responde una sola pregunta: qué sigue. La tarjeta principal cambia según el mo
 | Ya pasó, sin fotos | «Estamos preparando tus fotos. Te avisamos aquí y a tu correo.» |
 | Fotos publicadas | «Tus fotos están listas», con una muestra y el botón «Ver mis fotos» |
 | Cambió la fecha, la hora o el lugar | Aviso ámbar con lo de antes y lo de ahora, hasta que toque «Entendido» |
-| Cancelada | Aviso rojo. Su compra y su historial siguen visibles. |
+| Cancelada | Aviso rojo. Su compra y su historial siguen visibles y no se cobra el saldo. |
 
-Debajo van dos accesos, Mis fotos y Mi compra, con la cifra de cada uno. Si tiene varias ceremonias, primero la próxima y después las anteriores. Si debe dinero, Inicio muestra el saldo y el botón «Pagar».
+Debajo va lo que sigue con sus paquetes: un pedido sin pagar, un pago en verificación sin pedir que pague otra vez, el dato que falta o el saldo. Si tiene varias ceremonias, primero la próxima y después las anteriores.
 
 ### Mis fotos
 
@@ -94,29 +109,31 @@ Debajo van dos accesos, Mis fotos y Mi compra, con la cifra de cada uno. Si tien
 - «Esta foto no es mía» abre Ayuda con la foto ya elegida.
 - Sin paquete de fotos, muestra los que puede comprar. No insinúa que le falta algo.
 
-### Mi compra
+### Mis paquetes
 
-- Un bloque por venta: folio, fecha, paquetes, qué incluye cada uno, total, pagado y saldo.
+- **Adquiridos:** un bloque por compra, titulado con el paquete y la fecha, con lo que incluye, total, pagado y saldo. El folio va pequeño, como «Referencia para el banco».
 - Abonos con fecha, medio y estado. El saldo solo baja con lo que Finanzas confirma.
-- «Pagar o abonar» muestra el QR, la cuenta, el valor y el folio. Después, «Ya pagué» abre el reporte.
-- «Comprar un paquete» lista los que se venden en el portal, con precio y contenido.
+- «Pagar» muestra el valor permitido, el QR, la cuenta y la referencia. Después, «Ya pagué» abre el aviso de pago.
+- **Ver paquetes** lista los que se venden en el portal, con precio y contenido. El que ya compró dice «Ya lo tienes» y lleva a pagarlo. Un cambio de Administración se ve en máximo 30 segundos y al volver a la pestaña.
+- **Mis pagos** reúne los avisados y los confirmados.
 - Si el paquete incluye toga o estola, se nombra como parte de la compra. Nunca se dice en qué va su preparación.
 - «¿Compraste y no aparece?» abre Ayuda y pide el número del recibo.
 
 ### Ayuda
 
-Cuatro motivos: mis datos están mal, un pago no aparece, problema con mis fotos y otra pregunta. Queda con número y estado (Enviada, Respondida, Resuelta) y se responde en la app. El botón de WhatsApp sale cuando Ernesto dé el número.
+Cuatro motivos: mis datos están mal, un pago no aparece, problema con mis fotos y otra pregunta. Queda con número y estado (Enviada, Respondida, Resuelta) y se responde en la app. El botón de WhatsApp ya está en la pantalla de pago.
 
-### Mi perfil
+### Mi cuenta
 
-Cambia celular, correo (con código al correo nuevo) y contraseña. Nombre, documento, institución y programa se ven y se corrigen por Ayuda.
+Cambia celular, correo y contraseña con códigos, sin escribir la contraseña actual. Si perdió su correo, lo cambia Administración con motivo y registro. Nombre, documento, institución y programa se ven y se corrigen por Ayuda.
 
 ### Lo que se agrega en Administración
 
 - **Graduandos por unir.** Cada caso con lo que escribió la persona junto a lo del listado, «Unir» y «No es la misma persona». También «Unir las que coinciden», con la cantidad y confirmación.
 - **Fotos**, dentro de cada ceremonia: subir, asignar, publicar y retirar.
 - **Envíos** de fotos físicas: dirección, transportadora, guía y entrega.
-- **Medios de pago:** el QR, la cuenta y el enlace que ve el graduando.
+- **Medios de pago:** el QR, la cuenta, el enlace y el WhatsApp que ve el graduando.
+- **Pagos avisados:** los avisos y sus comprobantes, solo para mirar.
 - **Paquetes:** cuántas fotos digitales y físicas trae cada uno, y si se vende en el portal.
 - **Mensajes de graduandos**, con filtro por motivo.
 
@@ -190,9 +207,9 @@ La dirección se pide cuando la compra está pagada: departamento, ciudad, direc
 
 El graduando paga por fuera y lo reporta en la app. Solo cuenta cuando Finanzas ve el dinero en la cuenta de Master Express.
 
-1. **Elige qué paga:** un saldo o un paquete nuevo. La app muestra el valor y el folio, como V-000123.
+1. **Elige qué paga:** un saldo o un paquete nuevo. La app muestra cuánto puede pagar y la «Referencia para el banco», como V-000123.
 2. **Paga** con el QR o la cuenta de Master Express, desde la app de su banco. En el celular puede guardar el QR como imagen o copiar el número de cuenta, porque no puede escanear su propia pantalla.
-3. **Toca «Ya pagué»** y escribe valor, fecha, medio, número del comprobante y quién pagó. La foto del comprobante ayuda, pero no confirma nada.
+3. **Toca «Ya pagué»** y escribe valor, fecha, medio, número del comprobante y quién pagó, y adjunta la foto o el PDF. El archivo es obligatorio, pero no confirma nada.
 4. **Queda «En verificación».** El saldo no baja y las fotos no se abren.
 5. **Finanzas busca el dinero en el banco** y elige «Sí llegó», «Falta un dato» o «No llegó», con motivo.
 6. **Al confirmar** se registra el abono, baja el saldo en todos los roles y, si quedó en cero, se abren las fotos.
@@ -220,9 +237,10 @@ Nace un **pedido**, no una venta. Guarda el precio cinco días y no suma en Vent
 | Reportes inventados que bloquean la venta | Un reporte no aparta saldo. Hoy un abono sin confirmar sí lo aparta, por eso el reporte se guarda aparte. |
 | Paga y no lo reporta | Finanzas lo ve en el banco y lo asigna buscando por folio, nombre o valor |
 | Paga otra persona | Se pide el nombre de quien pagó, porque el banco mostrará ese |
-| Paga de más o de menos | Se registra lo que llegó. Lo que sobra queda anotado y Ernesto decide si se devuelve. |
+| Paga de más o de menos | Se registra lo que llegó. Si no alcanza la mitad, se muestra cuánto falta y ese es el siguiente mínimo. Lo que sobra queda anotado y Ernesto decide si se devuelve. |
 | Alguien cambia el QR por el suyo | Solo Administración lo cambia, con su contraseña. Queda el historial y se avisa a los demás administradores. |
 | Dos personas confirman a la vez | Vale la primera. La segunda ve que ya está confirmado. |
+| Compra dos veces lo mismo | El portal dice «Ya lo tienes». Dos intentos a la vez dejan uno solo. |
 | Sube el precio | El pedido respeta su precio hasta vencer. Una venta nunca cambia. |
 | Se arrepiente de la compra | La ley da [cinco días hábiles](https://leyes.co/el_estatuto_del_consumidor/47.htm) en ventas a distancia, con excepciones. Un abogado debe decir si aplica a estos paquetes. |
 
@@ -246,7 +264,7 @@ La institución tampoco ve las fotos, las compras ni si el graduando ya creó su
 | Fecha, hora y lugar | Administración. La institución lo pide. |
 | Nombre y documento | Administración, cuando ya hay cuenta |
 | Programa o grado | La institución y Administración |
-| Correo, celular y contraseña de la cuenta | El graduando. No reemplazan los del listado. |
+| Correo, celular y contraseña de la cuenta | El graduando. Administración cambia el correo si lo perdió, con motivo. No reemplazan los del listado. |
 | Venta y abonos | Vendedor registra y Finanzas confirma |
 | Fotos | Administración |
 
@@ -328,7 +346,7 @@ Entra todo lo descrito. Queda para después: reconocimiento de caras, video, pas
 
 1. **Corregir lo que falla** y mostrar hora, lugar y cambios de la ceremonia.
 2. **Unir cuentas:** buscar mi graduación y la bandeja de Administración.
-3. **Paquetes con cantidad de fotos,** Mi compra y Mi perfil.
+3. **Paquetes con cantidad de fotos,** Mis paquetes y Mi cuenta.
 4. **Pagos:** medios de pago, reporte, verificación en Finanzas y pedidos del portal.
 5. **Fotos y envíos:** subir, publicar, abrir al pagar, descargar, retirar y enviar.
 6. **Ayuda y correos.**
@@ -360,7 +378,7 @@ No detienen la construcción. Siguen la numeración del proyecto, que va en la 6
 | 69 | ¿Quién revisa que las fotos sean de la persona correcta? | Quien publica, y queda su nombre |
 | 70 | ¿Quién autoriza el uso de datos y fotos de un menor? | Su acudiente, al crear la cuenta |
 | 71 | ¿Qué se hace con el dinero si se cancela la ceremonia, pagan de más o se arrepienten? | Se muestra la compra y el contacto, sin prometer devolución |
-| 72 | ¿Qué número de WhatsApp atiende a los graduandos y en qué horario? | El botón no aparece |
+| 72 | ¿Qué número de WhatsApp atiende a los graduandos y en qué horario? | El botón sale cuando Administración guarda el número en Medios de pago |
 | 73 | ¿Cómo se corrige una venta hecha a la persona equivocada? | Se reporta y Master Express lo resuelve por fuera |
 | 74 | ¿Quién paga el envío, con qué transportadora y cuánto tarda? | Se registra dirección y guía, sin cobrar envío |
 | 75 | ¿En cuánto tiempo se revisa un pago y quién lo hace el fin de semana? | «Lo revisamos en un día hábil» |

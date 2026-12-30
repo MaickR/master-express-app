@@ -196,11 +196,12 @@ Salen del [plan del rol](ME-GRADUANDO.md#preguntas-para-ernesto). La columna «M
 | 69 | ¿Quién revisa que las fotos sean de la persona correcta? | Sin construir. Se propone que sea quien publica, y que quede su nombre. | Abierta |
 | 70 | ¿Quién autoriza el uso de datos y fotos de un menor? | Su acudiente, al crear la cuenta o al entrar con una anterior. Quedan nombre, celular, fecha y versión del texto. La aplicación no comprueba que esa persona sea el acudiente. | Abierta |
 | 71 | ¿Qué se hace con el dinero si se cancela la ceremonia, pagan de más o se arrepienten? | Se conserva la compra y el portal pide escribir a Master Express, sin prometer devolución. Lo que llega de más queda anotado en el reporte como excedente por resolver. | Abierta |
-| 72 | ¿Qué número de WhatsApp atiende a los graduandos y en qué horario? | El botón no aparece. Va con Ayuda, en la segunda parte. | Abierta |
+| 72 | ¿Qué número de WhatsApp atiende a los graduandos y en qué horario? | Administración escribe el número en Medios de pago y el botón sale en la pantalla de pago. Sin número no aparece. Falta el número real y el horario. | Abierta |
 | 73 | ¿Cómo se corrige una venta hecha a la persona equivocada? | Una venta no se anula ni se traslada. Master Express lo resuelve por fuera. | Abierta |
 | 74 | ¿Quién paga el envío, con qué transportadora y cuánto tarda? | Sin construir. Se propone registrar dirección y guía, sin cobrar envío. | Abierta |
 | 75 | ¿En cuánto tiempo se revisa un pago y quién lo hace el fin de semana? | El portal dice «un día hábil». Finanzas ve primero los más antiguos. | Abierta |
-| 76 | ¿Las ventas del portal le dan comisión a algún vendedor? | No. La venta del portal no tiene vendedor y se muestra como «Portal». | Abierta |
+| 76 | ¿Las ventas del portal le dan comisión a algún vendedor? | No se calcula ninguna comisión. La venta del portal no tiene vendedor y se muestra como «Portal». Administración y Finanzas ven los totales por origen, para decidir con cifras. | Abierta |
+| 77 | Si una venta es del portal o de otro vendedor, ¿puede el vendedor de la ceremonia recibirle un pago en efectivo? | No. El vendedor ve que la compra existe y a quién corresponde. La del portal se paga en el portal. Riesgo: que la familia lleve efectivo el día de la ceremonia y nadie lo pueda registrar. | Abierta |
 
 La 70 y la 71 debe revisarlas un abogado antes de cargar estudiantes reales.
 

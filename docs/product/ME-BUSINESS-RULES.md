@@ -45,12 +45,35 @@ Mientras Ernesto responde las [preguntas 67 a 76](ME-PREGUNTAS-ERNESTO.md#pregun
 - Una cuenta tiene un graduando. La excepción es la misma persona repetida con el mismo número de documento, y solo la une Administración. Un par separado o descartado no vuelve a unirse solo.
 - Un pago avisado no es un abono: no cambia el saldo, lo abonado, lo pendiente por verificar ni el máximo. Está en verificación, le falta un dato, se confirmó o no llegó.
 - El mismo comprobante no se acepta dos veces para el mismo medio, ni contra otro aviso vigente ni contra un abono registrado. Espacios, guiones y mayúsculas no lo hacen distinto.
-- Finanzas responde «Sí llegó», «Ya estaba registrado», «Falta un dato» o «No llegó». «Sí llegó» exige escribir el valor visto en la cuenta. Crea el abono a nombre de quien avisó y lo confirma en el mismo paso, hasta el máximo de la venta. Lo que sobra queda anotado como excedente por resolver.
+- Finanzas responde «Sí llegó», «Ya estaba registrado», «Falta un dato» o «No llegó». «Sí llegó» exige escribir el valor visto en la cuenta. Crea el abono a nombre de quien avisó y lo confirma en el mismo paso, hasta el máximo de la venta, aunque llegue menos del mínimo. Lo que sobra queda anotado como excedente por resolver.
 - Un pago avisado antes de cancelar la ceremonia todavía se puede confirmar. En una ceremonia cancelada no se ofrece pagar.
 - Un pedido guarda nombre, precio y contenido durante cinco días y no es una venta: no aparece en cartera, reportes ni Taller. Con un pago en verificación no vence. El primer pago confirmado lo convierte en venta una sola vez, con el precio guardado.
 - La venta del portal no tiene vendedor. Se muestra como «Portal» en Finanzas, Administración, reportes y Excel, y no aparece en Vendedor.
+- El aviso de pago lleva siempre la foto o el PDF del comprobante. Administración lo consulta sin poder decidir; solo Finanzas confirma.
 - Un graduando con pedido abierto o pago sin resolver cuenta como comprometido: solo Administración lo quita o lo mueve.
 - Las cantidades de fotos se guardan en la venta con el resto del contenido. En paquetes y ventas anteriores están sin definir, que no es cero.
+
+## Compra y pago
+
+Decisión del propietario del 29 de diciembre de 2026. Laravel la aplica en cada escritura (`ReglaDePago` y `CompraUnica`); la pantalla solo la muestra.
+
+**Cuánto se paga.** Vale igual para el pedido, la venta del portal y la del vendedor.
+
+| Lo registrado | Mínimo | Máximo |
+| --- | --- | --- |
+| Nada | La mitad del total, hacia arriba | El total |
+| Menos de la mitad, porque Finanzas vio menos | Lo que falta para la mitad | El saldo |
+| La mitad o más | El saldo completo | El saldo completo |
+
+**Un paquete no se repite** para la misma persona, reconocida por su documento, en la misma ceremonia. Cuentan las ventas y los pedidos abiertos.
+
+- En el portal dice «Ya lo tienes» y lleva a pagarlo.
+- El vendedor ve la venta que ya existe y, si es suya, la abre para abonar.
+- Si vende un paquete con pedido abierto y sin pago avisado, el pedido se cierra. Con pago avisado, la venta se bloquea hasta que Finanzas responda.
+- Solo Administración autoriza una segunda copia, con motivo. La autorización sirve una vez.
+- Dos intentos a la vez dejan una sola compra.
+
+**Origen.** Cada venta dice si es de un vendedor o de Portal. Administración y Finanzas ven por origen lo vendido, avisado, registrado, confirmado y el saldo. No se calculan comisiones ([pregunta 76](ME-PREGUNTAS-ERNESTO.md#preguntas-del-rol-graduando)).
 
 ## Asignación por ceremonia, provisional de ME-VEN-08B
 
@@ -66,7 +89,7 @@ Ernesto no ha cerrado las preguntas 9 y 19. Esta fase adopta una regla provision
 
 ## Comportamiento observado, no aprobado como cardinalidad
 
-`asignaciones_comerciales` admite varios vendedores por inscripción. `ventas` no impide otra venta de la misma inscripción. `OperacionComercialTest` crea una segunda venta del mismo registro con otro paquete. Eso no decide si una inscripción debería limitarse a una sola venta. Esa parte de la pregunta 12 sigue abierta.
+`asignaciones_comerciales` admite varios vendedores por inscripción. Una inscripción puede tener otra venta con un paquete distinto; [el mismo paquete no se repite](#compra-y-pago). Eso no decide si una inscripción debería limitarse a una sola venta. Esa parte de la pregunta 12 sigue abierta.
 
 ## Varios paquetes en una venta
 
@@ -74,9 +97,9 @@ ME-VEN-08C autoriza una o varias líneas de paquetes distintos dentro de la mism
 
 ## Dinero
 
-El total histórico en pesos enteros es la suma de las líneas de la venta. En una venta de un solo paquete coincide con el precio de la línea. Los abonos por verificar son los registrados menos los confirmados. El saldo financiero resta solo abonos confirmados y el máximo de un abono nuevo resta todos los registrados. Mantenga la precisión entera en interfaz, API, SQL e informes. Agregue los abonos por venta antes de combinar importes con otras relaciones.
+El total histórico en pesos enteros es la suma de las líneas de la venta. En una venta de un solo paquete coincide con el precio de la línea. Los abonos por verificar son los registrados menos los confirmados. El saldo financiero resta solo abonos confirmados y el máximo de un abono nuevo resta todos los registrados. El mínimo sale de [Compra y pago](#compra-y-pago). Mantenga la precisión entera en interfaz, API, SQL e informes. Agregue los abonos por venta antes de combinar importes con otras relaciones.
 
-El abono es una operación independiente de la confirmación de recaudo. La confirmación exige una persona distinta de quien registró el abono y el permiso vigente de Finanzas. Laravel valida saldo, referencia y concurrencia antes de aceptar movimientos. La confirmación de pago de un gasto exige también un actor de Finanzas distinto de quien registró el gasto. El flujo ordinario conserva el recibo confirmado y bloquea editar o anular un gasto ya pagado. La política de correcciones, reversión y cierre sigue abierta en [las preguntas de Ernesto](ME-PREGUNTAS-ERNESTO.md).
+El abono es una operación independiente de la confirmación de recaudo. La confirmación exige una persona distinta de quien registró el abono y el permiso vigente de Finanzas. Laravel valida mínimo, saldo, referencia y concurrencia antes de aceptar movimientos. La confirmación de pago de un gasto exige también un actor de Finanzas distinto de quien registró el gasto. El flujo ordinario conserva el recibo confirmado y bloquea editar o anular un gasto ya pagado. La política de correcciones, reversión y cierre sigue abierta en [las preguntas de Ernesto](ME-PREGUNTAS-ERNESTO.md).
 
 ## Idempotencia
 
@@ -88,7 +111,7 @@ La venta y su abono inicial expresamente confirmado se preparan juntos en el dis
 
 El informe de ventas selecciona por fecha de venta y muestra abonos actuales. La conciliación selecciona flujos por su propia fecha. Recaudo por confirmación, abono por registro y egreso por fecha efectiva de pago. La cartera al corte incluye saldo previo. La fecha civil del gasto determina su grupo de registrados. El resultado de caja resta gastos pagados a ingresos confirmados del período y admite signo negativo. El [contrato de Finanzas](ME-FINANZAS.md#arquitectura-y-contratos-de-construcción) fija campos, ejemplos y criterios de comparación.
 
-Un abono puede cubrir parte de una venta. La confirmación afecta el recibo completo. El pago de gasto deja constancia del importe completo registrado por Administración. Ante evidencia discrepante, la propuesta conservadora es dejar pendiente la acción y pedir cotejo sin alterar el registro. Las preguntas 11, 14–18 y 25–31 permanecen en el [registro acumulativo](ME-PREGUNTAS-ERNESTO.md#procedimiento-acumulativo). No se presume un soporte obligatorio, un cierre contable o una autorización de ajuste.
+Un abono cubre parte de una venta solo como [primer pago](#compra-y-pago). La confirmación afecta el recibo completo. El pago de gasto deja constancia del importe completo registrado por Administración. Ante evidencia discrepante, la propuesta conservadora es dejar pendiente la acción y pedir cotejo sin alterar el registro. Las preguntas 11, 14–18 y 25–31 permanecen en el [registro acumulativo](ME-PREGUNTAS-ERNESTO.md#procedimiento-acumulativo). No se presume un soporte obligatorio, un cierre contable o una autorización de ajuste.
 
 ### Constancia de pago de gasto
 

@@ -28,7 +28,7 @@ El alcance describe el producto. La [línea base técnica](../engineering/BASELI
 
 Se entrega en dos partes, según [ME-GRADUANDO](ME-GRADUANDO.md):
 
-- Primera, construida y pendiente de aceptación: registro con autorización, unión de cuentas, «Buscar mi graduación», Inicio, Mi compra, Mi perfil, paquetes del portal, medios de pago y verificación de pagos.
+- Primera, construida y pendiente de aceptación: registro con autorización, unión de cuentas, «Buscar mi graduación», Inicio, Mis paquetes, Mi cuenta, paquetes del portal, medios de pago y verificación de pagos.
 - Segunda, sin construir: Mis fotos, envíos, Ayuda y los correos de fotos y de cambios de la ceremonia.
 
 ## Reglas globales de diseño

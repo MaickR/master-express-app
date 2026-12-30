@@ -75,7 +75,7 @@ El listado y `GET /api/comercial/ventas/{venta}?propias=1` devuelven cadenas de 
 | `saldo_cop` | Precio menos confirmado |
 | `maximo_cop` | Precio menos registrado |
 
-Registrar abono admite serie de hasta 40 caracteres, número físico de hasta 64, medio libre de hasta 50 e importe de 1 a 4.294.967.295 COP dentro del máximo. Serie y número conservan ceros iniciales. El vendedor revisa los datos antes del envío. Laravel vuelve a validar la asignación, la referencia y el disponible bajo bloqueo. Con máximo cero se conserva la consulta de recibos. Solo otra persona con permiso de Finanzas puede confirmar.
+Registrar abono admite serie de hasta 40 caracteres, número físico de hasta 64, medio libre de hasta 50 e importe en pesos enteros. El primer abono va de la mitad del total al total y el siguiente es el saldo completo ([Compra y pago](ME-BUSINESS-RULES.md#compra-y-pago)). Serie y número conservan ceros iniciales. El vendedor revisa los datos antes del envío. Laravel vuelve a validar la asignación, la referencia y el disponible bajo bloqueo. Con máximo cero se conserva la consulta de recibos. Solo otra persona con permiso de Finanzas puede confirmar.
 
 Guardar borrador conserva el UUID y los datos mínimos en IndexedDB. Un abono inicial expresamente confirmado se prepara junto a la venta y espera su registro oficial para enviarse. Un abono guardado como borrador editable se confirma desde Operaciones pendientes. Una respuesta desconocida se recupera con el UUID y contenido originales. Las cifras oficiales solo cambian con operaciones aceptadas por Laravel.
 
@@ -104,7 +104,7 @@ ME-VEN-06 estableció los indicadores, el contrato de cartera y el acceso a Prep
 | Recaudo confirmado | Total de esos abonos confirmados por Finanzas. |
 | Abonos por verificar | Abonos registrados menos recaudo confirmado. |
 | Saldo por recaudar | Valor vendido menos recaudo confirmado. |
-| Máximo registrable | Valor vendido menos abonos registrados. Es capacidad para nuevos abonos. |
+| Falta por registrar | Valor vendido menos abonos registrados. |
 
 Las sumas salen de MySQL en cadenas de pesos enteros, antes de paginar. Las ventas con abonos por verificar y las ventas con saldo pendiente son conteos independientes sobre filtros del historial y se pueden solapar. Borradores y envíos por resolver pertenecen a esta instalación y se consultan mediante filtros de la cola. El panel conserva las asignaciones retiradas fuera de la consulta y la base conserva sus ventas históricas. El tratamiento vigente de ventas y abonos de eventos ya cancelados se mantiene mientras Ernesto define la regla.
 

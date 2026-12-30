@@ -9,7 +9,9 @@ El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habili
 | Entrar a su panel y usar Mi perfil | Implementado | Implementado, si el comercio está habilitado para el ingreso de una cuenta solo Vendedor | Implementado en el mismo sentido |
 | Crear la cuenta y reemplazar el rol | Implementado. El servidor asigna el rol | Denegado | Denegado |
 | Clasificar un identificador interno sin buzón | Implementado. Otro administrador, con auditoría y revocación de las sesiones del titular. No aplica a la propia cuenta ni a la principal | Denegado | Denegado |
-| Cambiar el identificador sin buzón de la propia cuenta | Solo si un administrador ya clasificó esa cuenta. Exige contraseña actual o prueba de identidad vigente | Implementado en la cuenta clasificada | Implementado en la cuenta clasificada |
+| Cambiar el identificador sin buzón de la propia cuenta | Solo si un administrador ya clasificó esa cuenta. Exige haber ingresado hace poco | Implementado en la cuenta clasificada | Implementado en la cuenta clasificada |
+| Cambiar el correo de otra persona que perdió el suyo | Implementado, con motivo y registro. Avisa a los dos correos y cierra sus sesiones | Denegado | Denegado |
+| Autorizar una segunda copia del mismo paquete | Implementado, con motivo. Sirve una vez | Denegado | Denegado |
 | Asignar o retirar una inscripción | Implementado, con flag comercial y tabla de auditoría | Denegado | Denegado |
 | Autorizar o retirar vendedores de una ceremonia | Implementado con el mismo permiso de cuentas y flag comercial. No crea asignaciones individuales | Denegado | Denegado |
 | Registrar un graduando en una ceremonia autorizada | Denegado en esa ruta | Provisional, solo con autorización de ceremonia. No edita datos oficiales ni crea cuenta de portal | Denegado |
@@ -59,10 +61,10 @@ El rol `graduando` no alcanza por sí solo: hace falta una unión activa con una
 | Ver sus ceremonias, su compra, su saldo y sus abonos | Solo lo suyo | Consulta comercial | Consulta comercial | Solo sus ventas |
 | Buscar su graduación | Sí. La respuesta es siempre la misma | Compara y decide | No | No |
 | Unir, separar o descartar una cuenta | No | Sí, con historial | No | No |
-| Cambiar celular, correo y contraseña | Los suyos | Según Cuentas | No | No |
+| Cambiar celular, correo y contraseña | Los suyos, con códigos | El correo, con motivo y registro | No | No |
 | Cambiar nombre, documento o datos de la graduación | No. Solo los lee | Sí | No | No |
-| Pedir un paquete del portal | Sí, uno abierto por paquete | No | No | No |
-| Avisar un pago, corregirlo y ver su comprobante | Los suyos | No | Ve y responde | Solo ve que hay un pago avisado en su venta |
+| Pedir un paquete del portal | Sí, si no lo tiene ya | Autoriza una segunda copia | No | No |
+| Avisar un pago, corregirlo y ver su comprobante | Los suyos, con archivo obligatorio | Los ve con su comprobante, sin decidir | Ve y responde | Solo ve que hay un pago avisado en su venta |
 | Decidir sobre un pago avisado | No | No | Sí. No puede ser quien lo avisó | No |
 | Definir los medios de pago | Los ve para pagar | Sí, con identidad confirmada e historial | No | No |
 

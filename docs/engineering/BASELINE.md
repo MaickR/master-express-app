@@ -42,8 +42,8 @@ También existen `/MiPerfil`, `/recuperar-contrasena`, `/restablecer-contrasena`
 | `npm run typecheck:legacy` | 860 diagnósticos heredados al revisar JS y JSX con `checkJs`. No bloquea. |
 | Pruebas Feature | 48 pruebas, sin SQL. |
 | Pruebas MySQL | 48 clases, cada una sobre una base temporal. |
-| Suites de Chrome de Administrador y eventos | Fallan desde antes: no cierran la bienvenida y esperan campos anteriores. Pendientes de actualizar. |
-| `tests/registro-graduando.mjs` | Espera los textos y pasos del registro anterior. Pendiente de actualizar. |
+| Suites de Chrome de Administrador, eventos, graduandos y paquetes | Fallan: no cierran la bienvenida, y esperan el menú y la contraseña actual de antes. Pendientes de actualizar. |
+| `tests/autenticacion.mjs` y `tests/registro-graduando.mjs` | Al día con los códigos de correo y contraseña. `ME_QA_WEB`, `ME_QA_API` y `ME_QA_BANDEJA` indican los servicios. |
 | `npm audit` | 4 vulnerabilidades: `react-router`, `react-router-dom` y `zod` piden una versión mayor; `xlsx`, solo para pruebas, no tiene arreglo publicado. |
 
 ## Límites conocidos
