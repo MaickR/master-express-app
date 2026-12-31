@@ -12,6 +12,7 @@ const gasto = z.object({
   evento_id: z.number().int().nullable(), ceremonia_id: z.number().int().nullable(), ceremonia: z.string().nullable(),
   ambito: z.enum(['general', 'evento', 'ceremonia']).optional(),
   evento: z.object({ fecha: z.string(), lugar: z.string().nullable() }).nullish(), responsable: z.string().nullish(),
+  pago: z.object({ fecha: z.string(), medio: z.string().nullable(), referencia: z.string().nullable(), registro: z.string().nullable() }).nullish(), motivo_anulacion: z.string().nullish(),
   institucion: opcion.nullable(), responsable_id: z.number().int(), revision: z.number().int(),
 });
 const listado = z.object({

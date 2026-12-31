@@ -8,8 +8,8 @@ import { formatoCOP } from './cliente-gastos';
 const pesos = z.string().regex(/^-?\d+$/);
 const fila = z.object({ ventas: z.number().int(), vendido_cop: pesos, avisado_cop: pesos, registrado_cop: pesos, confirmado_cop: pesos, saldo_cop: pesos, saldo_cancelado_cop: pesos });
 const contrato = z.object({ vendedor: fila, portal: fila, total: fila });
-const nombres = { vendedor: 'Vendedores', portal: 'Portal', total: 'Total' };
-const columnas = [['Origen'], ['Ventas', true], ['Vendido', true], ['Avisado', true], ['Registrado', true], ['Confirmado', true], ['Saldo', true], ['En canceladas', true]];
+const nombres = { vendedor: 'Vendedores', portal: 'Portal del graduando', total: 'Total' };
+const columnas = [['Quién vendió'], ['Ventas', true], ['Total', true], ['Avisado', true], ['Pagado', true], ['Confirmado', true], ['Falta', true], ['De canceladas', true]];
 
 /** Quién vendió y en qué va el dinero. Avisado todavía no es dinero recibido. */
 export default function ResumenOrigenes({ actorId, periodo = {} }) {
@@ -19,11 +19,11 @@ export default function ResumenOrigenes({ actorId, periodo = {} }) {
     retry: false, gcTime: 0, refetchInterval: 20000, refetchOnWindowFocus: 'always', refetchOnReconnect: 'always',
   });
   return <section aria-labelledby="ventas-por-origen" className="space-y-3">
-    <div><h2 id="ventas-por-origen" className="font-heading text-lg font-semibold">Ventas por origen</h2>
-      <p className="text-sm text-muted-foreground">Avisado es lo que los graduandos dicen que pagaron y Finanzas todavía no responde.</p></div>
-    {consulta.isPending && <p role="status">Consultando los totales…</p>}
-    {consulta.isError && <p role="alert">No se pudieron consultar los totales por origen. <Button type="button" variant="outline" onClick={() => consulta.refetch()}>Volver a intentar</Button></p>}
-    {consulta.isSuccess && <TablaAdaptable etiqueta="Ventas por origen" columnas={columnas} filas={Object.keys(nombres).map(clave => ({ clave, ...consulta.data[clave] }))}
+    <div><h2 id="ventas-por-origen" className="font-heading text-lg font-semibold">Vendedores y portal</h2>
+      <p className="text-sm text-muted-foreground">«Avisado» es lo que los graduandos dicen que pagaron y Finanzas todavía no comprueba.</p></div>
+    {consulta.isPending && <p role="status">Buscando los totales…</p>}
+    {consulta.isError && <p role="alert">No pudimos traer los totales. <Button type="button" variant="outline" onClick={() => consulta.refetch()}>Volver a intentar</Button></p>}
+    {consulta.isSuccess && <TablaAdaptable etiqueta="Vendedores y portal" columnas={columnas} filas={Object.keys(nombres).map(clave => ({ clave, ...consulta.data[clave] }))}
       presentar={uno => [<strong key="origen">{nombres[uno.clave]}</strong>, uno.ventas, ...['vendido_cop', 'avisado_cop', 'registrado_cop', 'confirmado_cop', 'saldo_cop', 'saldo_cancelado_cop'].map(campo => formatoCOP(uno[campo]))]} />}
   </section>;
 }

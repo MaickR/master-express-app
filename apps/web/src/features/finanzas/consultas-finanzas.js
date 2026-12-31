@@ -10,7 +10,7 @@ const pesos = z.string().regex(/^\d+$/);
 const cantidad = z.number().int().nonnegative();
 const esquemaPanel = z.object({
   hoy: z.string().date(), zona: z.literal('America/Bogota'), generado_en: z.string().datetime({ offset: true }),
-  recibos: z.object({ cantidad, por_verificar_cop: pesos }),
+  recibos: z.object({ cantidad, por_verificar_cop: pesos, atrasados: cantidad, atrasados_cop: pesos, por_corregir: cantidad, por_corregir_cop: pesos }),
   cartera: z.object({ pendientes: cantidad, saldo_cop: pesos, canceladas: cantidad, saldo_cancelado_cop: pesos }),
   hoy_actividad: z.object({ vendido_cop: pesos, recaudado_cop: pesos }),
   gastos: z.discriminatedUnion('disponible', [
@@ -22,13 +22,14 @@ const esquemaPanel = z.object({
 const abono = z.object({
   id: z.string().uuid(), importe_cop: pesos, serie: z.string(), referencia_fisica: z.string(),
   confirmado_en: z.string().nullable(), created_at: z.string(), medio: z.string(),
-  vendedor: z.string().nullish(), folio: z.string().nullish(),
+  vendedor: z.string().nullish(), folio: z.string().nullish(), novedad: z.string().nullish(), parte: cantidad.nullish(), partes: cantidad.nullish(),
 });
 const venta = z.object({
   id: z.string().uuid(), folio: z.string().nullish(), precio_cop: pesos, saldo_cop: pesos, por_verificar_cop: pesos, abonado_cop: pesos, recaudado_cop: pesos, cancelada: z.boolean(), origen: z.enum(['vendedor', 'portal']),
   pago_reportado: z.object({ cantidad, importe_cop: pesos }).nullish(),
   lineas: z.array(z.object({ nombre_paquete: z.string() })).nonempty(),
 });
+const porVendedor = z.object({ data: z.array(z.object({ vendedor_id: cantidad, vendedor: z.string(), medio: z.string(), recibos: cantidad, importe_cop: pesos, desde: z.string() })) });
 const pagina = fila => z.object({ current_page: cantidad, last_page: cantidad, total: cantidad, data: z.array(fila) });
 const detalle = venta.extend({
   maximo_cop: pesos,
@@ -37,7 +38,8 @@ const detalle = venta.extend({
 
 const gastoPendiente = z.object({
   id: z.string().uuid(), concepto: z.string(), categoria: z.string(), fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}/),
-  importe_cop: pesos, revision: z.number().int().positive(), propio: z.boolean(),
+  importe_cop: pesos, revision: z.number().int().positive(), propio: z.boolean(), descripcion: z.string().nullable(),
+  registrado_por: z.string().nullable(), ceremonia: z.string().nullable(), graduacion: z.string().nullable(), graduacion_fecha: z.string().nullable(),
 });
 const pendientes = z.union([z.object({ disponible: z.literal(false) }),
   pagina(gastoPendiente).extend({ from: cantidad.nullable(), to: cantidad.nullable() })]);
@@ -64,6 +66,7 @@ function validarRespuesta(recurso, filtros, datos) {
     }
     return datos;
   }
+  if (recurso === 'recaudos/por-vendedor') return porVendedor.parse(datos);
   if (recurso === 'recibos') pagina(abono.extend({ venta_id: z.string().uuid() })).parse(datos);
   else if (recurso === 'ventas') pagina(venta).parse(datos);
   else {
@@ -110,7 +113,7 @@ export function useConsultaFinanciera(actorId, recurso, filtros, habilitada = tr
 export function rutaFinanzas(vista, filtros = {}) {
   const parametros = new URLSearchParams();
   if (vista !== 'panel') parametros.set('vista', vista);
-  for (const nombre of ['estado', 'atencion', 'desde', 'hasta', 'page', 'informe', 'foco', 'lista', 'buscar']) {
+  for (const nombre of ['estado', 'atencion', 'desde', 'hasta', 'page', 'informe', 'foco', 'lista', 'buscar', 'medio']) {
     if (filtros[nombre]) parametros.set(nombre, filtros[nombre]);
   }
   return paneles.finanzas.ruta + (parametros.size ? '?' + parametros : '');
@@ -123,14 +126,15 @@ function filtrosPublicos(params, vista) {
   }
   const pagina = Number(params.get('page'));
   if (Number.isInteger(pagina) && pagina > 1 && pagina <= 1000000) filtros.page = pagina;
-  if (vista === 'recaudos') filtros.estado = ['confirmado', 'historial'].includes(params.get('estado')) ? params.get('estado') : 'por-verificar';
+  if (vista === 'recaudos') filtros.estado = ['confirmado', 'historial', 'por-corregir'].includes(params.get('estado')) ? params.get('estado') : 'por-verificar';
+  if (vista === 'recaudos' && params.get('medio') && params.get('medio').length <= 50) filtros.medio = params.get('medio');
   if (vista === 'gastos') {
     if (params.get('lista') === 'propios') filtros.lista = 'propios';
     const buscar = params.get('buscar');
     if (buscar && buscar.length <= 150) filtros.buscar = buscar;
   }
   const atencion = params.get('atencion');
-  if (vista === 'ventas' && ['saldo-pendiente', 'abonos-por-confirmar', 'pagada', 'en-canceladas'].includes(atencion)) filtros.atencion = atencion;
+  if (vista === 'ventas' && ['saldo-pendiente', 'abonos-por-confirmar', 'pagada', 'en-canceladas', 'anuladas'].includes(atencion)) filtros.atencion = atencion;
   return filtros;
 }
 
@@ -162,7 +166,7 @@ export function useNavegacionFinanciera(actorId) {
     guardar({ retorno: { activador, y: window.scrollY } });
     const id = crypto.randomUUID();
     const fechas = archivo ? { desde: filtros.desde, hasta: filtros.hasta, informe: 1 } : {};
-    const omitidos = archivo ? Object.keys(filtros).filter(campo => ['vendedor', 'atencion', 'folio'].includes(campo)) : [];
+    const omitidos = archivo ? Object.keys(filtros).filter(campo => ['buscar', 'vendedor', 'atencion', 'folio'].includes(campo)) : [];
     cliente.setQueryData(llave(id), { seleccion: detalle, confirmados: filtros.estado === 'confirmado', origen: seleccion?.abono ? 'recibo' : vista, filtros: fechas, omitidos });
     navegar(rutaFinanzas(destino, fechas), { state: { finanzas: id } });
   }

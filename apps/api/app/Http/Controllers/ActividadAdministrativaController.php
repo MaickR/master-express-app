@@ -136,7 +136,7 @@ class ActividadAdministrativaController extends Controller
             $origenes['ventas'][] = DB::table('operaciones_comerciales as x')->join('ventas as v', 'v.id', '=', 'x.venta_id')
                 ->leftJoin('abonos as a', 'a.id', '=', 'x.abono_id')
                 ->selectRaw("'ventas' fuente, x.id id, x.actor_id, x.accion, COALESCE(a.referencia_fisica, v.referencia) referencia, v.nombre_paquete entidad, x.created_at fecha, NULL resultado,
-                    CASE WHEN x.accion = 'confirmar' THEN 'finanzas' WHEN x.accion IN ('vender', 'abonar') THEN 'vendedor' WHEN x.accion = 'vender-portal' THEN 'graduando' END rol_historico");
+                    CASE WHEN x.accion IN ('confirmar', 'novedad') THEN 'finanzas' WHEN x.accion IN ('vender', 'abonar', 'corregir') THEN 'vendedor' WHEN x.accion = 'vender-portal' THEN 'graduando' END rol_historico");
         }
         if (Schema::hasTable('autorizaciones_de_copia')) {
             $origenes['ventas'][] = DB::table('autorizaciones_de_copia as x')->join('paquetes as p', 'p.id', '=', 'x.paquete_id')->leftJoin('ventas as v', 'v.id', '=', 'x.venta_id')

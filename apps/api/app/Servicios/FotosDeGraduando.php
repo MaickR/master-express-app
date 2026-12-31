@@ -24,7 +24,7 @@ class FotosDeGraduando
             return ['disponible' => false, 'compras' => []];
         }
         $ceremonias = $this->portal->ceremonias($cuenta)->keyBy('id');
-        $ventas = DB::table('ventas')->joinSub(FotosCompradas::porVenta(), 'incluye', 'incluye.venta_id', '=', 'ventas.id')->whereIn('registro_id', $ceremonias->keys())
+        $ventas = DB::table('ventas')->whereNull('ventas.anulada_en')->joinSub(FotosCompradas::porVenta(), 'incluye', 'incluye.venta_id', '=', 'ventas.id')->whereIn('registro_id', $ceremonias->keys())
             ->orderByDesc('created_at')->orderByDesc('folio')->get(['ventas.id', 'folio', 'registro_id', 'precio_cop', 'pagada_en', 'created_at', 'digitales', 'impresas']);
         $ids = $ventas->pluck('id');
         $fotos = FotoDePersona::query()->with('foto')->whereIn('venta_id', $ids)->where('estado', FotoDePersona::PUBLICADA)->orderBy('id')->get()->groupBy('venta_id');
@@ -115,7 +115,7 @@ class FotosDeGraduando
 
     public function compra(User $cuenta, string $id, bool $bloquear = false): object
     {
-        $venta = DB::table('ventas')->where('id', $id)->whereIn('registro_id', $this->portal->registros($cuenta)->select('id'))->when($bloquear, fn ($ventas) => $ventas->lockForUpdate())->first();
+        $venta = DB::table('ventas')->whereNull('anulada_en')->where('id', $id)->whereIn('registro_id', $this->portal->registros($cuenta)->select('id'))->when($bloquear, fn ($ventas) => $ventas->lockForUpdate())->first();
         abort_if($venta === null, 404, PortalGraduando::NO_DISPONIBLE);
 
         return $venta;

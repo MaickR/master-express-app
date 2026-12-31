@@ -1,5 +1,7 @@
 # Finanzas · Especificación de V1
 
+**Vigente desde el 31 de diciembre de 2026.** Ver [Operación vigente](#operación-vigente). Prevalece sobre el resto donde difieran.
+
 **ME-FIN-F4 · 14 de diciembre de 2026.** Auditoría integral y cierre técnico en [Entrega de ME-FIN-F4](#entrega-de-me-fin-f4) y [ME-CLOSE-FIN](../historial/ME-CLOSE-FIN.md).
 
 **ME-FIN-F3 · 14 de diciembre de 2026.** Gastos, pago seguro, conciliación, cartera e informes en [Entrega de ME-FIN-F3](#entrega-de-me-fin-f3).
@@ -11,6 +13,22 @@
 **Antecedente ME-FIN-F0 · 13 de diciembre de 2026.** Base `041a9826f9f70ae74c4353b0beeff75ba9aeb87a` de `develop`, squash del PR #31. Esta revisión actualiza el diagnóstico de ME-CLOSE-VEN. El diagnóstico, las propuestas y las evidencias F0 se conservan con su fecha y base. Los resultados de F1 prevalecen para el código actual.
 
 [Referencias adaptables](finanzas-f0.html) · [Muestra de escritorio](finanzas-panel.png) · [Muestra móvil](finanzas-recibo.png) · [Matriz de permisos](ME-PERMISOS.md#control-financiero-por-acción) · [Preguntas](ME-PREGUNTAS-ERNESTO.md) · [Matriz de aceptación](#matriz-de-aceptación)
+
+## Operación vigente
+
+- **Inicio.** Pendientes por urgencia, cinco por página. Urgente: pagos avisados y recibos con más de un día. Importante: recibos recientes y gastos por pagar. Por revisar: recibos que corrige el vendedor, saldos y ceremonias canceladas.
+- **Pagos por verificar.** Lo que se busca en el banco y la respuesta van juntos en escritorio y seguidos en teléfono. Un toque copia el valor avisado, hay WhatsApp con mensaje escrito y se pasa al siguiente pago sin volver a la lista.
+- **Recaudos.** Por confirmar, Por corregir, Confirmados y Todos. Arriba, lo que recibió cada vendedor por forma de pago. Se marcan hasta 50 recibos y se confirman juntos; cada uno conserva su constancia y repetir el envío no confirma dos veces. Los que no se pueden confirmar se listan con su motivo. «No coincide» devuelve el recibo al vendedor.
+- **Ventas y cartera.** Diez por página, con búsqueda por graduando y por vendedor.
+- **Gastos.** Muestra para qué es, quién lo registró y el detalle. La forma de pago se elige de la misma lista que usa el vendedor.
+- **Cuentas** reemplaza a Conciliación. Entró, Salió y Quedó, y cuatro cajas: dinero que entró, dinero que salió, lo que nos deben y lo que se vendió. Las líneas con flecha abren los movimientos que las forman, con las mismas fechas. La dirección sigue siendo `vista=conciliacion`.
+- **Reglas que no cambian.** Quien registró un recibo no lo confirma. Una venta anulada no suma en ninguna cifra.
+
+| Método y ruta bajo `/api/comercial` | Uso |
+| --- | --- |
+| `GET recaudos/por-vendedor` | Lo pendiente por vendedor y forma de pago |
+| `POST recaudos/confirmacion` | Confirmar de 1 a 50 recibos |
+| `POST ventas/{venta}/abonos/{abono}/novedad` | Avisar que no coincide |
 
 ## Para el usuario
 

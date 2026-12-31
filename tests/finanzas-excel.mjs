@@ -33,40 +33,40 @@ function abrir(args) {
 }
 
 const completo = abrir(libroCorte(corte, false, importeMoneda));
-assert.deepEqual(completo.registros[0], ['Indicador', 'Valor', 'Criterio']);
+assert.deepEqual(completo.registros[0], ['Cifra', 'Valor', 'Qué cuenta']);
 const fila = nombre => completo.registros.find(f => f[0] === nombre);
-assert.equal(fila('Resultado de caja')[1], -55000);
-const caja = completo.hoja['B' + (completo.registros.indexOf(fila('Resultado de caja')) + 1)];
+assert.equal(fila('Quedó')[1], -55000);
+const caja = completo.hoja['B' + (completo.registros.indexOf(fila('Quedó')) + 1)];
 assert.equal(caja.t, 'n');
 assert.equal(caja.z, formatoPeso);
 assert.equal(completo.hoja['!autofilter'].ref, 'A1:C14');
 assert.ok(completo.hoja['!cols'].length >= 3);
 assert.ok(completo.hoja['!cols'].every(columna => (columna.wch ?? columna.width) >= 12));
 assert.equal(completo.hoja['!freeze'], undefined);
-assert.equal(fila('Recaudo confirmado')[1], 20000);
-assert.equal(fila('Gastos pagados')[1], 75000);
-assert.equal(fila('Cartera al corte')[1], '12345678901234567890');
-assert.equal(completo.hoja['B' + (completo.registros.indexOf(fila('Cartera al corte')) + 1)].t, 's');
-assert.equal(fila('Ventas registradas')[1], 0);
+assert.equal(fila('Entró')[1], 20000);
+assert.equal(fila('Salió')[1], 75000);
+assert.equal(fila('Lo que nos deben')[1], '12345678901234567890');
+assert.equal(completo.hoja['B' + (completo.registros.indexOf(fila('Lo que nos deben')) + 1)].t, 's');
+assert.equal(fila('Ventas hechas')[1], 0);
 assert.equal(completo.registros.length, 14);
-assert.equal(completo.resumen.Informe, 'Conciliación operativa');
+assert.equal(completo.resumen.Informe, 'Cuentas');
 assert.equal(completo.resumen['Generado en Bogotá'], '14 de diciembre de 2026 a las 12:00 p. m.');
-assert.equal(completo.resumen['Hasta y fecha de corte'], '10 de diciembre de 2026');
-assert.equal(completo.resumen['ID de institución'], '7');
-assert.equal(completo.resumen['Zona horaria'], 'America/Bogota');
-assert.match(completo.resumen['Criterio temporal'], /instante de confirmación/);
-assert.equal(nombreArchivoCorte(corte, false), 'reporte_conciliacion_10_diciembre_2026.xlsx');
-assert.equal(nombreArchivoCorte({ ...corte, filtros: { hasta: '2026-12-10' } }, false), 'reporte_conciliacion_historico_al_10_diciembre_2026.xlsx');
-assert.equal(nombreArchivoCorte({ ...corte, corte: '2026-12-10', filtros: { desde: '2026-11-01' } }, false), 'reporte_conciliacion_del_1_noviembre_2026_al_10_diciembre_2026.xlsx');
+assert.equal(completo.resumen.Hasta, '10 de diciembre de 2026');
+assert.equal(completo.resumen['Institución número'], '7');
+assert.equal(completo.resumen.Hora, 'De Colombia');
+assert.match(completo.resumen['Qué fecha cuenta'], /el día en que se confirmó/);
+assert.equal(nombreArchivoCorte(corte, false), 'reporte_cuentas_10_diciembre_2026.xlsx');
+assert.equal(nombreArchivoCorte({ ...corte, filtros: { hasta: '2026-12-10' } }, false), 'reporte_cuentas_historico_al_10_diciembre_2026.xlsx');
+assert.equal(nombreArchivoCorte({ ...corte, corte: '2026-12-10', filtros: { desde: '2026-11-01' } }, false), 'reporte_cuentas_del_1_noviembre_2026_al_10_diciembre_2026.xlsx');
 
 const cartera = abrir(libroCorte({ ...corte, filtros: { hasta: '2026-12-10' } }, true, importeMoneda));
 assert.equal(cartera.registros.length, 3);
-assert.deepEqual(cartera.registros[2].slice(0, 2), ['En ceremonias canceladas', 150000]);
-assert.deepEqual(cartera.registros[1].slice(0, 2), ['Cartera al corte', '12345678901234567890']);
-assert.equal(cartera.resumen.Desde, 'Sin fecha inicial, incluye la historia anterior');
-assert.equal(cartera.resumen.Informe, 'Cartera al corte');
-assert.ok(!JSON.stringify(cartera.registros).includes('Resultado de caja'));
-assert.equal(nombreArchivoCorte(corte, true), 'reporte_cartera_al_10_diciembre_2026.xlsx');
+assert.deepEqual(cartera.registros[2].slice(0, 2), ['De ceremonias canceladas', 150000]);
+assert.deepEqual(cartera.registros[1].slice(0, 2), ['Lo que nos deben', '12345678901234567890']);
+assert.equal(cartera.resumen.Desde, 'Desde la primera venta');
+assert.equal(cartera.resumen.Informe, 'Lo que nos deben');
+assert.ok(!JSON.stringify(cartera.registros).includes('Quedó'));
+assert.equal(nombreArchivoCorte(corte, true), 'reporte_saldos_al_10_diciembre_2026.xlsx');
 
 const ventas = abrir({ titulo: 'Ventas y recaudos', generado: corte.generado_en, filtros: { 'Venta desde': '2026-12-10' },
   encabezados: ['Venta', 'Paquete', 'Precio'], filas: [['=cmd|calc', '@Álbum', importeMoneda('500000')]], totales: [['Saldo por recaudar', importeMoneda('-1')]] });
@@ -74,8 +74,8 @@ assert.deepEqual(ventas.registros[1], ["'=cmd|calc", "'@Álbum", 500000]);
 assert.equal(ventas.hoja.C2.z, formatoPeso);
 assert.equal(ventas.resumen['Saldo por recaudar'], -1);
 // Los conteos no reciben formato de dinero y los importes inseguros siguen siendo texto exacto.
-assert.equal(completo.hoja['B' + (completo.registros.indexOf(fila('Ventas registradas')) + 1)].z ?? 'General', 'General');
-assert.equal(completo.hoja['B' + (completo.registros.indexOf(fila('Cartera al corte')) + 1)].v, '12345678901234567890');
+assert.equal(completo.hoja['B' + (completo.registros.indexOf(fila('Ventas hechas')) + 1)].z ?? 'General', 'General');
+assert.equal(completo.hoja['B' + (completo.registros.indexOf(fila('Lo que nos deben')) + 1)].v, '12345678901234567890');
 
 // Nombres por período efectivo, nunca por fecha de descarga.
 assert.equal(periodoArchivo('2026-12-01', '2026-12-14'), 'del_1_diciembre_2026_al_14_diciembre_2026');

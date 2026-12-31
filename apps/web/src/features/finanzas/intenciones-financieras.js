@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
-import { ErrorSesion } from '@/features/acceso/cliente-sesion';
+import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 
 export const fasesOcupadas = ['enviando', 'consultando'];
 
@@ -7,6 +7,14 @@ export function verificarCuenta(sesion, actorId) {
   if (sesion.id !== actorId || sesion.cambio_clave_pendiente || !sesion.roles.includes('finanzas')) {
     throw new ErrorSesion(403);
   }
+}
+
+/** Repetir con el mismo `operation_id` devuelve el mismo resultado: nunca duplica. */
+export async function escribirFinanzas(actorId, ruta, cuerpo) {
+  if (!navigator.onLine) throw new ErrorSesion(0);
+  const signal = AbortSignal.timeout(15000);
+  await solicitar('/sanctum/csrf-cookie', signal);
+  return (await solicitar('/api/comercial/' + ruta + '?cuenta_finanzas=' + actorId, signal, cuerpo)).json();
 }
 
 export function invalidarFinanzas(cache, actorId) {

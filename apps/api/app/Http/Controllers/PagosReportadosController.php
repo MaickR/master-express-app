@@ -7,6 +7,7 @@ use App\Models\Paquete;
 use App\Models\ReporteDePago;
 use App\Models\User;
 use App\Servicios\ArchivosPrivados;
+use App\Servicios\CelularDeGraduando;
 use App\Servicios\ComprasDeGraduando;
 use App\Servicios\Comprobante;
 use App\Servicios\FolioVenta;
@@ -52,13 +53,14 @@ class PagosReportadosController extends Controller
         abort_unless($fila !== null, 404, 'Ese pago no existe.');
         $venta = $fila->venta_id === null ? null : DB::table('ventas')->where('id', $fila->venta_id)->first();
         // En un pedido se miran las compras que esa persona ya tiene: el vendedor pudo haberle vendido lo mismo.
-        $ventas = DB::table('ventas')->when($venta !== null, fn ($filas) => $filas->where('id', $venta->id), fn ($filas) => $filas->where('registro_id', $fila->registro_id))->get()->keyBy('id');
+        $ventas = DB::table('ventas')->whereNull('anulada_en')->when($venta !== null, fn ($filas) => $filas->where('id', $venta->id), fn ($filas) => $filas->where('registro_id', $fila->registro_id))->get()->keyBy('id');
         $abonos = DB::table('abonos')->leftJoin('users', 'users.id', '=', 'abonos.registrado_por')->whereIn('venta_id', $ventas->keys())->orderBy('abonos.created_at')->orderBy('abonos.id')
             ->get(['abonos.id', 'venta_id', 'serie', 'referencia_fisica', 'medio', 'importe_cop', 'abonos.created_at', 'confirmado_en', 'users.name']);
         $unidos = ReporteDePago::query()->whereIn('abono_id', $abonos->pluck('id'))->pluck('abono_id')->flip();
         $evento = $fila->registro->ceremonia->evento;
 
         return $this->responder(['data' => $this->resumen($fila) + [
+            'celular' => DB::table('graduandos')->where('id', $fila->registro->graduando_id)->selectRaw(CelularDeGraduando::sql().' as celular')->value('celular'),
             'quien_pago' => $fila->quien_pago, 'fecha_pago' => $fila->fecha_pago->toDateString(), 'con_foto' => $fila->archivo !== null, 'es_pdf' => ArchivosPrivados::esPdf($fila->archivo), 'revision' => $fila->revision,
             'motivo' => $fila->motivo, 'importe_visto_cop' => $fila->importe_visto_cop === null ? null : (string) $fila->importe_visto_cop,
             'ceremonia' => ['nombre' => $fila->registro->ceremonia->nombre, 'institucion' => $evento->institucion->nombre, 'fecha' => $evento->fecha->toDateString(), 'cancelada' => $evento->cancelado_en !== null],

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CalendarDays, ClipboardList, Eye, Package, UsersRound } from 'lucide-react';
-import { AccionIcono, AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { ArrowLeft, CalendarDays, Eye, Package, ShoppingBag, UsersRound, Wallet } from 'lucide-react';
+import { AvatarIniciales, EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Paginador } from '@/shared/components/paginador';
+import { PlegarFiltros } from '@/shared/components/plegar-filtros';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
@@ -14,7 +15,9 @@ import { fechaColombiana, horaColombiana } from '@/shared/utils/fecha-colombiana
 import { consultarPaqueteActivo, listarPaquetes } from './cliente-paquetes';
 import { RegistroOperativo } from './registro-operativo';
 import { idsCarrito, leerComercial, maximoPaquetesVenta, rutaVendedor, useConsultaVendedor, useInscripcionAsignada } from './consultas-vendedor';
-import { DatosPaquete, TarjetaPaquete } from './tarjeta-paquete';
+import { FichaPaquete, TarjetaPaquete } from './tarjeta-paquete';
+import { BotonWhatsApp } from '@/shared/components/boton-whatsapp';
+import { formatoCOP } from '@/features/finanzas/cliente-gastos';
 import { CampoFecha } from '@/shared/components/campo-fecha';
 import { GrupoEtiquetas } from '@/shared/components/composicion-operativa';
 
@@ -23,12 +26,13 @@ const campos = {
   graduandos: ['buscar', 'institucion_id', 'ceremonia_id'],
   catalogo: ['buscar'],
   ventas: ['buscar', 'institucion_id', 'ceremonia_id', 'atencion', 'desde', 'hasta'],
+  recibos: ['buscar', 'estado', 'desde', 'hasta'],
 };
-const titulos = { panel: 'Panel Principal', ceremonias: 'Ceremonias', graduandos: 'Graduandos',
-  catalogo: 'Catálogo de paquetes', ventas: 'Ventas y recibos', pendientes: 'Operaciones pendientes' };
+const titulos = { panel: 'Inicio', vender: 'Vender', ceremonias: 'Ceremonias', graduandos: 'Graduandos',
+  catalogo: 'Paquetes', ventas: 'Ventas y saldos', recibos: 'Recibos', pendientes: 'Sin enviar' };
 const estadosCeremonia = {
-  proximo: ['Próxima', 'info'], en_ejecucion: ['En ejecución', 'exito'],
-  finalizado: ['Finalizada', 'neutro'], cancelado: ['Cancelada', 'error'],
+  proximo: ['Próxima', 'info'], en_ejecucion: ['Es hoy', 'exito'],
+  finalizado: ['Ya pasó', 'neutro'], cancelado: ['Cancelada', 'error'],
 };
 const estiloSelector = 'campo-base';
 
@@ -39,8 +43,7 @@ function useListado(seccion) {
   const filtros = Object.fromEntries(campos[seccion].filter(campo => parametros.get(campo)).map(campo => [campo, parametros.get(campo)]));
   const pagina = Number(parametros.get('page'));
   const seleccion = seccion !== 'ceremonias' ? Object.fromEntries(
-    ['registro_id', 'paquete_id', 'paquetes', 'borrador', 'nueva', 'contexto_ceremonia', 'alta_operativa',
-      'vista', 'rpage', 'rbuscar', 'restado', 'rdesde', 'rhasta']
+    ['registro_id', 'paquete_id', 'paquetes', 'borrador', 'nueva', 'contexto_ceremonia', 'alta_operativa']
       .filter(campo => parametros.get(campo)).map(campo => [campo, parametros.get(campo)])) : {};
   return {
     filtros, seleccion, estado: ubicacion.state, url: ubicacion.pathname + ubicacion.search,
@@ -55,7 +58,7 @@ function SelectorFiltro({ campo, valor, texto, opciones, inicial, editar }) {
   return <label>{texto}
     <select name={campo} value={valor} className={estiloSelector} onChange={editar}>
       <option value="">{inicial}</option>
-      {valor && !vigente && <option value={valor}>Selección no disponible</option>}
+      {valor && !vigente && <option value={valor}>Ya no está disponible</option>}
       {opciones.map(opcion => <option key={opcion.id} value={opcion.id}>{opcion.nombre}</option>)}
     </select>
   </label>;
@@ -91,50 +94,51 @@ function FiltrosVendedor({ seccion, listado, opciones }) {
       {catalogo ? 'Buscar por nombre o referencia' : ceremonia ? 'Buscar ceremonia, institución o sede' : seccion === 'graduandos' ? 'Buscar por nombre o documento' : 'Buscar por nombre'}
       <Input name="buscar" type="search" placeholder={catalogo ? 'Busca por nombre o referencia' : 'Busca por nombre'} value={borrador.buscar ?? ''} onChange={editar} maxLength={catalogo ? 120 : 150} />
     </label>
+    {!catalogo && <PlegarFiltros activos={Object.keys(listado.filtros).filter(campo => campo !== 'buscar').length} />}
     {!catalogo && <SelectorFiltro campo="institucion_id" valor={borrador.institucion_id ?? ''} texto="Institución"
       opciones={instituciones} inicial="Todas las instituciones" editar={editar} />}
-    {seccion === 'ventas' && <SelectorFiltro campo="atencion" valor={borrador.atencion ?? ''} texto="Estado financiero"
-      opciones={[{ id: 'saldo-pendiente', nombre: 'Con saldo pendiente' }, { id: 'abonos-por-confirmar', nombre: 'Con abonos por verificar' },
-        { id: 'pagada', nombre: 'Recaudo confirmado' }, { id: 'en-canceladas', nombre: 'En ceremonias canceladas' }]} inicial="Todos los estados" editar={editar} />}
+    {seccion === 'ventas' && <SelectorFiltro campo="atencion" valor={borrador.atencion ?? ''} texto="Pagos"
+      opciones={[{ id: 'por-cobrar', nombre: 'Falta por cobrar' }, { id: 'abonos-por-confirmar', nombre: 'Con pagos por confirmar' },
+        { id: 'pagada', nombre: 'Pagadas y confirmadas' }, { id: 'en-canceladas', nombre: 'De ceremonias canceladas' }, { id: 'anuladas', nombre: 'Anuladas' }]} inicial="Todas" editar={editar} />}
     {['graduandos', 'ventas'].includes(seccion) && <SelectorFiltro campo="ceremonia_id" valor={borrador.ceremonia_id ?? ''} texto="Ceremonia"
       opciones={ceremonias} inicial="Todas las ceremonias" editar={editar} />}
-    {ceremonia && <SelectorFiltro campo="programacion" valor={borrador.programacion ?? ''} texto="Programación"
-      opciones={[{ id: 'historica', nombre: 'Historial' }]} inicial="Programación activa" editar={editar} />}
+    {ceremonia && <SelectorFiltro campo="programacion" valor={borrador.programacion ?? ''} texto="Cuáles ver"
+      opciones={[{ id: 'pasada', nombre: 'Ya pasaron' }, { id: 'historica', nombre: 'Pasadas y canceladas' }]} inicial="Próximas" editar={editar} />}
     {(ceremonia || seccion === 'ventas') && <>
-      <label>{ceremonia ? 'Desde' : 'Venta registrada desde'}
+      <label>{ceremonia ? 'Desde' : 'Vendida desde'}
         <CampoFecha name="desde" value={borrador.desde ?? ''} onChange={editar} aria-invalid={rangoInvalido} />
       </label>
-      <label>{ceremonia ? 'Hasta' : 'Venta registrada hasta'}
+      <label>{ceremonia ? 'Hasta' : 'Vendida hasta'}
         <CampoFecha name="hasta" value={borrador.hasta ?? ''} onChange={editar} aria-invalid={rangoInvalido} />
       </label>
     </>}
-    <Button type="reset" variant="outline">Limpiar filtros</Button>
+    {Object.values(borrador).some(Boolean) && <Button type="reset" variant="outline">Limpiar filtros</Button>}
     {rangoInvalido && <p role="alert" className="text-sm text-error sm:col-span-2">La fecha final debe ser igual o posterior a la inicial.</p>}
   </form>;
 }
 
 function EstadoConsulta({ consulta, cargando, vacio }) {
   const mensajes = {
-    'sin-copia': 'Sin copia local. Conéctate para prepararla desde Conectividad.',
-    'copia-vencida': 'La copia venció. Conéctate para actualizarla desde Conectividad.',
-    'copia-restringida': 'Conéctate para verificar el acceso a esta consulta.',
-    'copia-inaccesible': 'El almacenamiento del dispositivo no está disponible.',
-    'fuera-copia': 'Este registro está fuera de la programación guardada.',
-    'sin-red': 'Sin conexión. Esta consulta requiere conexión con el servicio.',
-    'sin-servicio': 'El servicio no está disponible en este momento.',
+    'sin-copia': 'No hay internet y este equipo todavía no guardó tus datos. Conéctate una vez para tenerlos.',
+    'copia-vencida': 'Los datos guardados en este equipo tienen más de un día. Conéctate para actualizarlos.',
+    'copia-restringida': 'Conéctate a internet para ver esto.',
+    'copia-inaccesible': 'Este navegador no deja guardar datos. Conéctate a internet para ver esto.',
+    'fuera-copia': 'Esto no está guardado en el equipo. Conéctate para verlo.',
+    'sin-red': 'No hay internet. Conéctate para ver esto.',
+    'sin-servicio': 'No pudimos conectar. Espera un momento y vuelve a intentar.',
     401: 'Tu sesión venció. Vuelve a iniciar sesión.',
-    403: 'Tu cuenta no tiene permiso para esta consulta.',
-    404: 'Ya no tienes acceso a este registro.',
-    422: 'Revisa los filtros de la consulta.',
-    503: 'Esta consulta todavía no está habilitada.',
+    403: 'Tu cuenta no puede ver esto.',
+    404: 'Ya no está disponible para ti. Pregunta en Administración.',
+    422: 'Revisa los filtros.',
+    503: 'Esto todavía no está disponible.',
   };
   if (consulta.estado === 'local') return <>
-    {vacio && <p role="status" className="text-sm text-muted-foreground">Copia local · {fechaColombiana(consulta.local.sincronizadaEn)}</p>}
+    {vacio && <p role="status" className="text-sm text-muted-foreground">Sin internet. Datos guardados el {fechaColombiana(consulta.local.sincronizadaEn)}</p>}
     {vacio && consulta.datos?.data.length === 0 && <p className="rounded-xl border bg-card p-4">{vacio}</p>}
   </>;
-  if (consulta.estado === 'comprobando') return <p role="status" className="text-sm text-muted-foreground">Comprobando sesión…</p>;
+  if (consulta.estado === 'comprobando') return <p role="status" className="text-sm text-muted-foreground">Un momento…</p>;
   if (!consulta.disponible || consulta.isError) return <div className="space-y-2 rounded-xl border bg-card p-4">
-    <p role="status" className="text-sm text-foreground">{mensajes[consulta.estado] ?? 'No pudimos completar la consulta.'}</p>
+    <p role="status" className="text-sm text-foreground">{mensajes[consulta.estado] ?? 'No pudimos cargar esto.'}</p>
     {consulta.disponible && ![403, 404, 422].includes(consulta.estado) &&
       <Button variant="outline" disabled={consulta.isFetching} onClick={() => consulta.refetch()}>Volver a intentar</Button>}
   </div>;
@@ -163,17 +167,16 @@ function DatosCeremonia({ ceremonia }) {
     ['Sede', ceremonia.sede || 'Sin sede registrada'],
     ['Fecha', fechaColombiana(ceremonia.fecha)],
     ['Hora', horaColombiana(ceremonia.hora) || 'Por definir'],
-    [ceremonia.lugar_particular ? 'Lugar de la ceremonia' : 'Lugar general del evento', ceremonia.lugar || 'Por definir'],
-    ['Inscripciones elegibles', ceremonia.inscripciones_asignadas],
+    [ceremonia.lugar_particular ? 'Lugar' : 'Lugar', ceremonia.lugar || 'Por definir'],
+    ['Graduandos', ceremonia.con_compra === undefined ? ceremonia.inscripciones_asignadas : `${ceremonia.con_compra} de ${ceremonia.inscripciones_asignadas} ya compraron`],
   ]} />;
 }
 
 function MarcasInscripcion({ inscripcion }) {
-  if (inscripcion.origen_operativo !== 'provisional' && inscripcion.comercializable !== false && inscripcion.revision_operativa !== 'pendiente') return null;
+  if (inscripcion.comercializable !== false && inscripcion.revision_operativa !== 'pendiente') return null;
   return <GrupoEtiquetas>
-    {inscripcion.origen_operativo === 'provisional' && <EstadoOperativo tono="info">En revisión</EstadoOperativo>}
-    {inscripcion.revision_operativa === 'pendiente' && <EstadoOperativo tono="aviso">Pendiente de revisión</EstadoOperativo>}
-    {inscripcion.comercializable === false && <EstadoOperativo tono="neutro">Sin habilitación de venta</EstadoOperativo>}
+    {inscripcion.revision_operativa === 'pendiente' && <EstadoOperativo tono="info">Registro nuevo</EstadoOperativo>}
+    {inscripcion.comercializable === false && <EstadoOperativo tono="neutro">En revisión, no se puede vender</EstadoOperativo>}
   </GrupoEtiquetas>;
 }
 
@@ -204,7 +207,7 @@ function FichaCeremonia({ ceremonia, acciones }) {
         <EstadoCeremonia ceremonia={ceremonia} />
       </header>
       <DatosCeremonia ceremonia={ceremonia} />
-      {acciones && <footer className="mt-auto flex flex-wrap justify-end gap-1 border-t pt-2">{acciones}</footer>}
+      {acciones && <footer className="acciones mt-auto border-t pt-3">{acciones}</footer>}
     </CardContent>
   </Card>;
 }
@@ -248,8 +251,8 @@ function DetalleCeremonia({ actorId, detalle, accionGraduandos }) {
     {ceremonia => <div className="space-y-4">
       <div className="flex justify-end"><EstadoCeremonia ceremonia={ceremonia} /></div>
       <DatosCeremonia ceremonia={ceremonia} />
-      {ceremonia.estado === 'cancelado' ? <p className="text-sm text-muted-foreground">Las inscripciones de esta ceremonia cancelada no están disponibles para atención.</p>
-        : accionGraduandos && <div className="flex justify-end">{accionGraduandos(ceremonia)}</div>}
+      {ceremonia.estado === 'cancelado' ? <p className="text-sm text-muted-foreground">Fue cancelada. Ya no se puede vender en ella.</p>
+        : accionGraduandos && <div className="acciones">{accionGraduandos(ceremonia)}</div>}
     </div>}
   </DetalleConsulta>;
 }
@@ -257,8 +260,7 @@ function DetalleCeremonia({ actorId, detalle, accionGraduandos }) {
 function VolverAlOrigen({ origen }) {
   if (!origen || !titulos[origen.seccion]) return null;
   const parametros = new URLSearchParams(origen.url.split('?')[1]);
-  const etiqueta = origen.seccion === 'ventas' && parametros.has('nueva') ? 'Nueva venta'
-    : origen.seccion === 'ventas' && parametros.get('vista') === 'recibos' ? 'Recibos' : titulos[origen.seccion];
+  const etiqueta = origen.seccion === 'ventas' && parametros.has('nueva') ? 'la venta' : titulos[origen.seccion];
   return <Button variant="outline" asChild>
     <Link to={origen.url} state={origen.estado}><ArrowLeft aria-hidden="true" /> Volver a {etiqueta}</Link>
   </Button>;
@@ -268,19 +270,20 @@ export function MisCeremonias({ actorId }) {
   const listado = useListado('ceremonias');
   const { filtros, pagina } = listado;
   const navegar = useNavigate();
-  const detalle = useDetalle();
   const consulta = useConsultaVendedor(actorId, ['ceremonias', filtros, pagina],
-    signal => leerComercial('ceremonias', signal, { ...filtros, page: pagina, opciones: '1', cuenta_consulta: actorId }));
+    signal => leerComercial('ceremonias', signal, { ...filtros, page: pagina, por_pagina: 10, con_compra: 1, opciones: '1', cuenta_consulta: actorId }));
   function abrirGraduandos(ceremonia) {
     navegar(rutaVendedor('graduandos', { institucion_id: ceremonia.institucion_id, ceremonia_id: ceremonia.id }),
       { state: { origen: { seccion: 'ceremonias', url: listado.url, estado: listado.estado } } });
   }
-  const accionGraduandos = ceremonia => ceremonia.estado !== 'cancelado' &&
-    <AccionIcono icono={UsersRound} etiqueta="Consultar graduandos" aria-label={'Consultar graduandos de ' + ceremonia.nombre}
-      onClick={() => abrirGraduandos(ceremonia)} />;
+  const accionGraduandos = ceremonia => ceremonia.estado !== 'cancelado' && <>
+    <Button variant="outline" className="min-h-11" aria-label={'Ver graduandos de ' + ceremonia.nombre} onClick={() => abrirGraduandos(ceremonia)}><UsersRound aria-hidden="true" />Graduandos</Button>
+    <Button className="min-h-11" asChild><Link to={rutaVendedor('vender', { ceremonia: ceremonia.id })} aria-label={'Vender en ' + ceremonia.nombre}
+      state={{ origen: { seccion: 'ceremonias', url: listado.url, estado: listado.estado } }}><ShoppingBag aria-hidden="true" />Vender</Link></Button>
+  </>;
 
   return <section className="space-y-5">
-    <EncabezadoOperativo nivel={1} titulo="Ceremonias" descripcion="Las que te asignaron: próximas y pasadas." ayuda={<AyudaModulo id="ceremonias" />}
+    <EncabezadoOperativo nivel={1} titulo="Ceremonias" descripcion="Las que te asignaron. Elige una para vender." ayuda={<AyudaModulo id="ceremonias" />}
       icono={CalendarDays} acciones={<VolverAlOrigen origen={listado.estado?.origen} />} />
     <FiltrosVendedor seccion="ceremonias" listado={listado} opciones={consulta.datos?.opciones} />
     <EstadoConsulta consulta={consulta} cargando="Consultando ceremonias…" vacio={consulta.local && filtros.programacion === 'historica'
@@ -288,76 +291,75 @@ export function MisCeremonias({ actorId }) {
     {consulta.datos?.data.length > 0 && <ul className="grid min-w-0 gap-4 md:grid-cols-2">
       {consulta.datos.data.map(ceremonia => <li key={ceremonia.id} className="min-w-0">
         <FichaCeremonia ceremonia={ceremonia} acciones={<>
-          <AccionIcono icono={Eye} etiqueta="Ver detalle" aria-label={'Ver detalle de ' + ceremonia.nombre}
-            aria-haspopup="dialog" onClick={evento => detalle.mostrar(evento, ceremonia.id)} />
           {accionGraduandos(ceremonia)}
         </>} />
       </li>)}
     </ul>}
     <PaginasConsulta listado={listado} datos={consulta.datos} ocupado={consulta.isFetching} etiqueta="Páginas de ceremonias" />
-    {detalle.id !== null && <DetalleCeremonia actorId={actorId} detalle={detalle} accionGraduandos={accionGraduandos} />}
   </section>;
 }
+
+const nombresCompra = { debe: ['aviso', 'Debe'], pagado: ['exito', 'Pagado'], 'sin-compra': ['neutro', 'Sin compra'] };
 
 export function MisGraduandos({ actorId }) {
   const listado = useListado('graduandos');
   const { filtros, pagina } = listado;
   const navegar = useNavigate();
   const detalle = useDetalle();
-  const consulta = useConsultaVendedor(actorId, ['graduandos', filtros, pagina],
-    signal => leerComercial('inscripciones', signal, { ...filtros, page: pagina, opciones: '1', cuenta_consulta: actorId }));
+  const consulta = useConsultaVendedor(actorId, ['graduandos', { ...filtros, por_pagina: 10 }, pagina],
+    signal => leerComercial('inscripciones', signal, { ...filtros, page: pagina, por_pagina: 10, con_compra: 1, opciones: '1', cuenta_consulta: actorId }));
   const ficha = useInscripcionAsignada(actorId, detalle.id);
-  const [aviso, avisar] = useState('');
-  function atender(inscripcion) {
-    navegar(rutaVendedor('ventas', { ...listado.seleccion, nueva: 1, registro_id: inscripcion.id,
-      contexto_ceremonia: listado.filtros.ceremonia_id || inscripcion.ceremonia_id || '' }),
-      { state: listado.estado?.origen?.seccion === 'ventas' ? listado.estado.origen.estado : { origen: { seccion: 'graduandos', url: listado.url, estado: listado.estado } } });
-  }
-  function alRegistrar(resultado) {
-    avisar(resultado.mensaje);
-    if (resultado.registro_id && resultado.comercializable !== false && resultado.resultado !== 'pendiente') atender({ id: resultado.registro_id });
-  }
-  const accionAtender = inscripcion => inscripcion.comercializable === false ? null : <AccionIcono icono={ClipboardList} etiqueta="Atender inscripción"
-    aria-label={'Atender inscripción de ' + inscripcion.nombre} onClick={() => atender(inscripcion)} />;
+  const origen = { origen: { seccion: 'graduandos', url: listado.url, estado: listado.estado } };
+  const vender = id => navegar(rutaVendedor('vender', { registro_id: id }), { state: origen });
+  const acciones = persona => <>
+    {persona.venta_por_cobrar && <Button variant="outline" className="min-h-11" asChild><Link to={rutaVendedor('ventas', { venta_id: persona.venta_por_cobrar, cobrar: 1 })} state={origen}
+      aria-label={'Cobrar a ' + persona.nombre}><Wallet aria-hidden="true" />Cobrar {formatoCOP(persona.por_cobrar_cop)}</Link></Button>}
+    {persona.comercializable !== false && <Button className="min-h-11" aria-label={'Vender a ' + persona.nombre} onClick={() => vender(persona.id)}><ShoppingBag aria-hidden="true" />Vender</Button>}
+  </>;
 
   return <section className="space-y-5">
     <EncabezadoOperativo nivel={1} titulo="Graduandos" descripcion="Las personas a las que puedes venderles." icono={UsersRound} ayuda={<AyudaModulo id="graduandos-vendedor" />}
-      acciones={<div className="flex w-full flex-wrap gap-2 sm:w-auto">
-        <RegistroOperativo actorId={actorId} ceremonias={consulta.datos?.opciones?.ceremonias} ceremoniaId={filtros.ceremonia_id}
-          enLinea={consulta.disponible} alRegistrar={alRegistrar} />
+      acciones={<div className="flex w-full flex-wrap gap-2 [&>*]:flex-1 sm:w-auto">
         <VolverAlOrigen origen={listado.estado?.origen} />
+        <RegistroOperativo key={filtros.ceremonia_id} actorId={actorId} ceremonias={consulta.datos?.opciones?.ceremonias} ceremoniaId={filtros.ceremonia_id}
+          enLinea={consulta.disponible} alRegistrar={resultado => { if (resultado.registro_id && resultado.comercializable !== false) vender(resultado.registro_id); }} />
       </div>} />
     <FiltrosVendedor seccion="graduandos" listado={listado} opciones={consulta.datos?.opciones} />
-    {consulta.local && /^\d+$/.test(filtros.buscar ?? '') && <p role="status" className="text-sm">La búsqueda por documento requiere conexión. La copia no guarda documentos.</p>}
-    {aviso && <p role="status">{aviso}</p>}
-    <EstadoConsulta consulta={consulta} cargando="Buscando graduandos…" vacio="No encontramos graduandos con esos filtros." />
-    {consulta.datos?.data.length > 0 && <ul className="grid min-w-0 gap-4 md:grid-cols-2">
-      {consulta.datos.data.map(inscripcion => <li key={inscripcion.id} className="min-w-0">
-        <Card className="h-full"><CardContent className="flex h-full flex-col gap-4 p-4 sm:p-5">
-          <header className="flex min-w-0 items-center gap-3">
-            <AvatarIniciales nombre={inscripcion.nombre} />
-            <div className="min-w-0">
-              <h3 className="break-words font-heading font-semibold">{inscripcion.nombre}</h3>
-              {inscripcion.programa && <p className="break-words text-sm text-muted-foreground">{inscripcion.programa}</p>}
-            </div>
-          </header>
-          <DatosInscripcion inscripcion={inscripcion} />
-          <MarcasInscripcion inscripcion={inscripcion} />
-          <footer className="mt-auto flex justify-end gap-1 border-t pt-2">
-            <AccionIcono icono={Eye} etiqueta="Ver detalle" aria-label={'Ver detalle de la inscripción de ' + inscripcion.nombre}
-              aria-haspopup="dialog" onClick={evento => detalle.mostrar(evento, inscripcion.id)} />
-            {accionAtender(inscripcion)}
-          </footer>
-        </CardContent></Card>
-      </li>)}
+    {consulta.local && /^\d+$/.test(filtros.buscar ?? '') && <p role="status" className="text-sm">Para buscar por documento necesitas internet. Busca por nombre.</p>}
+    <EstadoConsulta consulta={consulta} cargando="Buscando graduandos…" vacio="No encontramos a nadie con esos filtros. Si falta alguien, usa «Registrar graduando»." />
+    {consulta.datos?.data.length > 0 && <ul className="grid min-w-0 gap-3 md:grid-cols-2">
+      {consulta.datos.data.map(persona => {
+        const [tono, compra] = nombresCompra[persona.compra] ?? [];
+        return <li key={persona.id} className="tarjeta min-w-0 gap-3 rounded-xl border bg-card p-4 [overflow-wrap:anywhere]">
+          <EncabezadoTarjeta estado={compra && <EstadoOperativo tono={tono}>{compra}</EstadoOperativo>}>
+            <div className="flex min-w-0 items-center gap-3"><AvatarIniciales nombre={persona.nombre} /><div className="min-w-0">
+              <h3 className="font-heading font-semibold leading-snug">{persona.nombre}</h3>
+              {persona.programa && <p className="text-sm text-muted-foreground">{persona.programa}</p>}</div></div>
+          </EncabezadoTarjeta>
+          <p className="text-sm">{persona.ceremonia}<span className="block text-muted-foreground">{[persona.institucion, fechaColombiana(persona.fecha)].join(' · ')}</span></p>
+          <MarcasInscripcion inscripcion={persona} />
+          <div className="acciones border-t pt-3">
+            <Button variant="outline" className="min-h-11" aria-haspopup="dialog" aria-label={'Ver a ' + persona.nombre} onClick={evento => detalle.mostrar(evento, persona.id)}><Eye aria-hidden="true" />Ver</Button>
+            {acciones(persona)}
+          </div>
+        </li>;
+      })}
     </ul>}
-    <PaginasConsulta listado={listado} datos={consulta.datos} ocupado={consulta.isFetching} etiqueta="Páginas de inscripciones" />
-    {detalle.id !== null && <DetalleConsulta {...detalle} consulta={ficha} titulo={ficha.datos?.nombre ?? 'Detalle de inscripción'}
-      descripcion={ficha.datos?.programa || 'Inscripción asignada'}>
-      {inscripcion => <div className="space-y-4">
-        <DatosInscripcion inscripcion={inscripcion} />
-        <MarcasInscripcion inscripcion={inscripcion} />
-        <div className="flex justify-end">{accionAtender(inscripcion)}</div>
+    <PaginasConsulta listado={listado} datos={consulta.datos} ocupado={consulta.isFetching} etiqueta="Páginas de graduandos" />
+    {detalle.id !== null && <DetalleConsulta {...detalle} consulta={ficha} titulo={ficha.datos?.nombre ?? 'Graduando'}
+      descripcion={ficha.datos?.programa || 'Su ceremonia y lo que ha comprado.'}>
+      {persona => <div className="space-y-4">
+        <DatosInscripcion inscripcion={persona} />
+        <MarcasInscripcion inscripcion={persona} />
+        {persona.paquetes_comprados && <div className="border-t pt-3 text-sm"><h3 className="font-semibold">Sus compras</h3>
+          {persona.paquetes_comprados.length === 0 ? <p className="text-muted-foreground">Todavía no ha comprado.</p>
+            : <ul className="mt-2 grid gap-2">{[...new Map(persona.paquetes_comprados.map(uno => [(uno.folio ?? uno.estado + uno.paquete_id), uno])).values()].map(uno => <li key={uno.folio ?? uno.estado + uno.paquete_id} className="flex flex-wrap items-center justify-between gap-2">
+              <span>{uno.estado === 'vendido' ? 'Venta ' + uno.folio : uno.estado === 'pago_avisado' ? 'Avisó un pago en su portal' : 'Pidió un paquete en su portal y no lo ha pagado'}</span>
+              {uno.venta_id && <Link className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" to={rutaVendedor('ventas', { venta_id: uno.venta_id })} state={origen}>Abrir</Link>}</li>)}</ul>}</div>}
+        <div className="acciones">
+          {persona.comercializable !== false && <Button className="min-h-11" onClick={() => vender(persona.id)}><ShoppingBag aria-hidden="true" />Vender</Button>}
+          <BotonWhatsApp celular={persona.celular} nombre={persona.nombre} texto={`Hola ${persona.nombre.split(' ')[0]}. Te escribimos de Master Express por tu ceremonia de grado.`} />
+        </div>
       </div>}
     </DetalleConsulta>}
   </section>;
@@ -371,58 +373,41 @@ export function CatalogoVendedor({ actorId }) {
     signal => listarPaquetes(pagina, { ...filtros, estado: 'activo', cuenta_consulta: String(actorId) }, signal));
   const ficha = useConsultaVendedor(actorId, ['paquete-activo', detalle.id],
     signal => consultarPaqueteActivo(detalle.id, signal, actorId), detalle.id !== null);
-  const inscripcion = useInscripcionAsignada(actorId, seleccion.registro_id);
-  const desdeVenta = estado?.origen?.seccion === 'ventas';
+  // Al terminar una venta guardada se vuelve a ella; en los demás casos empieza una nueva con este paquete.
+  const enVenta = estado?.origen?.seccion === 'ventas' && (seleccion.nueva || seleccion.borrador);
   const ids = idsCarrito(seleccion);
-  function agregarPaquete(paquete) {
+  function vender(paquete) {
     const id = String(paquete.id);
-    if (!ids.includes(id) && ids.length >= maximoPaquetesVenta) return null;
+    if (enVenta && !ids.includes(id) && ids.length >= maximoPaquetesVenta) return null;
     const siguientes = ids.includes(id) ? ids : [...ids, id];
-    return <Button variant={ids.includes(id) ? 'outline' : 'default'} className="min-h-11 flex-1" asChild>
-      <Link to={rutaVendedor('ventas', { nueva: 1, registro_id: seleccion.registro_id, paquetes: siguientes.join(','),
-        borrador: seleccion.borrador, contexto_ceremonia: seleccion.contexto_ceremonia, alta_operativa: seleccion.alta_operativa })}
-        state={desdeVenta ? estado.origen.estado : { origen: { seccion: 'catalogo', url: listado.url, estado } }}>
-        <Package aria-hidden="true" />{ids.includes(id) ? 'Ver en la venta' : 'Agregar paquete'}
-        <span className="sr-only"> {paquete.nombre}</span>
+    return <Button className="min-h-11" asChild>
+      <Link to={enVenta ? rutaVendedor('ventas', { nueva: 1, registro_id: seleccion.registro_id, paquetes: siguientes.join(','), borrador: seleccion.borrador,
+        contexto_ceremonia: seleccion.contexto_ceremonia, alta_operativa: seleccion.alta_operativa }) : rutaVendedor('vender', { paquete: id })}
+        state={enVenta ? estado.origen.estado : { origen: { seccion: 'catalogo', url: listado.url, estado } }}>
+        <ShoppingBag aria-hidden="true" />{enVenta ? ids.includes(id) ? 'Ya está en la venta' : 'Agregar a la venta' : 'Vender este'}<span className="sr-only"> {paquete.nombre}</span>
       </Link>
     </Button>;
   }
-  function consultarDetalle(paquete) {
-    return <Button variant="outline" className="min-h-11 flex-1" aria-haspopup="dialog" aria-label={'Ver detalle de ' + paquete.nombre}
-      onClick={evento => detalle.mostrar(evento, paquete.id)}><Eye aria-hidden="true" />Ver detalle</Button>;
-  }
-  const permitirSeleccion = consulta.datos && (!seleccion.registro_id || inscripcion.datos);
 
   return <section className="space-y-5">
-    <EncabezadoOperativo nivel={1} titulo="Catálogo de paquetes" icono={Package} ayuda={<AyudaModulo id="catalogo" />}
+    <EncabezadoOperativo nivel={1} titulo="Paquetes" descripcion="Lo que puedes ofrecer, qué trae y cuánto cuesta." icono={Package} ayuda={<AyudaModulo id="catalogo" />}
       acciones={<VolverAlOrigen origen={estado?.origen} />} />
-    {seleccion.registro_id && <aside aria-label="Inscripción seleccionada">
-      {/^[1-9]\d{0,19}$/.test(seleccion.registro_id)
-        ? <EstadoConsulta consulta={inscripcion} cargando="Consultando inscripción seleccionada…" />
-        : <p role="status">La inscripción seleccionada no está disponible.</p>}
-      {inscripcion.datos && <div className="space-y-2 rounded-xl border bg-card p-4">
-        <p className="font-medium">Inscripción seleccionada · {inscripcion.datos.nombre}</p>
-        <DatosInscripcion inscripcion={inscripcion.datos} />
-      </div>}
-    </aside>}
-    {ids.length >= maximoPaquetesVenta && <p role="status" className="text-sm">
-      El carrito admite hasta {maximoPaquetesVenta} paquetes. Retira uno para agregar otro.
-    </p>}
     <FiltrosVendedor seccion="catalogo" listado={listado} />
-    <EstadoConsulta consulta={consulta} cargando="Consultando catálogo…" vacio="No hay paquetes activos para esta búsqueda." />
+    <EstadoConsulta consulta={consulta} cargando="Buscando los paquetes…" vacio={filtros.buscar ? 'No encontramos paquetes con ese nombre.' : 'No hay paquetes para vender. Pide a Administración que los active.'} />
     {consulta.datos?.data.length > 0 && <ul className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {consulta.datos.data.map(paquete => <li key={paquete.id} className="min-w-0">
-        <TarjetaPaquete paquete={paquete} mostrarDescripcion mostrarEstado={false} acciones={<>
-          {consultarDetalle(paquete)}
-          {permitirSeleccion && agregarPaquete(paquete)}
+        <TarjetaPaquete paquete={paquete} paraVender mostrarDescripcion mostrarEstado={false} acciones={<>
+          <Button variant="outline" className="min-h-11" aria-haspopup="dialog" aria-label={'Ver todo lo que trae ' + paquete.nombre}
+            onClick={evento => detalle.mostrar(evento, paquete.id)}><Eye aria-hidden="true" />Ver todo</Button>
+          {vender(paquete)}
         </>} />
       </li>)}
     </ul>}
-    <PaginasConsulta listado={listado} datos={consulta.datos?.meta} ocupado={consulta.isFetching} etiqueta="Páginas del catálogo" />
-    {detalle.id !== null && <DetalleConsulta {...detalle} consulta={ficha} titulo={ficha.datos?.nombre ?? 'Detalle de paquete'}
-      descripcion={ficha.datos ? 'Referencia ' + ficha.datos.referencia : 'Paquete del catálogo activo'}>
-      {paquete => <div className="space-y-4"><DatosPaquete paquete={paquete} />
-        {permitirSeleccion && <div className="acciones">{agregarPaquete(paquete)}</div>}</div>}
+    <PaginasConsulta listado={listado} datos={consulta.datos?.meta} ocupado={consulta.isFetching} etiqueta="Páginas de paquetes" />
+    {detalle.id !== null && <DetalleConsulta {...detalle} consulta={ficha} titulo={ficha.datos?.nombre ?? 'Paquete'}
+      descripcion="Todo lo que recibe el graduando.">
+      {paquete => <div className="space-y-4"><FichaPaquete paquete={paquete} />
+        <div className="acciones">{vender(paquete)}</div></div>}
     </DetalleConsulta>}
   </section>;
 }

@@ -15,7 +15,7 @@ const motivos = new Map([
 ]);
 
 export function conCola(actorId, ejecutar) {
-  if (!navigator.locks) throw new ErrorOperacion('La sincronización requiere un navegador compatible.');
+  if (!navigator.locks) throw new ErrorOperacion('Este navegador no permite guardar ventas. Usa uno actualizado.');
   return navigator.locks.request('masterexpress-cola-' + actorId, ejecutar);
 }
 
@@ -84,13 +84,19 @@ function mismaReferencia(recibo, contenido) {
     recibo[campo].trim().toUpperCase() === contenido[campo].trim().toUpperCase());
 }
 
+/** Dos partes distintas de un mismo recibo pagan las compras de dos personas: no se repiten. */
+function mismoRecibo(recibo, contenido) {
+  return mismaReferencia(recibo, contenido)
+    && !(recibo.partes && recibo.partes === contenido.partes && recibo.parte !== contenido.parte);
+}
+
 function prepararAbonoInicial(filas, venta, recibo, reemplaza) {
   const mismo = filas.find(fila => fila.tipo === 'abono' && fila.estado !== 'conflicto' &&
-    mismaReferencia(fila.contenido, recibo));
+    mismoRecibo(fila.contenido, recibo));
   const dependeDe = venta.operationId;
   const vinculado = mismo?.dependeDe === dependeDe || (reemplaza && mismo?.dependeDe === reemplaza);
   if (mismo && (mismo.estado !== 'borrador' || !vinculado)) {
-    throw new ErrorOperacion('Este recibo ya está asociado a otra operación. Revisa Operaciones pendientes.');
+    throw new ErrorOperacion('Este recibo ya está en otra venta. Mira en Sin enviar.');
   }
   return {
     ...mismo, tipo: 'abono', contenido: recibo, dependeDe, estado: venta.estado,
@@ -106,6 +112,7 @@ export function mismaVenta(fila, contenido) {
 
 // La lectura y la reserva ocurren bajo el mismo bloqueo que usa la sincronización.
 // Una segunda pestaña debe reconocer la última venta antes de iniciar otra igual.
+// * confirmar: true envía ahora; 'al-conectar' la deja confirmada y sale sola cuando vuelva internet; false guarda un borrador.
 export function prepararOperacion(actorId, datos, confirmar, anterior, abonoInicial) {
   return conCola(actorId, async () => {
     const filas = await listarBorradores(actorId);
@@ -115,13 +122,13 @@ export function prepararOperacion(actorId, datos, confirmar, anterior, abonoInic
       original.motivo === 'paquete-modificado' && mismaVenta(original, datos.contenido) &&
       firmaRevision(original.contenido) !== firmaRevision(datos.contenido);
     if (datos.operationId && !revisarRevision && (!original || original.tipo !== datos.tipo || original.estado !== 'borrador')) {
-      throw new ErrorOperacion('La operación cambió. Revisa Operaciones pendientes.');
+      throw new ErrorOperacion('Esta venta cambió. Mira en Sin enviar.');
     }
     const ventaVinculada = fila => fila.ventaId ?? filas.find(v => v.operationId === fila.dependeDe)?.resultado;
     if (original?.tipo === 'abono') {
       if (ventaVinculada(original) !== datos.ventaId ||
         (!datos.ventaId && (!original.dependeDe || datos.dependeDe !== original.dependeDe || confirmar))) {
-        throw new ErrorOperacion('Revisa la venta vinculada al abono.');
+        throw new ErrorOperacion('Revisa la venta de este pago.');
       }
       datos = { ...datos, dependeDe: original.dependeDe };
     }
@@ -129,11 +136,11 @@ export function prepararOperacion(actorId, datos, confirmar, anterior, abonoInic
       throw new ErrorOperacion('La venta cambió. Revisa su estado.');
     }
     const iguales = filas.filter(fila => datos.tipo === 'venta' ? mismaVenta(fila, datos.contenido)
-      : fila.tipo === 'abono' && mismaReferencia(fila.contenido, datos.contenido));
+      : fila.tipo === 'abono' && mismoRecibo(fila.contenido, datos.contenido));
     if (datos.tipo === 'abono' && iguales.some(fila => fila.estado !== 'conflicto' &&
       (ventaVinculada(fila) !== datos.ventaId || fila.dependeDe !== datos.dependeDe ||
         (fila !== original && Object.keys(datos.contenido).some(campo => fila.contenido[campo] !== datos.contenido[campo]))))) {
-      throw new ErrorOperacion('Este recibo ya tiene otros datos en el dispositivo. Revisa Operaciones pendientes.');
+      throw new ErrorOperacion('Este recibo ya tiene otros datos en el dispositivo. Mira en Sin enviar.');
     }
     const pendiente = iguales.find(porResolver);
     if (pendiente) return pendiente;
@@ -147,13 +154,14 @@ export function prepararOperacion(actorId, datos, confirmar, anterior, abonoInic
     }
     const base = revisarRevision ? borrador : original ?? borrador;
     if (base && filas.some(fila => fila.dependeDe === base.operationId) && !mismaVenta(base, datos.contenido)) {
-      throw new ErrorOperacion('Resuelve los abonos vinculados antes de cambiar la inscripción o el paquete.');
+      throw new ErrorOperacion('Termina primero los pagos de esta venta. Después cambia la persona o el paquete.');
     }
     const fila = { ...base, ...datos, creadaEn: base?.creadaEn ?? Date.now(), operationId: base?.operationId ?? crypto.randomUUID(),
       estado: confirmar ? 'pendiente' : 'borrador' };
     const reemplaza = revisarRevision ? original.operationId : undefined;
     const recibo = fila.tipo === 'venta' && abonoInicial ? prepararAbonoInicial(filas, fila, abonoInicial, reemplaza) : undefined;
     await guardarBorrador(actorId, fila, reemplaza, recibo);
+    if (confirmar === 'al-conectar') return { ...fila, abono: recibo };
     if (recibo) {
       if (!confirmar) return { ...fila, abono: recibo };
       const venta = await enviar(actorId, fila);

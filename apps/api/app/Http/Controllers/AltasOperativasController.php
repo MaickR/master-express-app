@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\RegistrarAltaOperativa;
 use App\Http\Requests\ReglasDeContacto;
+use App\Servicios\Celular;
 use App\Servicios\DocumentoDeIdentidad;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,8 +29,14 @@ class AltasOperativasController extends Controller
             'tipo_documento' => ['nullable', 'required_with:numero_documento', 'in:'.implode(',', DocumentoDeIdentidad::TIPOS)],
             'numero_documento' => ['nullable', 'required_with:tipo_documento', 'bail', 'string', DocumentoDeIdentidad::reglaNumero($request->input('tipo_documento'))],
             'correo' => ['nullable', 'email', 'max:254'],
+            'telefono' => ReglasDeContacto::telefono(false),
+            'es_otra_persona' => ['sometimes', 'boolean'],
+            'ya_paso' => ['sometimes', 'boolean'],
         ];
-        $datos = $request->validate($reglas);
+        if (is_string($request->input('telefono'))) {
+            $request->merge(['telefono' => Celular::normalizar($request->input('telefono')) ?: null]);
+        }
+        $datos = $request->validate($reglas, ['telefono.*' => Celular::MENSAJE]);
         abort_if(array_diff_key($request->all(), $reglas) !== [], 422);
 
         return response()->json($alta->ejecutar($request->user(), $datos), 200, ['Cache-Control' => 'no-store, private']);

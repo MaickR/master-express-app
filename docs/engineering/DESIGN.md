@@ -41,8 +41,8 @@ Valen para cualquier pantalla, aviso, correo o descarga, en los siete roles. `te
 | --- | --- |
 | Graduando | Inicio · Mis fotos · Mis paquetes (Adquiridos, Ver paquetes, Mis pagos) · Mi cuenta (Correo y contraseña, Mis datos, Mi graduación) · Ayuda |
 | Administrador | Inicio · Graduaciones (Eventos, Solicitudes, Instituciones, Asignaciones) · Graduandos (Registros, Por unir, Cuentas de acceso, Fotos, Envíos, Mensajes) · Ventas y pagos (Paquetes, Medios de pago, Pagos avisados) · Dinero (Gastos, Resumen) · Taller (Producción, Inventario, Acceso) · Equipo y datos (Cuentas internas, Reportes, Comunicaciones, Papelera) |
-| Finanzas | Inicio · Ventas y pagos (Pagos por verificar, Recaudos, Ventas y cartera) · Dinero (Gastos, Conciliación) |
-| Vendedor | Inicio · Graduaciones (Ceremonias, Graduandos) · Ventas y pagos (Catálogo de paquetes, Ventas y recibos, Operaciones pendientes) |
+| Finanzas | Inicio · Ventas y pagos (Pagos por verificar, Recaudos, Ventas y cartera) · Dinero (Gastos, Cuentas) |
+| Vendedor | Inicio · Vender · Graduaciones (Ceremonias, Graduandos) · Mis ventas (Ventas y saldos, Recibos, Paquetes, Sin enviar) |
 | Taller | Hoy · Ceremonias · Producción · Bodega (Existencias, Historial, Prendas) |
 | Institución | Inicio · Graduaciones (Mis graduaciones, Solicitudes) · Graduandos · Mi institución |
 
@@ -150,8 +150,9 @@ Conserve estas composiciones al tocar la pantalla. El detalle de cada fase está
 
 ### Vendedor y Finanzas
 
-- Vendedor: tres cifras de actividad y tres de dinero, la programación y lo pendiente. «Nueva venta» reúne graduando, paquetes y pago inicial en una pantalla. Ventas y Recibos son dos pestañas del mismo destino. Lo guardado en el dispositivo se separa de lo registrado. Véase [ME-VENDEDOR](../product/ME-VENDEDOR.md).
-- Finanzas: por atender y actividad de hoy. Recaudos en tres pestañas. La ficha separa el recaudo de su venta y muestra cuatro cifras; Vendedor muestra seis. Confirmar es un solo diálogo; con resultado incierto, la acción principal es «Consultar estado». Véanse las [referencias](../product/ME-FINANZAS.md#referencias-de-diseño).
+- Vendedor: cuatro cifras de dinero, tres de actividad y lo pendiente. «Vender» son cuatro pasos para una o varias personas. Ventas y Recibos son módulos aparte. Lo guardado en el equipo está en «Sin enviar». Véase [ME-VENDEDOR](../product/ME-VENDEDOR.md#operación-vigente-desde-el-31-de-diciembre-de-2026).
+- Finanzas: pendientes por urgencia y lo de hoy. Recaudos en cuatro pestañas, con confirmación de varios a la vez. La ficha separa el recaudo de su venta y muestra cuatro cifras; Vendedor muestra seis. Confirmar es un solo diálogo; con resultado incierto, la acción principal es «Consultar estado». Véanse las [referencias](../product/ME-FINANZAS.md#referencias-de-diseño).
+- En teléfono, los filtros muestran el primero y guardan los demás en «Más filtros» (`PlegarFiltros`), con la cantidad aplicada.
 
 ### Portales y Mi perfil
 

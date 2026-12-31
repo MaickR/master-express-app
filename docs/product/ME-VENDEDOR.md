@@ -10,6 +10,30 @@ P2. Indicadores avanzados, reportes comerciales avanzados e historial ampliado c
 
 P3. Centro de notificaciones.
 
+## Operación vigente desde el 31 de diciembre de 2026
+
+Esta sección prevalece sobre las siguientes donde difieran. El menú es Inicio, Vender, Graduaciones (Ceremonias, Graduandos) y Mis ventas (Ventas y saldos, Recibos, Paquetes, Sin enviar).
+
+| Módulo | Qué hace |
+| --- | --- |
+| Inicio | Cifras solo de las ventas de esa cuenta y pendientes ordenados por urgencia: recibos por corregir, lo que falta enviar, ventas por cobrar y pagos por confirmar. |
+| Vender | Cuatro pasos: a quién, qué lleva, pago y confirmar. Se elige la ceremonia, se marcan hasta 20 personas y se asignan paquetes a todas o a cada una. Se crea una venta por persona. |
+| Ventas y saldos | Solo ventas: cobrar, recordar el saldo por WhatsApp y anular. |
+| Recibos | Solo recibos: ver, guardar como imagen, enviar y corregir el que Finanzas marcó. |
+| Sin enviar | Lo guardado en el equipo que falta terminar o enviar. Lo ya enviado no aparece. |
+
+- **Pago.** Nada, la mitad, todo u otro valor entre la mitad y el total. Sin pago la venta queda «Por pagar»; nunca se presenta como apartada.
+- **Un recibo para varias personas.** El mismo número se reparte en partes, una por venta. La suma de las partes es el valor del papel.
+- **Graduando que no está.** Se registra dentro de Vender y queda listo para comprar, con documento o sin él. Sin documento se exige el celular. Lo que haya que comprobar queda en la revisión de Administración.
+- **Persona repetida.** Si en la ceremonia hay un nombre parecido (tildes, orden, un nombre de menos o una letra cambiada), se muestra antes de registrar y se puede usar esa ficha. Seguir exige decir que es otra persona. Una ceremonia que ya pasó también pide confirmación.
+- **Anular.** Solo la venta propia, sin pagos ni avisos de pago por resolver, y con motivo. No se borra: deja de sumar y libera el paquete.
+- **Corregir un recibo.** Serie, número y forma de pago mientras no esté confirmado. El valor, solo si Finanzas avisó que no coincide y el recibo es de una sola persona. Queda anotado cómo estaba.
+
+| Método y ruta bajo `/api/comercial` | Quién |
+| --- | --- |
+| `POST ventas/{venta}/anulacion` | Vendedor en las suyas, Administrador en todas |
+| `POST ventas/{venta}/abonos/{abono}/correccion` | Vendedor que lo registró |
+
 ## Panel y consultas vigentes
 
 El destino sigue siendo `/comercial/ventas`. El panel reutiliza `PanelOperativo`, el menú de cuenta, el tema, la conexión y Mi perfil. No hay un segundo login ni otro formulario de perfil.

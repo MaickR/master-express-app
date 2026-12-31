@@ -332,6 +332,7 @@ class AsignacionesComercialesController extends Controller
             if ($datos['accion'] === 'corresponder') {
                 $destino = DB::table('graduandos')->where('id', $datos['graduando_id'])->lockForUpdate()->first();
                 abort_unless($destino, 404);
+                $this->pasarInscripcion($fila, (int) $destino->id);
                 DB::table('revisiones_identidad')->where('id', $fila->id)->update([
                     'graduando_correspondiente_id' => $destino->id,
                     'estado' => 'resuelta',
@@ -381,6 +382,20 @@ class AsignacionesComercialesController extends Controller
         }, 3);
 
         return response()->json(['estado' => 'resuelta', 'resolucion' => $datos['accion']], headers: ['Cache-Control' => 'no-store, private']);
+    }
+
+    /** La inscripción que registró el vendedor, con sus ventas, pasa a la ficha correcta. */
+    private function pasarInscripcion(object $revision, int $destino): void
+    {
+        $registro = $revision->registro_id === null ? null : DB::table('registros')->where('id', $revision->registro_id)->lockForUpdate()->first();
+        if ($registro === null || (int) $registro->graduando_id === $destino) {
+            return;
+        }
+        abort_if(DB::table('registros')->where('graduando_id', $destino)->where('ceremonia_id', $registro->ceremonia_id)->exists(),
+            409, 'Esa persona ya está en la ceremonia con otra inscripción. Revisa sus ventas antes de unirlas.');
+        DB::table('registros')->where('id', $registro->id)->update([
+            'graduando_id' => $destino, 'revision_operativa' => 'resuelta', 'comercializable' => true, 'updated_at' => now(),
+        ]);
     }
 
     private function autorizar(User $actor): void

@@ -649,12 +649,11 @@ try {
       await clic('Gastos por período', 'main [aria-label="Seleccionar informe"] button');
       await archivoAdmin('gastos', 'Exportar a Excel', hoja => assert.equal(hoja.E2.v + hoja.E3.v, 60000));
       await clic('Resumen financiero y cartera', 'main [aria-label="Seleccionar informe"] button');
-      await archivoAdmin('conciliacion', 'Exportar a Excel', hoja => {
-        const caja = Object.entries(hoja).find(([clave, celda]) => /^A[0-9]+$/.test(clave) && celda.v === 'Resultado de caja');
+      await archivoAdmin('cuentas', 'Descargar en Excel', hoja => {
+        const caja = Object.entries(hoja).find(([clave, celda]) => /^A[0-9]+$/.test(clave) && celda.v === 'Quedó');
         assert.equal(hoja['B' + caja[0].slice(1)].v, 190000);
       });
-      await clicSelector('main input[type="checkbox"]');
-      await archivoAdmin('cartera', 'Exportar a Excel', hoja => assert.equal(hoja.B2.v, 100000));
+      await archivoAdmin('saldos', 'Descargar solo esto', hoja => assert.equal(hoja.B2.v, 100000));
       await clic('Ventas y recaudos', 'main [aria-label="Seleccionar informe"] button');
       await archivoAdmin('ventas', 'Exportar a Excel', hoja => assert.equal(hoja.F2.v + hoja.F3.v, 250000));
       await clic('Programación por institución y sede', 'main [aria-label="Seleccionar informe"] button');

@@ -16,6 +16,7 @@ use App\Http\Controllers\Fotos\FotosController;
 use App\Http\Controllers\Fotos\MensajesController;
 use App\Http\Controllers\Fotos\MisFotosController;
 use App\Http\Controllers\GastosController;
+use App\Http\Controllers\GestionVentasController;
 use App\Http\Controllers\GraduandosController;
 use App\Http\Controllers\Institucion\ListadoController;
 use App\Http\Controllers\Institucion\PortalController;
@@ -64,6 +65,7 @@ Route::middleware(['auth:web', VerificarCuentaDeConsulta::class])->prefix('comer
         Route::get('/inscripciones/{registro}', 'inscripcion')->whereNumber('registro');
         Route::get('/ventas', 'index');
         Route::get('/recibos', 'recibos');
+        Route::get('/recaudos/por-vendedor', 'recaudosPorVendedor');
         Route::get('/ventas/informe', 'informe');
         Route::get('/ventas/{venta}', 'show')->whereUuid('venta');
     });
@@ -76,6 +78,10 @@ Route::middleware(['auth:web', VerificarCuentaDeConsulta::class])->prefix('comer
         Route::post('/ventas', 'operar');
         Route::post('/ventas/{venta}/segunda-copia', 'autorizarCopia')->whereUuid('venta');
         Route::post('/ventas/{venta}/abonos', 'operar')->whereUuid('venta');
+        Route::post('/ventas/{venta}/anulacion', [GestionVentasController::class, 'anular'])->whereUuid('venta');
+        Route::post('/ventas/{venta}/abonos/{abono}/novedad', [GestionVentasController::class, 'novedad'])->whereUuid(['venta', 'abono']);
+        Route::post('/ventas/{venta}/abonos/{abono}/correccion', [GestionVentasController::class, 'corregirRecibo'])->whereUuid(['venta', 'abono']);
+        Route::post('/recaudos/confirmacion', [GestionVentasController::class, 'confirmarVarios']);
         Route::post('/ventas/{venta}/abonos/{abono}/confirmacion', 'operar')->whereUuid(['venta', 'abono']);
     });
 });

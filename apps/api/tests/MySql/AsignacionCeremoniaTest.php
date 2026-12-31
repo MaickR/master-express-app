@@ -244,6 +244,9 @@ class AsignacionCeremoniaTest extends CasoMySql
         $this->assertSame(1, DB::table('operaciones_altas_operativas')->where('operation_id', $operacion)->count());
 
         $this->postJson('/api/comercial/inscripciones/alta-operativa', $this->alta($qa['principal']->id, 'Laura', 'Quintero', 'CC', '555011'))
+            ->assertConflict()->assertJsonPath('codigo', 'persona_parecida')->assertJsonPath('personas.0.registro_id', $primero)->assertJsonPath('personas.0.documento_final', '010');
+        $this->assertSame(1, DB::table('graduandos')->where('nombre_completo', 'like', 'Laura%Quintero')->count());
+        $this->postJson('/api/comercial/inscripciones/alta-operativa', $this->alta($qa['principal']->id, 'Laura', 'Quintero', 'CC', '555011') + ['es_otra_persona' => true])
             ->assertOk()->assertJsonPath('resultado', 'inscrito');
         $this->assertSame(2, DB::table('graduandos')->where('nombre_completo', 'like', 'Laura%Quintero')->count());
         $this->actingAs($qa['a'])->getJson('/api/comercial/inscripciones?buscar=555010')
@@ -261,17 +264,23 @@ class AsignacionCeremoniaTest extends CasoMySql
         $this->actingAs($qa['a'])->postJson('/api/comercial/inscripciones/alta-operativa', [
             'operation_id' => (string) Str::uuid(), 'ceremonia_id' => $qa['principal']->id,
             'nombres' => 'Sin', 'apellidos' => 'Documento',
-        ])->assertOk()->assertJsonPath('resultado', 'pendiente')->assertJsonPath('comercializable', false);
+        ])->assertUnprocessable()->assertJsonValidationErrors('telefono');
+        // Sin documento se vende con nombre y celular. Administración completa el documento después.
+        $this->postJson('/api/comercial/inscripciones/alta-operativa', [
+            'operation_id' => (string) Str::uuid(), 'ceremonia_id' => $qa['principal']->id,
+            'nombres' => 'Sin', 'apellidos' => 'Documento', 'telefono' => '+57 300 111 2233',
+        ])->assertOk()->assertJsonPath('resultado', 'inscrito')->assertJsonPath('comercializable', true);
         $pendiente = (int) DB::table('registros')->orderByDesc('id')->value('id');
         $this->assertSame($antes, User::query()->count());
         $paquete = $this->paquete($qa['admin']->id);
         $this->postJson('/api/comercial/ventas', [
             'operation_id' => (string) Str::uuid(), 'registro_id' => $pendiente, 'paquete_id' => $paquete, 'revision_paquete' => 1,
-        ])->assertStatus(409);
-        $this->assertSame(0, DB::table('ventas')->count());
+        ])->assertCreated();
+        $this->assertSame('3001112233', DB::table('graduandos')->join('registros', 'registros.graduando_id', '=', 'graduandos.id')->where('registros.id', $pendiente)->value('telefono'));
+        $this->assertDatabaseHas('revisiones_identidad', ['registro_id' => $pendiente, 'motivo' => 'sin_identificacion', 'estado' => 'pendiente']);
     }
 
-    public function test_la_coincidencia_fuera_del_ambito_no_revela_datos_ni_habilita_venta(): void
+    public function test_la_coincidencia_fuera_del_ambito_se_vende_sin_revelar_datos(): void
     {
         config(['comercial.habilitado' => true]);
         $qa = $this->escenario();
@@ -280,11 +289,11 @@ class AsignacionCeremoniaTest extends CasoMySql
             'cambios' => [['vendedor_id' => $qa['a']->id, 'asignar' => true]],
         ])->assertOk();
         $respuesta = $this->actingAs($qa['a'])->postJson('/api/comercial/inscripciones/alta-operativa', $this->alta($qa['principal']->id, 'Nombre', 'Distinto', 'CC', '9001'))
-            ->assertOk()->assertJsonPath('resultado', 'revision');
-        $respuesta->assertJsonMissingPath('registro_id');
+            ->assertOk()->assertJsonPath('resultado', 'inscrito')->assertJsonPath('comercializable', true);
+        $registro = $respuesta->json('registro_id');
+        $this->getJson('/api/comercial/inscripciones/'.$registro)->assertOk()->assertJsonPath('nombre', 'Nombre Distinto');
         $this->assertStringNotContainsString('Persona fuera del ambito QA', $respuesta->getContent());
         $this->assertStringNotContainsString('fuera.ambito.qa@example.invalid', $respuesta->getContent());
-        $this->assertStringNotContainsString((string) $qa['ajena']->id, $respuesta->getContent());
         $this->assertSame(0, DB::table('registros')->where('ceremonia_id', $qa['principal']->id)->where('graduando_id', $qa['ajenaRegistro']->graduando_id)->count());
         $this->actingAs($qa['admin'])->getJson('/api/comercial/asignaciones/revisiones')
             ->assertOk()->assertJsonPath('data.0.motivo', 'fuera_ambito')
@@ -295,6 +304,8 @@ class AsignacionCeremoniaTest extends CasoMySql
         ])->assertOk();
         $this->assertSame(1, DB::table('graduandos')->where('numero_documento', '9001')->count());
         $this->assertNotNull(DB::table('revisiones_identidad')->where('id', $revision)->value('graduando_correspondiente_id'));
+        // La venta sigue en la misma inscripción, ahora a nombre de la ficha correcta.
+        $this->assertSame($qa['ajenaRegistro']->graduando_id, (int) DB::table('registros')->where('id', $registro)->value('graduando_id'));
         $this->assertSame('9001', DB::table('graduandos')->where('id', $qa['ajenaRegistro']->graduando_id)->value('numero_documento'));
     }
 

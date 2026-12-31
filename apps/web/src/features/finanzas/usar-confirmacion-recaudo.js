@@ -37,7 +37,7 @@ export function useConfirmacionRecaudo(actorId, revocada) {
         cambiar('confirmado');
         invalidarFinanzas(cache, actorId);
       } else if (conflicto) {
-        cambiar('volver-a-cotejar', { mensaje: 'El recibo sigue pendiente. Vuelve a cotejarlo antes de confirmar.' });
+        cambiar('volver-a-cotejar', { mensaje: 'El recibo sigue sin confirmar. Compáralo otra vez.' });
       } else {
         cambiar(accion === 'consultar' ? 'reintentar' : 'incierto');
       }
@@ -74,21 +74,21 @@ export function useConfirmacionRecaudo(actorId, revocada) {
         }
       }
       const mensajes = {
-        401: 'Vuelve a ingresar para consultar el recibo.',
-        403: 'Revisa tu acceso a Finanzas y consulta el recibo.',
+        401: 'Vuelve a iniciar sesión.',
+        403: 'Tu cuenta no pudo confirmarlo. Vuelve a iniciar sesión.',
         404: 'El recibo ya no está disponible en esta venta.',
-        409: 'El recibo cambió. Consulta su estado antes de continuar.',
-        419: 'La protección de la sesión venció. Consulta el recibo antes de continuar.',
-        422: 'No se aceptó la solicitud. Vuelve a cotejar el recibo.',
-        429: 'Hay muchas solicitudes. Espera antes de consultar el recibo.',
+        409: 'El recibo cambió. Compruébalo antes de seguir.',
+        419: 'Pasó mucho tiempo sin usar la página. Comprueba el recibo antes de seguir.',
+        422: 'No se pudo confirmar. Compara otra vez los datos.',
+        429: 'Vas muy rápido. Espera un momento y comprueba el recibo.',
       };
       if (codigo === 422 && enviado && !intentoLeer && !previa) {
         cambiar('volver-a-cotejar', { mensaje: mensajes[422] });
       } else {
         cambiar('incierto', {
           mensaje: mensajes[codigo] ?? (enviado || previa
-            ? 'No pudimos comprobar el resultado. Consulta el recibo antes de intentar nuevamente.'
-            : 'Se interrumpió la conexión antes del envío. Consulta el recibo para continuar.'),
+            ? 'Se perdió la conexión. Comprueba el recibo antes de intentar otra vez.'
+            : 'Se perdió la conexión antes de enviarlo. Comprueba el recibo para seguir.'),
           hasta: codigo === 429 ? Date.now() + Math.min(error.espera ?? 60, 3600) * 1000 : undefined,
         });
       }

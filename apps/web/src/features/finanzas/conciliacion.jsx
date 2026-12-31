@@ -1,14 +1,15 @@
-import { Download, Scale } from 'lucide-react';
+import { CalendarDays, CalendarRange, ChevronRight, Download, History, Scale } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { consultarSesion, ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { contenidoConAyuda, EncabezadoOperativo } from '@/shared/components/composicion-operativa';
-import IndicadorDetallado from '@/shared/components/indicador-detallado';
+import { Metrica } from '@/shared/components/metrica';
+import { PlegarFiltros } from '@/shared/components/plegar-filtros';
+import { SelectorVistas } from '@/shared/components/selector-vistas';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { Button } from '@/shared/ui/button';
-import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
@@ -28,6 +29,7 @@ const esquemaCorte = z.union([z.object({ disponible: z.literal(false) }), z.obje
   disponible: z.literal(true), corte: z.string().date(), zona: z.literal('America/Bogota'), generado_en: z.string().datetime({ offset: true }),
   filtros: z.record(z.string(), z.union([z.string(), z.number()])),
   ventas: conteo, abonos_pendientes: conteo,
+  recaudos_por_medio: z.array(z.object({ medio: z.string(), importe_cop: pesos })), gastos_por_categoria: z.array(z.object({ categoria: z.string(), importe_cop: pesos })),
   ...Object.fromEntries(Object.keys(indicadoresCorte).filter(campo => campo.endsWith('_cop')).map(campo => [campo, pesos])),
 })]);
 const hora = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit' });
@@ -46,11 +48,14 @@ export function useConciliacion(actorId, filtros = {}) {
   });
 }
 
-function Fila({ nombre, valor, fuerte = false, nota }) {
-  return <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t py-3 first:border-0 first:pt-0 last:pb-0">
-    <dt className="min-w-0">{nombre}{nota && <span className="block text-xs text-muted-foreground">{nota}</span>}</dt>
-    <dd className={'ml-auto text-right tabular-nums [overflow-wrap:anywhere] ' + (fuerte ? 'text-lg font-bold' : 'font-semibold')}>{valor}</dd>
-  </div>;
+/** Un renglón con su cifra. Si tiene destino, abre los movimientos que la forman. */
+function Fila({ nombre, valor, fuerte = false, nota, destino }) {
+  const Contenedor = destino ? Link : 'div';
+  return <li className="border-t first:border-0"><Contenedor {...(destino && { to: destino })} className={'flex min-h-11 items-center gap-3 py-2 ' + (destino ? '-mx-2 rounded-lg px-2 hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring' : '')}>
+    <span className="min-w-0 flex-1">{nombre}{nota && <span className="block text-muted-foreground">{nota}</span>}</span>
+    <span className={'text-right tabular-nums [overflow-wrap:anywhere] ' + (fuerte ? 'text-lg font-bold' : 'font-semibold')}>{valor}</span>
+    {destino && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
+  </Contenedor></li>;
 }
 
 const etiquetaEvento = fila => [fechaColombiana(String(fila.fecha).slice(0, 10)), fila.lugar, fila.institucion].filter(Boolean).join(' · ');
@@ -67,21 +72,35 @@ function etiquetasDe(ambitos, filtros) {
   };
 }
 
-function Caja({ id, titulo, children, enfocable, ayuda }) {
-  return <section id={id} tabIndex={enfocable ? -1 : undefined} aria-labelledby={id + '-titulo'}
-    className="min-w-0 scroll-mt-24 space-y-3 rounded-xl border bg-card p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:p-5">
-    <h3 id={id + '-titulo'} className="text-lg font-bold">{contenidoConAyuda(titulo, ayuda)}</h3>
-    <dl>{children}</dl>
+function Caja({ id, titulo, total, explicacion, children, ayuda, pie }) {
+  return <section id={id} aria-labelledby={id + '-titulo'} className="tarjeta min-w-0 scroll-mt-24 gap-3 rounded-xl border bg-card p-4 sm:p-5">
+    <div><h3 id={id + '-titulo'} className="text-base font-semibold">{contenidoConAyuda(titulo, ayuda)}</h3>
+      {total != null && <p className="font-heading text-2xl font-bold tabular-nums [overflow-wrap:anywhere]">{total}</p>}
+      {explicacion && <p className="text-muted-foreground">{explicacion}</p>}</div>
+    <ul>{children}</ul>
+    {pie && <div className="mt-auto">{pie}</div>}
   </section>;
 }
 
+const diaBogota = fecha => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(fecha);
+/** Los períodos que más se miran. «Todo» suma desde la primera venta. */
+function periodos(hoy) {
+  const ayer = diaBogota(new Date(new Date(hoy + 'T12:00:00-05:00').getTime() - 86400000));
+  return { hoy: { desde: hoy, hasta: hoy }, ayer: { desde: ayer, hasta: ayer }, mes: { desde: hoy.slice(0, 8) + '01', hasta: hoy }, ano: { desde: hoy.slice(0, 5) + '01-01', hasta: hoy }, todo: {} };
+}
+
+/** La API manda las cinco formas o categorías más grandes. Lo demás se suma en una sola línea para que el total cuadre. */
+function conResto(filas = [], total, campo) {
+  const resto = BigInt(total) - filas.reduce((suma, fila) => suma + BigInt(fila.importe_cop), 0n);
+  return [...filas.map(fila => ({ nombre: fila[campo], valor: fila.importe_cop, conocido: true })), ...(resto > 0n && filas.length ? [{ nombre: 'Otros', valor: resto.toString() }] : [])];
+}
+
 /**
- * C01 y C02. Con `nav` conserva filtros en la entrada de Finanzas y comprueba la cuenta con `cuenta_finanzas`.
- * La descarga vuelve a consultar el corte y solo genera el archivo si la cuenta y los filtros siguen vigentes.
+ * Cuentas: cuánto entró, cuánto salió y cuánto nos deben. Administración la abre desde Reportes, sin `nav`.
+ * La descarga vuelve a pedir las cifras y solo genera el archivo si la cuenta y los filtros siguen siendo los mismos.
  */
 export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
   const cache = useQueryClient();
-  const navegar = useNavigate();
   const [local, aplicarLocal] = useState({});
   const filtros = parametros(nav ? nav.filtros : local);
   const [pendiente, esperar] = useState(false);
@@ -89,20 +108,18 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
   const hoy = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date());
   const { formulario, modificado, rangoInvalido, cancelarPendiente } = useFiltrosAutomaticos(nuevos => {
     esperar(false);
-    if (nav) nav.cambiar(parametros(nuevos), { soloCartera });
+    if (nav) nav.cambiar(parametros(nuevos));
     else aplicarLocal(nuevos);
   });
-  const [soloCartera, elegirCartera] = useState(Boolean(nav?.contexto?.soloCartera));
   const consultaFiltros = nav ? { ...filtros, cuenta_finanzas: actorId } : filtros;
   const consulta = useConciliacion(actorId, consultaFiltros);
   const [busqueda, buscar] = useState('');
   const catalogo = useQuery({
     queryKey: ['conciliacion-ambitos', actorId],
-    queryFn: async ({ signal }) => esquemaAmbitos.parse(await (await solicitar('/api/comercial/conciliacion/ambitos?cuenta_finanzas=' + actorId, signal)).json()),
+    queryFn: async ({ signal }) => esquemaAmbitos.parse(await (await solicitar('/api/comercial/conciliacion/ambitos' + (nav ? '?cuenta_finanzas=' + actorId : ''), signal)).json()),
     enabled: Boolean(actorId), retry: false, gcTime: 0, refetchOnWindowFocus: 'always',
   });
   const coincide = texto => texto.toLocaleLowerCase('es').includes(busqueda.trim().toLocaleLowerCase('es'));
-  const eventos = (catalogo.data?.eventos ?? []).filter(fila => (!filtros.institucion_id || String(fila.institucion_id) === String(filtros.institucion_id)) && coincide(etiquetaEvento(fila)));
   const ceremonias = (catalogo.data?.ceremonias ?? []).filter(fila => {
     const padre = filtros.evento_id ? String(fila.evento_id) === String(filtros.evento_id)
       : !filtros.institucion_id || String(fila.institucion_id) === String(filtros.institucion_id);
@@ -110,7 +127,7 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
   });
   const instituciones = (catalogo.data?.instituciones ?? []).filter(fila => coincide(fila.nombre));
   const vigente = useRef({});
-  vigente.current = { actorId, filtros: JSON.stringify(filtros), soloCartera, montado: true };
+  vigente.current = { actorId, filtros: JSON.stringify(filtros), montado: true };
   useEffect(() => () => { vigente.current.montado = false; }, []);
   const bloqueado = rangoInvalido || invalido;
   const datos = !bloqueado && consulta.isSuccess && consulta.data.disponible ? consulta.data : null;
@@ -119,7 +136,7 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
     if (datos && ['recaudado_cop', 'resultado_caja_cop'].includes(foco)) document.getElementById('corte-caja')?.focus();
   }, [Boolean(datos), foco]);
 
-  const descarga = useMutation({ retry: false, networkMode: 'always', mutationFn: async () => {
+  const descarga = useMutation({ retry: false, networkMode: 'always', mutationFn: async soloCartera => {
     if (!navigator.onLine) throw new ErrorSesion(0);
     const contexto = { ...vigente.current };
     const signal = AbortSignal.timeout(20000);
@@ -134,60 +151,48 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
       && Object.keys(fresco.filtros).every(campo => campo in pedidos);
     const actual = vigente.current;
     if (!coincide || !actual.montado || actual.actorId !== contexto.actorId || actual.filtros !== contexto.filtros
-      || actual.soloCartera !== contexto.soloCartera || !navigator.onLine) throw new Error('descartada');
+      || !navigator.onLine) throw new Error('descartada');
     cache.setQueryData(['conciliacion', actorId, consultaFiltros], fresco);
     const { crearLibro, descargarLibro, importeMoneda } = await import('@/features/reportes/libro-operativo');
     if (!vigente.current.montado) throw new Error('descartada');
     const etiquetas = etiquetasDe(cache.getQueryData(['conciliacion-ambitos', actorId]), consultaFiltros);
-    descargarLibro(nombreArchivoCorte(fresco, contexto.soloCartera), crearLibro(libroCorte(fresco, contexto.soloCartera, importeMoneda, etiquetas)));
+    descargarLibro(nombreArchivoCorte(fresco, soloCartera), crearLibro(libroCorte(fresco, soloCartera, importeMoneda, etiquetas)));
   } });
   const conexion = typeof navigator === 'undefined' || navigator.onLine;
   const puedeExportar = Boolean(datos) && conexion && !consulta.isFetching && !pendiente && !bloqueado && !descarga.isPending;
-  const exportar = <Button className="min-h-11" disabled={!puedeExportar} onClick={() => descarga.mutate()}>
-    <Download aria-hidden /> {descarga.isPending ? 'Preparando archivo…' : 'Exportar a Excel'}</Button>;
-  const descripcion = datos ? 'Fecha de corte ' + fechaColombiana(datos.corte) + ' · Bogotá · ' + hora.format(new Date(datos.generado_en))
-    : 'Consulta los movimientos y la cartera al corte.';
+  const exportar = <Button className="min-h-11" disabled={!puedeExportar} onClick={() => descarga.mutate(false)}>
+    <Download aria-hidden /> {descarga.isPending ? 'Preparando…' : 'Descargar en Excel'}</Button>;
+  const descripcion = 'Cuánto entró, cuánto salió y cuánto nos deben.';
   const falloDescarga = descarga.error?.message === 'descartada'
-    ? 'La consulta cambió antes de generar el archivo. Revisa las cifras y vuelve a exportar.'
-    : descarga.error?.estado === 0 ? 'Sin conexión. Vuelve a exportar cuando se restablezca.'
-      : [401, 403, 419].includes(descarga.error?.estado) ? 'Revisa tu sesión antes de exportar.'
-        : 'No se pudo generar el archivo. Revisa los filtros y vuelve a intentar.';
-  function cambiarModo(valor) {
-    elegirCartera(valor === true);
-    nav?.guardar({ soloCartera: valor === true });
-    descarga.reset();
-  }
-
+    ? 'Las cifras cambiaron mientras se hacía el archivo. Revísalas y vuelve a descargar.'
+    : descarga.error?.estado === 0 ? 'No hay internet. Descárgalo cuando vuelva.'
+      : [401, 403, 419].includes(descarga.error?.estado) ? 'Vuelve a iniciar sesión para descargarlo.'
+        : 'No pudimos hacer el archivo. Vuelve a intentar.';
   const ambitosActivos = datos ? Object.keys(ambitosCorte).filter(campo => datos.filtros?.[campo] != null) : [];
-  function verVentasDelPeriodo() {
-    if (!datos || ambitosActivos.length) return;
-    const filtrosVentas = { hasta: datos.corte };
-    if (datos.filtros?.desde) filtrosVentas.desde = String(datos.filtros.desde).slice(0, 10);
-    const id = crypto.randomUUID();
-    cache.setQueryData(['contexto-finanzas', actorId, id], { filtros: filtrosVentas, origen: 'conciliacion' });
-    navegar(rutaFinanzas('ventas', filtrosVentas), { state: { finanzas: id } });
+  const dias = datos ? { ...(datos.filtros?.desde && { desde: datos.filtros.desde }), hasta: datos.corte } : {};
+  // Las listas de Finanzas no se filtran por institución: con una elegida, abrirlas mostraría otra cifra.
+  const abre = (vista, extra, fechas = dias) => nav && datos && ambitosActivos.length === 0 ? rutaFinanzas(vista, { ...fechas, ...extra }) : undefined;
+  const alDia = datos?.corte === hoy;
+  const rapidos = periodos(hoy);
+  const elegido = Object.keys(rapidos).find(id => ['desde', 'hasta'].every(campo => (filtros[campo] ?? '') === (rapidos[id][campo] ?? ''))) ?? 'otro';
+  function elegirPeriodo(id) {
+    const { desde: _desde, hasta: _hasta, ...resto } = filtros;
+    const nuevos = { ...resto, ...rapidos[id] };
+    descarga.reset();
+    if (nav) nav.cambiar(nuevos); else aplicarLocal(nuevos);
   }
-  const periodo = datos ? (datos.filtros?.desde ? fechaColombiana(datos.filtros.desde) + ' a ' : 'Desde el inicio hasta ') + fechaColombiana(datos.corte) : '';
-  const ambito = datos ? (ambitosActivos.map(campo => 'ID de ' + ambitosCorte[campo] + ' ' + datos.filtros[campo]).join(' · ') || 'Todo el ámbito autorizado') : '';
-  function detalleIndicador(campo, valor) {
-    return [
-      ['Valor', valor],
-      ['Período', periodo],
-      ['Ámbito', ambito],
-      ['Criterio', indicadoresCorte[campo][1]],
-      ...(ambitosActivos.length && campo === 'vendido_cop' ? [['Listado', 'El listado de ventas no aplica este ámbito, así que no se abre desde aquí.']] : []),
-    ];
-  }
+  const cuando = !datos ? '' : datos.filtros?.desde ? datos.filtros.desde === datos.corte ? 'El ' + fechaColombiana(datos.corte) : `Del ${fechaColombiana(datos.filtros.desde)} al ${fechaColombiana(datos.corte)}` : 'Desde la primera venta hasta el ' + fechaColombiana(datos.corte);
 
-  return <section className="space-y-4" aria-label={nivel === 1 ? undefined : 'Conciliación operativa'}>
-    {nivel === 1 ? <EncabezadoOperativo nivel={1} titulo="Conciliación" icono={Scale} descripcion={descripcion} acciones={exportar} ayuda={<AyudaModulo id="conciliacion" />} />
-      : <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h3 className="font-heading text-xl font-semibold">{contenidoConAyuda('Conciliación operativa', <AyudaModulo id="conciliacion" />)}</h3>
+  return <section className="space-y-4" aria-label={nivel === 1 ? undefined : 'Cuentas'}>
+    {nivel === 1 ? <EncabezadoOperativo nivel={1} titulo="Cuentas" icono={Scale} descripcion={descripcion} acciones={exportar} ayuda={<AyudaModulo id="conciliacion" />} />
+      : <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h3 className="font-heading text-xl font-semibold">{contenidoConAyuda('Cuentas', <AyudaModulo id="conciliacion" />)}</h3>
         <p className="text-sm text-muted-foreground">{descripcion}</p></div>{exportar}</div>}
-    <form aria-label="Filtrar conciliación" noValidate className="panel-filtros"
+    <SelectorVistas etiqueta="Período" actual={elegido} alElegir={elegirPeriodo} opciones={[{ id: 'hoy', nombre: 'Hoy', icono: CalendarDays }, { id: 'ayer', nombre: 'Ayer', icono: History },
+      { id: 'mes', nombre: 'Este mes', icono: CalendarRange }, { id: 'ano', nombre: 'Este año', icono: CalendarRange }, { id: 'todo', nombre: 'Todo', icono: Scale }]} />
+    <form key={(filtros.desde ?? '') + '/' + (filtros.hasta ?? '')} aria-label="Elegir fechas y graduación" noValidate className="panel-filtros"
       {...formulario} onChange={evento => {
         const form = evento.currentTarget;
-        if (evento.target.name === 'institucion_id') { form.evento_id.value = ''; form.ceremonia_id.value = ''; }
-        if (evento.target.name === 'evento_id') form.ceremonia_id.value = '';
+        if (evento.target.name === 'institucion_id') form.ceremonia_id.value = '';
         const valido = form.checkValidity();
         invalidar(!valido);
         esperar(evento.target.type === 'search' || !valido);
@@ -202,19 +207,14 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
         formulario.onReset();
       }}>
       <label>Desde<CampoFecha name="desde" min="1000-01-01" max={hoy} defaultValue={filtros.desde} /></label>
-      <label>Hasta y fecha de corte<CampoFecha name="hasta" min="1000-01-01" max={hoy} defaultValue={filtros.hasta} /></label>
-      {(catalogo.data?.instituciones.length ?? 0) > 12 && <label className="col-span-full">Buscar institución, evento o ceremonia
+      <PlegarFiltros activos={Object.keys(filtros).filter(campo => campo !== 'desde').length} />
+      <label>Hasta<CampoFecha name="hasta" min="1000-01-01" max={hoy} defaultValue={filtros.hasta} /></label>
+      {(catalogo.data?.instituciones.length ?? 0) > 12 && <label className="col-span-full">Buscar institución o ceremonia
         <Input type="search" placeholder="Busca por nombre" value={busqueda} onChange={evento => buscar(evento.target.value)} /></label>}
       <label>Institución
         <select className="campo-base" name="institucion_id" key={String(catalogo.dataUpdatedAt) + (filtros.institucion_id ?? '')} defaultValue={filtros.institucion_id ?? ''}>
           <option value="">Todas</option>
           {instituciones.map(fila => <option key={fila.id} value={fila.id}>{fila.nombre}</option>)}
-        </select>
-      </label>
-      <label>Evento
-        <select className="campo-base" name="evento_id" key={String(catalogo.dataUpdatedAt) + (filtros.evento_id ?? '')} defaultValue={filtros.evento_id ?? ''}>
-          <option value="">Todos</option>
-          {eventos.map(fila => <option key={fila.id} value={fila.id}>{etiquetaEvento(fila)}</option>)}
         </select>
       </label>
       <label>Ceremonia
@@ -224,57 +224,50 @@ export default function Conciliacion({ actorId, nav, foco, nivel = 2 }) {
         </select>
       </label>
       {(modificado || Object.keys(filtros).length > 0) && <Button variant="outline" type="reset">Limpiar filtros</Button>}
-      {catalogo.isPending && <p role="status" className="col-span-full text-muted-foreground">Cargando instituciones, eventos y ceremonias…</p>}
-      {catalogo.isError && <p role="alert" className="col-span-full text-error">No se pudieron cargar los nombres. {catalogo.error?.estado === 403 ? 'Tu cuenta no puede consultar este corte.' : 'Reintenta la consulta.'}
+      {catalogo.isPending && <p role="status" className="col-span-full text-muted-foreground">Buscando instituciones y ceremonias…</p>}
+      {catalogo.isError && <p role="alert" className="col-span-full text-error">No pudimos traer las instituciones. {catalogo.error?.estado === 403 ? 'Vuelve a iniciar sesión.' : ''}
         {catalogo.error?.estado !== 403 && <Button type="button" variant="outline" className="ml-2" onClick={() => catalogo.refetch()}>Reintentar</Button>}</p>}
-      {catalogo.isSuccess && catalogo.data.instituciones.length === 0 && <p role="status" className="col-span-full text-muted-foreground">Todavía no hay instituciones con ventas o gastos en tu consulta.</p>}
-      {catalogo.isSuccess && filtros.institucion_id && eventos.length === 0 && <p role="status" className="col-span-full text-muted-foreground">Esa institución no tiene eventos con movimiento para el texto buscado.</p>}
+      {catalogo.isSuccess && catalogo.data.instituciones.length === 0 && <p role="status" className="col-span-full text-muted-foreground">Todavía no hay instituciones con ventas o gastos.</p>}
+      {catalogo.isSuccess && filtros.institucion_id && ceremonias.length === 0 && <p role="status" className="col-span-full text-muted-foreground">Esa institución no tiene ceremonias con ventas o gastos.</p>}
       {rangoInvalido && <p role="alert" className="col-span-full text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
-      {invalido && !rangoInvalido && <p role="alert" className="col-span-full text-error">Revisa los filtros. Las fechas llegan hasta hoy en Bogotá.</p>}
+      {invalido && !rangoInvalido && <p role="alert" className="col-span-full text-error">Revisa las fechas. No pueden pasar de hoy.</p>}
     </form>
     {consulta.isError && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-error-suave p-4 text-error">
-      <span>{consulta.error?.estado === 422 ? 'Revisa las fechas. El corte no puede ser posterior a hoy en Bogotá.' : 'El corte financiero no está disponible.'}</span>
+      <span>{consulta.error?.estado === 422 ? 'Revisa las fechas. No pueden pasar de hoy.' : 'No pudimos traer las cuentas.'}</span>
       <Button variant="outline" className="text-foreground" onClick={() => consulta.refetch()}>Reintentar</Button></div>}
-    {noDisponible && <p role="status" className="rounded-xl bg-info-suave p-4 text-info">El corte requiere Gastos y no está disponible en este momento.</p>}
-    {!bloqueado && consulta.isPending && <p role="status" className="rounded-xl border bg-card p-5">Calculando el corte…</p>}
+    {noDisponible && <p role="status" className="rounded-xl bg-info-suave p-4 text-info">Ahora no podemos mostrar las cuentas. Vuelve a intentar más tarde.</p>}
+    {!bloqueado && consulta.isPending && <p role="status" className="rounded-xl border bg-card p-5">Haciendo las cuentas…</p>}
     {datos && <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">{soloCartera ? 'Cartera al corte' : 'Período consultado'}</h2>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium">
-          <Checkbox checked={soloCartera} onCheckedChange={cambiarModo} className="!h-5 !min-h-0 w-5" />Mostrar solo cartera</label>
-      </div>
-      {consulta.isFetching && <p role="status" className="sr-only">Actualizando el corte…</p>}
-      {!soloCartera && <section id="corte-caja" tabIndex={-1} className="scroll-mt-24 space-y-3 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-        <h3 className="text-lg font-bold">{contenidoConAyuda('Indicadores principales', <AyudaModulo id="caja" />)}</h3>
-        <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <IndicadorDetallado titulo="Valor vendido" valor={formatoCOP(datos.vendido_cop)} descripcion={indicadoresCorte.vendido_cop[1]}
-            filas={detalleIndicador('vendido_cop', formatoCOP(datos.vendido_cop))}
-            accion={ambitosActivos.length ? undefined : 'Ver ventas del período'} alAbrir={ambitosActivos.length ? undefined : verVentasDelPeriodo} />
-          <IndicadorDetallado titulo="Recaudo confirmado" valor={formatoCOP(datos.recaudado_cop)} descripcion={indicadoresCorte.recaudado_cop[1]}
-            filas={detalleIndicador('recaudado_cop', formatoCOP(datos.recaudado_cop))} />
-          <IndicadorDetallado titulo="Gastos pagados" valor={formatoCOP(datos.gastos_pagados_cop)} descripcion={indicadoresCorte.gastos_pagados_cop[1]}
-            filas={detalleIndicador('gastos_pagados_cop', formatoCOP(datos.gastos_pagados_cop))} />
-          <IndicadorDetallado titulo="Resultado de caja" valor={formatoCOP(datos.resultado_caja_cop)} descripcion={indicadoresCorte.resultado_caja_cop[1]}
-            filas={detalleIndicador('resultado_caja_cop', formatoCOP(datos.resultado_caja_cop))} />
+      <section id="corte-caja" tabIndex={-1} aria-labelledby="corte-titulo" className="scroll-mt-24 space-y-3 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4"><h2 id="corte-titulo" className="font-heading text-lg font-semibold">{cuando}</h2>
+          <span className="text-muted-foreground">Actualizado a las {hora.format(new Date(datos.generado_en))}</span></div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Metrica etiqueta="Entró" valor={formatoCOP(datos.recaudado_cop)} /><Metrica etiqueta="Salió" valor={formatoCOP(datos.gastos_pagados_cop)} />
+          <Metrica etiqueta="Quedó" valor={formatoCOP(datos.resultado_caja_cop)} />
         </div>
-        {datos.resultado_caja_cop.startsWith('-') && <p className="text-sm text-muted-foreground">Negativo: los gastos pagados superan el recaudo confirmado del período.</p>}
-      </section>}
-      {!soloCartera && <Caja id="corte-ventas" titulo="Ventas y recaudos" ayuda={<AyudaModulo id="corte-ventas" />}>
-        <Fila nombre="Ventas registradas" valor={String(datos.ventas)} />
-        <Fila nombre="Abonos registrados" valor={formatoCOP(datos.abonado_cop)} />
-        <Fila nombre={datos.abonos_pendientes === 1 ? '1 abono por verificar al corte' : datos.abonos_pendientes + ' abonos por verificar al corte'} valor={formatoCOP(datos.por_confirmar_cop)} />
-      </Caja>}
-      <Caja id="corte-cartera" titulo="Cartera al corte" ayuda={<AyudaModulo id="corte-cartera" />}>
-        <Fila nombre="Saldo acumulado" valor={formatoCOP(datos.cartera_cop)} fuerte />
-        <Fila nombre="En ceremonias canceladas" valor={formatoCOP(datos.cartera_cancelada_cop)} />
-        <p className="pt-2 text-muted-foreground">Incluye las ventas anteriores al período que aún tenían saldo al cierre del día seleccionado. Lo de ceremonias canceladas va aparte y no suma.</p>
-      </Caja>
-      {!soloCartera && <Caja id="corte-gastos" titulo="Control de gastos" ayuda={<AyudaModulo id="corte-gastos" />}>
-        <Fila nombre="Gastos vigentes" valor={formatoCOP(datos.gastos_registrados_cop)} />
-        <Fila nombre="Gastos anulados" valor={formatoCOP(datos.gastos_anulados_cop)} />
-        <Fila nombre="Pendientes al corte" valor={formatoCOP(datos.gastos_pendientes_cop)} />
-      </Caja>}
-      <p className="text-xs text-muted-foreground">{soloCartera ? 'El archivo incluye solo la cartera al corte y su criterio.' : 'El archivo repite estas cifras con su criterio, los filtros, la zona y el corte. No es un cierre contable.'}</p>
+        {datos.resultado_caja_cop.startsWith('-') && <p className="text-muted-foreground">Salió más de lo que entró en estas fechas.</p>}
+      </section>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Caja id="corte-ventas" titulo="El dinero que entró" total={formatoCOP(datos.recaudado_cop)} explicacion="Los recibos que Finanzas confirmó en estas fechas." ayuda={<AyudaModulo id="caja" />}>
+          {conResto(datos.recaudos_por_medio, datos.recaudado_cop, 'medio').map(fila => <Fila key={fila.nombre} nombre={fila.nombre} valor={formatoCOP(fila.valor)} destino={fila.conocido ? abre('recaudos', { estado: 'confirmado', medio: fila.nombre }) : undefined} />)}
+          <Fila nombre={datos.abonos_pendientes === 1 ? '1 recibo por confirmar' : `${datos.abonos_pendientes} recibos por confirmar`} nota="Todavía no cuenta como dinero recibido." valor={formatoCOP(datos.por_confirmar_cop)} destino={alDia && datos.abonos_pendientes > 0 ? abre('recaudos', { estado: 'por-verificar' }, {}) : undefined} />
+        </Caja>
+        <Caja id="corte-gastos" titulo="El dinero que salió" total={formatoCOP(datos.gastos_pagados_cop)} explicacion="Los gastos que se pagaron en estas fechas." ayuda={<AyudaModulo id="corte-gastos" />}>
+          <Fila nombre="Falta por pagar" nota="Gastos de estas fechas que nadie ha pagado." valor={formatoCOP(datos.gastos_pendientes_cop)} destino={alDia && datos.gastos_pendientes_cop !== '0' ? abre('gastos', {}, {}) : undefined} />
+          <Fila nombre="Gastos registrados" nota="Pagados o no." valor={formatoCOP(datos.gastos_registrados_cop)} />
+          {conResto(datos.gastos_por_categoria, datos.gastos_registrados_cop, 'categoria').map(fila => <Fila key={fila.nombre} nombre={<span className="ps-3 text-muted-foreground">{fila.nombre}</span>} valor={formatoCOP(fila.valor)} />)}
+          {datos.gastos_anulados_cop !== '0' && <Fila nombre="Anulados" nota="No suman." valor={formatoCOP(datos.gastos_anulados_cop)} />}
+        </Caja>
+        <Caja id="corte-cartera" titulo="Lo que nos deben" total={formatoCOP(datos.cartera_cop)} explicacion={`Todas las ventas sin terminar de pagar hasta el ${fechaColombiana(datos.corte)}, también las de antes.`} ayuda={<AyudaModulo id="corte-cartera" />}
+          pie={<Button type="button" variant="outline" className="min-h-11 w-full sm:w-auto" disabled={!puedeExportar} onClick={() => descarga.mutate(true)}><Download aria-hidden="true" />Descargar solo esto</Button>}>
+          {alDia && datos.cartera_cop !== '0' && abre('ventas') && <Fila nombre="Ver quién debe" valor="" destino={abre('ventas', { atencion: 'saldo-pendiente' }, {})} />}
+          {datos.cartera_cancelada_cop !== '0' && <Fila nombre="De ceremonias canceladas" nota="Va aparte y no suma." valor={formatoCOP(datos.cartera_cancelada_cop)} destino={alDia ? abre('ventas', { atencion: 'en-canceladas' }, {}) : undefined} />}
+        </Caja>
+        <Caja id="corte-vendido" titulo="Lo que se vendió" total={formatoCOP(datos.vendido_cop)} explicacion={datos.ventas === 1 ? '1 venta en estas fechas.' : `${datos.ventas.toLocaleString('es-CO')} ventas en estas fechas.`} ayuda={<AyudaModulo id="corte-ventas" />}>
+          <Fila nombre="Pagos que registraron los vendedores" nota="Confirmados o no." valor={formatoCOP(datos.abonado_cop)} />
+          {datos.ventas > 0 && abre('ventas') && <Fila nombre="Ver esas ventas" valor="" destino={abre('ventas')} />}
+        </Caja>
+      </div>
     </>}
     {descarga.isError && <p role="alert" className="rounded-xl bg-error-suave p-4 text-error">{falloDescarga}</p>}
   </section>;

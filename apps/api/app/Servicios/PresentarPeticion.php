@@ -68,7 +68,7 @@ final class PresentarPeticion
             'cambio_desde_envio' => $evento !== null && $peticion->evento_revision !== null && $evento->revision !== $peticion->evento_revision,
             'impacto' => $evento === null ? null : [
                 'inscritos' => Registro::query()->whereIn('ceremonia_id', $ceremonias)->count(),
-                'ventas' => DB::table('ventas')->whereIn('registro_id', Registro::query()->select('id')->whereIn('ceremonia_id', $ceremonias))->count(),
+                'ventas' => DB::table('ventas')->whereNull('anulada_en')->whereIn('registro_id', Registro::query()->select('id')->whereIn('ceremonia_id', $ceremonias))->count(),
             ],
             'ese_dia' => in_array($peticion->estado, Peticion::ABIERTAS, true) ? self::programadoEseDia($peticion) : [],
         ];

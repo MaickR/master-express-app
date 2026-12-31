@@ -201,7 +201,11 @@ class GastosController extends Controller
     {
         if (Schema::hasTable('pagos_gastos')) {
             $consulta->addSelect(['fecha_pago' => DB::table('pagos_gastos')->select('fecha_pago')->whereColumn('gasto_id', 'gastos.id')]);
+            foreach (['pago_medio' => 'pagos_gastos.medio', 'pago_referencia' => 'pagos_gastos.referencia', 'pago_registro' => 'users.name'] as $campo => $columna) {
+                $consulta->addSelect([$campo => DB::table('pagos_gastos')->join('users', 'users.id', '=', 'pagos_gastos.confirmado_por')->select($columna)->whereColumn('gasto_id', 'gastos.id')]);
+            }
         }
+        $consulta->addSelect(['motivo_anulacion' => DB::table('auditoria_gastos')->select('motivo')->whereColumn('gasto_id', 'gastos.id')->where('accion', 'anular')->limit(1)]);
 
         return $consulta;
     }

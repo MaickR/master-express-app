@@ -30,7 +30,7 @@ final class CompraUnica
     /** La venta que ya tiene ese paquete. @param list<int> $registros */
     public static function venta(array $registros, int $paqueteId): ?object
     {
-        return DB::table('ventas')->whereIn('registro_id', $registros)
+        return DB::table('ventas')->whereNull('anulada_en')->whereIn('registro_id', $registros)
             ->where(fn ($ventas) => $ventas->where('paquete_id', $paqueteId)
                 ->orWhereExists(fn ($lineas) => $lineas->selectRaw('1')->from('lineas_venta')->whereColumn('lineas_venta.venta_id', 'ventas.id')->where('lineas_venta.paquete_id', $paqueteId)))
             ->orderByDesc('created_at')->sharedLock()->first(['id', 'folio', 'vendedor_id', 'registro_id', 'origen']);

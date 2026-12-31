@@ -1,21 +1,41 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Clock3, Plus, Receipt, ShoppingBag } from 'lucide-react';
-import { AvatarIniciales, EncabezadoOperativo, EstadoOperativo } from '@/shared/components/composicion-operativa';
-import { AyudaModulo } from '@/shared/components/bienvenida-rol';
-import { Button } from '@/shared/ui/button';
-import { Input } from '@/shared/ui/input';
-import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
-import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { CheckCircle2, Clock3, HandCoins, Receipt, ShoppingBag, Wallet } from 'lucide-react';
+import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { formatoCOP } from '@/features/finanzas/cliente-gastos';
-import { leerComercial, rutaVendedor, useConsultaVendedor } from './consultas-vendedor';
-import { EstadoConsulta, FiltrosVendedor, PaginasConsulta, useListado, VolverAlOrigen } from './vistas-vendedor';
-import RevisionVenta, { ResultadoVenta } from './revision-venta';
-import FormularioAbono from './formulario-abono';
-import { porResolver } from './sincronizar-borradores';
 import { Aviso } from '@/shared/components/aviso';
+import { AyudaModulo } from '@/shared/components/bienvenida-rol';
+import { BotonWhatsApp } from '@/shared/components/boton-whatsapp';
+import { cn } from '@/shared/lib/utils';
+import { CampoImporte } from '@/shared/components/campo-importe';
 import { CampoFecha } from '@/shared/components/campo-fecha';
-import { EncabezadoTarjeta } from '@/shared/components/composicion-operativa';
+import { AvatarIniciales, EncabezadoOperativo, EncabezadoTarjeta, EstadoOperativo } from '@/shared/components/composicion-operativa';
+import { PlegarFiltros } from '@/shared/components/plegar-filtros';
+import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
+import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
+import { Button } from '@/shared/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
+import { Input } from '@/shared/ui/input';
+import { Textarea } from '@/shared/ui/textarea';
+import { avisar } from '@/shared/utils/avisar';
+import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import { leerComercial, rutaVendedor, useConsultaVendedor } from './consultas-vendedor';
+import FormularioAbono from './formulario-abono';
+import { CampoMedio } from './medio-de-pago';
+import { EstadoRecibo, numeroRecibo, VerRecibo } from './recibo-venta';
+import RevisionVenta, { ResultadoVenta } from './revision-venta';
+import { porResolver } from './sincronizar-borradores';
+import { EstadoConsulta, FiltrosVendedor, PaginasConsulta, useListado, VolverAlOrigen } from './vistas-vendedor';
+
+const primerNombre = nombre => (nombre ?? '').trim().split(/\s+/u)[0] ?? '';
+export const mensajeCobro = venta => `Hola${venta.nombre ? ' ' + primerNombre(venta.nombre) : ''}. Te escribimos de Master Express.\nTe falta pagar ${formatoCOP(venta.maximo_cop)} de tu compra ${venta.folio ?? ''}${venta.ceremonia ? ' para ' + venta.ceremonia : ''}.\n¿Cuándo puedes completarla?`;
+
+/** Escribe una vez: si la respuesta se pierde, repetir usa el mismo número de operación y no duplica. */
+export async function escribirComercial(ruta, cuerpo, campos = []) {
+  const signal = AbortSignal.timeout(15000);
+  await solicitar('/sanctum/csrf-cookie', signal);
+  return (await solicitar('/api/comercial/' + ruta, signal, cuerpo, campos)).json();
+}
 
 export default function VentasVendedor({ actorId, borradores }) {
   const ubicacion = useLocation();
@@ -24,17 +44,18 @@ export default function VentasVendedor({ actorId, borradores }) {
   const venta = parametros.get('venta_id');
   const nueva = ['nueva', 'registro_id', 'paquete_id', 'paquetes'].some(campo => parametros.has(campo));
   const origen = ubicacion.state?.origen;
-  const volver = rutaVendedor('ventas');
-  const titulo = venta || !nueva ? 'Ventas y recibos' : parametros.has('borrador') ? 'Revisar venta' : 'Nueva venta';
+  // Los recibos tienen su propio módulo. Un enlace guardado con la dirección anterior sigue sirviendo.
+  if (!venta && parametros.get('vista') === 'recibos') {
+    return <Navigate replace to={rutaVendedor('recibos', { buscar: parametros.get('rbuscar'), estado: parametros.get('restado') })} state={ubicacion.state} />;
+  }
   const accion = venta || nueva ? (origen ? <VolverAlOrigen origen={origen} /> :
-    <Button asChild variant="outline" className="min-h-11"><Link to={volver}>Volver al listado</Link></Button>) :
-    <><VolverAlOrigen origen={origen} />
-      <Button asChild className="min-h-11"><Link to={rutaVendedor('ventas', { nueva: 1 })}
-        state={{ origen: { seccion: 'ventas', url: ubicacion.pathname + ubicacion.search, estado: ubicacion.state } }}><Plus />Nueva venta</Link></Button></>;
+    <Button asChild variant="outline" className="min-h-11"><Link to={rutaVendedor('ventas')}>Volver a Ventas y saldos</Link></Button>) :
+    <><VolverAlOrigen origen={origen} /><Button asChild className="min-h-11 w-full sm:w-auto"><Link to={rutaVendedor('vender')}><ShoppingBag aria-hidden="true" />Vender</Link></Button></>;
   return <>
-    <EncabezadoOperativo nivel={1} titulo={titulo} icono={Receipt} acciones={accion} ayuda={<AyudaModulo id="ventas-vendedor" />} />
+    <EncabezadoOperativo nivel={1} titulo={venta ? 'Venta' : nueva ? 'Terminar venta' : 'Ventas y saldos'} icono={HandCoins} acciones={accion} ayuda={<AyudaModulo id={nueva && !venta ? 'pendientes-vendedor' : 'ventas-vendedor'} />}
+      descripcion={venta || nueva ? undefined : 'Lo que vendiste y lo que falta por cobrar.'} />
     {venta ? <Detalle key={venta + ':' + (parametros.get('abono') ?? '')} actorId={actorId} venta={venta} filas={borradores.filas}
-      borradorId={parametros.get('abono')} nueva={ubicacion.state?.registrada} /> :
+      borradorId={parametros.get('abono')} cobrar={parametros.get('cobrar') === '1'} nueva={ubicacion.state?.registrada} /> :
       nueva ? <RevisionVenta actorId={actorId} filas={borradores.filas}
         abrir={(id, registrada) => navegar(rutaVendedor('ventas', {
           venta_id: id, abono: registrada?.abono,
@@ -44,143 +65,183 @@ export default function VentasVendedor({ actorId, borradores }) {
   </>;
 }
 
+/** Lo que falta por recibir manda: «Por pagar» no ha pagado nada, «Debe» ya pagó una parte. */
+export function EstadoVenta({ venta }) {
+  if (venta.anulada_en) return <EstadoOperativo tono="neutro">Anulada</EstadoOperativo>;
+  if (venta.cancelada) return <EstadoOperativo tono="neutro">Ceremonia cancelada</EstadoOperativo>;
+  if (venta.saldo_cop === '0') return <EstadoOperativo tono="exito">Pagada</EstadoOperativo>;
+  if (venta.maximo_cop === '0') return <EstadoOperativo tono="info">Pago por confirmar</EstadoOperativo>;
+  return venta.abonado_cop === '0' ? <EstadoOperativo tono="error">Por pagar</EstadoOperativo> : <EstadoOperativo tono="aviso">Debe</EstadoOperativo>;
+}
+
 function Listado({ actorId }) {
-  const ubicacion = useLocation();
-  const navegar = useNavigate();
-  const vista = new URLSearchParams(ubicacion.search).get('vista') === 'recibos' ? 'recibos' : 'ventas';
   const listado = useListado('ventas');
-  const filtros = { ...listado.filtros, page: listado.pagina, propias: 1, opciones: 1, cuenta_consulta: actorId };
-  const consulta = useConsultaVendedor(actorId, ['ventas', filtros], signal => leerComercial('ventas', signal, filtros), vista === 'ventas', 20000);
+  const filtros = { ...listado.filtros, page: listado.pagina, por_pagina: 10, propias: 1, opciones: 1, cuenta_consulta: actorId };
+  const consulta = useConsultaVendedor(actorId, ['ventas', filtros], signal => leerComercial('ventas', signal, filtros), true, 20000);
   const datos = consulta.datos;
-  function cambiarVista(id) {
-    const parametros = new URLSearchParams(ubicacion.search);
-    if (id === 'recibos') parametros.set('vista', id);
-    else parametros.delete('vista');
-    navegar(ubicacion.pathname + '?' + parametros, { replace: true, state: ubicacion.state });
-  }
-
-  function moverPestana(evento) {
-    const otra = vista === 'ventas' ? 'recibos' : 'ventas';
-    const destinos = { ArrowLeft: otra, ArrowRight: otra, Home: 'ventas', End: 'recibos' };
-    const destino = destinos[evento.key];
-    if (!destino) return;
-    evento.preventDefault();
-    evento.currentTarget.querySelector('#pestana-' + destino)?.focus();
-    cambiarVista(destino);
-  }
-
+  const estado = { origen: { seccion: 'ventas', url: listado.url, estado: listado.estado } };
   return <section className="space-y-4">
-    <div role="tablist" aria-label="Ventas y recibos" className="pestanas" onKeyDown={moverPestana}>
-      {[['ventas', 'Ventas', ShoppingBag], ['recibos', 'Recibos', Receipt]].map(([id, etiqueta, Icono]) => <button key={id} type="button" role="tab"
-        id={'pestana-' + id} aria-controls={'panel-' + id} tabIndex={vista === id ? 0 : -1}
-        aria-selected={vista === id} className="pestana"
-        onClick={() => cambiarVista(id)}>
-        <Icono aria-hidden="true" />{etiqueta}
-      </button>)}
-    </div>
-    <div role="tabpanel" id="panel-recibos" aria-labelledby="pestana-recibos" hidden={vista !== 'recibos'}>
-      {vista === 'recibos' && <Recibos actorId={actorId} />}
-    </div>
-    <div role="tabpanel" id="panel-ventas" aria-labelledby="pestana-ventas" hidden={vista !== 'ventas'} className={vista === 'ventas' ? 'space-y-4' : ''}>
-    {vista === 'ventas' && <>
     <FiltrosVendedor seccion="ventas" listado={listado} opciones={datos?.opciones} />
-    <EstadoConsulta consulta={consulta} cargando="Consultando ventas…" vacio="No hay ventas para esta consulta." />
-    {datos?.data.map(fila => <article key={fila.id} className="grid min-w-0 gap-3 rounded-xl border bg-card p-4 text-sm [overflow-wrap:anywhere]">
-      <div className="flex min-w-0 items-start gap-3">
-        {fila.nombre && <AvatarIniciales nombre={fila.nombre} />}
-        <div className="min-w-0 flex-1 space-y-1"><h2 className="font-heading text-lg font-semibold">{fila.nombre ?? 'Inscripción no disponible'}</h2></div>
-        <EstadoOperativo tono={fila.saldo_cop === '0' ? 'exito' : 'aviso'}>
-          {fila.saldo_cop === '0' ? 'Recaudo confirmado' : fila.cancelada ? 'Ceremonia cancelada' : fila.por_verificar_cop !== '0' ? 'Abonos por verificar' : 'Saldo pendiente'}
-        </EstadoOperativo>
-      </div>
-      <div className="space-y-1">
-        {fila.nombre && <p>{fila.institucion} · {fila.ceremonia}</p>}
-        <p className="text-muted-foreground">{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || fila.nombre_paquete} · {fechaColombiana(fila.created_at)}{fila.folio ? ' · ' + fila.folio : ''}</p>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-        <dl className="flex flex-wrap gap-x-8 gap-y-2 tabular-nums">
-          <div><dt>Total vendido</dt><dd className="font-semibold">{formatoCOP(fila.precio_cop)}</dd></div>
-          <div><dt>{fila.cancelada ? 'En ceremonia cancelada' : 'Saldo por recaudar'}</dt><dd className="font-semibold">{formatoCOP(fila.saldo_cop)}</dd></div>
-        </dl>
+    <EstadoConsulta consulta={consulta} cargando="Buscando tus ventas…" vacio={Object.keys(listado.filtros).length ? 'No encontramos ventas con esos filtros.' : 'Todavía no has hecho ventas. Toca «Vender» para empezar.'} />
+    {datos?.data.length > 0 && <ul className="grid gap-3 lg:grid-cols-2">{datos.data.map(fila => {
+      const debe = !fila.anulada_en && !fila.cancelada && fila.maximo_cop !== '0';
+      return <li key={fila.id} className="tarjeta gap-3 rounded-xl border bg-card p-4 text-sm [overflow-wrap:anywhere]">
+        <EncabezadoTarjeta estado={<EstadoVenta venta={fila} />}>
+          <div className="flex min-w-0 items-center gap-3">{fila.nombre && <AvatarIniciales nombre={fila.nombre} />}
+            <div className="min-w-0"><h2 className="font-heading text-lg font-semibold leading-snug">{fila.nombre ?? 'Graduando sin datos'}</h2>
+              <p className="text-muted-foreground">{[fila.institucion, fila.ceremonia].filter(Boolean).join(' · ')}</p></div></div>
+        </EncabezadoTarjeta>
+        <p>{(fila.lineas ?? []).map(linea => linea.nombre_paquete).join(', ') || fila.nombre_paquete}<span className="block text-muted-foreground">{[fila.folio, fechaColombiana(fila.created_at)].filter(Boolean).join(' · ')}</span></p>
+        {fila.anulada_en && fila.motivo_anulacion && <p>Motivo: {fila.motivo_anulacion}</p>}
         <PagoReportado pago={fila.pago_reportado} />
-        <Button asChild variant="outline"><Link to={rutaVendedor('ventas', { venta_id: fila.id })}
-          state={{ origen: { seccion: 'ventas', url: listado.url, estado: listado.estado } }}>Consultar venta</Link></Button>
-      </div>
-    </article>)}
+        <div className="pie-tarjeta space-y-3 border-t pt-3">
+          <dl className={cn('grid gap-2 text-center tabular-nums', fila.anulada_en ? 'grid-cols-2' : 'grid-cols-3')}>
+            {[['Total', fila.precio_cop], ['Pagó', fila.abonado_cop], ...(fila.anulada_en ? [] : [['Le falta', fila.maximo_cop]])].map(([nombre, valor]) => <div key={nombre} className="min-w-0"><dt className="text-muted-foreground">{nombre}</dt><dd className="font-semibold">{formatoCOP(valor)}</dd></div>)}
+          </dl>
+          <div className="acciones">
+            <Button asChild variant="outline" className="min-h-11"><Link to={rutaVendedor('ventas', { venta_id: fila.id })} state={estado}>Ver venta</Link></Button>
+            {debe && <Button asChild className="min-h-11"><Link to={rutaVendedor('ventas', { venta_id: fila.id, cobrar: 1 })} state={estado}><Wallet aria-hidden="true" />Cobrar</Link></Button>}
+          </div>
+        </div>
+      </li>;
+    })}</ul>}
     <PaginasConsulta listado={listado} datos={datos} ocupado={consulta.isFetching} etiqueta="Páginas de ventas" />
-    </>}</div>
   </section>;
 }
 
 /** El graduando ya avisó un pago desde su portal: el vendedor no debe registrarlo otra vez. */
-function PagoReportado({ pago, detalle = false }) {
+function PagoReportado({ pago }) {
   if (!pago) return null;
-  return <Aviso tono="info" className="w-full">{pago.cantidad === 1 ? 'El graduando avisó un pago' : `El graduando avisó ${pago.cantidad} pagos`} de {formatoCOP(pago.importe_cop)}.
-    {' '}<span className="font-normal">{detalle ? 'Finanzas lo está verificando y todavía no baja el saldo. No registres ese mismo dinero como abono.' : 'Finanzas lo está verificando. No lo registres otra vez.'}</span></Aviso>;
+  return <Aviso tono="info" className="w-full text-sm">{pago.cantidad === 1 ? 'Avisó un pago' : `Avisó ${pago.cantidad} pagos`} de {formatoCOP(pago.importe_cop)} en su portal.
+    {' '}<span className="font-normal">Finanzas lo está comprobando. No lo registres otra vez.</span></Aviso>;
 }
 
-function Recibos({ actorId }) {
-  const ubicacion = useLocation();
-  const navegar = useNavigate();
-  const parametros = new URLSearchParams(ubicacion.search);
-  const candidato = Number(parametros.get('rpage'));
-  const pagina = Number.isInteger(candidato) && candidato > 0 && candidato <= 1000000 ? candidato : 1;
-  const filtros = { buscar: parametros.get('rbuscar') ?? '', estado: parametros.get('restado') ?? '', desde: parametros.get('rdesde') ?? '', hasta: parametros.get('rhasta') ?? '' };
-  function aplicar(nuevos, nuevaPagina = 1) {
-    const siguientes = new URLSearchParams(ubicacion.search);
-    for (const campo of ['buscar', 'estado', 'desde', 'hasta']) {
-      if (nuevos[campo]) siguientes.set('r' + campo, nuevos[campo]);
-      else siguientes.delete('r' + campo);
-    }
-    if (nuevaPagina > 1) siguientes.set('rpage', nuevaPagina);
-    else siguientes.delete('rpage');
-    navegar(ubicacion.pathname + '?' + siguientes, { replace: true, state: ubicacion.state });
-  }
-  const { formulario, rangoInvalido } = useFiltrosAutomaticos(aplicar);
-  const consulta = useConsultaVendedor(actorId, ['recibos', filtros, pagina], signal => leerComercial('recibos', signal, {
-    ...Object.fromEntries(Object.entries(filtros).filter(([, valor]) => valor)), page: pagina, propias: 1, cuenta_consulta: actorId,
-  }), true, 20000);
+export function RecibosVendedor({ actorId }) {
+  const listado = useListado('recibos');
+  const { filtros, pagina } = listado;
+  const { formulario, modificado, rangoInvalido } = useFiltrosAutomaticos(nuevos => listado.cambiar(nuevos));
+  const { estado, ...resto } = filtros;
+  const pedidos = { ...resto, ...(estado === 'por-corregir' ? { estado: 'por-verificar', novedad: 1 } : estado ? { estado } : {}), por_pagina: 10 };
+  const consulta = useConsultaVendedor(actorId, ['recibos', pedidos, pagina], signal => leerComercial('recibos', signal, { ...pedidos, page: pagina, propias: 1, cuenta_consulta: actorId }), true, 20000);
   const datos = consulta.datos;
-  return <div className="space-y-4">
-    <form {...formulario} className="panel-filtros">
-      <label>Buscar graduando, serie o recibo
-        <Input name="buscar" placeholder="Busca por nombre o recibo" type="search" defaultValue={filtros.buscar} maxLength={150} className="min-h-11" />
-      </label>
-      <label>Estado
-        <select name="estado" defaultValue={filtros.estado} className="campo-base">
-          <option value="">Todos</option>
-          <option value="por-verificar">Por verificar</option>
-          <option value="confirmado">Confirmado</option>
-        </select>
-      </label>
-      <label>Desde<CampoFecha name="desde" defaultValue={filtros.desde} /></label>
-      <label>Hasta<CampoFecha name="hasta" defaultValue={filtros.hasta} /></label>
-      <Button type="submit" variant="outline">Aplicar filtros</Button>
-      {rangoInvalido && <p role="alert" className="text-sm text-error">La fecha final debe ser igual o posterior a la inicial.</p>}
-    </form>
-    <EstadoConsulta consulta={consulta} cargando="Consultando recibos…" vacio="No hay recibos para esta consulta." />
-    {datos?.data.map(fila => <article key={fila.id} className="grid min-w-0 gap-3 rounded-xl border bg-card p-4 text-sm [overflow-wrap:anywhere]">
-      <EncabezadoTarjeta className="space-y-1" estado={<EstadoOperativo tono={fila.confirmado_en ? 'exito' : 'aviso'}>{fila.confirmado_en ? 'Confirmado' : 'Por verificar'}</EstadoOperativo>}>
-        <h2 className="font-heading text-lg font-semibold">{fila.nombre ?? 'Graduando no disponible'}</h2>
-        <p>Serie {fila.serie} · Recibo {fila.referencia_fisica}</p>
-        <p className="text-muted-foreground">{fila.ceremonia ?? 'Ceremonia no disponible'} · {fechaColombiana(fila.created_at)}{fila.folio ? ' · Venta ' + fila.folio : ''}</p>
-      </EncabezadoTarjeta>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-        <strong className="text-lg tabular-nums">{formatoCOP(fila.importe_cop)}</strong>
-        <Button asChild variant="outline"><Link to={rutaVendedor('ventas', { venta_id: fila.venta_id })}
-          state={{ origen: { seccion: 'ventas', url: ubicacion.pathname + ubicacion.search, estado: ubicacion.state } }}>Consultar venta</Link></Button>
-      </div>
-    </article>)}
-    <PaginasConsulta listado={{ pagina, filtros: {}, cambiar: (_, numero) => aplicar(filtros, numero) }}
-      datos={datos} ocupado={consulta.isFetching} etiqueta="Páginas de recibos" />
-  </div>;
+  return <>
+    <EncabezadoOperativo nivel={1} titulo="Recibos" icono={Receipt} descripcion="Cada pago que recibiste, con su número." ayuda={<AyudaModulo id="recibos-vendedor" />} acciones={<VolverAlOrigen origen={listado.estado?.origen} />} />
+    <section className="space-y-4">
+      <form {...formulario} aria-label="Buscar recibos" className="panel-filtros" onReset={evento => { evento.preventDefault(); for (const campo of evento.currentTarget.elements) if ('value' in campo) campo.value = ''; formulario.onReset(); }}>
+        <label>Buscar por nombre o número<Input name="buscar" placeholder="Busca por nombre o número" type="search" defaultValue={filtros.buscar} maxLength={150} /></label>
+        <PlegarFiltros activos={Object.keys(filtros).filter(campo => campo !== 'buscar').length} />
+        <label>Estado<select name="estado" defaultValue={filtros.estado ?? ''} className="campo-base">
+          <option value="">Todos</option><option value="por-corregir">Por corregir</option><option value="por-verificar">Por confirmar</option><option value="confirmado">Confirmados</option></select></label>
+        <label>Desde<CampoFecha name="desde" defaultValue={filtros.desde} /></label>
+        <label>Hasta<CampoFecha name="hasta" defaultValue={filtros.hasta} /></label>
+        {(modificado || Object.keys(filtros).length > 0) && <Button type="reset" variant="outline">Limpiar filtros</Button>}
+        {rangoInvalido && <p role="alert">La fecha final debe ser igual o posterior a la inicial.</p>}
+      </form>
+      <EstadoConsulta consulta={consulta} cargando="Buscando tus recibos…" vacio={Object.keys(filtros).length ? 'No encontramos recibos con esos filtros.' : 'Todavía no has registrado pagos.'} />
+      {datos?.data.length > 0 && <ul className="grid gap-3 lg:grid-cols-2">{datos.data.map(fila => <li key={fila.id} className="tarjeta gap-3 rounded-xl border bg-card p-4 text-sm [overflow-wrap:anywhere]">
+        <EncabezadoTarjeta estado={<EstadoRecibo recibo={fila} />}>
+          <h2 className="font-heading text-lg font-semibold leading-snug">{fila.nombre ?? 'Graduando sin datos'}</h2>
+          <p className="text-muted-foreground">Recibo {numeroRecibo(fila)}{fila.partes > 1 ? ` · parte ${fila.parte} de ${fila.partes}` : ''}</p>
+        </EncabezadoTarjeta>
+        <p><strong className="block font-heading text-2xl tabular-nums">{formatoCOP(fila.importe_cop)}</strong>{fila.medio} · {fechaColombiana(fila.created_at)}
+          <span className="block text-muted-foreground">{[fila.ceremonia, fila.folio].filter(Boolean).join(' · ')}</span></p>
+        {fila.novedad && !fila.confirmado_en && <Novedad recibo={fila} actorId={actorId} alCorregir={() => consulta.refetch()} />}
+        <div className="acciones">
+          <VerRecibo recibo={fila} />
+          <Button asChild variant="outline"><Link to={rutaVendedor('ventas', { venta_id: fila.venta_id })} state={{ origen: { seccion: 'recibos', url: listado.url, estado: listado.estado } }}>Ver la venta</Link></Button>
+        </div>
+      </li>)}</ul>}
+      <PaginasConsulta listado={listado} datos={datos} ocupado={consulta.isFetching} etiqueta="Páginas de recibos" />
+    </section>
+  </>;
 }
 
-function Detalle({ actorId, venta, filas, nueva, borradorId }) {
+/** Finanzas no encontró el recibo. Si fue un error al escribirlo, se corrige aquí. El valor de un recibo de varias personas no se cambia. */
+function Novedad({ recibo, actorId, alCorregir }) {
+  const [abierta, abrir] = useState(false);
+  const [error, decir] = useState('');
+  const [ocupado, ocupar] = useState(false);
+  const operacion = useRef(null);
+  const deVarios = recibo.partes > 1;
+  const [valor, escribir] = useState(recibo.importe_cop);
+  async function corregir(evento) {
+    evento.preventDefault();
+    if (ocupado) return;
+    const datos = Object.fromEntries(Array.from(new FormData(evento.currentTarget), ([campo, valor]) => [campo, String(valor).trim()]));
+    if (!datos.serie || !datos.referencia_fisica || !datos.medio) { decir('Completa la serie, el número y cómo pagó.'); return; }
+    if (!deVarios) datos.importe_cop = valor;
+    if (!deVarios && !/^[1-9]\d{0,9}$/.test(valor)) { decir('Escribe el valor sin puntos ni letras.'); return; }
+    const firma = JSON.stringify(datos);
+    if (operacion.current?.firma !== firma) operacion.current = { firma, id: crypto.randomUUID() };
+    ocupar(true);
+    decir('');
+    try {
+      await escribirComercial(`ventas/${recibo.venta_id}/abonos/${recibo.id}/correccion`, { ...datos, operation_id: operacion.current.id });
+      avisar.exito('Recibo corregido', 'Finanzas lo vuelve a comprobar.');
+      abrir(false);
+      alCorregir();
+    } catch (fallo) {
+      decir(fallo instanceof ErrorSesion && fallo.aviso ? fallo.aviso : 'No se pudo guardar. Revisa tu conexión y toca otra vez.');
+    } finally { ocupar(false); }
+  }
+  return <Aviso tono="error" className="text-sm">Finanzas dice: {recibo.novedad}
+    {recibo.registrado_por === actorId && <Button type="button" variant="outline" className="mt-2 flex min-h-11 text-foreground" onClick={() => { decir(''); abrir(true); }}>Corregir recibo</Button>}
+    <Dialog open={abierta} onOpenChange={valor => { if (!ocupado) abrir(valor); }}>
+      <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-lg overflow-y-auto rounded-lg p-4 sm:p-6">
+        <DialogHeader className="pr-8 text-left"><DialogTitle>Corregir recibo</DialogTitle><DialogDescription>Déjalo igual que el talonario. Finanzas lo vuelve a comprobar.</DialogDescription></DialogHeader>
+        <form className="grid gap-3" onSubmit={corregir} noValidate>
+          <p className="font-semibold">{recibo.nombre} · {formatoCOP(recibo.recibo_total_cop ?? recibo.importe_cop)}</p>
+          <label className="grid gap-1.5 text-sm font-medium">Serie del talonario<Input name="serie" placeholder="Escribe la serie" maxLength={40} defaultValue={recibo.serie} required /></label>
+          <label className="grid gap-1.5 text-sm font-medium">Número del recibo<Input name="referencia_fisica" placeholder="Escribe el número" maxLength={64} defaultValue={recibo.referencia_fisica} required /></label>
+          <label className="grid gap-1.5 text-sm font-medium">Cómo pagó<CampoMedio defaultValue={recibo.medio} /></label>
+          {deVarios ? <p className="text-muted-foreground">Este recibo es de {recibo.partes} personas. Su valor no se cambia aquí.</p>
+            : <label className="grid gap-1.5 text-sm font-medium">Valor<CampoImporte placeholder="Escribe el valor" value={valor} cambiar={escribir} /><span className="font-normal text-muted-foreground">{/^\d+$/.test(valor) ? formatoCOP(valor) : ''}</span></label>}
+          {error && <p role="alert">{error}</p>}
+          <div className="acciones"><Button type="button" variant="outline" className="min-h-11" disabled={ocupado} onClick={() => abrir(false)}>Cancelar</Button>
+            <Button type="submit" className="min-h-11" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar corrección'}</Button></div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  </Aviso>;
+}
+
+function Anular({ venta, alAnular }) {
+  const [abierta, abrir] = useState(false);
+  const [motivo, escribir] = useState('');
+  const [confirmar, preguntar] = useState(false);
+  const [error, decir] = useState('');
+  const [ocupado, ocupar] = useState(false);
+  const operacion = useRef(null);
+  async function anular() {
+    if (ocupado) return;
+    const texto = motivo.trim();
+    if (operacion.current?.texto !== texto) operacion.current = { texto, id: crypto.randomUUID() };
+    ocupar(true);
+    decir('');
+    try {
+      await escribirComercial(`ventas/${venta.id}/anulacion`, { operation_id: operacion.current.id, motivo: texto });
+      avisar.exito('Venta anulada', 'Ya no cuenta en tus ventas. Puedes volver a venderle a esa persona.');
+      abrir(false);
+      alAnular();
+    } catch (fallo) {
+      decir(fallo instanceof ErrorSesion && fallo.aviso ? fallo.aviso : 'No se pudo anular. Revisa tu conexión y vuelve a intentar.');
+    } finally { ocupar(false); }
+  }
+  if (!abierta) return <Button type="button" variant="outline" className="min-h-11" onClick={() => abrir(true)}>Anular venta</Button>;
+  return <form className="grid w-full gap-3 rounded-xl border p-4" onSubmit={evento => { evento.preventDefault(); if (motivo.trim().length < 5) decir('Escribe por qué se anula.'); else { decir(''); preguntar(true); } }}>
+    <label className="grid gap-1.5 text-sm font-medium">¿Por qué se anula?<Textarea autoFocus placeholder="Escribe el motivo" maxLength={300} value={motivo} onChange={evento => escribir(evento.target.value)} /></label>
+    {error && <p role="alert">{error}</p>}
+    <div className="acciones"><Button type="button" variant="outline" className="min-h-11" disabled={ocupado} onClick={() => { decir(''); abrir(false); }}>No anular</Button>
+      <Button type="submit" variant="outline" className="min-h-11" disabled={ocupado}>{ocupado ? 'Anulando…' : 'Continuar'}</Button></div>
+    <ConfirmacionAccion peligro abierta={confirmar} cambiar={preguntar} titulo="¿Anular esta venta?" descripcion={`${venta.nombre ?? 'La persona'} deja de tener esta compra por ${formatoCOP(venta.precio_cop)}. No se puede deshacer.`} accion="Anular venta" confirmar={() => void anular()} />
+  </form>;
+}
+
+function Detalle({ actorId, venta, filas, nueva, borradorId, cobrar }) {
   const navegar = useNavigate();
   const ubicacion = useLocation();
   const [pagina, cambiar] = useState(1);
-  const [abierto, abrir] = useState(!!borradorId);
+  const [abierto, abrir] = useState(Boolean(borradorId || cobrar));
   // Cambiar entre la ficha en línea y la provisional remonta el formulario.
   const entrada = useRef({});
   const activador = useRef(null);
@@ -192,8 +253,15 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
   const recibos = ficha?.recibos;
   const vinculadas = new Set(filas.filter(f => f.tipo === 'venta' && f.resultado === venta).map(f => f.operationId));
   const locales = filas.filter(f => f.tipo === 'abono' && (f.ventaId === venta || vinculadas.has(f.dependeDe)));
-  const borrador = locales.find(f => f.operationId === borradorId && f.estado === 'borrador');
+  const guardado = locales.find(f => f.operationId === borradorId && ['borrador', 'conflicto'].includes(f.estado));
+  // Al corregirlo, el pago rechazado se borra del equipo. El formulario lo conserva hasta que se cierre.
+  const ultimo = useRef(null);
+  if (guardado) ultimo.current = guardado;
+  const borrador = guardado ?? (abierto && ultimo.current?.operationId === borradorId ? ultimo.current : undefined);
   const pendiente = locales.some(porResolver);
+  const nombre = ficha?.nombre;
+  const debe = ficha && !ficha.anulada_en && !ficha.cancelada && ficha.maximo_cop !== '0';
+  const enlace = 'inline-flex min-h-11 items-center font-semibold underline underline-offset-4';
   useEffect(() => {
     if (consulta.isError) {
       entrada.current = {};
@@ -203,46 +271,54 @@ function Detalle({ actorId, venta, filas, nueva, borradorId }) {
   function cerrar(registrado) {
     entrada.current = {};
     abrir(false);
-    if (borradorId) navegar(rutaVendedor('ventas', { venta_id: venta }), { replace: true, state: ubicacion.state });
+    if (borradorId || cobrar) navegar(rutaVendedor('ventas', { venta_id: venta }), { replace: true, state: ubicacion.state });
     if (registrado) cambiar(1);
     requestAnimationFrame(() => activador.current?.focus());
   }
-  return <section aria-label="Detalle de venta" className="space-y-4 rounded-xl border bg-card p-4 [overflow-wrap:anywhere]">
+  return <section aria-label="Detalle de venta" className="space-y-4 rounded-xl border bg-card p-4 [overflow-wrap:anywhere] sm:p-5">
     {!ficha && !contextoAbono && <>
-      <EstadoConsulta consulta={consulta} cargando="Consultando venta y recibos…" />
-      {!consulta.disponible && <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Consultar operaciones locales</Link>}
+      <EstadoConsulta consulta={consulta} cargando="Buscando la venta…" />
+      {!consulta.disponible && <Link className={enlace} to={rutaVendedor('pendientes')}>Ver lo que está sin enviar</Link>}
     </>}
     {contextoAbono && <FormularioAbono actorId={actorId} ficha={contextoAbono} borrador={borrador} entrada={entrada} disponible={false}
       actualizar={() => consulta.refetch()} cerrar={cerrar} />}
     {ficha && <>
-      <ResultadoVenta ficha={ficha} nueva={nueva} />
+      <ResultadoVenta ficha={ficha} nueva={nueva} estado={<EstadoVenta venta={ficha} />} />
+      {ficha.anulada_en && <Aviso tono="aviso">Anulada el {fechaColombiana(ficha.anulada_en)}{ficha.anulada_por ? ' por ' + ficha.anulada_por : ''}. <span className="font-normal">{ficha.motivo_anulacion}</span></Aviso>}
       {locales.some(f => f.estado === 'borrador') && !abierto &&
-        <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Revisar borradores de abono</Link>}
-      {ubicacion.state?.abonoPendiente && !pendiente && <p role="status">La venta quedó registrada.
-        {' '}<Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Revisar el estado del abono</Link></p>}
+        <Link className={enlace} to={rutaVendedor('pendientes')}>Tienes un pago sin terminar</Link>}
+      {ubicacion.state?.abonoPendiente && !pendiente && <p role="status">La venta quedó registrada, pero el pago no.
+        {' '}<Link className={enlace} to={rutaVendedor('pendientes')}>Terminar el pago</Link></p>}
       {nueva && ubicacion.state?.pedidosCerrados > 0 && <Aviso tono="info">Cerramos el pedido que tenía en su portal. <span className="font-normal">No lo había pagado. Ahora sigue esta venta.</span></Aviso>}
-      <PagoReportado pago={ficha.pago_reportado} detalle />
-      {pendiente ? <p role="status">Revisa el resultado del abono antes de continuar. <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Operaciones pendientes</Link></p> :
-        ficha.maximo_cop === '0' ? <p role="status">{ficha.saldo_cop === '0' ? 'El recaudo está confirmado.' : 'Ya se registró el total. Finanzas debe verificar los abonos.'}</p> :
-        abierto ? (borradorId && !borrador ? <Link className="inline-flex min-h-11 items-center underline" to={rutaVendedor('pendientes')}>Revisar operación en el dispositivo</Link> :
+      <PagoReportado pago={ficha.pago_reportado} />
+      {ficha.anulada_en ? null : pendiente ? <Aviso tono="aviso">Hay un pago de esta venta sin enviar. <Link className={enlace} to={rutaVendedor('pendientes')}>Ir a Sin enviar</Link></Aviso> :
+        ficha.maximo_cop === '0' ? <Aviso tono={ficha.saldo_cop === '0' ? 'exito' : 'info'}>{ficha.saldo_cop === '0' ? 'Está pagada y confirmada.' : 'Ya pagó todo. Falta que Finanzas confirme.'}</Aviso> :
+        abierto ? (borradorId && !borrador ? <Link className={enlace} to={rutaVendedor('pendientes')}>Ver este pago en Sin enviar</Link> :
           <FormularioAbono actorId={actorId} ficha={ficha} borrador={borrador} entrada={entrada} disponible={consulta.disponible}
             actualizar={() => consulta.refetch()} cerrar={cerrar} />) :
-          <Button ref={activador} className="flex min-h-11" onClick={() => abrir(true)}><Plus />Registrar abono</Button>}
-      <h2 className="font-heading text-lg font-semibold">Recibos registrados</h2>
-      {!recibos.total && <p className="text-sm text-muted-foreground">Aún no hay recibos registrados.</p>}
-      {recibos.data.map(r => <article key={r.id} className="flex items-start justify-between gap-3 border-t pt-3 text-sm">
-        <div className="min-w-0 space-y-1">
-          <h3 className="font-semibold">Serie {r.serie} · Recibo {r.referencia_fisica}</h3>
-          <p>{r.medio} · {r.registrado_por === actorId ? 'Registrado por ti' : 'Registrado'} el {fechaColombiana(r.created_at)}</p>
-          {r.confirmado_en && <p>Finanzas confirmó el {fechaColombiana(r.confirmado_en)}</p>}
-        </div>
-        <div className="grid shrink-0 justify-items-end gap-1">
-          <EstadoOperativo tono={r.confirmado_en ? 'exito' : 'aviso'}>{r.confirmado_en
-            ? <><CheckCircle2 className="size-4 shrink-0" />Confirmado</> : <><Clock3 className="size-4 shrink-0" />Por verificar</>}</EstadoOperativo>
-          <strong className="text-lg tabular-nums">{formatoCOP(r.importe_cop)}</strong>
-        </div>
-      </article>)}
+          <div className="acciones">
+            <Button ref={activador} className="min-h-11" onClick={() => abrir(true)}><Wallet aria-hidden="true" />Registrar pago</Button>
+            {debe && <BotonWhatsApp celular={ficha.celular} nombre={nombre} etiqueta="Recordar por WhatsApp" texto={mensajeCobro({ ...ficha, nombre, ceremonia: ficha.ceremonia })} />}
+          </div>}
+      <h2 className="border-t pt-4 font-heading text-lg font-semibold">Recibos</h2>
+      {!recibos.total && <p className="text-sm text-muted-foreground">Todavía no ha pagado nada.</p>}
+      <ul className="grid gap-3">{recibos.data.map(r => {
+        const recibo = { ...r, nombre, venta_id: ficha.id, folio: ficha.folio, celular: ficha.celular, ceremonia: ficha.ceremonia };
+        return <li key={r.id} className="grid gap-3 rounded-xl border p-4 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+          <div className="min-w-0 space-y-1">
+            <strong className="block text-lg tabular-nums">{formatoCOP(r.importe_cop)}</strong>
+            <h3>Recibo {numeroRecibo(r)} · {r.medio}{r.partes > 1 ? ` · parte ${r.parte} de ${r.partes}` : ''}</h3>
+            <p className="text-muted-foreground">{fechaColombiana(r.created_at)}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            <EstadoOperativo tono={r.confirmado_en ? 'exito' : r.novedad ? 'error' : 'aviso'}>{r.confirmado_en ? <><CheckCircle2 aria-hidden="true" />Confirmado</> : <><Clock3 aria-hidden="true" />{r.novedad ? 'Por corregir' : 'Por confirmar'}</>}</EstadoOperativo>
+            <VerRecibo recibo={recibo} />
+          </div>
+          {r.novedad && !r.confirmado_en && <div className="sm:col-span-2"><Novedad recibo={recibo} actorId={actorId} alCorregir={() => consulta.refetch()} /></div>}
+        </li>;
+      })}</ul>
       <PaginasConsulta listado={{ pagina, cambiar: (_, n) => cambiar(n) }} datos={recibos} ocupado={consulta.isFetching} etiqueta="Páginas de recibos" />
+      {!ficha.anulada_en && recibos.total === 0 && !ficha.pago_reportado && !pendiente && consulta.disponible && <div className="border-t pt-4"><Anular venta={ficha} alAnular={() => consulta.refetch()} /></div>}
     </>}
   </section>;
 }

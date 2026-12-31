@@ -2,8 +2,11 @@
 
 namespace App\Actions;
 
+use App\Models\Evento;
 use App\Models\User;
 use App\Servicios\AmbitoComercial;
+use App\Servicios\NombresParecidos;
+use App\Servicios\PorConfirmar;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -11,13 +14,16 @@ use Illuminate\Validation\ValidationException;
 
 class RegistrarAltaOperativa
 {
+    private const string LISTO = 'Quedó en la ceremonia y ya puedes venderle.';
+
     /** @param array<string, mixed> $datos
      * @return array<string, mixed>
      */
     public function ejecutar(User $actor, array $datos): array
     {
         $normalizados = $this->normalizar($datos);
-        $huella = hash('sha256', json_encode($normalizados, JSON_THROW_ON_ERROR));
+        // Responder que sí es otra persona no cambia la solicitud: el mismo envío sigue siendo el mismo.
+        $huella = hash('sha256', json_encode(array_diff_key($normalizados, ['es_otra_persona' => 1, 'ya_paso' => 1]), JSON_THROW_ON_ERROR));
         $error = null;
         for ($intento = 0; $intento < 2; $intento++) {
             try {
@@ -45,6 +51,9 @@ class RegistrarAltaOperativa
             return json_decode($previa->resultado, true, flags: JSON_THROW_ON_ERROR);
         }
         $this->exigirCeremoniaActiva($ceremonia);
+        if (! $datos['ya_paso'] && $ceremonia->fecha < Evento::fechaOperativa()) {
+            PorConfirmar::pedir('ceremonia_pasada', 'Esta ceremonia ya pasó. Confirma que la elegiste bien.');
+        }
 
         if ($datos['numero_documento'] !== null) {
             $graduando = DB::table('graduandos')->where('tipo_documento', $datos['tipo_documento'])
@@ -55,19 +64,19 @@ class RegistrarAltaOperativa
 
             // * El mismo número con otro tipo suele ser la misma persona que cumplió 18: lo decide Administración.
             $otroTipo = DB::table('graduandos')->ignoreIndex('graduandos_numero_documento_index')->where('numero_documento', $datos['numero_documento'])->lockForUpdate()->value('id');
+            $this->preguntarPorParecidos($datos, (int) $ceremonia->id);
             if ($otroTipo !== null) {
-                $revision = $this->revision($vigente, $datos, $huella, (int) $ceremonia->id, 'otro_tipo', (int) $otroTipo, null);
-
-                return $this->cerrar($vigente, $datos, $huella, [
-                    'resultado' => 'revision',
-                    'mensaje' => 'Ese número ya existe con otro tipo de documento. Administración lo revisa. No se creó una inscripción ni una venta.',
-                ], null, $revision);
+                return $this->inscribirNuevo($vigente, $datos, $huella, (int) $ceremonia->id, 'otro_tipo', (int) $otroTipo);
             }
 
-            return $this->inscribirNuevo($vigente, $datos, $huella, (int) $ceremonia->id, true, 'alta_provisional');
+            return $this->inscribirNuevo($vigente, $datos, $huella, (int) $ceremonia->id, 'alta_provisional');
         }
+        if ($datos['telefono'] === null) {
+            throw ValidationException::withMessages(['telefono' => 'Sin documento, escribe un celular para poder encontrar a la persona.']);
+        }
+        $this->preguntarPorParecidos($datos, (int) $ceremonia->id);
 
-        return $this->inscribirNuevo($vigente, $datos, $huella, (int) $ceremonia->id, false, 'sin_identificacion');
+        return $this->inscribirNuevo($vigente, $datos, $huella, (int) $ceremonia->id, 'sin_identificacion');
     }
 
     public function recuperar(User $actor, int $ceremoniaId, string $operacion): ?array
@@ -109,7 +118,7 @@ class RegistrarAltaOperativa
     {
         $ceremonia = DB::table('ceremonias as c')->join('eventos as e', 'e.id', '=', 'c.evento_id')
             ->where('c.id', $ceremoniaId)->lockForUpdate()
-            ->select('c.id', 'e.id as evento_id', 'e.cancelado_en')->first();
+            ->select('c.id', 'e.id as evento_id', 'e.cancelado_en', 'e.fecha')->first();
         abort_unless($ceremonia, 404);
         DB::table('eventos')->where('id', $ceremonia->evento_id)->lockForUpdate()->first();
         abort_unless(AmbitoComercial::autorizaCeremonia($vigente->id, (int) $ceremonia->id, true), 404);
@@ -142,13 +151,10 @@ class RegistrarAltaOperativa
             ->where('registros.graduando_id', $graduando->id)->whereNull('eventos.cancelado_en')
             ->where(fn (Builder $ambito) => AmbitoComercial::restringir($ambito, $actor, 'registros.id', 'registros.ceremonia_id'))
             ->lockForUpdate()->exists();
-        if (! $conocida) {
-            $revision = $this->revision($actor, $datos, $huella, $ceremoniaId, 'fuera_ambito', (int) $graduando->id, null);
-
-            return $this->cerrar($actor, $datos, $huella, [
-                'resultado' => 'revision',
-                'mensaje' => 'La identificación requiere revisión administrativa. No se creó una inscripción ni una venta.',
-            ], null, $revision);
+        $this->preguntarPorParecidos($datos, $ceremoniaId);
+        // * Quien está en una ceremonia ajena se vende con lo que escribió el vendedor. No se le muestra nada de esa ficha.
+        if (! $conocida && ! NombresParecidos::coinciden($graduando->nombre_completo, $datos['nombres'].' '.$datos['apellidos'])) {
+            return $this->inscribirNuevo($actor, $datos, $huella, $ceremoniaId, 'fuera_ambito', (int) $graduando->id);
         }
         $registro = $this->crearRegistro($actor, $datos, $huella, $ceremoniaId, (int) $graduando->id, true);
         $revision = $this->revision($actor, $datos, $huella, $ceremoniaId, 'alta_provisional', null, $registro);
@@ -157,26 +163,47 @@ class RegistrarAltaOperativa
             'resultado' => 'inscrito',
             'registro_id' => $registro,
             'comercializable' => true,
-            'mensaje' => 'El graduando quedó inscrito en la ceremonia y pendiente de revisión administrativa. No se registró una venta.',
+            'mensaje' => self::LISTO,
         ], $registro, $revision);
     }
 
-    /** @param array<string, mixed> $datos
+    /** Antes de crear a alguien, muestra a quien ya está en la ceremonia con un nombre parecido. @param array<string, mixed> $datos */
+    private function preguntarPorParecidos(array $datos, int $ceremoniaId): void
+    {
+        if ($datos['es_otra_persona']) {
+            return;
+        }
+        $nombre = $datos['nombres'].' '.$datos['apellidos'];
+        $parecidas = DB::table('registros')->join('graduandos', 'graduandos.id', '=', 'registros.graduando_id')->where('registros.ceremonia_id', $ceremoniaId)
+            ->orderBy('registros.id')->get(['registros.id', 'graduandos.nombre_completo', 'graduandos.numero_documento', 'registros.programa_academico'])
+            ->filter(fn (object $una): bool => NombresParecidos::coinciden($una->nombre_completo, $nombre))->take(5)->values();
+        if ($parecidas->isNotEmpty()) {
+            PorConfirmar::pedir('persona_parecida', 'En esta ceremonia ya hay alguien con un nombre parecido.', ['personas' => $parecidas->map(fn (object $una): array => [
+                'registro_id' => (int) $una->id, 'nombre' => $una->nombre_completo, 'programa' => $una->programa_academico,
+                'documento_final' => $una->numero_documento === null ? null : substr($una->numero_documento, -3),
+            ])->all()]);
+        }
+    }
+
+    /** Todos quedan listos para comprar. Lo que haya que comprobar lo revisa Administración después. @param array<string, mixed> $datos
      * @return array<string, mixed>
      */
-    private function inscribirNuevo(User $actor, array $datos, string $huella, int $ceremoniaId, bool $comercializable, string $motivo): array
+    private function inscribirNuevo(User $actor, array $datos, string $huella, int $ceremoniaId, string $motivo, ?int $coincidente = null): array
     {
         $nombre = $datos['nombres'].' '.$datos['apellidos'];
         if (mb_strlen($nombre) > 255) {
             throw ValidationException::withMessages(['nombres' => 'El nombre completo supera 255 caracteres.']);
         }
+        // El documento que ya es de otra ficha queda solo en la revisión: aquí se repetiría.
+        $conDocumento = $coincidente === null;
         $graduando = DB::table('graduandos')->insertGetId([
             'nombre_completo' => $nombre,
             'nombres' => $datos['nombres'],
             'apellidos' => $datos['apellidos'],
-            'tipo_documento' => $datos['tipo_documento'],
-            'numero_documento' => $datos['numero_documento'],
+            'tipo_documento' => $conDocumento ? $datos['tipo_documento'] : null,
+            'numero_documento' => $conDocumento ? $datos['numero_documento'] : null,
             'correo' => $datos['correo'],
+            'telefono' => $datos['telefono'],
             'creado_por' => $actor->id,
             'operation_id' => $datos['operation_id'],
             'huella_solicitud' => $huella,
@@ -185,17 +212,18 @@ class RegistrarAltaOperativa
             'updated_at' => now(),
         ]);
         VincularGraduando::intentarConCorreo($datos['correo']);
-        $registro = $this->crearRegistro($actor, $datos, $huella, $ceremoniaId, $graduando, $comercializable);
-        $revision = $this->revision($actor, $datos, $huella, $ceremoniaId, $motivo, null, $registro);
-        $pendiente = ! $comercializable;
+        $registro = $this->crearRegistro($actor, $datos, $huella, $ceremoniaId, $graduando, true);
+        $revision = $this->revision($actor, $datos, $huella, $ceremoniaId, $motivo, $coincidente, $registro);
 
         return $this->cerrar($actor, $datos, $huella, [
-            'resultado' => $pendiente ? 'pendiente' : 'inscrito',
+            'resultado' => 'inscrito',
             'registro_id' => $registro,
-            'comercializable' => $comercializable,
-            'mensaje' => $pendiente
-                ? 'Falta identificación suficiente. La inscripción quedó pendiente de revisión y no admite una venta.'
-                : 'El graduando quedó inscrito en la ceremonia y pendiente de revisión administrativa. No se registró una venta.',
+            'comercializable' => true,
+            'mensaje' => match ($motivo) {
+                'sin_identificacion' => 'Quedó en la ceremonia y ya puedes venderle. Falta su documento: Administración lo completa.',
+                'fuera_ambito', 'otro_tipo' => 'Quedó en la ceremonia y ya puedes venderle. Administración comprueba el documento.',
+                default => self::LISTO,
+            },
         ], $registro, $revision);
     }
 
@@ -287,6 +315,9 @@ class RegistrarAltaOperativa
             'tipo_documento' => $datos['tipo_documento'] ?? null,
             'numero_documento' => $datos['numero_documento'] ?? null,
             'correo' => isset($datos['correo']) ? strtolower(trim((string) $datos['correo'])) : null,
+            'telefono' => $datos['telefono'] ?? null,
+            'es_otra_persona' => (bool) ($datos['es_otra_persona'] ?? false),
+            'ya_paso' => (bool) ($datos['ya_paso'] ?? false),
         ];
     }
 
