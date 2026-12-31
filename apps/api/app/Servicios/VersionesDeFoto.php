@@ -14,6 +14,8 @@ final class VersionesDeFoto
 {
     private const int MAXIMO_LADO = 12000;
 
+    private const int MEMORIA = 512 * 1024 * 1024;
+
     private const int LADO_LIVIANA = 1600;
 
     private const int LADO_MUESTRA = 800;
@@ -67,6 +69,27 @@ final class VersionesDeFoto
         imagejpeg($muestra, $rutas['muestra'], 70);
 
         return $rutas;
+    }
+
+    /** La misma imagen hecha de nuevo a partir de sus puntos, derecha y de hasta «lado» píxeles. Vacío si no se puede abrir. */
+    public static function redibujar(string $contenido, string $tipo, int $lado): ?string
+    {
+        // Una foto abierta ocupa cuatro bytes por punto y el límite habitual de PHP no alcanza para las de un celular.
+        $limite = ini_parse_quantity((string) ini_get('memory_limit'));
+        if ($limite > 0 && $limite < self::MEMORIA) {
+            ini_set('memory_limit', (string) self::MEMORIA);
+        }
+        $exif = $tipo === 'jpg' ? @exif_read_data('data://image/jpeg;base64,'.base64_encode($contenido)) : false;
+        $orientacion = is_array($exif) ? (int) ($exif['Orientation'] ?? 1) : 1;
+        $imagen = @imagecreatefromstring($contenido);
+        if (! $imagen instanceof GdImage) {
+            return null;
+        }
+        $imagen = self::derecha(self::reducir($imagen, $lado), $orientacion);
+        ob_start();
+        $tipo === 'png' ? imagepng($imagen, null, 6) : imagejpeg($imagen, null, 88);
+
+        return (string) ob_get_clean() ?: null;
     }
 
     /** @return array{datos: string, orientacion: int} */

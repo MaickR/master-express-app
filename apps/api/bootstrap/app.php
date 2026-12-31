@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CabecerasDeSeguridad;
 use App\Http\Middleware\ExigirCambioInicial;
 use App\Http\Middleware\LimiteDeEnvio;
 use App\Http\Middleware\VigenciaSesionRecordada;
@@ -37,6 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(CabecerasDeSeguridad::class);
         $middleware->statefulApi();
         $middleware->replace(ValidatePostSize::class, LimiteDeEnvio::class);
         $middleware->api(append: [ExigirCambioInicial::class]);

@@ -78,11 +78,16 @@ return [
     |
     */
 
-    'locale' => env('APP_LOCALE', 'en'),
+    'locale' => env('APP_LOCALE', 'es'),
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 
     'faker_locale' => env('APP_FAKER_LOCALE', 'en_US'),
+
+    // Direcciones del proxy que recibe a los visitantes, separadas por comas, o «*» si la API solo se alcanza a través de él.
+    // Con «*» solo se cree la última dirección, la que vio el proxy: lo que escriba el visitante en la cabecera no cuenta.
+    // Vacío: no se confía en ninguno y las cabeceras X-Forwarded-* se ignoran.
+    'proxies' => env('ME_PROXIES_DE_CONFIANZA') === '*' ? ['REMOTE_ADDR'] : array_values(array_filter(array_map('trim', explode(',', (string) env('ME_PROXIES_DE_CONFIANZA'))))),
 
     /*
     |--------------------------------------------------------------------------

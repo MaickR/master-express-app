@@ -5,7 +5,7 @@ import { solicitar } from '@/features/acceso/cliente-sesion';
 import { Boton } from '@/features/institucion/piezas';
 import { cn } from '@/shared/lib/utils';
 import { buttonVariants } from '@/shared/ui/button';
-import { leerImagen, problemaDeImagen } from '@/shared/utils/leer-imagen';
+import { aligerarImagen, leerImagen, problemaDeImagen } from '@/shared/utils/leer-imagen';
 
 /** `vista` queda vacía en un PDF: se muestra su nombre. */
 export type ImagenElegida = { nombre: string; base64: string; vista: string };
@@ -58,8 +58,9 @@ export function CampoImagen({ etiqueta, detalle, elegida, alCambiar, error, disa
   const id = useId();
   const entrada = useRef<HTMLInputElement>(null);
   const [problema, avisar] = useState('');
-  async function elegir(archivo: File | undefined) {
-    if (!archivo) return;
+  async function elegir(original: File | undefined) {
+    if (!original) return;
+    const archivo = await aligerarImagen(original);
     const malo = problemaDeImagen(archivo, conPdf);
     avisar(malo);
     if (malo) { alCambiar(null); return; }
@@ -72,7 +73,8 @@ export function CampoImagen({ etiqueta, detalle, elegida, alCambiar, error, disa
   return <div className="grid gap-2">
     <input ref={entrada} id={id} type="file" accept={conPdf ? 'image/jpeg,image/png,application/pdf' : 'image/jpeg,image/png'} tabIndex={-1} aria-hidden="true" className="sr-only"
       onChange={evento => { const archivo = evento.target.files?.[0]; evento.target.value = ''; void elegir(archivo); }} />
-    <button type="button" disabled={disabled} onClick={() => entrada.current?.click()} aria-describedby={mensaje ? id + '-error' : undefined} aria-invalid={Boolean(mensaje)}
+    <button type="button" disabled={disabled} onClick={() => entrada.current?.click()} onDragOver={evento => evento.preventDefault()}
+      onDrop={evento => { evento.preventDefault(); void elegir(evento.dataTransfer.files[0]); }} aria-describedby={mensaje ? id + '-error' : undefined} aria-invalid={Boolean(mensaje)}
       className="grid min-h-28 w-full justify-items-center gap-1 rounded-xl border-2 border-dashed border-border bg-card p-4 text-center transition-colors hover:border-ring hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60">
       {elegida && !elegida.vista ? <FileText aria-hidden="true" className="size-7 text-[hsl(var(--interactivo))]" />
         : elegida ? <img src={elegida.vista} alt="" className="max-h-40 rounded-lg bg-white object-contain" /> : <ImagePlus aria-hidden="true" className="size-7 text-[hsl(var(--interactivo))]" />}

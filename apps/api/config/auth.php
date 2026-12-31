@@ -125,6 +125,9 @@ return [
     |
     */
 
+    // Todo rechazo de acceso tarda lo mismo: el tiempo no dice si el correo tiene cuenta. Debe superar lo que tarda en comprobarse una contraseña.
+    'timebox_duration' => (int) env('AUTH_TIMEBOX_DURATION', 600_000),
+
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
 ];

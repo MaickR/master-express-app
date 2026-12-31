@@ -191,7 +191,7 @@ function Formulario({ portal, valor: inicial, ruta, destino, atras, anterior }: 
         <CampoFecha etiqueta="¿Qué día pagaste?" valor={fecha} max={hoyEnColombia()} error={errores.fecha_pago} disabled={quieto} alCambiar={nuevo => { cambiarFecha(nuevo); limpiar('fecha_pago'); }} />
         <Campo className="md:col-span-2" etiqueta="¿A nombre de quién salió el dinero?" indicacion="Escribe el nombre de quien pagó" autoComplete="name" value={quien} maxLength={150} error={errores.quien_pago} onChange={evento => { cambiarQuien(evento.target.value); limpiar('quien_pago'); }} />
       </div>
-      <CampoImagen conPdf etiqueta={anterior?.con_foto ? 'Cambiar el comprobante' : 'Agregar el comprobante'} detalle={anterior?.con_foto ? 'Ya tenemos el que enviaste' : 'Una foto o el PDF que da el banco, hasta 5 MB'}
+      <CampoImagen conPdf etiqueta={anterior?.con_foto ? 'Cambiar el comprobante' : 'Agregar el comprobante'} detalle={anterior?.con_foto ? 'Ya tenemos el que enviaste' : 'Foto JPG o PNG, o el PDF del banco. Hasta 5 MB'}
         elegida={imagen} error={errores.imagen} disabled={quieto} alCambiar={nueva => { cambiarImagen(nueva); limpiar('imagen'); }} />
     </fieldset>
     <AccionesEnvio envio={envio} accion="Enviar para verificar" ocupadoTexto="Enviando…" cancelar={atras} textoCancelar={anterior ? 'Cancelar' : 'Atrás'} />

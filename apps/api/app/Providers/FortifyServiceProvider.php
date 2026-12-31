@@ -56,6 +56,8 @@ class FortifyServiceProvider extends ServiceProvider
             return [
                 Limit::perMinute(30)->by('ip:'.$ip),
                 Limit::perMinute(5)->by('correo:'.hash('sha256', $correo.'|'.$ip)),
+                // Muchos equipos contra una misma cuenta. Es amplio para que nadie pueda dejar por fuera a su dueño con pocos intentos.
+                Limit::perHour(100)->by('cuenta:'.hash('sha256', $correo)),
             ];
         });
 

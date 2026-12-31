@@ -161,11 +161,10 @@ function FormularioAcceso({ aviso }: { aviso?: string }) {
             ¿Olvidaste tu contraseña?
           </Link>
           <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm font-medium">
-            <input type="checkbox" name="remember" disabled={ocupado} aria-describedby="duracion-sesion"
+            <input type="checkbox" name="remember" disabled={ocupado}
               className="size-5 accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
             Mantener sesión iniciada
           </label>
-          <p id="duracion-sesion" className="ml-8 text-sm text-muted-foreground">Dura 30 días en este equipo. No la marques si lo usan otras personas.</p>
         </div>
         {!campoInvalido && (error || aviso) && (
           <AvisoAcceso id="mensaje-acceso" tono={error ? tono : 'advertencia'}>{error || aviso}</AvisoAcceso>
