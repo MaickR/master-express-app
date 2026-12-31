@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { buttonVariants } from '@/shared/ui/button';
 
 type Paginas = {
@@ -27,4 +28,14 @@ export function Paginador({ pagina, ultima, hayMas = ultima !== undefined && pag
       <button type="button" className={estilo} disabled={ocupado || !hayMas} onClick={() => cambiar(pagina + 1)}>Siguiente</button>
     </>}
   </nav>;
+}
+
+/** Pagina una lista que ya está completa en el navegador. Si la lista se acorta, vuelve a la última página que existe. */
+export function usePaginas<T>(lista: readonly T[], porPagina: number) {
+  const [pedida, cambiar] = useState(1);
+  const total = lista.length;
+  const ultima = Math.max(1, Math.ceil(total / porPagina));
+  const pagina = Math.min(pedida, ultima);
+  const inicio = (pagina - 1) * porPagina;
+  return { visibles: lista.slice(inicio, inicio + porPagina), pagina, ultima, total, desde: total ? inicio + 1 : null, hasta: total ? Math.min(total, inicio + porPagina) : null, cambiar };
 }

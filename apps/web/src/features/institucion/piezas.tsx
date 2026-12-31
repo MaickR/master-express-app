@@ -1,5 +1,5 @@
 import { useId, type ComponentProps, type ComponentType, type ReactNode } from 'react';
-import { Building2, ChevronDown, ChevronRight, CloudOff, type LucideIcon } from 'lucide-react';
+import { Building2, ChevronDown, CloudOff, type LucideIcon } from 'lucide-react';
 import { CampoFecha as CampoFechaJs } from '@/shared/components/campo-fecha';
 import { CampoHora as CampoHoraJs } from '@/shared/components/campo-hora';
 import { CampoImporte as CampoImporteJs } from '@/shared/components/campo-importe';
@@ -200,11 +200,4 @@ export function Avance({ hay, esperados, etiqueta }: { hay: number; esperados: n
 
 export function Fila({ titulo, children }: { titulo: string; children: ReactNode }) {
   return <div className="min-w-0"><dt className="text-sm text-muted-foreground">{titulo}</dt><dd className="text-base font-medium [overflow-wrap:anywhere]">{children || '—'}</dd></div>;
-}
-
-export function TarjetaTarea({ titulo, detalle, accion, alAbrir }: { titulo: string; detalle: string; accion: string; alAbrir: () => void }) {
-  return <button type="button" onClick={alAbrir} className="opcion-tarjeta grid-cols-1 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-    <span className="min-w-0"><span className="block text-base font-semibold">{titulo}</span><span className="block text-base text-muted-foreground">{detalle}</span></span>
-    <span className="inline-flex items-center justify-center gap-1 font-semibold text-[hsl(var(--interactivo))]">{accion}<ChevronRight aria-hidden="true" className="size-4" /></span>
-  </button>;
 }

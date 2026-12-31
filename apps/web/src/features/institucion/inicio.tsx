@@ -1,10 +1,11 @@
 import { useRef, type ComponentType } from 'react';
 import { CalendarDays, CalendarPlus, ListChecks, MessageSquareText, Plus, Users, type LucideIcon } from 'lucide-react';
 import { nombreHumano } from '@/features/acceso/nombre-humano';
+import { PendientesAtencion, type Prioridad } from '@/shared/components/pendientes-atencion';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { Metrica as MetricaJs } from '@/shared/components/metrica';
 import { cuantasCeremonias, diasQueFaltan, fechaLarga, lasHoras } from './fechas';
-import { Avance, AyudaModulo, Boton, EstadoConsulta, TarjetaTarea, Vacio } from './piezas';
+import { Avance, AyudaModulo, Boton, EstadoConsulta, Vacio } from './piezas';
 import { inicio, type Graduacion, type Tarea } from './portal-contrato';
 import { useConsulta, type Portal, type Valores } from './portal-comun';
 
@@ -15,25 +16,32 @@ export function dondeYCuando(graduacion: Pick<Graduacion, 'lugar' | 'horas'>) {
   return `${graduacion.lugar || 'Lugar por definir'}. ${cuantasCeremonias(graduacion.horas.length)}${horas ? ': ' + horas : ''}${horas.endsWith('.') ? '' : '.'}`;
 }
 
-function queHacer(tarea: Tarea): { clave: string; titulo: string; detalle: string; accion: string; destino: Valores } {
+function queHacer(tarea: Tarea): { clave: string; titulo: string; detalle: string; destino: Valores } {
   switch (tarea.tipo) {
-    case 'responder': return { clave: 'r' + tarea.peticion_id, titulo: 'Responder a Master Express', detalle: tarea.texto ? `«${tarea.texto}»` : 'Solicitud ' + tarea.numero, accion: 'Responder', destino: { seccion: 'solicitudes', solicitud: tarea.peticion_id } };
+    case 'responder': return { clave: 'r' + tarea.peticion_id, titulo: 'Responder a Master Express', detalle: tarea.texto ? `«${tarea.texto}»` : 'Solicitud ' + tarea.numero, destino: { seccion: 'solicitudes', solicitud: tarea.peticion_id } };
     case 'subir': return {
-      clave: 's' + tarea.ceremonia_id, titulo: 'Subir el listado de ' + tarea.ceremonia, detalle: [tarea.faltan === null ? 'Todavía no tiene graduandos' : tarea.faltan === 1 ? 'Falta un graduando de los esperados' : `Faltan ${tarea.faltan} graduandos de los esperados`, fechaLarga(tarea.fecha)].join(' · '),
-      accion: 'Subir', destino: { seccion: 'graduaciones', graduacion: tarea.evento_id, parte: 'graduandos', subir: tarea.ceremonia_id },
+      clave: 's' + tarea.ceremonia_id, titulo: 'Subir el listado de ' + tarea.ceremonia, detalle: [tarea.faltan === null ? 'Todavía no tiene graduandos' : tarea.faltan === 1 ? 'Falta un graduando de los esperados' : `Faltan ${tarea.faltan} graduandos de los esperados`, fechaLarga(tarea.fecha)].join(' · '), destino: { seccion: 'graduaciones', graduacion: tarea.evento_id, parte: 'graduandos', subir: tarea.ceremonia_id },
     };
     case 'confirmar': case 'reconfirmar': return {
       clave: 'c' + tarea.evento_id, titulo: tarea.tipo === 'confirmar' ? 'Confirmar el listado' : 'Confirmar el listado otra vez',
-      detalle: [tarea.tipo === 'confirmar' ? 'Ya están los graduandos esperados' : 'Cambió después de confirmar', fechaLarga(tarea.fecha)].join(' · '),
-      accion: 'Revisar', destino: { seccion: 'graduaciones', graduacion: tarea.evento_id, parte: 'graduandos' },
+      detalle: [tarea.tipo === 'confirmar' ? 'Ya están los graduandos esperados' : 'Cambió después de confirmar', fechaLarga(tarea.fecha)].join(' · '), destino: { seccion: 'graduaciones', graduacion: tarea.evento_id, parte: 'graduandos' },
     };
     case 'documentos': return {
       clave: 'd' + tarea.evento_id, titulo: tarea.cantidad === 1 ? 'Completar un documento' : `Completar ${tarea.cantidad} documentos`,
-      detalle: `${tarea.cantidad === 1 ? 'Un graduando no tiene' : tarea.cantidad + ' graduandos no tienen'} el número · ${fechaLarga(tarea.fecha)}`, accion: 'Ver',
+      detalle: `${tarea.cantidad === 1 ? 'Un graduando no tiene' : tarea.cantidad + ' graduandos no tienen'} el número · ${fechaLarga(tarea.fecha)}`,
       destino: { seccion: 'graduaciones', graduacion: tarea.evento_id, parte: 'graduandos', pendiente: 'documento' },
     };
-    case 'representante': return { clave: 'p', titulo: tarea.cantidad === 1 ? 'Alguien más pidió representar a tu institución' : `${tarea.cantidad} personas pidieron representar a tu institución`, detalle: 'Master Express lo comprueba antes de darle acceso. Si no lo esperabas, avísanos.', accion: 'Avisar', destino: { seccion: 'solicitudes', preguntar: 1 } };
+    case 'representante': return { clave: 'p', titulo: tarea.cantidad === 1 ? 'Alguien más pidió representar a tu institución' : `${tarea.cantidad} personas pidieron representar a tu institución`, detalle: 'Master Express lo comprueba antes de darle acceso. Si no lo esperabas, avísanos.', destino: { seccion: 'solicitudes', preguntar: 1 } };
   }
+}
+
+/** Responder detiene la solicitud. Lo del listado apura según los días que falten. */
+function prioridadDe(tarea: Tarea): Prioridad {
+  if (tarea.tipo === 'responder') return 'urgente';
+  if (tarea.tipo === 'representante') return 'importante';
+  const dias = diasQueFaltan(tarea.fecha);
+  if (tarea.tipo === 'documentos') return dias <= 7 ? 'importante' : 'normal';
+  return dias <= 7 ? 'urgente' : dias <= 30 ? 'importante' : 'normal';
 }
 
 export function Inicio({ portal, nombre }: { portal: Portal; nombre: string }) {
@@ -58,11 +66,8 @@ export function Inicio({ portal, nombre }: { portal: Portal; nombre: string }) {
         <Metrica etiqueta="Solicitudes en revisión" valor={contenido.cifras.en_revision} icono={MessageSquareText} alAbrir={() => ir({ seccion: 'solicitudes', vista: 'revision' })} />
         <Metrica etiqueta="Cosas por atender" valor={contenido.cifras.por_atender} icono={ListChecks} alerta={contenido.cifras.por_atender > 0} alAbrir={() => pendientes.current?.focus()} />
       </div>
-      <section aria-labelledby="por-atender" className="grid gap-3">
-        <h2 id="por-atender" ref={pendientes} tabIndex={-1} className="scroll-mt-24 font-heading text-xl font-semibold">Por atender</h2>
-        {!contenido.por_atender.length && <p className="rounded-xl border border-border bg-card p-4 text-base">Estás al día. Aquí aparece lo que falte por hacer.</p>}
-        {contenido.por_atender.map(queHacer).map(({ clave, destino, ...tarea }) => <TarjetaTarea key={clave} {...tarea} alAbrir={() => ir(destino)} />)}
-      </section>
+      <PendientesAtencion referencia={pendientes} vacio="Estás al día. Aquí aparece lo que falte por hacer."
+        pendientes={contenido.por_atender.map(tarea => { const { destino, ...fila } = queHacer(tarea); return { ...fila, prioridad: prioridadDe(tarea), alAbrir: () => ir(destino) }; })} />
       <Boton ancho icono={contenido.primera_vez ? CalendarPlus : Plus} onClick={pedir}>Pedir una graduación</Boton>
     </>}
   </>;

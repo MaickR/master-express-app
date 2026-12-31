@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, Banknote, CalendarX2, ChevronRight, CircleCheck, FileSpreadsheet, Home, Landmark, Receipt, RefreshCw, Scale, ShoppingBag, Wallet } from 'lucide-react';
+import { ArrowLeft, Banknote, CalendarX2, CircleCheck, FileSpreadsheet, Home, Landmark, Receipt, RefreshCw, Scale, ShoppingBag, Wallet } from 'lucide-react';
 import PanelOperativo from '@/shared/components/PanelOperativo';
 import IndicadoresPanel from '@/shared/components/IndicadoresPanel';
+import { PendientesAtencion } from '@/shared/components/pendientes-atencion';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { useEstadoConexion } from '@/shared/components/indicador-conexion';
@@ -38,23 +38,13 @@ function grupos(gastos) {
   ];
 }
 
-function Tarea({ icono: Icono, cantidad, singular, plural, ayuda, importe, destino, cartera }) {
-  return <Link to={destino} className="grid min-h-11 grid-cols-[36px_1fr_18px] items-center gap-x-3 gap-y-1 py-3.5 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:grid-cols-[36px_1fr_auto_18px]">
-    <span className={cartera ? 'grid size-9 place-items-center rounded-lg bg-info-suave text-info' : 'panel-indicador__icono'} data-tono="aviso"><Icono className="size-[18px]" aria-hidden /></span>
-    <span><strong className="font-semibold text-interactivo">{cantidad} {cantidad === 1 ? singular : plural}</strong>
-      <span className="block text-xs text-muted-foreground">{ayuda}</span></span>
-    <strong className="col-start-2 tabular-nums sm:col-start-auto">{formatoCOP(importe)}</strong>
-    <ChevronRight className="col-start-3 row-start-1 row-end-3 size-[18px] sm:col-auto sm:row-auto" aria-hidden />
-  </Link>;
-}
-
 function SinCifras({ mensaje }) {
   return <>
     <div role="alert" className="space-y-1 rounded-xl bg-error-suave p-4 text-error">
       <h2 className="aviso-linea font-bold">{mensaje}</h2><p>Las cifras no están disponibles. Intenta consultar de nuevo.</p>
     </div>
     <section className="rounded-xl border bg-card p-4">
-      <h2 className="mb-3 text-lg font-bold">Por atender</h2>
+      <h2 className="mb-3 text-lg font-bold">Pendientes de atención</h2>
       {['Recibos por verificar', 'Gastos por pagar', 'Ventas con saldo'].map(nombre =>
         <p key={nombre} className="flex flex-wrap justify-between gap-2 border-t py-3">{nombre}<span>Sin información</span></p>)}
     </section>
@@ -88,29 +78,22 @@ function Inicio({ identidad, consulta, portal, impedimento, reintentar, retorno 
     {!impedimento && consulta.isPending && <div role="status" className="rounded-xl border bg-card p-5">Consultando movimientos…<div className="mt-3 h-4 rounded bg-muted" /></div>}
     {(impedimento || consulta.isError) && <SinCifras mensaje={impedimento || (consulta.esperando ? 'Espera antes de volver a consultar' : consulta.error?.estado === 403 ? 'Revisa tu sesión' : 'El servicio no responde')} />}
     {datos && <>
+      <PendientesAtencion lateral={'Actualizado a las ' + hora.format(new Date(datos.generado_en))} aviso={!portal && 'No pudimos consultar los pagos avisados por los graduandos.'} pendientes={[
+        { clave: 'avisados', prioridad: 'urgente', icono: Landmark, titulo: 'Pagos avisados por graduandos', detalle: 'Búscalos en el banco y responde.', cantidad: portal?.conteos.por_verificar ?? 0,
+          dato: portal && formatoCOP(portal.suman_cop), destino: rutaFinanzas('pagos') },
+        { clave: 'recibos', prioridad: 'importante', icono: Receipt, titulo: 'Recibos por verificar', detalle: 'Comprueba que el dinero llegó. No confirmes los que registraste tú.', cantidad: datos.recibos.cantidad,
+          dato: formatoCOP(datos.recibos.por_verificar_cop), destino: rutaFinanzas('recaudos', { estado: 'por-verificar' }) },
+        { clave: 'gastos', prioridad: 'importante', icono: Banknote, titulo: 'Gastos por pagar', detalle: 'Registra el pago cuando salga el dinero.', cantidad: gastos ? datos.gastos.pendientes : 0,
+          dato: gastos && formatoCOP(datos.gastos.pendiente_cop), destino: rutaFinanzas('gastos') },
+        { clave: 'saldo', prioridad: 'normal', icono: Wallet, titulo: 'Ventas con saldo', detalle: 'Lo que los graduandos todavía deben.', cantidad: datos.cartera.pendientes,
+          dato: formatoCOP(datos.cartera.saldo_cop), destino: rutaFinanzas('ventas', { atencion: 'saldo-pendiente' }) },
+        { clave: 'canceladas', prioridad: 'normal', icono: CalendarX2, titulo: 'Ventas en ceremonias canceladas', detalle: 'Su saldo no cuenta como dinero por cobrar.', cantidad: datos.cartera.canceladas,
+          dato: formatoCOP(datos.cartera.saldo_cancelado_cop), destino: rutaFinanzas('ventas', { atencion: 'en-canceladas' }) },
+      ]} />
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Por atender</h2>
-          <span className="text-muted-foreground">Todo el ámbito autorizado · Actualizado a las {hora.format(new Date(datos.generado_en))}</span></div>
-        {!datos.recibos.cantidad && portal && !portal.conteos.por_verificar && !datos.cartera.pendientes && gastos && !datos.gastos.pendientes &&
-          <p role="status" className="rounded-xl bg-exito-suave p-3 text-exito">Al día. No hay movimientos por atender.</p>}
-        <div className="divide-y rounded-xl border bg-card px-4 sm:px-5">
-          {portal?.conteos.por_verificar > 0 && <Tarea icono={Landmark} cantidad={portal.conteos.por_verificar} singular="pago avisado en el portal" plural="pagos avisados en el portal"
-            ayuda="Búscalos en el banco y responde." importe={portal.suman_cop} destino={rutaFinanzas('pagos')} />}
-          <Tarea icono={Receipt} cantidad={datos.recibos.cantidad} singular="recibo por verificar" plural="recibos por verificar"
-            ayuda="Confirma solo los recibos que registró otra persona." importe={datos.recibos.por_verificar_cop}
-            destino={rutaFinanzas('recaudos', { estado: 'por-verificar' })} />
-          {gastos && <Tarea icono={Banknote} cantidad={datos.gastos.pendientes} singular="gasto por pagar" plural="gastos por pagar"
-            ayuda="Pagos pendientes de registro" importe={datos.gastos.pendiente_cop} destino={rutaFinanzas('gastos')} />}
-          <Tarea icono={Wallet} cartera cantidad={datos.cartera.pendientes} singular="venta con saldo" plural="ventas con saldo"
-            ayuda="Cartera actual" importe={datos.cartera.saldo_cop} destino={rutaFinanzas('ventas', { atencion: 'saldo-pendiente' })} />
-          {datos.cartera.canceladas > 0 && <Tarea icono={CalendarX2} cartera cantidad={datos.cartera.canceladas} singular="venta en ceremonias canceladas" plural="ventas en ceremonias canceladas"
-            ayuda="Su saldo no suma en la cartera" importe={datos.cartera.saldo_cancelado_cop} destino={rutaFinanzas('ventas', { atencion: 'en-canceladas' })} />}
-        </div>
-      </section>
-      <section className="space-y-3">
-        <h2 className="text-lg font-bold">Actividad de hoy</h2>
+        <h2 className="text-lg font-bold">Movimiento de hoy</h2>
         <IndicadoresPanel indicadores={indicadores} className={'!grid-cols-1 [&_dd]:text-2xl [&_dd]:[overflow-wrap:anywhere] ' + (gastos ? 'sm:!grid-cols-3' : 'sm:!grid-cols-2')} />
-        <p className="text-muted-foreground">{gastos ? 'El resultado de caja descuenta los gastos pagados de los recaudos confirmados hoy.' : 'Gastos no está disponible. No se calculó el resultado de caja.'}</p>
+        <p className="text-muted-foreground">{gastos ? 'El resultado de caja es el dinero que entró hoy menos los gastos que se pagaron hoy.' : 'Gastos no está disponible. No se calculó el resultado de caja.'}</p>
       </section>
     </>}
   </>;
