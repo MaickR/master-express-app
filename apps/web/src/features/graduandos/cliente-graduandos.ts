@@ -64,7 +64,7 @@ export function mensajeGraduandos(error: unknown) {
   if (error instanceof ErrorSesion) {
     if (error.estado === 409) return error.aviso || 'Los datos cambiaron o ya existe ese registro. Actualiza y revisa antes de continuar.';
     if (error.estado === 422) return 'Revisa los campos del formulario. No se guardaron cambios.';
-    if (error.estado === 404) return 'El registro ya no está disponible en tu ámbito. Actualiza la lista.';
+    if (error.estado === 404) return 'Ya no tienes acceso a este registro. Vuelve a la lista.';
     if (error.estado === 403) return 'Esta consulta todavía no está disponible para tu cuenta.';
   }
   return mensajeSesion(error);

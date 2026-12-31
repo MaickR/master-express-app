@@ -464,9 +464,9 @@
     color: hsl(var(--primary-suave-foreground));
   }
   .panel-cuenta {
-    @apply inline-flex min-h-[44px] min-w-[44px] w-[min(38vw,15rem)] max-w-[min(38vw,15rem)] items-center justify-start gap-1.5 rounded-lg px-1 text-left hover:bg-muted aria-expanded:bg-muted sm:w-auto sm:gap-2.5 sm:px-2 lg:max-w-[min(38vw,18rem)];
+    @apply inline-flex min-h-[44px] min-w-[44px] max-w-[min(38vw,15rem)] items-center justify-center gap-1.5 rounded-lg px-1 text-left hover:bg-muted aria-expanded:bg-muted sm:justify-start sm:gap-2.5 sm:px-2 lg:max-w-[min(38vw,18rem)];
   }
-  .panel-cuenta__identidad { @apply min-w-0 flex-1; }
+  .panel-cuenta__identidad { @apply hidden min-w-0 flex-1 sm:block; }
   .panel-cuenta-menu {
     @apply w-64 rounded-xl border-border p-1.5;
     max-width: var(--radix-dropdown-menu-content-available-width);
@@ -550,7 +550,7 @@
   .panel-indicador--accion[data-state="open"] { @apply border-primary; background: hsl(var(--primary-suave) / .55); }
   .panel-indicador dt { @apply text-xs font-medium text-muted-foreground sm:text-sm; }
   .panel-indicador dd { @apply mt-1 break-words font-heading text-lg font-bold leading-tight tabular-nums sm:text-xl; }
-  .panel-indicadores-vendedor { @apply grid-cols-1 min-[365px]:grid-cols-2 sm:grid-cols-3; }
+  .panel-indicadores-vendedor { @apply grid-cols-1 min-[340px]:grid-cols-2 sm:grid-cols-3; }
   .panel-indicadores-vendedor .panel-indicador { @apply grid grid-cols-1 grid-rows-[1fr_auto]; }
   .panel-indicadores-vendedor dd { overflow-wrap: anywhere; }
   .panel-indicador__icono {

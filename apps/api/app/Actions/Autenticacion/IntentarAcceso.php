@@ -18,7 +18,7 @@ class IntentarAcceso
         $guard = Auth::guard('web');
         abort_if($guard->check(), 409, 'Ya hay una sesión activa.');
 
-        $request->validate(['remember' => ['sometimes', 'boolean']]);
+        $request->validate(['email' => ['max:255'], 'password' => ['max:255'], 'remember' => ['sometimes', 'boolean']]);
         $recordar = $request->boolean('remember');
         $duracion = config('auth.duracion_recuerdo');
         $guard->setRememberDuration($duracion);

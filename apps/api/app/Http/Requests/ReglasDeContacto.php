@@ -7,6 +7,9 @@ use InvalidArgumentException;
 
 final class ReglasDeContacto
 {
+    /** Al menos una letra y nada que parezca código o una fórmula de Excel. */
+    public const NOMBRE_DE_PERSONA = '/\A[^<>={}]*\p{L}[^<>={}]*\z/u';
+
     public static function correo(): array
     {
         return ['bail', 'required', 'string', 'email:rfc', 'max:254'];

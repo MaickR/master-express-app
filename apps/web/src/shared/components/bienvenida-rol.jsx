@@ -9,22 +9,22 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 const guias = {
   finanzas: {
     titulo: 'Finanzas',
-    proposito: 'Compruebas el dinero recibido, registras el pago de gastos ya creados y consultas la caja y la cartera.',
+    proposito: 'Confirmas el dinero que llega, registras el pago de los gastos y ves cuánto falta por cobrar.',
     modulos: ['Pagos que avisan los graduandos en su portal', 'Recaudos por verificar y su historial', 'Ventas y cartera', 'Gastos pendientes de pago', 'Conciliación y sus archivos'],
   },
   vendedor: {
     titulo: 'Vendedor',
-    proposito: 'Registras ventas y abonos de los graduandos que tienes asignados. Sin conexión puedes preparar la venta y enviarla al recuperarla.',
-    modulos: ['Ceremonias y graduandos de tu ámbito', 'Ventas de uno o varios paquetes', 'Abonos y operaciones pendientes'],
+    proposito: 'Vendes paquetes a los graduandos que te asignaron. Si te quedas sin internet, prepara la venta y envíala después.',
+    modulos: ['Tus ceremonias y tus graduandos', 'Ventas de uno o varios paquetes', 'Abonos y operaciones pendientes'],
   },
   administrador: {
     titulo: 'Administración',
-    proposito: 'Administras cuentas, programación, catálogo y gastos. No confirmas recaudos ni registras el pago de un gasto.',
+    proposito: 'Desde aquí organizas toda la operación: las graduaciones, las personas, los paquetes y el equipo.',
     modulos: ['Cuentas y roles', 'Instituciones, eventos y ceremonias', 'Graduandos y paquetes', 'Fotos, envíos y mensajes de los graduandos', 'Medios de pago y pagos avisados', 'Gastos e informes'],
   },
   colaborador: {
     titulo: 'Colaborador',
-    proposito: 'Consultas tus graduandos y registras uno nuevo. No administras dinero ni cuentas.',
+    proposito: 'Registras graduandos y consultas los que ya registraste.',
     modulos: ['Mis graduandos', 'Registrar graduando'],
   },
   graduando: {
@@ -43,7 +43,7 @@ const guias = {
   },
   inventario: {
     titulo: 'Taller',
-    proposito: 'Preparas las prendas de las ceremonias que Administración te autorizó y controlas lo que entra y sale.',
+    proposito: 'Preparas las prendas de cada ceremonia y llevas la cuenta de lo que sale y lo que vuelve.',
     modulos: ['Ceremonias: qué se necesita y quiénes están inscritos', 'Producción: elaboración, bordados y listas', 'Bodega: cuántas prendas hay, qué salió y qué volvió'],
   },
 };
@@ -92,73 +92,89 @@ export function BienvenidaRol({ codigo, identidad, voluntaria = false, alCerrar,
   </Dialog>;
 }
 
+/**
+ * Lo que dice el símbolo «?»: para qué sirve la pantalla y qué se hace en ella, con las palabras de sus botones.
+ * Nada de lo que el rol no puede hacer, ni de cómo funciona por dentro. Cada una: título, para qué sirve y hasta tres pasos.
+ */
 const ayudas = {
-  'panel-finanzas': ['Ayuda del panel principal', 'Muestra lo que debes atender y el movimiento de hoy en tu ámbito.', 'Comprueba la hora de la consulta antes de usar una cifra.'],
-  recaudos: ['Ayuda de recaudos', 'Reúnes los recibos por verificar, los confirmados y el historial. Quien registró el recibo puede no ser el vendedor de la venta.', 'Coteja serie, referencia, valor y medio antes de confirmar. No confirmes un recibo que registraste tú.'],
-  'ventas-finanzas': ['Ayuda de ventas y cartera', 'Consultas cada venta con su vendedor, lo vendido y lo que falta por cobrar.', 'El saldo descuenta solo el recaudo ya confirmado.'],
-  'gastos-finanzas': ['Ayuda de gastos', 'Registras el pago de gastos creados por otra cuenta.', 'En Mis pagos registrados consultas solo las constancias de tu cuenta. No pagues un gasto propio ni uno cuyo valor cambió.'],
-  'pago-gasto': ['Ayuda del registro de pago', 'Dejas constancia del desembolso ya realizado.', 'La fecha efectiva puede ser distinta del momento en que guardas la constancia.'],
-  conciliacion: ['Ayuda de conciliación', 'Comparas ventas, recaudos y gastos de un período con la cartera al corte.', 'Institución, evento y ceremonia son filtros opcionales. El resultado de caja no es utilidad, saldo bancario ni efectivo físico.'],
-  'informe-ventas': ['Ayuda del informe de ventas', 'Descargas las ventas del período, hasta mil por archivo.', 'El archivo usa las fechas de venta. Los demás filtros de la lista no viajan al archivo.'],
-  caja: ['Ayuda del resultado de caja', 'Resta los gastos pagados en el período al recaudo confirmado del mismo período.', 'Un valor negativo significa que los pagos superaron ese recaudo.'],
-  'corte-ventas': ['Ayuda de ventas y recaudos', 'Separa lo vendido, lo abonado y lo que sigue sin confirmar al corte.', 'Un abono registrado todavía no es recaudo confirmado.'],
-  'corte-cartera': ['Ayuda de la cartera', 'Suma el saldo de todas las ventas hasta el corte, incluidas las anteriores al período. Lo de ceremonias canceladas va aparte y no suma.', 'No es el recaudo del día ni el efectivo en caja.'],
-  'corte-gastos': ['Ayuda del control de gastos', 'Agrupa vigentes, anulados y pendientes según la fecha del gasto y el corte.', 'Los pagados del período ya aparecen en los indicadores principales.'],
-  'panel-vendedor': ['Ayuda del panel de vendedor', 'Reúnes ceremonias, graduandos y el estado de tus ventas.', 'Prepara la venta con la inscripción y los paquetes que te corresponden.'],
-  ceremonias: ['Ayuda de ceremonias', 'Consultas la programación vigente y el historial de tu ámbito.', 'Una ceremonia cancelada no admite una venta nueva.'],
-  'graduandos-vendedor': ['Ayuda de graduandos', 'Ves las inscripciones que puedes atender.', 'Confirma la persona y la ceremonia antes de vender.'],
-  catalogo: ['Ayuda del catálogo', 'Consultas los paquetes y precios que puedes ofrecer.', 'El precio de una venta ya hecha no cambia si luego cambia el catálogo.'],
-  'ventas-vendedor': ['Ayuda de ventas', 'Registras ventas y abonos, y consultas su saldo.', 'El primer pago va desde la mitad hasta el total; después, solo el saldo completo. Un paquete no se repite para la misma persona y ceremonia.'],
-  'panel-admin': ['Ayuda del panel de administración', 'Ves el estado de la operación y abres los pendientes de tu rol.', 'Administración no confirma recaudos ni registra el pago de un gasto.'],
-  'pendientes-vendedor': ['Ayuda de operaciones pendientes', 'Separa los borradores de este dispositivo de los envíos que esperan respuesta.', 'Recuperar un envío usa la misma operación: no crea otra venta ni otro abono.'],
-  'cuentas-internas': ['Ayuda de cuentas internas', 'Creas cuentas del personal, asignas su rol y administras su acceso.', 'Entrega la contraseña temporal por un canal privado. Suspender o cambiar el rol cierra las sesiones.'],
-  'gastos-admin': ['Ayuda de gastos', 'Registras, corriges o anulas los gastos de la operación.', 'El pago lo registra Finanzas. Un gasto pagado ya no se edita.'],
-  eventos: ['Ayuda de eventos', 'Programas eventos y ceremonias por institución y sede.', 'Cancelar un evento detiene las ventas nuevas de sus ceremonias.'],
-  paquetes: ['Ayuda de paquetes', 'Defines los paquetes, su precio, sus componentes, cuántas fotos traen y si se venden en el portal.', 'Cambiar un precio no modifica las ventas ya registradas.'],
-  reportes: ['Ayuda de reportes', 'Consultas y descargas informes de la operación.', 'Cada archivo dice su período o corte y se genera con una consulta nueva.'],
-  'resumen-financiero': ['Ayuda del resumen financiero', 'Reúne ventas, recaudos, cartera y gastos del período elegido.', 'Ventas y abonos van por fecha de registro; recaudos por confirmación y pagos por fecha efectiva.'],
-  asignaciones: ['Ayuda de asignaciones', 'Asignas vendedores a inscripciones y ceremonias.', 'Reasignar no cambia el autor de las ventas anteriores.'],
-  'graduandos-admin': ['Ayuda de graduandos', 'Consultas y corriges graduandos e inscripciones.', 'Revisa homónimos por ceremonia antes de unir o mover un registro.'],
-  instituciones: ['Ayuda de instituciones', 'Creas colegios y universidades, agregas sedes e invitas a quien los representa.', 'Antes de crear una, búscala por nombre o NIT. Suspender un acceso se aplica de inmediato.'],
-  solicitudes: ['Ayuda de solicitudes', 'Reúnes lo que piden las instituciones: cuentas nuevas, graduaciones y cambios.', 'Antes de dar acceso, comprueba a la persona por un teléfono público, no por el que vino en la solicitud.'],
-  vinculacion: ['Ayuda de vinculación', 'Relacionas la cuenta de un graduando con su registro operativo.', 'Confirma la persona antes de vincular. Una vinculación errónea expone datos ajenos.'],
-  'portal-graduando': ['Ayuda de Inicio', 'Aquí ves qué sigue: tu ceremonia, con fecha, hora y lugar, o cómo encontrarla si tu cuenta no está unida.', 'Si cambia la fecha, la hora o el lugar, sale un aviso con lo de antes y lo de ahora hasta que toques «Entendido».'],
-  'compra-graduando': ['Ayuda de Mis paquetes', 'Aquí ves lo que tienes, compras otros paquetes de fotos y avisas tus pagos.', 'El primer pago va desde la mitad hasta el total. Después pagas el saldo completo. Avísanos con el comprobante: el saldo baja cuando Master Express encuentra el dinero.'],
-  'fotos-graduando': ['Ayuda de Mis fotos', 'Aquí ves tus fotos de grado, las descargas y dices a dónde enviar las impresas.', 'Con saldo ves una muestra con marca de agua. Al completar el pago se abre la descarga y ya no se cierra.'],
-  'ayuda-graduando': ['Ayuda para escribirnos', 'Elige qué necesitas y cuéntanos. Te respondemos aquí mismo.', 'Cada mensaje tiene un número. Si quieres agregar algo, escríbelo en el mismo mensaje.'],
-  'fotos-admin': ['Ayuda de Fotos', 'Aquí subes las fotos de cada graduando y las publicas en su portal.', 'Subir no publica. Antes de publicar, mira que las fotos sean de esa persona y que estén las que compró.'],
-  'envios-admin': ['Ayuda de Envíos', 'Son las fotos impresas de compras pagadas. El graduando escribe la dirección o dice que las recoge.', 'La dirección se puede corregir hasta que marques el envío como enviado. Antes de despachar, mírala otra vez aquí.'],
-  'mensajes-admin': ['Ayuda de Mensajes', 'Es lo que escriben los graduandos desde Ayuda. Arriba sale quien lleva más tiempo esperando.', '«Responder» deja el mensaje abierto para seguir conversando. «Marcar como resuelto» lo cierra.'],
-  'pagos-por-verificar': ['Ayuda de Pagos por verificar', 'Son los pagos que los graduandos avisaron desde su portal. Todavía no cuentan como dinero recibido.', 'Búscalo en el banco, escribe el valor que ves y mira si el vendedor ya lo había registrado.'],
-  'pagos-avisados': ['Ayuda de Pagos avisados', 'Ves los pagos que avisaron los graduandos y sus comprobantes.', 'Solo consultas. Finanzas los busca en el banco y los confirma.'],
-  'medios-de-pago': ['Ayuda de Medios de pago', 'Defines el QR, la cuenta, el enlace y el número de WhatsApp que ven los graduandos.', 'Compara el número y el titular con el banco antes de guardar. Cada cambio pide tu contraseña y queda en el historial.'],
-  'graduandos-por-unir': ['Ayuda de Graduandos por unir', 'Cada tarjeta compara lo que escribió la persona con lo que dice el listado. Las que coinciden en documento y correo se unen solas.', 'Antes de tocar «Unir», mira el motivo de la diferencia: quien quede unido ve la ceremonia y la compra de esa persona.'],
-  'portal-institucion': ['Ayuda de Inicio', 'Aquí ves tu próxima graduación y lo que falta por hacer. Toca una cifra para abrir su lista.', 'Empieza por «Por atender»: cada fila te lleva al lugar exacto.'],
-  'graduaciones-institucion': ['Ayuda de graduaciones', 'Una graduación es el día. Cada acto de ese día es una ceremonia.', 'Las que están «En revisión» todavía no tienen fecha firme.'],
-  'pedir-graduacion': ['Ayuda para pedir una graduación', 'Son cuatro pasos cortos. Si te falta un dato, guarda el borrador y sigue después.', 'Enviar no aparta la fecha: queda firme cuando Master Express la apruebe.'],
-  'graduandos-institucion': ['Ayuda de graduandos', 'Aquí están las personas del listado de tus ceremonias.', '«Falta documento» no impide que la persona se gradúe, pero conviene completarlo.'],
-  'subir-listado': ['Ayuda para subir el listado', 'Usa tu archivo como esté: la app busca los títulos y tú dices qué es cada columna. Por ejemplo: Valentina · Ruiz Díaz · TI · 1040123456 · 11 A.', 'Subir otro archivo no borra a nadie ni repite a quien ya está. Antes de guardar ves qué pasa con cada fila.'],
-  'solicitudes-institucion': ['Ayuda de solicitudes', 'Aquí queda todo lo que pides y lo que responde Master Express.', 'Mira primero «Te toca responder»: Master Express espera un dato para seguir.'],
-  'mi-institucion': ['Ayuda de Mi institución', 'Muestra los datos, las sedes y quién representa a tu institución.', 'El representante principal agrega sedes y propone a otras personas. El de apoyo ve solo sus sedes.'],
-  'panel-taller': ['Ayuda de Hoy', 'Toca una cifra para ver solo esas tareas. Cada tarea tiene un botón que te lleva al lugar exacto.', 'Los graduandos no son prendas. Solo suman las prendas que ya se decidió que se necesitan.'],
-  'produccion-taller': ['Ayuda de producción', 'Los filtros dicen cuántos trabajos trae cada uno. Las que se prestan o llegan hechas no se empiezan ni se terminan: salen de la bodega.', 'Una prenda terminada todavía no está entregada: eso se hace en su ceremonia.'],
-  'avance-taller': ['Ayuda para anotar', 'Anota solo las que acabas de empezar o de terminar, no el total.', 'Sin conexión no se envía nada. Si se cortó mientras enviabas, comprueba el resultado antes de registrar otra vez.'],
-  'prendas-taller': ['Ayuda de prendas', 'Aquí está la lista de prendas y materiales que se pueden pedir en una ceremonia.', '«Dejar de usar» no borra nada: lo anotado se conserva y la puedes volver a usar.'],
-  'ceremonias-taller': ['Ayuda de ceremonias', 'Busca una graduación por institución, nombre, fecha o sede.', 'Una ceremonia cancelada sigue visible en su filtro.'],
-  'graduandos-taller': ['Ayuda de la ceremonia', 'Mira qué prendas se necesitan, lo que se entrega o se recibe y los graduandos.', 'Si dos personas no se pueden distinguir, no elijas una al azar.'],
-  'concesiones-taller': ['Ayuda de acceso de Taller', 'Concede o retira ceremonias a una cuenta Taller activa.', 'Autorizar una ceremonia no abre ventas, dinero ni otras ceremonias.'],
-  'existencias-taller': ['Ayuda de existencias', 'Muestra cuántas hay para usar y cuántas están prestadas.', '«Para usar» son las que están buenas y no se han separado para una ceremonia.'],
-  'historial-taller': ['Ayuda del historial', 'Aquí queda todo lo que entró, salió o volvió, con la hora y quién lo anotó.', 'Lo anotado no se borra. Si algo quedó mal, abre la prenda en Existencias y toca «No cuadran las cuentas».'],
-  'prendas-ceremonia-taller': ['Ayuda para entregar y recibir', 'Toca «Entregar» o «Prestar», revisa la cantidad y confirma. Lo prestado se anota en «Recibir» cuando vuelve.', 'Una entrega o un préstamo no se borra: revisa la cantidad antes de confirmar.'],
-  'ubicaciones-admin-taller': ['Ayuda de ubicaciones de Taller', 'Crea las ubicaciones del inventario y concede cada una a una cuenta Taller.', 'Inactivar una ubicación conserva su historial y no admite movimientos nuevos.'],
-  'inventario-admin-taller': ['Ayuda de inventario de Taller', 'Ves las existencias y los movimientos de Taller.', 'Esta pantalla solo consulta. Los movimientos los registra Taller.'],
+  // Administración
+  'panel-admin': ['Inicio', 'Un resumen de cómo va la operación hoy.', ['Toca una cifra para ver su detalle.', 'En «Pendientes de atención» está lo que falta por resolver, primero lo urgente.']],
+  eventos: ['Eventos y ceremonias', 'Aquí programas las graduaciones de cada institución. Un evento es el día; puede tener una o varias ceremonias.', ['Crea el evento con su fecha, su lugar y sus ceremonias.', 'Ábrelo para ver los detalles, cambiarlo o cancelarlo.']],
+  solicitudes: ['Solicitudes de instituciones', 'Aquí llega lo que piden las instituciones: una cuenta nueva, una graduación o un cambio.', ['Abre la solicitud y léela.', 'Apruébala, no la apruebes o pide el dato que falta. La institución ve tu respuesta.']],
+  instituciones: ['Instituciones', 'Los colegios y universidades con los que trabajas.', ['Búscala por nombre o NIT antes de crear una nueva.', 'Ábrela para agregar sedes o invitar a la persona que la representa.']],
+  asignaciones: ['Asignaciones de vendedores', 'Aquí decides qué vendedor atiende a cada ceremonia o a cada graduando.', ['Elige la ceremonia o los graduandos.', 'Elige el vendedor y guarda. Desde ese momento puede venderles.']],
+  'graduandos-admin': ['Graduandos e inscripciones', 'Todas las personas que se gradúan y la ceremonia de cada una.', ['Búscala por nombre o documento.', 'Ábrela para ver o corregir sus datos.']],
+  'graduandos-por-unir': ['Graduandos por unir', 'Personas que crearon su cuenta y cuyos datos no son iguales a los del listado de su institución. Tú decides si son la misma persona.', ['Compara los dos lados de la tarjeta.', 'Si es la misma persona, toca «Unir» y podrá ver su graduación, sus fotos y sus pagos.', 'Si no lo es, descártala.']],
+  vinculacion: ['Cuentas de acceso', 'Aquí conectas la cuenta con la que entra un graduando y su registro en una ceremonia. Sin esa conexión no ve su graduación.', ['Elige al graduando.', 'Elige su cuenta y confirma que es la misma persona.']],
+  'fotos-admin': ['Fotos', 'Aquí subes las fotos de grado y las entregas a cada graduando.', ['Elige la ceremonia y la persona, y sube sus fotos.', 'Míralas y toca «Publicar». Solo entonces el graduando las ve.']],
+  'envios-admin': ['Envíos', 'Las fotos impresas que ya están pagadas y hay que entregar.', ['Revisa la dirección que escribió el graduando.', 'Márcalo como enviado cuando salga y como entregado cuando llegue.']],
+  'mensajes-admin': ['Mensajes', 'Lo que escriben los graduandos cuando necesitan ayuda. Primero sale quien lleva más tiempo esperando.', ['Ábrelo y toca «Responder» para contestar.', 'Cuando quede resuelto, márcalo para cerrarlo.']],
+  paquetes: ['Paquetes', 'Lo que se vende a los graduandos: qué trae cada paquete y cuánto cuesta.', ['Crea o edita un paquete con su precio y su contenido.', 'Decide si también se puede comprar desde el portal del graduando.', 'Un precio nuevo vale para las próximas ventas.']],
+  'medios-de-pago': ['Medios de pago', 'Las formas de pagar que ve el graduando cuando toca «Pagar».', ['Agrega el QR, la cuenta, el enlace o el número de WhatsApp.', 'Compara el número y el titular con los del banco antes de guardar.']],
+  'pagos-avisados': ['Pagos avisados', 'Los pagos que los graduandos dicen que hicieron, con su comprobante.', ['Ábrelo para ver el comprobante y en qué va.', 'Finanzas los busca en el banco y los responde.']],
+  'gastos-admin': ['Gastos', 'Lo que gasta la empresa en la operación.', ['Registra un gasto con su valor y su categoría.', 'Ábrelo para corregirlo o anularlo mientras no esté pagado.']],
+  'resumen-financiero': ['Resumen financiero', 'El dinero de la operación en las fechas que elijas: lo vendido, lo que ya entró, lo que falta por cobrar y lo gastado.', ['Elige las fechas.', 'Toca una cifra para ver de dónde sale.']],
+  'cuentas-internas': ['Cuentas internas', 'Las personas del equipo que entran a la aplicación.', ['Crea la cuenta, elige su rol y entrégale la contraseña temporal en privado.', 'Desde cada cuenta puedes cambiar el rol, suspenderla o ayudarle a entrar otra vez.']],
+  reportes: ['Reportes', 'Aquí descargas la información de la operación en Excel o PDF.', ['Elige el reporte y las fechas.', 'Revisa el resultado y toca descargar.']],
+  'concesiones-taller': ['Acceso de Taller', 'Aquí decides qué ceremonias puede ver y preparar cada persona de Taller.', ['Elige a la persona y las ceremonias.', 'Puedes quitar el acceso cuando quieras.']],
+  'ubicaciones-admin-taller': ['Lugares de la bodega', 'Los lugares donde se guardan las prendas y quién puede usarlos.', ['Crea el lugar.', 'Dale acceso a la persona de Taller que lo maneja.']],
+  'inventario-admin-taller': ['Inventario de Taller', 'Cuántas prendas hay, dónde están y qué ha entrado o salido.', ['Usa los filtros para encontrar una prenda.', 'Taller anota las entradas y las salidas.']],
+  // Finanzas
+  'panel-finanzas': ['Inicio', 'Lo que tienes por hacer y el dinero que se movió hoy.', ['Empieza por lo urgente en «Pendientes de atención».', 'Toca una cifra para ver de dónde sale.']],
+  'pagos-por-verificar': ['Pagos por verificar', 'Pagos que los graduandos dicen que hicieron. Cuentan como dinero recibido cuando tú los confirmas.', ['Abre el pago y mira el comprobante.', 'Búscalo en el banco y compara el valor.', 'Confírmalo o dile al graduando qué falta.']],
+  recaudos: ['Recaudos', 'Los pagos que registraron los vendedores con un recibo.', ['Compara el recibo con el dinero que llegó: número, valor y medio de pago.', 'Si coincide, confírmalo. Otra persona debe confirmar los que registraste tú.']],
+  'ventas-finanzas': ['Ventas y cartera', 'Cada venta, quién la hizo, cuánto se ha pagado y cuánto falta por cobrar.', ['Busca al graduando o usa los filtros.', 'Abre la venta para ver sus pagos. El saldo baja cuando se confirma un pago.']],
+  'gastos-finanzas': ['Gastos', 'Los gastos que registró Administración y que falta pagar.', ['Abre el gasto y registra el pago cuando salga el dinero.', 'En «Mis pagos registrados» ves los que ya anotaste.']],
+  'pago-gasto': ['Registrar pago', 'Aquí anotas que un gasto ya se pagó.', ['Escribe el día en que salió el dinero y cómo se pagó.', 'Revisa el valor antes de guardar.']],
+  conciliacion: ['Conciliación', 'Compara lo que se vendió, lo que entró y lo que se gastó en las fechas que elijas.', ['Elige las fechas. Si quieres, también una institución o una ceremonia.', 'Mira las cifras y descarga el archivo si lo necesitas.']],
+  'informe-ventas': ['Informe de ventas', 'Un archivo de Excel con las ventas de las fechas que elijas.', ['Elige las fechas y toca descargar.', 'Si son más de 1.000 ventas, descárgalas por partes.']],
+  caja: ['Indicadores principales', 'El dinero que entró, el que salió y la diferencia entre los dos en estas fechas.', ['Si el resultado es negativo, se pagó más de lo que entró.']],
+  'corte-ventas': ['Ventas y recaudos', 'Lo que se vendió en estas fechas, lo que los graduandos ya pagaron y lo que falta por confirmar.'],
+  'corte-cartera': ['Cartera', 'Lo que los graduandos todavía deben de todas las ventas hasta la fecha final. Lo de ceremonias canceladas se muestra aparte.'],
+  'corte-gastos': ['Gastos', 'Los gastos registrados en estas fechas, los que se anularon y los que falta pagar.'],
+  // Vendedor
+  'panel-vendedor': ['Inicio', 'Cómo van tus ventas, tus próximas ceremonias y lo que tienes pendiente.', ['Toca una cifra para ver su lista.', 'Toca «Registrar venta» para vender.']],
+  ceremonias: ['Ceremonias', 'Las ceremonias que te asignaron, las que vienen y las que ya pasaron.', ['Abre una para ver la fecha, la hora, el lugar y sus graduandos.']],
+  'graduandos-vendedor': ['Graduandos', 'Las personas a las que puedes venderles.', ['Busca por nombre o elige una ceremonia.', 'Antes de vender, revisa que sea la persona y la ceremonia correctas.']],
+  catalogo: ['Catálogo de paquetes', 'Los paquetes que puedes ofrecer, lo que trae cada uno y su precio.', ['Abre un paquete para ver todo lo que incluye.']],
+  'ventas-vendedor': ['Ventas y recibos', 'Aquí vendes y ves lo que ya vendiste.', ['Toca «Registrar venta», elige al graduando y los paquetes.', 'El primer pago es de la mitad en adelante; el segundo completa el total.', 'Abre una venta para agregar el pago que falta o ver sus recibos.']],
+  'pendientes-vendedor': ['Operaciones pendientes', 'Lo que guardaste en este equipo y todavía no se ha enviado.', ['Termina las ventas que dejaste a medias.', 'Cuando tengas internet, envía las que faltan.']],
+  // Graduando
+  'portal-graduando': ['Inicio', 'Tu ceremonia y lo que sigue.', ['Mira la fecha, la hora y el lugar.', 'Si algo cambia, te lo mostramos aquí. Toca «Entendido» cuando lo leas.']],
+  'compra-graduando': ['Mis paquetes', 'Lo que compraste y lo que puedes comprar.', ['Elige un paquete y toca «Pagar». Puedes pagar la mitad o todo.', 'Avísanos con el comprobante. El saldo baja cuando encontramos tu pago.']],
+  'fotos-graduando': ['Mis fotos', 'Tus fotos de grado.', ['Cuando completes el pago puedes descargarlas.', 'Si tu paquete trae fotos impresas, escribe a dónde las enviamos.']],
+  'ayuda-graduando': ['Ayuda', 'Escríbenos si necesitas algo.', ['Elige el tema y cuéntanos.', 'Te respondemos aquí mismo.']],
+  // Institución
+  'portal-institucion': ['Inicio', 'Tu próxima graduación y lo que falta por hacer.', ['Toca un pendiente para ir directo a resolverlo.']],
+  'graduaciones-institucion': ['Graduaciones', 'Una graduación es el día. Cada acto de ese día es una ceremonia.', ['Abre una para ver sus detalles y sus graduandos.', 'Las que dicen «En revisión» esperan la respuesta de Master Express.']],
+  'pedir-graduacion': ['Pedir una graduación', 'Son cuatro pasos cortos.', ['Si te falta un dato, guarda y sigue después.', 'La fecha queda firme cuando Master Express la apruebe.']],
+  'graduandos-institucion': ['Graduandos', 'Las personas de tus listados.', ['Busca a alguien o elige una ceremonia.', 'Si dice «Falta documento», ábrela y complétalo.']],
+  'subir-listado': ['Subir el listado', 'Sube tu archivo de Excel tal como lo tienes.', ['Elige el archivo y dinos qué hay en cada columna.', 'Revisa cada fila antes de guardar.', 'Si subes otro archivo, no se borra a nadie ni se repite a quien ya está.']],
+  'solicitudes-institucion': ['Solicitudes', 'Lo que has pedido y lo que respondió Master Express.', ['Empieza por las que dicen «Te toca responder».']],
+  'mi-institucion': ['Mi institución', 'Los datos de tu institución, sus sedes y quién la representa.', ['El representante principal puede agregar sedes y proponer a otra persona.']],
+  // Taller
+  'panel-taller': ['Hoy', 'Las prendas que tienes que hacer, entregar o recibir.', ['Toca el botón de una tarea para hacerla.', 'Toca una cifra para ver solo esas tareas.']],
+  'produccion-taller': ['Producción', 'Las prendas que se están haciendo y cómo va cada una.', ['Abre un trabajo y anota cuántas empezaste o terminaste.', 'Cuando estén listas, entrégalas desde su ceremonia.']],
+  'avance-taller': ['Anotar avance', 'Aquí dices cuántas prendas empezaste o terminaste.', ['Escribe solo las de ahora, no el total.']],
+  'prendas-taller': ['Prendas', 'La lista de prendas que se pueden pedir para una ceremonia.', ['Agrega una prenda nueva.', 'Si ya no se usa, toca «Dejar de usar». Puedes volver a usarla después.']],
+  'ceremonias-taller': ['Ceremonias', 'Las graduaciones para las que preparas prendas.', ['Busca por institución, nombre, fecha o sede.', 'Ábrela para ver qué prendas necesita.']],
+  'graduandos-taller': ['La ceremonia', 'Qué prendas necesita esta ceremonia y para quién son.', ['Mira qué falta por hacer, entregar o recibir.', 'Busca a un graduando para ver sus prendas.']],
+  'existencias-taller': ['Existencias', 'Cuántas prendas hay en la bodega y cuántas están prestadas.', ['«Para usar» son las que están buenas y libres.', 'Abre una prenda para anotar las que llegan o corregir la cuenta.']],
+  'historial-taller': ['Historial', 'Todo lo que entró, salió o volvió a la bodega, con la hora y la persona que lo anotó.', ['Si algo quedó mal, abre la prenda en Existencias y toca «No cuadran las cuentas».']],
+  'prendas-ceremonia-taller': ['Entregar y recibir', 'Aquí anotas las prendas que salen para la ceremonia y las que vuelven.', ['Toca «Entregar» o «Prestar», revisa la cantidad y confirma.', 'Cuando vuelva lo prestado, toca «Recibir».']],
 };
 
 export function AyudaModulo({ id }) {
   const item = ayudas[id];
   if (!item) return null;
-  const [nombre, para, comprobar] = item;
-  return <AyudaContextual nombre={nombre}><p>{para}</p><p>{comprobar}</p></AyudaContextual>;
+  const [nombre, para, pasos = []] = item;
+  return <AyudaContextual nombre={'Ayuda: ' + nombre}>
+    <p className="font-heading text-base font-semibold">{nombre}</p>
+    <p>{para}</p>
+    {pasos.length > 0 && <ul className="space-y-1.5">{pasos.map(paso => <li key={paso} className="flex gap-2">
+      <span aria-hidden="true" className="mt-[.45em] size-1.5 shrink-0 rounded-full bg-primary" /><span>{paso}</span>
+    </li>)}</ul>}
+  </AyudaContextual>;
 }
 
 export function AyudaContextual({ nombre, children }) {

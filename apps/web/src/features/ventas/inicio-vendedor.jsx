@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarDays, CircleCheck, Clock3, FilePenLine, HandCoins, Home, Receipt, RefreshCw, UsersRound, Wallet } from 'lucide-react';
+import { CalendarDays, CircleCheck, Clock3, FilePenLine, HandCoins, Home, Receipt, RefreshCw, UsersRound, Wallet } from 'lucide-react';
+import { PendientesAtencion } from '@/shared/components/pendientes-atencion';
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import { nombreHumano } from '@/features/acceso/nombre-humano';
@@ -18,41 +19,16 @@ import { DetalleCeremonia, EstadoConsulta, useDetalle } from './vistas-vendedor'
 const cantidad = new Intl.NumberFormat('es-CO');
 const estadoNavegacion = { origen: { seccion: 'panel', url: rutaVendedor('panel') } };
 
-function FilaAtencion({ etiqueta, total, icono: Icono, destino }) {
-  return <li>
-    <Link to={destino} state={estadoNavegacion}
-      className="grid min-h-11 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 px-4 py-2 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-3">
-      <Icono aria-hidden="true" className="panel-texto-accion size-4" />
-      <span>{etiqueta}</span>
-      <span className="font-semibold tabular-nums">{cantidad.format(total)}</span>
-      <ArrowRight aria-hidden="true" className="size-4 text-muted-foreground" />
-    </Link>
-  </li>;
-}
-
 function Atencion({ cartera, borradores }) {
-  return <section aria-labelledby="atencion-vendedor" className="min-w-0 space-y-3">
-    <h2 id="atencion-vendedor" className="font-heading text-lg font-semibold">Requieren atención</h2>
-    <Card className="overflow-hidden">
-      <h3 className="px-4 pt-4 text-xs font-semibold text-muted-foreground">En este dispositivo</h3>
-      {borradores.lecturaDisponible ? <ul>
-        <FilaAtencion etiqueta="Borradores en este dispositivo" total={borradores.filas.filter(fila => fila.estado === 'borrador').length}
-          icono={FilePenLine} destino={rutaVendedor('pendientes', { estado: 'borrador' })} />
-        <FilaAtencion etiqueta="Envíos pendientes o por revisar" total={borradores.filas.filter(fila => porResolver(fila) || fila.estado === 'conflicto').length}
-          icono={RefreshCw} destino={rutaVendedor('pendientes', { estado: 'requieren-atencion' })} />
-      </ul> : <p role="status" className="px-4 py-3 text-sm text-muted-foreground">{borradores.lecturaDisponible === null
-        ? 'Consultando operaciones locales…' : 'No pudimos consultar el almacenamiento del dispositivo.'}</p>}
-      {cartera && <>
-        <h3 className="border-t px-4 pt-3 text-xs font-semibold text-muted-foreground">De tus ventas registradas</h3>
-        <ul className="pb-1">
-          <FilaAtencion etiqueta="Abonos por verificar" total={cartera.abonos_por_verificar}
-            icono={Clock3} destino={rutaVendedor('ventas', { vista: 'recibos', restado: 'por-verificar' })} />
-          <FilaAtencion etiqueta="Ventas con saldo por recaudar" total={cartera.pendientes}
-            icono={Wallet} destino={rutaVendedor('ventas', { atencion: 'saldo-pendiente' })} />
-        </ul>
-      </>}
-    </Card>
-  </section>;
+  const { lecturaDisponible } = borradores;
+  const filas = lecturaDisponible ? borradores.filas : [];
+  const cuantas = prueba => filas.filter(prueba).length;
+  return <PendientesAtencion aviso={lecturaDisponible ? null : lecturaDisponible === null ? 'Buscando lo que guardaste en este equipo…' : 'No pudimos leer lo que guardaste en este equipo.'} pendientes={[
+    { clave: 'envios', prioridad: 'urgente', icono: RefreshCw, titulo: 'Ventas sin enviar o por revisar', detalle: 'Están solo en este equipo. Todavía no quedan registradas.', cantidad: cuantas(fila => porResolver(fila) || fila.estado === 'conflicto'), destino: rutaVendedor('pendientes', { estado: 'requieren-atencion' }) },
+    { clave: 'borradores', prioridad: 'importante', icono: FilePenLine, titulo: 'Ventas sin terminar', detalle: 'Las empezaste en este equipo.', cantidad: cuantas(fila => fila.estado === 'borrador'), destino: rutaVendedor('pendientes', { estado: 'borrador' }) },
+    { clave: 'saldo', prioridad: 'importante', icono: Wallet, titulo: 'Ventas con saldo por cobrar', detalle: 'Recuerda al graduando que falta completar el pago.', cantidad: cartera?.pendientes ?? 0, destino: rutaVendedor('ventas', { atencion: 'saldo-pendiente' }) },
+    { clave: 'abonos', prioridad: 'normal', icono: Clock3, titulo: 'Pagos por confirmar', detalle: 'Finanzas los está comprobando.', cantidad: cartera?.abonos_por_verificar ?? 0, destino: rutaVendedor('ventas', { vista: 'recibos', restado: 'por-verificar' }) },
+  ].map(fila => ({ ...fila, estado: estadoNavegacion }))} />;
 }
 
 function ProximasCeremonias({ actorId }) {

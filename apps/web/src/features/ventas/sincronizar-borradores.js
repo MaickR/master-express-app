@@ -36,7 +36,7 @@ async function enviar(actorId, fila, venta) {
     const respuesta = await solicitar(ruta, signal, { ...fila.contenido, operation_id: fila.operationId }, ['importe_cop'], csrf);
     const datos = await respuesta.json();
     const resultado = fila.tipo === 'venta' ? datos.venta_id : datos.abono_id;
-    if (!resultado) throw new ErrorOperacion('Falta el identificador confirmado por el servidor.');
+    if (!resultado) throw new ErrorOperacion('No recibimos la confirmación. Vuelve a intentar.');
     const confirmada = { ...enviando, estado: 'sincronizado', resultado, pedidosCerrados: datos.pedidos_cerrados, codigo: undefined, motivo: undefined };
     await guardarBorrador(actorId, confirmada);
     return confirmada;
@@ -143,7 +143,7 @@ export function prepararOperacion(actorId, datos, confirmar, anterior, abonoInic
     const borrador = iguales.find(fila => fila.estado === 'borrador');
     if (borrador && original && borrador.operationId !== original.operationId) throw new ErrorOperacion('Ya existe otro borrador para esta selección.');
     if (revisarRevision && filas.some(fila => fila.dependeDe === original.operationId && (fila.estado !== 'borrador' || fila.intentos))) {
-      throw new ErrorOperacion('Revisa los abonos vinculados antes de cambiar a la revisión vigente.');
+      throw new ErrorOperacion('Revisa los pagos de esta venta antes de usar el precio nuevo.');
     }
     const base = revisarRevision ? borrador : original ?? borrador;
     if (base && filas.some(fila => fila.dependeDe === base.operationId) && !mismaVenta(base, datos.contenido)) {

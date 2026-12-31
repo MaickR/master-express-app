@@ -30,6 +30,10 @@ Valen para cualquier pantalla, aviso, correo o descarga, en los siete roles. `te
 | ME-REG-DESIGN-12 · Menú | Cada sección queda a un clic. Los grupos se despliegan y el de la sección abierta se abre solo. Por debajo de 1024 px la barra inferior abre una hoja con las secciones del grupo; si hay más de cinco entradas, las demás van en «Más». Cada sección tiene su dirección, resiste recargar y se usa con teclado. | `PanelOperativo` con `grupos` |
 | ME-REG-DESIGN-13 · Contraseña y correo | Nadie escribe la contraseña actual para cambiarlos. Contraseña: código al correo actual. Correo: código al actual y luego al nuevo, con aviso al anterior. Se cierran las otras sesiones. Quien perdió su correo lo pide a Administración, que escribe el motivo. | `CambiarContrasena`, `correo-mi-perfil`, `CorregirCorreo` |
 | ME-REG-DESIGN-14 · Compras con nombre | Una compra se titula con el paquete y su fecha. El folio va pequeño, como «Referencia para el banco», y no aparece solo en avisos, correos ni botones del portal. | `features/graduandos` |
+| ME-REG-DESIGN-15 · Pendientes | Lo que hay por hacer se llama «Pendientes de atención», va de lo más urgente a lo menos y se muestra de cinco en cinco. Rojo «Urgente»: alguien espera algo que ya pagó o se vence un plazo. Naranja «Importante»: alguien espera una respuesta. Azul «Por revisar»: sin prisa. El color siempre lleva símbolo y palabra. Lo que está en cero no sale. | `PendientesAtencion` |
+| ME-REG-DESIGN-16 · Páginas | Todo listado que pueda crecer lleva paginador, de 5 o de 10. | `Paginador`; `usePaginas` si la lista ya está completa en el navegador |
+| ME-REG-DESIGN-17 · Ayuda «?» | Dice en una frase para qué sirve la pantalla y da hasta tres pasos con los nombres reales de los botones. No menciona lo que ese rol no puede hacer. | `AyudaModulo` y los textos de `bienvenida-rol.jsx` |
+| ME-REG-DESIGN-18 · Solo lo que sirve | Si un texto no ayuda a hacer la tarea, se quita. Nada de palabras internas: servidor, transporte, ámbito, vigente, entorno. | |
 
 ### El menú de cada rol
 
@@ -135,7 +139,7 @@ Conserve estas composiciones al tocar la pantalla. El detalle de cada fase está
 
 | Vista | Composición |
 | --- | --- |
-| Panel principal | Indicadores que abren su detalle y pendientes con cantidad, explicación y destino filtrado. |
+| Panel principal | Indicadores que abren su detalle y `PendientesAtencion` con destino filtrado. |
 | Eventos | Tarjetas con institución, fecha, lugar y estado. El detalle muestra una ceremonia a la vez, con selector a la derecha o lista compacta en teléfono. El regreso reabre el mismo evento. |
 | Cuentas internas | Totales, filtros y una tarjeta por cuenta con tres iconos. «Administrar acceso» reúne rol, estado, sesiones, contraseña temporal y recuperación. La credencial se muestra una vez con Mostrar, Copiar y Finalizar. |
 | Instituciones y solicitudes | Institución, representante y decisión por separado. El rechazo exige motivo. |

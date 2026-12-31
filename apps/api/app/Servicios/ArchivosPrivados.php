@@ -14,8 +14,11 @@ final class ArchivosPrivados
 {
     public const int MAXIMO_BYTES = 5 * 1024 * 1024;
 
+    /** Lado con el que se guarda una imagen: un comprobante se lee completo y un QR no pierde nitidez. */
+    private const int LADO = 2400;
+
     /** Alcanza para cualquier foto de celular y corta las imágenes hechas para agotar la memoria. */
-    private const int MAXIMO_LADO = 12000;
+    private const int MAXIMO_PIXELES = 50_000_000;
 
     private const array TIPOS = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png'];
 
@@ -29,6 +32,11 @@ final class ArchivosPrivados
         if (! str_contains(substr($contenido, -2048), '%%EOF')) {
             self::rechazar($campo, 'El PDF está incompleto. Descárgalo otra vez.');
         }
+        match (RevisionDePdf::problema($contenido)) {
+            RevisionDePdf::CON_CLAVE => self::rechazar($campo, 'El PDF tiene contraseña y no podemos abrirlo. Envía una captura de pantalla.'),
+            RevisionDePdf::ACTIVO => self::rechazar($campo, 'Ese PDF trae contenido que no aceptamos por seguridad. Envía una captura de pantalla.'),
+            null => null,
+        };
 
         return self::escribir($contenido, $carpeta, 'pdf');
     }
@@ -38,18 +46,24 @@ final class ArchivosPrivados
         return $ruta !== null && str_ends_with($ruta, '.pdf');
     }
 
-    /** Guarda una imagen que llega en base64 y devuelve su ruta. Lo que manda es el contenido, no el nombre ni el tipo que diga. */
+    /**
+     * Guarda una imagen que llega en base64 y devuelve su ruta. Manda el contenido, no el nombre ni el tipo que diga.
+     * Lo que se guarda es una copia dibujada de nuevo: cualquier cosa escondida en el archivo, y el lugar donde se tomó la foto, se queda afuera.
+     */
     public static function guardarImagen(string $base64, string $carpeta, string $campo, string $rechazo = 'Usa una imagen JPG o PNG.'): string
     {
         $contenido = self::leer($base64, $campo);
         $datos = @getimagesizefromstring($contenido);
         $extension = self::TIPOS[$datos[2] ?? 0] ?? null;
         $completa = $extension === 'png' ? str_contains(substr($contenido, -16), 'IEND') : str_contains(substr($contenido, -65536), "\xFF\xD9");
-        if ($extension === null || ! $completa || $datos[0] < 1 || $datos[1] < 1 || max($datos[0], $datos[1]) > self::MAXIMO_LADO) {
+        if ($extension === null || ! $completa || $datos[0] < 1 || $datos[1] < 1) {
             self::rechazar($campo, $rechazo);
         }
+        if ($datos[0] * $datos[1] > self::MAXIMO_PIXELES) {
+            self::rechazar($campo, 'La imagen es demasiado grande. Envía una captura de pantalla.');
+        }
 
-        return self::escribir($contenido, $carpeta, $extension);
+        return self::escribir(VersionesDeFoto::redibujar($contenido, $extension, self::LADO) ?? self::rechazar($campo, 'No pudimos abrir la imagen. Elige otra.'), $carpeta, $extension);
     }
 
     private static function leer(string $base64, string $campo): string

@@ -16,7 +16,7 @@ const RUTA = '/api/comercial/asignaciones';
 const motivos = {
   alta_provisional: 'Alta con documento',
   sin_identificacion: 'Sin documento suficiente',
-  fuera_ambito: 'Coincidencia fuera del ámbito',
+  fuera_ambito: 'Ya existe con otro vendedor o ceremonia',
   otro_tipo: 'El número ya existe con otro tipo de documento',
 };
 

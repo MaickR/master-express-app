@@ -19,11 +19,11 @@ const estados = { borrador: 'Borrador editable', pendiente: 'Pendiente de envío
   sincronizando: 'Enviando', sincronizado: 'Registrado', error: 'Se puede reintentar', conflicto: 'Requiere revisión' };
 const tonos = { borrador: 'neutro', pendiente: 'info', incierto: 'aviso', sincronizando: 'info', sincronizado: 'exito', error: 'aviso', conflicto: 'error' };
 const motivos = {
-  'paquete-modificado': 'Cambió la revisión del paquete. Revisa el precio vigente antes de confirmar.',
+  'paquete-modificado': 'El paquete cambió. Revisa el precio de ahora antes de confirmar.',
   'paquete-retirado': 'El paquete ya no está disponible. Selecciona otro paquete.',
   'ceremonia-cancelada': 'La ceremonia fue cancelada. Consulta con Administración.',
   'referencia-duplicada': 'La serie y la referencia ya están registradas. Consulta la venta y verifica el recibo.',
-  'contenido-distinto': 'El servidor tiene otros datos para este identificador. Revisa el resultado antes de continuar.',
+  'contenido-distinto': 'Esta venta ya se había registrado con otros datos. Revísala antes de continuar.',
   'cuenta-diferente': 'Inicia sesión con la cuenta que preparó la operación.',
   'importe-rechazado': 'No se aceptó el valor. El primer abono va de la mitad al total y después solo se recibe el saldo completo.',
   paquete_repetido: 'La persona ya tiene ese paquete en esta ceremonia. Busca la venta para registrar el abono.',
@@ -199,7 +199,7 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
         </dl>
         {motivos[fila.motivo] && <p role="status">{motivos[fila.motivo]}</p>}
         {!fila.motivo && [401, 403, 419].includes(fila.codigo) && <p role="alert">Vuelve a iniciar sesión con la cuenta original para continuar.</p>}
-        {fila.codigo === 404 && <p role="alert">La referencia ya no está disponible en tu ámbito. Consulta con Administración.</p>}
+        {fila.codigo === 404 && <p role="alert">Ya no tienes acceso a este registro. Pregunta en Administración.</p>}
         {fila.estado === 'incierto' && <p role="status">Puede haberse registrado. Recupera el resultado antes de repetir la operación.</p>}
         {fila.estado === 'conflicto' && !fila.motivo && fila.codigo !== 404 && <p>No se aceptaron los datos. Revisa la operación antes de volver a prepararla.</p>}
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
@@ -242,7 +242,7 @@ export function VistaBorradoresComerciales({ actorId, borradores }) {
       hasta={Math.min(inicio + 10, filtradas.length)} cambiar={pagina => filtrar({ ...filtro, pagina })} etiqueta="Páginas de operaciones" />}
     {retiro && <ConfirmacionAccion peligro abierta cambiar={abierta => { if (!abierta) seleccionarRetiro(null); }}
       titulo="Eliminar copia del dispositivo"
-      descripcion="Las operaciones registradas en el servidor se conservan."
+      descripcion="Lo que ya quedó registrado no se borra."
       accion="Eliminar copia" confirmar={() => void ejecutar(() => conCola(actorId, () => eliminarBorrador(actorId, retiro)))} />}
   </section>;
 }

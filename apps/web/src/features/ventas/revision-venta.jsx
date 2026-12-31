@@ -28,7 +28,7 @@ export function IdentidadVenta({ registro }) {
       <p>{[registro.institucion, registro.sede].filter(Boolean).join(' · ')}</p>
       <p>{registro.ceremonia} · {fechaColombiana(registro.fecha)} {horaColombiana(registro.hora)}</p>
       {registro.programa && <p className="text-muted-foreground">{registro.programa}</p>}
-      {registro.origen_operativo === 'provisional' && <p>Alta operativa pendiente de revisión administrativa. No es una confirmación de la institución.</p>}
+      {registro.origen_operativo === 'provisional' && <p>Lo registró un vendedor y Administración todavía lo está revisando.</p>}
     </div>
   </div>;
 }
@@ -255,7 +255,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
               </label>
               <label className="grid gap-1 text-sm font-medium">Ceremonia
                 <select className={estiloSelector} value={ceremoniaFiltro} onChange={evento => cambiarCeremonia(evento.target.value)}>
-                  <option value="">Todas las ceremonias del ámbito</option>
+                  <option value="">Todas tus ceremonias</option>
                   {opcionesCeremonia.map(ceremonia => <option key={ceremonia.id} value={ceremonia.id}>{[ceremonia.nombre, fechaColombiana(ceremonia.fecha)].filter(Boolean).join(" · ")}</option>)}
                 </select>
               </label>

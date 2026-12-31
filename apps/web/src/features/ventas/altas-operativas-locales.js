@@ -10,7 +10,7 @@ export function prepararAltaLocal(cuenta, copia, ceremoniaId, paquetes) {
   return conCola(cuenta, async () => {
     if (!copia || copia.cuenta !== cuenta || Date.now() >= copia.venceEn ||
       !copia.ceremonias.some(c => c.autorizacion === 'ceremonia' && String(c.id) === ceremonia_id)) {
-      throw new ErrorOperacion('La ceremonia requiere una copia vigente. Conéctate para comprobarla.');
+      throw new ErrorOperacion('Conéctate a internet para comprobar esta ceremonia.');
     }
     const filas = await listarBorradores(cuenta);
     if (filas.some(f => f.tipo === 'alta-operativa' && f.estado !== 'sincronizado' &&

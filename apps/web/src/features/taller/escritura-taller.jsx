@@ -161,7 +161,7 @@ export function mensajeEscritura(error) {
   if (!(error instanceof ErrorSesion)) return 'No se pudo registrar.';
   if ([401, 419].includes(error.estado)) return 'Tu sesión terminó. ' + textoIncierto;
   if ([403, 404].includes(error.estado)) return 'Puede que tu autorización haya cambiado. ' + textoIncierto;
-  if (error.estado === 0 || error.estado >= 500) return 'Sin respuesta del servidor. ' + textoIncierto + ' Toca «Comprobar resultado» antes de anotar otra vez.';
+  if (error.estado === 0 || error.estado >= 500) return 'No recibimos respuesta. ' + textoIncierto + ' Toca «Comprobar resultado» antes de anotar otra vez.';
   if (error.estado === 429) {
     const espera = error.espera ? ` Espera ${error.espera} segundos y vuelve a intentar.` : ' Espera un momento y vuelve a intentar.';
     return 'Se hicieron muchos registros seguidos y este no se guardó.' + espera + ' Lo que escribiste sigue en el formulario.';

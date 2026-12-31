@@ -90,7 +90,7 @@ function ResultadosVentas({ actorId, periodo, atencion, autor }) {
         <Button variant="outline" onClick={() => abrir(null)}>Cerrar detalle</Button>
       </div>
       {detalle.isPending && <p>Consultando recibos…</p>}
-      {detalle.error?.estado === 404 && <p role="alert">Esta venta ya no está disponible en tu ámbito.</p>}
+      {detalle.error?.estado === 404 && <p role="alert">Ya no tienes acceso a esta venta.</p>}
       {detalle.isError && <Button onClick={() => detalle.refetch()}>Reintentar detalle</Button>}
       {ficha && <><div><h3 className="font-heading text-lg font-semibold">{(ficha.lineas ?? []).map(linea => linea.nombre_paquete).join(' · ') || ficha.nombre_paquete}</h3>
         <Autoria fila={ficha} />

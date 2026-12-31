@@ -66,6 +66,7 @@ Los demás, en el [README](README.md#pruebas).
 | Planificar un módulo, cerrar una fase, nombrar algo o preparar un commit | [STANDARDS](docs/engineering/STANDARDS.md) |
 | Saber qué existe hoy | [BASELINE](docs/engineering/BASELINE.md) |
 | Tocar sesión, contraseñas, correo o datos de cuenta | [AUTENTICACION](docs/engineering/AUTENTICACION.md) e [IDENTIDAD](docs/engineering/IDENTIDAD.md) |
+| Recibir un archivo, agregar un servicio externo o publicar | [SEGURIDAD](docs/engineering/SEGURIDAD.md) |
 | Aplicar una regla de negocio, de dinero o de permisos | [ME-BUSINESS-RULES](docs/product/ME-BUSINESS-RULES.md) y [ME-PERMISOS](docs/product/ME-PERMISOS.md) |
 | Decidir si algo entra en V1 | [ME-SCOPE-V1](docs/product/ME-SCOPE-V1.md) |
 | Trabajar en un rol | [Vendedor](docs/product/ME-VENDEDOR.md), [Finanzas](docs/product/ME-FINANZAS.md) o [Taller](docs/product/ME-INVENTARIO.md#rediseño-de-las-pantallas-de-taller) |

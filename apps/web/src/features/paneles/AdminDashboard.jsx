@@ -6,6 +6,7 @@ import {
   ArrowUpRight, Building2, Images, Inbox, MailWarning, MessageCircle, Truck, Link2, Boxes, QrCode, UserRoundCheck
 } from "lucide-react";
 import { EncabezadoOperativo } from '@/shared/components/composicion-operativa';
+import { PendientesAtencion } from "@/shared/components/pendientes-atencion";
 import { AyudaModulo } from '@/shared/components/bienvenida-rol';
 import PanelOperativo from "@/shared/components/PanelOperativo";
 import GestionEventos from "@/features/ceremonias/GestionEventos";
@@ -156,20 +157,21 @@ function PanelHome({ actorId, onNavigate }) {
   const falta = consulta => consulta.isPending ? 'Cargando…' : 'Sin información disponible';
   const moneda = (n, consulta = conciliacion) => n == null ? falta(consulta) : formatoCOP(n);
   const datos = resumen.isError ? null : resumen.data;
+  const esperando = resumen.isPending || comercial.isPending || conciliacion.isPending;
   const pendientes = [
-    ['Solicitudes de graduación por decidir', 'Mira lo que piden y responde.', CalendarDays, datos?.peticiones_por_decidir, 'solicitudes-institucionales'],
-    ['Instituciones nuevas por revisar', 'Comprueba quién pide la cuenta y decide.', Building2, datos?.solicitudes_pendientes, 'solicitudes-institucionales', 'registros'],
-    ['Graduandos por unir', 'Compara lo que escribió cada persona con el listado.', UserRoundCheck, datos ? datos.graduandos?.por_unir ?? 0 : undefined, 'graduandos-por-unir'],
-    ['Ceremonias a las que les falta subir fotos', 'Ya pasaron y hay compras sin fotos.', Images, datos ? datos.fotos?.falta_subir ?? 0 : undefined, 'fotos'],
-    ['Graduandos que pagaron y no tienen fotos', 'Mira cuántos días llevan esperando.', Images, datos ? datos.fotos?.pagaron_sin_fotos ?? 0 : undefined, 'fotos', { vista: 'pagaron' }],
-    ['Envíos de fotos por despachar', 'Fotos impresas de compras pagadas.', Truck, datos ? datos.fotos?.envios ?? 0 : undefined, 'envios'],
-    ['Mensajes por responder', 'Lo que escriben los graduandos desde Ayuda.', MessageCircle, datos ? datos.fotos?.mensajes ?? 0 : undefined, 'mensajes'],
-    ['Graduandos a los que no se pudo avisar', 'Su correo no salió. Mira por qué.', MailWarning, datos ? datos.fotos?.sin_avisar ?? 0 : undefined, 'fotos', { vista: 'avisos' }],
-    ['Graduandos sin vínculo de cuenta', 'Abre los registros que aún requieren vinculación.', Link2, datos?.graduandos?.sin_vinculo, 'vinculacion-graduandos', 'sin_vinculo'],
-    ['Ventas con saldo pendiente', 'Consulta las ventas con cobro pendiente.', Wallet, cifras?.pendientes, 'resumen', 'saldo-pendiente'],
-    ['Abonos por confirmar', 'Revisa los recibos pendientes de confirmación.', PiggyBank, corte?.abonos_pendientes, 'resumen', 'abonos-por-confirmar'],
-    ['Eventos próximos', 'Consulta la programación por realizar.', CalendarDays, datos?.eventos?.proximos, 'eventos', 'proximo'],
-  ];
+    ['urgente', 'Graduandos que pagaron y no tienen fotos', 'Mira cuántos días llevan esperando.', Images, datos ? datos.fotos?.pagaron_sin_fotos ?? 0 : undefined, 'fotos', { vista: 'pagaron' }],
+    ['urgente', 'Ceremonias a las que les falta subir fotos', 'Ya pasaron y hay compras sin fotos.', Images, datos ? datos.fotos?.falta_subir ?? 0 : undefined, 'fotos'],
+    ['urgente', 'Envíos de fotos por despachar', 'Fotos impresas que ya están pagadas.', Truck, datos ? datos.fotos?.envios ?? 0 : undefined, 'envios'],
+    ['importante', 'Solicitudes de graduación por decidir', 'Mira lo que piden y responde.', CalendarDays, datos?.peticiones_por_decidir, 'solicitudes-institucionales'],
+    ['importante', 'Instituciones nuevas por revisar', 'Comprueba quién pide la cuenta y decide.', Building2, datos?.solicitudes_pendientes, 'solicitudes-institucionales', 'registros'],
+    ['importante', 'Mensajes por responder', 'Lo que escriben los graduandos desde Ayuda.', MessageCircle, datos ? datos.fotos?.mensajes ?? 0 : undefined, 'mensajes'],
+    ['importante', 'Graduandos por unir', 'Compara lo que escribió cada persona con el listado.', UserRoundCheck, datos ? datos.graduandos?.por_unir ?? 0 : undefined, 'graduandos-por-unir'],
+    ['importante', 'Graduandos a los que no se pudo avisar', 'Su correo no salió. Mira por qué.', MailWarning, datos ? datos.fotos?.sin_avisar ?? 0 : undefined, 'fotos', { vista: 'avisos' }],
+    ['normal', 'Pagos por confirmar', 'Finanzas los comprueba en el banco.', PiggyBank, corte?.abonos_pendientes, 'resumen', 'abonos-por-confirmar'],
+    ['normal', 'Ventas con saldo pendiente', 'Mira quién tiene un pago por completar.', Wallet, cifras?.pendientes, 'resumen', 'saldo-pendiente'],
+    ['normal', 'Graduandos sin cuenta unida', 'Todavía no pueden ver su graduación en la aplicación.', Link2, datos?.graduandos?.sin_vinculo, 'vinculacion-graduandos', 'sin_vinculo'],
+    ['normal', 'Eventos próximos', 'Mira las graduaciones que vienen.', CalendarDays, datos?.eventos?.proximos, 'eventos', 'proximo'],
+  ].map(([prioridad, titulo, detalle, icono, cantidad, destino, filtro]) => ({ clave: titulo, prioridad, titulo, detalle, icono, cantidad: cantidad ?? null, alAbrir: () => onNavigate(destino, filtro) }));
   const valor = dato => dato ?? falta(resumen);
   const totales = gastos.isError ? null : gastos.data;
   const indicadores = [
@@ -192,7 +194,7 @@ function PanelHome({ actorId, onNavigate }) {
   return (
     <div className="space-y-7">
       <EncabezadoOperativo nivel={1} titulo="Panel de administración" icono={Home} ayuda={<AyudaModulo id="panel-admin" />}
-        descripcion="Consulta el estado de la operación y abre los pendientes que requieren tu atención." />
+        descripcion="Cómo va la operación y qué falta por resolver." />
 
       <section aria-labelledby="indicadores-admin" className="space-y-3">
         <h2 id="indicadores-admin" className="font-heading text-lg font-semibold">Indicadores de la operación</h2>
@@ -204,26 +206,8 @@ function PanelHome({ actorId, onNavigate }) {
         {gastos.isError && <p role="alert" className="text-sm text-error">No se pudo consultar el total de gastos. <button className="underline" type="button" onClick={() => gastos.refetch()}>Volver a intentar</button></p>}
       </section>
 
-      <section className="min-w-0 space-y-3" aria-labelledby="pendientes-admin">
-        <h2 id="pendientes-admin" className="font-heading text-lg font-semibold">Pendientes de atención</h2>
-        <ul className="overflow-hidden rounded-xl border bg-card">
-          {pendientes.filter(([, , , cantidad]) => cantidad > 0).map(([etiqueta, descripcion, Icono, cantidad, destino, filtro]) =>
-            <li key={etiqueta} className="border-b last:border-b-0">
-              <button type="button" className="flex min-h-16 w-full items-center gap-3 p-3 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
-                onClick={() => onNavigate(destino, filtro)}>
-                <span className="panel-indicador__icono shrink-0"><Icono className="size-4" aria-hidden="true" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold">{etiqueta}</span>
-                  <span className="block text-xs text-muted-foreground sm:text-sm">{descripcion}</span>
-                </span>
-                <strong className="min-w-8 rounded-full bg-[hsl(var(--primary-suave))] px-2 py-1 text-center tabular-nums text-[hsl(var(--primary-suave-foreground))]">{cantidad}</strong>
-                <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              </button>
-            </li>)}
-          {pendientes.every(([, , , n]) => n === 0) && <li className="p-4 text-sm text-exito">Todo al día.</li>}
-          {pendientes.some(([, , , n]) => n == null) && <li className="p-4 text-sm text-muted-foreground" role="status">{resumen.isPending || comercial.isPending || conciliacion.isPending ? 'Consultando pendientes…' : 'Hay pendientes que no se pudieron consultar.'}</li>}
-        </ul>
-      </section>
+      <PendientesAtencion pendientes={pendientes}
+        aviso={pendientes.some(({ cantidad }) => cantidad === null) && (esperando ? 'Consultando pendientes…' : 'Hay pendientes que no se pudieron consultar.')} />
 
       <section aria-labelledby="accesos-admin" className="space-y-3">
         <h2 id="accesos-admin" className="font-heading text-lg font-semibold">Accesos rápidos</h2>
@@ -232,7 +216,7 @@ function PanelHome({ actorId, onNavigate }) {
             { id: "eventos", label: "Gestionar eventos", desc: "Consulta y crea eventos de graduación.", icon: CalendarDays },
             { id: "gastos", label: "Gestionar gastos", desc: "Consulta y registra gastos operativos.", icon: Wallet },
             { id: "registros", label: "Ver registros de graduandos", desc: "Consulta los registros de la operación.", icon: ClipboardList },
-            { id: "vinculacion-graduandos", label: "Vincular graduandos", desc: "Relaciona una cuenta con su identidad operativa.", icon: Link2 },
+            { id: "vinculacion-graduandos", label: "Vincular graduandos", desc: "Conecta la cuenta de un graduando con su inscripción.", icon: Link2 },
           ].map(action => (
             <button key={action.id} type="button" onClick={() => onNavigate(action.id)} className="panel-acceso h-full">
               <span className="panel-indicador__icono shrink-0">

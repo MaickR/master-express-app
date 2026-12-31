@@ -119,7 +119,7 @@ export function RegistroOperativo({ actorId, ceremonias, ceremoniaId, enLinea, a
           : error.aviso || (error.estado === 409
             ? 'La operación no se confirmó. Conserva estos datos y vuelve a intentar con la misma solicitud.'
             : error.estado === 422 ? 'Revisa los datos. No se creó la inscripción.'
-            : error.estado === 404 ? 'La ceremonia ya no está en tu ámbito.'
+            : error.estado === 404 ? 'Ya no tienes asignada esta ceremonia.'
             : 'No se pudo registrar al graduando.'));
       } else {
         avisar(error instanceof ErrorOperacion ? error.message : 'No se pudo comprobar el registro del graduando.');

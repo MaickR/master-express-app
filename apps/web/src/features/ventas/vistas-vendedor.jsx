@@ -124,7 +124,7 @@ function EstadoConsulta({ consulta, cargando, vacio }) {
     'sin-servicio': 'El servicio no está disponible en este momento.',
     401: 'Tu sesión venció. Vuelve a iniciar sesión.',
     403: 'Tu cuenta no tiene permiso para esta consulta.',
-    404: 'El registro ya no está disponible en tu ámbito.',
+    404: 'Ya no tienes acceso a este registro.',
     422: 'Revisa los filtros de la consulta.',
     503: 'Esta consulta todavía no está habilitada.',
   };
@@ -171,7 +171,7 @@ function DatosCeremonia({ ceremonia }) {
 function MarcasInscripcion({ inscripcion }) {
   if (inscripcion.origen_operativo !== 'provisional' && inscripcion.comercializable !== false && inscripcion.revision_operativa !== 'pendiente') return null;
   return <GrupoEtiquetas>
-    {inscripcion.origen_operativo === 'provisional' && <EstadoOperativo tono="info">Alta operativa</EstadoOperativo>}
+    {inscripcion.origen_operativo === 'provisional' && <EstadoOperativo tono="info">En revisión</EstadoOperativo>}
     {inscripcion.revision_operativa === 'pendiente' && <EstadoOperativo tono="aviso">Pendiente de revisión</EstadoOperativo>}
     {inscripcion.comercializable === false && <EstadoOperativo tono="neutro">Sin habilitación de venta</EstadoOperativo>}
   </GrupoEtiquetas>;
@@ -280,11 +280,11 @@ export function MisCeremonias({ actorId }) {
       onClick={() => abrirGraduandos(ceremonia)} />;
 
   return <section className="space-y-5">
-    <EncabezadoOperativo nivel={1} titulo="Ceremonias" descripcion="Consulta la programación y el historial de tu ámbito vigente." ayuda={<AyudaModulo id="ceremonias" />}
+    <EncabezadoOperativo nivel={1} titulo="Ceremonias" descripcion="Las que te asignaron: próximas y pasadas." ayuda={<AyudaModulo id="ceremonias" />}
       icono={CalendarDays} acciones={<VolverAlOrigen origen={listado.estado?.origen} />} />
     <FiltrosVendedor seccion="ceremonias" listado={listado} opciones={consulta.datos?.opciones} />
     <EstadoConsulta consulta={consulta} cargando="Consultando ceremonias…" vacio={consulta.local && filtros.programacion === 'historica'
-      ? 'El historial requiere conexión. La copia cubre la programación activa.' : 'No hay ceremonias en tu ámbito para estos filtros.'} />
+      ? 'Para ver las ceremonias pasadas necesitas internet.' : 'No encontramos ceremonias con esos filtros.'} />
     {consulta.datos?.data.length > 0 && <ul className="grid min-w-0 gap-4 md:grid-cols-2">
       {consulta.datos.data.map(ceremonia => <li key={ceremonia.id} className="min-w-0">
         <FichaCeremonia ceremonia={ceremonia} acciones={<>
@@ -321,7 +321,7 @@ export function MisGraduandos({ actorId }) {
     aria-label={'Atender inscripción de ' + inscripcion.nombre} onClick={() => atender(inscripcion)} />;
 
   return <section className="space-y-5">
-    <EncabezadoOperativo nivel={1} titulo="Graduandos" descripcion="Consulta las inscripciones de tu ámbito y continúa la atención comercial." icono={UsersRound} ayuda={<AyudaModulo id="graduandos-vendedor" />}
+    <EncabezadoOperativo nivel={1} titulo="Graduandos" descripcion="Las personas a las que puedes venderles." icono={UsersRound} ayuda={<AyudaModulo id="graduandos-vendedor" />}
       acciones={<div className="flex w-full flex-wrap gap-2 sm:w-auto">
         <RegistroOperativo actorId={actorId} ceremonias={consulta.datos?.opciones?.ceremonias} ceremoniaId={filtros.ceremonia_id}
           enLinea={consulta.disponible} alRegistrar={alRegistrar} />
@@ -330,7 +330,7 @@ export function MisGraduandos({ actorId }) {
     <FiltrosVendedor seccion="graduandos" listado={listado} opciones={consulta.datos?.opciones} />
     {consulta.local && /^\d+$/.test(filtros.buscar ?? '') && <p role="status" className="text-sm">La búsqueda por documento requiere conexión. La copia no guarda documentos.</p>}
     {aviso && <p role="status">{aviso}</p>}
-    <EstadoConsulta consulta={consulta} cargando="Consultando inscripciones…" vacio="No hay inscripciones en tu ámbito para estos filtros." />
+    <EstadoConsulta consulta={consulta} cargando="Buscando graduandos…" vacio="No encontramos graduandos con esos filtros." />
     {consulta.datos?.data.length > 0 && <ul className="grid min-w-0 gap-4 md:grid-cols-2">
       {consulta.datos.data.map(inscripcion => <li key={inscripcion.id} className="min-w-0">
         <Card className="h-full"><CardContent className="flex h-full flex-col gap-4 p-4 sm:p-5">
@@ -353,7 +353,7 @@ export function MisGraduandos({ actorId }) {
     </ul>}
     <PaginasConsulta listado={listado} datos={consulta.datos} ocupado={consulta.isFetching} etiqueta="Páginas de inscripciones" />
     {detalle.id !== null && <DetalleConsulta {...detalle} consulta={ficha} titulo={ficha.datos?.nombre ?? 'Detalle de inscripción'}
-      descripcion={ficha.datos?.programa || 'Inscripción del ámbito'}>
+      descripcion={ficha.datos?.programa || 'Inscripción asignada'}>
       {inscripcion => <div className="space-y-4">
         <DatosInscripcion inscripcion={inscripcion} />
         <MarcasInscripcion inscripcion={inscripcion} />

@@ -27,7 +27,7 @@ const decisionEstado = { pendiente: ['Pendiente', 'aviso'], aprobada: ['Aprobada
 const avisoEstado = {
   pendiente: ['Correo pendiente de envío', 'aviso'],
   enviando: ['Correo en proceso', 'info'],
-  enviada: ['Correo aceptado por el transporte', 'exito'],
+  enviada: ['Correo enviado', 'exito'],
   entregada: ['Correo entregado por el proveedor', 'exito'],
   fallida: ['Envío fallido o sin confirmar', 'error'],
 };

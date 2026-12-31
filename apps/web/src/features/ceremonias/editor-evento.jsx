@@ -127,7 +127,7 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
         if (error.estado === 401) alVencerSesion();
         if (error.estado === 422) {
           operacion.current = null;
-          const mensajes = { fecha: "Revisa la fecha operativa en Colombia.", institucion: "Selecciona una institución vigente.", sede: "Selecciona una sede de la institución.", lugar: "Ingresa un lugar de hasta 255 caracteres.", numCer: "Selecciona entre una y seis ceremonias." };
+          const mensajes = { fecha: "Revisa la fecha.", institucion: "Elige una institución.", sede: "Selecciona una sede de la institución.", lugar: "Ingresa un lugar de hasta 255 caracteres.", numCer: "Selecciona entre una y seis ceremonias." };
           const campos = error.campos.map(campo => camposAlta[campo]).filter(Boolean);
           marcar(Object.fromEntries(campos.map(campo => [campo, mensajes[campo]])));
         }
@@ -208,7 +208,7 @@ export function EditorEvento({ evento, ceremoniaId, ayuda, aviso, datosCeremonia
                     <CampoCantidad id="previstos" placeholder="Escribe la cantidad" name="previstos" maximo={4294967295} defaultValue={edicion.graduandos_previstos ?? ""} />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="responsable">Responsable operativo del evento</Label>
+                    <Label htmlFor="responsable">Responsable del evento</Label>
                     <Input id="responsable" placeholder="Escribe el nombre" name="responsable" maxLength={120} defaultValue={edicion.responsable ?? ""} />
                   </div>
                   <div className="space-y-1">
@@ -278,7 +278,7 @@ function DatosParticulares({ sufijo, datos }) {
     <CampoCantidad id={campo('previstos')} placeholder="Escribe la cantidad" name={campo('previstos')} maximo={4294967295} defaultValue={datos?.graduandos_previstos ?? ''} />
     <Label htmlFor={campo('programas')}>Grados o programas</Label>
     <Input id={campo('programas')} placeholder="Escribe los grados o programas" name={campo('programas')} maxLength={255} defaultValue={datos?.programas_previstos ?? ''} />
-    <Label htmlFor={campo('responsable')}>Responsable operativo de la ceremonia</Label>
+    <Label htmlFor={campo('responsable')}>Responsable de la ceremonia</Label>
     <Input id={campo('responsable')} placeholder="Escribe el nombre" name={campo('responsable')} maxLength={120} defaultValue={datos?.responsable ?? ''}
       aria-describedby={campo('ayuda-responsable')} />
     <p id={campo('ayuda-responsable')} className="text-xs text-muted-foreground">Nombre para coordinar la ceremonia. No concede acceso.</p>
