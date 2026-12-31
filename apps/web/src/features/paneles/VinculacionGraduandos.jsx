@@ -295,7 +295,7 @@ export default function VinculacionGraduandos({ actorId, navegar, estadoInicial 
             <DialogDescription>
               {modo === "corregir"
                 ? "La cuenta anterior pierde el acceso al confirmar. Las inscripciones, ceremonias y pagos permanecen donde están."
-                : "Elige una cuenta elegible y compara los identificadores. El servidor vuelve a autorizar la decisión."}
+                : "Elige la cuenta y comprueba que los datos sean de la misma persona."}
             </DialogDescription>
           </DialogHeader>
           {graduando && (

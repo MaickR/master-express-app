@@ -116,7 +116,7 @@ function EditorGasto({ actorId, operacion, cerrar, opciones, conectado }) {
       } else if (error instanceof ErrorSesion && error.estado === 409) {
         setIncierto(false);
         void cache.invalidateQueries({ queryKey: ['gastos', actorId] });
-        setAviso(error.aviso || 'El gasto cambió. Abre el registro vigente antes de continuar.');
+        setAviso(error.aviso || 'El gasto cambió. Ábrelo otra vez antes de continuar.');
       } else {
         setIncierto(true);
         setAviso('No se pudo confirmar la operación. Cuando tengas conexión, reintenta con los mismos datos.');
@@ -157,7 +157,7 @@ function EditorGasto({ actorId, operacion, cerrar, opciones, conectado }) {
         <DialogHeader className="pr-8 text-left">
           <DialogTitle>{titulo}</DialogTitle>
           <DialogDescription>{anulando
-            ? 'El gasto quedará en el historial y saldrá del total vigente.'
+            ? 'El gasto queda en el historial y deja de sumar en el total.'
             : 'Registra el importe en pesos colombianos y selecciona la relación si corresponde.'}</DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={guardar}>

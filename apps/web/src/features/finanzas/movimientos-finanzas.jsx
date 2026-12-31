@@ -24,7 +24,7 @@ export const apoyo = 'block text-xs font-normal text-muted-foreground';
 
 export function FalloConsulta({ consulta }) {
   const codigo = consulta.error?.estado;
-  const aviso = codigo === 429 ? 'Hay muchas consultas. Espera antes de volver a intentar.' : codigo === 404 ? 'El registro no está disponible en tu ámbito.' :
+  const aviso = codigo === 429 ? 'Hay muchas consultas. Espera antes de volver a intentar.' : codigo === 404 ? 'No tienes acceso a este registro.' :
     [401, 403, 419].includes(codigo) ? 'Revisa la sesión y los permisos de Finanzas.' :
     codigo === 422 ? 'Revisa los filtros de la consulta.' : 'No se pudo consultar la información. Revisa la conexión o intenta más tarde.';
   return <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-error-suave p-4 text-error">

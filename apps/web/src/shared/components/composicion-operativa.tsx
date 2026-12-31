@@ -51,8 +51,8 @@ export function EstadoOperativo({ children, tono = 'neutro', frase = false }: {
 
 /** Título de una tarjeta con su estado general arriba a la derecha, en la misma fila. */
 export function EncabezadoTarjeta({ children, estado, className }: { children: ReactNode; estado?: ReactNode; className?: string }) {
-  return <div className={cn('flex items-start justify-between gap-3', className)}>
-    <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">{children}</div>
+  return <div className={cn('flex flex-wrap items-start justify-between gap-x-3 gap-y-2', className)}>
+    <div className="min-w-0 flex-[1_1_9rem] [overflow-wrap:anywhere]">{children}</div>
     {estado}
   </div>;
 }

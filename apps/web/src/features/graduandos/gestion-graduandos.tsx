@@ -198,7 +198,7 @@ export default function GestionGraduandos({ actorId, contexto, etiquetasContexto
             </dl>
           </section>}
           <h3 className="font-semibold">Inscripciones autorizadas</h3>
-          {registros.isPending && <p role="status">Consultando inscripciones…</p>}
+          {registros.isPending && <p role="status">Buscando graduandos…</p>}
           {registros.isError && <p role="alert">{mensajeGraduandos(registros.error)}</p>}
           {datosRegistros?.data.length === 0 && <p>No hay inscripciones autorizadas.</p>}
           <ul className="space-y-2">{datosRegistros?.data.map(fila => <li key={fila.id} className="rounded-md border border-border p-3"><span className="block font-semibold">{fila.programa_academico || 'Sin programa académico'}</span>

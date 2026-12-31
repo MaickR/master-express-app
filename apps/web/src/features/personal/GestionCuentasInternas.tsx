@@ -223,7 +223,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
             onClick={() => { setFormulario(undefined); abrirGestion({ cuenta: cuentaEditada, vista: 'acceso' }); }}>Gestionar rol y permisos</button>}
           {cuentaEditada && <section className="space-y-3 border-t pt-4" aria-labelledby="editar-correo-titulo">
             <h3 className="font-semibold" id="editar-correo-titulo">Correo electrónico</h3>
-            <p className="break-words text-sm text-muted-foreground">Correo vigente · {cuentaEditada.correo}</p>
+            <p className="break-words text-sm text-muted-foreground">Correo actual · {cuentaEditada.correo}</p>
             {cuentaEditada.identificador_sin_buzon && <p className="text-sm text-muted-foreground">El titular cambia este identificador desde Mi perfil. No se envía un código porque la dirección no tiene buzón.</p>}
             {puedeCorregirCorreo && !cuentaEditada.identificador_sin_buzon && <>
               <p className="text-sm text-muted-foreground">La persona lo cambia sola desde Mi perfil. Si perdió el correo, cámbialo tú y escribe el motivo.</p>
@@ -415,7 +415,7 @@ export default function GestionCuentasInternas({ actorId }: { actorId: number })
             <h3 className="font-semibold">Clasificación del identificador</h3>
             <p className="text-sm text-muted-foreground">{gestion.cuenta.identificador_sin_buzon
               ? 'El identificador no tiene buzón. El titular lo cambia desde Mi perfil y la recuperación es una contraseña temporal.'
-              : 'Sin clasificación explícita. El correo conserva la verificación y la recuperación vigentes.'}</p>
+              : 'Este correo sirve para verificar la cuenta y recuperar la contraseña.'}</p>
             <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => {
               const marcar = !gestion.cuenta.identificador_sin_buzon;
               confirmarAccion({

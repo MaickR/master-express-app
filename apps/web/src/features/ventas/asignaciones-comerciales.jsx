@@ -62,7 +62,7 @@ export default function AsignacionesComerciales({ actorId, contexto }) {
     <EncabezadoOperativo ayuda={<AyudaModulo id="asignaciones" />} titulo="Asignaciones de vendedores" icono={Link2}
       descripcion="Define qué vendedores atenderán comercialmente a los graduandos inscritos en cada ceremonia." />
     {consulta.isError && <p role="alert">La consulta de asignaciones no está disponible. <Button onClick={() => consulta.refetch()}>Reintentar</Button></p>}
-    {(consulta.isPending || consulta.isPlaceholderData) && <p role="status">Consultando inscripciones…</p>}
+    {(consulta.isPending || consulta.isPlaceholderData) && <p role="status">Buscando graduandos…</p>}
     <section className="space-y-3 rounded-xl border bg-card p-4">
     <h3 className="font-semibold">Contexto de la inscripción</h3>
     <form aria-label="Filtrar inscripciones" className="panel-filtros !border-0 !p-0" {...formulario} onChange={cambiarFiltros}>

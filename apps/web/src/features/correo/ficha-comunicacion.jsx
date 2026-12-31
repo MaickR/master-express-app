@@ -6,9 +6,9 @@ import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
 
 export default function FichaComunicacion({ titulo, estado, tono, fecha, referencia, correo, detalle, acciones }) {
   return <article className="flex min-w-0 flex-col rounded-xl border bg-card">
-    <header className="flex items-start gap-3 p-4">
+    <header className="flex flex-wrap items-start gap-3 p-4">
       <span className="panel-indicador__icono shrink-0"><Mail aria-hidden="true" className="size-4" /></span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_9rem]">
         <h4 className="break-words font-heading font-semibold">{titulo}</h4>
       </div>
       <EstadoOperativo tono={tono}>{estado}</EstadoOperativo>

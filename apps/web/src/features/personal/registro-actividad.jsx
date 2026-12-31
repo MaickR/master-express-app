@@ -42,7 +42,7 @@ const acciones = {
   aprobada: 'Aprobó la solicitud', rechazada: 'No aprobó la solicitud',
   'otp_registro-institucion': 'Procesó la verificación institucional', 'otp_registro-graduando': 'Procesó la verificación del graduando',
   'otp_cambio-contrasena': 'Procesó el código para cambiar la contraseña',
-  'otp_autorizar-cambio-correo': 'Procesó la autorización del correo vigente',
+  'otp_autorizar-cambio-correo': 'Autorizó el cambio desde su correo actual',
   'otp_cambio-correo': 'Procesó la verificación del correo nuevo', recuperacion: 'Procesó la recuperación de contraseña',
 };
 const resultados = {

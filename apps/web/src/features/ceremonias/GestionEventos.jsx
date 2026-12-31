@@ -308,7 +308,7 @@ function TarjetaEvento({ evento, hoy, clave, catalogo, conectado, navegar, regre
                         <div><dt className="font-semibold">Lugar o auditorio</dt><dd>{ceremonia.lugar ?? 'Sin registrar'}</dd></div>
                         <div><dt className="font-semibold">Graduandos previstos</dt><dd>{ceremonia.graduandos_previstos ?? 'Sin registrar'}</dd></div>
                         {ceremonia.programas_previstos && <div><dt className="font-semibold">Grados o programas previstos</dt><dd>{ceremonia.programas_previstos}</dd></div>}
-                        <div><dt className="font-semibold">Responsable operativo de la ceremonia</dt><dd>{ceremonia.responsable ?? 'Sin registrar'}</dd></div>
+                        <div><dt className="font-semibold">Responsable de la ceremonia</dt><dd>{ceremonia.responsable ?? 'Sin registrar'}</dd></div>
                         {ceremonia.observaciones && <div><dt className="font-semibold">Observaciones de la ceremonia</dt><dd className="whitespace-pre-wrap">{ceremonia.observaciones}</dd></div>}
                       </>}
                     </dl>
@@ -359,7 +359,7 @@ function InscritosCeremonia({ ceremoniaId, clave }) {
   });
   return <div className="space-y-2 border-t border-primary/25 pt-3 text-sm">
     <h4 className="font-semibold">Graduandos inscritos</h4>
-    {consulta.isPending && <p role="status">Consultando inscripciones…</p>}
+    {consulta.isPending && <p role="status">Buscando graduandos…</p>}
     {consulta.isError && <p role="alert">{mensajeGraduandos(consulta.error)} <Button type="button" variant="outline"
       onClick={() => consulta.refetch()}>Reintentar</Button></p>}
     {consulta.data && <>
