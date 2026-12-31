@@ -36,7 +36,7 @@ class ProduccionTaller
     /** @var list<string> Filtros de Producción. El vacío muestra lo vigente. */
     public const VISTAS = ['', 'pendiente', 'listas', 'revision', 'riesgo', 'sin_estimacion', 'cerrados'];
 
-    public function __construct(private readonly ClaveDeInscripcion $claves) {}
+    public function __construct(private readonly ClaveDeInscripcion $claves, private readonly AmbitoTaller $ambito) {}
 
     /** @param array<string, mixed> $datos */
     public function crearArticulo(User $actor, string $intencion, array $datos): array
@@ -136,10 +136,12 @@ class ProduccionTaller
             $necesidad = DB::table('necesidades_preparacion')->where('ceremonia_id', $ceremonia)->lockForUpdate()->first();
             if ($necesidad === null) {
                 $necesidadId = DB::table('necesidades_preparacion')->insertGetId([
-                    'ceremonia_id' => $ceremonia, 'created_at' => $ahora, 'updated_at' => $ahora,
+                    'ceremonia_id' => $ceremonia, 'revision' => 1, 'revision_vista' => 1, 'enviado_por' => $cuenta->id, 'enviado_en' => $ahora,
+                    'programacion_vista' => json_encode($this->ambito->programacion($ceremonia), JSON_THROW_ON_ERROR), 'created_at' => $ahora, 'updated_at' => $ahora,
                 ]);
             } else {
                 $necesidadId = (int) $necesidad->id;
+                $this->ambito->cambiarPedido($necesidadId);
             }
             $finalidad = trim($datos['finalidad']);
             $claveArticulo = $articulo === null ? 0 : (int) $articulo->id;
@@ -254,6 +256,7 @@ class ProduccionTaller
             }
             $this->revision((int) $fila->id, $revision, $anterior, $cantidad, 'confirmado', 'confirmado', $cuenta->id, $causa, null);
             $this->exigirInvariante((int) $fila->id);
+            $this->ambito->cambiarPedido((int) $fila->necesidad_id);
 
             return $this->constanciaDe((int) $fila->id, 'Quedó guardado: se necesitan '.$cantidad.'. Lo que ya hiciste se conserva.', [
                 'trabajo' => $this->proyeccion((int) $fila->id, false),
@@ -305,6 +308,7 @@ class ProduccionTaller
             'trabajo_abierto' => $confirmada ? 1 : 0, 'revision' => $revision, 'updated_at' => now(),
         ]);
         $this->revision((int) $fila->id, $revision, null, $cantidad, (string) $fila->estado, $estado, $cuenta->id, $causa, null);
+        $this->ambito->cambiarPedido((int) $fila->necesidad_id);
         if ($confirmada) {
             $this->exigirInvariante((int) $fila->id);
         }
@@ -326,12 +330,10 @@ class ProduccionTaller
             $recurso = DB::table('capacidades_preparacion')->where('id', $capacidad)->lockForUpdate()->first();
             abort_if($recurso === null, 404);
             $propia = (int) $recurso->creado_por === (int) $cuenta->id;
-            $enAmbito = DB::table('capacidades_renglon as vinculo')
+            $enAmbito = $this->ambito->visibles(DB::table('capacidades_renglon as vinculo')
                 ->join('renglones_preparacion as otro', 'otro.id', '=', 'vinculo.renglon_id')
-                ->join('necesidades_preparacion as necesidad', 'necesidad.id', '=', 'otro.necesidad_id')
-                ->join('concesiones_taller as concesion', 'concesion.ceremonia_id', '=', 'necesidad.ceremonia_id')
-                ->where('vinculo.capacidad_id', $recurso->id)->where('concesion.cuenta_id', $cuenta->id)
-                ->where('concesion.marca_vigente', 1)->exists();
+                ->join('necesidades_preparacion as necesidad', 'necesidad.id', '=', 'otro.necesidad_id'), $cuenta->id, 'necesidad.ceremonia_id')
+                ->where('vinculo.capacidad_id', $recurso->id)->exists();
             abort_unless($propia || $enAmbito, 404);
             if ($recurso->unidad_normalizada !== $articulo->unidad_normalizada) {
                 abort(422, 'Ese recurso no usa la misma unidad de esta prenda.');
@@ -418,6 +420,7 @@ class ProduccionTaller
             ]);
             $this->revision((int) $fila->id, $revision, (int) $fila->cantidad_confirmada, (int) $fila->cantidad_confirmada, 'confirmado', 'confirmado', $cuenta->id, 'Se asignó cobertura individual sin aumentar la cantidad.', ['registros' => $registros, 'cantidad' => $cantidad]);
             $this->exigirInvariante((int) $fila->id);
+            $this->ambito->cambiarPedido((int) $fila->necesidad_id);
 
             return $this->constanciaDe((int) $fila->id, ($cantidad === 1 ? 'Se asignó 1' : 'Se asignaron '.$cantidad).' a graduandos. El total de prendas no cambió.', [
                 'trabajo' => $this->proyeccion((int) $fila->id, false),
@@ -492,6 +495,7 @@ class ProduccionTaller
                 'correccion' => $accion, 'registro' => $registro, 'anterior' => $anterior, 'nueva' => $nueva,
             ]);
             $this->exigirInvariante((int) $fila->id);
+            $this->ambito->cambiarPedido((int) $fila->necesidad_id);
 
             return $this->constanciaDe((int) $fila->id, $resumen, ['trabajo' => $this->proyeccion((int) $fila->id, false)]);
         });
@@ -682,11 +686,9 @@ class ProduccionTaller
         $this->exigirLectura($actor);
         $this->exigirAlgunaConcesionLectura($actor->id);
         $propias = DB::table('capacidades_preparacion')->where('creado_por', $actor->id)->pluck('id');
-        $vinculadas = DB::table('capacidades_renglon as vinculo')
+        $vinculadas = $this->ambito->visibles(DB::table('capacidades_renglon as vinculo')
             ->join('renglones_preparacion as renglon', 'renglon.id', '=', 'vinculo.renglon_id')
-            ->join('necesidades_preparacion as necesidad', 'necesidad.id', '=', 'renglon.necesidad_id')
-            ->join('concesiones_taller as concesion', 'concesion.ceremonia_id', '=', 'necesidad.ceremonia_id')
-            ->where('concesion.cuenta_id', $actor->id)->where('concesion.marca_vigente', 1)
+            ->join('necesidades_preparacion as necesidad', 'necesidad.id', '=', 'renglon.necesidad_id'), $actor->id, 'necesidad.ceremonia_id')
             ->pluck('vinculo.capacidad_id');
         $ids = $propias->merge($vinculadas)->unique()->values();
         if ($ids->isEmpty()) {
@@ -876,8 +878,7 @@ class ProduccionTaller
         }
         // * Las operaciones de inventario también exigen que la ubicación siga autorizada.
         if ($fila->ubicacion_id !== null) {
-            abort_if(DB::table('concesiones_ubicacion_taller')->where('cuenta_id', $cuenta->id)->where('ubicacion_id', $fila->ubicacion_id)
-                ->where('marca_vigente', 1)->where('vigente_desde', '<=', now())->doesntExist(), 404);
+            abort_unless($this->ambito->usaUbicacion($cuenta->id, (int) $fila->ubicacion_id), 404);
         }
         $constancia = json_decode($fila->constancia, true, 512, JSON_THROW_ON_ERROR);
         $constancia['recuperada'] = true;
@@ -908,16 +909,7 @@ class ProduccionTaller
     {
         $this->exigirLectura($actor);
         $this->exigirConcesionLectura($actor->id, $ceremonia);
-        $filas = DB::table('concesiones_taller as concesion')
-            ->join('users as cuenta', 'cuenta.id', '=', 'concesion.cuenta_id')
-            ->join('rol_user', 'rol_user.user_id', '=', 'cuenta.id')
-            ->join('roles', 'roles.id', '=', 'rol_user.rol_id')
-            ->where('concesion.ceremonia_id', $ceremonia)
-            ->where('concesion.marca_vigente', 1)
-            ->where('cuenta.activa', true)
-            ->where('roles.codigo', 'inventario')
-            ->orderBy('cuenta.name')->orderBy('cuenta.id')
-            ->distinct()
+        $filas = $this->ambito->cuentasDe($ceremonia)->orderBy('cuenta.name')->orderBy('cuenta.id')
             ->get(['cuenta.id', 'cuenta.name']);
 
         return ['data' => $filas->map(fn ($fila) => ['id' => (int) $fila->id, 'nombre' => $fila->name])->all()];
@@ -1156,8 +1148,7 @@ class ProduccionTaller
     {
         $salidas = DB::table('salidas_taller')->where('registro_id', $registro)->groupBy('renglon_id', 'tipo')
             ->selectRaw('renglon_id, tipo, SUM(cantidad) as total, MAX(created_at) as ultima')->get();
-        $devueltas = DB::table('custodias_taller')->where('registro_id', $registro)->groupBy('renglon_id')
-            ->selectRaw('renglon_id, SUM(devueltas_aptas + devueltas_danadas + devueltas_inspeccion) as total')->pluck('total', 'renglon_id');
+        $devueltas = $this->devueltasPor('renglon_id', fn ($salidas) => $salidas->where('salida.registro_id', $registro));
 
         return array_map(function (array $prenda) use ($salidas, $devueltas): array {
             $propias = $salidas->where('renglon_id', $prenda['renglon_id']);
@@ -1198,7 +1189,7 @@ class ProduccionTaller
                 'ya_hechas' => (int) $yaHechas,
                 'apartadas' => (int) DB::table('apartados_taller')->whereIn('ceremonia_id', $ceremonias)->sum('pendientes'),
                 'prestadas' => (int) DB::table('custodias_taller')->whereIn('ceremonia_id', $ceremonias)
-                    ->selectRaw('COALESCE(SUM(prestadas - devueltas_aptas - devueltas_danadas - devueltas_inspeccion), 0) as total')->value('total'),
+                    ->selectRaw('COALESCE(SUM(prestadas - devueltas_aptas - devueltas_danadas - devueltas_inspeccion - perdidas), 0) as total')->value('total'),
             ],
         ];
     }
@@ -1339,49 +1330,22 @@ class ProduccionTaller
 
     private function exigirConcesion(int $cuenta, int $ceremonia): void
     {
-        abort_if($this->concesion($cuenta, $ceremonia, true) === null, 404);
+        abort_unless($this->ambito->veCeremonia($cuenta, $ceremonia, true), 404);
     }
 
     private function exigirConcesionLectura(int $cuenta, int $ceremonia): void
     {
-        abort_if($this->concesion($cuenta, $ceremonia, false) === null, 404);
+        abort_unless($this->ambito->veCeremonia($cuenta, $ceremonia), 404);
     }
 
     private function exigirAlgunaConcesion(int $cuenta): void
     {
-        abort_if($this->algunaConcesion($cuenta, true) === null, 403, 'Tu cuenta no tiene una ceremonia autorizada.');
+        abort_unless($this->ambito->veAlguna($cuenta, true), 403, 'Tu cuenta no tiene una ceremonia autorizada.');
     }
 
     private function exigirAlgunaConcesionLectura(int $cuenta): void
     {
-        abort_if($this->algunaConcesion($cuenta, false) === null, 403, 'Tu cuenta no tiene una ceremonia autorizada.');
-    }
-
-    private function concesion(int $cuenta, int $ceremonia, bool $bloquear): ?object
-    {
-        $consulta = DB::table('concesiones_taller')
-            ->where('cuenta_id', $cuenta)->where('ceremonia_id', $ceremonia)->where('marca_vigente', 1)
-            ->where('vigente_desde', '<=', now())
-            ->where(fn ($vigencia) => $vigencia->whereNull('vigente_hasta')->orWhere('vigente_hasta', '>', now()))
-            ->orderBy('id');
-        if ($bloquear) {
-            $consulta->lockForUpdate();
-        }
-
-        return $consulta->first();
-    }
-
-    private function algunaConcesion(int $cuenta, bool $bloquear): ?object
-    {
-        $consulta = DB::table('concesiones_taller')->where('cuenta_id', $cuenta)->where('marca_vigente', 1)
-            ->where('vigente_desde', '<=', now())
-            ->where(fn ($vigencia) => $vigencia->whereNull('vigente_hasta')->orWhere('vigente_hasta', '>', now()))
-            ->orderBy('id');
-        if ($bloquear) {
-            $consulta->lockForUpdate();
-        }
-
-        return $consulta->first();
+        abort_unless($this->ambito->veAlguna($cuenta), 403, 'Tu cuenta no tiene una ceremonia autorizada.');
     }
 
     private function visible(User $actor, int $renglon): void
@@ -1415,14 +1379,7 @@ class ProduccionTaller
 
     private function concedidas($consulta, User $actor)
     {
-        return $consulta->whereExists(function ($concesion) use ($actor): void {
-            $concesion->selectRaw('1')->from('concesiones_taller as concesion')
-                ->whereColumn('concesion.ceremonia_id', 'ceremonia.id')
-                ->where('concesion.cuenta_id', $actor->id)
-                ->where('concesion.marca_vigente', 1)
-                ->where('concesion.vigente_desde', '<=', now())
-                ->where(fn ($vigencia) => $vigencia->whereNull('concesion.vigente_hasta')->orWhere('concesion.vigente_hasta', '>', now()));
-        });
+        return $this->ambito->visibles($consulta, $actor->id);
     }
 
     /** @return array<string, mixed>|null */
@@ -1554,9 +1511,7 @@ class ProduccionTaller
         }
         $salidas = DB::table('salidas_taller')->where('renglon_id', $renglon)->whereNotNull('registro_id')
             ->groupBy('registro_id', 'tipo')->selectRaw('registro_id, tipo, SUM(cantidad) as total')->get();
-        $devueltas = DB::table('custodias_taller')->where('renglon_id', $renglon)->whereNotNull('registro_id')
-            ->groupBy('registro_id')->selectRaw('registro_id, SUM(devueltas_aptas + devueltas_danadas + devueltas_inspeccion) as total')
-            ->pluck('total', 'registro_id');
+        $devueltas = $this->devueltasPor('registro_id', fn ($salidas) => $salidas->where('salida.renglon_id', $renglon));
 
         return array_map(function (array $persona) use ($salidas, $devueltas): array {
             $propias = $salidas->where('registro_id', $persona['registro_id']);
@@ -1567,6 +1522,18 @@ class ProduccionTaller
                 'devueltas' => (int) ($devueltas[$persona['registro_id']] ?? 0),
             ];
         }, $asignaciones);
+    }
+
+    /** De un préstamo de toda la ceremonia no se sabe quién devolvió cada una: cuentan para la persona cuando ya no falta ninguna. */
+    private function devueltasPor(string $columna, callable $filtro)
+    {
+        $vueltas = 'custodia.devueltas_aptas + custodia.devueltas_danadas + custodia.devueltas_inspeccion';
+        $consulta = DB::table('salidas_taller as salida')->join('custodias_taller as custodia', 'custodia.id', '=', 'salida.custodia_id')->whereNotNull('salida.registro_id');
+        $filtro($consulta);
+
+        return $consulta->groupBy('salida.'.$columna)
+            ->selectRaw("salida.{$columna}, SUM(IF(custodia.registro_id IS NOT NULL, {$vueltas}, IF({$vueltas} + custodia.perdidas >= custodia.prestadas, salida.cantidad, 0))) as total")
+            ->pluck('total', $columna);
     }
 
     private function proyectarFila(object $fila, array $cubiertas, array $avisos, array $estimacion, bool $conPersonas, ?array $recurso = null): array
@@ -1716,7 +1683,7 @@ class ProduccionTaller
     }
 
     /** @return array<string, mixed> */
-    private function corte(int $ceremonia): array
+    public function corte(int $ceremonia): array
     {
         $fila = DB::table('ceremonias as ceremonia')
             ->join('eventos as evento', 'evento.id', '=', 'ceremonia.evento_id')
@@ -1956,13 +1923,7 @@ class ProduccionTaller
         if ($responsable === null) {
             return null;
         }
-        $vigente = DB::table('users as cuenta')
-            ->join('rol_user', 'rol_user.user_id', '=', 'cuenta.id')
-            ->join('roles', 'roles.id', '=', 'rol_user.rol_id')
-            ->join('concesiones_taller as concesion', 'concesion.cuenta_id', '=', 'cuenta.id')
-            ->where('cuenta.id', $responsable)->where('cuenta.activa', true)->where('roles.codigo', 'inventario')
-            ->where('concesion.ceremonia_id', $ceremonia)->where('concesion.marca_vigente', 1)
-            ->exists();
+        $vigente = $this->ambito->cuentasDe($ceremonia)->where('cuenta.id', $responsable)->exists();
         if (! $vigente) {
             throw ValidationException::withMessages(['responsable_id' => 'Elige a una persona de Taller autorizada en esta ceremonia.']);
         }
@@ -2056,7 +2017,7 @@ class ProduccionTaller
         ];
     }
 
-    private function exigirInvariante(int $renglon): void
+    public function exigirInvariante(int $renglon): void
     {
         $fila = DB::table('renglones_preparacion')->where('id', $renglon)->first();
         $saldos = $this->saldosDe($fila);
@@ -2120,7 +2081,7 @@ class ProduccionTaller
     }
 
     /** @return array{nombres: array<string, int>, programas: array<string, int>} */
-    private function coincidencias(int $ceremonia): array
+    public function coincidencias(int $ceremonia): array
     {
         $filas = DB::table('registros as registro')
             ->join('graduandos as graduando', 'graduando.id', '=', 'registro.graduando_id')
@@ -2139,7 +2100,7 @@ class ProduccionTaller
     }
 
     /** @param array{nombres: array<string, int>, programas: array<string, int>} $coincidencias */
-    private function coincidencia(object $fila, array $coincidencias): string
+    public function coincidencia(object $fila, array $coincidencias): string
     {
         $par = $coincidencias['programas'][$this->claves->par($fila->nombre_completo, (string) $fila->programa_academico)] ?? 1;
         $nombre = $coincidencias['nombres'][$this->claves->plegar($fila->nombre_completo)] ?? 1;
@@ -2161,7 +2122,7 @@ class ProduccionTaller
         return $sumas;
     }
 
-    private function revision(int $renglon, int $revision, ?int $anterior, ?int $nueva, ?string $estadoAnterior, string $estadoNuevo, int $actor, string $causa, ?array $detalle): void
+    public function revision(int $renglon, int $revision, ?int $anterior, ?int $nueva, ?string $estadoAnterior, string $estadoNuevo, int $actor, string $causa, ?array $detalle): void
     {
         DB::table('revisiones_preparacion')->insert([
             'renglon_id' => $renglon, 'revision' => $revision, 'cantidad_anterior' => $anterior, 'cantidad_nueva' => $nueva,

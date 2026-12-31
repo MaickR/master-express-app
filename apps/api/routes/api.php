@@ -31,7 +31,9 @@ use App\Http\Controllers\PagosGastosController;
 use App\Http\Controllers\PagosGraduandoController;
 use App\Http\Controllers\PagosReportadosController;
 use App\Http\Controllers\PaquetesController;
+use App\Http\Controllers\PedidosTallerController;
 use App\Http\Controllers\PeticionesController;
+use App\Http\Controllers\PreparacionTallerController;
 use App\Http\Controllers\ProduccionTallerController;
 use App\Http\Controllers\RegistrosController;
 use App\Http\Controllers\ReportesOperativosController;
@@ -170,6 +172,38 @@ Route::middleware(['auth:web', 'throttle:30,1,taller-administracion:'])->prefix(
     Route::get('/produccion', [ProduccionTallerController::class, 'supervision']);
     Route::get('/produccion/{renglon}', [ProduccionTallerController::class, 'supervisionDetalle'])->whereNumber('renglon');
     Route::get('/eventos/{evento}/trabajo', [ProduccionTallerController::class, 'trabajoDeEvento'])->whereNumber('evento');
+});
+// * Pedidos de prendas: contadores propios, y mirar no gasta el cupo de guardar.
+Route::middleware(['auth:web', 'throttle:120,1,taller-pedidos-lectura:'])->prefix('administracion/taller')->controller(PedidosTallerController::class)->group(function (): void {
+    Route::get('/pedidos', 'listar');
+    Route::get('/pedidos/{ceremonia}', 'detalle')->whereNumber('ceremonia');
+    Route::get('/tablero', 'produccion');
+    Route::get('/bodega', 'bodega');
+    Route::get('/componentes', 'componentes');
+    Route::get('/personas', 'personas');
+    Route::get('/personas/ceremonias', 'ceremoniasParaPersonas');
+});
+Route::middleware(['auth:web', 'throttle:60,1,taller-pedidos-registro:'])->prefix('administracion/taller')->controller(PedidosTallerController::class)->group(function (): void {
+    Route::post('/pedidos/{ceremonia}', 'guardar')->whereNumber('ceremonia');
+    Route::post('/bodega/conteos', 'contar');
+    Route::post('/prendas', 'agregarPrenda');
+    Route::post('/componentes', 'relacionar');
+    Route::post('/personas/{cuenta}/alcance', 'alcance')->whereNumber('cuenta');
+});
+Route::middleware(['auth:web', 'throttle:120,1,taller-preparacion-lectura:'])->prefix('taller')->controller(PreparacionTallerController::class)->group(function (): void {
+    Route::get('/tablero', 'tablero');
+    Route::get('/bodega', 'bodega');
+});
+Route::middleware(['auth:web', 'throttle:60,1,taller-preparacion-registro:'])->prefix('taller')->controller(PreparacionTallerController::class)->group(function (): void {
+    Route::post('/pedidos/{ceremonia}/visto', 'visto')->whereNumber('ceremonia');
+    Route::post('/pedidos/{ceremonia}/entrega', 'entrega')->whereNumber('ceremonia');
+    Route::post('/pedidos/{ceremonia}/recepcion', 'recepcion')->whereNumber('ceremonia');
+    Route::post('/pedidos/{ceremonia}/faltantes', 'faltante')->whereNumber('ceremonia');
+    Route::post('/pedidos/renglones/{renglon}/terminadas', 'terminadas')->whereNumber('renglon');
+    Route::post('/pedidos/renglones/{renglon}/correccion', 'correccion')->whereNumber('renglon');
+    Route::post('/bodega/conteos', 'contar');
+    Route::post('/bodega/arreglos', 'arreglo');
+    Route::post('/bodega/bajas', 'baja');
 });
 Route::get('/administracion/actividad', ActividadAdministrativaController::class)->middleware(['auth:web', 'throttle:60,1,actividad:']);
 Route::get('/mi-institucion', [PortalController::class, 'contextos'])->middleware(['auth:web', 'throttle:120,1,institucion-portal:'])->name('mi-institucion');

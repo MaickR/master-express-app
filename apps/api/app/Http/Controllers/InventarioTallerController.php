@@ -263,7 +263,7 @@ class InventarioTallerController extends Controller
             'ubicacion' => ['nullable', 'integer', 'min:1'],
             'ceremonia' => ['nullable', 'integer', 'min:1'],
             'articulo' => ['nullable', 'integer', 'min:1'],
-            'tipo' => ['nullable', 'in:conteo_inicial,entrada_material,entrada_prendas,entrada_produccion,consumo,apartado,liberacion,entrega,prestamo,devolucion,dano,inspeccion'],
+            'tipo' => ['nullable', 'in:conteo_inicial,entrada_material,entrada_prendas,entrada_produccion,consumo,apartado,liberacion,entrega,prestamo,devolucion,dano,inspeccion,ajuste,arreglo,baja,perdida'],
             'q' => ['nullable', 'string', 'max:120'],
             'page' => ['nullable', 'integer', 'between:1,100000'],
         ]);

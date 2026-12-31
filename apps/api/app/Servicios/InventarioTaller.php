@@ -23,11 +23,11 @@ use Illuminate\Validation\ValidationException;
  */
 class InventarioTaller
 {
-    private const UNIDAD = 'pieza';
+    public const UNIDAD = 'pieza';
 
     private const MAXIMO = 100000;
 
-    public function __construct(private readonly ClaveDeInscripcion $claves) {}
+    public function __construct(private readonly ClaveDeInscripcion $claves, private readonly AmbitoTaller $ambito) {}
 
     // ---------------------------------------------------------------- Lectura de Taller
 
@@ -38,7 +38,7 @@ class InventarioTaller
 
         return [
             'generado_en' => now()->toIso8601String(),
-            'data' => $this->ubicacionesDe($actor->id)->map(fn ($fila) => [
+            'data' => $this->ambito->ubicaciones($actor->id)->map(fn ($fila) => [
                 'id' => (int) $fila->id,
                 'nombre' => $fila->nombre,
                 'descripcion' => $fila->descripcion,
@@ -64,7 +64,7 @@ class InventarioTaller
     public function movimientos(User $actor, array $filtros): array
     {
         $this->exigirOperador($actor);
-        $ubicaciones = $this->ubicacionesDe($actor->id)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $ubicaciones = $this->ambito->ubicaciones($actor->id)->pluck('id')->map(fn ($id) => (int) $id)->all();
         if (isset($filtros['ubicacion'])) {
             $ubicaciones = array_values(array_intersect($ubicaciones, [(int) $filtros['ubicacion']]));
         }
@@ -76,7 +76,7 @@ class InventarioTaller
     {
         $this->exigirOperador($actor);
         $fila = $this->consultaMovimientos()->where('movimiento.id', $movimiento)->first();
-        abort_if($fila === null || $this->concesionUbicacion($actor->id, (int) $fila->ubicacion_id, false) === null, 404);
+        abort_if($fila === null || ! $this->ambito->usaUbicacion($actor->id, (int) $fila->ubicacion_id), 404);
 
         return ['generado_en' => now()->toIso8601String(), 'data' => $this->proyectarMovimiento($fila)];
     }
@@ -85,7 +85,7 @@ class InventarioTaller
     public function custodias(User $actor, array $filtros): array
     {
         $this->exigirOperador($actor);
-        $ubicaciones = $this->ubicacionesDe($actor->id)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $ubicaciones = $this->ambito->ubicaciones($actor->id)->pluck('id')->map(fn ($id) => (int) $id)->all();
         if (isset($filtros['ubicacion'])) {
             $ubicaciones = array_values(array_intersect($ubicaciones, [(int) $filtros['ubicacion']]));
         }
@@ -99,7 +99,7 @@ class InventarioTaller
     public function incidencias(User $actor, array $filtros): array
     {
         $this->exigirOperador($actor);
-        $ubicaciones = $this->ubicacionesDe($actor->id)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $ubicaciones = $this->ambito->ubicaciones($actor->id)->pluck('id')->map(fn ($id) => (int) $id)->all();
         if (isset($filtros['ubicacion'])) {
             $ubicaciones = array_values(array_intersect($ubicaciones, [(int) $filtros['ubicacion']]));
         }
@@ -114,9 +114,9 @@ class InventarioTaller
     public function ceremonia(User $actor, int $ceremonia): array
     {
         $this->exigirOperador($actor);
-        abort_if($this->concesionCeremonia($actor->id, $ceremonia, false) === null, 404);
+        abort_unless($this->ambito->veCeremonia($actor->id, $ceremonia), 404);
         $cancelada = $this->ceremoniaCancelada($ceremonia);
-        $ubicaciones = $this->ubicacionesDe($actor->id);
+        $ubicaciones = $this->ambito->ubicaciones($actor->id);
         $idsUbicacion = $ubicaciones->pluck('id')->map(fn ($id) => (int) $id)->all();
 
         return [
@@ -137,7 +137,7 @@ class InventarioTaller
     public function salidasPosibles(User $actor, array $renglones): array
     {
         $this->exigirOperador($actor);
-        $ubicaciones = $this->ubicacionesDe($actor->id);
+        $ubicaciones = $this->ambito->ubicaciones($actor->id);
         if ($renglones === [] || $ubicaciones->isEmpty()) {
             return [];
         }
@@ -245,6 +245,8 @@ class InventarioTaller
             $porPersona = $salidasRenglon->whereNotNull('registro_id')->mapWithKeys(fn ($s) => [(int) $s->registro_id => (int) $s->total]);
             $devueltas = (int) $custodias->get($fila->id, collect())->sum(fn ($c) => $c->devueltas_aptas + $c->devueltas_danadas + $c->devueltas_inspeccion);
 
+            $perdidas = (int) $custodias->get($fila->id, collect())->sum('perdidas');
+
             return [
                 'id' => (int) $fila->id,
                 'revision' => (int) $fila->revision,
@@ -270,7 +272,7 @@ class InventarioTaller
                 'entregadas' => $entregadas,
                 'prestadas' => $prestadas,
                 'devueltas' => $devueltas,
-                'pendientes_devolucion' => $prestadas - $devueltas,
+                'pendientes_devolucion' => $prestadas - $devueltas - $perdidas,
                 'por_cubrir' => $porCubrir,
                 'disponibles' => $visibles,
                 'faltantes' => $porCubrir === 0 ? 0 : ($visibles === null ? null : max(0, $porCubrir - $visibles)),
@@ -785,13 +787,13 @@ class InventarioTaller
             $inspeccion > 0 ? $inspeccion.' por revisar' : null])->filter()->join(', ', ' y ');
     }
 
-    private function seHaceEnTaller(object $articulo): bool
+    public function seHaceEnTaller(object $articulo): bool
     {
         return in_array($articulo->modalidad, ['elaborado', 'personalizado'], true);
     }
 
     /** Lo que este trabajo puede tomar hoy de un lugar ya contado. Las personalizadas, solo las suyas. */
-    private function usables(object $renglon, object $articulo, object $existencia, int $ubicacion): int
+    public function usables(object $renglon, object $articulo, object $existencia, int $ubicacion): int
     {
         $libres = (int) $existencia->aptas - (int) $existencia->apartadas;
 
@@ -858,7 +860,7 @@ class InventarioTaller
                 $existencia = $this->existenciaBloqueada($articulo->id, $sitio->id);
                 $custodia = DB::table('custodias_taller')->where('id', $custodiaId)->lockForUpdate()->first();
                 abort_if((int) $custodia->revision !== (int) $datos['revision'], 409, 'Este préstamo cambió mientras registrabas. Revisa lo pendiente y vuelve a registrar.');
-                $pendiente = (int) $custodia->prestadas - (int) $custodia->devueltas_aptas - (int) $custodia->devueltas_danadas - (int) $custodia->devueltas_inspeccion;
+                $pendiente = (int) $custodia->prestadas - (int) $custodia->devueltas_aptas - (int) $custodia->devueltas_danadas - (int) $custodia->devueltas_inspeccion - (int) $custodia->perdidas;
                 $total = $aptas + $danadas + $inspeccion;
                 abort_if($total > $pendiente, 422, $pendiente === 0 ? 'Este préstamo ya se recibió completo.' : $this->plural($pendiente, 'Solo queda ', 'Solo quedan ').$pendiente.$this->plural($pendiente, ' prestada', ' prestadas').' por recibir.');
                 $this->actualizarExistencia($existencia, [
@@ -934,6 +936,8 @@ class InventarioTaller
             throw ValidationException::withMessages(['nombre' => 'Ya existe una ubicación con ese nombre.']);
         }
 
+        $this->ambito->autorizarLugar($id, $actor->id);
+
         return ['id' => $id, 'resumen' => 'Quedó creada la ubicación '.$nombre.'.'];
     }
 
@@ -953,6 +957,10 @@ class InventarioTaller
                 ]);
             } catch (UniqueConstraintViolationException) {
                 throw ValidationException::withMessages(['nombre' => 'Ya existe una ubicación con ese nombre.']);
+            }
+
+            if ($activa && ! $fila->activa) {
+                $this->ambito->autorizarLugar($ubicacion, $actor->id);
             }
 
             return ['id' => $ubicacion, 'resumen' => $activa ? 'Quedó guardada la ubicación.' : 'La ubicación quedó inactiva. Su historial se conserva y no admite movimientos nuevos.'];
@@ -1051,9 +1059,9 @@ class InventarioTaller
                 $ceremonia = $this->ceremoniaDe($fila);
             }
             if ($ceremonia !== null) {
-                abort_if($this->concesionCeremonia($cuenta->id, $ceremonia, true) === null, 404);
+                abort_unless($this->ambito->veCeremonia($cuenta->id, $ceremonia, true), 404);
             }
-            abort_if($this->concesionUbicacion($cuenta->id, $ubicacion, true) === null, 404);
+            abort_unless($this->ambito->usaUbicacion($cuenta->id, $ubicacion, true), 404);
             $sitio = DB::table('ubicaciones_taller')->where('id', $ubicacion)->first();
             abort_if($sitio === null, 404);
             $previa = DB::table('operaciones_taller')->where('actor_id', $cuenta->id)->where('intencion', $intencion)->lockForUpdate()->first();
@@ -1102,7 +1110,7 @@ class InventarioTaller
     }
 
     /** Se llama después de cambiar los saldos: cada movimiento guarda cómo quedó la bodega en ese paso. @param array<string, mixed> $extra */
-    private function movimientoNuevo(string $tipo, User $cuenta, object $articulo, object $sitio, int $existencia, int $cantidad, ?string $condicion, string $motivo, array $extra = []): array
+    public function movimientoNuevo(string $tipo, User $cuenta, object $articulo, object $sitio, int $existencia, int $cantidad, ?string $condicion, string $motivo, array $extra = []): array
     {
         return [
             'tipo' => $tipo, 'actor_id' => $cuenta->id, 'articulo_id' => $articulo->id, 'ubicacion_id' => $sitio->id,
@@ -1139,7 +1147,7 @@ class InventarioTaller
 
     // ---------------------------------------------------------------- Apoyos de escritura
 
-    private function articulo(int $id, bool $exigirActivo): object
+    public function articulo(int $id, bool $exigirActivo): object
     {
         $articulo = DB::table('articulos_taller')->where('id', $id)->first();
         abort_if($articulo === null, 404);
@@ -1149,7 +1157,7 @@ class InventarioTaller
         return $articulo;
     }
 
-    private function existencia(int $articulo, int $ubicacion, bool $crear): object
+    public function existencia(int $articulo, int $ubicacion, bool $crear): object
     {
         $fila = DB::table('existencias_taller')->where('articulo_id', $articulo)->where('ubicacion_id', $ubicacion)->lockForUpdate()->first();
         if ($fila === null && $crear) {
@@ -1162,7 +1170,7 @@ class InventarioTaller
         return $fila;
     }
 
-    private function existenciaContada(int $articulo, int $ubicacion, ?int $revision = null): object
+    public function existenciaContada(int $articulo, int $ubicacion, ?int $revision = null): object
     {
         $fila = $this->existencia($articulo, $ubicacion, false);
         abort_if($fila->conteo_inicial_en === null, 422, 'Esta prenda no se ha contado en este lugar. Cuenta primero cuántas hay.');
@@ -1187,7 +1195,7 @@ class InventarioTaller
     }
 
     /** @param array<string, int> $cambios */
-    private function actualizarExistencia(object $existencia, array $cambios): void
+    public function actualizarExistencia(object $existencia, array $cambios): void
     {
         foreach ($cambios as $columna => $valor) {
             abort_if($valor < 0, 422, 'La operación dejaría un saldo negativo.');
@@ -1289,45 +1297,9 @@ class InventarioTaller
         abort_unless($actor->puedeOperarTaller(), 403, 'Tu cuenta no tiene acceso a Taller.');
     }
 
-    private function concesionCeremonia(int $cuenta, int $ceremonia, bool $bloquear): ?object
-    {
-        $consulta = DB::table('concesiones_taller')
-            ->where('cuenta_id', $cuenta)->where('ceremonia_id', $ceremonia)->where('marca_vigente', 1)
-            ->where('vigente_desde', '<=', now())
-            ->where(fn ($vigencia) => $vigencia->whereNull('vigente_hasta')->orWhere('vigente_hasta', '>', now()))
-            ->orderBy('id');
-        if ($bloquear) {
-            $consulta->lockForUpdate();
-        }
-
-        return $consulta->first();
-    }
-
-    public function concesionUbicacion(int $cuenta, int $ubicacion, bool $bloquear): ?object
-    {
-        $consulta = DB::table('concesiones_ubicacion_taller')
-            ->where('cuenta_id', $cuenta)->where('ubicacion_id', $ubicacion)->where('marca_vigente', 1)
-            ->where('vigente_desde', '<=', now())->orderBy('id');
-        if ($bloquear) {
-            $consulta->lockForUpdate();
-        }
-
-        return $consulta->first();
-    }
-
-    private function ubicacionesDe(int $cuenta)
-    {
-        return DB::table('ubicaciones_taller as ubicacion')
-            ->join('concesiones_ubicacion_taller as concesion', 'concesion.ubicacion_id', '=', 'ubicacion.id')
-            ->where('concesion.cuenta_id', $cuenta)->where('concesion.marca_vigente', 1)->where('concesion.vigente_desde', '<=', now())
-            ->where('ubicacion.activa', true)
-            ->orderBy('ubicacion.nombre')->distinct()
-            ->get(['ubicacion.id', 'ubicacion.nombre', 'ubicacion.descripcion']);
-    }
-
     private function ubicacionLegible(int $cuenta, ?int $pedida): ?object
     {
-        $ubicaciones = $this->ubicacionesDe($cuenta);
+        $ubicaciones = $this->ambito->ubicaciones($cuenta);
         if ($pedida === null) {
             return $ubicaciones->first();
         }
@@ -1342,7 +1314,7 @@ class InventarioTaller
         return (int) DB::table('necesidades_preparacion')->where('id', $renglon->necesidad_id)->value('ceremonia_id');
     }
 
-    private function ceremoniaCancelada(int $ceremonia): bool
+    public function ceremoniaCancelada(int $ceremonia): bool
     {
         return DB::table('ceremonias as ceremonia')->join('eventos as evento', 'evento.id', '=', 'ceremonia.evento_id')
             ->where('ceremonia.id', $ceremonia)->whereNotNull('evento.cancelado_en')->exists();
@@ -1373,7 +1345,7 @@ class InventarioTaller
             ], 'page', (int) ($filtros['page'] ?? 1));
         $existencias = collect($pagina->items())->pluck('existencia_id')->filter()->map(fn ($id) => (int) $id)->all();
         $prestadas = $existencias === [] ? collect() : DB::table('custodias_taller')->whereIn('existencia_id', $existencias)
-            ->groupBy('existencia_id')->selectRaw('existencia_id, SUM(prestadas - devueltas_aptas - devueltas_danadas - devueltas_inspeccion) as total')
+            ->groupBy('existencia_id')->selectRaw('existencia_id, SUM(prestadas - devueltas_aptas - devueltas_danadas - devueltas_inspeccion - perdidas) as total')
             ->pluck('total', 'existencia_id');
 
         return [
@@ -1484,7 +1456,7 @@ class InventarioTaller
             ->join('ubicaciones_taller as ubicacion', 'ubicacion.id', '=', 'custodia.ubicacion_id')
             ->leftJoin('registros as registro', 'registro.id', '=', 'custodia.registro_id')
             ->leftJoin('graduandos as graduando', 'graduando.id', '=', 'registro.graduando_id')
-            ->whereRaw('custodia.prestadas > custodia.devueltas_aptas + custodia.devueltas_danadas + custodia.devueltas_inspeccion');
+            ->whereRaw('custodia.prestadas > custodia.devueltas_aptas + custodia.devueltas_danadas + custodia.devueltas_inspeccion + custodia.perdidas');
         $filtro($consulta);
 
         return $consulta->orderBy('custodia.id')->get([
@@ -1507,7 +1479,7 @@ class InventarioTaller
             'persona' => $fila->persona,
             'prestadas' => (int) $fila->prestadas,
             'devueltas' => (int) $fila->devueltas_aptas + (int) $fila->devueltas_danadas + (int) $fila->devueltas_inspeccion,
-            'pendientes' => (int) $fila->prestadas - (int) $fila->devueltas_aptas - (int) $fila->devueltas_danadas - (int) $fila->devueltas_inspeccion,
+            'pendientes' => (int) $fila->prestadas - (int) $fila->devueltas_aptas - (int) $fila->devueltas_danadas - (int) $fila->devueltas_inspeccion - (int) $fila->perdidas,
             'desde' => Carbon::parse($fila->created_at)->timezone('America/Bogota')->toIso8601String(),
         ];
     }
@@ -1542,7 +1514,7 @@ class InventarioTaller
     private function saldo(object $existencia): array
     {
         $prestadas = (int) DB::table('custodias_taller')->where('existencia_id', $existencia->id)
-            ->selectRaw('COALESCE(SUM(prestadas - devueltas_aptas - devueltas_danadas - devueltas_inspeccion), 0) as total')->value('total');
+            ->selectRaw('COALESCE(SUM(prestadas - devueltas_aptas - devueltas_danadas - devueltas_inspeccion - perdidas), 0) as total')->value('total');
 
         return [
             'aptas' => (int) $existencia->aptas,
@@ -1559,12 +1531,12 @@ class InventarioTaller
         return 'MI-'.str_pad((string) $id, 6, '0', STR_PAD_LEFT);
     }
 
-    private function retornable(object $articulo): bool
+    public function retornable(object $articulo): bool
     {
         return $articulo->modalidad === 'reutilizable' || (bool) ($articulo->reutilizable ?? false);
     }
 
-    private function nombreArticulo(object $articulo): string
+    public function nombreArticulo(object $articulo): string
     {
         $variante = trim((string) ($articulo->variante ?? ''));
 
@@ -1576,7 +1548,7 @@ class InventarioTaller
         return $cantidad.' '.$this->plural($cantidad, $singular, $plural);
     }
 
-    private function plural(int $cantidad, string $singular, string $plural): string
+    public function plural(int $cantidad, string $singular, string $plural): string
     {
         return $cantidad === 1 ? $singular : $plural;
     }
