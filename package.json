@@ -42,7 +42,7 @@
     "react": "^18.2.0",
     "react-day-picker": "^8.10.1",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^6.26.0",
+    "react-router-dom": "^7.18.8",
     "read-excel-file": "^9.3.32",
     "sonner": "^2.0.1",
     "tailwind-merge": "^3.0.2",
