@@ -281,6 +281,10 @@ class TallerFundacionTest extends CasoMySql
             'password' => 'Clave-taller-12',
         ]);
         $cuenta->roles()->attach(Rol::query()->whereIn('codigo', $roles)->pluck('id'));
+        // * Una cuenta de Taller ve todos los pedidos salvo que esté limitada. Estas pruebas miran el permiso por ceremonia.
+        if (in_array('inventario', $roles, true)) {
+            DB::table('alcances_taller')->insert(['cuenta_id' => $cuenta->id, 'limitada_por' => $cuenta->id]);
+        }
 
         return $cuenta->refresh();
     }

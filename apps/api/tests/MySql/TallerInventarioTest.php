@@ -851,6 +851,8 @@ class TallerInventarioTest extends CasoMySql
     {
         $this->actingAs($admin, 'web');
         $id = (int) $this->postJson('/api/administracion/taller/ubicaciones', ['nombre' => $nombre])->assertOk()->json('id');
+        // * Un lugar nuevo se autoriza solo a las cuentas limitadas. Estas pruebas miran el permiso lugar por lugar: parten sin él.
+        DB::table('concesiones_ubicacion_taller')->where('ubicacion_id', $id)->delete();
         $this->postJson('/api/administracion/taller/ubicaciones', ['nombre' => mb_strtoupper($nombre)])->assertUnprocessable();
 
         return $id;
@@ -944,6 +946,10 @@ class TallerInventarioTest extends CasoMySql
             'nombres' => ucfirst($partes[0]), 'apellidos' => 'Prueba', 'password' => 'Clave-taller-12',
         ]);
         $cuenta->roles()->attach(Rol::query()->whereIn('codigo', $roles)->pluck('id'));
+        // * Una cuenta de Taller ve todos los pedidos salvo que esté limitada. Estas pruebas miran el permiso por ceremonia.
+        if (in_array('inventario', $roles, true)) {
+            DB::table('alcances_taller')->insert(['cuenta_id' => $cuenta->id, 'limitada_por' => $cuenta->id]);
+        }
 
         return $cuenta->refresh();
     }

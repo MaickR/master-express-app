@@ -95,6 +95,7 @@ class ConcesionTallerConcurrenciaTest extends TestCase
             Ceremonia::query()->whereKey($ceremonia->id)->delete();
             Evento::query()->whereKey($evento->id)->delete();
             Institucion::query()->whereKey($institucion->id)->delete();
+            DB::table('alcances_taller')->whereIn('cuenta_id', $ids)->delete();
             DB::table('rol_user')->whereIn('user_id', $ids)->delete();
             DB::table('users')->whereIn('id', $ids)->delete();
         }
@@ -266,6 +267,9 @@ class ConcesionTallerConcurrenciaTest extends TestCase
             'name' => 'Carrera '.$rol, 'email' => Str::uuid().'@example.invalid', 'password' => 'Clave-carrera-12',
         ]);
         $cuenta->roles()->attach(Rol::query()->where('codigo', $rol)->firstOrFail()->id);
+        if ($rol === 'inventario') {
+            DB::table('alcances_taller')->insert(['cuenta_id' => $cuenta->id, 'limitada_por' => $cuenta->id]);
+        }
 
         return $cuenta->refresh();
     }
