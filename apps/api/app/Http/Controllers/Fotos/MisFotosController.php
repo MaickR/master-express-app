@@ -28,7 +28,8 @@ class MisFotosController extends Controller
 
     public function ver(Request $request, int $foto, string $version): RedirectResponse
     {
-        return redirect()->to($this->fotos->enlace($this->unida($request), $foto, $version))->withHeaders(self::SIN_CACHE);
+        // * Dirección relativa: el navegador sigue en el mismo sitio aunque la API esté detrás de otro servidor.
+        return redirect()->away($this->fotos->enlace($this->unida($request), $foto, $version))->withHeaders(self::SIN_CACHE);
     }
 
     public function descargar(Request $request, int $foto): JsonResponse

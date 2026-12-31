@@ -52,7 +52,7 @@ class ArchivosPrivadosTest extends TestCase
 
     public function test_un_pdf_comun_se_recibe(): void
     {
-        $pdf = $this->pdf("<< /Type /Catalog /Pages 2 0 R /OpenAction [3 0 R /Fit] >>");
+        $pdf = $this->pdf('<< /Type /Catalog /Pages 2 0 R /OpenAction [3 0 R /Fit] >>');
         $this->assertNull(RevisionDePdf::problema($pdf));
         $this->assertStringEndsWith('.pdf', ArchivosPrivados::guardarComprobante(base64_encode($pdf), 'comprobantes', 'imagen'));
     }

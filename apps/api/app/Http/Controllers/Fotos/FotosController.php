@@ -159,7 +159,8 @@ class FotosController extends Controller
         $foto = FotoDePersona::query()->with('foto')->find($asignacion)?->foto;
         abort_unless($foto?->estado === Foto::LISTA, 404, 'Esa foto ya no está.');
 
-        return redirect()->to(AlmacenDeFotos::enlace($foto->ruta($version)))->withHeaders(self::SIN_CACHE);
+        // * Dirección relativa: el navegador sigue en el mismo sitio aunque la API esté detrás de otro servidor.
+        return redirect()->away(AlmacenDeFotos::enlace($foto->ruta($version)))->withHeaders(self::SIN_CACHE);
     }
 
     public function abrirSubida(Request $request): JsonResponse

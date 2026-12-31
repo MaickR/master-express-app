@@ -2,6 +2,7 @@
 
 namespace App\Servicios;
 
+use App\Http\Requests\ReglasDeContacto;
 use App\Models\Ceremonia;
 use App\Models\Evento;
 use App\Models\Graduando;
@@ -106,6 +107,8 @@ class RevisarListado
             $errores['nombre'] = 'Falta el nombre.';
         } elseif (preg_match('/\d/', $fila['nombre']) === 1) {
             $errores['nombre'] = 'El nombre tiene números.';
+        } elseif (preg_match(ReglasDeContacto::NOMBRE_DE_PERSONA, $fila['nombre']) !== 1) {
+            $errores['nombre'] = 'El nombre tiene símbolos que no van.';
         } elseif (mb_strlen($fila['nombre']) > 255 || mb_strlen((string) $fila['nombres']) > 150 || mb_strlen((string) $fila['apellidos']) > 150) {
             $errores['nombre'] = 'El nombre es demasiado largo.';
         }

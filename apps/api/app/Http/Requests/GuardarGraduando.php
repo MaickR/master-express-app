@@ -38,7 +38,7 @@ class GuardarGraduando extends FormRequest
     {
         return [
             'graduando' => ['required', 'array:nombre_completo,correo,telefono,tipo_documento,numero_documento,operation_id,revision,confirmar_documento'],
-            'graduando.nombre_completo' => ['required', 'string', 'max:255', 'regex:/\p{L}/u'],
+            'graduando.nombre_completo' => ['required', 'string', 'max:255', 'regex:'.ReglasDeContacto::NOMBRE_DE_PERSONA],
             'graduando.correo' => ['nullable', 'string', 'email:rfc', 'max:254'],
             'graduando.telefono' => ReglasDeContacto::telefono(obligatorio: false),
             'graduando.tipo_documento' => ['nullable', 'required_with:graduando.numero_documento', 'in:'.implode(',', DocumentoDeIdentidad::TIPOS)],
