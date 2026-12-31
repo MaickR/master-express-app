@@ -18,6 +18,8 @@ El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habili
 | Resolver una revisión de identidad operativa | Implementado. Confirmar habilita la venta si hay documento. Corresponder no fusiona ni borra | Denegado | Denegado |
 | Consultar inscripciones asignadas y catálogo activo | Catálogo de gestión | Implementado, solo su asignación y eventos no cancelados | No es su flujo de venta |
 | Registrar venta de uno o varios paquetes, y su abono | Denegado en el alta de venta | Provisional, dentro del ámbito vigente. No fija precios ni confirma el recaudo | Denegado |
+| Anular una venta sin pagos | Con motivo, cualquiera | Con motivo, solo las suyas | Denegado |
+| Corregir un recibo sin confirmar | Denegado | Solo el que registró | Denegado. Avisa qué no coincide |
 | Confirmar recaudo en servidor | Denegado en esa ruta | Denegado | Provisional. Otra persona confirma |
 | Ver una venta fuera del ámbito vigente | Consulta global | Denegado | Consulta de Finanzas |
 | Consultar recibos y autoría histórica | Consulta comercial global, con autoría en el detalle histórico de venta | Recibos propios del ámbito. Sin modo histórico administrativo | Consulta comercial global, con autoría en el detalle histórico de venta |

@@ -191,7 +191,7 @@ class PagosDelPortal
         }
         abort_if($pedido?->estado === Pedido::CERRADO || $pedido?->estado === Pedido::VENCIDO, 409, 'Este pedido ya se cerró. Compra el paquete otra vez con el precio de ahora.');
         $ventaId = $pedido === null ? $datos['venta_id'] : $pedido->venta_id;
-        $venta = $ventaId === null ? null : DB::table('ventas')->where('id', $ventaId)->whereIn('registro_id', $this->portal->registros($cuenta)->select('id'))->first();
+        $venta = $ventaId === null ? null : DB::table('ventas')->whereNull('anulada_en')->where('id', $ventaId)->whereIn('registro_id', $this->portal->registros($cuenta)->select('id'))->first();
         abort_if($pedido === null && $venta === null, 404, PortalGraduando::NO_DISPONIBLE);
         $registro = Registro::query()->with('ceremonia.evento')->findOrFail($venta->registro_id ?? $pedido->registro_id);
 

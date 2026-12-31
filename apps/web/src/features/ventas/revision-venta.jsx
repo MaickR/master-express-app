@@ -18,6 +18,7 @@ import { idsCarrito, leerComercial, maximoPaquetesVenta, rutaVendedor, useConsul
 import { contenidoVenta, ErrorOperacion, lineasDe, mismaVenta, porResolver, prepararOperacion } from './sincronizar-borradores';
 import { EstadoConsulta } from './vistas-vendedor';
 import { rangoAbono, validarAbono } from './formulario-abono';
+import { CampoMedio } from './medio-de-pago';
 import ImportesVenta from './importes-venta';
 
 export function IdentidadVenta({ registro }) {
@@ -28,7 +29,7 @@ export function IdentidadVenta({ registro }) {
       <p>{[registro.institucion, registro.sede].filter(Boolean).join(' · ')}</p>
       <p>{registro.ceremonia} · {fechaColombiana(registro.fecha)} {horaColombiana(registro.hora)}</p>
       {registro.programa && <p className="text-muted-foreground">{registro.programa}</p>}
-      {registro.origen_operativo === 'provisional' && <p>Lo registró un vendedor y Administración todavía lo está revisando.</p>}
+      {registro.origen_operativo === 'provisional' && <p>Registro nuevo. Administración comprueba sus datos.</p>}
     </div>
   </div>;
 }
@@ -45,17 +46,19 @@ export function PaqueteVenta({ nombre, referencia, componentes }) {
   </div>;
 }
 
-export function ResultadoVenta({ ficha, nueva }) {
+export function ResultadoVenta({ ficha, nueva, estado }) {
   const titulo = useRef(null);
   useEffect(() => { titulo.current?.focus(); }, [ficha.id]);
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center gap-2">
       {nueva && <CheckCircle2 className="size-5" aria-hidden="true" />}
-      <h2 tabIndex={-1} ref={titulo} className="scroll-mt-24 font-heading text-lg font-semibold">{nueva ? 'Venta registrada' : 'Detalle de venta'}</h2>
-      <span className="text-sm text-muted-foreground">{fechaColombiana(ficha.created_at)}{ficha.folio ? ' · ' + ficha.folio : ''}</span>
+      <h2 tabIndex={-1} ref={titulo} className="scroll-mt-24 font-heading text-lg font-semibold">{nueva ? 'Venta registrada' : ficha.folio ?? 'Venta'}</h2>
+      {estado}
+      <span className="text-sm text-muted-foreground">{nueva && ficha.folio ? ficha.folio + ' · ' : ''}{fechaColombiana(ficha.created_at)}</span>
     </div>
     <div className="grid gap-4 md:grid-cols-2">
-      {ficha.inscripcion && <IdentidadVenta registro={ficha.inscripcion} />}
+      {ficha.inscripcion ? <IdentidadVenta registro={ficha.inscripcion} />
+        : ficha.nombre && <div className="flex min-w-0 items-start gap-3"><AvatarIniciales nombre={ficha.nombre} /><div className="min-w-0 break-words text-sm"><h3 className="font-heading text-lg font-semibold">{ficha.nombre}</h3><p>{ficha.ceremonia}</p></div></div>}
       <div className="space-y-4">{(ficha.lineas?.length ? ficha.lineas : [{
         nombre_paquete: ficha.nombre_paquete, referencia: ficha.referencia, componentes: ficha.componentes, precio_cop: ficha.precio_cop,
       }]).map(linea => <div key={linea.posicion ?? linea.paquete_id ?? linea.nombre_paquete} className="space-y-1">
@@ -190,7 +193,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
           abono: abono && !abono.resultado && abono.estado === 'borrador' ? abono.operationId : '',
         });
       } else if (fila.estado === 'borrador') {
-        mostrar.exito('Borrador guardado en este dispositivo.', 'Envíalo desde Operaciones pendientes.',
+        mostrar.exito('Guardamos la venta sin terminar', 'Búscala en Sin enviar cuando quieras seguir.',
           { duration: 4000 });
         navegar(rutaVendedor('pendientes'));
       } else if ([401, 403, 419].includes(fila.codigo)) {
@@ -200,14 +203,14 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
         avisar(['paquete_repetido', 'pago_en_camino'].includes(fila.motivo) ? fila.aviso : fila.aviso === 'Cambió la revisión del paquete.' ? 'El paquete cambió. Revisa el nuevo total antes de confirmar.'
           : fila.aviso === 'El evento de la inscripción fue cancelado.' ? 'La ceremonia fue cancelada.'
           : fila.aviso === 'Paquete no disponible.' ? 'El paquete ya no está disponible. Elige otro.'
-          : fila.aviso === 'La operación tiene otro contenido.' ? 'La operación ya está asociada a otros datos. Revisa las ventas antes de continuar.'
-          : 'La operación entró en conflicto. Verifica la asignación y el paquete en Operaciones pendientes.');
+          : fila.aviso === 'La operación tiene otro contenido.' ? 'Esta venta ya se había registrado con otros datos. Mírala en Ventas y saldos.'
+          : 'No se pudo registrar. Revisa la persona y el paquete en Sin enviar.');
         await Promise.all([registro.refetch(), cargados.refetch()]);
-      } else avisar('No se confirmó el resultado. Recupera la operación guardada en este dispositivo.');
+      } else avisar('No sabemos si quedó registrada. Compruébalo en Sin enviar antes de repetirla.');
     } catch (error) {
       if (vigente.current && error instanceof ErrorOperacion && error.message.includes('ya fue registrado') && confirmacion) {
         avisar('La venta o el recibo ya estaban registrados. Revisa el resultado antes de continuar.');
-      } else if (vigente.current) avisar(error instanceof ErrorOperacion ? error.message : 'No se pudo verificar el almacenamiento local. Revisa Operaciones pendientes antes de continuar.');
+      } else if (vigente.current) avisar(error instanceof ErrorOperacion ? error.message : 'No pudimos guardar en este equipo. Mira en Sin enviar antes de continuar.');
     } finally {
       window.dispatchEvent(new CustomEvent('borrador-comercial', { detail: { sincronizar } }));
       bloqueo.current = false;
@@ -245,7 +248,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
         <div className="space-y-3">
           <h2 className="font-heading text-lg font-semibold">Graduando</h2>
           {persona ? <IdentidadVenta registro={persona} /> : registroId
-            ? <EstadoConsulta consulta={registro} cargando="Comprobando inscripción…" />
+            ? <EstadoConsulta consulta={registro} cargando="Buscando a la persona…" />
             : <form className="grid gap-3 sm:grid-cols-2" onSubmit={filtrosGraduando.onSubmit}>
               <label className="grid gap-1 text-sm font-medium sm:col-span-2">Buscar por nombre, apellido o documento
                 <Input name="buscar" type="search" placeholder="Busca por nombre o documento" value={busqueda} onChange={evento => {
@@ -269,7 +272,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
                   onClick={() => actualizar({ registro_id: inscripcion.id, contexto_ceremonia: inscripcion.ceremonia_id || ceremoniaFiltro })}>
                   <span className="block font-semibold">{inscripcion.nombre}</span>
                   <span className="block text-sm text-muted-foreground">{inscripcion.ceremonia}{inscripcion.programa ? ' · ' + inscripcion.programa : ''}</span>
-                  {inscripcion.comercializable === false && <span className="block text-sm">Pendiente de revisión. No se puede vender.</span>}
+                  {inscripcion.comercializable === false && <span className="block text-sm">Administración lo está revisando.</span>}
                 </button>
               </li>)}</ul>
               <RegistroOperativo key={alta?.operationId ?? 'registro'} actorId={actorId} alta={alta}
@@ -287,7 +290,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
           {ids !== '' && !completos && <EstadoConsulta consulta={cargados} cargando="Comprobando paquetes…" />}
           {ausentes.length > 0 && <p role="alert">{cargados.disponible
             ? 'Hay un paquete que ya no está disponible. Quítalo para continuar.'
-            : 'Hay paquetes fuera de la copia de este dispositivo.'}</p>}
+            : 'Hay paquetes que necesitan internet para mostrarse.'}</p>}
           {ausentes.map(id => <div key={id} className="rounded-xl border p-3">
             <Button type="button" variant="outline" className="min-h-11" onClick={() => quitarPaquete(id)}>
               <Trash2 aria-hidden="true" />Quitar paquete no disponible
@@ -317,7 +320,7 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
               <div className="min-w-0">
                 <p className="font-semibold">{paquete.nombre}</p>
                 <p className="text-sm text-muted-foreground">{paquete.referencia} · {formatoCOP(String(paquete.precio))}</p>
-                <details className="mt-1 text-sm"><summary className="min-h-11 cursor-pointer">Ver componentes</summary>
+                <details className="mt-1 text-sm"><summary className="min-h-11 cursor-pointer">Ver qué trae</summary>
                   <ul>{paquete.componentes.map((parte, indice) => <li key={indice}>{parte.cantidad} × {parte.nombre}</li>)}</ul>
                 </details>
               </div>
@@ -333,12 +336,12 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
         </div>
       </div>
       <div className="min-w-0 space-y-3 self-start rounded-xl bg-[hsl(var(--primary-suave))] p-4 text-[hsl(var(--primary-suave-foreground))]">
-        <div className="[container-type:inline-size]"><h2 className="text-sm font-medium">{disponible ? 'Total de la venta' : 'Último total conocido'}</h2>
+        <div className="[container-type:inline-size]"><h2 className="text-sm font-medium">{disponible ? 'Total de la venta' : 'Total con el último precio'}</h2>
           <p className="break-words font-heading text-[length:min(1.875rem,10cqi)] font-bold leading-tight tabular-nums">{total !== null ? formatoCOP(total.toString()) : '—'}</p></div>
-        {ventaBloqueada && <p role="status" className="text-sm">Esta inscripción está pendiente de revisión administrativa. No se puede registrar una venta.</p>}
+        {ventaBloqueada && <p role="status" className="text-sm">Administración está revisando a esta persona. Todavía no se le puede vender.</p>}
         {total !== null && total > topeCatalogo && <p role="alert" className="text-sm">El total supera el límite del catálogo.</p>}
         {vendidos.map(uno => <div key={uno.paquete_id} role="status" className="space-y-2 rounded-lg bg-card p-3 text-sm text-card-foreground">
-          <p><strong>Ya tiene «{uno.nombre}» en la venta {uno.folio}.</strong> {uno.venta_id ? 'Ábrela para registrar el abono.' : uno.origen === 'portal' ? 'La compró en su portal y la paga desde allí.' : 'La registró otra persona del equipo.'} Si necesita otra copia, pide a Administración que la autorice.</p>
+          <p><strong>Ya tiene «{uno.nombre}» en la venta {uno.folio}.</strong> {uno.venta_id ? 'Ábrela para registrar el pago.' : uno.origen === 'portal' ? 'La compró en su portal y la paga desde allí.' : 'La registró otra persona del equipo.'} Si necesita otra copia, pide a Administración que la autorice.</p>
           {uno.venta_id && <Button type="button" className="min-h-11" onClick={() => abrir(uno.venta_id)}>Abrir la venta {uno.folio}</Button>}
         </div>)}
         {enCamino.length > 0 && <p role="status" className="text-sm"><strong>Ya pidió «{enCamino.join('», «')}» en su portal y avisó un pago.</strong> Finanzas lo está verificando. Espera su respuesta antes de vender ese paquete.</p>}
@@ -346,40 +349,41 @@ export default function RevisionVenta({ actorId, filas = [], abrir }) {
         {!completa && !ventaBloqueada && !repetida && <p className="text-sm">Selecciona el graduando y al menos un paquete.</p>}
         {cambio && !mensaje && <p role="status">Un paquete cambió desde que guardaste el borrador. Revisa el total.</p>}
         <fieldset className="space-y-2 text-sm" disabled={!completa || Boolean(pendiente)}>
-          <legend className="font-medium">Pago inicial</legend>
-          {[['sin', 'Sin abono inicial'], ['parcial', 'Abonar la mitad o más'], ['completo', 'Pago completo por verificar']].map(([valor, etiqueta]) =>
+          <legend className="font-medium">Pago de hoy</legend>
+          {[['sin', 'No paga hoy'], ['parcial', 'Paga la mitad o más'], ['completo', 'Paga todo']].map(([valor, etiqueta]) =>
             <label key={valor} className="flex min-h-11 items-center gap-2"><input type="radio" name="pago" value={valor} checked={pago === valor} onChange={() => cambiarPago(valor)} />{etiqueta}</label>)}
         </fieldset>
         {pago !== 'sin' && completa && <form ref={formulario} className="grid gap-2 text-sm" onSubmit={evento => evento.preventDefault()}>
-          {[['serie', 'Serie o talonera', 40, 'Escribe la serie'], ['referencia_fisica', 'Número del recibo físico', 64, 'Escribe el número'], ['medio', 'Medio de pago', 50, 'Escribe cómo pagó']].map(([nombre, etiqueta, limite, indicacion]) =>
+          {[['serie', 'Serie del talonario', 40, 'Escribe la serie'], ['referencia_fisica', 'Número del recibo', 64, 'Escribe el número']].map(([nombre, etiqueta, limite, indicacion]) =>
             <label key={nombre} className="grid gap-1 font-medium">{etiqueta}<Input name={nombre} placeholder={indicacion} maxLength={limite} required /></label>)}
-          {pago === 'parcial' && <label className="grid gap-1 font-medium">Importe
-            <CampoImporte name="importe_cop" placeholder="Escribe el importe" required maxLength={10} cambiar={(valor, campo) => { campo.value = valor; }} />
+          <label className="grid gap-1 font-medium">Cómo pagó<CampoMedio /></label>
+          {pago === 'parcial' && <label className="grid gap-1 font-medium">Cuánto paga
+            <CampoImporte name="importe_cop" placeholder="Escribe el valor" required maxLength={10} cambiar={(valor, campo) => { campo.value = valor; }} />
             <span className="font-normal">{rangoAbono(mitad, total.toString())}</span>
           </label>}
-          {pago === 'completo' && <p>Se registrará {formatoCOP(total.toString())}. Finanzas debe confirmar el recaudo.</p>}
+          {pago === 'completo' && <p>Se registrará {formatoCOP(total.toString())}. Finanzas confirma el pago.</p>}
         </form>}
         {mensaje && <p role="alert">{mensaje}</p>}
         {vencida && <Button className="min-h-11" onClick={comprobar}>Iniciar sesión</Button>}
         {anterior && <Button variant="link" className="min-h-11" onClick={() => abrir(anterior.resultado)}>Ver venta anterior</Button>}
         {pendiente || mensaje ? <Button asChild className="min-h-11" variant={pendiente ? 'default' : 'outline'}>
-          <Link to={rutaVendedor('pendientes')}>Operaciones pendientes</Link>
+          <Link to={rutaVendedor('pendientes')}>Ir a Sin enviar</Link>
         </Button> : null}
-        {pendiente && <p role="status">Hay un envío sin resolver para esta selección.</p>}
+        {pendiente && <p role="status">Esta venta ya está en Sin enviar. Termínala allí.</p>}
         {completa && !pendiente && <>
-          {(registro.local || cargados.local) && <p className="text-sm">Al reconectarte se verificarán la asignación, la ceremonia y el precio antes de registrar.</p>}
+          {(registro.local || cargados.local) && <p className="text-sm">Cuando vuelva internet se comprueba el precio antes de registrar.</p>}
           {disponible && <Button className="min-h-11 w-full" disabled={ocupado || registro.isFetching || cargados.isFetching} onClick={prepararConfirmacion}>
             {ocupado ? 'Procesando…' : anterior ? 'Registrar otra venta' : 'Registrar venta'}
           </Button>}
-          <Button className="min-h-11 w-full" variant={disponible ? 'outline' : 'default'} disabled={ocupado} onClick={() => guardar(false)}>Guardar borrador</Button>
+          <Button className="min-h-11 w-full" variant={disponible ? 'outline' : 'default'} disabled={ocupado} onClick={() => guardar(false)}>Guardar sin terminar</Button>
         </>}
       </div>
     </div>
     {solicitudVigente && disponible && <ConfirmacionAccion abierta cambiar={abierta => { if (!abierta) revisar(null); }}
-      titulo={confirmacion.recibo ? 'Confirmar venta y abono' : 'Confirmar venta'} accion="Confirmar"
+      titulo={confirmacion.recibo ? 'Confirmar venta y pago' : 'Confirmar venta'} accion="Confirmar"
       descripcion={<span className="block space-y-2">
         <span className="block">{(confirmacion.anterior ? 'Ya existe una venta con estos paquetes. Se registrará otra venta de ' : 'Se registrará la venta de ') + productos.map(paquete => paquete.nombre).join(', ') + ' para ' + persona.nombre + ' por ' + formatoCOP(confirmacion.total) + '.'}</span>
-        <span className="block">{confirmacion.recibo ? 'El abono de ' + formatoCOP(confirmacion.recibo.importe_cop) + ' queda por verificar. No es un recaudo confirmado.' : 'No se registrará un abono inicial.'}</span>
+        <span className="block">{confirmacion.recibo ? 'Paga hoy ' + formatoCOP(confirmacion.recibo.importe_cop) + '. Finanzas lo confirma.' : 'No paga hoy: la venta queda por pagar.'}</span>
       </span>} confirmar={() => guardar(true)} />}
   </section>;
 }

@@ -36,7 +36,7 @@ class ComprasDeGraduando
     /** @return list<array<string, mixed>> */
     private function ventas(Collection $ceremonias, Collection $reportes): array
     {
-        $ventas = DB::table('ventas')->whereIn('registro_id', $ceremonias->keys())->orderByDesc('created_at')->orderByDesc('folio')->get();
+        $ventas = DB::table('ventas')->whereNull('anulada_en')->whereIn('registro_id', $ceremonias->keys())->orderByDesc('created_at')->orderByDesc('folio')->get();
         $lineas = DB::table('lineas_venta')->whereIn('venta_id', $ventas->pluck('id'))->orderBy('posicion')->get()->groupBy('venta_id');
         $abonos = DB::table('abonos')->whereIn('venta_id', $ventas->pluck('id'))->orderBy('created_at')->orderBy('id')->get()->groupBy('venta_id');
 

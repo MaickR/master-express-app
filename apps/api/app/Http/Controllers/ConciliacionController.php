@@ -90,7 +90,9 @@ class ConciliacionController extends Controller
         return DB::transaction(function () use ($filtros, $ambito, $desde, $hasta, $corte): JsonResponse {
             $ventas = DB::table('ventas as v')->join('registros as r', 'r.id', '=', 'v.registro_id')
                 ->join('ceremonias as c', 'c.id', '=', 'r.ceremonia_id')->join('eventos as e', 'e.id', '=', 'c.evento_id')
-                ->where('v.created_at', '<', $corte);
+                ->where('v.created_at', '<', $corte)
+                // Igual que los gastos: una anulación posterior no cambia un corte anterior.
+                ->where(fn (Builder $q) => $q->whereNull('v.anulada_en')->orWhere('v.anulada_en', '>=', $corte));
             foreach (['institucion_id' => 'e.institucion_id', 'evento_id' => 'e.id', 'ceremonia_id' => 'c.id'] as $campo => $columna) {
                 if (isset($ambito[$campo])) {
                     $ventas->where($columna, $ambito[$campo]);

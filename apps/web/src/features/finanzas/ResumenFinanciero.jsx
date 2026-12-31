@@ -56,7 +56,7 @@ export default function ResumenFinanciero({ actorId, navegar, atencionInicial })
   return <div className="space-y-5">
     <EncabezadoOperativo ayuda={<AyudaModulo id="resumen-financiero" />} titulo="Resumen financiero" icono={PiggyBank}
       descripcion="Consulta recaudos, cartera y egresos durante el período seleccionado."
-      acciones={<><Button type="button" variant="outline" className="min-h-11" onClick={() => navegar('reportes', 'financiero')}>Conciliación</Button>
+      acciones={<><Button type="button" variant="outline" className="min-h-11" onClick={() => navegar('reportes', 'financiero')}>Cuentas</Button>
       <Button type="button" variant="outline" className="min-h-11" onClick={() => navegar('reportes')}><BarChart3 aria-hidden="true" /> Reportes</Button></>} />
     <form aria-label="Filtrar resumen financiero" className="panel-filtros" {...formulario}>
       <label>Desde<CampoFecha name="desde" /></label>

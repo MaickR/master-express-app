@@ -14,7 +14,7 @@ final class PendientesDeFotos
     /** Compras con fotos digitales de ceremonias que ya pasaron y a las que nadie les ha publicado ninguna. */
     public static function comprasSinFotos(): Builder
     {
-        return DB::table('ventas')->joinSub(FotosCompradas::porVenta(), 'incluye', 'incluye.venta_id', '=', 'ventas.id')->where('incluye.digitales', '>', 0)
+        return DB::table('ventas')->whereNull('ventas.anulada_en')->joinSub(FotosCompradas::porVenta(), 'incluye', 'incluye.venta_id', '=', 'ventas.id')->where('incluye.digitales', '>', 0)
             ->join('registros', 'registros.id', '=', 'ventas.registro_id')->join('graduandos', 'graduandos.id', '=', 'registros.graduando_id')
             ->join('ceremonias', 'ceremonias.id', '=', 'registros.ceremonia_id')->join('eventos', 'eventos.id', '=', 'ceremonias.evento_id')
             ->join('instituciones', 'instituciones.id', '=', 'eventos.institucion_id')->whereNull('eventos.cancelado_en')->where('eventos.fecha', '<=', Evento::fechaOperativa())
@@ -29,7 +29,7 @@ final class PendientesDeFotos
     /** Compras pagadas con fotos impresas. */
     public static function comprasConImpresas(): Builder
     {
-        return DB::table('ventas')->joinSub(FotosCompradas::porVenta(), 'incluye', 'incluye.venta_id', '=', 'ventas.id')->where('incluye.impresas', '>', 0)->whereNotNull('ventas.pagada_en')
+        return DB::table('ventas')->whereNull('ventas.anulada_en')->joinSub(FotosCompradas::porVenta(), 'incluye', 'incluye.venta_id', '=', 'ventas.id')->where('incluye.impresas', '>', 0)->whereNotNull('ventas.pagada_en')
             ->join('registros', 'registros.id', '=', 'ventas.registro_id')->join('graduandos', 'graduandos.id', '=', 'registros.graduando_id')
             ->join('ceremonias', 'ceremonias.id', '=', 'registros.ceremonia_id')->join('eventos', 'eventos.id', '=', 'ceremonias.evento_id')
             ->join('instituciones', 'instituciones.id', '=', 'eventos.institucion_id')->leftJoin('envios_de_fotos', 'envios_de_fotos.venta_id', '=', 'ventas.id');

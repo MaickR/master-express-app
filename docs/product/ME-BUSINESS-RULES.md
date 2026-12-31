@@ -23,8 +23,12 @@ Mientras Ernesto no cierre las preguntas abiertas:
 - El vendedor registra ventas y abonos de inscripciones que tiene asignadas.
 - Finanzas confirma el recaudo. Quien registró el abono no lo confirma.
 - Administrador consulta y exporta. El vendedor no exporta el informe de ventas.
-- Descuentos, devoluciones, anulaciones y corrección de recibos quedan fuera del flujo ordinario.
-- La serie y la referencia física son únicas en pareja. La talonera oficial sigue pendiente.
+- Descuentos y devoluciones quedan fuera del flujo ordinario.
+- Una venta sin pagos se puede anular con motivo. La anulan quien vendió o Administración, que todavía no tiene el botón en su pantalla. No se borra, no suma y conserva paquete, revisión y componentes para Taller.
+- Un recibo sin confirmar lo corrige quien lo registró. Su valor cambia solo si Finanzas avisó que no coincide y cumple la regla de pago.
+- Un recibo físico puede pagar las compras de varias personas. Cada venta lleva su parte.
+- Una venta sin pago está «Por pagar» y no aparta nada. Es provisional: la eligió el equipo, no Ernesto.
+- La serie y la referencia física identifican un solo recibo; se repiten solo entre sus partes. La talonera oficial sigue pendiente.
 - Retirar una asignación conserva la venta en la base y quita el ámbito vigente del vendedor. No se inventa un historial visible para el vendedor después del retiro.
 
 ## Institución, provisional
@@ -33,7 +37,7 @@ Mientras Ernesto responde las [preguntas 54 a 64](ME-PREGUNTAS-ERNESTO.md#pregun
 
 - La institución pide y Administración decide. Una solicitud no aparta fecha, prendas ni vendedores.
 - La fecha vigente no se mueve hasta que se apruebe el cambio. El listado se puede cambiar hasta el día de la ceremonia.
-- Un graduando del listado de la institución se puede vender aunque no tenga documento, porque la institución responde por él. Si lo agrega un vendedor sin documento, no.
+- Un graduando del listado de la institución se puede vender aunque no tenga documento, porque la institución responde por él. Desde el 31 de diciembre de 2026 también, si lo agrega un vendedor con su celular: Administración completa el documento después.
 - Quitar a alguien con venta, prenda o cuenta unida exige una solicitud. Aprobarla tampoco borra una venta.
 - La institución declara que tiene la autorización de los datos al subir el listado, y queda quién y cuándo.
 - La institución no ve precios, ventas, pagos ni prendas.
@@ -106,7 +110,7 @@ Ernesto no ha cerrado las preguntas 9 y 19. Esta fase adopta una regla provision
 
 ## Varios paquetes en una venta
 
-ME-VEN-08C autoriza una o varias líneas de paquetes distintos dentro de la misma venta. El tope de 20 líneas es técnico. No autoriza repetir el mismo paquete, descuentos, anulaciones, devoluciones ni redistribuir abonos. El precio de cada línea y el total de la venta se copian al registrar. Un cambio posterior del catálogo no los reescribe. El abono pertenece a la venta. Finanzas confirma el recaudo.
+ME-VEN-08C autoriza una o varias líneas de paquetes distintos dentro de la misma venta. El tope de 20 líneas es técnico. No autoriza repetir el mismo paquete, descuentos, devoluciones ni redistribuir abonos. El precio de cada línea y el total de la venta se copian al registrar. Un cambio posterior del catálogo no los reescribe. El abono pertenece a la venta. Finanzas confirma el recaudo.
 
 ## Dinero
 

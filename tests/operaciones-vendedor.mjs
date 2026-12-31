@@ -175,12 +175,28 @@ test('el rechazo definitivo de una venta deja editable el abono inicial sin envi
   assert.equal(solicitudes.length, 3);
 });
 
+test('sin internet, dos ventas con el mismo recibo quedan confirmadas y salen solas con su parte', async () => {
+  filas.clear();
+  solicitudes.length = 0;
+  codigo = 0;
+  const parte = numero => ({ serie: 'QA', referencia_fisica: '000200', medio: 'Efectivo', importe_cop: '60000', parte: numero, partes: 2 });
+  for (const [registro_id, numero] of [['81', 1], ['82', 2]]) {
+    await prepararOperacion(1, { tipo: 'venta', contenido: { registro_id, paquete_id: '2', revision_paquete: '3' } }, 'al-conectar', undefined, parte(numero));
+  }
+  assert.equal(solicitudes.length, 0);
+  assert.equal(filas.size, 4);
+  await sincronizarBorradores(1);
+  await sincronizarBorradores(1);
+  assert.ok([...filas.values()].every(fila => fila.estado === 'sincronizado'));
+  assert.deepEqual(solicitudes.filter(una => una.referencia_fisica).map(una => una.parte).sort(), [1, 2]);
+});
+
 test('sin Web Locks no se prepara el envío ni se envía la operación', async () => {
   const antes = solicitudes.length;
   Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
   try {
-    assert.throws(() => prepararOperacion(1, datos, true), /navegador compatible/);
-    await assert.rejects(sincronizarBorradores(1), /navegador compatible/);
+    assert.throws(() => prepararOperacion(1, datos, true), /navegador no permite guardar/);
+    await assert.rejects(sincronizarBorradores(1), /navegador no permite guardar/);
     assert.equal(solicitudes.length, antes);
   } finally {
     delete navigator.locks;

@@ -169,6 +169,9 @@
   .panel-filtros label { @apply grid min-w-0 gap-1.5 font-medium; }
   .panel-filtros :is(input, select, [data-campo-flotante]) { @apply font-normal; }
   .panel-filtros > :is([role="alert"], [role="status"]) { @apply col-span-full; }
+  @media (max-width: 639px) {
+    .panel-filtros:has(> .plegar-filtros[aria-expanded="false"]) > :not(:first-child, .plegar-filtros, [role="alert"], [role="status"]) { display: none; }
+  }
   .panel-busqueda { @apply grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]; }
   .panel-busqueda label { @apply grid min-w-0 gap-1.5 text-sm font-medium; }
 
@@ -248,6 +251,22 @@
   /* Tarjeta que se elige o se abre completa. */
   .opcion-tarjeta { @apply grid h-full min-h-11 w-full rounded-xl border border-border bg-card p-4 text-left transition duration-150 hover:border-ring hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[.99]; }
   .opcion-tarjeta[aria-pressed="true"] { @apply border-primary; background: hsl(var(--primary-suave) / .55); box-shadow: inset 0 0 0 1px hsl(var(--primary)); }
+
+  /* Fila que se marca dentro de una lista: todo el renglón responde al dedo. */
+  .opcion-lista { @apply flex min-h-14 w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-left transition-colors duration-150 hover:border-ring hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60; }
+  .opcion-lista[aria-checked="true"] { @apply border-primary; background: hsl(var(--primary-suave) / .55); box-shadow: inset 0 0 0 1px hsl(var(--primary)); }
+  .opcion-lista__marca { @apply grid size-6 shrink-0 place-items-center rounded-md border-2 border-input bg-card text-transparent; }
+  [aria-checked="true"] > .opcion-lista__marca { @apply border-primary bg-primary text-primary-foreground; }
+
+  /* Lo elegido y el botón que sigue, siempre a la vista sobre la barra de abajo. */
+  .barra-decision { @apply sticky z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 shadow-lg sm:px-4; bottom: calc(var(--barra-inferior, 0px) + .5rem); }
+
+  /* Pasos de una tarea: el actual se ve relleno y los hechos se pueden volver a abrir. */
+  .pasos { @apply grid grid-flow-col gap-2; grid-auto-columns: minmax(0, 1fr); }
+  .paso { @apply grid min-h-11 w-full content-center justify-items-center gap-1 border-t-4 border-border pt-2 text-center text-xs font-semibold text-muted-foreground sm:text-sm; }
+  button.paso { @apply rounded-b-md hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .paso[data-estado="hecho"] { @apply border-primary text-foreground; }
+  .paso[data-estado="actual"] { @apply border-primary text-foreground; }
 
   /* Fotos de grado: cuadrícula y visor a pantalla completa. */
   .album { @apply grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]; }

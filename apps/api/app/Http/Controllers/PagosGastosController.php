@@ -34,13 +34,21 @@ class PagosGastosController extends Controller
             'gasto' => ['sometimes', 'uuid', 'prohibits:page'],
         ]);
         $consulta = ConsultarGastos::pendientesDePago()
-            ->select('id', 'concepto', 'categoria', 'fecha', 'importe_cop', 'revision')
+            ->with(['evento.institucion:id,nombre', 'ceremonia.evento.institucion:id,nombre', 'responsable:id,name'])
+            ->select('id', 'concepto', 'categoria', 'descripcion', 'fecha', 'importe_cop', 'revision', 'evento_id', 'ceremonia_id', 'responsable_id')
             ->selectRaw('responsable_id = ? AS propio', [$actor->id]);
         if (isset($datos['gasto'])) {
             $consulta->whereKey(strtolower($datos['gasto']));
         }
         $filas = $consulta->orderByDesc('fecha')->orderBy('id')->paginate(25, page: (int) ($datos['page'] ?? 1));
-        $filas->getCollection()->each(fn (Gasto $gasto) => $gasto->setAttribute('propio', (bool) $gasto->propio));
+        $filas->through(function (Gasto $gasto): array {
+            $evento = $gasto->ceremonia?->evento ?? $gasto->evento;
+
+            return $gasto->only(['id', 'concepto', 'categoria', 'descripcion', 'fecha', 'importe_cop', 'revision']) + [
+                'propio' => (bool) $gasto->propio, 'registrado_por' => $gasto->responsable?->name, 'ceremonia' => $gasto->ceremonia?->nombre,
+                'graduacion' => $evento ? $evento->institucion?->nombre : null, 'graduacion_fecha' => $evento ? substr((string) $evento->fecha, 0, 10) : null,
+            ];
+        });
 
         return response()->json($filas, headers: ['Cache-Control' => 'no-store, private']);
     }

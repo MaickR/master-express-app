@@ -11,10 +11,11 @@ use App\Models\Pedido;
 use App\Models\ReporteDePago;
 use App\Models\User;
 use App\Servicios\AmbitoComercial;
+use App\Servicios\CelularDeGraduando;
 use App\Servicios\CompraUnica;
 use App\Servicios\FolioVenta;
-use App\Servicios\FotosCompradas;
 use App\Servicios\PagosDelPortal;
+use App\Servicios\Recaudos;
 use App\Servicios\ReglaDePago;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -43,10 +44,14 @@ class ComercialController extends Controller
         abort_unless(config('comercial.habilitado'), 503, 'La operación comercial aún no está disponible.');
     }
 
-    private function ventasVisibles(User $actor, bool $propias = false): Builder
+    /** Una venta anulada no cuenta en ninguna cifra: solo se ve al abrirla o al pedir las anuladas. */
+    private function ventasVisibles(User $actor, bool $propias = false, ?bool $anuladas = false): Builder
     {
         $this->autorizar($actor, $propias ? ['vendedor'] : ['administrador', 'finanzas', 'vendedor']);
         $consulta = DB::table('ventas');
+        if ($anuladas !== null) {
+            $anuladas ? $consulta->whereNotNull('ventas.anulada_en') : $consulta->whereNull('ventas.anulada_en');
+        }
         if ($propias || ! $actor->roles()->whereIn('codigo', ['administrador', 'finanzas'])->exists()) {
             $this->limitarAlVendedor($consulta, $actor);
         }
@@ -72,9 +77,9 @@ class ComercialController extends Controller
             COUNT(CASE WHEN confirmado_en IS NULL THEN 1 END) por_confirmar');
     }
 
-    private function consultar(User $actor, array $filtros, bool $propias = false): Builder
+    private function consultar(User $actor, array $filtros, bool $propias = false, bool $anuladas = false): Builder
     {
-        $consulta = $this->ventasVisibles($actor, $propias);
+        $consulta = $this->ventasVisibles($actor, $propias, $anuladas);
         $pagos = $this->importesPorVenta();
         if ($propias) {
             $pagos->whereIn('venta_id', (clone $consulta)->select('ventas.id'));
@@ -192,9 +197,14 @@ class ComercialController extends Controller
             $desde = $ahora->copy()->startOfDay()->utc();
             $corte = $desde->copy()->addDay();
             $acumulado = $this->agregado($actor, [], conPendientes: true);
-            $ventas = DB::table('ventas')->where('created_at', '<', $corte);
+            $ventas = DB::table('ventas')->whereNull('anulada_en')->where('created_at', '<', $corte);
             $abonos = DB::table('abonos')->whereIn('venta_id', (clone $ventas)->select('id'));
             $confirmado = ConsultarCaja::total(ConsultarCaja::recaudos($abonos, $desde, $corte), 'importe_cop');
+            // Más de un día esperando: el vendedor ya entregó ese dinero.
+            $atrasados = DB::table('abonos')->whereNull('confirmado_en')->whereNull('novedad')->where('created_at', '<', now()->subDay())
+                ->selectRaw('COUNT(*) cantidad, CAST(COALESCE(SUM(importe_cop), 0) AS CHAR) importe')->first();
+            $porCorregir = DB::table('abonos')->whereNull('confirmado_en')->whereNotNull('novedad')
+                ->selectRaw('COUNT(*) cantidad, CAST(COALESCE(SUM(importe_cop), 0) AS CHAR) importe')->first();
             $gastos = ['disponible' => false];
             if (config('gastos.habilitados') && Schema::hasTable('pagos_gastos')) {
                 $pendientes = ConsultarGastos::pendientesDePago()->toBase()
@@ -213,6 +223,10 @@ class ComercialController extends Controller
                 'recibos' => [
                     'cantidad' => $acumulado['abonos_por_verificar'],
                     'por_verificar_cop' => $acumulado['por_verificar_cop'],
+                    'atrasados' => (int) $atrasados->cantidad,
+                    'atrasados_cop' => $this->textoEntero($atrasados->importe),
+                    'por_corregir' => (int) $porCorregir->cantidad,
+                    'por_corregir_cop' => $this->textoEntero($porCorregir->importe),
                 ],
                 'cartera' => array_intersect_key($acumulado, array_flip(['pendientes', 'saldo_cop', 'canceladas', 'saldo_cancelado_cop'])),
                 'hoy_actividad' => [
@@ -247,7 +261,10 @@ class ComercialController extends Controller
                     'inscripciones_atendibles' => (int) $inscripciones,
                     'proxima_ceremonia' => $proxima ? $this->estadoCeremonia($proxima, $hoy) : null,
                 ],
-                'cartera' => $this->agregado($actor, [], propias: true),
+                'cartera' => $this->agregado($actor, [], propias: true) + [
+                    'recibos_por_corregir' => $this->ventasVisibles($actor, true)->join('abonos', 'abonos.venta_id', '=', 'ventas.id')
+                        ->whereNull('abonos.confirmado_en')->whereNotNull('abonos.novedad')->count(),
+                ],
             ]);
         });
     }
@@ -261,6 +278,9 @@ class ComercialController extends Controller
             'ceremonia_id' => ['sometimes', 'integer', 'min:1'],
             'page' => ['sometimes', 'integer', 'between:1,1000000'],
             'opciones' => ['sometimes', 'boolean'],
+            'compra' => ['sometimes', 'in:sin-compra,debe,pagado'],
+            'con_compra' => ['sometimes', 'boolean'],
+            'por_pagina' => ['sometimes', 'integer', 'in:10,25'],
         ]);
         $consulta = $this->datosInscripcion(clone $ambito);
         $this->filtrarInstitucion($consulta, $datos);
@@ -268,13 +288,47 @@ class ComercialController extends Controller
             $consulta->where('ceremonia.id', $datos['ceremonia_id']);
         }
         $this->buscarInscripcion($consulta, $datos);
-        $pagina = $consulta->orderByDesc('registro.id')->paginate(25)
-            ->through(fn (object $fila) => $this->presentarInscripcion($fila))->toArray();
+        $conCompra = $request->boolean('con_compra');
+        if ($conCompra || isset($datos['compra'])) {
+            $this->unirCompras($consulta, $request->user(), $datos['compra'] ?? null);
+        }
+        // Para vender se busca a la persona en orden alfabético.
+        $conCompra ? $consulta->orderBy('graduando.nombre_completo')->orderBy('registro.id') : $consulta->orderByDesc('registro.id');
+        $pagina = $consulta->paginate((int) ($datos['por_pagina'] ?? 25));
+        $comprados = $conCompra ? $this->paquetesComprados($request->user(), $pagina->getCollection()->pluck('id')->all()) : null;
+        $pagina = $pagina->through(function (object $fila) use ($comprados): object {
+            $fila = $this->presentarInscripcion($fila);
+            if ($comprados !== null) {
+                $fila->paquetes_comprados = $comprados->get($fila->id, []);
+            }
+
+            return $fila;
+        })->toArray();
         if ($request->boolean('opciones')) {
             $pagina['opciones'] = $this->opcionesInscripcion($ambito, $datos, $request->user());
         }
 
         return $this->respuesta($pagina);
+    }
+
+    /** Quién ya compró en la ceremonia. El saldo solo se muestra en las ventas propias. */
+    private function unirCompras(Builder $consulta, User $actor, ?string $filtro): void
+    {
+        $compras = DB::table('ventas')->leftJoinSub($this->importesPorVenta(), 'pagos', 'pagos.venta_id', '=', 'ventas.id')
+            ->whereNull('ventas.anulada_en')->groupBy('ventas.registro_id')
+            ->selectRaw('ventas.registro_id, SUM(ventas.precio_cop) precio, SUM(COALESCE(pagos.abonado, 0)) abonado,
+                SUM(CASE WHEN ventas.vendedor_id = ? THEN ventas.precio_cop - COALESCE(pagos.abonado, 0) ELSE 0 END) saldo_propio,
+                MIN(CASE WHEN ventas.vendedor_id = ? AND ventas.precio_cop > COALESCE(pagos.abonado, 0) THEN ventas.id END) venta_por_cobrar', [$actor->id, $actor->id]);
+        $consulta->leftJoinSub($compras, 'compras', 'compras.registro_id', '=', 'registro.id')
+            ->selectRaw("CASE WHEN compras.registro_id IS NULL THEN 'sin-compra' WHEN compras.precio > compras.abonado THEN 'debe' ELSE 'pagado' END compra,
+                CAST(COALESCE(compras.saldo_propio, 0) AS CHAR) por_cobrar_cop, compras.venta_por_cobrar")
+            ->selectRaw(CelularDeGraduando::sql('graduando').' as celular');
+        match ($filtro) {
+            'sin-compra' => $consulta->whereNull('compras.registro_id'),
+            'debe' => $consulta->whereColumn('compras.precio', '>', 'compras.abonado'),
+            'pagado' => $consulta->whereColumn('compras.precio', '<=', 'compras.abonado'),
+            default => null,
+        };
     }
 
     private function opcionesInscripcion(Builder $ambito, array $datos, User $actor): array
@@ -306,29 +360,30 @@ class ComercialController extends Controller
     {
         $ambito = $this->ambitoInscripciones($request->user());
 
-        $fila = $this->presentarInscripcion($this->datosInscripcion($ambito)->where('registro.id', $registro)->firstOrFail());
-        $fila->paquetes_comprados = $this->paquetesComprados($request->user(), (int) $registro);
+        $fila = $this->presentarInscripcion($this->datosInscripcion($ambito)->selectRaw(CelularDeGraduando::sql('graduando').' as celular')->where('registro.id', $registro)->firstOrFail());
+        $fila->paquetes_comprados = $this->paquetesComprados($request->user(), [(int) $registro])->get((int) $registro, []);
 
         return $this->respuesta($fila);
     }
 
-    /** Lo que esa persona ya tiene o pidió en su portal. No dice cuánto debe en ventas de otros. @return list<array<string, mixed>> */
-    private function paquetesComprados(User $actor, int $registro): array
+    /** Lo que cada persona ya tiene o pidió en su portal. No dice cuánto debe en ventas de otros. @param list<int> $registros @return Collection<int, list<array<string, mixed>>> */
+    private function paquetesComprados(User $actor, array $registros): Collection
     {
-        $ventas = DB::table('ventas')->leftJoin('lineas_venta', 'lineas_venta.venta_id', '=', 'ventas.id')->where('ventas.registro_id', $registro)
-            ->get(['ventas.id', 'ventas.folio', 'ventas.vendedor_id', 'ventas.origen', DB::raw('COALESCE(lineas_venta.paquete_id, ventas.paquete_id) paquete_id')]);
-        $copias = DB::table('autorizaciones_de_copia')->where('registro_id', $registro)->where('pendiente', 1)->pluck('paquete_id')->flip();
-        $pedidos = Pedido::query()->where('registro_id', $registro)->enPie()->withCount(['reportes as avisados' => fn ($reportes) => $reportes->whereIn('estado', ReporteDePago::SIN_RESOLVER)])->get();
+        $ventas = DB::table('ventas')->leftJoin('lineas_venta', 'lineas_venta.venta_id', '=', 'ventas.id')->whereNull('ventas.anulada_en')->whereIn('ventas.registro_id', $registros)
+            ->get(['ventas.id', 'ventas.registro_id', 'ventas.folio', 'ventas.vendedor_id', 'ventas.origen', DB::raw('COALESCE(lineas_venta.paquete_id, ventas.paquete_id) paquete_id')]);
+        $copias = DB::table('autorizaciones_de_copia')->whereIn('registro_id', $registros)->where('pendiente', 1)->get(['registro_id', 'paquete_id'])
+            ->map(fn (object $una): string => $una->registro_id.':'.$una->paquete_id)->flip();
+        $pedidos = Pedido::query()->whereIn('registro_id', $registros)->enPie()->withCount(['reportes as avisados' => fn ($reportes) => $reportes->whereIn('estado', ReporteDePago::SIN_RESOLVER)])->get();
 
-        return [
-            ...$ventas->map(fn (object $uno): array => [
+        return collect([
+            ...$ventas->map(fn (object $uno): array => [(int) $uno->registro_id, [
                 'paquete_id' => (int) $uno->paquete_id, 'estado' => 'vendido', 'folio' => FolioVenta::legible((int) $uno->folio), 'venta_id' => $uno->vendedor_id === $actor->id ? $uno->id : null,
-                'origen' => $uno->origen, 'copia_autorizada' => $copias->has($uno->paquete_id),
-            ]),
-            ...$pedidos->map(fn (Pedido $uno): array => [
+                'origen' => $uno->origen, 'copia_autorizada' => $copias->has($uno->registro_id.':'.$uno->paquete_id),
+            ]]),
+            ...$pedidos->map(fn (Pedido $uno): array => [(int) $uno->registro_id, [
                 'paquete_id' => $uno->paquete_id, 'estado' => $uno->avisados > 0 ? 'pago_avisado' : 'pedido', 'folio' => null, 'venta_id' => null, 'origen' => 'portal', 'copia_autorizada' => false,
-            ]),
-        ];
+            ]]),
+        ])->groupBy(0)->map(fn (Collection $suyos): array => $suyos->pluck(1)->all());
     }
 
     public function copiaVendedor(Request $request): JsonResponse
@@ -376,16 +431,19 @@ class ComercialController extends Controller
         $datos = $request->validate([
             'buscar' => ['sometimes', 'string', 'max:150'],
             'institucion_id' => ['sometimes', 'integer', 'min:1'],
-            'programacion' => ['sometimes', 'in:activa,historica,proxima'],
+            'programacion' => ['sometimes', 'in:activa,historica,proxima,pasada'],
             'page' => ['sometimes', 'integer', 'between:1,1000000'],
-            'por_pagina' => ['sometimes', 'integer', 'in:3,25'],
+            'por_pagina' => ['sometimes', 'integer', 'in:3,10,25'],
             'opciones' => ['sometimes', 'boolean'],
+            'con_compra' => ['sometimes', 'boolean'],
         ]) + $this->filtros($request);
         $ahora = now('America/Bogota');
         $hoy = $ahora->toDateString();
         $programacion = $datos['programacion'] ?? 'activa';
         if ($programacion === 'historica') {
             $consulta->where(fn (Builder $eventos) => $eventos->whereNotNull('evento.cancelado_en')->orWhere('evento.fecha', '<', $hoy));
+        } elseif ($programacion === 'pasada') {
+            $consulta->whereNull('evento.cancelado_en')->where('evento.fecha', '<', $hoy);
         } else {
             $consulta->whereNull('evento.cancelado_en')->where('evento.fecha', '>=', $hoy);
             if ($programacion === 'proxima') {
@@ -393,6 +451,13 @@ class ComercialController extends Controller
             }
         }
         $opciones = $request->boolean('opciones') ? $this->opcionesInstitucion($consulta) : null;
+        if ($request->boolean('con_compra')) {
+            $actor = $request->user();
+            $consulta->selectSub(DB::table('registros as compra')->whereColumn('compra.ceremonia_id', 'ceremonia.id')
+                ->where(fn (Builder $ambito) => AmbitoComercial::restringir($ambito, $actor, 'compra.id', 'compra.ceremonia_id'))
+                ->whereExists(fn (Builder $ventas) => $ventas->selectRaw('1')->from('ventas')->whereColumn('ventas.registro_id', 'compra.id')->whereNull('ventas.anulada_en'))
+                ->selectRaw('count(*)'), 'con_compra');
+        }
         $this->filtrarInstitucion($consulta, $datos);
         foreach (['desde' => '>=', 'hasta' => '<='] as $campo => $operador) {
             if (isset($datos[$campo])) {
@@ -400,7 +465,7 @@ class ComercialController extends Controller
             }
         }
         $this->buscarEn($consulta, $datos, ['ceremonia.nombre', 'institucion.nombre', 'sede.nombre']);
-        $pagina = $this->ordenarCeremonias($consulta, $programacion === 'historica' ? 'desc' : 'asc')
+        $pagina = $this->ordenarCeremonias($consulta, in_array($programacion, ['historica', 'pasada'], true) ? 'desc' : 'asc')
             ->paginate((int) ($datos['por_pagina'] ?? 25))->through(fn (object $fila) => $this->estadoCeremonia($fila, $hoy))->toArray();
         if ($opciones !== null) {
             $pagina['opciones'] = ['instituciones' => $opciones];
@@ -580,7 +645,7 @@ class ComercialController extends Controller
     {
         $entrada = $request->validate([
             'page' => ['sometimes', 'integer', 'between:1,1000000'],
-            'atencion' => ['sometimes', 'in:saldo-pendiente,abonos-por-confirmar,pagada,en-canceladas'],
+            'atencion' => ['sometimes', 'in:saldo-pendiente,por-cobrar,abonos-por-confirmar,pagada,en-canceladas,anuladas'],
             'buscar' => ['sometimes', 'string', 'max:150'],
             'institucion_id' => ['sometimes', 'integer', 'min:1'],
             'ceremonia_id' => ['sometimes', 'integer', 'min:1'],
@@ -590,12 +655,13 @@ class ComercialController extends Controller
             'vendedor' => ['sometimes', 'string', 'max:150'],
             'vendedor_id' => ['sometimes', 'integer', 'min:1'],
             'folio' => ['sometimes', 'string', 'max:13', 'regex:'.FolioVenta::PATRON],
+            'por_pagina' => ['sometimes', 'integer', 'in:10,25'],
         ]);
         $propias = $request->boolean('propias');
-        $consulta = $this->consultar($request->user(), $this->filtros($request), $propias);
+        $consulta = $this->consultar($request->user(), $this->filtros($request), $propias, ($entrada['atencion'] ?? null) === 'anuladas');
         $this->filtrarFolio($consulta, $entrada);
         $opciones = null;
-        $consulta->select('ventas.id', 'ventas.registro_id', 'ventas.nombre_paquete', 'ventas.created_at')
+        $consulta->select('ventas.id', 'ventas.registro_id', 'ventas.nombre_paquete', 'ventas.created_at', 'ventas.anulada_en', 'ventas.motivo_anulacion')
             ->selectRaw('CAST(ventas.precio_cop AS CHAR) precio_cop')
             ->selectRaw(FolioVenta::sql('ventas.folio').' as folio');
         if ($request->boolean('historial')) {
@@ -605,13 +671,21 @@ class ComercialController extends Controller
             if (isset($entrada['vendedor_id'])) {
                 $consulta->where('ventas.vendedor_id', $entrada['vendedor_id']);
             }
+            $consulta->leftJoin('registros as inscripcion', 'inscripcion.id', '=', 'ventas.registro_id')
+                ->leftJoin('graduandos as persona', 'persona.id', '=', 'inscripcion.graduando_id')
+                ->leftJoin('ceremonias as suya', 'suya.id', '=', 'inscripcion.ceremonia_id')
+                ->addSelect('persona.nombre_completo as nombre', 'suya.nombre as ceremonia')
+                ->selectRaw(CelularDeGraduando::sql('persona').' as celular');
+            $this->buscarEn($consulta, $entrada, ['persona.nombre_completo']);
         } elseif ($propias) {
             $ambito = $this->ambitoInscripciones($request->user());
             if ($request->boolean('opciones')) {
                 $opciones = $this->opcionesInscripcion(clone $ambito, $entrada, $request->user());
             }
             $consulta->leftJoinSub($this->datosInscripcion($ambito), 'persona', 'persona.id', '=', 'ventas.registro_id')
-                ->addSelect('persona.nombre', 'persona.institucion', 'persona.ceremonia', 'persona.fecha');
+                ->addSelect('persona.nombre', 'persona.institucion', 'persona.ceremonia', 'persona.fecha')
+                ->leftJoin('registros as suyo', 'suyo.id', '=', 'ventas.registro_id')->leftJoin('graduandos as comprador', 'comprador.id', '=', 'suyo.graduando_id')
+                ->selectRaw(CelularDeGraduando::sql('comprador').' as celular');
             $this->buscarVentas($consulta, $entrada);
             foreach (['institucion_id', 'ceremonia_id'] as $campo) {
                 if (isset($entrada[$campo])) {
@@ -621,12 +695,14 @@ class ComercialController extends Controller
         }
         match ($entrada['atencion'] ?? null) {
             'saldo-pendiente' => $consulta->whereNull('cancelada.registro_id')->whereRaw('ventas.precio_cop > COALESCE(pagos.confirmado, 0)'),
+            // Lo que todavía no ha pagado: un pago que Finanzas aún no confirma ya no se vuelve a cobrar.
+            'por-cobrar' => $consulta->whereNull('cancelada.registro_id')->whereRaw('ventas.precio_cop > COALESCE(pagos.abonado, 0)'),
             'en-canceladas' => $consulta->whereNotNull('cancelada.registro_id')->whereRaw('ventas.precio_cop > COALESCE(pagos.confirmado, 0)'),
             'pagada' => $consulta->whereRaw('ventas.precio_cop = COALESCE(pagos.confirmado, 0)'),
             'abonos-por-confirmar' => $consulta->whereRaw('pagos.abonado > pagos.confirmado'),
             default => null,
         };
-        $pagina = $this->conImportes($consulta)->orderByDesc('ventas.created_at')->orderByDesc('ventas.id')->paginate(25);
+        $pagina = $this->conImportes($consulta)->orderByDesc('ventas.created_at')->orderByDesc('ventas.id')->paginate((int) ($entrada['por_pagina'] ?? 25));
         // * Con llaves: each() se detiene si la función devuelve false.
         $pagina->getCollection()->each(function (object $fila): void {
             $fila->cancelada = (bool) $fila->cancelada;
@@ -650,16 +726,32 @@ class ComercialController extends Controller
             'hasta' => ['sometimes', 'date_format:Y-m-d', ...($request->filled('desde') ? ['after_or_equal:desde'] : [])],
             'propias' => ['sometimes', 'boolean'],
             'folio' => ['sometimes', 'string', 'max:13', 'regex:'.FolioVenta::PATRON],
+            'por_pagina' => ['sometimes', 'integer', 'in:10,25,50'],
+            'vendedor_id' => ['sometimes', 'integer', 'min:1'],
+            'medio' => ['sometimes', 'string', 'max:50'],
+            'novedad' => ['sometimes', 'boolean'],
+            'orden' => ['sometimes', 'in:antiguos'],
+            // Las fechas pueden ser las del día en que Finanzas confirmó, para que sumen lo mismo que Cuentas.
+            'por_fecha' => ['sometimes', 'in:confirmacion'],
         ]);
         $actor = $request->user();
         $propias = $request->boolean('propias');
         $consulta = $this->ventasVisibles($actor, $propias)
             ->join('abonos', 'ventas.id', '=', 'abonos.venta_id');
         $this->filtrarFolio($consulta, $entrada);
+        if (isset($entrada['vendedor_id'])) {
+            $consulta->where('abonos.registrado_por', $entrada['vendedor_id']);
+        }
+        if (isset($entrada['medio'])) {
+            $consulta->where('abonos.medio', $entrada['medio']);
+        }
+        if (isset($entrada['novedad'])) {
+            $request->boolean('novedad') ? $consulta->whereNotNull('abonos.novedad') : $consulta->whereNull('abonos.novedad');
+        }
         foreach (['desde' => '>=', 'hasta' => '<'] as $campo => $signo) {
             if (isset($entrada[$campo])) {
                 $fecha = Carbon::parse($entrada[$campo], 'America/Bogota')->startOfDay();
-                $consulta->where('abonos.created_at', $signo, ($campo === 'hasta' ? $fecha->addDay() : $fecha)->utc());
+                $consulta->where(isset($entrada['por_fecha']) ? 'abonos.confirmado_en' : 'abonos.created_at', $signo, ($campo === 'hasta' ? $fecha->addDay() : $fecha)->utc());
             }
         }
         match ($entrada['estado'] ?? null) {
@@ -674,8 +766,11 @@ class ComercialController extends Controller
         $consulta->leftJoin('users as vendedor_venta', 'vendedor_venta.id', '=', 'ventas.vendedor_id');
         $consulta->select(
             'abonos.id', 'abonos.venta_id', 'abonos.serie', 'abonos.referencia_fisica', 'abonos.medio',
-            'abonos.created_at', 'abonos.confirmado_en', 'graduandos.nombre_completo as nombre', 'ceremonias.nombre as ceremonia',
-        )->selectRaw("CASE WHEN ventas.origen = 'portal' THEN 'Portal' ELSE vendedor_venta.name END as vendedor")
+            'abonos.created_at', 'abonos.confirmado_en', 'abonos.registrado_por', 'abonos.novedad', 'abonos.parte', 'abonos.partes',
+            'graduandos.nombre_completo as nombre', 'ceremonias.nombre as ceremonia',
+        )->selectRaw(CelularDeGraduando::sql().' as celular')
+            ->selectRaw('CAST((SELECT SUM(mismo.importe_cop) FROM abonos mismo WHERE mismo.serie = abonos.serie AND mismo.referencia_fisica = abonos.referencia_fisica) AS CHAR) recibo_total_cop')
+            ->selectRaw("CASE WHEN ventas.origen = 'portal' THEN 'Portal' ELSE vendedor_venta.name END as vendedor")
             ->selectRaw('CAST(abonos.importe_cop AS CHAR) importe_cop')
             ->selectRaw(FolioVenta::sql('ventas.folio').' as folio');
         if (Schema::hasTable('lineas_venta')) {
@@ -683,15 +778,32 @@ class ComercialController extends Controller
         } else {
             $consulta->selectRaw('1 as lineas_total');
         }
-        $pagina = $consulta->orderByDesc('abonos.created_at')->orderByDesc('abonos.id')->paginate(25);
+        isset($entrada['orden']) ? $consulta->orderBy('abonos.created_at')->orderBy('abonos.id') : $consulta->orderByDesc('abonos.created_at')->orderByDesc('abonos.id');
+        $pagina = $consulta->paginate((int) ($entrada['por_pagina'] ?? 25));
         $pagina->setCollection($pagina->getCollection()->map(function (object $fila): object {
             $fila->importe_cop = $this->textoEntero($fila->importe_cop);
+            $fila->recibo_total_cop = $this->textoEntero($fila->recibo_total_cop);
             $fila->lineas_total = (int) $fila->lineas_total;
 
             return $fila;
         }));
 
         return $this->respuesta($pagina);
+    }
+
+    /** Lo que falta por confirmar, según quién lo recibió y cómo le pagaron. Así se compara de una vez con lo que entregó. */
+    public function recaudosPorVendedor(Request $request): JsonResponse
+    {
+        $this->autorizar($request->user(), ['finanzas']);
+        $filas = DB::table('abonos')->join('users', 'users.id', '=', 'abonos.registrado_por')->whereNull('abonos.confirmado_en')->whereNull('abonos.novedad')
+            ->groupBy('abonos.registrado_por', 'users.name', 'abonos.medio')->orderBy('users.name')->orderBy('abonos.medio')
+            ->selectRaw('abonos.registrado_por vendedor_id, users.name vendedor, abonos.medio, COUNT(*) recibos, CAST(SUM(abonos.importe_cop) AS CHAR) importe_cop,
+                MIN(abonos.created_at) desde')->get();
+
+        return $this->respuesta(['data' => $filas->map(fn (object $fila): array => [
+            'vendedor_id' => (int) $fila->vendedor_id, 'vendedor' => $fila->vendedor, 'medio' => $fila->medio, 'recibos' => (int) $fila->recibos,
+            'importe_cop' => $this->textoEntero($fila->importe_cop), 'desde' => $fila->desde,
+        ])->all()]);
     }
 
     public function informe(Request $request): JsonResponse
@@ -750,7 +862,7 @@ class ComercialController extends Controller
 
     private function detalle(Request $request, string $venta, array $entrada): JsonResponse
     {
-        $consulta = $this->ventasVisibles($request->user(), $request->boolean('propias'))->where('ventas.id', $venta)
+        $consulta = $this->ventasVisibles($request->user(), $request->boolean('propias'), null)->where('ventas.id', $venta)
             ->leftJoinSub($this->importesPorVenta(), 'pagos', 'pagos.venta_id', '=', 'ventas.id')
             ->select('ventas.*');
         $this->unirCanceladas($consulta);
@@ -763,6 +875,14 @@ class ComercialController extends Controller
             $fila->inscripcion = $this->datosInscripcion($this->ambitoInscripciones($request->user()))
                 ->where('registro.id', $fila->registro_id)->first();
         }
+        $persona = DB::table('registros')->where('registros.id', $fila->registro_id)
+            ->leftJoin('graduandos', 'graduandos.id', '=', 'registros.graduando_id')
+            ->leftJoin('ceremonias', 'ceremonias.id', '=', 'registros.ceremonia_id')
+            ->select('graduandos.nombre_completo as nombre', 'ceremonias.nombre as ceremonia')->selectRaw(CelularDeGraduando::sql().' as celular')->first();
+        $fila->nombre = $persona?->nombre;
+        $fila->ceremonia = $persona?->ceremonia;
+        $fila->celular = $persona?->celular;
+        $fila->anulada_por = $fila->anulada_por === null ? null : DB::table('users')->where('id', $fila->anulada_por)->value('name');
         $fila->cancelada = (bool) $fila->cancelada;
         $fila->folio = FolioVenta::legible(isset($fila->folio) ? (int) $fila->folio : null);
         $fila->componentes = json_decode($fila->componentes, true, flags: JSON_THROW_ON_ERROR);
@@ -779,7 +899,7 @@ class ComercialController extends Controller
         $recibos = DB::table('abonos')->where('venta_id', $venta)
             ->when(isset($entrada['atencion']), fn (Builder $recibos) => $recibos->whereNull('confirmado_en'))
             ->orderByDesc('created_at')->orderByDesc('id')
-            ->select('id', 'serie', 'referencia_fisica', 'medio', 'created_at', 'confirmado_en', 'confirmado_por', 'registrado_por')
+            ->select('id', 'serie', 'referencia_fisica', 'medio', 'created_at', 'confirmado_en', 'confirmado_por', 'registrado_por', 'novedad', 'parte', 'partes')
             ->selectRaw('CAST(importe_cop AS CHAR) importe_cop');
         if ($historial) {
             foreach (['registrado_por' => 'registrador', 'confirmado_por' => 'confirmador'] as $campo => $nombre) {
@@ -787,14 +907,7 @@ class ComercialController extends Controller
             }
         }
         if (isset($entrada['abono_id'])) {
-            // La venta ya está autorizada. Proyectar solo el contexto visible en la bandeja.
             $recibos->where('abonos.id', $entrada['abono_id']);
-            $persona = DB::table('registros')->where('registros.id', $fila->registro_id)
-                ->leftJoin('graduandos', 'graduandos.id', '=', 'registros.graduando_id')
-                ->leftJoin('ceremonias', 'ceremonias.id', '=', 'registros.ceremonia_id')
-                ->first(['graduandos.nombre_completo as nombre', 'ceremonias.nombre as ceremonia']);
-            $fila->nombre = $persona?->nombre;
-            $fila->ceremonia = $persona?->ceremonia;
         }
         $fila->recibos = $recibos->paginate(25);
         abort_if(isset($entrada['abono_id']) && $fila->recibos->isEmpty(), 404);
@@ -829,6 +942,9 @@ class ComercialController extends Controller
                 'serie' => ['required', 'string', 'max:40'],
                 'referencia_fisica' => ['required', 'string', 'max:64'],
                 'medio' => ['required', 'string', 'max:50'],
+                // Un solo recibo que paga las compras de varias personas: cada compra registra su parte.
+                'parte' => ['sometimes', 'integer', 'min:1', 'lte:partes', 'required_with:partes'],
+                'partes' => ['sometimes', 'integer', 'between:2,20', 'required_with:parte'],
             ];
         }
         $entrada = $request->all();
@@ -877,21 +993,21 @@ class ComercialController extends Controller
                         $constancia = ['pedidos_cerrados' => $cerrados];
                     }
                 } elseif ($accion === 'abonar') {
+                    abort_if($fila->anulada_en !== null, 409, 'Esta venta fue anulada.');
                     $regla = new ReglaDePago((int) $fila->precio_cop, (int) DB::table('abonos')->where('venta_id', $venta)->lockForUpdate()->sum('importe_cop'));
                     if (($rechazo = $regla->rechazo((int) $datos['importe_cop'])) !== null) {
                         throw ValidationException::withMessages(['importe_cop' => $rechazo]);
                     }
+                    $this->exigirReciboLibre($actor, $datos);
                     $abono = (string) Str::uuid();
                     DB::table('abonos')->insert(['id' => $abono, 'venta_id' => $venta, 'registrado_por' => $actor->id,
                         'serie' => $datos['serie'], 'referencia_fisica' => $datos['referencia_fisica'], 'medio' => $datos['medio'],
-                        'importe_cop' => $datos['importe_cop'], 'created_at' => now()]);
+                        'parte' => $datos['parte'] ?? 1, 'partes' => $datos['partes'] ?? 1, 'importe_cop' => $datos['importe_cop'], 'created_at' => now()]);
                 } else {
                     $recibo = DB::table('abonos')->where('venta_id', $venta)->where('id', $abono)->lockForUpdate()->firstOrFail();
                     abort_if((int) $recibo->registrado_por === $actor->id, 403, 'Otra persona debe confirmar este recaudo.');
                     abort_if($recibo->confirmado_en !== null, 409);
-                    $instante = now()->utc()->startOfSecond();
-                    DB::table('abonos')->where('id', $abono)->update(['confirmado_por' => $actor->id, 'confirmado_en' => $instante]);
-                    FotosCompradas::anotarPago($venta);
+                    $instante = Recaudos::confirmar($recibo, $actor);
                     $constancia = [
                         'operation_id' => $datos['operation_id'],
                         'importe_cop' => $this->textoEntero($recibo->importe_cop),
@@ -925,6 +1041,7 @@ class ComercialController extends Controller
             CAST(COALESCE(SUM(CASE WHEN cancelada.registro_id IS NOT NULL THEN precio_cop - COALESCE(confirmado,0) END),0) AS CHAR) saldo_cancelado_cop');
         if ($propias || $conPendientes) {
             $consulta->selectRaw('COUNT(CASE WHEN abonado > confirmado THEN 1 END) ventas_por_verificar,
+                COUNT(CASE WHEN cancelada.registro_id IS NULL AND precio_cop > COALESCE(abonado,0) THEN 1 END) por_cobrar,
                 COALESCE(SUM(pagos.por_confirmar),0) abonos_por_verificar,
                 CAST(COALESCE(SUM(abonado - confirmado),0) AS CHAR) por_verificar_cop,
                 CAST(COALESCE(SUM(CASE WHEN cancelada.registro_id IS NULL THEN precio_cop - COALESCE(abonado,0) END),0) AS CHAR) maximo_cop');
@@ -945,6 +1062,7 @@ class ComercialController extends Controller
 
         return ($propias || $conPendientes) ? $totales + [
             'ventas_por_verificar' => (int) $fila->ventas_por_verificar,
+            'por_cobrar' => (int) $fila->por_cobrar,
             'abonos_por_verificar' => (int) $fila->abonos_por_verificar,
             'por_verificar_cop' => $this->textoEntero($fila->por_verificar_cop),
             'maximo_cop' => $this->textoEntero($fila->maximo_cop),
@@ -1113,6 +1231,18 @@ class ComercialController extends Controller
         }
 
         return $revision['cerrados'];
+    }
+
+    /** Las partes de un mismo recibo coinciden en quién lo recibió, el medio y cuántas son. Cualquier otra repetición es un error. */
+    private function exigirReciboLibre(User $actor, array $datos): void
+    {
+        $partes = (int) ($datos['partes'] ?? 1);
+        $registradas = DB::table('abonos')->where('serie', $datos['serie'])->where('referencia_fisica', $datos['referencia_fisica'])
+            ->when($partes > 1, fn (Builder $filas) => $filas->lockForUpdate())->get(['registrado_por', 'medio', 'parte', 'partes', 'confirmado_en']);
+        foreach ($registradas as $otra) {
+            abort_if($partes === 1 || (int) $otra->partes !== $partes || (int) $otra->parte === (int) $datos['parte'] || (int) $otra->registrado_por !== $actor->id
+                || $otra->medio !== $datos['medio'], 409, 'La referencia comercial ya está registrada.');
+        }
     }
 
     private function exigirImporte(string $valor): void

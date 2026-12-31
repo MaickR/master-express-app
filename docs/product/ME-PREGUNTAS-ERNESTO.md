@@ -197,7 +197,7 @@ Salen del [plan del rol](ME-GRADUANDO.md#preguntas-para-ernesto). La columna «M
 | 70 | ¿Quién autoriza el uso de datos y fotos de un menor? | Su acudiente, al crear la cuenta o al entrar con una anterior. Quedan nombre, celular, fecha y versión del texto. La aplicación no comprueba que esa persona sea el acudiente. | Abierta |
 | 71 | ¿Qué se hace con el dinero si se cancela la ceremonia, pagan de más o se arrepienten? | Se conserva la compra y el portal pide escribir a Master Express, sin prometer devolución. Lo que llega de más queda anotado en el reporte como excedente por resolver. Desde el 30 de diciembre de 2026 y de forma provisional, el saldo de las ventas de ceremonias canceladas no suma en la cartera por cobrar: se muestra aparte, «En ceremonias canceladas», con la misma cifra en todos los roles y en Excel. No se borra ni cambia ninguna venta o abono. | Abierta |
 | 72 | ¿Qué número de WhatsApp atiende a los graduandos y en qué horario? | Administración escribe el número en Medios de pago y el botón sale en la pantalla de pago. Sin número no aparece. Falta el número real y el horario. | Abierta |
-| 73 | ¿Cómo se corrige una venta hecha a la persona equivocada? | Una venta no se anula ni se traslada. Master Express lo resuelve por fuera. | Abierta |
+| 73 | ¿Cómo se corrige una venta hecha a la persona equivocada? | Sin pagos, quien la hizo o Administración la anula con motivo y se vende de nuevo. Con pagos no se anula ni se traslada: Master Express lo resuelve por fuera. | Abierta |
 | 74 | ¿Quién paga el envío, con qué transportadora y cuánto tarda? | Administración registra transportadora y guía. No se cobra envío ni se promete un plazo. | Abierta |
 | 75 | ¿En cuánto tiempo se revisa un pago y quién lo hace el fin de semana? | El portal dice «un día hábil». Finanzas ve primero los más antiguos. | Abierta |
 | 76 | ¿Las ventas del portal le dan comisión a algún vendedor? | No se calcula ninguna comisión. La venta del portal no tiene vendedor y se muestra como «Portal». Administración y Finanzas ven los totales por origen, para decidir con cifras. | Abierta |
@@ -205,6 +205,17 @@ Salen del [plan del rol](ME-GRADUANDO.md#preguntas-para-ernesto). La columna «M
 | 78 | ¿Dónde, en qué horario y hasta cuándo se recogen las fotos impresas? | La persona elige «Las recojo» y el portal le dice que pregunte por Ayuda. Administración escribe quién las recibió. | Abierta |
 
 La 70 y la 71 debe revisarlas un abogado antes de cargar estudiantes reales.
+
+## Preguntas de Vendedor y Finanzas
+
+Del 31 de diciembre de 2026. Los números 79 a 109 están reservados para las preguntas de Colaborador y legales del documento de la reunión.
+
+| Nº | Pregunta | Mientras tanto | Estado |
+| --- | --- | --- | --- |
+| 110 | Si Finanzas dice que un pago no llegó y nunca llega, ¿quién anula ese recibo y esa venta? | El recibo queda «Por corregir», sin confirmar. La venta con recibos no se anula. | Abierta |
+| 111 | ¿Cada vendedor tiene su propio talonario, con serie y números entregados? | El vendedor escribe la serie y el número. La aplicación solo impide repetirlos. | Abierta |
+| 112 | ¿Hay paquetes que se venden solo en algunas ceremonias? | Todos los paquetes activos se venden en todas. | Abierta |
+| 113 | ¿Una venta sin pago aparta el paquete o la prenda? | No. Queda «Por pagar» y sin apartar. | Abierta |
 
 ## Decisión de alojamiento
 

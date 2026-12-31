@@ -63,7 +63,7 @@ class PagoGastoTest extends CasoMySql
             ->assertJsonMissingPath('data.0.responsable_id');
         $pagina = $this->actingAs($f)->getJson(self::PENDIENTES.'?cuenta_finanzas='.$f->id)->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('total', $base + 26)->assertJsonPath('per_page', 25);
-        $this->assertSame(['id', 'concepto', 'categoria', 'fecha', 'importe_cop', 'revision', 'propio'], array_keys($pagina->json('data.0')));
+        $this->assertSame(['id', 'concepto', 'categoria', 'descripcion', 'fecha', 'importe_cop', 'revision', 'propio', 'registrado_por', 'ceremonia', 'graduacion', 'graduacion_fecha'], array_keys($pagina->json('data.0')));
         $this->assertFalse(collect($pagina->json('data'))->contains('propio', true));
         $this->getJson(self::PENDIENTES.'?gasto='.$ids[24])->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.importe_cop', '1025')->assertJsonPath('data.0.revision', 1)->assertJsonPath('data.0.propio', false);
@@ -179,7 +179,10 @@ class PagoGastoTest extends CasoMySql
     {
         $admin = $this->cuenta(['administrador']);
         $f = $this->cuenta(['finanzas']);
-        $this->gasto($admin);
+        // Las dos páginas ya tienen filas: así cuentan los mismos datos relacionados.
+        for ($i = 0; $i < 26; $i++) {
+            $this->gasto($admin, (string) (50 + $i));
+        }
         $medir = function () use ($f): array {
             $this->actingAs($f);
             $conteos = [];

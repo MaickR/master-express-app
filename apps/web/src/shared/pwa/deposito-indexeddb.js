@@ -52,11 +52,16 @@ function contenidoLocal(tipo, contenido) {
     return { ceremonia_id, paquetes, venceEn };
   }
   if (tipo === 'abono') {
-    return Object.fromEntries(['importe_cop', 'serie', 'referencia_fisica', 'medio'].map(campo => {
+    const { parte, partes } = contenido ?? {};
+    const compartido = parte !== undefined || partes !== undefined;
+    if (compartido && !(Number.isInteger(partes) && partes >= 2 && partes <= 20 && Number.isInteger(parte) && parte >= 1 && parte <= partes)) {
+      throw new Error('Campo comercial inválido.');
+    }
+    return { ...Object.fromEntries(['importe_cop', 'serie', 'referencia_fisica', 'medio'].map(campo => {
       const valor = contenido?.[campo];
       if (typeof valor !== 'string' || valor.length > 64) throw new Error('Campo comercial inválido.');
       return [campo, valor];
-    }));
+    })), ...(compartido ? { parte, partes } : {}) };
   }
   const registro = contenido?.registro_id;
   if (typeof registro !== 'string' || registro.length > 64) throw new Error('Campo comercial inválido.');
@@ -82,7 +87,7 @@ function contenidoLocal(tipo, contenido) {
 }
 const estados = new Set(['borrador', 'pendiente', 'sincronizando', 'sincronizado', 'error', 'conflicto', 'incierto']);
 const motivos = new Set(['paquete-modificado', 'paquete-retirado', 'ceremonia-cancelada', 'referencia-duplicada',
-  'contenido-distinto', 'cuenta-diferente', 'importe-rechazado']);
+  'contenido-distinto', 'cuenta-diferente', 'importe-rechazado', 'paquete_repetido', 'pago_en_camino']);
 
 function filaBorrador(ambito, borrador) {
   const { operationId, tipo, estado, contenido, ventaId, dependeDe, resultado } = borrador;

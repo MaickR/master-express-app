@@ -102,12 +102,12 @@ export function mensajePaquetes(error: unknown): string {
 }
 
 /** Consulta paginada completa del subconjunto autorizado por servidor. */
-export async function consultarCatalogoActivo(signal: AbortSignal): Promise<Paquete[]> {
+export async function consultarCatalogoActivo(signal: AbortSignal, cuenta?: number): Promise<Paquete[]> {
   const paquetes: Paquete[] = [];
   let pagina = 1;
   let ultima = 1;
   do {
-    const resultado = await listarPaquetes(pagina, { estado: 'activo' }, signal);
+    const resultado = await listarPaquetes(pagina, { estado: 'activo', ...(cuenta ? { cuenta_consulta: String(cuenta) } : {}) }, signal);
     paquetes.push(...resultado.data);
     ultima = resultado.meta.last_page;
     pagina++;

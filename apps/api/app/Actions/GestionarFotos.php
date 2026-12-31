@@ -137,7 +137,7 @@ class GestionarFotos
         return $this->operar($actor, $registroId, $datos, function (User $admin, Registro $registro) use ($datos): array {
             $evento = $registro->ceremonia->evento;
             abort_if($evento->fecha->toDateString() > Evento::fechaOperativa(), 409, 'La ceremonia todavía no pasa. Puedes dejar las fotos listas y publicarlas desde ese día.');
-            $venta = DB::table('ventas')->where('id', $datos['venta_id'])->where('registro_id', $registro->id)->lockForUpdate()->first();
+            $venta = DB::table('ventas')->whereNull('anulada_en')->where('id', $datos['venta_id'])->where('registro_id', $registro->id)->lockForUpdate()->first();
             abort_if($venta === null, 404, 'Esa compra no es de esta persona.');
             $incluye = FotosCompradas::porVenta()->where('venta_id', $venta->id)->first();
             $digitales = (int) ($incluye->digitales ?? 0);

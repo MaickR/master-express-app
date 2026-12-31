@@ -34,6 +34,8 @@ test('la copia filtra el catálogo y excluye consultas de ventas y recibos', () 
   const pagina = consultarCopiaVendedor(copia, ['catalogo-vendedor', {}, 2]);
   assert.deepEqual(pagina.meta, { from: 26, to: 31, total: 31, last_page: 2 });
   assert.equal(consultarCopiaVendedor(copia, ['catalogo-vendedor', { buscar: 'COP-30' }, 1]).data[0].id, '31');
+  // Vender sin conexión necesita todos los paquetes, no una página.
+  assert.equal(consultarCopiaVendedor(copia, ['catalogo-completo']).length, 31);
   assert.ok(!tieneConsultaLocal('ventas') && !tieneConsultaLocal('venta-propia'));
 });
 

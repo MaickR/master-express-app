@@ -67,8 +67,8 @@ export function FiltrosGastos({ cambiar, opciones, contexto }) {
   return (
     <form className="panel-filtros" {...formulario} onChange={cambiarAmbito}
       onReset={() => { elegirAmbito({}); formulario.onReset(); }} aria-label="Filtros de gastos">
-      <Campo etiqueta="Concepto o referencia">
-        <Input name="buscar" placeholder="Busca por concepto o referencia" type="search" maxLength={160} />
+      <Campo etiqueta="Gasto">
+        <Input name="buscar" placeholder="Busca por nombre" type="search" maxLength={160} />
       </Campo>
       <Campo etiqueta="Desde"><CampoFecha name="desde" /></Campo>
       <Campo etiqueta="Hasta"><CampoFecha name="hasta" aria-invalid={rangoInvalido} /></Campo>
@@ -287,18 +287,20 @@ export default function GestionGastos({ actorId, contexto }) {
                 <p className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays className="size-4 shrink-0" aria-hidden="true" />
                   <time dateTime={gasto.fecha}>{fechaColombiana(gasto.fecha)}</time></p>
                 <dl className="grid gap-2 break-words text-sm sm:grid-cols-2">
-                  <div><dt className="text-muted-foreground">Ámbito del gasto</dt><dd>{{ general: 'General', evento: 'Evento', ceremonia: 'Ceremonia' }[gasto.ambito] ?? 'General'}</dd></div>
+                  {!gasto.institucion && <div><dt className="text-muted-foreground">Para qué</dt><dd>Gasto general</dd></div>}
                   {gasto.institucion && <div><dt className="text-muted-foreground">Institución</dt><dd>{gasto.institucion.nombre}</dd></div>}
-                  {gasto.evento && <div><dt className="text-muted-foreground">Evento</dt><dd>{fechaColombiana(gasto.evento.fecha)}{gasto.evento.lugar && ' · ' + gasto.evento.lugar}</dd></div>}
+                  {gasto.evento && <div><dt className="text-muted-foreground">Graduación</dt><dd>{fechaColombiana(gasto.evento.fecha)}{gasto.evento.lugar && ' · ' + gasto.evento.lugar}</dd></div>}
                   {gasto.ceremonia && <div><dt className="text-muted-foreground">Ceremonia</dt><dd>{gasto.ceremonia}</dd></div>}
-                  {gasto.responsable && <div><dt className="text-muted-foreground">Responsable</dt><dd>{gasto.responsable}</dd></div>}
+                  {gasto.responsable && <div><dt className="text-muted-foreground">Lo registró</dt><dd>{gasto.responsable}</dd></div>}
                 </dl>
-                <details className="text-sm">
-                  <summary className="w-fit cursor-pointer py-3 font-medium">Detalles</summary>
-                  {gasto.fecha_pago && <p>Fecha de pago · {fechaColombiana(gasto.fecha_pago)}</p>}
-                  {gasto.descripcion && <p className="break-words">{gasto.descripcion}</p>}
-                  <p className="break-all text-muted-foreground">Referencia {gasto.id}</p>
-                </details>
+                {gasto.descripcion && <p className="whitespace-pre-wrap break-words text-sm">{gasto.descripcion}</p>}
+                {gasto.pago && <dl className="grid gap-2 break-words border-t pt-3 text-sm sm:grid-cols-2">
+                  <div><dt className="text-muted-foreground">Se pagó el</dt><dd>{fechaColombiana(gasto.pago.fecha)}</dd></div>
+                  {gasto.pago.medio && <div><dt className="text-muted-foreground">Cómo se pagó</dt><dd>{gasto.pago.medio}</dd></div>}
+                  {gasto.pago.referencia && <div><dt className="text-muted-foreground">Comprobante</dt><dd>{gasto.pago.referencia}</dd></div>}
+                  {gasto.pago.registro && <div><dt className="text-muted-foreground">Anotó el pago</dt><dd>{gasto.pago.registro}</dd></div>}
+                </dl>}
+                {gasto.estado === 'anulado' && gasto.motivo_anulacion && <p className="break-words border-t pt-3 text-sm"><span className="text-muted-foreground">Se anuló porque </span>{gasto.motivo_anulacion}</p>}
               </div>
               {gasto.estado === 'registrado' && !gasto.fecha_pago && <footer className="flex justify-end gap-1 border-t px-2 py-1">
                 <AccionIcono etiqueta="Editar gasto" aria-label={'Editar gasto ' + gasto.concepto} icono={Pencil} aria-haspopup="dialog"

@@ -35,7 +35,7 @@ function programacionGuardada(copia, ahora) {
   } };
 }
 
-const recursos = new Set(['panel-vendedor', 'ceremonias', 'ceremonia', 'graduandos', 'inscripcion', 'catalogo-vendedor', 'paquete-activo', 'paquetes-carrito']);
+const recursos = new Set(['panel-vendedor', 'ceremonias', 'ceremonia', 'graduandos', 'inscripcion', 'catalogo-vendedor', 'catalogo-completo', 'paquete-activo', 'paquetes-carrito']);
 export const tieneConsultaLocal = recurso => recursos.has(recurso);
 
 export function consultarCopiaVendedor(copia, [recurso, filtro, pagina], ahora = new Date()) {
@@ -44,6 +44,7 @@ export function consultarCopiaVendedor(copia, [recurso, filtro, pagina], ahora =
     case 'ceremonia': return porId(copia.ceremonias, filtro);
     case 'inscripcion': return porId(copia.inscripciones, filtro);
     case 'paquete-activo': return porId(copia.paquetes, filtro);
+    case 'catalogo-completo': return copia.paquetes;
     case 'paquetes-carrito': return String(filtro).split(',').filter(Boolean).map(id => porId(copia.paquetes, id) ?? null);
     default: break;
   }
@@ -52,14 +53,14 @@ export function consultarCopiaVendedor(copia, [recurso, filtro, pagina], ahora =
   const institucion = fila => !institucion_id || String(fila.institucion_id) === institucion_id;
   if (recurso === 'ceremonias') {
     const base = programacion === 'proxima' ? proximasGuardadas(copia.ceremonias, ahora) : copia.ceremonias;
-    const filas = base.filter(fila => programacion !== 'historica' && institucion(fila) &&
+    const filas = base.filter(fila => !['historica', 'pasada'].includes(programacion) && institucion(fila) &&
       (!desde || fila.fecha >= desde) && (!hasta || fila.fecha <= hasta) && coincide(fila.nombre, fila.institucion, fila.sede));
-    return { ...listar(filas, pagina, filtro.por_pagina === 3 ? 3 : 25), opciones: { instituciones: opcionesInstitucion(copia.ceremonias) } };
+    return { ...listar(filas, pagina, filtro.por_pagina ?? 25), opciones: { instituciones: opcionesInstitucion(copia.ceremonias) } };
   }
   if (recurso === 'graduandos') {
     const filas = copia.inscripciones.filter(fila => institucion(fila) &&
       (!ceremonia_id || String(fila.ceremonia_id) === ceremonia_id) && coincide(fila.nombre));
-    return { ...listar(filas, pagina), opciones: {
+    return { ...listar(filas, pagina, filtro.por_pagina ?? 25), opciones: {
       instituciones: opcionesInstitucion(copia.inscripciones), ceremonias: copia.ceremonias.filter(institucion),
     } };
   }

@@ -239,7 +239,7 @@ class FotosController extends Controller
     /** @param Collection<int, mixed> $registros @return Collection<int, list<array<string, mixed>>> */
     private function compras(Collection $registros): Collection
     {
-        $ventas = DB::table('ventas')->joinSub(FotosCompradas::porVenta(), 'incluye', 'incluye.venta_id', '=', 'ventas.id')->whereIn('registro_id', $registros)->orderBy('folio')
+        $ventas = DB::table('ventas')->whereNull('ventas.anulada_en')->joinSub(FotosCompradas::porVenta(), 'incluye', 'incluye.venta_id', '=', 'ventas.id')->whereIn('registro_id', $registros)->orderBy('folio')
             ->get(['ventas.id', 'folio', 'registro_id', 'precio_cop', 'pagada_en', 'digitales', 'impresas', 'sin_definir']);
         $paquetes = DB::table('lineas_venta')->whereIn('venta_id', $ventas->pluck('id'))->orderBy('posicion')->get(['venta_id', 'nombre_paquete'])->groupBy('venta_id');
         $pagado = DB::table('abonos')->whereIn('venta_id', $ventas->pluck('id'))->whereNotNull('confirmado_en')->groupBy('venta_id')->selectRaw('venta_id, SUM(importe_cop) suma')->pluck('suma', 'venta_id');
