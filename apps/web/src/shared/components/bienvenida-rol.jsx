@@ -44,7 +44,7 @@ const guias = {
   inventario: {
     titulo: 'Taller',
     proposito: 'Preparas las prendas de cada ceremonia y llevas la cuenta de lo que sale y lo que vuelve.',
-    modulos: ['Ceremonias: qué se necesita y quiénes están inscritos', 'Producción: elaboración, bordados y listas', 'Bodega: cuántas prendas hay, qué salió y qué volvió'],
+    modulos: ['Inicio: lo que tienes que hacer hoy', 'Ceremonias: qué prendas lleva cada una', 'Producción: las que se hacen aquí', 'Entregas: lo que sale y lo que vuelve', 'Bodega: cuántas prendas hay'],
   },
 };
 
@@ -86,7 +86,7 @@ export function BienvenidaRol({ codigo, identidad, voluntaria = false, alCerrar,
         <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-[hsl(var(--primary-suave))] font-heading font-bold text-[hsl(var(--primary-suave-foreground))]">{indice + 1}</span>
         <span><strong className="block">{paso}</strong>{detalle}</span>
       </li>)}</ol>
-        : <ul className="list-disc space-y-1 pl-5 text-sm">{guia.modulos.map(item => <li key={item}>{item}</li>)}</ul>}
+        : <ul className="list-disc space-y-1 pl-5 text-base">{guia.modulos.map(item => <li key={item}>{item}</li>)}</ul>}
       <Button className="min-h-11" onClick={cerrar}>Comenzar</Button>
     </DialogContent>
   </Dialog>;
@@ -160,15 +160,18 @@ const ayudas = {
   'solicitudes-institucion': ['Solicitudes', 'Lo que has pedido y lo que respondió Master Express.', ['Empieza por las que dicen «Te toca responder».']],
   'mi-institucion': ['Mi institución', 'Los datos de tu institución, sus sedes y quién la representa.', ['El representante principal puede agregar sedes y proponer a otra persona.']],
   // Taller
-  'panel-taller': ['Hoy', 'Las prendas que tienes que hacer, entregar o recibir.', ['Toca el botón de una tarea para hacerla.', 'Toca una cifra para ver solo esas tareas.']],
-  'produccion-taller': ['Producción', 'Las prendas que se están haciendo y cómo va cada una.', ['Abre un trabajo y anota cuántas empezaste o terminaste.', 'Cuando estén listas, entrégalas desde su ceremonia.']],
-  'avance-taller': ['Anotar avance', 'Aquí dices cuántas prendas empezaste o terminaste.', ['Escribe solo las de ahora, no el total.']],
-  'prendas-taller': ['Prendas', 'La lista de prendas que se pueden pedir para una ceremonia.', ['Agrega una prenda nueva.', 'Si ya no se usa, toca «Dejar de usar». Puedes volver a usarla después.']],
-  'ceremonias-taller': ['Ceremonias', 'Las graduaciones para las que preparas prendas.', ['Busca por institución, nombre, fecha o sede.', 'Ábrela para ver qué prendas necesita.']],
-  'graduandos-taller': ['La ceremonia', 'Qué prendas necesita esta ceremonia y para quién son.', ['Mira qué falta por hacer, entregar o recibir.', 'Busca a un graduando para ver sus prendas.']],
-  'existencias-taller': ['Existencias', 'Cuántas prendas hay en la bodega y cuántas están prestadas.', ['«Para usar» son las que están buenas y libres.', 'Abre una prenda para anotar las que llegan o corregir la cuenta.']],
-  'historial-taller': ['Historial', 'Todo lo que entró, salió o volvió a la bodega, con la hora y la persona que lo anotó.', ['Si algo quedó mal, abre la prenda en Existencias y toca «No cuadran las cuentas».']],
-  'prendas-ceremonia-taller': ['Entregar y recibir', 'Aquí anotas las prendas que salen para la ceremonia y las que vuelven.', ['Toca «Entregar» o «Prestar», revisa la cantidad y confirma.', 'Cuando vuelva lo prestado, toca «Recibir».']],
+  'inicio-taller': ['Inicio', 'Lo que tienes que hacer hoy. Lo más urgente sale primero.', ['Toca una cifra para ver esas tareas.', 'Toca el botón de una tarea para hacerla.']],
+  'proximas-taller': ['Próximas ceremonias', 'Las ceremonias con prendas pedidas y lo que le falta a cada una.', ['Toca el botón de una ceremonia para abrirla.']],
+  'pasadas-taller': ['Ceremonias pasadas', 'Las que ya se hicieron.', ['Si falta algo por volver, ábrela y toca «Recibir».']],
+  'ficha-taller': ['Una ceremonia', 'Arriba está lo que falta de cada prenda. Abajo, qué lleva cada graduando.', ['Cada prenda tiene un solo botón con lo que sigue.']],
+  'por-hacer-taller': ['Por hacer', 'Las prendas que se hacen en Taller.', ['Cuando termines, toca «Anotar terminadas» y escribe cuántas.', 'No hace falta anotar cuándo empezaste.']],
+  'terminadas-taller': ['Terminadas', 'Las que ya están hechas.', ['Si te equivocaste en la cantidad, toca «Corregir».']],
+  'por-entregar-taller': ['Por entregar', 'Las ceremonias con prendas completas.', ['Toca «Entregar», escribe quién las recibe y guarda.', 'Lo que falte se entrega otro día.']],
+  'por-recibir-taller': ['Por recibir', 'Las prendas prestadas que faltan por volver.', ['Si volvieron todas y bien, es un solo toque.', 'Si no, anota cuántas volvieron dañadas o se perdieron.']],
+  'guardadas-taller': ['Prendas guardadas', 'Cuántas hay de cada prenda en la bodega.', ['Con «Cambiar» anotas las que llegaron, cuentas de nuevo o apartas las dañadas.']],
+  'danadas-taller': ['Dañadas', 'Estas no se pueden prestar ni entregar.', ['«Ya se arregló» las vuelve a contar para usar.', '«Dar de baja» las saca de la cuenta para siempre.']],
+  'movimientos-taller': ['Entradas y salidas', 'Todo lo que entró, salió o volvió, y quién lo anotó.', ['Usa «Qué pasó» para ver solo una cosa.']],
+  'lista-prendas-taller': ['Lista de prendas', 'Las prendas y los materiales que se usan en Taller.', ['Si una ya no se usa, toca «Dejar de usar». Puedes volver a usarla después.']],
 };
 
 export function AyudaModulo({ id }) {

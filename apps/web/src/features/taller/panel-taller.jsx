@@ -1,114 +1,100 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Boxes, CalendarDays, Factory, Home, ScrollText, Shirt } from 'lucide-react';
+import { Boxes, CalendarCheck, CalendarDays, CircleCheck, Home, PackageCheck, Scissors, ScrollText, Undo2, Wrench } from 'lucide-react';
+import { nombreHumano } from '@/features/acceso/nombre-humano';
 import PanelOperativo from '@/shared/components/PanelOperativo';
-import { Agenda, FichaCeremonia } from './ceremonias-taller';
-import { useTaller } from './cliente-taller';
+import { SelectorVistas } from '@/shared/components/selector-vistas';
+import { Danadas, Guardadas, ListaDePrendas, Movimientos } from './bodega-taller';
+import { esquemas } from './bodega-piezas';
+import { FichaDeCeremonia, Pasadas, Proximas } from './ceremonias-taller';
+import { datosAutorizados, useTaller } from './cliente-taller';
 import { cerrarConfirmacion, contarPendientes, PendientesDeComprobar, useConfirmacionesDe } from './escritura-taller';
-import { HacerPrenda } from './hacer-taller';
-import { HoyTaller } from './hoy-taller';
-import { BodegaTaller } from './inventario-taller';
-import { ColaProduccion } from './produccion-taller';
+import { Inicio } from './inicio-taller';
+import { VentanaDeTrabajo } from './operaciones-taller';
+import { pantallaDe, tareasDe } from './tareas-taller';
+import { Entregas, Produccion } from './trabajo-taller';
 
-const grupos = [
-  { id: 'hoy', destinos: [{ id: 'panel', label: 'Hoy', icon: Home }] },
-  { id: 'trabajo', destinos: [{ id: 'ceremonias', label: 'Ceremonias', icon: CalendarDays }] },
-  { id: 'produccion', destinos: [{ id: 'produccion', label: 'Producción', icon: Factory }] },
-  { id: 'bodega', label: 'Bodega', icon: Boxes, destinos: [
-    { id: 'inventario', label: 'Existencias', icon: Boxes },
-    { id: 'inventario/historial', label: 'Historial', icon: ScrollText },
-    { id: 'inventario/prendas', label: 'Prendas', icon: Shirt },
-  ] },
+// * En celular la barra de abajo abre la primera sección de cada grupo, y las pestañas de la pantalla llevan a las otras.
+const grupo = (id, label, icon, secciones) => ({ id, label, icon, directo: true, destinos: secciones.map(([vista, nombre, icono]) => ({ id: vista ? id + '/' + vista : id, label: nombre, icon: icono })) });
+const GRUPOS = [
+  grupo('ceremonias', 'Ceremonias', CalendarDays, [['', 'Próximas', CalendarDays], ['pasadas', 'Pasadas', CalendarCheck]]),
+  grupo('produccion', 'Producción', Scissors, [['', 'Por hacer', Scissors], ['terminadas', 'Terminadas', CircleCheck]]),
+  grupo('entregas', 'Entregas', PackageCheck, [['', 'Por entregar', PackageCheck], ['por-recibir', 'Por recibir', Undo2]]),
+  grupo('bodega', 'Bodega', Boxes, [['', 'Prendas guardadas', Boxes], ['danadas', 'Dañadas', Wrench], ['movimientos', 'Entradas y salidas', ScrollText]]),
 ];
-
-// * Enlaces guardados antes de que Inventario se llamara Bodega.
-const vistasAnteriores = { movimientos: 'historial', ubicaciones: 'existencias', articulos: 'prendas' };
-
-// * Los filtros de la agenda se conservan al ir a otra sección y volver.
-const filtrosAgenda = ['fecha', 'institucion', 'sede', 'programacion'];
-
-function conValores(parametros, valores) {
-  for (const [clave, valor] of Object.entries(valores)) {
-    if (valor === undefined || valor === null || valor === '') parametros.delete(clave);
-    else parametros.set(clave, String(valor));
-  }
-  return parametros;
-}
 
 export default function PanelTaller({ identidad }) {
   const [parametros, fijarParametros] = useSearchParams();
   const titulo = useRef(null);
+  const [abierta, abrirVentana] = useState(null);
+  // * Lo que cambió en el pedido que se acaba de ver: el servidor ya no lo repite.
+  const [visto, recordar] = useState(null);
   const leer = clave => parametros.get(clave) ?? '';
-  const catalogoAnterior = leer('seccion') === 'produccion' && leer('vista') === 'articulos';
-  const pedida = catalogoAnterior ? 'inventario' : leer('seccion');
-  const seccion = ['ceremonias', 'produccion', 'inventario'].includes(pedida) ? pedida : 'panel';
-  const ceremonia = leer('ceremonia');
-  const trabajo = leer('trabajo');
-  const vista = seccion === 'inventario' ? vistasAnteriores[leer('vista')] ?? leer('vista') : leer('vista');
+  const pantalla = pantallaDe(leer);
+  const { seccion, vista, ceremonia = '', trabajo = '', movimiento = '' } = pantalla;
   const disponible = identidad.roles.includes('inventario') && !identidad.cambio_clave_pendiente;
-  // * Lo último abierto en cada lista, para volver al mismo punto.
-  const origen = useRef({});
   useConfirmacionesDe(identidad.id);
 
-  /** Cambia algo de la pantalla actual y conserva lo demás. */
-  const actualizar = cambios => fijarParametros(conValores(new URLSearchParams(parametros), cambios));
-  /** Va a otra pantalla: no arrastra lo que se estaba mirando ni un formulario abierto por dirección. */
-  const ir = destino => fijarParametros(conValores(new URLSearchParams(filtrosAgenda.filter(leer).map(clave => [clave, leer(clave)])), destino));
+  const ir = destino => fijarParametros(new URLSearchParams(Object.entries(destino).filter(([, valor]) => valor).map(([clave, valor]) => [clave, String(valor)])));
+  /** Cambia un filtro de la misma pantalla y conserva los demás. */
+  const actualizar = cambios => ir({ ...Object.fromEntries(['q', 'tipo', 'ubicacion', 'pagina', 'de', 'movimiento', 'tarea'].map(clave => [clave, leer(clave)])), seccion, vista, ceremonia, ...cambios });
+  const verCeremonia = id => ir({ seccion: 'ceremonias', ceremonia: id });
 
-  // * Un filtro o una cifra no es otra pantalla: el foco se queda en lo que se tocó.
-  const pantalla = seccion === 'inventario' ? vista : '';
-  const destinoActual = [seccion, ceremonia, trabajo, pantalla, leer('articulo'), leer('movimiento'), leer('de')].join('|');
+  const tablero = useTaller(identidad.id, 'tablero', {}, esquemas.tablero, disponible);
+  const ceremonias = datosAutorizados(tablero)?.data;
+  const tareas = ceremonias && tareasDe(ceremonias);
+
+  // * Un enlace anterior a un trabajo abre la ceremonia que lo tiene.
+  const delTrabajo = trabajo && ceremonias?.find(una => una.prendas.some(prenda => String(prenda.renglon_id) === trabajo));
+  useEffect(() => { if (trabajo && ceremonias) fijarParametros(new URLSearchParams(delTrabajo ? { seccion: 'ceremonias', ceremonia: String(delTrabajo.ceremonia_id) } : { seccion: 'produccion' }), { replace: true }); }, [trabajo, Boolean(ceremonias)]);
+
+  const destino = [seccion, vista, ceremonia, movimiento].join('|');
+  useEffect(() => { titulo.current?.focus(); }, [destino]);
+  const anterior = useRef(destino);
   useEffect(() => {
-    titulo.current?.focus();
-    cerrarConfirmacion();
-  }, [destinoActual]);
+    if (anterior.current === destino) return;
+    anterior.current = destino;
+    abrirVentana(null);
+    // * «Ver pedido» cambia de pantalla al guardar: su aviso dice qué pasó y se queda.
+    if (!visto || visto.destino !== destino) { cerrarConfirmacion(); recordar(null); }
+  }, [destino]);
 
+  function abrir(tarea) {
+    if (tarea.tipo !== 'ver') { abrirVentana(tarea); return; }
+    recordar({ destino: ['ceremonias', '', String(tarea.ceremonia.ceremonia_id), ''].join('|'), ceremonia: String(tarea.ceremonia.ceremonia_id), aviso: tarea.ceremonia.aviso });
+    verCeremonia(tarea.ceremonia.ceremonia_id);
+  }
   const avisoAlCerrar = () => {
     const total = contarPendientes(identidad.id);
     if (total === 0) return '';
     return `${total === 1 ? 'Hay 1 operación sin confirmar' : `Hay ${total} operaciones sin confirmar`}. Si sales, ${total === 1 ? 'queda guardada' : 'quedan guardadas'} en este navegador sin vencimiento y podrás comprobarlas al volver a ingresar con esta cuenta. En un equipo compartido, compruébalas antes de salir.`;
   };
 
-  const panel = useTaller(identidad.id, 'panel', {}, disponible && seccion === 'panel');
-  const agenda = useTaller(identidad.id, 'ceremonias', {
-    q: leer('q'), institucion_id: leer('institucion'), sede_id: leer('sede'),
-    fecha: leer('fecha'), programacion: leer('programacion') || 'vigente', page: leer('pagina') || '1',
-  }, disponible && seccion === 'ceremonias' && !ceremonia);
-  const detalle = useTaller(identidad.id, 'ceremonias/' + ceremonia, {}, disponible && seccion === 'ceremonias' && Boolean(ceremonia));
+  const pendientes = tareas?.revisar.length ?? 0;
+  const grupos = [{ id: 'inicio', destinos: [{ id: 'inicio', label: 'Inicio', icon: Home, cifra: pendientes, cifraDe: 'por revisar' }] }, ...GRUPOS];
+  const activo = !seccion ? 'inicio' : vista && vista !== 'lista' ? seccion + '/' + vista : seccion;
+  const elegir = id => { const [destinoNuevo, dentro] = id.split('/'); ir({ seccion: destinoNuevo === 'inicio' ? '' : destinoNuevo, vista: dentro }); };
+  const suyo = GRUPOS.find(({ id }) => id === seccion);
+  const submenu = suyo && <SelectorVistas modo="vista" etiqueta={'Secciones de ' + suyo.label} className="lg:hidden" actual={activo} alElegir={elegir} opciones={suyo.destinos.map(({ id, label, icon }) => ({ id, nombre: label, icono: icon }))} />;
+  const comun = { actorId: identidad.id, titulo, submenu, consulta: tablero, ceremonias, tareas, abrir, verCeremonia };
+  const filtros = { q: leer('q'), tipo: leer('tipo'), ubicacion: leer('ubicacion'), pagina: leer('pagina'), de: leer('de'), movimiento };
 
-  const abrirArticulo = (articulo, ubicacion = '') => ir({ seccion: 'inventario', articulo, ubicacion });
-  const abrirTrabajoDeCeremonia = id => { origen.current.trabajo = id; ir({ seccion: 'produccion', trabajo: id, desde: 'ceremonia' }); };
-  function volverDeHacer(abierto) {
-    const desde = leer('desde');
-    if (desde === 'hoy') return ir({ cifra: leer('cifra') });
-    if (desde === 'ceremonia' && abierto) return ir({ seccion: 'ceremonias', ceremonia: abierto.ceremonia_id });
-    return actualizar({ trabajo: '', paso: '', desde: '', cifra: '' });
-  }
-
-  return <PanelOperativo grupos={grupos} activo={seccion === 'inventario' && ['historial', 'prendas'].includes(vista) ? 'inventario/' + vista : seccion} rol="Taller" codigoRol="inventario" nombre={identidad.nombre} avisoAlCerrar={avisoAlCerrar}
-    alSeleccionar={id => { origen.current = {}; const [destino, dentro] = id.split('/'); ir({ seccion: destino === 'panel' ? '' : destino, vista: dentro }); }}>
+  return <PanelOperativo grupos={grupos} activo={activo} rol="Taller" codigoRol="inventario" nombre={identidad.nombre} avisoAlCerrar={avisoAlCerrar} alSeleccionar={elegir}>
     <div className="panel-pagina space-y-4">
       <PendientesDeComprobar actorId={identidad.id} />
-      <div key={destinoActual} className="aparece space-y-4">
-        {seccion === 'panel' && <HoyTaller identidad={identidad} consulta={panel} titulo={titulo} cifra={leer('cifra')} ir={ir} actualizar={actualizar} />}
-        {seccion === 'inventario' && <BodegaTaller actorId={identidad.id} titulo={titulo} actualizar={cambios => actualizar({ seccion, vista: vista === 'existencias' ? '' : vista, recibir: '', ...cambios })} filtros={{
-          vista, ubicacion: leer('ubicacion'), articulo: leer('articulo'), movimiento: leer('movimiento'),
-          q: leer('q'), tipo: leer('tipo'), pagina: leer('pagina'), de: leer('de'), recibir: leer('recibir'),
-        }} />}
-        {seccion === 'ceremonias' && !ceremonia && <Agenda consulta={agenda} titulo={titulo} actualizar={actualizar} volvioDe={origen.current.ceremonia}
-          filtros={{ q: leer('q'), fecha: leer('fecha'), institucion: leer('institucion'), sede: leer('sede'), programacion: leer('programacion') }}
-          alAbrir={id => { origen.current = { ceremonia: id }; actualizar({ ceremonia: id }); }} />}
-        {seccion === 'ceremonias' && ceremonia && <FichaCeremonia detalle={detalle} titulo={titulo} actorId={identidad.id} ceremoniaId={ceremonia} volvioDe={origen.current.trabajo}
-          filtros={{ parte: leer('parte'), cifra: leer('cifra'), buscar: leer('buscar'), paginaPersonas: leer('paginaPersonas'), inscrito: leer('inscrito'), abrir: leer('abrir'), paso: leer('paso') }}
-          actualizar={actualizar} alAbrirTrabajo={abrirTrabajoDeCeremonia}
-          alVolver={() => { origen.current.trabajo = undefined; actualizar({ ceremonia: '', inscrito: '', buscar: '', paginaPersonas: '', parte: '', cifra: '', abrir: '', paso: '' }); }} />}
-        {seccion === 'produccion' && !trabajo && <ColaProduccion actorId={identidad.id} titulo={titulo} alVerPrendas={() => ir({ seccion: 'inventario', vista: 'prendas' })}
-          filtros={{ q: leer('q'), vista, page: leer('pagina') || '1' }}
-          volvioDe={origen.current.trabajo} alAbrir={id => { origen.current.trabajo = id; actualizar({ trabajo: id }); }} alFiltrar={actualizar} alPaginar={pagina => actualizar({ pagina: pagina <= 1 ? '' : pagina })} />}
-        {seccion === 'produccion' && trabajo && <HacerPrenda actorId={identidad.id} trabajoId={trabajo} desde={leer('desde')} paso={leer('paso')} titulo={titulo} alVolver={volverDeHacer}
-          alAbrirPrenda={(abierto, editar) => ir({ seccion: 'ceremonias', ceremonia: abierto.ceremonia_id, abrir: editar ? abierto.id : '' })}
-          alEntregar={abierto => { origen.current.trabajo = undefined; ir({ seccion: 'ceremonias', ceremonia: abierto.ceremonia_id, parte: 'prendas', abrir: abierto.id }); }} alAbrirArticulo={abrirArticulo} />}
+      <div key={destino} className="aparece grid grid-cols-[minmax(0,1fr)] gap-4">
+        {seccion === '' && <Inicio {...comun} nombre={(identidad.nombres || nombreHumano(identidad.nombre, identidad.correo) || '').split(' ')[0]} lista={leer('tarea')} elegir={tarea => actualizar({ tarea })} />}
+        {seccion === 'ceremonias' && (ceremonia ? <FichaDeCeremonia {...comun} ceremoniaId={ceremonia} avisoVisto={visto?.ceremonia === ceremonia ? visto.aviso : null} volver={situacion => ir({ seccion, vista: situacion === 'pasada' ? 'pasadas' : '' })} />
+          : vista === 'pasadas' ? <Pasadas {...comun} /> : <Proximas {...comun} />)}
+        {seccion === 'produccion' && !trabajo && <Produccion {...comun} terminadas={vista === 'terminadas'} />}
+        {seccion === 'entregas' && <Entregas {...comun} recibir={vista === 'por-recibir'} />}
+        {seccion === 'bodega' && vista === '' && <Guardadas {...comun} buscada={leer('q')} porRecibir={ceremonias?.reduce((suma, una) => suma + una.prendas.reduce((total, prenda) => total + prenda.por_volver, 0), 0) ?? 0}
+          irARecibir={() => ir({ seccion: 'entregas', vista: 'por-recibir' })} irALista={() => ir({ seccion, vista: 'lista' })} />}
+        {seccion === 'bodega' && vista === 'danadas' && <Danadas {...comun} />}
+        {seccion === 'bodega' && vista === 'movimientos' && <Movimientos {...comun} filtros={filtros} actualizar={actualizar} />}
+        {seccion === 'bodega' && vista === 'lista' && <ListaDePrendas {...comun} filtros={filtros} actualizar={actualizar} volver={() => ir({ seccion })} />}
       </div>
+      <VentanaDeTrabajo actorId={identidad.id} abierta={abierta} ceremonias={ceremonias ?? []} cerrar={() => abrirVentana(null)} abrir={abrirVentana} irABodega={nombre => ir({ seccion: 'bodega', q: nombre })} />
     </div>
   </PanelOperativo>;
 }

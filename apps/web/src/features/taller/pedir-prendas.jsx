@@ -130,7 +130,6 @@ function Resumen({ grupo, cuentas }) {
 }
 
 const POR_PAGINA = 10;
-const mostrarNombre = nombre => enFrase(nombre.split(' ')[0]);
 
 /** Marca varias a la vez: a una prenda con tallas primero se le elige la talla. */
 function ATodos({ grupo, personas, borrador, bloqueado, alMarcar, filtrado }) {
@@ -186,11 +185,11 @@ function PorGraduando({ detalle, borrador, cambiar, grupos, compras, bloqueado, 
           {grupos.filter(grupo => detalle.personas.some(persona => persona.compro.includes(grupo.familia))).map(grupo => <option key={grupo.familia} value={grupo.familia}>Los que compraron {enFrase(grupo.nombre)}</option>)}</select></label>
       {!bloqueado && (comprados.length > 0 || anulados.length > 0) && <div className="acciones sm:col-span-3">
         {comprados.map(({ grupo, porMarcar }) => grupo.tallas.length > 1
-          ? filtros.ver !== grupo.familia && <button key={grupo.familia} type="button" className={secundario} onClick={() => fijar({ q: '', grupo: '', ver: grupo.familia })}>Ver a los {porMarcar.length} que compraron {mostrarNombre(grupo.nombre)} y no tienen talla</button>
+          ? filtros.ver !== grupo.familia && <button key={grupo.familia} type="button" className={secundario} onClick={() => fijar({ q: '', grupo: '', ver: grupo.familia })}>Ver a los {porMarcar.length} que compraron {enFrase(grupo.nombre)} y no tienen talla</button>
           : <button key={grupo.familia} type="button" className={secundario} onClick={() => varias(grupo, grupo.tallas[0].articulo_id, porMarcar, `Compraron un paquete que trae ${enFrase(grupo.nombre)}.`)}>
-            {porMarcar.length === 1 ? `Marcar ${mostrarNombre(grupo.nombre)} a quien la compró` : `Marcar ${mostrarNombre(grupo.nombre)} a los ${porMarcar.length} que la compraron`}</button>)}
+            {porMarcar.length === 1 ? `Marcar ${enFrase(grupo.nombre)} a quien la compró` : `Marcar ${enFrase(grupo.nombre)} a los ${porMarcar.length} que la compraron`}</button>)}
         {anulados.map(({ grupo, yaNo }) => <button key={'no' + grupo.familia} type="button" className={secundario} onClick={() => varias(grupo, null, yaNo)}>
-          Quitar {mostrarNombre(grupo.nombre)} a {yaNo.length === 1 ? 'quien ya no la tiene comprada' : `los ${yaNo.length} que ya no la tienen comprada`}</button>)}
+          Quitar {enFrase(grupo.nombre)} a {yaNo.length === 1 ? 'quien ya no la tiene comprada' : `los ${yaNo.length} que ya no la tienen comprada`}</button>)}
       </div>}
       {filtrado && <button type="button" className={enlace + ' sm:col-span-3'} onClick={() => poner({ q: '', grupo: '', ver: '' })}>Limpiar filtros</button>}
     </div>

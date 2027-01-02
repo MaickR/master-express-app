@@ -4,6 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { avisar } from '@/shared/utils/avisar';
 import ConfirmacionAccion from '@/shared/components/confirmacion-accion';
 import { fechaColombiana } from '@/shared/utils/fecha-colombiana';
+import { partirResumen } from './armar-pedido';
 import { ErrorSesion, solicitar } from '@/features/acceso/cliente-sesion';
 import { cerrarEnvio, intencionNueva, operarTaller, prepararEnvio } from './cliente-taller';
 import { guardarPendiente, leerPendiente, listarPendientes, partesDeLlave, quitarPendiente } from './pendientes-taller';
@@ -52,9 +53,9 @@ function mostrarAviso(id, tono, titulo, detalle, duracion) {
 // * Dice qué se hizo, con qué prenda, cuántas y para quién. El comprobante se consulta en el Historial.
 function anunciar(clave, entrada, recibo) {
   if (clave.split(':')[0] !== cuentaVisible) return;
-  // * Una pendiente guardada por una versión anterior no trae título: habla el resumen del servidor.
-  const detalle = entrada.titulo ? entrada.detalle : recibo.resumen;
-  mostrarAviso('taller-' + entrada.intencion, 'exito', entrada.titulo || entrada.descripcion || 'Guardado',
+  // * Sin título propio habla el resumen del servidor, que ya dice qué pasó y cuántas faltan.
+  const [titulo, detalle] = entrada.titulo ? [entrada.titulo, entrada.detalle] : partirResumen(recibo.resumen, entrada.detalle);
+  mostrarAviso('taller-' + entrada.intencion, 'exito', titulo || entrada.descripcion || 'Guardado',
     [recibo.recuperada && 'Ya estaba guardado: no se anotó dos veces.', detalle].filter(Boolean).join(' '), recibo.recuperada ? 10000 : 0);
 }
 
@@ -315,6 +316,25 @@ export function useEscritura(actorId, ambito, nombre, descripcion) {
     olvidar: () => { const actual = memoria.get(clave); if (actual && !actual.incierta && (actual.recibo || Object.keys(actual.campos ?? {}).length)) { publicar(clave, null); enviar.reset(); } },
     limpiar: () => { if (!memoria.get(clave)?.incierta) publicar(clave, null); enviar.reset(); },
   };
+}
+
+/**
+ * Una operación de las pantallas de Taller. alTerminar corre una sola vez cuando se sabe que quedó guardada,
+ * también si se supo al comprobar. Mientras no se sepa, la ventana que la abrió sigue ahí con lo escrito.
+ */
+export function useOperacion(actorId, ambito, nombre, descripcion, alTerminar) {
+  const escritura = useEscritura(actorId, ambito, nombre, descripcion);
+  const { recibo, incierta, ocupada, enviar } = escritura;
+  const visto = useRef(recibo);
+  const terminar = useRef(alTerminar);
+  terminar.current = alTerminar;
+  useEffect(() => {
+    if (!recibo || incierta || recibo === visto.current) return;
+    visto.current = recibo;
+    terminar.current?.(recibo);
+  }, [recibo, incierta]);
+  return { ...escritura, bloqueada: ocupada || incierta,
+    guardar: (ruta, cuerpo, { contexto = '', titulo = '', detalle = '' } = {}) => { if (!ocupada && !incierta) enviar.mutate({ ruta: '/api/taller/' + ruta, cuerpo, contexto, titulo, detalle }); } };
 }
 
 /** Lo suficiente para reconocer la operación antes de decidir qué hacer con ella. */

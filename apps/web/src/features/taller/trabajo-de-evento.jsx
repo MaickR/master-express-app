@@ -35,6 +35,6 @@ export default function TrabajoDeEvento({ actorId, eventoId, alCancelar = false 
     <p>Sin empezar {por_hacer} · Empezadas {en_elaboracion} · Terminadas {listas} · Ya vienen hechas {ya_hechas}</p>
     {(apartadas > 0 || prestadas > 0) && <p>Separadas en la bodega {apartadas} · Prestadas por recibir {prestadas}</p>}
     <p>{alCancelar ? 'Al cancelar ya no se prepara, entrega ni presta nada. Taller todavía puede guardar lo terminado, dejar de separar lo que estaba para este evento y recibir lo prestado.'
-      : 'Si cambias la fecha o los graduandos previstos, Taller verá sus trabajos como «Algo cambió».'}</p>
+      : 'Si cambias la fecha o los graduandos previstos, Taller recibe un aviso de que cambió el pedido.'}</p>
   </div>;
 }

@@ -511,7 +511,7 @@
   .panel-contenido { @apply min-w-0; scroll-margin-top: 5rem; }
   /* La barra mide lo mismo en todos los roles: de ella salen el espacio del contenido y el lugar de los avisos. */
   .panel-abajo { @apply fixed inset-x-0 bottom-0 z-20 flex justify-center gap-1 border-t border-border bg-card px-1 pt-1; height: var(--barra-inferior); padding-bottom: calc(.375rem + env(safe-area-inset-bottom)); }
-  .panel-abajo > :is(a, button) { @apply flex min-h-14 min-w-11 max-w-40 flex-auto flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-center text-xs leading-tight text-muted-foreground transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring min-[430px]:flex-1 sm:text-sm; }
+  .panel-abajo > :is(a, button) { @apply relative flex min-h-14 min-w-11 max-w-40 flex-auto flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-center text-xs leading-tight text-muted-foreground transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring min-[430px]:flex-1 sm:text-sm; }
   .panel-abajo > :is([aria-current="page"], [data-activo]) { @apply font-semibold; background: hsl(var(--primary-suave)); color: hsl(var(--primary-suave-foreground)); }
   .panel-hoja { @apply flex max-h-[80dvh] flex-col gap-3 rounded-t-2xl border-border bg-card p-4 text-foreground; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
   .panel-hoja__titulo { @apply pe-12 font-heading text-lg font-semibold; }
@@ -599,6 +599,10 @@
   }
   .panel-estado { @apply grid min-h-48 place-content-center gap-3 rounded-xl border border-border bg-card p-5 text-center; }
 }
+
+/* Taller lo usa una persona muy mayor: ninguna letra de sus pantallas baja de 16 px. */
+.panel-operativo[data-rol="Taller"] .panel-pagina :is(.text-xs, .text-sm, .pestana, .pestana-cantidad) { font-size: 1rem; line-height: 1.5rem; }
+.panel-operativo[data-rol="Taller"] .panel-pagina .pestana { min-height: 3rem; }
 
 .panel-operativo[data-rol="Vendedor"] {
   container: vendedor / inline-size;

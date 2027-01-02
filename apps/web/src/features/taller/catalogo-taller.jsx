@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { EncabezadoTarjeta, EstadoOperativo } from '@/shared/components/composicion-operativa';
 import { Paginador } from '@/shared/components/paginador';
-import { datosAutorizados, useTaller } from './cliente-taller';
+import { useFiltrosAutomaticos } from '@/shared/hooks/usar-filtros-automaticos';
+import { datosAutorizados, esquemaArticulos, useTaller } from './cliente-taller';
 import { Recuperacion, resumirContexto, useEscritura } from './escritura-taller';
 import { AvisoConsulta, control, enFrase, ErrorCampo, etiqueta, Guardado, nombreCampo, OpcionesClaras, primario, primarioTarjeta, secundario, secundarioTarjeta } from './piezas-taller';
 
@@ -40,17 +41,17 @@ function FilaPrenda({ actorId, articulo }) {
 
 /** Las prendas y los materiales que se pueden pedir en una ceremonia. Lo que deja de usarse conserva su historial. */
 export function CatalogoPrendas({ actorId, filtros, actualizar }) {
-  const consulta = useTaller(actorId, 'articulos', { q: filtros.q, estado: 'todos', page: filtros.pagina || '1' }, true);
+  const consulta = useTaller(actorId, 'articulos', { q: filtros.q, estado: 'todos', page: filtros.pagina || '1' }, esquemaArticulos);
   const [creando, fijarCreando] = useState(false);
+  const { formulario } = useFiltrosAutomaticos(({ q = '' }) => actualizar({ q, pagina: '' }));
   const datos = datosAutorizados(consulta);
   return <>
     <button type="button" className={(creando ? secundario : primario) + ' max-sm:w-full sm:justify-self-start'} aria-expanded={creando} onClick={() => fijarCreando(valor => !valor)}>
       {!creando && <Plus aria-hidden="true" />}{creando ? 'Cerrar' : 'Prenda nueva'}</button>
     <PrendaNueva actorId={actorId} abierto={creando} alGuardar={() => fijarCreando(false)} />
-    <form className="grid items-end gap-4 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_auto]" onSubmit={evento => { evento.preventDefault(); actualizar({ q: String(new FormData(evento.currentTarget).get('q') ?? '').trim(), pagina: '' }); }}>
+    <form className="max-w-md" {...formulario}>
       <label className={etiqueta} htmlFor="buscar-articulo">Nombre o código
         <input id="buscar-articulo" name="q" type="search" placeholder="Busca por nombre o código" defaultValue={filtros.q} className={control} autoComplete="off" /></label>
-      <button type="submit" className={secundario + ' max-sm:w-full'}>Buscar</button>
     </form>
     <AvisoConsulta consulta={consulta} />
     {datos?.data.length === 0 && <p className="rounded-xl border bg-card p-4 text-base">{filtros.q ? 'No hay prendas con ese nombre.' : 'Todavía no hay prendas. Toca «Prenda nueva» para agregar la primera.'}</p>}

@@ -15,14 +15,22 @@ import IndicadorConexion from "@/shared/components/indicador-conexion";
 import { BienvenidaRol } from "@/shared/components/bienvenida-rol";
 
 /**
- * @typedef {{ id: string, label: string, icon: import("lucide-react").LucideIcon, url?: string }} Destino
- * @typedef {{ id: string, label?: string, icon?: import("lucide-react").LucideIcon, destinos: Destino[] }} Grupo
+ * @typedef {{ id: string, label: string, icon: import("lucide-react").LucideIcon, url?: string, cifra?: number, cifraDe?: string }} Destino
+ * @typedef {{ id: string, label?: string, icon?: import("lucide-react").LucideIcon, destinos: Destino[], directo?: boolean }} Grupo
+ * cifra: cuántos pendientes tiene ese destino y de qué son. directo: en celular el grupo abre su primera sección, sin hoja.
  */
 
+/** @param {{ destino: Destino, className?: string }} props */
+function Cifra({ destino: { cifra, cifraDe }, className = "" }) {
+  if (!cifra) return null;
+  return <span className={"grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-xs font-bold tabular-nums text-destructive-foreground " + className}>{cifra > 99 ? "99+" : cifra}<span className="sr-only"> {cifraDe}</span></span>;
+}
+
 /** @param {{ destino: Destino, activo: string, alElegir: (id: string) => void }} props */
-function EnlaceDestino({ destino: { id, label, icon: Icono, url }, activo, alElegir }) {
+function EnlaceDestino({ destino, activo, alElegir }) {
+  const { id, label, icon: Icono, url } = destino;
   const actual = id === activo ? "page" : undefined;
-  const contenido = <><Icono aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0 flex-1">{label}</span></>;
+  const contenido = <><Icono aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0 flex-1">{label}</span><Cifra destino={destino} /></>;
   return url
     ? <Link to={url} aria-current={actual} onClick={() => alElegir(id)} className="panel-navegacion__destino">{contenido}</Link>
     : <button type="button" aria-current={actual} onClick={() => alElegir(id)} className="panel-navegacion__destino">{contenido}</button>;
@@ -59,7 +67,7 @@ function NavegacionPanel({ grupos, activo, alElegir }) {
 
 const CASILLAS = 5;
 
-/** En celular y tableta el menú va abajo, al alcance del pulgar. Un grupo abre una hoja con sus secciones; los que no caben van en «Más». */
+/** En celular y tableta el menú va abajo, al alcance del pulgar. Un grupo abre una hoja con sus secciones, o la primera si es directo; los que no caben van en «Más». */
 function BarraInferior({ grupos, activo, alElegir, enfocarTitulo }) {
   const [hoja, abrirHoja] = useState(/** @type {string | null} */ (null));
   const origen = useRef(/** @type {HTMLElement | null} */ (null));
@@ -81,11 +89,12 @@ function BarraInferior({ grupos, activo, alElegir, enfocarTitulo }) {
       {entradas.map(entrada => {
         const [primero] = entrada.destinos;
         const solo = entrada.destinos.length === 1;
+        const directo = solo || Boolean(entrada.directo);
         const Icono = (solo ? primero.icon : entrada.icon) ?? primero.icon;
         const dentro = entrada.destinos.some(destino => destino.id === activo);
-        const contenido = <><Icono aria-hidden="true" className="size-5 shrink-0" /><span>{solo ? primero.label : entrada.label}</span></>;
+        const contenido = <><Icono aria-hidden="true" className="size-5 shrink-0" /><span>{solo ? primero.label : entrada.label}</span><Cifra destino={primero} className="absolute right-1 top-1" /></>;
         if (solo && primero.url) return <Link key={entrada.id} to={primero.url} aria-current={dentro ? "page" : undefined}>{contenido}</Link>;
-        if (solo) return <button key={entrada.id} type="button" aria-current={dentro ? "page" : undefined} onClick={() => alElegir(primero.id)}>{contenido}</button>;
+        if (directo) return <button key={entrada.id} type="button" aria-current={dentro ? "page" : undefined} onClick={() => alElegir(primero.id)}>{contenido}</button>;
         return <button key={entrada.id} type="button" aria-haspopup="dialog" aria-expanded={hoja === entrada.id} data-activo={dentro || undefined}
           onClick={evento => { origen.current = evento.currentTarget; eligio.current = false; abrirHoja(entrada.id); }}>{contenido}</button>;
       })}

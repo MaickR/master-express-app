@@ -7,14 +7,13 @@ import { EncabezadoOperativo, EstadoOperativo } from '@/shared/components/compos
 import { Paginador, usePaginas } from '@/shared/components/paginador';
 import { SelectorVistas } from '@/shared/components/selector-vistas';
 import { TablaAdaptable } from '@/shared/components/tabla-adaptable';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { nombrePrenda, tallaEnFrase } from './armar-pedido';
 import { esquemas, paginaDe, tiposMovimiento } from './bodega-piezas';
 import { CANTIDAD_MAXIMA } from './cliente-taller';
 import { contratos, FalloAlGuardar, useAdminTaller, useGuardar, Vacio } from './cliente-pedidos';
 import { TablaMovimientos } from './historial-taller';
 import { Lugares } from './lugares-taller';
-import { AvisoConsulta, control, ErrorCampo, etiqueta, OpcionesClaras, primario, secundario } from './piezas-taller';
+import { AvisoConsulta, control, ErrorCampo, etiqueta, OpcionesClaras, primario, secundario, Ventana } from './piezas-taller';
 
 const VISTAS = [
   { id: '', nombre: 'Prendas', icono: Shirt }, { id: 'paquetes', nombre: 'En los paquetes', icono: Package },
@@ -69,16 +68,6 @@ function Prendas({ actorId, irALugares }) {
   </>;
 }
 
-/** No se cierra mientras no se sepa si quedó guardado. */
-function Ventana({ titulo, descripcion, guardar, cerrar, children }) {
-  return <Dialog open onOpenChange={abierta => { if (!abierta && !guardar.bloqueado) cerrar(); }}>
-    <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-auto rounded-lg [overflow-wrap:anywhere]">
-      <DialogHeader className="text-left"><DialogTitle className="text-xl">{titulo}</DialogTitle><DialogDescription className="text-base text-foreground">{descripcion}</DialogDescription></DialogHeader>
-      {children}
-    </DialogContent>
-  </Dialog>;
-}
-
 function Conteo({ actorId, prenda, cerrar }) {
   const base = useId();
   const [lugarId, elegirLugar] = useState(() => (prenda.lugares.find(lugar => lugar.contada) ?? prenda.lugares[0]).id);
@@ -86,7 +75,7 @@ function Conteo({ actorId, prenda, cerrar }) {
   const [error, fijarError] = useState('');
   const guardar = useGuardar(actorId, cerrar);
   const lugar = prenda.lugares.find(uno => uno.id === lugarId) ?? prenda.lugares[0];
-  return <Ventana titulo="Contar de nuevo" guardar={guardar} cerrar={cerrar} descripcion={lugar.contada ? `Aquí dice ${lugar.guardadas}. Escribe las que hay de verdad.` : 'Todavía no se ha contado. Escribe cuántas hay.'}>
+  return <Ventana titulo="Contar de nuevo" quieta={guardar.bloqueado} cerrar={cerrar} descripcion={lugar.contada ? `Aquí dice ${lugar.guardadas}. Escribe las que hay de verdad.` : 'Todavía no se ha contado. Escribe cuántas hay.'}>
     <form noValidate className="grid gap-4 text-base" onSubmit={evento => {
       evento.preventDefault();
       if (escrita === '') { fijarError('Escribe cuántas hay. Si no hay ninguna, escribe 0.'); return; }
@@ -136,7 +125,7 @@ function AgregarPrenda({ actorId, lugares, cerrar }) {
       ? tallas.map(una => ({ talla: /^talla /i.test(una.talla.trim()) ? una.talla.trim() : 'Talla ' + una.talla.trim(), cantidad: Number(una.cantidad) })) : [{ talla: null, cantidad: Number(unica) }] });
   }
   const quieto = guardar.bloqueado;
-  return <Ventana titulo="Agregar una prenda" descripcion="Quedará en la bodega y se podrá pedir para una ceremonia." guardar={guardar} cerrar={cerrar}>
+  return <Ventana titulo="Agregar una prenda" descripcion="Quedará en la bodega y se podrá pedir para una ceremonia." quieta={guardar.bloqueado} cerrar={cerrar}>
     <form noValidate className="grid gap-5 text-base" onSubmit={enviar}>
       <label className={etiqueta} htmlFor={base + 'n'}>Nombre
         <input id={base + 'n'} className={control} maxLength={120} autoComplete="off" placeholder="Escribe el nombre y el color" value={nombre} disabled={quieto} aria-invalid={Boolean(errores.nombre)} aria-describedby={errores.nombre ? base + 'ne' : undefined}

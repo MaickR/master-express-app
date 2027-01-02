@@ -13,9 +13,9 @@ import { secundario } from './piezas-taller';
 const n = z.number().int().nonnegative();
 const id = n.positive();
 const meta = z.object({ current_page: id, last_page: id, total: n });
-const urgencia = z.enum(['atrasado', 'urgente', 'pronto', 'con_tiempo']);
-const identidad = { articulo_id: id, nombre: z.string(), talla: z.string().nullable(), familia: z.string(), hace: z.boolean(), vuelve: z.boolean() };
-const prenda = z.object({ ...identidad, pedidas: n, listas: n, faltan: n, salieron: n, por_volver: n, perdidas: n, contada: z.boolean(), por_dia: n.nullable() });
+export const urgencia = z.enum(['atrasado', 'urgente', 'pronto', 'con_tiempo']);
+export const identidad = { articulo_id: id, nombre: z.string(), talla: z.string().nullable(), familia: z.string(), hace: z.boolean(), vuelve: z.boolean() };
+export const prenda = z.object({ ...identidad, pedidas: n, listas: n, faltan: n, salieron: n, por_volver: n, perdidas: n, contada: z.boolean(), por_dia: n.nullable() });
 const ceremoniaElegida = z.object({ id, nombre: z.string(), institucion: z.string(), fecha: z.string() });
 
 export const contratos = {
