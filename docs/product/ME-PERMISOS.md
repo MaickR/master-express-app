@@ -42,11 +42,12 @@ El acceso se decide en una sola función (`AmbitoTaller`), que usan lecturas, es
 | --- | --- | --- | --- | --- |
 | Ver pedidos y avance | Todos | Toda ceremonia que tenga pedido | Solo las ceremonias elegidas | Denegado |
 | Armar, cambiar o quitar un pedido | Sí | No | No | Denegado |
+| Ver qué lleva cada graduando: nombre y grupo | Sí | Sí | Solo en sus ceremonias | Denegado |
 | Anotar y corregir terminadas, entregar, recibir y marcar visto | No | Sí | Solo en sus ceremonias y lugares | Denegado |
 | Ver la bodega | Toda | Toda | Solo sus lugares | Denegado |
 | Corregir el conteo | Sí | Sí | Solo en sus lugares | Denegado |
-| Agregar una prenda con sus tallas | Sí | Desde su pantalla actual de Prendas | Desde su pantalla actual de Prendas | Denegado |
-| Sumar las que llegaron, arreglar y dar de baja | No | Sí | Solo en sus lugares | Denegado |
+| Agregar una prenda con sus tallas | Sí | Una por una, en su lista de prendas | Una por una, en su lista de prendas | Denegado |
+| Sumar las que llegaron, apartar dañadas, arreglar y dar de baja | No | Sí | Solo en sus lugares | Denegado |
 | Administrar lugares, decir qué prenda trae un paquete y limitar cuentas | Sí | No | No | Denegado |
 
 - Sin límite no hacen falta concesiones. Una cuenta limitada conserva las concesiones de ceremonia y de lugar que ya tenía.

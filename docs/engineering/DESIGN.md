@@ -27,7 +27,7 @@ Valen para cualquier pantalla, aviso, correo o descarga, en los siete roles. `te
 | ME-REG-DESIGN-09 · Botones | Los botones de una misma decisión llenan el ancho de su contenedor y, si no caben, bajan de línea sin desbordar. En las tarjetas de una misma fila van abajo, alineados, del mismo alto y con separación; en celular, a todo el ancho. | `.acciones` y los pies de diálogo; `.tarjeta` en la tarjeta y `.pie-tarjeta` si el pie lleva algo más que botones |
 | ME-REG-DESIGN-10 · Lo que quita | Quitar, retirar, suspender, anular, cancelar una graduación, rechazar o no aprobar se confirma con un botón rojo. El botón que abre la confirmación no es rojo de fondo. En toda la aplicación se dice «No aprobar» y «No aprobada». | `peligro` en `ConfirmacionAccion` y `AccionesEnvio`; variante `destructive` |
 | ME-REG-DESIGN-11 · Dónde salen los avisos | Abajo a la derecha en todos los tamaños. En celular y tableta, encima de la barra inferior, sin tapar botones. Nunca arriba ni al centro. | `shared/ui/sonner.jsx` y `--barra-inferior` |
-| ME-REG-DESIGN-12 · Menú | Cada sección queda a un clic. Los grupos se despliegan y el de la sección abierta se abre solo. Por debajo de 1024 px la barra inferior abre una hoja con las secciones del grupo; si hay más de cinco entradas, las demás van en «Más». Cada sección tiene su dirección, resiste recargar y se usa con teclado. | `PanelOperativo` con `grupos` |
+| ME-REG-DESIGN-12 · Menú | Cada sección queda a un clic. Los grupos se despliegan y el de la sección abierta se abre solo. Por debajo de 1024 px la barra inferior abre una hoja con las secciones del grupo; si hay más de cinco entradas, las demás van en «Más». Taller es la excepción: cada grupo entra directo a su primera sección y las demás salen como botones dentro de la página. Cada sección tiene su dirección, resiste recargar y se usa con teclado. | `PanelOperativo` con `grupos`; en Taller, `directo` |
 | ME-REG-DESIGN-13 · Contraseña y correo | Nadie escribe la contraseña actual para cambiarlos. Contraseña: código al correo actual. Correo: código al actual y luego al nuevo, con aviso al anterior. Se cierran las otras sesiones. Quien perdió su correo lo pide a Administración, que escribe el motivo. | `CambiarContrasena`, `correo-mi-perfil`, `CorregirCorreo` |
 | ME-REG-DESIGN-14 · Compras con nombre | Una compra se titula con el paquete y su fecha. El folio va pequeño, como «Referencia para el banco», y no aparece solo en avisos, correos ni botones del portal. | `features/graduandos` |
 | ME-REG-DESIGN-15 · Pendientes | Lo que hay por hacer se llama «Pendientes de atención», va de lo más urgente a lo menos y se muestra de cinco en cinco. Rojo «Urgente»: alguien espera algo que ya pagó o se vence un plazo. Naranja «Importante»: alguien espera una respuesta. Azul «Por revisar»: sin prisa. El color siempre lleva símbolo y palabra. Lo que está en cero no sale. | `PendientesAtencion` |
@@ -43,14 +43,14 @@ Valen para cualquier pantalla, aviso, correo o descarga, en los siete roles. `te
 | Administrador | Inicio · Graduaciones (Eventos, Solicitudes, Instituciones, Asignaciones) · Graduandos (Registros, Por unir, Cuentas de acceso, Fotos, Envíos, Mensajes) · Ventas y pagos (Paquetes, Medios de pago, Pagos avisados) · Dinero (Gastos, Resumen) · Taller (Pedidos de prendas, Producción, Bodega, Personas de Taller) · Equipo y datos (Cuentas internas, Reportes, Comunicaciones, Papelera) |
 | Finanzas | Inicio · Ventas y pagos (Pagos por verificar, Recaudos, Ventas y cartera) · Dinero (Gastos, Cuentas) |
 | Vendedor | Inicio · Vender · Graduaciones (Ceremonias, Graduandos) · Mis ventas (Ventas y saldos, Recibos, Paquetes, Sin enviar) |
-| Taller | Hoy · Ceremonias · Producción · Bodega (Existencias, Historial, Prendas) |
+| Taller | Inicio · Ceremonias (Próximas, Pasadas) · Producción (Por hacer, Terminadas) · Entregas (Por entregar, Por recibir) · Bodega (Prendas guardadas, Dañadas, Entradas y salidas) |
 | Institución | Inicio · Graduaciones (Mis graduaciones, Solicitudes) · Graduandos · Mi institución |
 
 ## Patrones aprobados en Taller
 
 Taller se diseñó para una persona mayor que trabaja desde el celular. Las [reglas de sus pantallas](../product/ME-INVENTARIO.md#rediseño-de-las-pantallas-de-taller) tienen el detalle del negocio. Para cualquier rol:
 
-1. **La primera pantalla es Hoy.** Pocas cifras que cuadran entre sí y debajo las tareas. Cada tarea dice qué falta y tiene un botón que lleva al formulario exacto, no a un listado.
+1. **La primera pantalla son las tareas.** Pocas cifras; al tocar una salen debajo sus tareas, de cinco en cinco y de lo más urgente a lo menos. Cada tarea dice qué falta y tiene un botón que lleva al formulario exacto, no a un listado.
 2. **Una tarea, un paso.** La cantidad llega propuesta, se revisa y se confirma. Si por dentro son varias operaciones, se guardan todas o ninguna.
 3. **Se pregunta lo mínimo.** No pida lo que el sistema sabe ni un lugar cuando solo hay uno.
 4. **La confirmación dice qué va a pasar.** Repite acción, cantidad y persona, avisa si no se puede deshacer y empieza con el foco en «Cancelar».
@@ -67,7 +67,7 @@ Taller se diseñó para una persona mayor que trabaja desde el celular. Las [reg
 
 | Necesidad | Use | Cómo se comporta |
 | --- | --- | --- |
-| Marco del rol | `PanelOperativo` | Cabecera, menú de cuenta, tema, conexión y navegación. Lateral fijo desde 1024 px, con grupos que se despliegan; menos ancho, barra inferior y hoja. |
+| Marco del rol | `PanelOperativo` | Cabecera, menú de cuenta, tema, conexión y navegación. `cifra` pone un número junto a una entrada, con su explicación para el lector de pantalla. Lateral fijo desde 1024 px, con grupos que se despliegan; menos ancho, barra inferior y hoja. |
 | Encabezado | `EncabezadoOperativo` y `AyudaModulo` | Icono, título, descripción y una acción principal. La ayuda va pegada a la última palabra del título, con 44 px que no aumentan el alto ni abren otra fila. |
 | Cifras | `Metrica`, `ListaMetricas` | Nombre centrado sobre la cifra. `detalle` dice qué cuenta. Seleccionada: borde dorado y fondo suave. Alerta: icono y color de aviso, nunca dorado. `sinDato` explica por qué falta. |
 | Pestañas y filtros de opción | `Tabs`, `SelectorVistas` | Icono Lucide y selección con fondo dorado. `cantidad` dice cuántos trae cada opción. |

@@ -230,29 +230,27 @@ Las obligaciones de ME-TAL-F4 que siguen abiertas no cambian.
 
 ## Rediseño de las pantallas de Taller
 
-La usuaria principal es una persona mayor que trabaja desde el celular. Estas reglas mandan sobre los nombres de pantalla descritos en fases anteriores.
+La usuaria principal es una persona mayor que trabaja desde el celular. Estas reglas mandan sobre los nombres de pantalla descritos en fases anteriores. El [diseño aprobado](ME-TALLER-PRODUCCION.md) manda en datos, permisos y casos límite.
 
-- **Hoy** reemplaza al Panel Principal. Muestra Prendas en total, Sin empezar, Empezadas, Terminadas y Ya vienen hechas. Las cuatro últimas suman el total.
-- **Ya vienen hechas** son las que se prestan (`reutilizable`) y las que llegan hechas (`terminado`). Salen de lo contado en la bodega, sin «Empecé» ni «Terminé», y no son trabajo por hacer. Pueden llevar nombre y siguen saliendo solo hasta la cantidad confirmada. Los pasos que ya se habían anotado quedan en el historial y no cuentan. Las elaboradas y personalizadas no cambian. La [pregunta 53](ME-PREGUNTAS-ERNESTO.md#decisiones-abiertas-tras-me-tal-f4a) revisa si alguna necesita preparación previa.
-- Una prenda cuenta cuando su ceremonia es de hoy o posterior en Bogotá, no está cancelada, ya se confirmó cuántas se necesitan y no es material. Incluye las que se hacen en Taller y las que ya vienen hechas. Hoy, la ficha, Producción y Administración usan esa misma suma. La ficha de una ceremonia ya realizada muestra sus prendas con el aviso de que no suman en Hoy.
-- Las ceremonias realizadas con prendas sin terminar se avisan aparte y dicen qué quedó. Las canceladas no suman, pero piden revisar el cambio.
-- Cada tarea de Hoy lleva a un único formulario mediante la dirección (`trabajo` y `paso`, `abrir` o `recibir`). La dirección no concede nada: el servidor autoriza cada consulta y cada registro, y una fila inexistente o ajena recibe el mismo mensaje.
-- En la ficha, la dirección guarda la sección y la cifra elegida. Las secciones son Qué prendas, Entregar y recibir (antes Prendas físicas) y Graduandos.
-- **Hacer** reemplaza a Ver trabajo. Las prendas sin nombre y las que tienen nombre se registran por separado. Para terminar una prenda hay que marcarla antes como empezada; la [pregunta 50](ME-PREGUNTAS-ERNESTO.md#decisiones-abiertas-tras-me-tal-f4a) revisa esa regla.
-- **Entregar y Prestar** son un solo paso con la cantidad ya propuesta y una confirmación. Por dentro se guarda en la bodega, se separa y se entrega o se presta en una sola transacción (`POST /api/taller/renglones/{renglon}/entregas`): si algo falla no queda nada, y repetir el mismo envío devuelve la misma constancia. El historial conserva cada paso con su saldo.
-- La entrega usa primero lo ya separado para ese trabajo, después lo disponible en la bodega, y solo guarda las recién terminadas que falten para la cantidad pedida ([pregunta 51](ME-PREGUNTAS-ERNESTO.md#decisiones-abiertas-tras-me-tal-f4a)). Cada entrega sale de un solo lugar. Las reglas de separar, entregar y prestar por partes no cambian.
-- Una entrega o un préstamo no se deshace; la confirmación lo dice antes ([pregunta 52](ME-PREGUNTAS-ERNESTO.md#decisiones-abiertas-tras-me-tal-f4a)). El foco inicial está en «Cancelar» y el botón final repite la acción y la cantidad.
-- Cuando no alcanza, la pantalla dice cuántas se pueden sacar y por qué, con las mismas cifras que comprueba el servidor.
-- **Contar por primera vez** se hace en el mismo lugar donde hacía falta. Antes de guardar avisa cuántas recién terminadas hay aparte, para no sumarlas dos veces. Nunca se supone un cero: la confirmación nombra uno por uno los campos que quedaron vacíos y los anota en cero solo si la persona acepta.
-- **Recibir** pregunta cómo llegaron: todas bien, o alguna con problema (bien, dañadas o sin saber). Se puede recibir una parte. Desde la ceremonia, si la prenda tiene un solo préstamo se abre directamente su formulario; si tiene varios, se elige en la lista.
-- **Avisos.** Al guardar se dice qué se hizo, con qué prenda, cuántas y para quién. El comprobante (`MI-…`) queda en Historial con ese nombre.
-- Si una ceremonia pide la misma prenda más de una vez, Hoy y la supervisión de Administración muestran para qué es cada pedido.
-- **Bodega** reemplaza a Inventario en Taller, con Existencias, Historial y Prendas. Prendas es la lista de artículos, que antes estaba en Producción. La pestaña Ubicaciones se retiró de Taller; Administración conserva su gestión. El lugar solo se pregunta cuando la cuenta tiene más de uno. Los enlaces anteriores siguen abriendo la pantalla equivalente.
-- En pantalla se dice «para usar» (disponibles), «separadas» (apartadas), «por revisar» (por inspeccionar), «daños y diferencias» (incidencias) y «prenda» (artículo). Los nombres internos y las constancias guardadas no cambian.
+- **Una sola cuenta.** Todas las cifras salen de `GET /api/taller/tablero` y `GET /api/taller/bodega`, las mismas que ve Administración. La web agrupa y nombra; no calcula cantidades.
+- **El nombre lleva el color.** «Toga negra» y «Toga vino tinto» son prendas distintas en columnas, botones y avisos. Solo la talla va aparte: «Toga negra, talla M».
+- **Inicio** muestra «Lo que tienes que hacer» en cuatro listas: Por hacer, Por entregar, Por recibir y Por revisar. Abre la primera que tenga algo. Debajo, «Próximo a entregar».
+- **Colores.** Rojo «Atrasado» si la ceremonia ya pasó y «Urgente» si faltan cinco días o menos; naranja «Pronto» hasta catorce; azul «Con tiempo». Lo prestado para una ceremonia que todavía no se hace sale en azul.
+- **Por revisar** reúne los pedidos nuevos o cambiados y las prendas que no alcanzan. «Ver pedido» deja anotado que Taller se enteró y abre la ceremonia con lo que cambió.
+- **Ceremonias.** Próximas y Pasadas. La ceremonia dice qué falta de cada prenda, con un solo botón por prenda, y qué lleva cada graduando, de diez en diez (`GET /api/taller/pedidos/{ceremonia}`). Solo salen nombre y grupo.
+- **Producción.** Por hacer y Terminadas. Se anota cuántas se terminaron o cuántas se toman de las guardadas; no hace falta marcar cuándo se empezó. «Corregir» cambia el total. Dice cuántas hay que hacer por día.
+- **Entregas.** Entregar es una operación para toda la ceremonia: lo completo sale marcado, lo incompleto se marca si se quiere entregar lo que hay, y se escribe quién recibe. Al recibir, un toque basta si volvieron todas y bien; si no, se anotan por talla las que están bien, dañadas o perdidas.
+- **Lo que no alcanza** se resuelve sumando las que se consiguieron. Si no se consiguen, Administración cambia el pedido.
+- **Ceremonia cancelada.** No pide hacer ni entregar nada. Al ver el aviso, las terminadas pasan a la bodega. Lo prestado se sigue recibiendo.
+- **Bodega.** Prendas guardadas, Dañadas y Entradas y salidas. «Cambiar» pregunta primero qué pasó y después cuántas: llegaron más, contar de nuevo, alguna dañada o avisar a Administración que no cuadra. Nunca se supone un cero. Dar de baja se confirma en rojo, con el foco en «Cancelar». La lista de prendas y materiales se abre al final de Prendas guardadas. El lugar solo se pregunta cuando la cuenta tiene más de uno.
+- **Direcciones.** Las guardadas antes de este menú abren la pantalla equivalente (`pantallaDe` en `tareas-taller.js`). La dirección no concede nada: lo ajeno y lo inexistente reciben el mismo mensaje.
+- **Resultado incierto.** Si se corta la respuesta, la ventana ofrece comprobar o repetir la misma operación. Un doble toque no la repite.
+
+Las rutas de renglones, apartados y custodias de las fases anteriores siguen en la API con sus pruebas. Las pantallas nuevas ya no usan «Empecé», separar ni liberar.
 
 ## Pedidos de prendas y Administración
 
-El [diseño aprobado](ME-TALLER-PRODUCCION.md) reemplaza el acceso ceremonia por ceremonia y las pantallas de Administración descritas antes. La parte 1 entrega el servidor y Administración. Las pantallas nuevas del rol Taller son la parte 2: mientras tanto siguen las de la sección anterior.
+El [diseño aprobado](ME-TALLER-PRODUCCION.md) reemplaza el acceso ceremonia por ceremonia y las pantallas de Administración descritas antes. La parte 1 entregó el servidor y Administración; la parte 2, las [pantallas de Taller](#rediseño-de-las-pantallas-de-taller) y los datos de ejemplo.
 
 - **El pedido** es la fila de `necesidades_preparacion`; sus renglones y personas son los de siempre. Lo arma Administración, por graduando o solo por cantidad. Los nombres se reparten dentro de la cantidad y no suman dos veces.
 - **Una prenda con tallas** es el mismo nombre con una variante por talla. En pantalla se pide la prenda y luego la talla.

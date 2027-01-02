@@ -9,7 +9,7 @@ Aplicación web para apoyar la operación de ceremonias de grado. El frontend us
 | Administrador | Eventos, paquetes, gastos, resumen financiero, registros, reportes y Excel, cuentas, instituciones con sus sedes y representantes, solicitudes y listados por revisar, vendedores, vínculos de graduandos, comunicaciones, papelera de paquetes y supervisión de Taller |
 | Vendedor | Graduandos asignados, ventas de uno o varios paquetes, abonos, recibos y registro sin conexión |
 | Finanzas | Panel, confirmación de recaudos y de pagos de gastos, ventas, corte y cartera, Excel |
-| Taller (`inventario`) | Hoy, Ceremonias, Producción y Bodega: preparar, contar, entregar, prestar y recibir |
+| Taller (`inventario`) | Inicio, Ceremonias, Producción, Entregas y Bodega: preparar, contar, entregar, prestar y recibir |
 | Graduando | Registro, y portal con sus ceremonias, su compra, pagos avisados, paquetes y su perfil |
 | Institución | Registro o invitación, y portal para pedir graduaciones, seguir la respuesta, subir y confirmar el listado, y manejar sedes y representantes |
 | Colaborador | Consulta y registro de graduandos e inscripciones |
@@ -188,7 +188,7 @@ Desde la raíz:
 | `composer --working-dir=apps/api test` | API sin SQL |
 | `npm run test:mysql` | API con MySQL: cada clase sobre una base temporal recién sembrada |
 | `npm run test:mysql -- Taller` | Solo las clases cuyo nombre contiene ese texto |
-| `node --test tests/reglas-visibles.mjs tests/taller-pendientes.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel.mjs tests/nit.mjs tests/institucion.mjs tests/listado-institucion.mjs tests/correo-de-pruebas.mjs tests/graduando-portal.mjs tests/pagos-portal.mjs tests/fotos.mjs` | Lógica del frontend, sin navegador |
+| `node --test tests/reglas-visibles.mjs tests/taller-pendientes.mjs tests/taller-pedidos.mjs tests/taller-tareas.mjs tests/consultas-locales-vendedor.mjs tests/operaciones-vendedor.mjs tests/moneda-visible.mjs tests/referencias-visibles.mjs tests/finanzas-excel.mjs tests/excel.mjs tests/nit.mjs tests/institucion.mjs tests/listado-institucion.mjs tests/correo-de-pruebas.mjs tests/graduando-portal.mjs tests/pagos-portal.mjs tests/fotos.mjs` | Lógica del frontend, sin navegador |
 
 `npm run test:mysql` necesita PHP y los programas de MySQL 8.4, no un servidor encendido ni un `.env.testing`. Crea instancias propias en puertos libres y en la carpeta temporal, siembra, corre y las borra al terminar; no se conecta a ninguna instancia existente. Si no encuentra `mysqld`, indique su carpeta en `ME_MYSQL_BIN`. `ME_PRUEBAS_CARRILES` cambia cuántas instancias corren a la vez.
 
