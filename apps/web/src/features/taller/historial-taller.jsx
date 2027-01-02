@@ -34,6 +34,10 @@ function fraseDe(fila) {
     case 'devolucion': return `recibió ${unas} que ${fila.cantidad === 1 ? 'estaba prestada' : 'estaban prestadas'}${como ? `: ${como}` : ''}.`;
     case 'dano': return `puso aparte ${material} por daño: ${conPunto(motivo)}`;
     case 'inspeccion': return `revisó ${unas}${como ? `: ${como}` : ''}.`;
+    case 'ajuste': return `corrigió la cuenta de ${cual}. ${conPunto(motivo)}`;
+    case 'arreglo': return `devolvió a la cuenta para usar ${unas} que ya se ${fila.cantidad === 1 ? 'arregló' : 'arreglaron'}.`;
+    case 'baja': return `dio de baja ${unas}. ${conPunto(motivo)}`;
+    case 'perdida': return `anotó que se ${fila.cantidad === 1 ? 'perdió' : 'perdieron'} ${unas}.`;
     default: return `anotó un cambio en ${unas}.`;
   }
 }

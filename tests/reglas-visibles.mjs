@@ -46,7 +46,7 @@ test('a una persona no se le dice «la quiten» ni «agregarla», y a un registr
 });
 test('lo que quita, suspende o no aprueba se confirma en rojo', () => {
   const rojos = { 'features/institucion/un-graduando.tsx': 1, 'features/institucion/admin-listados.tsx': 1, 'features/institucion/admin-solicitudes.tsx': 2, 'features/institucion/admin-instituciones.tsx': 1, 'features/institucion/solicitudes.tsx': 1, 'features/institucion/graduaciones.tsx': 1,
-    'features/taller/concesiones-taller.jsx': 1, 'features/taller/hacer-taller.jsx': 1, 'features/taller/inventario-admin-taller.jsx': 2, 'features/ventas/asignaciones-comerciales.jsx': 1, 'features/ventas/borradores-comerciales.jsx': 1, 'features/ventas/ventas-vendedor.jsx': 1, 'features/personal/GestionCuentasInternas.tsx': 1, 'features/fotos/fotos-de-persona.tsx': 1, 'features/fotos/admin-envios.tsx': 1 };
+    'features/taller/personas-admin-taller.jsx': 1, 'features/taller/pedir-prendas.jsx': 1, 'features/taller/hacer-taller.jsx': 1, 'features/taller/lugares-taller.jsx': 2, 'features/ventas/asignaciones-comerciales.jsx': 1, 'features/ventas/borradores-comerciales.jsx': 1, 'features/ventas/ventas-vendedor.jsx': 1, 'features/personal/GestionCuentasInternas.tsx': 1, 'features/fotos/fotos-de-persona.tsx': 1, 'features/fotos/admin-envios.tsx': 1 };
   for (const [ruta, cuantos] of Object.entries(rojos)) assert.ok((fuentes.find(fuente => fuente.ruta === ruta).texto.match(/\bpeligro\b/g) ?? []).length >= cuantos, ruta);
 });
 test('la fecha y la hora no usan el control del navegador', () => assert.deepEqual(incumplen(/type=(["'{]+)(date|time|datetime-local|month|week)["'}]/), []));

@@ -32,7 +32,7 @@ export const custodiaInventario = z.object({
   ubicacion: z.string(), ubicacion_id: n.positive(), persona: z.string().nullable(), prestadas: n, devueltas: n, pendientes: n, desde: z.string(),
 });
 export const incidenciaInventario = z.object({
-  id: n.positive(), referencia: z.string(), tipo: z.enum(['dano', 'diferencia']), articulo: z.string(), ubicacion: z.string(),
+  id: n.positive(), referencia: z.string(), tipo: z.enum(['dano', 'diferencia', 'ajuste', 'arreglo', 'baja', 'perdida']), articulo: z.string(), ubicacion: z.string(),
   cantidad: n, descripcion: z.string(), actor: z.string(), fecha: z.string(),
 });
 const renglonFisico = z.object({
@@ -78,6 +78,10 @@ export const tiposMovimiento = {
   consumo: 'Se usó material',
   dano: 'Se dañaron',
   inspeccion: 'Se revisaron',
+  ajuste: 'Se corrigió el conteo',
+  arreglo: 'Se arreglaron',
+  baja: 'Se dieron de baja',
+  perdida: 'Se perdieron',
 };
 
 // * El historial guardado no se reescribe: las frases anteriores se muestran con las palabras de hoy.
@@ -302,7 +306,7 @@ export function ListaCustodias({ actorId, custodias, soloLectura = false, abrirI
 export function TablaIncidencias({ filas }) {
   return <TablaAdaptable etiqueta="Avisos de daños y diferencias" columnas={[['Aviso'], ['Prenda'], ['Cantidad', true], ['Qué pasó'], ['Lugar'], ['Fecha'], ['Quién avisó']]}
     filas={filas.map(fila => ({ ...fila, clave: fila.id }))}
-    presentar={fila => [<strong key="t">{fila.tipo === 'dano' ? 'Daño' : 'No cuadran las cuentas'}</strong>, fila.articulo, fila.cantidad, motivoClaro(fila.descripcion), fila.ubicacion, fechaColombiana(fila.fecha), fila.actor]} />;
+    presentar={fila => [<strong key="t">{fila.tipo === 'diferencia' ? 'No cuadran las cuentas' : fila.tipo === 'dano' ? 'Daño' : tiposMovimiento[fila.tipo]}</strong>, fila.articulo, fila.cantidad, motivoClaro(fila.descripcion), fila.ubicacion, fechaColombiana(fila.fecha), fila.actor]} />;
 }
 
 /** Los avisos no son lo primero que se busca: van plegados. */

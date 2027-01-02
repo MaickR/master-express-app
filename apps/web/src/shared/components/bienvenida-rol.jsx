@@ -20,7 +20,7 @@ const guias = {
   administrador: {
     titulo: 'Administración',
     proposito: 'Desde aquí organizas toda la operación: las graduaciones, las personas, los paquetes y el equipo.',
-    modulos: ['Cuentas y roles', 'Instituciones, eventos y ceremonias', 'Graduandos y paquetes', 'Fotos, envíos y mensajes de los graduandos', 'Medios de pago y pagos avisados', 'Gastos e informes'],
+    modulos: ['Cuentas y roles', 'Instituciones, eventos y ceremonias', 'Graduandos y paquetes', 'Fotos, envíos y mensajes de los graduandos', 'Prendas de cada ceremonia y bodega', 'Medios de pago y pagos avisados', 'Gastos e informes'],
   },
   colaborador: {
     titulo: 'Colaborador',
@@ -116,9 +116,14 @@ const ayudas = {
   'resumen-financiero': ['Resumen financiero', 'El dinero de la operación en las fechas que elijas: lo vendido, lo que ya entró, lo que falta por cobrar y lo gastado.', ['Elige las fechas.', 'Toca una cifra para ver de dónde sale.']],
   'cuentas-internas': ['Cuentas internas', 'Las personas del equipo que entran a la aplicación.', ['Crea la cuenta, elige su rol y entrégale la contraseña temporal en privado.', 'Desde cada cuenta puedes cambiar el rol, suspenderla o ayudarle a entrar otra vez.']],
   reportes: ['Reportes', 'Aquí descargas la información de la operación en Excel o PDF.', ['Elige el reporte y las fechas.', 'Revisa el resultado y toca descargar.']],
-  'concesiones-taller': ['Acceso de Taller', 'Aquí decides qué ceremonias puede ver y preparar cada persona de Taller.', ['Elige a la persona y las ceremonias.', 'Puedes quitar el acceso cuando quieras.']],
-  'ubicaciones-admin-taller': ['Lugares de la bodega', 'Los lugares donde se guardan las prendas y quién puede usarlos.', ['Crea el lugar.', 'Dale acceso a la persona de Taller que lo maneja.']],
-  'inventario-admin-taller': ['Inventario de Taller', 'Cuántas prendas hay, dónde están y qué ha entrado o salido.', ['Usa los filtros para encontrar una prenda.', 'Taller anota las entradas y las salidas.']],
+  'pedidos-taller': ['Pedidos de prendas', 'Primero pide las prendas de una ceremonia. Después sigue aquí mismo cuántas están listas.', ['En «Falta pedir», toca «Pedir prendas».', 'En «En Taller» ves cómo va cada pedido. Toca «Ver pedido» para cambiarlo.']],
+  'pedir-prendas': ['Pedir prendas', 'Marca qué prenda lleva cada graduando. Si todavía no hay listado, pide por cantidad. Al enviarlo, Taller lo ve de inmediato.', ['Con «A todos» marcas a toda la lista. Con «Mostrar» la acortas.', 'En «El pedido» ves si alcanzan las guardadas.', 'Toca «Enviar a Taller». Después lo puedes cambiar.']],
+  'produccion-admin-taller': ['Producción', 'Muestra cuántas prendas ha terminado Taller y si va a tiempo para cada ceremonia.', ['Toca «Ver pedido» para ver qué se pidió.']],
+  'bodega-admin-taller': ['Bodega', 'Las prendas que hay y las que ya están pedidas para una ceremonia.', ['Toca «Corregir conteo» si las prendas guardadas no coinciden con lo que dice aquí.', 'Toca «Agregar prenda» para empezar a pedir una nueva.']],
+  'prendas-de-paquetes': ['En los paquetes', 'Algunos paquetes traen una prenda. Aquí dices cuál es, para saber quién la compró.', ['Elige qué es cada producto. Se guarda solo.', 'Si es otra cosa, elige «No es una prenda».']],
+  'lugares-admin-taller': ['Lugares de la bodega', 'Los lugares donde se guardan las prendas.', ['Escribe el nombre y toca «Agregar lugar».', 'Si uno ya no se usa, toca «Dejar de usar».']],
+  'movimientos-admin-taller': ['Entradas y salidas', 'Todo lo que entró, salió o volvió, y quién lo anotó. Lo más reciente sale primero.', ['Usa «Qué pasó» para ver solo una cosa, como las que se perdieron.']],
+  'personas-taller': ['Personas de Taller', 'Quien ve todos los pedidos no necesita permiso para cada ceremonia.', ['Toca «Limitar ceremonias» para que alguien vea solo las que elijas.', 'Toca «Que vea todos» para quitar el límite.']],
   // Finanzas
   'panel-finanzas': ['Inicio', 'Lo que tienes por hacer y el dinero que se movió hoy.', ['Empieza por lo urgente en «Pendientes de atención».', 'Toca una cifra para ver de dónde sale.']],
   'pagos-por-verificar': ['Pagos por verificar', 'Pagos que los graduandos dicen que hicieron. Cuentan como dinero recibido cuando tú los confirmas.', ['Abre el pago y compara el comprobante con lo que ves en el banco.', 'Si llegó, escribe el valor y toca «Sí llegó».', 'Si falta algo, pídeselo o escríbele por WhatsApp.']],

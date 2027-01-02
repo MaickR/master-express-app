@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Users, CalendarDays, DollarSign, GraduationCap,
-  Shield, Factory,
+  Shield, Scissors, Shirt,
   ClipboardList, BarChart3, Landmark, Package, Wallet, PiggyBank, Home, Mail, Trash2,
   ArrowUpRight, Building2, Images, Inbox, MailWarning, MessageCircle, Truck, Link2, Boxes, QrCode, UserRoundCheck
 } from "lucide-react";
@@ -37,9 +37,11 @@ import GraduandosPorUnir from '@/features/graduandos/admin-por-unir';
 import AdminFotos from '@/features/fotos/admin-fotos';
 import AdminEnvios from '@/features/fotos/admin-envios';
 import AdminMensajes from '@/features/fotos/admin-mensajes';
-import ConcesionesTaller from "@/features/taller/concesiones-taller";
-import SupervisionTaller from "@/features/taller/supervision-taller";
-import InventarioAdminTaller from "@/features/taller/inventario-admin-taller";
+import PedidosAdminTaller from "@/features/taller/pedidos-admin-taller";
+import ProduccionAdminTaller from "@/features/taller/produccion-admin-taller";
+import BodegaAdminTaller from "@/features/taller/bodega-admin-taller";
+import PersonasAdminTaller from "@/features/taller/personas-admin-taller";
+import { contratos as contratosTaller, useAdminTaller } from "@/features/taller/cliente-pedidos";
 
 const grupos = [
   { id: "inicio", destinos: [{ id: "panel", label: "Inicio", icon: Home }] },
@@ -66,10 +68,11 @@ const grupos = [
     { id: "gastos", label: "Gastos", icon: Wallet },
     { id: "resumen", label: "Resumen", icon: PiggyBank },
   ] },
-  { id: "taller", label: "Taller", icon: Factory, destinos: [
-    { id: "produccion-taller", label: "Producción", icon: Factory },
-    { id: "inventario-taller", label: "Inventario", icon: Boxes },
-    { id: "acceso-taller", label: "Acceso", icon: Shield },
+  { id: "taller", label: "Taller", icon: Shirt, destinos: [
+    { id: "pedidos-taller", label: "Pedidos de prendas", icon: ClipboardList },
+    { id: "produccion-taller", label: "Producción", icon: Scissors },
+    { id: "bodega-taller", label: "Bodega", icon: Boxes },
+    { id: "personas-taller", label: "Personas de Taller", icon: Users },
   ] },
   { id: "equipo", label: "Equipo y datos", icon: Users, destinos: [
     { id: "cuentas-internas", label: "Cuentas internas", icon: Shield },
@@ -78,16 +81,19 @@ const grupos = [
     { id: "papelera", label: "Papelera", icon: Trash2 },
   ] },
 ];
+// * Las direcciones guardadas antes de cambiar el menú siguen abriendo.
+const seccionesAnteriores = { exportar: "reportes", "inventario-taller": "bodega-taller", "acceso-taller": "personas-taller" };
 const secciones = grupos.flatMap(grupo => grupo.destinos);
 // * Estas pantallas ya traen su propio título de primer nivel.
-const conTitulo = ["panel", "cuentas-internas", "acceso-taller", "produccion-taller", "inventario-taller", "medios-de-pago", "pagos-avisados", "fotos", "envios", "mensajes"];
+const conTitulo = ["panel", "cuentas-internas", "pedidos-taller", "produccion-taller", "bodega-taller", "personas-taller", "medios-de-pago", "pagos-avisados", "fotos", "envios", "mensajes"];
 
 /** @param {{ identidad: import('@/features/acceso/cliente-sesion').Identidad }} props */
 export default function AdminDashboard({ identidad }) {
   // La sección va en la dirección; el filtro con que se abrió, en el historial. Los dos resisten recargar y volver atrás.
   const ubicacion = useLocation();
   const irA = useNavigate();
-  const pedida = new URLSearchParams(ubicacion.search).get("seccion")?.replace(/^exportar$/, "reportes"); // * La dirección anterior de Exportar sigue abriendo.
+  const direccion = new URLSearchParams(ubicacion.search).get("seccion");
+  const pedida = seccionesAnteriores[direccion] ?? direccion;
   const seccion = secciones.find(destino => destino.id === pedida) ?? secciones[0];
   const activeTab = seccion.id;
   const { filtro: filtroPendiente = "", etiquetas: etiquetasContexto, origenEvento = null, regresoEvento = null } = ubicacion.state ?? {};
@@ -116,9 +122,10 @@ export default function AdminDashboard({ identidad }) {
       case "registros":       return <GestionGraduandos actorId={identidad.id} contexto={contexto} etiquetasContexto={etiquetasContexto} />;
       case "reportes":        return <Reportes actorId={identidad.id} inicial={contexto ? "gastos" : filtroPendiente || undefined} contexto={contexto} />;
       case "cuentas-internas": return <GestionCuentasInternas actorId={identidad.id} />;
-      case "acceso-taller": return <ConcesionesTaller actorId={identidad.id} />;
-      case "produccion-taller": return <SupervisionTaller actorId={identidad.id} />;
-      case "inventario-taller": return <InventarioAdminTaller actorId={identidad.id} />;
+      case "pedidos-taller": return <PedidosAdminTaller actorId={identidad.id} irABodega={vista => abrir("bodega-taller" + (vista ? "&vista=" + vista : ""))} />;
+      case "produccion-taller": return <ProduccionAdminTaller actorId={identidad.id} verPedido={ceremonia => abrir("pedidos-taller&vista=taller&ceremonia=" + ceremonia)} />;
+      case "bodega-taller": return <BodegaAdminTaller actorId={identidad.id} />;
+      case "personas-taller": return <PersonasAdminTaller actorId={identidad.id} irACuentas={() => abrir("cuentas-internas")} />;
       case "solicitudes-institucionales": return <AdminSolicitudes key={typeof filtroPendiente === "string" ? filtroPendiente : ""} actorId={identidad.id} navegar={navegar} inicial={typeof filtroPendiente === "string" ? filtroPendiente : ""} />;
       case "instituciones-activas": return <AdminInstituciones actorId={identidad.id} navegar={navegar} />;
       case "asignaciones": return <AsignacionesComerciales actorId={identidad.id} contexto={contexto} />;
@@ -157,13 +164,15 @@ function PanelHome({ actorId, onNavigate }) {
   const falta = consulta => consulta.isPending ? 'Cargando…' : 'Sin información disponible';
   const moneda = (n, consulta = conciliacion) => n == null ? falta(consulta) : formatoCOP(n);
   const datos = resumen.isError ? null : resumen.data;
-  const esperando = resumen.isPending || comercial.isPending || conciliacion.isPending;
+  const pedidos = useAdminTaller(actorId, 'pedidos', contratosTaller.pedidos, { vista: 'falta' });
+  const esperando = resumen.isPending || pedidos.isPending || comercial.isPending || conciliacion.isPending;
   const pendientes = [
     ['urgente', 'Graduandos que pagaron y no tienen fotos', 'Mira cuántos días llevan esperando.', Images, datos ? datos.fotos?.pagaron_sin_fotos ?? 0 : undefined, 'fotos', { vista: 'pagaron' }],
     ['urgente', 'Ceremonias a las que les falta subir fotos', 'Ya pasaron y hay compras sin fotos.', Images, datos ? datos.fotos?.falta_subir ?? 0 : undefined, 'fotos'],
     ['urgente', 'Envíos de fotos por despachar', 'Fotos impresas que ya están pagadas.', Truck, datos ? datos.fotos?.envios ?? 0 : undefined, 'envios'],
     ['importante', 'Solicitudes de graduación por decidir', 'Mira lo que piden y responde.', CalendarDays, datos?.peticiones_por_decidir, 'solicitudes-institucionales'],
     ['importante', 'Instituciones nuevas por revisar', 'Comprueba quién pide la cuenta y decide.', Building2, datos?.solicitudes_pendientes, 'solicitudes-institucionales', 'registros'],
+    ['importante', 'Ceremonias a las que les falta pedir prendas', 'Di qué lleva cada graduando y Taller empieza.', Shirt, pedidos.datos?.conteos.falta, 'pedidos-taller'],
     ['importante', 'Mensajes por responder', 'Lo que escriben los graduandos desde Ayuda.', MessageCircle, datos ? datos.fotos?.mensajes ?? 0 : undefined, 'mensajes'],
     ['importante', 'Graduandos por unir', 'Compara lo que escribió cada persona con el listado.', UserRoundCheck, datos ? datos.graduandos?.por_unir ?? 0 : undefined, 'graduandos-por-unir'],
     ['importante', 'Graduandos a los que no se pudo avisar', 'Su correo no salió. Mira por qué.', MailWarning, datos ? datos.fotos?.sin_avisar ?? 0 : undefined, 'fotos', { vista: 'avisos' }],
