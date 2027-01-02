@@ -217,6 +217,17 @@ Del 31 de diciembre de 2026. Los números 79 a 109 están reservados para las pr
 | 112 | ¿Hay paquetes que se venden solo en algunas ceremonias? | Todos los paquetes activos se venden en todas. | Abierta |
 | 113 | ¿Una venta sin pago aparta el paquete o la prenda? | No. Queda «Por pagar» y sin apartar. | Abierta |
 
+## Pedidos de prendas
+
+Del 31 de diciembre de 2026, con el [diseño de Taller y producción](ME-TALLER-PRODUCCION.md).
+
+| Nº | Pregunta | Mientras tanto | Estado |
+| --- | --- | --- | --- |
+| 114 | ¿Cuántos días antes de la ceremonia deben estar listas las prendas? | Dos días antes. | Abierta |
+| 115 | ¿Cuántos días queda ocupada una toga o un birrete antes y después de la ceremonia, mientras se lleva, vuelve y se lava? | Tres días antes y tres después. | Abierta |
+| 116 | Cuando alguien compra un paquete con toga o estola, ¿debe pedirse solo o lo revisa Administración? | Se propone a Administración, que decide y lo envía. Una venta sin pagos también se propone. Una venta anulada no. | Abierta |
+| 117 | ¿Todas las personas de Taller pueden ver todos los pedidos? | Sí, salvo las cuentas que Administración limite a algunas ceremonias. | Abierta |
+
 ## Decisión de alojamiento
 
 29 de diciembre de 2026, tomada por Mike. En producción todo va en Railway: la web, la API, MySQL y el trabajador de la cola. El correo sale por la API web de Resend, desde `no-reply@notificaciones.masterexpress.com.co`.

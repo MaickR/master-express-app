@@ -250,6 +250,17 @@ La usuaria principal es una persona mayor que trabaja desde el celular. Estas re
 - **Bodega** reemplaza a Inventario en Taller, con Existencias, Historial y Prendas. Prendas es la lista de artículos, que antes estaba en Producción. La pestaña Ubicaciones se retiró de Taller; Administración conserva su gestión. El lugar solo se pregunta cuando la cuenta tiene más de uno. Los enlaces anteriores siguen abriendo la pantalla equivalente.
 - En pantalla se dice «para usar» (disponibles), «separadas» (apartadas), «por revisar» (por inspeccionar), «daños y diferencias» (incidencias) y «prenda» (artículo). Los nombres internos y las constancias guardadas no cambian.
 
+## Pedidos de prendas y Administración
+
+El [diseño aprobado](ME-TALLER-PRODUCCION.md) reemplaza el acceso ceremonia por ceremonia y las pantallas de Administración descritas antes. La parte 1 entrega el servidor y Administración. Las pantallas nuevas del rol Taller son la parte 2: mientras tanto siguen las de la sección anterior.
+
+- **El pedido** es la fila de `necesidades_preparacion`; sus renglones y personas son los de siempre. Lo arma Administración, por graduando o solo por cantidad. Los nombres se reparten dentro de la cantidad y no suman dos veces.
+- **Una prenda con tallas** es el mismo nombre con una variante por talla. En pantalla se pide la prenda y luego la talla.
+- **Un solo cálculo** (`TableroTaller`) da lo que hay, falta, está listo y falta por volver, para Administración y Taller.
+- **Bodega** de Administración corrige el conteo y agrega prendas. Las prendas que trae cada paquete se dicen en «En los paquetes».
+- **Personas de Taller** reemplaza a Acceso: una cuenta ve todos los pedidos o solo las ceremonias elegidas.
+- Las reglas de dos días antes, tres días ocupadas, compra propuesta y acceso a todos los pedidos son provisionales: [preguntas 114 a 117](ME-PREGUNTAS-ERNESTO.md#pedidos-de-prendas).
+
 ## Evidencia de cierre F0A
 
 | Punto de control y nivel | Resultado |

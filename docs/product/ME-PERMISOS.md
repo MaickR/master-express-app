@@ -2,7 +2,7 @@
 
 La interfaz no concede permisos. Laravel autoriza la acción, el recurso y el ámbito. Una cuenta con varios roles necesita una concesión completa para cada acción. Los filtros y los identificadores enviados por el cliente no amplían el alcance.
 
-El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habilitado`. Taller usa el código `inventario` y, desde ME-TAL-F1, una concesión propia por ceremonia. Esa concesión no reutiliza las asignaciones de Vendedor ni abre ventas, dinero o existencias. Esta matriz describe el alcance del código vigente. La validación comercial de la matriz y del ámbito definitivo sigue abierta en [ME-PREGUNTAS-ERNESTO](ME-PREGUNTAS-ERNESTO.md).
+El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habilitado`. Taller usa el código `inventario` y ve todos los pedidos de prendas, salvo que Administración limite la cuenta. Ese acceso no reutiliza las asignaciones de Vendedor ni abre ventas, dinero o existencias. Esta matriz describe el alcance del código vigente. La validación comercial de la matriz y del ámbito definitivo sigue abierta en [ME-PREGUNTAS-ERNESTO](ME-PREGUNTAS-ERNESTO.md).
 
 | Acción | Administrador | Vendedor | Finanzas |
 | --- | --- | --- | --- |
@@ -30,9 +30,28 @@ El acceso de Vendedor y Finanzas está implementado y requiere `comercial.habili
 | Cambiar instituciones, ceremonias, precios, usuarios o asignaciones | Según su panel | Denegado | Denegado |
 | Confirmar dinero únicamente en almacenamiento local | Denegado | Denegado | Denegado |
 
-Las facultades de [Graduando](#graduando) y de [Institución](#institución) están en su sección. Taller, código `inventario`, consulta y registra producción solo en las ceremonias concedidas. Administración supervisa esa misma proyección y no recibe una escritura nueva. La [entrega de ME-TAL-F2](../historial/ME-TAL-F2.md) precisa el contrato. La validación comercial del ámbito sigue abierta.
+Las facultades de [Graduando](#graduando) y de [Institución](#institución) están en su sección. Taller está en su [sección](#taller).
 
-Desde ME-TAL-F3, Taller registra movimientos físicos solo en las ubicaciones que Administración le concede con nombre: conteo inicial, entradas, ingreso desde producción, consumo, daño, inspección, diferencia, apartado, liberación, entrega, préstamo y devolución. Con la concesión de ubicación no se abren ceremonias, y con la de ceremonia no se abren ubicaciones; apartar y despachar exigen las dos. Administración crea, edita e inactiva ubicaciones, concede y revoca su acceso y supervisa existencias y movimientos en lectura, sin escritura física (403). Vendedor, Finanzas, Colaborador, Graduando e Institución no ven el inventario (403). La [entrega de ME-TAL-F3](../historial/ME-TAL-F3.md) precisa el contrato.
+Desde ME-TAL-F3, Taller registra movimientos físicos en todos los lugares o, si la cuenta está limitada, solo en los que Administración le concede con nombre: conteo inicial, entradas, ingreso desde producción, consumo, daño, inspección, diferencia, apartado, liberación, entrega, préstamo y devolución. Con la concesión de ubicación no se abren ceremonias, y con la de ceremonia no se abren ubicaciones; apartar y despachar exigen las dos. Administración crea, edita e inactiva ubicaciones, concede y revoca su acceso, agrega prendas y corrige el conteo. Los demás movimientos físicos no los hace (403). Vendedor, Finanzas, Colaborador, Graduando e Institución no ven el inventario (403). La [entrega de ME-TAL-F3](../historial/ME-TAL-F3.md) precisa el contrato.
+
+## Taller
+
+El acceso se decide en una sola función (`AmbitoTaller`), que usan lecturas, escrituras y reintentos. El [diseño de Taller y producción](ME-TALLER-PRODUCCION.md) manda en los casos límite.
+
+| Acción | Administrador | Taller sin límite | Taller limitado | Otras cuentas |
+| --- | --- | --- | --- | --- |
+| Ver pedidos y avance | Todos | Toda ceremonia que tenga pedido | Solo las ceremonias elegidas | Denegado |
+| Armar, cambiar o quitar un pedido | Sí | No | No | Denegado |
+| Anotar y corregir terminadas, entregar, recibir y marcar visto | No | Sí | Solo en sus ceremonias y lugares | Denegado |
+| Ver la bodega | Toda | Toda | Solo sus lugares | Denegado |
+| Corregir el conteo | Sí | Sí | Solo en sus lugares | Denegado |
+| Agregar una prenda con sus tallas | Sí | Desde su pantalla actual de Prendas | Desde su pantalla actual de Prendas | Denegado |
+| Sumar las que llegaron, arreglar y dar de baja | No | Sí | Solo en sus lugares | Denegado |
+| Administrar lugares, decir qué prenda trae un paquete y limitar cuentas | Sí | No | No | Denegado |
+
+- Sin límite no hacen falta concesiones. Una cuenta limitada conserva las concesiones de ceremonia y de lugar que ya tenía.
+- Una cuenta que además tiene otro rol no gana ni pierde nada en ese otro rol.
+- Taller no recibe teléfono, correo, documento ni precios. Institución y Graduando no ven prendas ni su avance: las rutas de Taller les responden 403.
 
 ## Institución
 
@@ -86,7 +105,7 @@ En Cuentas internas, suspender o reemplazar el rol revoca sesiones. Reactivar co
 
 El vendedor conserva únicamente las ventas propias con asignación vigente. El reemplazo no hereda las ventas del anterior. La pregunta 18 identifica las posibles excepciones aún sin aprobar.
 
-En ME-TAL-F4A, quien opera Taller con la ceremonia concedida puede corregir o quitar la asignación individual que todavía no está lista. Administración no escribe producción. Una ceremonia cancelada no admite preparación ni despacho nuevos.
+En ME-TAL-F4A, quien opera Taller y ve la ceremonia puede corregir o quitar la asignación individual que todavía no está lista. Administración no escribe producción. Una ceremonia cancelada no admite preparación ni despacho nuevos.
 
 ## Control financiero por acción
 
