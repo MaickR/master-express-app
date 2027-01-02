@@ -31,7 +31,7 @@ const CUENTAS = [
   { rol: 'inventario', titulo: 'Taller', nombres: 'Gloria', apellidos: 'Marulanda Ortiz', correo: 'gloria.marulanda' + EQUIPO, para: 'prepara, presta y recibe prendas' },
 ];
 // Al subir este número, una base cargada antes deja de recibir datos: se avisa que hay que empezar desde cero.
-const VERSION_DEL_EJEMPLO = 6;
+const VERSION_DEL_EJEMPLO = 7;
 // Las crea datos:cargar-ejemplo junto con sus datos. Sus nombres y correos están en CargarDatosDePrueba y sus dos partes.
 const CUENTAS_DE_EJEMPLO = [
   { rol: 'colegio', titulo: 'Institución · colegio', nombre: 'Marta Lucía Gómez', correo: 'marta.gomez' + PERSONAS, para: 'pide graduaciones y sube el listado del Colegio Monteclaro del Norte' },

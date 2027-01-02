@@ -87,6 +87,9 @@ class CargarDatosDePrueba extends Command
 
     private int $recibo = 0;
 
+    /** Prenda => talla => identificador en el catálogo. @var array<string, array<string, int>> */
+    private array $prendas = [];
+
     public function handle(): int
     {
         $conexion = DB::connection();
@@ -173,20 +176,22 @@ class CargarDatosDePrueba extends Command
 
         // Las que ya pasaron.
         $pasadaColegio = $this->graduacion('colegio', $colegio, $principal, -20, 'Auditorio del colegio', [['09:00', 14, '11 A y 11 B']], ['fotografia', 'togas', 'birretes']);
-        $togas = $this->inventario($pasadaColegio);
+        $this->prendasDeTaller();
         $this->dia(-62);
         $pasadaUniversidad = $this->graduacion('universidad', $universidad, $norte, -8, 'Teatro Brisas del Río', [['10:00', 10, 'Enfermería y Derecho']], ['fotografia', 'togas']);
         $this->dia(-50);
         $this->listado('colegio', $colegio, $pasadaColegio, 0, ['11 A', '11 B'], 14);
         $this->listado('universidad', $universidad, $pasadaUniversidad, 0, ['Enfermería', 'Derecho'], 10);
-        $this->operacionDeTaller($pasadaColegio, $togas, 14);
+        $this->pedirPrendas($pasadaColegio, ['Toga negra' => ['Talla S' => 4, 'Talla M' => 7, 'Talla L' => 3], 'Birrete negro' => ['' => 14]]);
         $this->dia(-32);
         $this->ventas($pasadaColegio, 7, saldadas: 5);
         $this->ventas($pasadaUniversidad, 5, saldadas: 3);
         $this->dia(-21);
         $this->gastos($pasadaColegio, [['Transporte del equipo', 'Transporte', '180000'], ['Impresión de retratos', 'Producción', '320000']], pagar: 2);
+        $this->entregarPrendas($pasadaColegio, 'Marta Lucía Gómez');
         $this->dia(-19);
-        $this->devolverTogas($pasadaColegio, 13, 1);
+        // Volvió todo, con una toga dañada.
+        $this->recibirPrendas($pasadaColegio, 'Talla M');
 
         // Las canceladas: una la pidió la institución y otra la canceló Master Express.
         $this->dia(-30);
@@ -207,8 +212,18 @@ class CargarDatosDePrueba extends Command
         $this->listado('colegio', $colegio, $proximaColegio, 1, ['11 C'], 9, sinDocumento: 2, confirmar: false);
         $this->listado('apoyo', $universidad, $proximaCentro, 0, ['Contaduría'], 9);
         $this->listado('universidad', $universidad, $proximaNorte, 0, ['Enfermería', 'Derecho'], 8, confirmar: false);
-        $this->operacionDeTaller($proximaColegio, $togas, 10);
-        $this->operacionDeTaller($proximaCentro, $togas, 9, salir: false);
+        // Falta muy poco para esta y el trabajo va atrasado.
+        $apurada = $this->graduacion('universidad', $universidad, $norte, 2, 'Auditorio de la sede', [['17:00', 10, 'Psicología']], ['fotografia', 'estolas']);
+        $this->listado('universidad', $universidad, $apurada, 0, ['Psicología'], 10);
+        $this->pedirPrendas($apurada, ['Estola azul' => ['' => 10], 'Toga vino tinto' => ['' => 3]]);
+        $this->terminarPrendas($apurada, ['Estola azul' => 4]);
+        // Lista para entregar.
+        $this->pedirPrendas($proximaCentro, ['Estola azul' => ['' => 9], 'Birrete negro' => ['' => 9]]);
+        $this->terminarPrendas($proximaCentro, ['Estola azul' => 9]);
+        // Ya pasó y nadie ha devuelto las togas.
+        $this->pedirPrendas($pasadaUniversidad, ['Toga negra' => ['Talla S' => 3, 'Talla M' => 4, 'Talla L' => 3]]);
+        $this->dia(-9);
+        $this->entregarPrendas($pasadaUniversidad, 'Julián Peña Arrieta');
         $this->dia(-6);
         $this->ventas($proximaColegio, 6, saldadas: 2);
         $this->ventas($proximaCentro, 4, saldadas: 1);
@@ -223,6 +238,8 @@ class CargarDatosDePrueba extends Command
         $rechazada = $this->solicitud('colegio', $colegio, 'graduacion', $this->pedido($principal, 28, 'Club campestre', [['11:00', 30, '11 D']], ['fotografia']));
         $this->api('administrador', 'administracion/peticiones/'.$rechazada.'/rechazo', ['operation_id' => $this->uuid(), 'motivo' => 'Ese día ya tenemos otra graduación. ¿Les sirve la semana siguiente?']);
         $this->dia(-1);
+        // Un pedido que Taller todavía no ha visto. De la talla L no alcanzan las guardadas.
+        $this->pedirPrendas($proximaColegio, ['Toga negra' => ['Talla S' => 4, 'Talla M' => 5, 'Talla L' => 7], 'Birrete negro' => ['' => 16], 'Estola azul' => ['' => 16]], visto: false);
         $this->solicitud('colegio', $colegio, 'graduacion', $this->pedido($principal, 60, 'Coliseo municipal', [['08:00', 40, '11 A'], ['11:00', 38, '11 B', ['togas', 'birretes']]], ['fotografia', 'togas'], $enero));
         $retirada = $this->solicitud('colegio', $colegio, 'graduacion', $this->pedido($principal, 52, 'Biblioteca del colegio', [['10:00', 15, '11 C']], ['fotografia']));
         $this->api('colegio', "mi-institucion/{$colegio->id}/solicitudes/{$retirada}/retiro", []);
@@ -446,58 +463,71 @@ class CargarDatosDePrueba extends Command
         }
     }
 
-    /** @return array{bodega: int, toga: int, estola: int, toga_nueva: int} */
-    private function inventario(int $evento): array
+    /** Las prendas y cuántas hay, como las agrega Administración. */
+    private function prendasDeTaller(): void
     {
-        $this->atender($this->ceremonia($evento));
         $bodega = (int) $this->api('administrador', 'administracion/taller/ubicaciones', ['nombre' => 'Bodega principal'])['id'];
-        $this->api('administrador', 'administracion/taller/ubicaciones/concesiones', ['cuenta_id' => $this->cuentas['taller']->id, 'ubicacion_id' => $bodega]);
-        $articulos = [];
-        foreach (['toga' => ['Toga', 'TG-NEGRA', 'Negra', 60], 'birrete' => ['Birrete', 'BR-NEGRO', 'Negro', 55], 'estola' => ['Estola', 'ES-AZUL', 'Azul', 12],
-            'toga_nueva' => ['Toga', 'TG-VINO', 'Vino tinto', 6]] as $clave => [$nombre, $referencia, $variante, $cantidad]) {
-            $articulos[$clave] = (int) $this->api('taller', 'taller/articulos', ['intencion' => $this->uuid(), 'nombre' => $nombre, 'referencia' => $referencia, 'variante' => $variante, 'unidad_base' => 'pieza',
-                'modalidad' => in_array($clave, ['estola', 'toga_nueva'], true) ? 'elaborado' : 'reutilizable', 'campos' => [], 'reutilizable' => $clave !== 'estola', 'personalizado' => false])['articulo']['id'];
-            $this->api('taller', 'taller/inventario/conteos', ['intencion' => $this->uuid(), 'articulo_id' => $articulos[$clave], 'ubicacion_id' => $bodega, 'aptas' => $cantidad, 'danadas' => $clave === 'toga' ? 2 : 0, 'por_inspeccionar' => 0]);
-        }
-
-        return ['bodega' => $bodega, 'toga' => $articulos['toga'], 'estola' => $articulos['estola'], 'toga_nueva' => $articulos['toga_nueva']];
-    }
-
-    /** @param array{bodega: int, toga: int, estola: int, toga_nueva: int} $taller */
-    private function operacionDeTaller(int $evento, array $taller, int $togas, bool $salir = true): void
-    {
-        $ceremonia = $this->ceremonia($evento);
-        $this->atender($ceremonia);
-        $renglon = $this->necesidad($ceremonia, $taller['toga'], 'Togas de la ceremonia', $togas);
-        $existencia = (int) DB::table('existencias_taller')->where('ubicacion_id', $taller['bodega'])->where('articulo_id', $taller['toga'])->value('revision');
-        $this->api('taller', "taller/renglones/{$renglon}/apartados", ['intencion' => $this->uuid(), 'revision' => $existencia, 'ubicacion_id' => $taller['bodega'], 'cantidad' => $togas]);
-        if ($salir) {
-            $apartado = DB::table('apartados_taller')->where('renglon_id', $renglon)->first(['id', 'revision']);
-            $this->api('taller', "taller/apartados/{$apartado->id}/salidas", ['intencion' => $this->uuid(), 'revision' => (int) $apartado->revision, 'cantidad' => $togas]);
-        } else {
-            foreach ([['estola', 'Estolas para los graduandos', 9, 4], ['toga_nueva', 'Togas nuevas para la mesa principal', 5, 3]] as [$prenda, $finalidad, $cantidad, $empezadas]) {
-                $trabajo = $this->necesidad($ceremonia, $taller[$prenda], $finalidad, $cantidad);
-                $revision = (int) DB::table('renglones_preparacion')->where('id', $trabajo)->value('revision');
-                $this->api('taller', "taller/renglones/{$trabajo}/avances", ['intencion' => $this->uuid(), 'revision' => $revision, 'ambito' => 'colectivo', 'origen' => 'por_hacer', 'destino' => 'en_elaboracion', 'cantidad' => $empezadas]);
+        foreach ([['Toga negra', 'presta', ['Talla S' => 12, 'Talla M' => 20, 'Talla L' => 8]], ['Birrete negro', 'presta', ['' => 50]],
+            ['Estola azul', 'hace', ['' => 0]], ['Toga vino tinto', 'hace', ['' => 0]]] as [$nombre, $clase, $tallas]) {
+            $this->api('administrador', 'administracion/taller/prendas', ['intencion' => $this->uuid(), 'nombre' => $nombre, 'clase' => $clase, 'ubicacion_id' => $bodega,
+                'tallas' => array_map(fn (string $talla, int $cantidad): array => ['talla' => $talla === '' ? null : $talla, 'cantidad' => $cantidad], array_keys($tallas), $tallas)]);
+            foreach (DB::table('articulos_taller')->where('nombre', $nombre)->get(['id', 'variante']) as $articulo) {
+                $this->prendas[$nombre][(string) $articulo->variante] = (int) $articulo->id;
             }
         }
     }
 
-    /** Taller solo trabaja en las ceremonias que le autorizan. */
-    private function atender(int $ceremonia): void
+    /** Administración pide las prendas con sus nombres, y Taller mira el pedido. @param array<string, array<string, int>> $pedido */
+    private function pedirPrendas(int $evento, array $pedido, bool $visto = true): void
     {
-        $this->api('administrador', 'administracion/taller/concesiones', ['cuenta_id' => $this->cuentas['taller']->id, 'ceremonias' => [$ceremonia]]);
+        $ceremonia = $this->ceremonia($evento);
+        $detalle = $this->api('administrador', "administracion/taller/pedidos/{$ceremonia}");
+        $personas = array_column(array_filter($detalle['personas'], fn (array $persona): bool => $persona['impedimento'] === null), 'registro_id');
+        $prendas = [];
+        foreach ($pedido as $nombre => $tallas) {
+            $quedan = $personas;
+            foreach ($tallas as $talla => $cantidad) {
+                $prendas[] = ['articulo_id' => $this->prendas[$nombre][$talla], 'cantidad' => $cantidad, 'registros' => array_splice($quedan, 0, $cantidad)];
+            }
+        }
+        $this->api('administrador', "administracion/taller/pedidos/{$ceremonia}", ['intencion' => $this->uuid(), 'revision' => 0, 'prendas' => $prendas]);
+        if ($visto) {
+            $this->api('taller', "taller/pedidos/{$ceremonia}/visto", ['intencion' => $this->uuid(), 'visto' => $this->enTaller($ceremonia)['aviso']['visto']]);
+        }
     }
 
-    private function necesidad(int $ceremonia, int $articulo, string $finalidad, int $cantidad): int
+    /** @param array<string, int> $hechas */
+    private function terminarPrendas(int $evento, array $hechas): void
     {
-        return (int) $this->api('taller', "taller/ceremonias/{$ceremonia}/necesidades", ['intencion' => $this->uuid(), 'finalidad' => $finalidad, 'articulo_id' => $articulo, 'estado' => 'confirmado', 'cantidad' => $cantidad])['trabajo']['id'];
+        foreach ($this->enTaller($this->ceremonia($evento))['prendas'] as $prenda) {
+            if (isset($hechas[$prenda['nombre']])) {
+                $this->api('taller', "taller/pedidos/renglones/{$prenda['renglon_id']}/terminadas", ['intencion' => $this->uuid(), 'revision' => $prenda['revision'], 'hechas' => $hechas[$prenda['nombre']]]);
+            }
+        }
     }
 
-    private function devolverTogas(int $evento, int $aptas, int $danadas): void
+    private function entregarPrendas(int $evento, string $recibe): void
     {
-        $custodia = collect($this->api('taller', 'taller/ceremonias/'.$this->ceremonia($evento).'/inventario')['data'])->flatMap(fn (array $fila) => $fila['custodias'])->first();
-        $this->api('taller', "taller/custodias/{$custodia['id']}/devoluciones", ['intencion' => $this->uuid(), 'revision' => $custodia['revision'], 'aptas' => $aptas, 'danadas' => $danadas, 'por_inspeccionar' => 0]);
+        $ceremonia = $this->ceremonia($evento);
+        $this->api('taller', "taller/pedidos/{$ceremonia}/entrega", ['intencion' => $this->uuid(), 'recibe' => $recibe, 'prendas' => array_map(
+            fn (array $prenda): array => ['renglon_id' => $prenda['renglon_id'], 'revision' => $prenda['revision'], 'cantidad' => $prenda['entregables']], $this->enTaller($ceremonia)['prendas'])]);
+    }
+
+    /** Vuelven todas: una, de la talla indicada, dañada. */
+    private function recibirPrendas(int $evento, string $tallaDanada): void
+    {
+        $ceremonia = $this->ceremonia($evento);
+        $this->api('taller', "taller/pedidos/{$ceremonia}/recepcion", ['intencion' => $this->uuid(), 'prendas' => array_map(function (array $prenda) use ($tallaDanada): array {
+            $danadas = $prenda['talla'] === $tallaDanada ? 1 : 0;
+
+            return ['renglon_id' => $prenda['renglon_id'], 'faltaban' => $prenda['por_volver'], 'bien' => $prenda['por_volver'] - $danadas, 'danadas' => $danadas, 'perdidas' => 0];
+        }, $this->enTaller($ceremonia)['prendas'])]);
+    }
+
+    /** Una ceremonia como la ve Taller, con las cifras del servidor. @return array<string, mixed> */
+    private function enTaller(int $ceremonia): array
+    {
+        return collect($this->api('taller', 'taller/tablero')['data'])->firstWhere('ceremonia_id', $ceremonia) ?? throw new RuntimeException('Taller no ve un pedido de ejemplo.');
     }
 
     /** Une la cuenta con el primer inscrito de la próxima graduación, que ya tiene una compra. */
