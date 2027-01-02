@@ -31,6 +31,14 @@ class PreparacionTallerController extends Controller
         return $this->responder($this->tablero->deTaller($cuenta, $filtros['vista'] ?? 'proximas', (int) ($filtros['page'] ?? 1)));
     }
 
+    public function pedido(Request $request, int $ceremonia): JsonResponse
+    {
+        $cuenta = $this->cuenta($request);
+        $filtros = $request->validate(['ver' => ['nullable', 'in:todos,por_hacer,por_entregar'], 'page' => ['nullable', 'integer', 'between:1,100000']]);
+
+        return $this->responder($this->tablero->pedido($cuenta, $ceremonia, $filtros['ver'] ?? 'todos', (int) ($filtros['page'] ?? 1)));
+    }
+
     public function bodega(Request $request): JsonResponse
     {
         return $this->responder($this->tablero->bodega($this->tablero->lugares($this->cuenta($request)->id)));

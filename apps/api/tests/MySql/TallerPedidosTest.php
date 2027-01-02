@@ -371,6 +371,58 @@ class TallerPedidosTest extends CasoMySql
         $this->como($this->admin)->getJson('/api/taller/tablero')->assertForbidden();
     }
 
+    public function test_el_color_de_una_prenda_se_ve_en_el_pedido_y_en_los_avisos(): void
+    {
+        foreach ([['Negra', 'reutilizable', true], ['Vino tinto', 'elaborado', false], ['Negra, talla M', 'reutilizable', true]] as $i => [$variante, $modalidad, $vuelve]) {
+            DB::table('articulos_taller')->insert(['nombre' => 'Toga', 'variante' => $variante, 'variante_normalizada' => mb_strtolower($variante), 'referencia' => 'TOGA', 'referencia_normalizada' => 'toga'.$i,
+                'modalidad' => $modalidad, 'reutilizable' => $vuelve, 'unidad_base' => 'pieza', 'unidad_normalizada' => 'pieza', 'campos_especificacion' => '[]', 'creado_por' => $this->admin->id, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $ceremonia = $this->ceremonia(20, ['togas'], 2);
+        $catalogo = collect($this->getJson("/api/administracion/taller/pedidos/{$ceremonia}")->assertOk()->json('prendas'));
+        $this->assertSame(['Toga negra', 'Toga vino tinto'], $catalogo->pluck('nombre')->unique()->sort()->values()->all());
+        $this->assertSame(['talla M'], $catalogo->pluck('talla')->filter()->values()->all());
+        $this->assertSame(['Toga negra', 'Toga vino tinto'], collect($this->getJson('/api/administracion/taller/componentes')->assertOk()->json('prendas'))->pluck('nombre')->sort()->values()->all());
+        $vino = (int) DB::table('articulos_taller')->where('variante', 'Vino tinto')->value('id');
+        $this->pedir($ceremonia, 0, [[$vino, 2, $this->personas($ceremonia)]])->assertOk();
+        $this->como($this->taller)->getJson('/api/taller/tablero')->assertJsonPath('data.0.prendas.0.nombre', 'Toga vino tinto')->assertJsonPath('data.0.prendas.0.talla', null);
+        $renglon = (int) DB::table('renglones_preparacion')->value('id');
+        $this->postJson("/api/taller/pedidos/renglones/{$renglon}/terminadas", ['intencion' => (string) Str::uuid(), 'revision' => 1, 'hechas' => 2])->assertOk();
+        $this->assertStringContainsString('Toga vino tinto', $this->entregar($ceremonia, [[$renglon, 2]])->assertOk()->json('resumen'));
+    }
+
+    public function test_taller_ve_que_lleva_cada_graduando_por_paginas_y_sin_datos_privados(): void
+    {
+        $estola = $this->prenda('Estola azul', 'hace', [null => 0])[''];
+        $toga = $this->prenda('Toga negra', 'presta', ['Talla M' => 30])['Talla M'];
+        $ceremonia = $this->ceremonia(20, ['estolas', 'togas'], 12);
+        $personas = $this->personas($ceremonia);
+        $this->pedir($ceremonia, 0, [[$estola, 3, array_slice($personas, 0, 2)], [$toga, 12, $personas]])->assertOk();
+        $this->como($this->taller);
+        $ruta = "/api/taller/pedidos/{$ceremonia}";
+        $todos = $this->getJson($ruta)->assertOk()->assertJsonPath('graduandos.conteos', ['todos' => 12, 'por_hacer' => 2, 'por_entregar' => 12])
+            ->assertJsonPath('sin_nombre', 1)->assertJsonPath('graduandos.meta', ['current_page' => 1, 'last_page' => 2, 'total' => 12, 'per_page' => 10])->assertJsonCount(10, 'graduandos.data');
+        $this->assertSame(['registro_id', 'nombre', 'grupo', 'prendas'], array_keys($todos->json('graduandos.data.0')));
+        foreach (['correo', 'documento', 'telefono', 'precio'] as $privado) {
+            $this->assertStringNotContainsString($privado, $todos->getContent());
+        }
+        $this->getJson($ruta.'?page=2')->assertOk()->assertJsonCount(2, 'graduandos.data');
+        $this->getJson($ruta.'?ver=por_hacer')->assertOk()->assertJsonCount(2, 'graduandos.data')->assertJsonPath('graduandos.data.0.prendas.0.estado', 'por_hacer');
+        $this->getJson($ruta.'?ver=otra')->assertUnprocessable();
+        // La cifra de la ficha es la del tablero.
+        $this->assertSame($this->getJson('/api/taller/tablero')->json('data.0.prendas'), $this->getJson($ruta)->json('ceremonia.prendas'));
+
+        $renglon = (int) DB::table('renglones_preparacion')->where('articulo_id', $toga)->value('id');
+        $this->entregar($ceremonia, [[$renglon, 12]])->assertOk();
+        $this->getJson($ruta.'?ver=por_entregar')->assertJsonPath('graduandos.conteos', ['todos' => 12, 'por_hacer' => 2, 'por_entregar' => 2]);
+
+        $this->getJson('/api/taller/pedidos/999999')->assertNotFound();
+        DB::table('alcances_taller')->insert(['cuenta_id' => $this->taller->id, 'limitada_por' => $this->admin->id, 'created_at' => now(), 'updated_at' => now()]);
+        $this->getJson($ruta)->assertNotFound();
+        foreach (['administrador', 'vendedor', 'finanzas', 'institucion', 'graduando'] as $rol) {
+            $this->como($this->cuenta($rol))->getJson($ruta)->assertForbidden();
+        }
+    }
+
     public function test_agregar_una_prenda_con_tallas_y_corregir_el_conteo(): void
     {
         $datos = ['intencion' => (string) Str::uuid(), 'nombre' => 'Toga vino tinto', 'clase' => 'presta', 'ubicacion_id' => $this->bodega,

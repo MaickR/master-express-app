@@ -115,7 +115,7 @@ class PedidoDePrendas
     public function componentes(): Collection
     {
         $definidas = DB::table('prendas_de_componentes as relacion')->leftJoin('articulos_taller as articulo', 'articulo.id', '=', 'relacion.articulo_id')
-            ->get(['relacion.paquete_id', 'relacion.componente_normalizado', 'relacion.articulo_id', 'articulo.id', 'articulo.nombre', 'articulo.modalidad', 'articulo.reutilizable'])
+            ->get(['relacion.paquete_id', 'relacion.componente_normalizado', 'relacion.articulo_id', 'articulo.id', 'articulo.nombre', 'articulo.variante', 'articulo.modalidad', 'articulo.reutilizable'])
             ->keyBy(fn (object $fila) => $fila->paquete_id.'|'.$fila->componente_normalizado);
 
         return DB::table('paquetes')->whereNull('retirado_en')->orderByDesc('activo')->orderBy('nombre')->get(['id', 'nombre', 'referencia', 'activo', 'componentes'])
@@ -127,7 +127,7 @@ class PedidoDePrendas
                     return [
                         'clave' => $paquete->id.'|'.$clave, 'paquete_id' => (int) $paquete->id, 'paquete' => $paquete->nombre, 'referencia' => $paquete->referencia,
                         'activo' => (bool) $paquete->activo, 'componente' => $uno['nombre'], 'definida' => $relacion !== null,
-                        'familia' => $relacion?->articulo_id === null ? null : $this->tablero->familia($relacion), 'prenda' => $relacion?->nombre,
+                        'familia' => $relacion?->articulo_id === null ? null : $this->tablero->familia($relacion), 'prenda' => $relacion?->articulo_id === null ? null : $this->tablero->nombreYTalla($relacion)['nombre'],
                     ];
                 })->unique('clave')->values()->all();
             })->sortBy(fn (array $fila) => $fila['definida'])->values();
@@ -136,8 +136,8 @@ class PedidoDePrendas
     public function relaciones(): array
     {
         $prendas = DB::table('articulos_taller')->where('activo', true)->where('modalidad', '!=', 'consumible')->orderBy('nombre')->orderBy('id')
-            ->get(['id', 'nombre', 'modalidad', 'reutilizable'])->unique(fn (object $articulo) => $this->tablero->familia($articulo))
-            ->map(fn (object $articulo) => ['familia' => $this->tablero->familia($articulo), 'nombre' => $articulo->nombre])->values()->all();
+            ->get(['id', 'nombre', 'variante', 'modalidad', 'reutilizable'])->unique(fn (object $articulo) => $this->tablero->familia($articulo))
+            ->map(fn (object $articulo) => ['familia' => $this->tablero->familia($articulo), 'nombre' => $this->tablero->nombreYTalla($articulo)['nombre']])->values()->all();
 
         return ['generado_en' => now()->toIso8601String(), 'prendas' => $prendas, 'data' => $this->componentes()->all()];
     }
@@ -155,7 +155,7 @@ class PedidoDePrendas
             abort_if($componente === null, 422, 'Ese paquete ya no trae ese producto. Vuelve a abrir la lista.');
             $articulo = null;
             if ($canonico['familia'] !== null) {
-                $articulo = DB::table('articulos_taller')->where('activo', true)->where('modalidad', '!=', 'consumible')->orderBy('id')->get(['id', 'nombre', 'modalidad', 'reutilizable'])
+                $articulo = DB::table('articulos_taller')->where('activo', true)->where('modalidad', '!=', 'consumible')->orderBy('id')->get(['id', 'nombre', 'variante', 'modalidad', 'reutilizable'])
                     ->first(fn (object $fila) => $this->tablero->familia($fila) === $canonico['familia']);
                 abort_if($articulo === null, 422, 'Esa prenda ya no se usa. Elige otra.');
             }
@@ -164,7 +164,7 @@ class PedidoDePrendas
                 'articulo_id' => $articulo?->id, 'definida_por' => $cuenta->id, 'created_at' => now(), 'updated_at' => now(),
             ]], ['paquete_id', 'componente_normalizado'], ['componente', 'articulo_id', 'definida_por', 'updated_at']);
 
-            return ['resumen' => $articulo === null ? '«'.$componente['componente'].'» no es una prenda de Taller.' : '«'.$componente['componente'].'» ahora es la prenda «'.$articulo->nombre.'».'];
+            return ['resumen' => $articulo === null ? '«'.$componente['componente'].'» no es una prenda de Taller.' : '«'.$componente['componente'].'» ahora es la prenda «'.$this->tablero->nombreYTalla($articulo)['nombre'].'».'];
         });
     }
 
@@ -398,7 +398,7 @@ class PedidoDePrendas
             foreach ($una['registros'] as $registro) {
                 $persona = $personas->get($registro);
                 abort_if($persona === null, 422, 'Una de las personas ya no está en esta ceremonia. Vuelve a abrir el pedido.');
-                abort_if(isset($porFamilia[$familia][$registro]), 422, $persona->nombre_completo.' tiene dos tallas de '.$articulo->nombre.'. Deja solo una.');
+                abort_if(isset($porFamilia[$familia][$registro]), 422, $persona->nombre_completo.' tiene dos tallas de '.$this->tablero->nombreYTalla($articulo)['nombre'].'. Deja solo una.');
                 $porFamilia[$familia][$registro] = true;
                 $impedimento = $yaEstaban->has($registro) ? null : $this->impedimento($persona, $coincidencias);
                 abort_if($impedimento === 'por_confirmar', 422, 'Falta confirmar el registro de '.$persona->nombre_completo.'. Todavía no se le puede marcar una prenda.');
@@ -490,7 +490,7 @@ class PedidoDePrendas
     private function compras(int $ceremonia, Collection $prendas): array
     {
         $familias = DB::table('prendas_de_componentes as relacion')->join('articulos_taller as articulo', 'articulo.id', '=', 'relacion.articulo_id')
-            ->get(['relacion.paquete_id', 'relacion.componente_normalizado', 'articulo.nombre', 'articulo.modalidad', 'articulo.reutilizable'])
+            ->get(['relacion.paquete_id', 'relacion.componente_normalizado', 'articulo.nombre', 'articulo.variante', 'articulo.modalidad', 'articulo.reutilizable'])
             ->mapWithKeys(fn (object $fila) => [$fila->paquete_id.'|'.$fila->componente_normalizado => $this->tablero->familia($fila)]);
         if ($familias->isEmpty()) {
             return [[], []];

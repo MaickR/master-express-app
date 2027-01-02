@@ -133,7 +133,8 @@ class PreparacionTaller
                 $articulo = $this->articulo((int) $fila->articulo_id);
                 abort_if($una['cantidad'] > $como['entregables'], 422, 'De '.$this->bodega->nombre($articulo).' ahora solo se '.$this->inventario->plural($como['entregables'], 'puede entregar 1', 'pueden entregar '.$como['entregables']).'. No se guardó nada.');
                 $movimientos = [...$movimientos, ...$this->sacar($cuenta, $ceremonia, $fila, $articulo, $una['cantidad'], $lugares, $recibe)];
-                $entregadas[$articulo->nombre] = ($entregadas[$articulo->nombre] ?? 0) + $una['cantidad'];
+                $nombre = $this->tablero->nombreYTalla($articulo)['nombre'];
+                $entregadas[$nombre] = ($entregadas[$nombre] ?? 0) + $una['cantidad'];
             }
 
             return ['resumen' => 'Se entregó: '.collect($entregadas)->map(fn (int $n, string $nombre) => $n.' de '.$nombre)->join(', ', ' y ').'. Recibió '.$recibe.'.', 'movimientos' => $movimientos];
@@ -324,7 +325,7 @@ class PreparacionTaller
         if ($parte['perdidas'] > 0) {
             $movimientos[] = $this->inventario->movimientoNuevo('perdida', $cuenta, $articulo, $sitio, $existencia->id, $parte['perdidas'], null, 'No volvieron de la ceremonia', $extra);
         }
-        foreach (['danadas' => ['dano', 'Volvieron dañadas de la ceremonia'], 'perdidas' => ['perdida', 'No volvieron de la ceremonia']] as $clase => [$tipo, $texto]) {
+        foreach (['danadas' => ['dano', 'Daño en una ceremonia'], 'perdidas' => ['perdida', 'Pérdida en una ceremonia']] as $clase => [$tipo, $texto]) {
             if ($parte[$clase] > 0) {
                 $incidencias[] = ['tipo' => $tipo, 'articulo_id' => $articulo->id, 'ubicacion_id' => $sitio->id, 'cantidad' => $parte[$clase], 'descripcion' => $texto];
             }

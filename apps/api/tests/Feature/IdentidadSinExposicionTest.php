@@ -120,6 +120,7 @@ class IdentidadSinExposicionTest extends TestCase
             ['api/taller/panel', ['GET', 'HEAD']],
             ['api/taller/pedidos/renglones/{renglon}/correccion', ['POST']],
             ['api/taller/pedidos/renglones/{renglon}/terminadas', ['POST']],
+            ['api/taller/pedidos/{ceremonia}', ['GET', 'HEAD']],
             ['api/taller/pedidos/{ceremonia}/entrega', ['POST']],
             ['api/taller/pedidos/{ceremonia}/faltantes', ['POST']],
             ['api/taller/pedidos/{ceremonia}/recepcion', ['POST']],

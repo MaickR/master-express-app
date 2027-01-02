@@ -193,9 +193,9 @@ class BodegaTaller
 
     public function nombre(object $articulo): string
     {
-        $talla = trim((string) $articulo->variante);
+        ['nombre' => $nombre, 'talla' => $talla] = $this->tablero->nombreYTalla($articulo);
 
-        return $articulo->nombre.($talla === '' ? '' : ', '.mb_strtolower(mb_substr($talla, 0, 1)).mb_substr($talla, 1));
+        return $nombre.($talla === null ? '' : ', '.mb_strtolower(mb_substr($talla, 0, 1)).mb_substr($talla, 1));
     }
 
     /** Donde ya se guarda esa prenda o, si no se guarda en ninguno, el primer lugar que se use. */

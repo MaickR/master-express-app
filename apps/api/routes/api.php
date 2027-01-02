@@ -192,6 +192,7 @@ Route::middleware(['auth:web', 'throttle:60,1,taller-pedidos-registro:'])->prefi
 });
 Route::middleware(['auth:web', 'throttle:120,1,taller-preparacion-lectura:'])->prefix('taller')->controller(PreparacionTallerController::class)->group(function (): void {
     Route::get('/tablero', 'tablero');
+    Route::get('/pedidos/{ceremonia}', 'pedido')->whereNumber('ceremonia');
     Route::get('/bodega', 'bodega');
 });
 Route::middleware(['auth:web', 'throttle:60,1,taller-preparacion-registro:'])->prefix('taller')->controller(PreparacionTallerController::class)->group(function (): void {

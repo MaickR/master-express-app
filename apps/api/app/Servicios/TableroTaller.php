@@ -23,6 +23,8 @@ class TableroTaller
 
     public const int POR_PAGINA = 5;
 
+    private const int PERSONAS_POR_PAGINA = 10;
+
     public function __construct(private readonly ClaveDeInscripcion $claves, private readonly AmbitoTaller $ambito) {}
 
     // ---------------------------------------------------------------- Lecturas
@@ -59,6 +61,59 @@ class TableroTaller
             ->reject(fn (array $fila): bool => $fila['prendas'] === [] && $fila['aviso'] === null)->values()->all();
 
         return ['generado_en' => now()->toIso8601String(), 'data' => $datos];
+    }
+
+    /**
+     * Una ceremonia con lo que falta por prenda y, por páginas, qué lleva cada graduando.
+     * * Solo nombre y grupo de la persona: Taller no recibe teléfono, correo, documento ni precios.
+     */
+    public function pedido(User $cuenta, int $ceremonia, string $ver = 'todos', int $pagina = 1): array
+    {
+        abort_unless($cuenta->puedeOperarTaller(), 403, 'Tu cuenta no tiene acceso a Taller.');
+        abort_unless($this->ambito->veCeremonia($cuenta->id, $ceremonia), 404);
+        $pedido = $this->ceremonia($ceremonia, $this->lugares($cuenta->id));
+        abort_if($pedido === null, 404);
+        $prendas = collect($pedido['prendas'])->keyBy('renglon_id');
+        $ids = $prendas->keys()->all() ?: [0];
+        $salidas = DB::table('salidas_taller')->whereIn('renglon_id', $ids)->whereNotNull('registro_id')->groupBy('registro_id', 'renglon_id')
+            ->selectRaw('registro_id, renglon_id, SUM(cantidad) as total')->get()->mapWithKeys(fn (object $una) => [$una->registro_id.'|'.$una->renglon_id => (int) $una->total]);
+        $personas = DB::table('cubiertas_preparacion as cubierta')->join('registros as registro', 'registro.id', '=', 'cubierta.registro_id')
+            ->join('graduandos as graduando', 'graduando.id', '=', 'registro.graduando_id')->whereIn('cubierta.renglon_id', $ids)
+            ->orderBy('graduando.nombre_completo')->orderBy('registro.id')
+            ->get(['cubierta.registro_id', 'cubierta.renglon_id', 'cubierta.cantidad', 'cubierta.estado', 'graduando.nombre_completo', 'registro.programa_academico'])
+            ->groupBy('registro_id')->map(fn (Collection $suyas): array => [
+                'registro_id' => (int) $suyas[0]->registro_id, 'nombre' => $suyas[0]->nombre_completo, 'grupo' => trim((string) $suyas[0]->programa_academico) ?: null,
+                'prendas' => $suyas->map(function (object $una) use ($prendas, $salidas): array {
+                    $prenda = $prendas[$una->renglon_id];
+
+                    return ['renglon_id' => (int) $una->renglon_id, 'nombre' => $prenda['nombre'], 'talla' => $prenda['talla'], 'cantidad' => (int) $una->cantidad, 'estado' => match (true) {
+                        ($salidas[$una->registro_id.'|'.$una->renglon_id] ?? 0) >= (int) $una->cantidad => 'entregada',
+                        $prenda['hace'] => $una->estado === 'lista' ? 'terminada' : 'por_hacer',
+                        // * Si no alcanzan las guardadas no se sabe a quién le falta: solo se dice que está por entregar.
+                        default => $prenda['faltan'] === 0 ? 'guardada' : 'por_entregar',
+                    }];
+                })->sortBy(fn (array $una) => $prendas->keys()->search($una['renglon_id']))->values()->all(),
+            ])->values();
+        $abierta = $pedido['situacion'] === 'proxima';
+        $listas = [
+            'todos' => $personas,
+            'por_hacer' => $abierta ? $personas->filter(fn (array $una) => in_array('por_hacer', array_column($una['prendas'], 'estado'), true))->values() : collect(),
+            'por_entregar' => $abierta ? $personas->filter(fn (array $una) => array_diff(array_column($una['prendas'], 'estado'), ['entregada']) !== [])->values() : collect(),
+        ];
+        $elegida = $listas[$ver];
+        $ultima = max(1, (int) ceil($elegida->count() / self::PERSONAS_POR_PAGINA));
+        $pagina = min($pagina, $ultima);
+
+        return [
+            'generado_en' => now()->toIso8601String(), 'ceremonia' => $pedido,
+            'graduandos' => [
+                'conteos' => array_map(fn (Collection $una) => $una->count(), $listas),
+                'data' => $elegida->forPage($pagina, self::PERSONAS_POR_PAGINA)->values()->all(),
+                'meta' => ['current_page' => $pagina, 'last_page' => $ultima, 'total' => $elegida->count(), 'per_page' => self::PERSONAS_POR_PAGINA],
+            ],
+            // Las que se pidieron solo por cantidad, sin decir para quién.
+            'sin_nombre' => (int) $prendas->sum('pedidas') - (int) $personas->sum(fn (array $una) => array_sum(array_column($una['prendas'], 'cantidad'))),
+        ];
     }
 
     /** @param null|Collection<int, int> $lugares */
@@ -154,18 +209,31 @@ class TableroTaller
     /** @return array<string, mixed> */
     public function identidad(object $articulo): array
     {
-        $talla = trim((string) $articulo->variante);
-
         return [
-            'articulo_id' => (int) $articulo->id, 'nombre' => $articulo->nombre, 'talla' => $talla === '' ? null : $talla,
+            'articulo_id' => (int) $articulo->id, ...$this->nombreYTalla($articulo),
             'familia' => $this->familia($articulo), 'hace' => $this->seHace($articulo), 'vuelve' => $this->vuelve($articulo),
         ];
     }
 
-    /** Prendas con el mismo nombre y del mismo tipo son una sola, con una fila por talla. */
+    /**
+     * «Toga negra» y, aparte, su talla. La variante de un artículo puede ser una talla o un color: solo la talla va aparte.
+     *
+     * @return array{nombre: string, talla: ?string}
+     */
+    public function nombreYTalla(object $articulo): array
+    {
+        $variante = trim((string) ($articulo->variante ?? ''));
+        preg_match('/^(.*?)[\s,·-]*(talla\s+\S+|(?<![^\s,·-])(?:\d?x{0,4}[sl]|m|\d{1,3}|[uú]nica))$/iu', $variante, $partes);
+        $resto = $partes === [] ? $variante : $partes[1];
+        $resto = preg_match('/^\p{Lu}\p{Ll}/u', $resto) ? mb_strtolower(mb_substr($resto, 0, 1)).mb_substr($resto, 1) : $resto;
+
+        return ['nombre' => trim($articulo->nombre.' '.$resto), 'talla' => $partes[2] ?? null];
+    }
+
+    /** Prendas con el mismo nombre y color, y del mismo tipo, son una sola, con una fila por talla. */
     public function familia(object $articulo): string
     {
-        return substr(hash('sha256', $this->claves->plegar($articulo->nombre).'|'.$articulo->modalidad.'|'.(int) $articulo->reutilizable), 0, 16);
+        return substr(hash('sha256', $this->claves->plegar($this->nombreYTalla($articulo)['nombre']).'|'.$articulo->modalidad.'|'.(int) $articulo->reutilizable), 0, 16);
     }
 
     public function seHace(object $articulo): bool
