@@ -164,7 +164,7 @@ class PedidoDePrendas
                 'articulo_id' => $articulo?->id, 'definida_por' => $cuenta->id, 'created_at' => now(), 'updated_at' => now(),
             ]], ['paquete_id', 'componente_normalizado'], ['componente', 'articulo_id', 'definida_por', 'updated_at']);
 
-            return ['resumen' => $articulo === null ? '«'.$componente['componente'].'» no es una prenda de Taller.' : '«'.$componente['componente'].'» es '.$articulo->nombre.'.'];
+            return ['resumen' => $articulo === null ? '«'.$componente['componente'].'» no es una prenda de Taller.' : '«'.$componente['componente'].'» ahora es la prenda «'.$articulo->nombre.'».'];
         });
     }
 
