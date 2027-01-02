@@ -25,6 +25,27 @@ function politicaDeContenido() {
   };
 }
 
+/**
+ * La vista previa no deja guardar la página: la siguiente visita pide la compilación vigente.
+ * ! `/sin-conexion.html` queda fuera: el Service Worker rechaza lo que trae `no-store` y no llegaría a instalarse.
+ */
+function paginaSinCopia() {
+  return {
+    name: 'pagina-sin-copia',
+    configurePreviewServer({ middlewares }) {
+      middlewares.use((peticion, respuesta, seguir) => {
+        const guardable = peticion.url.startsWith('/sin-conexion.html');
+        const escribir = respuesta.writeHead;
+        respuesta.writeHead = (...partes) => {
+          if (!guardable && /^text\/html/.test(respuesta.getHeader('Content-Type') ?? '')) respuesta.setHeader('Cache-Control', 'no-store');
+          return escribir.apply(respuesta, partes);
+        };
+        seguir();
+      });
+    },
+  };
+}
+
 // * Las que solo valen como cabecera. Quien sirva la web en producción debe enviar las mismas: véase docs/engineering/SEGURIDAD.md.
 const cabeceras = {
   'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'", 'X-Content-Type-Options': 'nosniff',
@@ -55,5 +76,5 @@ export default defineConfig({
       '/reset-password': 'http://127.0.0.1:8011',
     },
   },
-  plugins: [react(), politicaDeContenido()],
+  plugins: [react(), politicaDeContenido(), paginaSinCopia()],
 });
