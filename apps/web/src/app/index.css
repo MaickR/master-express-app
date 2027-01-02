@@ -603,6 +603,10 @@
 /* Taller lo usa una persona muy mayor: ninguna letra de sus pantallas baja de 16 px. */
 .panel-operativo[data-rol="Taller"] .panel-pagina :is(.text-xs, .text-sm, .pestana, .pestana-cantidad) { font-size: 1rem; line-height: 1.5rem; }
 .panel-operativo[data-rol="Taller"] .panel-pagina .pestana { min-height: 3rem; }
+/* La bienvenida, la ayuda «?» y los avisos se dibujan fuera del panel. */
+body:has(.panel-operativo[data-rol="Taller"]) :is([role="dialog"], [role="alertdialog"], [data-sonner-toast]):is(.text-xs, .text-sm),
+body:has(.panel-operativo[data-rol="Taller"]) :is([role="dialog"], [role="alertdialog"]) :is(.text-xs, .text-sm),
+body:has(.panel-operativo[data-rol="Taller"]) [data-sonner-toast][data-styled][data-styled] :is([data-title], [data-description], [data-button]) { font-size: 1rem; line-height: 1.5rem; }
 
 .panel-operativo[data-rol="Vendedor"] {
   container: vendedor / inline-size;
